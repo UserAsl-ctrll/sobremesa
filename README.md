@@ -6,26 +6,34 @@ Cinco juegos de mesa en una app Flutter para Android e iOS. Sin cuentas, sin anu
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
+| **Un plato de más** | Una casa, seis cenas y seis asesinatos encadenados. Registra, coloca a cada persona y descubre qué dabas por hecho | 1, 6 casos con historia y 40 sueltos |
 | **Picante** | Sirve cartas boca abajo y di que llevan el plato pedido. A quien pillen mintiendo, se come un picante | Mano a mano contra la app o contra otra persona en el mismo móvil, o mesa de hasta 5 |
 | **Guerra de migas** | Defiende la merienda en un mapa de caminos. Los dados son la fuerza y las fichas de dominó, las órdenes | 1, 15 batallas que cambian en cada intento |
 | **El último en entrar** | Ordena quién llegó. Todos dicen la verdad menos quien entró en último lugar | 1, 20 casos |
 | **Eres lo que comiste** | Ajedrez en solitario: la pieza que comes decide cómo te mueves dos bocados después | 1, 40 niveles |
-| **La última croqueta** | Coloca a cuatro sospechosos y la croqueta en el plano con pistas de dominó. Quien comparta sala, se la comió | 1, 40 casos |
 
 ## Dónde se cambia cada cosa
 
 | Quiero cambiar… | Archivo |
 |---|---|
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
-| La pantalla de un juego | `lib/picante.dart`, `lib/migas.dart`, `lib/ultimo.dart`, `lib/bocado.dart`, `lib/croqueta.dart` |
+| La pantalla de un juego | `lib/picante.dart`, `lib/migas.dart`, `lib/ultimo.dart`, `lib/bocado.dart`, `lib/plato.dart`, `lib/croqueta.dart` (casos sueltos) |
 | Colores, letras y piezas comunes | `lib/diseno.dart` |
 | Reglas o baraja de Picante | Después, volver a entrenar la IA: `herramientas/entrena.dart` → `assets/picante_ia.json` |
 | Carácter de los rivales | `caracteres` en `lib/picante_reglas.dart`, y después `herramientas/equilibrio.dart` |
 | Niveles de ajedrez y croqueta | `herramientas/generar.dart` → `assets/niveles.json` |
 | Casos y confesiones de El último en entrar | `assets/ultimo.json` (casos nuevos con `herramientas/casos.dart`, textos a mano) |
+| Historia, pistas y giros de Un plato de más | `assets/plato.json`, y después `python3 herramientas/verifica.py` |
+| Retratos y muebles | `herramientas/retratos.py` → `assets/svg/` |
 | Mapas y dificultad de las batallas | `herramientas/batallas.dart` → `assets/batallas.json` |
 
 Para añadir un sexto juego: sus reglas, su pantalla y un tablero más en `Portada`.
+
+### Escribir un caso de Un plato de más
+
+Cada caso es un bloque de `assets/plato.json`. Las casillas son «fila columna», de `00` a `55`. Cada pista lleva su texto y su dato (`p`):
+`en`, `junto`, `misma`, `distinta`, `oeste`, `norte`, `vacia`, `cuantos` o `solo`. Los giros son cuatro: `miente`, `misma`, `hueco` y `victima`.
+`verifica.py` avisa si el caso tiene más de una solución, si se resuelve sin el giro o si lo arregla otro giro.
 
 ## Comprobar
 
@@ -37,4 +45,4 @@ python3 herramientas/verifica.py                          # cada nivel tiene una
 dart run herramientas/equilibrio.dart                     # rivales equilibrados y sin trucos fáciles para ganarles
 ```
 
-Dibujos propios. Letras Figtree y Bagel Fat One, con licencia OFL (`assets/fuentes/`).
+Dibujos propios. Letras Figtree, Bagel Fat One y MaquinaCoja (Courier Prime modificada), con licencia OFL (`assets/fuentes/`).

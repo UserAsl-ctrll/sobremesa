@@ -132,7 +132,20 @@ void main() {
     });
     testWidgets('Portada, niveles y sillas a $tam x$letra', (t) async {
       await pon(t, (m) => App(contenido, m), tam: tam, letra: letra);
-      for (final (j, dentro) in [('bocado', 'c0'), ('croqueta', 'figura0'), ('migas', 'mitad0a'), ('ultimo', 'persona0')]) {
+      await toca(t, 'plato');
+      expect(find.text('Resuelve antes el caso anterior'), findsWidgets);
+      await toca(t, 'caso0');
+      expect(clave('sigue'), findsOneWidget);
+      await t.tap(find.byTooltip('Volver'));
+      await t.pumpAndSettle();
+      await toca(t, 'sueltos');
+      await toca(t, 'nivel2');
+      expect(clave('figura0'), findsOneWidget);
+      for (var v = 0; v < 3; v++) {
+        await t.tap(find.byTooltip('Volver'));
+        await t.pumpAndSettle();
+      }
+      for (final (j, dentro) in [('bocado', 'c0'), ('migas', 'mitad0a'), ('ultimo', 'persona0')]) {
         await toca(t, j);
         await toca(t, 'nivel2');
         expect(clave(dentro), findsOneWidget);

@@ -1,0 +1,559 @@
+{
+ "casa": [
+  "BBBSSS",
+  "BB#SSS",
+  "BCCC#I",
+  "DCCCII",
+  "DD#KII",
+  "DDKKKI"
+ ],
+ "salas": {
+  "B": "la biblioteca",
+  "S": "el salón",
+  "C": "el comedor",
+  "D": "el dormitorio",
+  "K": "la cocina",
+  "I": "el invernadero"
+ },
+ "cosas": {
+  "chimenea": "la chimenea",
+  "mesa": "la mesa",
+  "piano": "el piano",
+  "fogon": "el fogón",
+  "baul": "el baúl",
+  "libreria": "la librería",
+  "planta": "la maceta",
+  "cama": "la cama",
+  "caja": "la caja fuerte",
+  "espejo": "el espejo",
+  "reloj": "el reloj",
+  "telefono": "el teléfono",
+  "estatua": "la estatua",
+  "maleta": "la maleta",
+  "butaca": "la butaca",
+  "planos": "la caja de planos"
+ },
+ "gente": {
+  "aurelio": [
+   "Aurelio",
+   "Arquitecto. La casa es suya, y lo repite"
+  ],
+  "elvira": [
+   "Elvira",
+   "Esposa de Aurelio"
+  ],
+  "bruno": [
+   "Bruno",
+   "Hermano de Aurelio. Vive de prestado"
+  ],
+  "reme": [
+   "Reme",
+   "Cocinera. Sabe más de lo que sirve"
+  ],
+  "salcedo": [
+   "Salcedo",
+   "Médico de la familia"
+  ],
+  "tomas": [
+   "Tomás",
+   "Chófer. Se despidió en 1921"
+  ],
+  "ines": [
+   "Inés",
+   "Hija de Elvira y Aurelio"
+  ],
+  "ibarra": [
+   "Ibarra",
+   "Notario. Sonríe cuando firma"
+  ],
+  "roldan": [
+   "Viuda Roldán",
+   "Quiere hablar con su difunto"
+  ],
+  "zora": [
+   "Madame Zora",
+   "Médium. Cobra por adelantado"
+  ],
+  "ferrer": [
+   "Ferrer",
+   "Capitán, o eso cuenta"
+  ],
+  "quim": [
+   "Quim",
+   "Albañil. Entiende las paredes"
+  ],
+  "leo": [
+   "Leo",
+   "Sobrino de Bruno. Sin gafas no ve"
+  ],
+  "amparo": [
+   "Amparo",
+   "Periodista. Apunta hasta los silencios"
+  ],
+  "baltasar": [
+   "Baltasar",
+   "Quiere comprar la casa. No tiene dinero"
+  ],
+  "tu": [
+   "Tú",
+   "Alguien te invitó a cenar"
+  ]
+ },
+ "casos": [
+  {
+   "ano": 1921,
+   "titulo": "De cara al fuego",
+   "color": "F2504B",
+   "victima": "aurelio",
+   "gente": [
+    "elvira",
+    "bruno",
+    "reme",
+    "salcedo"
+   ],
+   "intro": [
+    ["nota", "Encontrará en esta caja cinco planos de la misma casa. Cinco cenas. Cinco muertos."],
+    ["nota", "La policía los cerró deprisa. Yo creo que alguien con paciencia puede hacerlo mejor. Usted, por ejemplo."],
+    ["nota", "Mi método es sencillo. En el instante del crimen nadie compartía fila ni columna. Y quien estaba a solas con la víctima es culpable."],
+    ["nota", "Empiece por 1921. Aquella noche nadie mintió. Registre la casa, escuche a todos y ponga a cada cual en su sitio.\n\nUn amigo de la casa"]
+   ],
+   "cosas": [
+    {
+     "que": "chimenea",
+     "en": "32",
+     "t": "Aurelio cayó de cara al fuego. Lo reconocieron por el anillo, encajado a la fuerza en el meñique.",
+     "p": [["junto", "cuerpo", "chimenea"]]
+    },
+    {"que": "mesa", "en": "22", "t": "La cena está sin recoger. Hay seis platos, y esta noche había cinco personas en la casa.", "p": []},
+    {"que": "piano", "en": "04", "t": "Ceniza fresca sobre las teclas. En esta casa solo fuma puros Bruno.", "p": [["junto", "bruno", "piano"]]},
+    {"que": "fogon", "en": "53", "t": "La leche acaba de hervir. Reme no se había apartado ni un paso.", "p": [["junto", "reme", "fogon"]]},
+    {"que": "libreria", "en": "01", "t": "El polvo del suelo está intacto. Aquí no ha entrado nadie en toda la noche.", "p": [["vacia", "B"]]},
+    {
+     "que": "baul",
+     "en": "50",
+     "t": "Una carta de Tomás, el chófer: se despide y se marcha hoy mismo. Está escrita a máquina y sin firmar. Sus botas siguen aquí.",
+     "p": []
+    }
+   ],
+   "dichos": [
+    {"de": "elvira", "t": "No me levanté de la mesa. Discutimos, sí. Discutíamos todas las noches.", "p": [["junto", "elvira", "mesa"]]},
+    {"de": "bruno", "t": "Los oía a los dos. Aurelio me hablaba desde más a la izquierda que Reme. Siempre a gritos.", "p": [["oeste", "cuerpo", "reme"]]},
+    {"de": "reme", "t": "El doctor se había echado un rato en el dormitorio. Roncaba.", "p": [["en", "salcedo", "D"]]},
+    {"de": "salcedo", "t": "La señora estaba más a la izquierda que Aurelio. Yo dormía, pero uno oye las voces.", "p": [["oeste", "elvira", "cuerpo"]]}
+   ],
+   "giros": [
+
+   ],
+   "sitios": {
+    "aurelio": "33",
+    "elvira": "21",
+    "bruno": "05",
+    "reme": "54",
+    "salcedo": "40"
+   },
+   "preguntas": [
+    ["¿Quién estaba a solas con Aurelio?", "gente", ["elvira", "bruno", "reme", "salcedo"], 0],
+    ["¿Cómo lo reconocieron?", "texto", ["Por la cara", "Por el anillo", "Por la voz"], 1],
+    ["¿Qué sobraba en la mesa?", "texto", ["Una silla rota", "Una botella", "Un plato"], 2]
+   ],
+   "final": [
+    ["elvira", "Yo no lo maté. Me di la vuelta un momento y ya estaba en el fuego."],
+    ["", "Nadie la creyó. Las cuentas eran las cuentas: no había nadie más en el comedor."],
+    ["", "Elvira murió en la cárcel cinco años después. Dejó una hija, Inés."],
+    ["nota", "Impecable. Ha tardado menos que la policía. Pase al siguiente."]
+   ]
+  },
+  {
+   "ano": 1929,
+   "titulo": "Firma ajena",
+   "color": "23B685",
+   "victima": "bruno",
+   "gente": [
+    "ines",
+    "reme",
+    "salcedo",
+    "ibarra"
+   ],
+   "intro": [
+    ["", "Bruno heredó la casa. Le duró ocho años."],
+    ["nota", "Ya conoce el método. Esta vez hay una dificultad: quien mató a Bruno miente. Los demás dicen la verdad."],
+    ["nota", "No busque nervios ni sudores. Busque lo que no pueda ser cierto. Cuando lo encuentre, use «Sospecho»."]
+   ],
+   "cosas": [
+    {"que": "piano", "en": "04", "t": "Bruno cayó sobre las teclas. Entre las cuerdas hay una llave pequeña.", "p": [["junto", "cuerpo", "piano"]]},
+    {"que": "fogon", "en": "53", "t": "La cocina estaba cerrada por fuera, con candado, desde antes de la cena. Imposible entrar.", "p": [["vacia", "K"]]},
+    {"que": "planta", "en": "45", "t": "Una ampolla rota y aún húmeda. Es del maletín de Salcedo, y no lo suelta nunca.", "p": [["junto", "salcedo", "planta"]]},
+    {
+     "que": "caja",
+     "en": "01",
+     "cierra": "piano",
+     "t": "La escritura de la casa, a nombre de Ibarra. La firma de Bruno está calcada. En el polvo del suelo solo hay huellas de una persona.",
+     "p": [["cuantos", "B", 1]]
+    },
+    {"que": "mesa", "en": "22", "t": "Seis platos otra vez. Hoy también eran cinco. En la silla de Ibarra falta el abrecartas de plata que llevaba siempre.", "p": []},
+    {"que": "cama", "en": "41", "t": "Las sábanas a medio cambiar. Reme aún tenía la funda en la mano.", "p": [["junto", "reme", "cama"]]},
+    {
+     "que": "reloj",
+     "en": "21",
+     "nota": "Bruno sabe lo de la firma. Esta noche, en el salón, estará solo.",
+     "t": "Dentro de la caja del reloj alguien escondió una nota escrita a máquina.",
+     "p": []
+    }
+   ],
+   "dichos": [
+    {"de": "ines", "t": "Leía en la biblioteca. Es el único sitio de esta casa donde no me miran.", "p": [["en", "ines", "B"]]},
+    {"de": "reme", "t": "Salí al pasillo y la señorita Inés me quedaba más arriba. Ni levantó la vista del libro.", "p": [["norte", "ines", "reme"]]},
+    {"de": "salcedo", "t": "Reme estaba más abajo que yo. Yo miraba la lluvia y procuraba no mirar a nadie.", "p": [["norte", "salcedo", "reme"]]},
+    {"de": "ibarra", "t": "Pasé la velada en la cocina, con una tila. Los nervios, ya sabe.", "p": [["en", "ibarra", "K"]]}
+   ],
+   "giros": [
+    {
+     "tipo": "miente",
+     "dicho": 3,
+     "luego": {"t": "Está bien. No estaba en la cocina. Estaba más arriba que Bruno. Pero ya me iba.", "p": [["norte", "ibarra", "cuerpo"]]},
+     "cuenta": [["ibarra", "¿Con candado? Qué… qué casa tan mal organizada."], ["", "Ibarra deja de sonreír. Cambia su declaración."]],
+     "pista": "Compara lo que dice Ibarra con lo que encontraste en la cocina."
+    }
+   ],
+   "sitios": {
+    "bruno": "14",
+    "ibarra": "03",
+    "ines": "20",
+    "salcedo": "35",
+    "reme": "51"
+   },
+   "preguntas": [
+    ["¿Quién mató a Bruno?", "gente", ["ines", "ibarra", "reme", "salcedo"], 1],
+    ["¿Con qué?", "texto", ["Un candado", "Una ampolla", "Un abrecartas"], 2],
+    ["¿Por qué?", "texto", ["Había calcado su firma", "Le debía dinero", "Quería a Inés"], 0]
+   ],
+   "final": [
+    ["ibarra", "Yo solo quería la casa. Alguien me escribió diciendo que él lo sabía. Alguien que lo oye todo."],
+    ["", "Ibarra nunca supo quién le envió la nota. En la casa nadie tenía máquina de escribir."],
+    ["nota", "Muy bien visto lo del candado. La casa pasó a Inés. Merecía un poco de paz. No la tuvo."]
+   ]
+  },
+  {
+   "ano": 1934,
+   "titulo": "La silla de los muertos",
+   "color": "B794E0",
+   "victima": "salcedo",
+   "gente": [
+    "ines",
+    "reme",
+    "ferrer",
+    "roldan",
+    "zora"
+   ],
+   "intro": [
+    ["", "Inés organizó una sesión de espiritismo. Quería preguntarle algo a su madre."],
+    ["zora", "Los espíritus están muy habladores esta noche. Apaguen las luces."],
+    ["", "Cuando volvieron a encenderlas, el doctor Salcedo estaba muerto."],
+    ["nota", "Esta noche nadie mintió, se lo aseguro. Y aun así las cuentas no salen. A mí me costó una hora. Disfrute."]
+   ],
+   "cosas": [
+    {"que": "libreria", "en": "10", "t": "Cera roja en el lomo de los libros. Es de la vela que Madame Zora llevaba en la mano.", "p": [["junto", "zora", "libreria"]]},
+    {
+     "que": "butaca",
+     "en": "01",
+     "t": "Salcedo cayó al lado, estrangulado con un cordón de cortina. En el polvo de la biblioteca hay huellas de dos personas. Ni una más.",
+     "p": [["junto", "cuerpo", "butaca"], ["cuantos", "B", 2]]
+    },
+    {"que": "telefono", "en": "44", "t": "Descolgado. Ferrer llamaba a alguien cuando se fue la luz.", "p": [["junto", "ferrer", "telefono"]]},
+    {"que": "fogon", "en": "52", "t": "Reme calentaba caldo. Dice que los muertos dan hambre.", "p": [["junto", "reme", "fogon"]]},
+    {"que": "espejo", "en": "41", "t": "Pelos rubios en el marco, y debajo un velo negro. Madame Zora es pelirroja, y la viuda no enseña nunca el pelo.", "p": []},
+    {"que": "maleta", "en": "31", "t": "El equipaje de la viuda Roldán: un turbante de repuesto y la foto de un joven con gorra de chófer.", "p": []},
+    {
+     "que": "mesa",
+     "en": "22",
+     "nota": "Pregúntele a Salcedo a quién enterró de verdad en 1921. Él firmó el papel.",
+     "t": "Seis platos. Debajo del mantel, una nota escrita a máquina.",
+     "p": []
+    }
+   ],
+   "dichos": [
+    {"de": "ines", "t": "Yo no pasé de la puerta del dormitorio. No quería oír la respuesta.", "p": [["en", "ines", "D"]]},
+    {"de": "reme", "t": "Vi a la viuda entrar en la biblioteca. Iba derecha, sin tropezar. Para llevar velo…", "p": [["en", "roldan", "B"]]},
+    {"de": "ferrer", "t": "Desde mi sitio, la señorita Inés quedaba más arriba. Reme, más abajo.", "p": [["norte", "ines", "ferrer"]]},
+    {"de": "roldan", "t": "El doctor estaba más arriba que yo. Le oí decir un nombre. Tomás.", "p": [["norte", "cuerpo", "roldan"]]},
+    {"de": "zora", "t": "El doctor me quedaba a la derecha. Noté su energía. Y su colonia.", "p": [["oeste", "zora", "cuerpo"]]}
+   ],
+   "giros": [
+    {
+     "tipo": "misma",
+     "a": "zora",
+     "b": "roldan",
+     "cuenta": [
+      ["", "Nadie las vio nunca juntas. El turbante estaba en la maleta de la viuda."],
+      ["zora", "Me llamo Lucía. Tomás, el chófer, era mi hermano. Nunca volvió a casa."]
+     ],
+     "pista": "En la biblioteca caben dos personas y te salen tres. ¿Alguien ha visto juntas a la viuda y a la médium?"
+    }
+   ],
+   "sitios": {
+    "salcedo": "02",
+    "zora": "11",
+    "ines": "30",
+    "ferrer": "45",
+    "reme": "53"
+   },
+   "preguntas": [
+    ["¿Quién mató a Salcedo?", "gente", ["ferrer", "ines", "zora", "reme"], 2],
+    ["¿Con qué?", "texto", ["Un cordón de cortina", "Caldo envenenado", "Una vela"], 0],
+    ["¿Qué buscaba?", "texto", ["La herencia de Inés", "A su hermano, el chófer", "Un tratamiento"], 1]
+   ],
+   "final": [
+    ["zora", "Le pregunté a quién había enterrado en 1921. Se echó a llorar. No quise esperar a que acabara."],
+    ["", "Salcedo no llegó a contestar. Su libro de visitas de 1921 tenía una página arrancada."],
+    ["nota", "Una historia triste. No le dé demasiadas vueltas a lo del chófer. Siga adelante."]
+   ]
+  },
+  {
+   "ano": 1941,
+   "titulo": "Pollo para seis",
+   "color": "FFC93C",
+   "victima": "reme",
+   "gente": [
+    "ines",
+    "ferrer",
+    "leo",
+    "quim"
+   ],
+   "intro": [
+    ["", "Inés se casó con Ferrer. Reme siguió en la cocina: veinte años sirviendo platos y callándose cosas."],
+    ["reme", "Mañana le cuento una cosa, señorita. Mañana, cuando se vayan todos."],
+    ["", "No hubo mañana."],
+    ["nota", "Todos dicen la verdad. El albañil, también. Le confieso que este plano no me gusta. Si no le sale, pase al siguiente."]
+   ],
+   "cosas": [
+    {"que": "libreria", "en": "02", "t": "Yeso fresco en el suelo, con la forma de las botas de Quim. Las marcas acaban aquí.", "p": [["junto", "quim", "libreria"]]},
+    {"que": "butaca", "en": "00", "t": "El suelo de la biblioteca está recién encerado, sin una sola marca. Nadie lo ha pisado.", "p": [["vacia", "B"]]},
+    {"que": "piano", "en": "13", "t": "Una copa y una silla caliente. En el salón hubo una persona, y nadie más.", "p": [["cuantos", "S", 1]]},
+    {
+     "que": "cama",
+     "en": "51",
+     "t": "Reme está al lado, golpeada con un candelabro. No soltó su libreta: «Pollo para seis». Siempre seis.",
+     "p": [["junto", "cuerpo", "cama"]]
+    },
+    {"que": "baul", "en": "31", "cierra": "cama", "t": "La libreta de Reme decía dónde estaba la llave. Dentro, los papeles de Ferrer: ni capitán ni Ferrer.", "p": []},
+    {"que": "planta", "en": "45", "t": "Tierra recién regada. Inés tenía la regadera en la mano.", "p": [["junto", "ines", "planta"]]},
+    {
+     "que": "mesa",
+     "en": "22",
+     "nota": "La cocinera ha visto sus papeles. Mañana se lo contará a Inés.",
+     "t": "Seis platos y cinco personas. En el sexto quedan huesos: alguien ha cenado. Y otra nota.",
+     "p": []
+    }
+   ],
+   "dichos": [
+    {"de": "ines", "t": "Leo tocaba el piano. Mal, pero lo oía.", "p": [["junto", "leo", "piano"]]},
+    {"de": "ferrer", "t": "Yo estaba más abajo que Reme. La vi un momento antes. Viva, claro.", "p": [["norte", "cuerpo", "ferrer"]]},
+    {"de": "leo", "t": "El tío Ferrer se quedó en el dormitorio. No quiso venir a oírme.", "p": [["en", "ferrer", "D"]]},
+    {"de": "quim", "t": "Leo estaba más arriba que yo, y a mi derecha. Lo oía a través… lo oía bien, vaya.", "p": [["norte", "leo", "quim"], ["oeste", "quim", "leo"]]}
+   ],
+   "giros": [
+    {
+     "tipo": "hueco",
+     "en": "12",
+     "cuenta": [
+      ["", "Golpeas el muro. Suena a hueco."],
+      ["quim", "Hay un pasillo dentro. Me escribieron para que lo tapiara por fuera y no preguntara. Pagaban muy bien."],
+      ["quim", "Había un colchón. Y no olía a viejo."]
+     ],
+     "pista": "Quim no cabe en ninguna casilla del plano. ¿Y si el plano no lo enseña todo? Mira qué muro toca la librería."
+    }
+   ],
+   "sitios": {
+    "quim": "12",
+    "reme": "41",
+    "ferrer": "50",
+    "leo": "03",
+    "ines": "35"
+   },
+   "preguntas": [
+    ["¿Quién mató a Reme?", "gente", ["quim", "leo", "ines", "ferrer"], 3],
+    ["¿Por qué?", "texto", ["Por el pollo", "Conocía su nombre falso", "Quería echar a Leo"], 1],
+    ["¿Qué hacía Reme cada noche?", "texto", ["Robar comida", "Escribir notas", "Servir un plato de más"], 2]
+   ],
+   "final": [
+    ["ferrer", "Iba a contarlo todo por la mañana. Me avisaron."],
+    ["", "Inés mandó cerrar el pasillo. Quim puso los ladrillos, pero apuntó una cosa en su cuaderno: había más de un muro así."],
+    ["nota", "Un escondite antiguo, de cuando la guerra. No tiene más importancia. Le queda un plano."]
+   ]
+  },
+  {
+   "ano": 1947,
+   "titulo": "Baile de máscaras",
+   "color": "4FC3D9",
+   "victima": "baltasar",
+   "gente": [
+    "ines",
+    "leo",
+    "quim",
+    "amparo"
+   ],
+   "intro": [
+    ["", "Inés quiso vender la casa y dio un baile para enseñarla. Todos fueron con máscara y capa."],
+    ["amparo", "Un comprador sin dinero, un baile de máscaras y esta casa. Yo habría venido aunque no me invitaran."],
+    ["", "A medianoche apareció Baltasar en el invernadero, con su capa y su máscara. Muerto."],
+    ["nota", "Los testigos no mienten y no hay nadie en las paredes. Se lo digo para que no pierda el tiempo."]
+   ],
+   "cosas": [
+    {
+     "que": "estatua",
+     "en": "55",
+     "t": "El cuerpo cayó a los pies de la estatua. Lleva la capa y la máscara de Baltasar. Debajo de la máscara, unas gafas.",
+     "p": [["junto", "cuerpo", "estatua"]]
+    },
+    {"que": "planta", "en": "25", "t": "Hay marcas del bastón de Baltasar por todo el invernadero. Estuvo aquí.", "p": [["en", "baltasar", "I"]]},
+    {"que": "libreria", "en": "10", "t": "El abanico de Inés, abierto junto a los libros. Aún huele a ella.", "p": [["junto", "ines", "libreria"]]},
+    {"que": "fogon", "en": "52", "t": "Un cuaderno con la tinta húmeda. Amparo escribía aquí.", "p": [["junto", "amparo", "fogon"]]},
+    {"que": "mesa", "en": "22", "t": "Seis platos. Quim apuraba el postre sin sentarse.", "p": [["junto", "quim", "mesa"]]},
+    {"que": "maleta", "en": "31", "t": "El equipaje de Baltasar: un billete de barco para mañana, a otro nombre, y un seguro de vida.", "p": []},
+    {
+     "que": "espejo",
+     "en": "51",
+     "nota": "En esta casa ya funcionó una vez. Un muerto con su ropa, y nadie vuelve a buscarle.",
+     "t": "Una nota encajada en el marco, escrita a máquina.",
+     "p": []
+    }
+   ],
+   "dichos": [
+    {"de": "ines", "t": "Leo estaba más a la derecha que Baltasar. Los distinguí por el bastón.", "p": [["oeste", "baltasar", "leo"]]},
+    {"de": "quim", "t": "Doña Inés estaba más arriba que yo. Yo, a lo mío, con el flan.", "p": [["norte", "ines", "quim"]]},
+    {"de": "amparo", "t": "Baltasar me quedaba más arriba. Se reía. Para estar arruinado, se reía mucho.", "p": [["norte", "baltasar", "amparo"]]},
+    {"de": "amparo", "t": "Leo también estaba en el invernadero. Eso lo tengo apuntado.", "p": [["en", "leo", "I"]]}
+   ],
+   "giros": [
+    {
+     "tipo": "victima",
+     "es": "leo",
+     "cuenta": [["", "Le quitas la máscara. Debajo están las gafas de Leo."], ["", "Baltasar no está muerto. Le puso su capa a otro y pensaba embarcar mañana."]],
+     "pista": "El muerto llevaba gafas debajo de la máscara. Baltasar no usa. ¿Quién sí?"
+    }
+   ],
+   "sitios": {
+    "baltasar": "34",
+    "leo": "45",
+    "ines": "00",
+    "quim": "21",
+    "amparo": "53"
+   },
+   "preguntas": [
+    ["¿Quién ha muerto?", "gente", ["baltasar", "quim", "leo", "amparo"], 2],
+    ["¿Quién fue?", "gente", ["amparo", "baltasar", "ines", "quim"], 1],
+    ["¿Para qué?", "texto", ["Para desaparecer", "Para heredar", "Para vengar a Reme"], 0]
+   ],
+   "final": [
+    ["baltasar", "La idea no fue mía. Me la pasaron por debajo de la puerta. Ponía que en esta casa ya había funcionado una vez."],
+    ["amparo", "¿Una vez? ¿Cuándo?"],
+    ["nota", "Cinco de cinco. Nunca había llegado nadie tan lejos."],
+    ["nota", "Me gustaría conocerle. Venga a cenar el sábado. Le pondremos un plato."]
+   ]
+  },
+  {
+   "ano": 1953,
+   "titulo": "Un plato de más",
+   "color": "F2504B",
+   "victima": "quim",
+   "gente": [
+    "ines",
+    "zora",
+    "amparo",
+    "tu"
+   ],
+   "intro": [
+    ["", "Vas. Claro que vas."],
+    ["ines", "¿Que le invité yo? No. Yo también recibí una nota. Todos la recibimos."],
+    ["quim", "He traído el cuaderno. Después de cenar les enseño por dónde se entra."],
+    ["", "Se va la luz. Tres segundos. Cuando vuelve, Quim está muerto."],
+    ["", "Esta vez no hay carta. Nadie te dice cuántos mienten ni qué puedes creer."]
+   ],
+   "cosas": [
+    {
+     "que": "fogon",
+     "en": "54",
+     "t": "Quim está en el suelo de la cocina. La puerta tenía el cerrojo echado por dentro. No había nadie más.",
+     "p": [["cuantos", "K", 1]]
+    },
+    {"que": "caja", "en": "43", "t": "Quim cayó al lado. Le falta una hoja al cuaderno: el dibujo de los muros.", "p": [["junto", "cuerpo", "caja"]]},
+    {
+     "que": "piano",
+     "en": "05",
+     "t": "La tapa aún vibra. Inés tocaba a oscuras y a solas. La puerta del salón estaba atascada.",
+     "p": [["junto", "ines", "piano"], ["en", "ines", "S"], ["solo", "ines"]]
+    },
+    {"que": "libreria", "en": "11", "t": "Una vela y un pelo rubio. Zora volvió a la biblioteca donde mató al doctor.", "p": [["en", "zora", "B"]]},
+    {"que": "planta", "en": "25", "t": "Colillas recién apagadas en la maceta. Alguien ha arañado el yeso de la pared buscando una rendija.", "p": []},
+    {"que": "mesa", "en": "22", "t": "Seis platos. Estáis cinco. El sexto está servido y aún humea.", "p": [["junto", "tu", "mesa"]]},
+    {"que": "planos", "en": "31", "t": "Tu caja, con los cinco planos resueltos. Los pones uno encima de otro, a la luz.", "planos": true, "p": []}
+   ],
+   "dichos": [
+    {"de": "ines", "t": "Zora estaba más abajo que yo. Se oían sus pulseras.", "p": [["norte", "ines", "zora"]]},
+    {"de": "zora", "t": "Usted estaba más abajo que yo, y a mi derecha. Le reconocí por los pasos.", "p": [["norte", "zora", "tu"]]},
+    {"de": "amparo", "t": "Estuve con Inés todo el rato. Pregúntele.", "p": [["misma", "amparo", "ines"]]},
+    {"de": "tu", "t": "Amparo estaba más abajo que yo. Vi la brasa de su cigarro.", "p": [["norte", "tu", "amparo"]]},
+    {"de": "tu", "t": "Y no estaba en mi misma habitación. De eso no hay duda.", "p": [["distinta", "tu", "amparo"]]}
+   ],
+   "giros": [
+    {
+     "tipo": "miente",
+     "dicho": 2,
+     "luego": {"t": "Vale. Buscaba el pasillo por mi cuenta, al lado de la maceta. Quería la exclusiva. No he matado a nadie.", "p": [["junto", "amparo", "planta"]]},
+     "cuenta": [["amparo", "Miento fatal. Es de escribir solo verdades."], ["", "Mentir no la convierte en culpable. Esta vez, no."]],
+     "pista": "Inés tocaba a solas. Amparo dice que estuvo con ella."
+    },
+    {
+     "tipo": "hueco",
+     "en": "42",
+     "cuenta": [
+      ["", "Sobra una fila. Sobra una columna. Se cruzan en este muro."],
+      ["", "En los cinco planos sobraban también. Siempre se cruzaban dentro de una pared."],
+      ["", "Pones la oreja. Al otro lado, alguien respira."]
+     ],
+     "pista": "Busca la fila y la columna donde no hay nadie. Mira qué hay donde se cruzan."
+    }
+   ],
+   "sitios": {
+    "quim": "53",
+    "ines": "04",
+    "zora": "10",
+    "tu": "21",
+    "amparo": "35"
+   },
+   "preguntas": [
+    ["¿Quién está dentro del muro?", "gente", ["salcedo", "aurelio", "elvira", "ferrer", "bruno", "baltasar"], 1],
+    ["Entonces, ¿quién murió de cara al fuego en 1921?", "gente", ["bruno", "leo", "tomas", "ibarra"], 2],
+    ["¿Quién te mandó los planos?", "gente", ["ines", "amparo", "quim", "aurelio"], 3]
+   ],
+   "final": [
+    ["aurelio", "Treinta y dos años. Treinta y dos años esperando a que alguien mirase las paredes."],
+    ["aurelio", "Diseñé la mejor casa del país y todos hablaban de las cortinas. Tenía que verla alguien que supiera ver."],
+    ["ines", "Mi madre murió en la cárcel por matarte."],
+    ["aurelio", "Tu madre nunca me preguntó qué había detrás del comedor."],
+    ["", "La «e» de su máquina estaba torcida. Lo estaba en todas las notas. También en las que te mandó a ti."]
+   ],
+   "decision": {
+    "t": "Inés te da el martillo de Quim y te deja elegir.",
+    "opciones": [
+     [
+      "Abrir el muro",
+      [
+       ["", "Aurelio sale parpadeando. Pregunta si han venido los periódicos."],
+       ["amparo", "Ha venido uno. Voy a escribir sobre Elvira. A usted no pienso nombrarle."],
+       ["", "Aquella noche, por primera vez en treinta y dos años, Inés puso los platos justos."]
+      ]
+     ],
+     [
+      "Llamar a la policía y sentarse a esperar",
+      [
+       ["", "Os sentáis delante del muro. Él habla durante horas. Nadie le contesta."],
+       ["ines", "Es lo que más le duele. Déjele."],
+       ["", "Al amanecer se lo llevan. En la mesa quedan cinco platos. Los contáis dos veces."]
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

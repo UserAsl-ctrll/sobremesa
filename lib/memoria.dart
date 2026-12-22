@@ -34,6 +34,10 @@ class Memoria extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Partida a medias, para seguir donde se dejó.
+  String? aMedias(String k) => _p.getString('$k:a_medias');
+  void guarda(String k, String? v) => v == null ? _p.remove('$k:a_medias') : _p.setString('$k:a_medias', v);
+
   void cambiaSonido() {
     Sonido.activo = !Sonido.activo;
     _p.setBool('silencio', !Sonido.activo);

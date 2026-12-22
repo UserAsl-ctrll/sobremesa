@@ -15,6 +15,9 @@ import 'migas_reglas.dart' hide enMano, Pieza, Ficha;
 import 'niveles.dart';
 import 'picante.dart';
 import 'picante_ia.dart';
+import 'plato.dart';
+import 'plato_piezas.dart' show Retrato;
+import 'plato_reglas.dart' show Plato;
 import 'sonido.dart';
 import 'ultimo.dart';
 import 'ultimo_reglas.dart' show Caso;
@@ -23,23 +26,25 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   Future<dynamic> lee(String f) async => jsonDecode(await rootBundle.loadString('assets/$f.json'));
-  final contenido = Contenido.deJson(await lee('niveles') as Map<String, dynamic>, await lee('batallas') as List, await lee('ultimo') as List, await lee('picante_ia') as Map<String, dynamic>);
+  final contenido = Contenido.deJson(await lee('niveles') as Map<String, dynamic>, await lee('batallas') as List, await lee('ultimo') as List, await lee('picante_ia') as Map<String, dynamic>, await lee('plato') as Map<String, dynamic>);
   runApp(App(contenido, Memoria(await SharedPreferences.getInstance())));
 }
 
 /// Todo lo que se lee de `assets/` al arrancar.
 class Contenido {
-  Contenido.deJson(Map<String, dynamic> niveles, List<dynamic> batallas, List<dynamic> ultimo, Map<String, dynamic> ia)
+  Contenido.deJson(Map<String, dynamic> niveles, List<dynamic> batallas, List<dynamic> ultimo, Map<String, dynamic> ia, Map<String, dynamic> plato)
       : retos = [for (final x in niveles['bocado'] as List) Reto.deJson(x as Map<String, dynamic>)],
         planos = [for (final x in niveles['croqueta'] as List) Plano.deJson(x as Map<String, dynamic>)],
         mapas = [for (final x in batallas) Mapa.deJson(x as Map<String, dynamic>)],
         casos = [for (final x in ultimo) Caso.deJson(x as Map<String, dynamic>)],
-        cerebro = Cerebro.deJson(ia);
+        cerebro = Cerebro.deJson(ia),
+        plato = Plato.deJson(plato);
   final List<Reto> retos;
   final List<Plano> planos;
   final List<Mapa> mapas;
   final List<Caso> casos;
   final Cerebro cerebro;
+  final Plato plato;
 }
 
 class App extends StatelessWidget {
@@ -62,7 +67,7 @@ class Portada extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Contenido(:retos, :planos, :mapas, :casos, :cerebro) = contenido;
+    final Contenido(:retos, :planos, :mapas, :casos, :cerebro, :plato) = contenido;
     final margen = MediaQuery.paddingOf(context);
     return Scaffold(
       body: ListenableBuilder(
@@ -84,11 +89,11 @@ class Portada extends StatelessWidget {
                               Text('Cinco juegos para cuando nadie se levanta', textAlign: TextAlign.center, style: letra(17, color: tenue)),
                             ]),
                           ),
-                          _tablero(context, 'picante', rojo, -.03, 'Picante', 'Cartas y faroles para 2 a 5', memoria.jugadas == 0 ? 'Contra la app o con amigos' : '${memoria.ganadas} ganadas de ${memoria.jugadas}', _adornoCartas(), () => Mesas(memoria: memoria, cerebro: cerebro)),
-                          _tablero(context, 'migas', verde, .025, 'Guerra de migas', 'Hormigas contra merienda', '${memoria.resueltos('migas', mapas.length)} de ${mapas.length}', _adornoMigas(), () => Niveles(titulo: 'Guerra de migas', clave: 'migas', total: mapas.length, color: verde, capitulos: const {0: 'La merienda', 5: 'La gran reina', 10: 'Dos reinas'}, memoria: memoria, abre: (i) => Migas(mapas, i, memoria))),
-                          _tablero(context, 'ultimo', morado, -.02, 'El último en entrar', 'Quien llega tarde, miente', '${memoria.resueltos('ultimo', casos.length)} de ${casos.length}', _adornoUltimo(), () => Niveles(titulo: 'El último en entrar', clave: 'ultimo', total: casos.length, color: morado, capitulos: const {0: 'Tres sospechosos', 3: 'Cuatro sospechosos', 8: 'Cinco sospechosos'}, memoria: memoria, abre: (i) => Ultimo(casos, i, memoria))),
-                          _tablero(context, 'bocado', azul, .02, 'Eres lo que comiste', 'Ajedrez con digestión', '${memoria.resueltos('bocado', retos.length)} de ${retos.length}', _adornoAjedrez(), () => Niveles(titulo: 'Eres lo que comiste', clave: 'bocado', total: retos.length, color: azul, capitulos: const {0: 'Torres y alfiles', 8: 'Llega el caballo', 16: 'Peones y agujeros', 24: 'La dama y el rey', 32: 'Banquete'}, memoria: memoria, abre: (i) => Bocado(retos, i, memoria))),
-                          _tablero(context, 'croqueta', amarillo, -.02, 'La última croqueta', '¿Quién se la comió?', '${memoria.resueltos('croqueta', planos.length)} de ${planos.length}', _adornoCroqueta(), () => Niveles(titulo: 'La última croqueta', clave: 'croqueta', total: planos.length, color: amarillo, capitulos: const {0: 'Tres salas', 8: 'Cuatro salas', 18: 'Pistas en negativo', 28: 'Cinco salas'}, memoria: memoria, abre: (i) => Croqueta(planos, i, memoria))),
+                          _tablero(context, 'plato', amarillo, -.02, 'Un plato de más', 'Seis asesinatos, una casa', '${memoria.resueltos('plato', plato.casos.length)} de ${plato.casos.length}', _adornoPlato(), () => Caja(plato: plato, memoria: memoria, sueltos: () => Niveles(titulo: 'La última croqueta', clave: 'croqueta', total: planos.length, color: amarillo, capitulos: const {0: 'Tres salas', 8: 'Cuatro salas', 18: 'Pistas en negativo', 28: 'Cinco salas'}, memoria: memoria, abre: (i) => Croqueta(planos, i, memoria)))),
+                          _tablero(context, 'picante', rojo, .025, 'Picante', 'Cartas y faroles para 2 a 5', memoria.jugadas == 0 ? 'Contra la app o con amigos' : '${memoria.ganadas} ganadas de ${memoria.jugadas}', _adornoCartas(), () => Mesas(memoria: memoria, cerebro: cerebro)),
+                          _tablero(context, 'migas', verde, -.02, 'Guerra de migas', 'Hormigas contra merienda', '${memoria.resueltos('migas', mapas.length)} de ${mapas.length}', _adornoMigas(), () => Niveles(titulo: 'Guerra de migas', clave: 'migas', total: mapas.length, color: verde, capitulos: const {0: 'La merienda', 5: 'La gran reina', 10: 'Dos reinas'}, memoria: memoria, abre: (i) => Migas(mapas, i, memoria))),
+                          _tablero(context, 'ultimo', morado, .02, 'El último en entrar', 'Quien llega tarde, miente', '${memoria.resueltos('ultimo', casos.length)} de ${casos.length}', _adornoUltimo(), () => Niveles(titulo: 'El último en entrar', clave: 'ultimo', total: casos.length, color: morado, capitulos: const {0: 'Tres sospechosos', 3: 'Cuatro sospechosos', 8: 'Cinco sospechosos'}, memoria: memoria, abre: (i) => Ultimo(casos, i, memoria))),
+                          _tablero(context, 'bocado', azul, -.02, 'Eres lo que comiste', 'Ajedrez con digestión', '${memoria.resueltos('bocado', retos.length)} de ${retos.length}', _adornoAjedrez(), () => Niveles(titulo: 'Eres lo que comiste', clave: 'bocado', total: retos.length, color: azul, capitulos: const {0: 'Torres y alfiles', 8: 'Llega el caballo', 16: 'Peones y agujeros', 24: 'La dama y el rey', 32: 'Banquete'}, memoria: memoria, abre: (i) => Bocado(retos, i, memoria))),
                           Padding(
                             padding: EdgeInsets.zero,
                             child: TextButton.icon(onPressed: memoria.cambiaSonido, icon: Icon(Sonido.activo ? Icons.volume_up_rounded : Icons.volume_off_rounded, color: tenue), label: Text(Sonido.activo ? 'Sonido activado' : 'Sonido apagado', style: letra(15, color: tenue))),
@@ -160,9 +165,7 @@ class Portada extends StatelessWidget {
         Positioned(left: 6, bottom: -4, child: Transform.rotate(angle: -.1, child: Domino(dibujo('torre', 26, color: tinta), dibujo('alfil', 26, color: tinta), alto: 38))),
       ]);
 
-  Widget _adornoCroqueta() => Stack(clipBehavior: Clip.none, children: [
-        Positioned(left: 0, top: -8, child: dibujo('aguacate', 54)),
-        Positioned(right: -2, top: -8, child: dibujo('platano', 54)),
-        Positioned(left: 22, bottom: -10, child: dibujo('croqueta', 66)),
+  Widget _adornoPlato() => Stack(clipBehavior: Clip.none, children: [
+        for (final (i, q) in const ['baltasar', 'zora', 'quim'].indexed) Positioned(left: i * 29.0, top: i == 1 ? 0 : 14, child: Transform.rotate(angle: (i - 1) * .13, child: Retrato(q, 58))),
       ]);
 }

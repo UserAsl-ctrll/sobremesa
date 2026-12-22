@@ -1,7 +1,7 @@
 name: sobremesa
 description: "Cinco juegos de mesa para la sobremesa."
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ^3.14.4
@@ -25,6 +25,7 @@ flutter:
     - assets/niveles.json
     - assets/batallas.json
     - assets/ultimo.json
+    - assets/plato.json
     - assets/picante_ia.json
     - assets/svg/
     - assets/sonidos/
@@ -35,3 +36,6 @@ flutter:
     - family: BagelFatOne
       fonts:
         - asset: assets/fuentes/BagelFatOne.ttf
+    - family: MaquinaCoja
+      fonts:
+        - asset: assets/fuentes/MaquinaCoja.ttf

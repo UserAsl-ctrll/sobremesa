@@ -40,5 +40,61 @@ for i, c in enumerate(C, 1):
     n = len(c["orden"])
     s = [list(o) for o in it.permutations(range(n)) if all(F[t](o, q, a, b) != (o[q] == n - 1) for q, (t, a, b) in enumerate(c["frases"]))]
     if s != [c["orden"]] or not c["pregunta"] or not c["confesion"]: mal += 1; print("MAL último", i, s)
-total = len(N["bocado"]) + len(N["croqueta"]) + len(C)
+# Un plato de más: sin el giro no hay solución; con él, una. Y ningún otro giro del mismo tipo lo arregla.
+J = json.load(open("assets/plato.json")); H = J["casa"]
+sala = lambda x: H[x[0]][x[1]] if H[x[0]][x[1]] != "#" else x
+P = lambda s: (int(s[0]), int(s[1]))
+def cierto(p,a,O):
+    t=p[0];v=[a.get(q,None) if isinstance(q,str) else q for q in p[1:]]
+    j=lambda x,o:abs(x[0]-O[o][0])+abs(x[1]-O[o][1])==1
+    if t=='en':return sala(v[0])==p[2]
+    if t=='noen':return sala(v[0])!=p[2]
+    if t=='junto':return j(v[0],p[2])
+    if t=='nojunto':return not j(v[0],p[2])
+    if t=='misma':return sala(v[0])==sala(v[1])
+    if t=='distinta':return sala(v[0])!=sala(v[1])
+    if t=='oeste':return v[0][1]<v[1][1]
+    if t=='norte':return v[0][0]<v[1][0]
+    if t=='vacia':return all(sala(x)!=p[1] for x in a.values())
+    if t=='cuantos':return len({x for x in a.values() if sala(x)==p[1]})==p[2]
+    if t=='solo':return len({x for x in a.values() if sala(x)==sala(v[0])})==1
+    raise Exception(t)
+def resuelve(c,ps,huecos=(),misma=None,cuerpo=None,tope=5):
+    O={o['que']:P(o['en']) for o in c['cosas']};B=set(O.values())
+    g=c['gente']+[c['victima']];cu=cuerpo or c['victima']
+    ren=lambda q:(misma[0] if misma and q==misma[1] else q)
+    ps=[[p[0]]+[ren(cu if q=='cuerpo' else q) if isinstance(q,str) else q for q in p[1:]] for p in ps if p]
+    g=[q for q in g if not misma or q!=misma[1]]
+    C=[(r,k) for r in range(6) for k in range(6) if (r,k) not in B and (H[r][k]!='#' or (r,k) in huecos)]
+    D={}
+    for q in g:
+        D[q]=[x for x in C if all(cierto(p,{q:x},O) for p in ps if (p[0] in('en','noen','junto','nojunto') and p[1]==q)) and not any(p[0]=='vacia' and sala(x)==p[1] for p in ps)]
+    g.sort(key=lambda q:len(D[q]));S=[]
+    def rec(i,a):
+        if len(S)>=tope:return
+        if i==len(g):
+            if all(cierto(p,a,O) for p in ps):S.append(dict(a))
+            return
+        for x in D[g[i]]:
+            if any(x[0]==y[0] or x[1]==y[1] for y in a.values()):continue
+            a[g[i]]=x
+            if all(cierto(p,a,O) for p in ps if p[0] in('oeste','norte','misma','distinta') and p[1] in a and p[2] in a):rec(i+1,a)
+            del a[g[i]]
+    rec(0,{});return S
+for c in J["casos"]:
+    junta = lambda L: [p for o in L for p in o["p"]]
+    E, D = junta(c["cosas"]), [d for d in c["dichos"]]
+    kw, antes, otros = {}, len(resuelve(c, E + junta(D))), []
+    g, parejas = c["gente"] + [c["victima"]], list(it.combinations(c["gente"] + [c["victima"]], 2))
+    if c["giros"]:
+        k = c["giros"][0]
+        muros, juntas, muertos = [x for x in ((1, 2), (2, 4), (4, 2)) if resuelve(c, E + junta(D), [x])], [set(x) for x in parejas if resuelve(c, E + junta(D), misma=x)], [q for q in g if resuelve(c, E + junta(D), cuerpo=q)]
+        otros = [muros, juntas, muertos] == [[P(k["en"])] if k["tipo"] == "hueco" else [], [{k["a"], k["b"]}] if k["tipo"] == "misma" else [], [k["es"]] if k["tipo"] == "victima" else []]
+        if k["tipo"] == "miente": D[k["dicho"]] = k["luego"]
+        if k["tipo"] == "misma": kw["misma"] = (k["a"], k["b"])
+        if k["tipo"] == "victima": kw["cuerpo"] = k["es"]
+        if k["tipo"] == "hueco": kw["huecos"] = [P(k["en"])]
+    s = resuelve(c, E + junta(D), **kw)
+    if s != [{q: P(x) for q, x in c["sitios"].items()}] or antes != (0 if c["giros"] else 1) or otros is False: mal += 1; print("MAL plato", c["ano"], antes, s, otros)
+total = len(N["bocado"]) + len(N["croqueta"]) + len(C) + len(J['casos'])
 print(f"{total - mal}/{total} niveles con una sola solución"); raise SystemExit(mal > 0)
