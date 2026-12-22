@@ -1,0 +1,54 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sobremesa/main.dart';
+import 'package:sobremesa/memoria.dart';
+import 'package:sobremesa/sonido.dart';
+
+final niveles = jsonDecode(File('assets/niveles.json').readAsStringSync()) as Map<String, dynamic>;
+final mapas = leeMapas(jsonDecode(File('assets/batallas.json').readAsStringSync()) as List);
+final retos = leeRetos(niveles), planos = leePlanos(niveles);
+const tamanos = [(Size(320, 568), 1.0), (Size(360, 740), 1.5), (Size(390, 844), 1.0), (Size(820, 1180), 1.0)];
+
+Future<Memoria> pon(WidgetTester t, Widget Function(Memoria) w, {Size tam = const Size(390, 844), double letra = 1}) async {
+  t.view.physicalSize = tam;
+  t.view.devicePixelRatio = 1;
+  t.platformDispatcher.textScaleFactorTestValue = letra;
+  addTearDown(t.view.reset);
+  addTearDown(t.platformDispatcher.clearAllTestValues);
+  final m = Memoria(await SharedPreferences.getInstance());
+  Sonido.activo = false;
+  await t.pumpWidget(w(m));
+  await t.pumpAndSettle();
+  return m;
+}
+
+Finder clave(String x) => find.byKey(ValueKey(x));
+Future<void> toca(WidgetTester t, String k) async {
+  await t.ensureVisible(clave(k));
+  await t.pumpAndSettle();
+  await t.tap(clave(k));
+  await t.pumpAndSettle();
+}
+
+Future<void> arrastra(WidgetTester t, String a, String b) async {
+  await t.ensureVisible(clave(a));
+  await t.pumpAndSettle();
+  final g = await t.startGesture(t.getCenter(clave(a)));
+  await g.moveBy(const Offset(0, -25));
+  await t.pump();
+  await g.moveTo(t.getCenter(clave(b)));
+  await t.pump();
+  await g.up();
+  await t.pumpAndSettle();
+}
+
+Future<void> cargaLetras() async {
+  for (final f in ['Figtree', 'BagelFatOne']) {
+    await (FontLoader(f)..addFont(Future.value(File('assets/fuentes/$f.ttf').readAsBytesSync().buffer.asByteData()))).load();
+  }
+}

@@ -76,6 +76,8 @@ Future<void> ensenaReglas(BuildContext context, List<String> r) => showModalBott
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Cómo se juega', style: titular(26)),
           for (final t in r) Padding(padding: const EdgeInsets.only(top: 14), child: Text(t, style: letra(17))),
+          const SizedBox(height: 22),
+          Boton('Entendido', () => Navigator.pop(context), key: const ValueKey('entendido'), color: amarillo),
         ]),
       ),
     );
@@ -139,6 +141,44 @@ class Raya extends CustomPainter {
 
   @override
   bool shouldRepaint(Raya o) => false;
+}
+
+/// Dado con puntos. Por encima de 6 se enseñan dos.
+class Dado extends StatelessWidget {
+  const Dado(this.n, {super.key, this.lado = 24, this.color = crema, this.punto = tinta});
+  final int n;
+  final double lado;
+  final Color color, punto;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'fuerza $n',
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final v in [if (n > 6) 6, n > 6 ? n - 6 : n])
+            Container(
+              width: lado,
+              height: lado,
+              margin: EdgeInsets.only(left: n > 6 ? 1 : 0),
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(lado * .24), border: Border.all(color: tinta, width: 1.5)),
+              child: CustomPaint(painter: _Puntos(v, punto)),
+            ),
+        ]),
+      );
+}
+
+class _Puntos extends CustomPainter {
+  const _Puntos(this.n, this.color);
+  final int n;
+  final Color color;
+  @override
+  void paint(Canvas c, Size z) {
+    final q = Paint()..color = color;
+    for (final (x, y) in [if (n.isOdd) (0, 0), if (n > 1) ...[(-1, -1), (1, 1)], if (n > 3) ...[(1, -1), (-1, 1)], if (n == 6) ...[(-1, 0), (1, 0)]]) {
+      c.drawCircle(Offset(z.width * (.5 + x * .26), z.height * (.5 + y * .26)), z.width * .11, q);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Puntos o) => o.n != n || o.color != color;
 }
 
 /// Raíles y nodos grabados en el tablero, un tono más oscuro que su color.

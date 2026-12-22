@@ -1,7 +1,7 @@
 name: sobremesa
-description: "Tres juegos de mesa para la sobremesa."
+description: "Cuatro juegos de mesa para la sobremesa."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.4
@@ -23,6 +23,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/niveles.json
+    - assets/batallas.json
     - assets/svg/
     - assets/sonidos/
   fonts:
