@@ -32,4 +32,13 @@ for i, n in enumerate(N["croqueta"], 1):
             p = [f[k] * 5 + c[k] for k in range(5)]
             if not any(x in o for x in p) and all(ok(q, p) for q in n["f"]): sol.append(p)
     if sol != [n["r"]] or sum(s[x] == s[sol[0][4]] for x in sol[0][:4]) != 1: mal += 1; print("MAL croqueta", i, sol)
-print(f'{len(N["bocado"]) + len(N["croqueta"]) - mal}/{len(N["bocado"]) + len(N["croqueta"])} niveles con una sola solución'); raise SystemExit(mal > 0)
+F = {"antes": lambda o, q, a, b: o[q] < o[a], "despues": lambda o, q, a, b: o[q] > o[a], "justo": lambda o, q, a, b: o[q] - o[a] == 1,
+     "puesto": lambda o, q, a, b: o[q] == a, "primero": lambda o, q, a, b: o[a] == 0, "tarde": lambda o, q, a, b: o[a] >= 2,
+     "par": lambda o, q, a, b: o[a] < o[b], "seguidos": lambda o, q, a, b: abs(o[a] - o[b]) == 1, "miente": lambda o, q, a, b: o[a] == len(o) - 1}
+C = json.load(open("assets/ultimo.json"))
+for i, c in enumerate(C, 1):
+    n = len(c["orden"])
+    s = [list(o) for o in it.permutations(range(n)) if all(F[t](o, q, a, b) != (o[q] == n - 1) for q, (t, a, b) in enumerate(c["frases"]))]
+    if s != [c["orden"]] or not c["pregunta"] or not c["confesion"]: mal += 1; print("MAL último", i, s)
+total = len(N["bocado"]) + len(N["croqueta"]) + len(C)
+print(f"{total - mal}/{total} niveles con una sola solución"); raise SystemExit(mal > 0)

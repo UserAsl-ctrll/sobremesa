@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'sonido.dart';
 
 const carbon = Color(0xFF211F20), pizarra = Color(0xFF353133), crema = Color(0xFFF3EEE2), tinta = Color(0xFF211F20), tenue = Color(0xFFB8B2AC);
-const rojo = Color(0xFFF2504B), verde = Color(0xFF23B685), azul = Color(0xFF4FC3D9), amarillo = Color(0xFFFFC93C), morado = Color(0xFF7A5C99);
+const rojo = Color(0xFFF2504B), verde = Color(0xFF23B685), azul = Color(0xFF4FC3D9), amarillo = Color(0xFFFFC93C), morado = Color(0xFFB794E0);
 
 /// Personajes de la casa. También son los platos de Picante.
 const nombres = ['Plátano', 'Piña', 'Cactus', 'Aguacate', 'Tostada'];
@@ -141,6 +141,23 @@ class Raya extends CustomPainter {
 
   @override
   bool shouldRepaint(Raya o) => false;
+}
+
+/// Dorso rayado de las cartas.
+class Rayado extends CustomPainter {
+  const Rayado([this.color = tinta]);
+  final Color color;
+  @override
+  void paint(Canvas c, Size z) {
+    c.clipRRect(RRect.fromRectAndRadius(Offset.zero & z, const Radius.circular(8)));
+    final q = Paint()..color = color..strokeWidth = 1.6;
+    for (var x = -z.height; x < z.width; x += 7) {
+      c.drawLine(Offset(x, z.height), Offset(x + z.height, 0), q);
+    }
+  }
+
+  @override
+  bool shouldRepaint(Rayado o) => o.color != color;
 }
 
 /// Dado con puntos. Por encima de 6 se enseñan dos.

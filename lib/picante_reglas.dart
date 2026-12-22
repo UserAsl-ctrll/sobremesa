@@ -6,20 +6,22 @@ library;
 
 import 'dart:math';
 
+import 'picante_ia.dart';
+
 /// Carta partida: lleva dos comidas (o la misma dos veces).
 typedef Carta = ({int a, int b});
 
 bool lleva(Carta c, int plato) => c.a == plato || c.b == plato;
 bool doble(Carta c, int plato) => c.a == plato && c.b == plato;
 
-/// Manera de jugar de cada personaje: cuánto dice la verdad, con cuánta duda destapa y cuánto se lanza.
-typedef Caracter = ({double honesto, double duda, double lanzado, String mania});
+/// Manera de jugar de cada personaje: cuánto más o menos de lo normal duda, miente y se lanza. 1 es lo normal.
+typedef Caracter = ({double duda, double farol, double lanzado, String mania});
 const caracteres = <Caracter>[
-  (honesto: .62, duda: .33, lanzado: .75, mania: 'Miente por deporte'),
-  (honesto: .78, duda: .33, lanzado: .95, mania: 'Sirve a lo grande'),
-  (honesto: .86, duda: .41, lanzado: .55, mania: 'No se fía de nadie'),
-  (honesto: .78, duda: .24, lanzado: .85, mania: 'Se lo cree casi todo'),
-  (honesto: .97, duda: .34, lanzado: .60, mania: 'Casi nunca miente'),
+  (duda: 1, farol: 1.35, lanzado: 1, mania: 'Miente por deporte'),
+  (duda: 1, farol: 1, lanzado: 1.6, mania: 'Sirve a lo grande'),
+  (duda: 1.35, farol: 1, lanzado: 1, mania: 'No se fía de nadie'),
+  (duda: .75, farol: 1, lanzado: 1, mania: 'Se lo cree casi todo'),
+  (duda: 1, farol: .7, lanzado: 1, mania: 'Miente lo justo'),
 ];
 
 class Jugador {
@@ -93,45 +95,25 @@ class Mesa {
     return d;
   }
 
+  Grupo _agrupa(List<Carta> l) => (dobles: l.where((c) => doble(c, plato)).length, buenas: l.where((c) => lleva(c, plato) && !doble(c, plato)).length, malas: l.where((c) => !lleva(c, plato)).length);
+
   /// Qué haría la app: null para destapar o las cartas que sirve. Solo mira su propia mano y lo que es público.
-  List<Carta>? piensa() {
-    final c = caracteres[actual.personaje], mano = actual.mano;
-    if (obligado || mano.isEmpty) return null;
-    if (servido case final s?) {
-      if (_creible(s) + (_azar.nextDouble() - .5) * .16 < c.duda) return null;
+  /// Parte de lo aprendido en el entrenamiento y le da el toque de su personaje.
+  List<Carta>? piensa(Cerebro cerebro) {
+    if (obligado) return null;
+    final c = caracteres[actual.personaje], mano = _agrupa(actual.mano), n = servido?.cartas.length ?? 0;
+    final rival = jugadores[servido?.quien ?? _sigue(turno)].mano.length, op = jugadas(mano, n, rival), p = cerebro.pesos(mano, n, rival);
+    for (var i = 0; i < p.length; i++) {
+      final j = op[i];
+      p[i] *= j == null ? c.duda : (j.malas > 0 ? c.farol : 1) * (j.total > 1 ? c.lanzado : 1);
     }
-    final buenas = [for (final x in mano) if (lleva(x, plato)) x]..shuffle(_azar), malas = [for (final x in mano) if (!lleva(x, plato)) x]..shuffle(_azar);
-    if (buenas.isNotEmpty && (malas.isEmpty || _azar.nextDouble() < c.honesto)) {
-      var n = 1;
-      while (n < min(maxServidas, buenas.length) && _azar.nextDouble() < c.lanzado) {
-        n++;
-      }
-      return buenas.take(n).toList();
+    var x = _azar.nextDouble() * p.fold(0.0, (a, b) => a + b), i = 0;
+    while (i < p.length - 1 && (x -= p[i]) >= 0) {
+      i++;
     }
-    final n = _azar.nextDouble() < c.lanzado * .5 ? 2 : 1;
-    return [...malas, ...buenas].take(min(n, mano.length)).toList();
-  }
-
-  /// Probabilidad estimada de que lo servido sea verdad.
-  double _creible(Servido s) {
-    final sinVer = baraja();
-    for (final x in actual.mano) {
-      sinVer.remove(x);
-    }
-    final total = sinVer.length, con = sinVer.where((x) => lleva(x, plato)).length, n = s.cartas.length, mano = jugadores[s.quien].mano.length + n;
-    var tiene = 0.0;
-    for (var k = n; k <= mano; k++) {
-      tiene += _comb(con, k) * _comb(total - con, mano - k) / _comb(total, mano);
-    }
-    return tiene * .85;
-  }
-
-  static double _comb(int n, int k) {
-    if (k < 0 || k > n) return 0;
-    var r = 1.0;
-    for (var i = 0; i < k; i++) {
-      r = r * (n - i) / (i + 1);
-    }
-    return r;
+    final j = op[i];
+    if (j == null) return null;
+    final m = [...actual.mano]..shuffle(_azar);
+    return [...m.where((c) => doble(c, plato)).take(j.dobles), ...m.where((c) => lleva(c, plato) && !doble(c, plato)).take(j.buenas), ...m.where((c) => !lleva(c, plato)).take(j.malas)]..shuffle(_azar);
   }
 }

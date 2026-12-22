@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diseno.dart';
 import 'memoria.dart';
+import 'picante_ia.dart';
 import 'picante_reglas.dart';
 
 const _reglas = [
@@ -50,43 +51,41 @@ class CartaPartida extends StatelessWidget {
         boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 10, offset: Offset(-3, 1))],
       ),
       child: carta == null
-          ? Padding(padding: EdgeInsets.all(ancho * .12), child: const CustomPaint(painter: _Dorso(), child: SizedBox.expand()))
+          ? Padding(padding: EdgeInsets.all(ancho * .12), child: const CustomPaint(painter: Rayado(), child: SizedBox.expand()))
           : CustomPaint(painter: const Raya(vertical: false), child: Column(children: [mitad(carta!.a), mitad(carta!.b)])),
     );
   }
 }
 
-class _Dorso extends CustomPainter {
-  const _Dorso();
-  @override
-  void paint(Canvas c, Size z) {
-    c.clipRRect(RRect.fromRectAndRadius(Offset.zero & z, const Radius.circular(8)));
-    final q = Paint()..color = tinta..strokeWidth = 1.6;
-    for (var x = -z.height; x < z.width; x += 7) {
-      c.drawLine(Offset(x, z.height), Offset(x + z.height, 0), q);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Dorso o) => false;
-}
+enum _Modo { app, persona, grupo }
 
 enum _Silla { persona, app, vacia }
 
-/// Quién se sienta: cada personaje puede llevarlo una persona, la app o nadie.
+/// Contra quién se juega: mano a mano con la app, con otra persona o una mesa de hasta cinco.
 class Mesas extends StatefulWidget {
-  const Mesas({super.key, required this.memoria});
+  const Mesas({super.key, required this.memoria, required this.cerebro});
   final Memoria memoria;
+  final Cerebro cerebro;
   @override
   State<Mesas> createState() => _MesasState();
 }
 
 class _MesasState extends State<Mesas> {
+  var modo = _Modo.app;
+
+  /// Rival del mano a mano. Quien juega es siempre Plátano.
+  int rival = 1;
   final sillas = [_Silla.persona, _Silla.app, _Silla.app, _Silla.vacia, _Silla.vacia];
+
+  Map<int, bool> get mesa => switch (modo) {
+        _Modo.app => {0: true, rival: false},
+        _Modo.persona => {0: true, 1: true},
+        _Modo.grupo => {for (var p = 0; p < 5; p++) if (sillas[p] != _Silla.vacia) p: sillas[p] == _Silla.persona},
+      };
 
   @override
   Widget build(BuildContext context) {
-    final n = sillas.where((s) => s != _Silla.vacia).length, personas = sillas.where((s) => s == _Silla.persona).length;
+    final m = mesa, falta = !m.values.contains(true) ? 'Falta al menos una persona' : (m.length < 2 ? 'Faltan rivales' : null);
     return Pantalla(
       titulo: 'Picante',
       reglas: _reglas,
@@ -94,19 +93,62 @@ class _MesasState extends State<Mesas> {
         Expanded(
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), children: [
             Text('Di qué has servido. Miente si hace falta. A quien pillen, se come el picante.', style: letra(18, peso: FontWeight.w600)),
-            const SizedBox(height: 6),
-            Text('Toca cada silla para cambiar quién se sienta. Si jugáis varias personas, os pasáis el móvil.', style: letra(16, color: tenue)),
             const SizedBox(height: 16),
-            for (var p = 0; p < 5; p++) _silla(p),
+            _opcion(_Modo.app, 'Contra la app', 'Mano a mano. Unos tres minutos'),
+            _opcion(_Modo.persona, 'Contra una persona', 'Mano a mano, pasándoos este móvil'),
+            _opcion(_Modo.grupo, 'Mesa grande', 'Hasta cinco, mezclando personas y app'),
+            const SizedBox(height: 10),
+            ...switch (modo) {
+              _Modo.app => [Text('Elige rival', style: letra(16, color: tenue)), const SizedBox(height: 10), Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (var p = 1; p < 5; p++) _cara(p)]), const SizedBox(height: 12), Text('${nombres[rival]}: ${caracteres[rival].mania.toLowerCase()}', textAlign: TextAlign.center, style: letra(17, peso: FontWeight.w600))],
+              _Modo.persona => [Row(mainAxisAlignment: MainAxisAlignment.center, children: [dibujo(caras[0], 72), Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Text('contra', style: letra(17, color: tenue))), dibujo(caras[1], 72)]), const SizedBox(height: 12), Text('Antes de cada turno el móvil tapa las cartas, para que nadie vea las del otro', textAlign: TextAlign.center, style: letra(16, color: tenue))],
+              _Modo.grupo => [Text('Toca cada silla para cambiar quién se sienta', style: letra(16, color: tenue)), const SizedBox(height: 10), for (var p = 0; p < 5; p++) _silla(p)],
+            },
           ]),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-          child: Boton(personas == 0 ? 'Falta al menos una persona' : (n < 2 ? 'Faltan rivales' : 'Repartir'), key: const ValueKey('repartir'), color: rojo, personas == 0 || n < 2 ? null : () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => Picante(sillas: {for (var p = 0; p < 5; p++) if (sillas[p] != _Silla.vacia) p: sillas[p] == _Silla.persona}, memoria: widget.memoria)))),
+          child: Boton(falta ?? 'Repartir', key: const ValueKey('repartir'), color: rojo, falta != null ? null : () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => Picante(sillas: m, memoria: widget.memoria, cerebro: widget.cerebro)))),
         ),
       ]),
     );
   }
+
+  Widget _opcion(_Modo m, String t, String sub) {
+    final si = modo == m, sobre = si ? tinta : crema;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Semantics(
+        selected: si,
+        child: Material(
+          color: si ? rojo : pizarra,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            key: ValueKey('modo${m.name}'),
+            borderRadius: BorderRadius.circular(18),
+            onTap: () {
+              toque();
+              setState(() => modo = m);
+            },
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: titular(20, color: sobre)), Text(sub, style: letra(15, color: si ? tinta : tenue))])),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cara(int p) => Semantics(
+        button: true,
+        selected: rival == p,
+        label: nombres[p],
+        child: GestureDetector(
+          key: ValueKey('rival$p'),
+          onTap: () {
+            toque('nota$p');
+            setState(() => rival = p);
+          },
+          child: AnimatedContainer(duration: const Duration(milliseconds: 160), padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: rival == p ? amarillo : pizarra, borderRadius: BorderRadius.circular(18)), child: dibujo(caras[p], 48)),
+        ),
+      );
 
   Widget _silla(int p) {
     final s = sillas[p], color = switch (s) { _Silla.persona => amarillo, _Silla.app => crema, _Silla.vacia => pizarra }, sobre = s == _Silla.vacia ? tenue : tinta;
@@ -138,11 +180,12 @@ class _MesasState extends State<Mesas> {
 }
 
 class Picante extends StatefulWidget {
-  const Picante({super.key, required this.sillas, required this.memoria, this.azar});
+  const Picante({super.key, required this.sillas, required this.memoria, required this.cerebro, this.azar});
 
   /// Personaje → si lo lleva una persona.
   final Map<int, bool> sillas;
   final Memoria memoria;
+  final Cerebro cerebro;
   final Random? azar;
   @override
   State<Picante> createState() => _PicanteState();
@@ -183,7 +226,7 @@ class _PicanteState extends State<Picante> {
     final m = mesa, t = mesa.turno, r = mesa.ronda;
     Future.delayed(const Duration(milliseconds: 1300), () {
       if (!mounted || m != mesa || t != mesa.turno || r != mesa.ronda || destape != null) return;
-      final c = mesa.piensa();
+      final c = mesa.piensa(widget.cerebro);
       c == null ? _destapa() : _sirve(c);
     });
   }
@@ -200,7 +243,7 @@ class _PicanteState extends State<Picante> {
   void _destapa() {
     setState(() => destape = mesa.destapa());
     golpe(destape!.verdad ? 'encaja' : 'peligro');
-    if (mesa.ganador case final g?) widget.memoria.partida(ganada: mesa.jugadores[g].humano);
+    if (mesa.ganador case final g? when widget.sillas.containsValue(false)) widget.memoria.partida(ganada: mesa.jugadores[g].humano);
   }
 
   void _otraRonda() => setState(() {
@@ -214,7 +257,7 @@ class _PicanteState extends State<Picante> {
     setState(() {
       while (mesa.ganador == null) {
         mesa.reparte();
-        for (var c = mesa.piensa(); c != null; c = mesa.piensa()) {
+        for (var c = mesa.piensa(widget.cerebro); c != null; c = mesa.piensa(widget.cerebro)) {
           mesa.sirve(c);
         }
         destape = mesa.destapa();

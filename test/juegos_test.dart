@@ -11,6 +11,7 @@ import 'package:sobremesa/main.dart';
 import 'package:sobremesa/picante.dart';
 import 'package:sobremesa/picante_reglas.dart';
 
+import '../herramientas/equilibrio.dart' show duelo, trucos;
 import 'ayuda.dart';
 
 void main() {
@@ -39,6 +40,27 @@ void main() {
         expect({for (final s in r.pasos) s.quien: s.casilla}, {for (var q = 0; q < 5; q++) q: p.sitios[q]});
         expect(p.unCulpable(p.sitios) && p.fallos(p.sitios).isEmpty && !Plano.repite(p.sitios), isTrue);
       }
+    });
+    test('Picante: la app juega siempre legal y ningún truco simple le gana', () {
+      final r = Random(2);
+      for (var k = 0; k < 300; k++) {
+        final m = Mesa([for (var p = 0; p < 2 + k % 4; p++) Jugador(p, humano: false)], r);
+        while (m.ganador == null) {
+          final c = m.piensa(cerebro);
+          expect(c == null ? m.servido != null : c.isNotEmpty && c.length <= maxServidas && !m.obligado, isTrue);
+          if (c != null) {
+            m.sirve(c);
+          } else {
+            m.destapa();
+            if (m.ganador == null) m.reparte();
+          }
+        }
+      }
+      trucos.forEach((nombre, truco) {
+        for (var p = 0; p < 5; p++) {
+          expect(duelo(cerebro, p, truco, 400), lessThan(50), reason: '$nombre contra $p');
+        }
+      });
     });
     test('Picante: el picante se lo come quien toca y el doble pica dos veces', () {
       for (final (cartas, come, n) in [([(a: 0, b: 1)], 1, 1), ([(a: 0, b: 0)], 1, 2), ([(a: 2, b: 1)], 0, 1), ([(a: 0, b: 0), (a: 2, b: 2)], 0, 1)]) {
@@ -79,10 +101,10 @@ void main() {
       }
     });
     testWidgets('Picante: partidas enteras a $tam x$letra', (t) async {
-      for (final (s, sillas) in [{0: true, 2: false, 3: false}, {0: true, 1: true}, {0: true, 1: true, 2: false, 3: false, 4: false}].indexed) {
-        final m = await pon(t, (m) => MaterialApp(key: ValueKey(s), home: Picante(sillas: sillas, memoria: m, azar: Random(s))), tam: tam, letra: letra);
+      for (final (s, sillas) in [{0: true, 4: false}, {0: true, 1: true}, {0: true, 2: false, 3: false}, {0: true, 1: true, 2: false, 3: false, 4: false}].indexed) {
+        final m = await pon(t, (m) => MaterialApp(key: ValueKey(s), home: Picante(sillas: sillas, memoria: m, cerebro: cerebro, azar: Random(s))), tam: tam, letra: letra);
         final antes = m.jugadas, r = Random(s);
-        for (var k = 0; m.jugadas == antes; k++) {
+        for (var k = 0; clave('otra').evaluate().isEmpty; k++) {
           expect(k, lessThan(900), reason: 'la partida no acaba');
           bool activo(String b) => clave(b).evaluate().isNotEmpty && (t.widget(clave(b)) as dynamic).alTocar != null;
           if (activo('soy')) {
@@ -105,12 +127,12 @@ void main() {
         }
         await t.pump(const Duration(seconds: 2));
         await t.pumpAndSettle();
-        expect(clave('otra'), findsOneWidget);
+        expect(m.jugadas - antes, sillas.containsValue(false) ? 1 : 0, reason: 'solo cuentan las partidas contra la app');
       }
     });
     testWidgets('Portada, niveles y sillas a $tam x$letra', (t) async {
-      await pon(t, (m) => App(retos, planos, mapas, m), tam: tam, letra: letra);
-      for (final (j, dentro) in [('bocado', 'c0'), ('croqueta', 'figura0'), ('migas', 'mitad0a')]) {
+      await pon(t, (m) => App(contenido, m), tam: tam, letra: letra);
+      for (final (j, dentro) in [('bocado', 'c0'), ('croqueta', 'figura0'), ('migas', 'mitad0a'), ('ultimo', 'persona0')]) {
         await toca(t, j);
         await toca(t, 'nivel2');
         expect(clave(dentro), findsOneWidget);
@@ -125,6 +147,15 @@ void main() {
         await t.pumpAndSettle();
       }
       await toca(t, 'picante');
+      await toca(t, 'rival4');
+      expect(find.textContaining('miente lo justo'), findsOneWidget);
+      await toca(t, 'modopersona');
+      await toca(t, 'repartir');
+      expect(clave('soy'), findsOneWidget, reason: 'entre personas, el móvil empieza tapado');
+      expect(clave('mano0'), findsNothing);
+      await t.tap(find.byTooltip('Volver'));
+      await t.pumpAndSettle();
+      await toca(t, 'modogrupo');
       await toca(t, 'silla0');
       expect(find.text('Falta al menos una persona'), findsOneWidget);
       await toca(t, 'silla0');

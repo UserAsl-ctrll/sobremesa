@@ -25,6 +25,7 @@ class Memoria extends ChangeNotifier {
   /// Siempre hay tres niveles abiertos por delante: atascarse en uno no te deja sin jugar.
   bool abierto(String juego, int i, int total) => i < resueltos(juego, total) + 3 || estrellas(juego, i) > 0;
 
+  /// Partidas de Picante contra la app. Las que son solo entre personas no cuentan.
   int get jugadas => _p.getInt('picante_jugadas') ?? 0;
   int get ganadas => _p.getInt('picante_ganadas') ?? 0;
   void partida({required bool ganada}) {
