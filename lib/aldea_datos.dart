@@ -30,7 +30,8 @@ class Opcion {
 
 enum Gobierno {
   democracia(Opcion('Democracia', 'La asamblea vota cada ley y cada doce días hay elecciones. Sabes lo que piensa la gente, porque te lo dice.', .6, .2, -.1)),
-  dictadura(Opcion('Dictadura', 'Mandas y se hace. Nadie te vota, pero nadie te dice la verdad: el apoyo que ves incluye el miedo.', -.8, -.1, .4));
+  dictadura(Opcion('Dictadura', 'Mandas y se hace. Nadie te vota, pero nadie te dice la verdad: el apoyo que ves incluye el miedo.', -.8, -.1, .4)),
+  comunismo(Opcion('Comunismo', 'Todo es de todos. Cada oficio manda a una persona al consejo, y el consejo vota. Hay un plan que cumplir, y miedo a decirte que no se cumple.', -.35, .9, .1));
 
   const Gobierno(this.o);
   final Opcion o;
@@ -83,6 +84,41 @@ enum Ley {
   final List<Opcion> opciones;
   final int alEmpezar;
   final bool soloDictadura;
+}
+
+/// Las facciones que pueden nacer. Los números, como en `Opcion`: qué defienden. `ayuda` es lo que aportan sentadas a tu lado.
+enum Bando {
+  libres('Voz Libre', 'Quieren menos normas y decidir entre todos', 'Se investiga un 25 % más rápido', 0xFF2F8C86, 1, 0, -.3),
+  iguales('Olla Común', 'Quieren que nadie tenga más que nadie', 'Se gasta un 8 % menos de comida', 0xFFC62F3B, 0, 1, 0),
+  firmes('Mano Firme', 'Quieren normas claras, castigo y un muro fuerte', 'La guardia acierta un 20 % más', 0xFF26304F, -.4, 0, 1),
+  callados('Los del Silencio', 'Creen que los muertos son un castigo', 'El miedo se pasa el doble de rápido', 0xFF7D62A8, -.3, .1, .4);
+
+  const Bando(this.nombre, this.texto, this.ayuda, this.color, this.libertad, this.igualdad, this.orden);
+  final String nombre, texto, ayuda;
+  final int color;
+  final double libertad, igualdad, orden;
+  Bando get contrario => switch (this) { libres => firmes, firmes => libres, iguales => firmes, callados => libres };
+}
+
+/// Lo duro que viene el invierno. `fuerza` multiplica muertos, ventiscas, ratas y lo pronto que la gente se acostumbra a lo bueno.
+enum Invierno {
+  suave('Suave', 'Para aprender. Pocos muertos y gente paciente', .65),
+  duro('Duro', 'Ventiscas, ratas y gente que se acostumbra a vivir bien y quiere más', 1),
+  cruel('Cruel', 'Pocas aldeas llegan a la primavera', 1.3);
+
+  const Invierno(this.nombre, this.texto, this.fuerza);
+  final String nombre, texto;
+  final double fuerza;
+}
+
+/// Clases de muertos: vida, paso y lo que muerden el muro.
+enum Muerto {
+  normal(3, .5, 1),
+  corredor(2, 1, .8),
+  bruto(10, .35, 4);
+
+  const Muerto(this.vida, this.paso, this.muro);
+  final double vida, paso, muro;
 }
 
 enum Edificio {

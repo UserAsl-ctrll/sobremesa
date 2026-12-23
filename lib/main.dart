@@ -154,12 +154,12 @@ class Portada extends StatelessWidget {
 
   String _pieAldea() {
     final n = memoria.numero('aldea_dias', 0);
-    return n == 0 ? 'Democracia o dictadura: tú decides' : 'Tu mandato más largo: $n días';
+    return n == 0 ? 'Con votos, con miedo o con un plan' : 'Tu mandato más largo: $n días';
   }
 
   Widget _adornoAldea() => Stack(clipBehavior: Clip.none, children: [
         Positioned(right: 0, top: 0, child: RawImage(image: Dibujos.edificio(Edificio.cabana), width: 84, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
-        Positioned(left: 0, bottom: 0, child: RawImage(image: Dibujos.zombi(0), width: 26, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
+        Positioned(left: 0, bottom: 0, child: RawImage(image: Dibujos.zombi(0), width: 52, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
         Positioned(left: 40, bottom: 0, child: RawImage(image: Dibujos.de('fuego0'), width: 28, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
       ]);
 

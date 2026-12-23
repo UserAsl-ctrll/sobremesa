@@ -25,7 +25,8 @@ const _guia = [
   ('Gobiernas a dieciocho personas', 'Es invierno y fuera del muro andan los muertos. Tu meta: llegar a la primavera, el día ${finInvierno + 1}, con la aldea viva y contigo al mando.'),
   ('No mueves a nadie. Das órdenes', 'Repartes los oficios, haces las leyes y decides qué se construye y qué se investiga. Cada cual come, duerme, trabaja, se enamora y se pelea por su cuenta.'),
   ('Todo el mundo recuerda', 'Si alguien pasa hambre, pierde a un ser querido o le quitas la razón, no se le olvida. Toca a una persona y verás qué siente, qué recuerda y por qué te apoya o no.'),
-  ('Democracia o dictadura', 'Con votos, la asamblea puede decirte que no, y te pueden echar en las urnas. Sin votos, mandas y se hace. Pero el miedo hace callar a la gente, y no sabrás qué piensa hasta que sea tarde.'),
+  ('Tres formas de mandar', 'En democracia, la asamblea puede decirte que no y te pueden echar en las urnas. En dictadura mandas y se hace, pero el miedo hace callar a la gente. En comunismo todo es de todos, vota un consejo de oficios y hay un plan que cumplir. Si fallar da miedo, te mentirán con las cuentas.'),
+  ('La gente se organiza', 'Quienes piensan parecido forman facciones, cada una con su color. Piden cosas, hacen huelgas, se pelean entre sí y ayudan si se les escucha. Contentar a una suele molestar a otra. Las verás en Gente.'),
   ('Para empezar', 'Comida y leña, lo primero: cuatro días de reserva dan tranquilidad. Los muertos llegan de noche desde el tercer día, y cada siete viene una horda. El consejo de arriba te dirá lo más urgente.'),
 ];
 
@@ -124,13 +125,22 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
       m.ponNumero('aldea_guia', 1);
       if (!mounted) return;
     }
-    final g = await _panel<Gobierno>(context, 'Cómo vas a mandar', (x, _) => [
+    var v = m.numero('aldea_primaveras', 0) == 0 ? Invierno.suave : Invierno.duro;
+    final g = await _panel<Gobierno>(context, 'Cómo vas a mandar', (x, pinta) => [
+          Text('El invierno', style: ax(20, color: _naranja)),
+          const SizedBox(height: 6),
+          _elige([for (final i in Invierno.values) (i, i.nombre)], v, (i) {
+            v = i;
+            pinta();
+          }),
+          Padding(padding: const EdgeInsets.only(top: 6, bottom: 14), child: Text('${v.texto}.', style: ax(16))),
+          Text('El gobierno', style: ax(20, color: _naranja)),
           Text('Se puede cambiar a mitad de partida, pero la gente lo recordará.', style: ax(16)),
           for (final g in Gobierno.values) ...[const SizedBox(height: 12), Boton(g.o.nombre, () => Navigator.pop(x, g), key: ValueKey('gobierno_${g.name}'), sub: g.o.texto, fuerte: false)],
         ]);
     if (g == null || !mounted) return;
     final s = Random().nextInt(1 << 30);
-    await _juega(Aldea(semilla: s, gobierno: g), s);
+    await _juega(Aldea(semilla: s, gobierno: g, invierno: v), s);
   }
 
   @override
@@ -332,7 +342,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     _leidas = a.cronica.length;
     _noticia = t;
     _noticiaHasta = mundo.reloj + (g ? 6 : 3.5);
-    if (t.contains('horda') || t.contains('agujero')) {
+    if (t.contains('horda') || t.contains('ventisca') || t.startsWith('Arde') || t.contains('agujero')) {
       Sonido.toca('campana');
     } else if (t.startsWith('Muere') || t.contains('ya no es')) {
       Sonido.toca('mala');
@@ -352,7 +362,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     final s = a.asuntos.first;
     if (s.tipo == 'primavera') widget.memoria.ponNumero('aldea_primaveras', widget.memoria.numero('aldea_primaveras', 0) + 1);
     _enfoca(s);
-    Sonido.toca(const {'mordida', 'protesta', 'plaga'}.contains(s.tipo) ? 'peligro' : 'campana');
+    Sonido.toca(const {'mordida', 'protesta', 'plaga', 'huelga', 'choque'}.contains(s.tipo) ? 'peligro' : 'campana');
   }
 
   /// Lleva la vista a donde pasa, dejando sitio debajo para la tarjeta del asunto.
@@ -502,7 +512,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
             FittedBox(child: Text(t, style: ax(14, color: pizarra))),
           ]),
         );
-    final d = a.comida / max(1, a.gastoComida), m = a.madera / max(1, a.gastoMadera);
+    final d = a.comidaVista / max(1, a.gastoComida), m = a.maderaVista / max(1, a.gastoMadera);
     return Semantics(
       button: true,
       label: 'Ver las cuentas',
@@ -517,7 +527,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
             c('Leña', _dias(m), m < 2.5),
             c('Gente', '${a.gente.length}', a.gente.length < 8),
             c('Ánimo', '${a.animo.round()}', a.animo < 40),
-            c(a.gobierno == Gobierno.dictadura && a.ley(Ley.informantes) == 0 ? 'Dicen apoyo' : 'Apoyo', '${a.apoyo.round()}', a.apoyo < 40),
+            c(a.callan ? 'Dicen apoyo' : 'Apoyo', '${a.apoyo.round()}', a.apoyo < 40),
           ]),
         ),
       ),
@@ -556,6 +566,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (p != null) Padding(padding: const EdgeInsets.only(right: 12), child: Retrato(p, 44)),
             Expanded(child: Text(s.titulo, style: ax(23))),
+            if (p?.bando != null && const {'exige', 'huelga', 'choque'}.contains(s.tipo)) Container(width: 16, height: 28, color: Color(p!.bando!.color)),
           ]),
           const SizedBox(height: 6),
           Text(s.texto, style: ax(17)),
@@ -593,6 +604,7 @@ class AldeaFinal extends StatelessWidget {
           Text(a.final_ ?? '', style: ax(25)),
           const SizedBox(height: 12),
           for (final (t, v) in [
+            ('Invierno', a.invierno.nombre),
             ('Días al mando', '${a.dia}'),
             ('Personas vivas', '${a.gente.length}'),
             ('Personas enterradas', '${a.muertos}'),

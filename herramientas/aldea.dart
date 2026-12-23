@@ -1,5 +1,5 @@
 /// Mide Empalizada: juega muchos inviernos con formas de gobernar muy distintas y cuenta qué pasa.
-/// Uso: dart run herramientas/aldea.dart [segundos] [forma]   (sin forma, todas)
+/// Uso: dart run herramientas/aldea.dart [segundos] [forma] [suave|duro|cruel]   (sin forma, todas)
 ///      dart run herramientas/aldea.dart cronica [semilla] [forma]: la historia entera de una partida.
 library;
 
@@ -18,6 +18,18 @@ void _administra(Aldea a, {int guardias = 3}) {
           ? null
           : [Edificio.taller, Edificio.torre, Edificio.enfermeria, Edificio.huerto, Edificio.escuela].where((e) => !a.hay(e) && a.puedeConstruir(e)).firstOrNull;
   if (e != null) a.construye(e);
+}
+
+/// El invierno con el que se mide.
+var invierno = Invierno.duro;
+
+/// Lo que haría con las facciones quien quiere llevarse bien con todo el mundo: habla con ellas y sienta a su lado a la más grande.
+void _corteja(Aldea a) {
+  for (final f in a.conocidas) {
+    a.habla(f);
+  }
+  if (a.conocidas.isNotEmpty && a.conocidas.every((f) => !f.consejera)) a.nombra(a.conocidas.reduce((x, y) => a.miembros(x.bando).length >= a.miembros(y.bando).length ? x : y));
+  if (a.gobierno == Gobierno.comunismo && a.puedeContar && a.dia % 5 == 0) a.cuentaDeVerdad();
 }
 
 typedef Forma = ({Gobierno g, void Function(Aldea) dia, int Function(Aldea, Asunto) responde});
@@ -59,16 +71,32 @@ final formas = <String, Forma>{
   }, responde: (x, a) => switch (a.tipo) { 'protesta' => x.apoyoReal > 40 ? 1 : 0, 'robo' => 1, 'trama' => 0, 'forasteros' => x.comida > x.gastoComida * 2.5 ? 1 : 2, 'mordida' => x.medicina >= 2 ? 0 : 1, 'pelea' => 3, _ => 0 }),
   'dictador amable': (g: Gobierno.dictadura, dia: (a) {
     _administra(a, guardias: 4);
+    _corteja(a);
     if (a.puedeFiesta) a.fiesta();
   }, responde: (x, a) => switch (a.tipo) { 'protesta' => 1, 'trama' => 1, 'forasteros' => 1, _ => 0 }),
   'demócrata amable': (g: Gobierno.democracia, dia: (a) {
     _administra(a, guardias: 4);
+    _corteja(a);
     if (a.puedeFiesta) a.fiesta();
   }, responde: (x, a) => switch (a.tipo) { 'protesta' => 1, 'trama' => 1, 'forasteros' => 1, _ => 0 }),
+  'comunista amable': (g: Gobierno.comunismo, dia: (a) {
+    _administra(a, guardias: 4);
+    _corteja(a);
+    if (a.puedeFiesta) a.fiesta();
+  }, responde: (x, a) => switch (a.tipo) { 'protesta' => 1, 'trama' => 1, 'forasteros' => 1, 'plan_fallo' => 0, _ => 0 }),
+  'comunista duro': (g: Gobierno.comunismo, dia: (a) {
+    _administra(a, guardias: 5);
+    for (final (l, i) in const [(Ley.reunion, 1), (Ley.toque, 1), (Ley.jornada, 2)]) {
+      if (a.dia > 2 && a.ley(l) != i && a.puedeProponer(l)) a.propone(l, i);
+    }
+    for (final f in a.conocidas) {
+      a.prohibe(f);
+    }
+  }, responde: (x, a) => switch (a.tipo) { 'plan' => 1, 'plan_fallo' => 1, 'congreso' => 1, 'protesta' => 3, 'huelga' => 2, 'exige' => 2, 'robo' => 2, 'trama' => 0, 'forasteros' => 2, _ => 1 }),
 };
 
 Aldea _juega(int semilla, Forma f, {int dias = finInvierno + 2, void Function(Aldea)? mira}) {
-  final a = Aldea(semilla: semilla, gobierno: f.g);
+  final a = Aldea(semilla: semilla, gobierno: f.g, invierno: invierno);
   var ya = 0;
   while (a.final_ == null && a.dia < dias) {
     if (a.asuntos.isNotEmpty) {
@@ -84,6 +112,10 @@ Aldea _juega(int semilla, Forma f, {int dias = finInvierno + 2, void Function(Al
 }
 
 void main(List<String> x) {
+  if (Invierno.values.asNameMap()[x.lastOrNull] case final i?) {
+    invierno = i;
+    x = x.sublist(0, x.length - 1);
+  }
   if (x.firstOrNull == 'cronica') {
     final a = _juega(x.length > 1 ? int.parse(x[1]) : 1, formas[x.length > 2 ? x[2] : 'demócrata atento']!, mira: (a) {
       stdout.writeln('día ${a.dia}: ${a.gente.length} personas (${a.gente.where((p) => p.enferma).length} enfermas), comida ${a.comida.round()} (+${(a.ayer['comida'] ?? 0).round()} −${a.gastoComida.round()}), madera ${a.madera.round()} (+${(a.ayer['madera'] ?? 0).round()} −${a.gastoMadera.round()}), hierro ${a.hierro.round()}, medicina ${a.medicina.round()}, caza ${(a.caza * 100).round()} %, saber ${a.saber.toStringAsFixed(1)}, apoyo ${a.apoyoReal.round()}, ánimo ${a.animo.round()}, muro ${(a.muro.fold(0.0, (n, t) => n + t.vida.clamp(0, 1)) / a.muro.length * 100).round()} % | ${[for (final o in Oficio.values) if (a.cuantos(o) > 0) '${o.name} ${a.cuantos(o)}'].join(' ')}');
@@ -99,7 +131,7 @@ void main(List<String> x) {
   final seg = x.isEmpty ? 50 : int.parse(x.first), van = x.length > 1 ? [x[1]] : formas.keys.toList(), r = Stopwatch()..start();
   for (final (k, n) in van.indexed) {
     var partidas = 0, llega = 0, vivos = 0, muertos = 0, inv = 0, pasos = 0;
-    var apoyo = 0.0, animo = 0.0;
+    var apoyo = 0.0, animo = 0.0, bandos = 0.0;
     final fin = <String, int>{}, asuntos = <String, int>{};
     final guerras = <int>{};
     while (r.elapsedMilliseconds < seg * 1000 * (k + 1) / van.length) {
@@ -115,11 +147,12 @@ void main(List<String> x) {
         apoyo += a.apoyoReal;
         animo += a.animo;
       } else {
-        fin.update(a.final_!.contains('vacía') ? 'vacía' : a.final_!.contains('elecciones') ? 'urnas' : 'levantamiento', (v) => v + 1, ifAbsent: () => 1);
+        fin.update(a.final_!.contains('vacía') ? 'vacía' : a.final_!.contains('elecciones') || a.final_!.contains('congreso') ? 'urnas' : 'levantamiento', (v) => v + 1, ifAbsent: () => 1);
       }
+      bandos += a.facciones.length;
       muertos += a.muertos;
       inv += a.inventos.length;
     }
-    stdout.writeln('$n: $partidas partidas, llega a primavera el ${100 * llega ~/ partidas} %. ${llega == 0 ? '' : 'Quedan ${vivos ~/ llega}, apoyo ${apoyo ~/ llega}, ánimo ${animo ~/ llega}. '}Mueren ${(muertos / partidas).toStringAsFixed(1)}, inventan ${(inv / partidas).toStringAsFixed(1)}, guerra civil en el ${100 * guerras.length ~/ partidas} %. Finales $fin\n   asuntos por partida: ${asuntos.entries.map((e) => '${e.key} ${(e.value / partidas).toStringAsFixed(1)}').join(', ')}. ${(r.elapsedMicroseconds / (k + 1) / max(1, pasos)).round()} µs por paso');
+    stdout.writeln('$n: $partidas partidas, llega a primavera el ${100 * llega ~/ partidas} %. ${llega == 0 ? '' : 'Quedan ${vivos ~/ llega}, apoyo ${apoyo ~/ llega}, ánimo ${animo ~/ llega}. '}Mueren ${(muertos / partidas).toStringAsFixed(1)}, inventan ${(inv / partidas).toStringAsFixed(1)}, facciones ${(bandos / partidas).toStringAsFixed(1)}, guerra civil en el ${100 * guerras.length ~/ partidas} %. Finales $fin\n   asuntos por partida: ${asuntos.entries.map((e) => '${e.key} ${(e.value / partidas).toStringAsFixed(1)}').join(', ')}. ${(r.elapsedMicroseconds / (k + 1) / max(1, pasos)).round()} µs por paso');
   }
 }

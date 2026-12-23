@@ -34,9 +34,9 @@ Aldea vivida(int semilla, int dia, [Gobierno g = Gobierno.democracia]) {
 /// Una partida parada en cada tipo de asunto, como texto guardado.
 final Map<String, String> asuntos = () {
   final vistos = <String, String>{};
-  for (var s = 0; s < 40 && vistos.length < 12; s++) {
-    final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 2]);
-    if (s % 2 == 1) a.leyes[Ley.informantes] = 1;
+  for (var s = 0; s < 60 && vistos.length < 17; s++) {
+    final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3]);
+    if (s % 3 == 1) a.leyes[Ley.informantes] = 1;
     while (a.final_ == null && a.dia < 42) {
       if (a.asuntos.isNotEmpty) {
         vistos.putIfAbsent(a.asuntos.first.tipo, () => jsonEncode(a.aJson()));
@@ -55,7 +55,7 @@ void main() {
 
   for (final (tam, letra) in tamanos) {
     testWidgets('todo cabe en ${tam.width.toInt()}×${tam.height.toInt()} con letra $letra', (t) async {
-      final a = vivida(3, 12), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
+      final a = vivida(3, 12, Gobierno.comunismo), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
       for (final p in ['cuentas', 'panel_trabajo', 'panel_leyes', 'panel_obras', 'panel_saber', 'panel_gente', 'panel_diario']) {
         await t.tap(k(p));
         await t.pumpAndSettle();
@@ -63,6 +63,7 @@ void main() {
         await t.tap(k('cierra'));
         await t.pumpAndSettle();
       }
+      expect(a.conocidas, isNotEmpty);
       expect(m.aMedias('aldea'), isNotNull);
       await t.tap(k('panel_gente'));
       await t.pumpAndSettle();
@@ -72,7 +73,7 @@ void main() {
     });
 
     testWidgets('cada asunto cabe en ${tam.width.toInt()} con letra $letra', (t) async {
-      expect(asuntos.length, greaterThanOrEqualTo(11), reason: '${asuntos.keys}');
+      expect(asuntos.length, greaterThanOrEqualTo(16), reason: '${asuntos.keys}');
       for (final s in asuntos.values) {
         final a = Aldea.deJson(jsonDecode(s) as Map<String, dynamic>);
         final tipo = a.asuntos.first.tipo, n = a.asuntos.length;
@@ -93,7 +94,9 @@ void main() {
       await pulsa(t, 'aldea_nueva');
       expect(find.text('Cómo se juega'), findsOneWidget);
       await pulsa(t, 'aldea_entendido');
-      await pulsa(t, 'gobierno_dictadura');
+      await pulsa(t, 'elige_cruel');
+      expect(find.text('${Invierno.cruel.texto}.'), findsOneWidget);
+      await pulsa(t, 'gobierno_comunismo');
       expect(k('mapa'), findsOneWidget);
       final a = Aldea(semilla: 9);
       while (a.final_ == null) {
@@ -161,5 +164,38 @@ void main() {
     await pon(t, (_) => _app(AldeaPantalla(memoria: m)));
     await pulsa(t, 'aldea_seguir');
     expect(k('mapa'), findsOneWidget);
+  });
+
+  testWidgets('se habla con una facción, se le da un sitio y se prohíbe', (t) async {
+    final a = vivida(3, 12), f = a.conocidas.first, n = f.bando.name;
+    await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
+    await t.tap(k('panel_gente'));
+    await t.pumpAndSettle();
+    await pulsa(t, 'habla_$n');
+    expect(a.puedeHablar(f), isFalse);
+    await pulsa(t, 'nombra_$n');
+    expect(f.consejera, isTrue);
+    await pulsa(t, 'prohibe_$n');
+    expect(f.prohibida, isTrue);
+    expect(find.textContaining('prohibidos'), findsOneWidget);
+  });
+
+  testWidgets('hacer la revolución pide confirmarlo, y se puede contar el almacén', (t) async {
+    final a = vivida(3, 6);
+    await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
+    await t.tap(k('panel_leyes'));
+    await t.pumpAndSettle();
+    await pulsa(t, 'cambia_comunismo');
+    expect(a.gobierno, Gobierno.democracia);
+    await pulsa(t, 'cambia_comunismo');
+    expect(a.gobierno, Gobierno.comunismo);
+    await t.tap(k('cierra'));
+    await t.pumpAndSettle();
+    a.mentira['comida'] = 50;
+    await t.tap(k('cuentas'));
+    await t.pumpAndSettle();
+    await pulsa(t, 'recuento');
+    expect(find.textContaining('Faltan 50 raciones'), findsOneWidget);
+    expect(a.mentira, isEmpty);
   });
 }
