@@ -90,7 +90,7 @@ class SitioPintor extends CustomPainter {
     final a = m.a, v = a.visita;
     if (v == null) return;
     m.encuadra(s, .12);
-    final e = m.escala, verde = a.dia > finInvierno, h = v.hora, q = Paint()
+    final e = m.escala, verde = a.verde, h = v.hora, q = Paint()
       ..isAntiAlias = false
       ..filterQuality = e < 1.05 ? FilterQuality.medium : FilterQuality.none;
     c.save();

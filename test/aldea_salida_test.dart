@@ -330,7 +330,7 @@ void main() {
     expect(a.expediciones.length, 2);
     hasta(a, 12);
     expect(a.gente, isNotEmpty);
-    expect(jsonDecode(foto(a)), containsPair('v', 6));
+    expect(jsonDecode(foto(a)), containsPair('v', 7));
   });
 }
 

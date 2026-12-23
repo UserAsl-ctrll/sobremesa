@@ -198,7 +198,7 @@ extension Fuera on Aldea {
     }
     expediciones.add(e);
     if (vas) _teVas(suplente >= 0 ? suplente : suplentes(l).firstOrNull?.id ?? -1);
-    cuenta(vas ? 'Sales ${l.isEmpty ? 'sin compañía' : 'con ${_lista(l)}'} hacia ${_destinoDe(e)}. Se queda al mando ${alMando?.nombre ?? 'quien pueda'}.' : 'Salen ${_lista(l)} hacia ${_destinoDe(e)}. Volverán el día ${e.vuelve}.', gordo: true);
+    cuenta(vas ? 'Sales ${l.isEmpty ? 'sin compañía' : 'con ${_lista(l)}'} hacia ${_destinoDe(e)}. Se queda al mando ${alMando?.nombre ?? 'quien pueda'}.' : 'Salen ${_lista(l)} hacia ${_destinoDe(e)}. Volverán el día ${cuando(e.vuelve)}.', gordo: true);
     return true;
   }
 
@@ -329,8 +329,7 @@ extension Fuera on Aldea {
         for (final o in vecinas) {
           if (o != v) o.trato = max(-100, o.trato - 12);
         }
-        _opinan((x) => x.igualdad > .5 || x.libertad > .6, 'Mandaste saquear ${v.nombre}', -13);
-        _opinan((x) => x.orden > .65 && x.igualdad < .5, 'Trajiste lo que hacía falta, por las malas', 5);
+        sucede('saqueo', q: v.nombre, ven: .3);
         cuenta(gana ? '${v.nombre} arde un rato. La expedición vuelve cargada.' : 'En ${v.nombre} os estaban esperando.', gordo: true);
     }
   }
@@ -398,7 +397,7 @@ extension Fuera on Aldea {
         v.gobierno = _uno([for (final g in Gobierno.values) if (g != v.gobierno) g]);
         if (v.conocida) cuenta('En ${v.nombre} ha caído el gobierno. Ahora mandan otros: ${v.gobierno.o.nombre.toLowerCase()}.', gordo: true);
       }
-      if (dia > 10 && dia % 7 == 1 && _pasa((.3 - v.fuerza / 60) * invierno.fuerza)) {
+      if (diaInv > 10 && diaInv % 7 == 1 && _pasa((.3 - v.fuerza / 60) * fuerza)) {
         v
           ..caida = true
           ..aliada = false;
@@ -411,7 +410,7 @@ extension Fuera on Aldea {
     final l = [for (final v in vecinas) if (!v.caida) v];
     if (l.isEmpty) return;
     marcas['vecinas'] = dia + 2 + z.nextInt(3);
-    final v = _uno(l), i = vecinas.indexOf(v), n = 8.0 + z.nextInt(10) + dia * .4;
+    final v = _uno(l), i = vecinas.indexOf(v), n = 8.0 + z.nextInt(10) + diaInv * .4 + (ciclo - 1) * 8;
     if (!v.conocida) {
       v.conocida = true;
       asuntos.add(Asunto('visita', '${v.lider}, de ${v.nombre}', 'Llega con dos personas y las manos a la vista. Son unas ${v.gente.round()} y viven en ${v.gobierno.o.nombre.toLowerCase()}. Les sobra ${falta(v.vende)} y les falta ${falta(v.compra)}.', [
@@ -449,7 +448,7 @@ extension Fuera on Aldea {
 
   /// Vienen a robar. Son personas: no muerden, y si la cosa va mal, huyen.
   void _asalto(Vecina v) {
-    final n = (v.fuerza * .6 * invierno.fuerza).round().clamp(4, 14), a = atan2(v.y - casaMundo.$2, v.x - casaMundo.$1);
+    final n = (v.fuerza * .6 * fuerza).round().clamp(4, 14), a = atan2(v.y - casaMundo.$2, v.x - casaMundo.$1);
     for (var k = 0; k < n; k++) {
       final b = a + (z.nextDouble() - .5) * .5;
       zombis.add(Zombi(_ids++, Punto((28 + cos(b) * 27).clamp(0, lado - 1), (28 + sin(b) * 27).clamp(0, lado - 1)), Muerto.saqueador.vida, Muerto.saqueador));
@@ -548,13 +547,13 @@ extension Fuera on Aldea {
         if (i == 0) {
           comida = max(0, comida - n);
           trato(12);
-          _opinan((x) => x.orden > .5, 'Pagaste tributo a ${v.nombre}', -7);
+          sucede('tributo', q: v.nombre);
           return 'Cargan los sacos y se van riendo.';
         }
         final p = i == 1 ? .25 : _asusta(v);
         if (_pasa(p)) {
           trato(i == 1 ? 5 : 15);
-          _opinan((x) => true, 'Plantaste cara a ${v.nombre}', 4);
+          sucede('planta', q: v.nombre, ven: .3);
           return '${v.lider} se lo piensa mejor.';
         }
         marcas['asalto_de'] = k;

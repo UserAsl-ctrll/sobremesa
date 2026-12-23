@@ -143,7 +143,7 @@ extension Evolucion on Aldea {
               Sector.comida => dias < 2 ? 1.3 : dias > 9 ? .7 : 1,
               Sector.calor => m < 2 ? 1.4 : m > 14 ? .5 : 1,
               Sector.obras => hayObra ? 1 : .4,
-              Sector.defensa => .85 + min(dia, 40) / 90,
+              Sector.defensa => .85 + min(diaInv, 40) / 90,
               Sector.cuidados => malos > 3 ? 1.6 : 1,
               Sector.saber => 1,
             },
@@ -254,7 +254,7 @@ extension Evolucion on Aldea {
       if (!c.hecha || c.enObra) continue;
       if (c.que == Edificio.tienda) {
         final (m, p, o) = Edificio.cabana.cuesta(1);
-        l.add(Proyecto('Cabaña', 2.2 + dia / 20 + c.parcela * .001, 'Aquí ya nadie quiere vivir en una tienda', m, p, o, casa: c));
+        l.add(Proyecto('Cabaña', 2.2 + diaInv / 20 + c.parcela * .001, 'Aquí ya nadie quiere vivir en una tienda', m, p, o, casa: c));
       } else if (c.nivel < min(tope, c.que.crece.length + 1)) {
         final (m, p, o) = c.que.cuesta(c.nivel + 1);
         final (peso, por) = switch (c.que) {

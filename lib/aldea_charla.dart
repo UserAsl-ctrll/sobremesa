@@ -187,7 +187,7 @@ extension Charlas on Aldea {
   String _prometo(Persona p, String que, int dias, [int dato = 0]) {
     promete(p, que, dias, dato);
     _gana(p, 5);
-    final plazo = 'Tienes hasta el día ${dia + dias}.';
+    final plazo = 'Tienes hasta el día ${cuando(dia + dias)}.';
     return p.palabra.n < 2
         ? '«Te tomo la palabra.» $plazo'
         : p.palabra.media > .7
@@ -199,8 +199,22 @@ extension Charlas on Aldea {
 double _si(bool b, double n) => b ? n : 0;
 
 /// Cuando no hay nada mejor.
+/// Cómo lo cuenta quien se ha propuesto algo: llano, cálido y seco.
+const _confiesa = <Afan, List<String>>{
+  Afan.mandar: ['«Te lo digo a la cara: creo que yo lo haría mejor que tú.»', '«No es nada personal. Pero hay cosas que yo haría de otra manera. Desde tu silla.»', '«Disfruta de la silla mientras puedas.»'],
+  Afan.vengar: ['«Lo de %c no se me olvida. Un día de estos lo arreglo.»', '«He intentado perdonar a %c. De verdad. No me sale.»', '«%c y yo tenemos una cuenta pendiente. Tú no has oído nada.»'],
+  Afan.amar: ['«¿A ti %c te ha dicho algo de mí? Por saber.»', '«Llevo tres días pensando qué decirle a %c. Solo se me ocurre «hola».»', '«Es por %c. Y como te rías, no te vuelvo a hablar.»'],
+  Afan.dominar: ['«Me quedo un rato más cada tarde. Quiero que se me dé bien de verdad.»', '«Hoy me ha salido casi perfecto. Casi. Mañana, perfecto.»', '«Aquí todo el mundo cumple. Yo quiero ser quien mejor lo haga.»'],
+  Afan.proteger: ['«Por las tardes doy una vuelta al muro. Así duermo.»', '«No quiero cavar más tumbas. Por eso me ves ahí fuera.»', '«Alguien tiene que mirar esos troncos. Ya que nadie lo hace…»'],
+  Afan.escribir: ['«Estoy apuntando cómo se hace cada cosa. Por si un día no estamos.»', '«He llenado medio cuaderno. ¡No sabes la de cosas que sabemos!»', '«Escribo. Sí, con este frío. No, no sales.»'],
+  Afan.irse: ['«Me voy. En cuanto tenga comida para tres días.»', '«No quería irme sin decírtelo. Aquí ya no encuentro mi sitio.»', '«Un día vas a mirar y no voy a estar.»'],
+  Afan.ensenar: ['«Le estoy enseñando a %c lo que sé. Tiene buenas manos.»', '«Cuando %c lo hace bien, me siento diez años más joven.»', '«%c aprende despacio. Pero aprende, que ya es más que el resto.»'],
+  Afan.unir: ['«%c y %d no se hablan. Voy a ver si lo arreglo.»', '«Quiero a %c y quiero a %d. No puede ser que coman en mesas distintas.»', '«Voy a encerrar a %c y a %d en el almacén hasta que hablen.»'],
+  Afan.recordar: ['«Por las tardes voy un rato donde las tumbas. Me falta decir adiós.»', '«Le cuento cómo va todo. Sé que no me oye. Me da igual.»', '«Déjame a mi aire por las tardes. Ya se me pasará.»'],
+};
+
 final temaTiempo = Tema('tiempo', (_, _) => .01, (a, p) => [
-      a.ventisca ? '«Menudo día. No se ve ni la mano delante de la cara.»' : '«Hace ${a.dia > finInvierno ? 'buen tiempo' : 'frío'}. Aunque eso ya lo sabías.»',
+      a.ventisca ? '«Menudo día. No se ve ni la mano delante de la cara.»' : '«Hace ${a.verde ? 'buen tiempo' : 'frío'}. Aunque eso ya lo sabías.»',
       '«¿Has visto el cielo esta mañana? Casi se olvida lo que hay fuera.»',
       '«Aquí andamos. Que no es poco.»',
     ], (a, p) => [
@@ -214,6 +228,42 @@ final temaPeque = Tema('peque', (_, _) => .01, (a, p) => ['«¿Tú mandas mucho?
 
 final temas = <Tema>[
   // ---- Lo que aprieta
+  Tema('afan', (a, p) => _si(a.sabesAfan(p) && !p.afan!.hablado, .62 + (p.afan?.va ?? 0) / 6), (a, p) => [for (final t in _confiesa[p.afan!.que]!) a.conNombres(p, t)], (a, p) {
+        final x = p.afan!.que;
+        return [
+          Respuesta(switch (x) {
+            Afan.mandar => 'Ofrecerle llevar parte del trabajo',
+            Afan.vengar => '«Se lo ha buscado»',
+            Afan.irse => 'Ayudarle a hacer la mochila',
+            _ => 'Echarle una mano',
+          }, () => a.apoyaAfan(p), sub: x.turbio ? 'Te lo agradecerá, pero lo hará antes' : 'Avanzará mucho más deprisa'),
+          Respuesta('Escuchar y no decir nada', () => a._da(p, 5, 'Habla un buen rato. Al final te da las gracias por no opinar.', animo: 3)),
+          Respuesta('Pedirle que lo deje', () => a.frenaAfan(p).$2, sub: p.carino > 35 ? 'Te aprecia: puede que te haga caso' : 'No tenéis tanta confianza'),
+        ];
+      }, cada: 6),
+  Tema('hecho', (a, p) => _si(a.leRonda(p) != null, .56), (a, p) {
+        final h = a.leRonda(p)!, d = h.dice(h.lee[p.id]!), t = d.endsWith('?') ? d : '$d.', q = h.titulo;
+        return ['«He oído lo que pasó.» $q. «$t»', '«No dejo de darle vueltas.» $q. «$t Eso pienso yo.»', '$q. No te lo pregunta. «$t»'];
+      }, (a, p) {
+        final h = a.leRonda(p)!, k = h.lee[p.id]!, mia = a.tuVersion(h), m = a.persona(h.de[p.id] ?? -1);
+        return [
+          if (h.lectura(k).apoyo < 0 && mia != k)
+            Respuesta('«${h.dice(mia)}»', () {
+              if (a._convence1(h, p, mia, .25)) return a._da(p, 4, 'Se queda pensando. «Visto así…»');
+              return a._da(p, -2, '«Eso lo dices tú.»');
+            }, sub: 'Darle tu versión'),
+          Respuesta('Darle la razón', () => a._da(p, 5, h.lectura(k).apoyo < 0 ? '«Bueno. Por lo menos lo reconoces.»' : '«Ya sabía yo que pensábamos igual.»')),
+          Respuesta('«¿Quién te lo ha contado?»', () => a._da(p, 0, m == null ? '«Nadie. Lo vi yo.»' : m.carisma > .6 ? '«${m.nombre}. Y no soy la única persona a la que se lo ha contado.»' : '«${m.nombre}, anoche, junto al fuego.»')),
+        ];
+      }, cada: 3),
+  Tema('cambia', (a, p) => _si(p.giros.isNotEmpty && a.dia - p.giros.last.$1 < 8, .5), (a, p) {
+        final (_, antes, _, por) = p.giros.last;
+        return ['«Me dicen que ya no soy la misma persona.» Se encoge de hombros. $por. «Algo así te cambia.»', '«Antes me llamaban «${_min(antes.nombre)}». ¿Te acuerdas? Yo casi no.»', '«No me mires así. $por. A ti también te habría cambiado.»'];
+      }, (a, p) => [
+        Respuesta('«Me gusta cómo eres ahora»', () => a._da(p, 7, 'Sonríe mirando al suelo. «Pues ve acostumbrándote.»', animo: 5)),
+        Respuesta('«Te echo de menos»', () => a._da(p, p.carino > 30 ? 5 : -3, p.carino > 30 ? '«Yo también, a ratos.»' : '«Esa persona no te conocía de nada.»')),
+        Respuesta('Preguntarle qué pasó', () => a._da(p, 6, '«${p.giros.last.$4}.» Lo cuenta despacio, desde el principio.', animo: 2)),
+      ]),
   Tema('hambre', (a, p) => _si(p.hambre > 22, .55 + p.hambre / 200), (a, p) => [
         '«Anoche me acosté con hambre. Y no es la primera vez.»',
         '«No te lo digo por mí, pero en casa se está pasando hambre.»',
@@ -273,7 +323,7 @@ final temas = <Tema>[
           a.asigna(p, p.prefiere);
           return a._da(p, 9, '«¿Desde ya? ¿De verdad?» Deja la herramienta donde está.');
         }, sub: 'Pasa a ${_min(p.prefiere!.nombre)}. Quien haga falta, lo cubrirá'),
-        Respuesta('Prometer el cambio', () => a._prometo(p, 'oficio', 6), sub: 'Antes del día ${a.dia + 6}', promete: true),
+        Respuesta('Prometer el cambio', () => a._prometo(p, 'oficio', 6), sub: 'Antes del día ${a.cuando(a.dia + 6)}', promete: true),
         Respuesta('«Te necesito donde estás»', () => a._da(p, p.es(Rasgo.leal) || p.orden > .7 ? 3 : -4, p.es(Rasgo.leal) || p.orden > .7 ? '«Si hace falta, hace falta.»' : '«Ya. Siempre hace falta.»')),
       ]),
   Tema('miedo', (a, p) => _si(p.miedo > 34, .4 + p.miedo / 260), (a, p) => [
@@ -347,7 +397,7 @@ final temas = <Tema>[
   // ---- Lo que piensa de ti
   Tema('agravio', (a, p) => _si(p.carino < -12 && a._agravio(p) != null, p.fase > 0 ? .95 : .66), (a, p) {
         final r = a._agravio(p)!;
-        return ['«No se me olvida.» No hace falta que diga más. Día ${r.dia}: ${_min(r.texto)}.', '«Me hiciste daño, ¿sabes? Día ${r.dia}. ${r.texto}.»', '«Tienes mucha cara viniendo aquí. ${r.texto}. Eso no lo arregla una sonrisa.»'];
+        return ['«No se me olvida.» No hace falta que diga más. Día ${a.cuando(r.dia)}: ${_min(r.texto)}.', '«Me hiciste daño, ¿sabes? Día ${a.cuando(r.dia)}. ${r.texto}.»', '«Tienes mucha cara viniendo aquí. ${r.texto}. Eso no lo arregla una sonrisa.»'];
       }, (a, p) {
         final m = a.mediador(p);
         return [
@@ -419,7 +469,7 @@ final temas = <Tema>[
       }, (a, p) {
         final l = a._leyMala(p)!;
         return [
-          Respuesta('Prometer cambiarla', () => a._prometo(p, 'ley', 8, l.index * 10 + a.ley(l)), sub: '${l.nombre}. Hasta el día ${a.dia + 8}', promete: true),
+          Respuesta('Prometer cambiarla', () => a._prometo(p, 'ley', 8, l.index * 10 + a.ley(l)), sub: '${l.nombre}. Hasta el día ${a.cuando(a.dia + 8)}', promete: true),
           Respuesta('Explicar por qué existe', () => a._da(p, p.orden > .55 || p.es(Rasgo.leal) ? 6 : 1, p.orden > .55 || p.es(Rasgo.leal) ? '«Visto así…» No le gusta, pero lo entiende.' : '«Te he escuchado. Ahora escúchame tú.»')),
           Respuesta('«La ley es la ley»', () => a._da(p, -5, '«Las leyes las escribe alguien.»')),
         ];
@@ -495,7 +545,7 @@ final temas = <Tema>[
         return ['«$q ha dormido cuatro horas seguidas. Es un milagro.»', '«¿Quieres coger a $q? Con cuidado, que se mueve.»', '«Nacer aquí. Con lo grande que es el mundo.» Pero no deja de mirar a $q.'];
       }, (a, p) => [
         Respuesta('Coger a la criatura', () => a._da(p, 9, 'Te agarra un dedo con una fuerza increíble.', animo: 6)),
-        Respuesta('Prometer que habrá escuela', () => a._prometo(p, 'escuela', 14), sub: 'Antes del día ${a.dia + 14}', promete: true),
+        Respuesta('Prometer que habrá escuela', () => a._prometo(p, 'escuela', 14), sub: 'Antes del día ${a.cuando(a.dia + 14)}', promete: true),
       ]),
   Tema('soledad', (a, p) => _si(p.pareja < 0 && !p.trato.values.any((t) => t > 38), .4), (a, p) => ['«Aquí todo el mundo tiene a alguien. Yo tengo la estufa.»', '«A veces hablo con las gallinas. Escuchan bastante bien.»', '«No necesito a nadie.» Lo dice demasiado rápido.'], (a, p) => [
         Respuesta('Sentarle a cenar con más gente', () {
@@ -645,7 +695,7 @@ final temas = <Tema>[
         Respuesta('Escuchar hasta el final', () => a._da(p, 8, 'Habla un buen rato. Cuando acaba, parece más ligera la tarde.', animo: 6)),
         Respuesta('«Ahora haces falta de verdad»', () => a._da(p, 6, '«Pues mira, eso sí que no me lo dijeron nunca en la oficina.»', animo: 4, apoyo: 2)),
       ]),
-  Tema('muneco', (a, p) => _si(a.dia <= finInvierno && (p.id + a.dia * 2) % 7 == 0, .2), (a, p) => ['«Alguien le ha puesto tu cara al muñeco de nieve. Yo no he sido.»', '«El muñeco de nieve lleva aquí más que algunos y se queja menos.»', '«He saludado al muñeco pensando que era la guardia. Dos veces.»'], (a, p) => [
+  Tema('muneco', (a, p) => _si(!a.verde && (p.id + a.dia * 2) % 7 == 0, .2), (a, p) => ['«Alguien le ha puesto tu cara al muñeco de nieve. Yo no he sido.»', '«El muñeco de nieve lleva aquí más que algunos y se queja menos.»', '«He saludado al muñeco pensando que era la guardia. Dos veces.»'], (a, p) => [
         Respuesta('Ir a verlo', () => a._da(p, 7, 'Se te parece. Sobre todo la nariz. Le ponéis una bufanda.', animo: 5)),
         Respuesta('«Que haga guardia, entonces»', () => a._da(p, 6, '«Pues peor que ${a.adultos.where((q) => q.id != p.id).firstOrNull?.nombre ?? 'yo'} no lo haría.» Miráis alrededor, por si acaso.', animo: 4)),
       ]),
@@ -678,12 +728,12 @@ final temas = <Tema>[
       ]),
   Tema('recuerda', (a, p) => _si(p.vida.isNotEmpty && a.dia > 9, .34), (a, p) {
         final (d, t) = p.vida[(a.dia * 7 + p.id) % p.vida.length];
-        return ['«¿Te acuerdas del día $d?» ${t.contains('Perdió') ? 'Lo dice mirando a otro lado' : 'Parece que hace años'}. $t.', '«El día $d no se me va de la cabeza.» $t. «Ni para bien ni para mal. Solo me acuerdo.»', '«Día $d.» Hace una pausa. $t. «¿Ves como sí me acuerdo de las cosas?»'];
+        return ['«¿Te acuerdas del día ${a.cuando(d)}?» ${t.contains('Perdió') ? 'Lo dice mirando a otro lado' : 'Parece que hace años'}. $t.', '«El día ${a.cuando(d)} no se me va de la cabeza.» $t. «Ni para bien ni para mal. Solo me acuerdo.»', '«Día ${a.cuando(d)}.» Hace una pausa. $t. «¿Ves como sí me acuerdo de las cosas?»'];
       }, (a, p) => [
         Respuesta('Recordarlo a la vez', () => a._da(p, 7, 'Cada cual lo cuenta distinto. Seguramente las dos versiones son verdad.', animo: 4)),
         Respuesta('«Mejor mirar adelante»', () => a._da(p, p.es(Rasgo.alegre) ? 4 : 1, '«Adelante, sí. Pero sin olvidar.»')),
       ], cada: 9),
-  Tema('primavera', (a, p) => _si(a.dia > 22, .26), (a, p) => ['«¿Qué es lo primero que harás en primavera? Yo, quitarme las botas.»', '«Cuando se rompa el hielo, voy a meter los pies en el lago. Aunque me muera de frío.»', '«Primavera. Ya veremos quién la ve.»'], (a, p) => [
+  Tema('primavera', (a, p) => _si(a.diaInv > 22 && !a.verde, .26), (a, p) => ['«¿Qué es lo primero que harás en primavera? Yo, quitarme las botas.»', '«Cuando se rompa el hielo, voy a meter los pies en el lago. Aunque me muera de frío.»', '«Primavera. Ya veremos quién la ve.»'], (a, p) => [
         Respuesta('Contarle tu plan', () => a._da(p, 7, '«Me gusta. ¿Puedo ir?»', animo: 5)),
         Respuesta('«Primero hay que llegar»', () => a._da(p, p.es(Rasgo.grunon) || p.orden > .6 ? 5 : 0, '«En eso estamos.»')),
       ]),
@@ -705,7 +755,7 @@ final temas = <Tema>[
         Respuesta('«No es nada»', () => a._da(p, 0, '«Eso dice todo el mundo.»')),
       ]),
   Tema('enfermeria', (a, p) => _si(!a.hay(Edificio.enfermeria) && a.gente.where((q) => q.enferma).length > 1, .44), (a, p) => ['«Tenemos gente con fiebre en las tiendas. Eso se contagia.»', '«Ayer cuidé a tres. No tengo más manos.»', '«Curar en el suelo no es curar.»'], (a, p) => [
-        Respuesta('Prometer una enfermería', () => a._prometo(p, 'enfermeria', 9), promete: true, sub: 'Antes del día ${a.dia + 9}. Sube Obras'),
+        Respuesta('Prometer una enfermería', () => a._prometo(p, 'enfermeria', 9), promete: true, sub: 'Antes del día ${a.cuando(a.dia + 9)}. Sube Obras'),
         Respuesta('Ayudar esa tarde', () {
           for (final q in a.gente.where((q) => q.enferma).take(3)) {
             q.salud = min(100, q.salud + 6);

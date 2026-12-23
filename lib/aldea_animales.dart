@@ -73,7 +73,7 @@ extension Animales on Aldea {
 
   /// Los del bosque salen de lo que queda de caza. Con poca, bajan los lobos.
   void _manadas() {
-    final pide = {Especie.ciervo: (caza * 9).round(), Especie.conejo: 4, Especie.lobo: dia < 5 ? 0 : ((.62 - caza) * 9).ceil().clamp(0, 4), Especie.cuervo: 3};
+    final pide = {Especie.ciervo: (caza * 9).round(), Especie.conejo: 4, Especie.lobo: diaInv < 5 ? 0 : ((.62 - caza) * 9).ceil().clamp(0, 4), Especie.cuervo: 3};
     for (final MapEntry(key: e, value: n) in pide.entries) {
       final l = deEspecie(e).toList();
       for (var k = l.length; k < n; k++) {
@@ -187,7 +187,7 @@ extension Animales on Aldea {
   /// Los perros huelen a los muertos dos horas antes.
   void _ladran() {
     if (enCasa(Especie.perro) == 0 || (marcas['viene'] ?? 0) == 0) return;
-    cuenta('Los perros ladran al bosque. Esta noche vienen.', gordo: dia % 7 == 0);
+    cuenta('Los perros ladran al bosque. Esta noche vienen.', gordo: _horda);
     for (final p in _guardias) {
       p.miedo = max(0, p.miedo - 6);
     }

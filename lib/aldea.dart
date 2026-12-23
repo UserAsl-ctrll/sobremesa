@@ -17,6 +17,7 @@ import 'memoria.dart';
 import 'sonido.dart';
 
 part 'aldea_camino.dart';
+part 'aldea_alma.dart';
 part 'aldea_fuera.dart';
 part 'aldea_hablar.dart';
 part 'aldea_paneles.dart';
@@ -29,13 +30,16 @@ const _guia = [
   ('Eres uno más', 'Tu figura lleva capucha y una flecha encima. Toca el suelo para andar y toca a alguien para hablar, echar una mano o hacerle un regalo. El día no da para todo el mundo: elegir con quién estás también es gobernar.'),
   ('Gánate a la gente', 'Cada persona te aprecia más o menos, y se fía o no de tu palabra. Lo que prometes queda apuntado. Quien te quiere te avisa y te defiende. Quien no, primero deja de saludarte, luego habla mal de ti y al final actúa: siempre hay tiempo de arreglarlo.'),
   ('Das órdenes, no empujones', 'Llevas la economía, las leyes y las decisiones gordas. Las casas, el muro, los amores y las peleas son cosa suya: la aldea crece sola con lo que haya.'),
-  ('Todo el mundo recuerda', 'Si alguien pasa hambre, pierde a un ser querido o le quitas la razón, no se le olvida. Toca a una persona y verás qué siente, qué recuerda y por qué te apoya o no.'),
+  ('Todo el mundo recuerda', 'Si alguien pasa hambre, pierde a un ser querido o le quitas la razón, no se le olvida. Y lo que vive le cambia: quien era alegre puede acabar con rencor, y al revés. En su ficha verás cómo era, cómo es y por qué.'),
+  ('Todo se comenta', 'Perdonas un robo: una persona ve bondad y otra ve debilidad. Cada cual se lo cuenta a los suyos y la noticia corre. En Diario verás qué se dice, quién lo mueve, y podrás dar tu versión.'),
+  ('Cada cual quiere algo', 'Aprender un oficio, conquistar a alguien, vengarse, irse o quitarte el puesto. Por las tardes se dedican a ello. Con confianza te lo cuentan, y puedes ayudar o frenarlo.'),
   ('Aprenden solos', 'Cada aldea esconde la mejor manera de pescar, cazar, talar, picar y explorar. La gente prueba, compara y se lo cuenta junto al fuego. Si muere quien sabía y no se lo enseñó a nadie, se pierde.'),
   ('Animales', 'Los perros avisan de los ataques. Gallinas y cabras dan de comer. Los ciervos salen de la caza que queda: si se acaban, bajan los lobos. A un animal suelto se le gana con comida y paciencia.'),
   ('Tres formas de mandar', 'En democracia, la asamblea puede decirte que no y te pueden echar en las urnas. En dictadura mandas y se hace, pero el miedo hace callar a la gente. En comunismo todo es de todos, vota un consejo de oficios y hay un plan que cumplir. Si fallar da miedo, te mentirán con las cuentas.'),
   ('La gente se organiza', 'Quienes piensan parecido forman facciones, cada una con su color. Piden cosas, hacen huelgas, se pelean entre sí y ayudan si se les escucha. Contentar a una suele molestar a otra. Las verás en Gente.'),
   ('Hay más mundo', 'Mandas gente a buscar comida, hierro o medicinas, y cada salida tiene su riesgo. También hay otras aldeas: comercian, piden ayuda, exigen tributo o vienen a robar. Si montas máquinas en las puertas, la guardia las usará.'),
   ('Vete tú también', 'Desde Mundo puedes salir en persona a las ruinas o a ver otra aldea. Alguien se queda al mando y decide a su manera. En las ruinas, busca sin hacer ruido y vuelve antes de que se vaya la luz. En las aldeas, pasea, habla y haz tratos cara a cara.'),
+  ('Más de un invierno', 'Con el buen tiempo puedes dejar pasar los años. Quien era pequeño crece, tus leyes se vuelven costumbre y llega otro invierno, cada uno con su prueba. Hasta cinco. Luego se ve qué queda de ti.'),
   ('Para empezar', 'Comida y leña, lo primero: cuatro días de reserva dan tranquilidad. Los muertos llegan de noche desde el tercer día, y cada siete viene una horda. El consejo de arriba te dirá lo más urgente.'),
 ];
 
@@ -61,7 +65,7 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
   Future<void> _nueva() async {
     toque();
     if (m.numero('aldea_guia', 0) == 0) {
-      await _explica(context);
+      await _explica(context, primera: true);
       m.ponNumero('aldea_guia', 1);
       if (!mounted) return;
     }
@@ -148,7 +152,7 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
                                   Text(record == 0 ? 'Gobierna la aldea hasta la primavera.' : veces > 0 ? 'Primaveras alcanzadas: $veces. Tu mandato más largo: $record días.' : 'Tu mandato más largo: $record días.', style: ax(Letra.texto, color: pizarra)),
                                   const SizedBox(height: 14),
                                   if (antes != null) ...[
-                                    Boton('Seguir en el día ${antes.$1.dia}', () => _juega(antes.$1, antes.$2), key: const ValueKey('aldea_seguir'), sub: '${antes.$1.gobierno.o.nombre}, ${antes.$1.gente.length} personas', dibujo: const Icono('i_ritmo1', 26)),
+                                    Boton('Seguir en el ${antes.$1.ciclo > 1 ? 'invierno ${antes.$1.ciclo}, ' : ''}día ${antes.$1.diaInv}', () => _juega(antes.$1, antes.$2), key: const ValueKey('aldea_seguir'), sub: '${antes.$1.gobierno.o.nombre}, ${antes.$1.gente.length} personas', dibujo: const Icono('i_ritmo1', 26)),
                                     const SizedBox(height: 10),
                                   ],
                                   Boton('Nueva aldea', _nueva, key: const ValueKey('aldea_nueva'), fuerte: antes == null, sub: antes == null ? null : 'La de ahora se pierde'),
@@ -218,13 +222,17 @@ class _PaisajeState extends State<_Paisaje> {
   Widget build(BuildContext context) => CustomPaint(painter: MapaPintor(m));
 }
 
-Future<void> _explica(BuildContext context) => _panel<void>(context, 'Cómo se juega', (x, _) => [
+/// La primera vez, solo lo que hace falta para empezar. El resto, cuando se pide.
+const _paraEmpezar = {0, 1, 3, 14};
+
+Future<void> _explica(BuildContext context, {bool primera = false}) => _panel<void>(context, 'Cómo se juega', (x, _) => [
       for (final (i, (t, s)) in _guia.indexed)
-        _caja([
-          Row(children: [Icono(const ['i_gente', 'i_centro', 'amor', 'i_oficio', 'i_animo', 'i_idea', 'i_caza', 'i_ley', 'i_apoyo', 'i_mundo', 'trineo', 'i_comida'][i], 28), const SizedBox(width: 10), Expanded(child: Text(t, style: ax(Letra.titulo, color: _naranja)))]),
+        if (!primera || _paraEmpezar.contains(i)) _caja([
+          Row(children: [Icono(const ['i_gente', 'i_centro', 'amor', 'i_oficio', 'i_animo', 'chisme', 'corazon', 'i_idea', 'i_caza', 'i_ley', 'i_apoyo', 'i_mundo', 'trineo', 'i_sol', 'i_comida'][i], 28), const SizedBox(width: 10), Expanded(child: Text(t, style: ax(Letra.titulo, color: _naranja)))]),
           const SizedBox(height: 4),
           Text(s, style: ax(Letra.texto)),
         ]),
+      if (primera) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Lo demás se descubre jugando. Está todo en el botón «?» de la portada.', style: ax(Letra.texto, color: pizarra))),
       const SizedBox(height: 18),
       Boton('Entendido', () => Navigator.pop(x), key: const ValueKey('aldea_entendido')),
     ], icono: 'i_ayuda', color: salvia);
@@ -254,6 +262,9 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
   bool _abierto = false, _atacaban = false;
   late int _dia = a.dia, _leidas = a.cronica.length;
 
+  /// En qué invierno estabas la última vez que se miró. Se pone al empezar: si no, el cambio no se vería.
+  int _ciclo = 1;
+
   /// Lo último que ha pasado, encima del mapa.
   String? _noticia;
   double _noticiaHasta = 0;
@@ -267,12 +278,13 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    _ciclo = a.ciclo;
     unawaited(WakelockPlus.enable().catchError((Object _) {}));
     _vida = AppLifecycleListener(onHide: () {
       _pon(0);
       _guarda();
     });
-    _noticia = a.paso == 0 ? 'Toca el suelo para andar y a la gente para hablar' : 'Día ${a.dia}. Pon el tiempo en marcha';
+    _noticia = a.paso == 0 ? 'Toca el suelo para andar y a la gente para hablar' : 'Día ${a.cuando(a.dia)}. Pon el tiempo en marcha';
     _noticiaHasta = double.infinity;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && a.asuntos.isNotEmpty) _enfoca(a.asuntos.first);
@@ -332,6 +344,11 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
       if (a.dia != _dia) {
         _dia = a.dia;
         _guarda();
+        if (a.ciclo != _ciclo) {
+          _debe = 0;
+          unawaited(_otroInvierno());
+          return;
+        }
       }
       if (a.ataque && !_atacaban && !a.fuera) {
         // Se ve por dónde vienen, y con calma.
@@ -453,6 +470,21 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     unawaited(Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => AldeaFinal(a: a))));
   }
 
+  /// Han pasado los años: se para todo y se cuenta qué ha cambiado.
+  Future<void> _otroInvierno() async {
+    _ciclo = a.ciclo;
+    _dia = a.dia;
+    _noticia = null;
+    mundo
+      ..elegida = -1
+      ..margen = 0
+      ..parte = 1
+      ..mira(a.yo.sitio)
+      ..avisa();
+    Sonido.toca('campana');
+    await _abre(() => _panelAnos(context, a));
+  }
+
   void _responde(int i) {
     toque();
     final r = a.responde(i), nuevo = a.visita != null;
@@ -470,7 +502,9 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     }
     _guarda();
     if (a.final_ != null) return _acaba();
-    if (a.asuntos.isNotEmpty) {
+    if (a.ciclo != _ciclo) {
+      unawaited(_otroInvierno());
+    } else if (a.asuntos.isNotEmpty) {
       _para();
     } else {
       _pon(_antes);
@@ -494,7 +528,9 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
       ..elegida = -1
       ..avisa();
     _leidas = a.cronica.length;
+    if (a.final_ != null) return _acaba();
     setState(() {});
+    if (a.ciclo != _ciclo) return _otroInvierno();
     // Si te has ido, el camino se pasa deprisa.
     if (r > 0 || a.fuera) _pon(a.fuera ? 3 : r);
   }
@@ -630,7 +666,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
           decoration: _hoja(sol ? papel : Tono.noche),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Flexible(child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text('Día ${a.dia}, ${h.floor()}:${((h % 1) * 60).round().toString().padLeft(2, '0')}', style: ax(Letra.boton, color: sol ? tintaA : Colors.white)))),
+            Flexible(child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text('${a.ciclo > 1 ? 'Invierno ${a.ciclo}, día' : 'Día'} ${a.diaInv}, ${h.floor()}:${((h % 1) * 60).round().toString().padLeft(2, '0')}', style: ax(Letra.boton, color: sol ? tintaA : Colors.white)))),
             SizedBox(
               height: 12,
               child: Stack(children: [
@@ -712,7 +748,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
             ('saber', 'Inventos', 'i_idea', () => _panelSaber(context, a), false),
             ('mundo', 'Mundo', 'i_mundo', () => _panelMundo(context, a), false),
             ('gente', 'Gente', 'i_gente', () => _panelGente(context, a), a.conocidas.any((x) => x.trato < -12 && a.puedeHablar(x)) || a.promesas.any((x) => x.hasta - a.dia < 2) || a.enemigos.isNotEmpty),
-            ('diario', 'Diario', 'i_libro', () => _panelDiario(context, a), false),
+            ('diario', 'Diario', 'i_libro', () => _panelDiario(context, a), a.hechos.any((h) => a.dia - h.dia < 3 && a.puedeExplicar(h) && a.vaMal(h))),
           ])
             Expanded(
               child: Semantics(
@@ -818,22 +854,22 @@ class AldeaFinal extends StatelessWidget {
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.25,
         child: Scaffold(
-          backgroundColor: a.primavera ? salvia : Tono.noche,
+          backgroundColor: a.primavera || a.retirada ? salvia : Tono.noche,
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 700),
                 child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
-                  Center(child: Stack(alignment: Alignment.bottomCenter, children: [RawImage(image: Maquetas.edificio(Edificio.tienda, nevado: !a.primavera), scale: .4, filterQuality: FilterQuality.none), Padding(padding: const EdgeInsets.only(left: 150, bottom: 22), child: RawImage(image: Dibujos.de('tumba'), scale: .3, filterQuality: FilterQuality.none))])),
+                  Center(child: Stack(alignment: Alignment.bottomCenter, children: [RawImage(image: Maquetas.edificio(Edificio.tienda, nevado: !a.verde), scale: .4, filterQuality: FilterQuality.none), Padding(padding: const EdgeInsets.only(left: 150, bottom: 22), child: RawImage(image: Dibujos.de('tumba'), scale: .3, filterQuality: FilterQuality.none))])),
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: _hoja(papel, sombra: 5),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text('Fin de tu mandato', style: ax(Letra.boton, color: _naranja)),
+                      Text(a.retirada ? 'Dejas la silla' : 'Fin de tu mandato', style: ax(Letra.boton, color: _naranja)),
                       Text(a.final_ ?? '', style: ax(Letra.cabecera)),
                       const SizedBox(height: 10),
                       for (final (i, t, v) in [
-                        ('i_luna', 'Invierno', a.invierno.nombre),
+                        ('i_luna', 'Inviernos', '${a.ciclo}, ${a.invierno.nombre.toLowerCase()}'),
                         ('i_sol', 'Días al mando', '${a.dia}'),
                         ('i_gente', 'Personas vivas', '${a.gente.length}'),
                         ('i_tumba', 'Personas enterradas', '${a.muertos}'),
@@ -846,7 +882,12 @@ class AldeaFinal extends StatelessWidget {
                       Boton('Volver al menú', () => Navigator.pop(context), key: const ValueKey('aldea_menu')),
                     ]),
                   ),
-                  const SizedBox(height: 14),
+                  _caja([
+                    Text('Lo que queda de ti', style: ax(Letra.titulo, color: _naranja)),
+                    for (final (i, t) in a.legado.indexed) Padding(padding: const EdgeInsets.only(top: 6), child: Text(t, key: ValueKey('legado$i'), style: ax(Letra.boton))),
+                  ], viva: true),
+                  ?_libro(a),
+                  const SizedBox(height: 4),
                   _caja([Text('Lo que contarán de vosotros', style: ax(Letra.titulo, color: _naranja)), ..._cronica(a, soloGordo: true)], viva: true),
                 ]),
               ),

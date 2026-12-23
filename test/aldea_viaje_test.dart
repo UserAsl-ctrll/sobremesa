@@ -157,6 +157,10 @@ void main() {
       a.tuya!.carga[o.compra] = 12;
       await abre(t, a, s, letra);
       await foto(t, 'w_aldea$n');
+      // Que nadie tape el rincón que se va a tocar.
+      for (final p in [...o.paisanos, ...v.paseantes, ...a.tuya!.gente]) {
+        if (p.sitio.a(v.rincones[0].sitio) < 3) p.sitio = const Punto(4, 20);
+      }
       await tocaSitio(t, v.rincones[0].sitio);
       await pulsa(t, 'mirar');
       await pasa(t, 20, () => v.rincones[0].hecho);

@@ -61,7 +61,7 @@ extension _Escena on MapaPintor {
         // Bolas de nieve por la plaza.
         final t = (m.reloj * .55 + p.id * .31) % 1, d = dir ? 1.0 : -1.0;
         return Gesto(Pose.pie, 0, mira: Punto(s.x + d, s.y - d), delante: (o) {
-          if (t < .4 && a.dia <= finInvierno) pon(Dibujos.de('nieve'), o + Offset(d * (4 + t * 50), -5 - sin(t / .4 * pi) * 12));
+          if (t < .4 && !a.verde) pon(Dibujos.de('nieve'), o + Offset(d * (4 + t * 50), -5 - sin(t / .4 * pi) * 12));
         });
       case Hace.fuego:
         if (p.globo == 'fiesta' && p.globoHasta > a.paso) return Gesto(Pose.pie, 0, mira: centro);

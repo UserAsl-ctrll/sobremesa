@@ -408,7 +408,7 @@ extension Poder on Aldea {
             ..promesa = a.dato
             ..plazo = dia + 5;
           _mueve(f, 10);
-          return 'Das tu palabra a ${f.bando.nombre}. Tienes hasta el día ${f.plazo}.';
+          return 'Das tu palabra a ${f.bando.nombre}. Tienes hasta el día ${cuando(f.plazo)}.';
         }
         _mueve(f, -14);
         _dicen(f.bando, 'Dijiste que no a ${f.bando.nombre}', -5);
@@ -420,7 +420,7 @@ extension Poder on Aldea {
           if (a.dato < 0) {
             comida = max(0, comida - (l.length * 1.5).ceil());
           } else {
-            leyes[Ley.values[a.dato ~/ 10]] = a.dato % 10;
+            _cambia(Ley.values[a.dato ~/ 10], a.dato % 10);
           }
           _mueve(f, 30);
           for (final x in facciones) {
@@ -444,7 +444,7 @@ extension Poder on Aldea {
           if (_pasa(.12 * cuantos(Oficio.guardia))) x.salud = max(10, x.salud - 18);
         }
         _dicen(f.bando, 'Le obligaste a trabajar a golpes', -14);
-        _opinan((x) => x.bando != f.bando && x.libertad > .5, 'Rompiste una huelga a golpes', -8);
+        sucede('golpes', ven: .5, salvo: (x) => x.bando == f.bando);
         return 'Vuelven al trabajo mirando al suelo.';
       case 'choque' when f != null && g != null:
         var heridos = 2;
@@ -484,7 +484,7 @@ extension Poder on Aldea {
           return 'El congreso acaba entre aplausos.';
         }
         if (i == 0) {
-          final_ = 'El congreso te retira la confianza el día $dia y dejas el cargo. El consejo se queda al mando de ${gente.length} personas vivas.';
+          final_ = 'El congreso te retira la confianza el día ${cuando(dia)} y dejas el cargo. El consejo se queda al mando de ${gente.length} personas vivas.';
           return final_!;
         }
         var n = 0;
@@ -496,7 +496,7 @@ extension Poder on Aldea {
         for (final x in adultos) {
           x.miedo = min(100, x.miedo + 26);
         }
-        _opinan((x) => x.libertad > .35, 'Hiciste una purga', -15);
+        sucede('purga', ven: .5, salvo: (x) => x.preso > 0);
         return 'De madrugada desaparecen del consejo $n personas.';
       case 'plan':
         if (i == 3) {
@@ -506,7 +506,7 @@ extension Poder on Aldea {
         }
         final que = i == 2 ? 'madera' : 'comida', base = i == 2 ? max(gastoMadera * 1.2, media['madera'] ?? 0) : max(gastoComida * 1.1, media['comida'] ?? 0);
         plan = Plan(que, (base * diasPlan * (i == 0 ? 1 : 1.3)).roundToDouble(), dia + diasPlan, i > 0);
-        return 'Plan aprobado: ${plan!.meta.round()} ${que == 'comida' ? 'raciones' : 'de madera'} antes del día ${plan!.hasta}.';
+        return 'Plan aprobado: ${plan!.meta.round()} ${que == 'comida' ? 'raciones' : 'de madera'} antes del día ${cuando(plan!.hasta)}.';
       case 'plan_fallo':
         if (i == 0) {
           for (final x in adultos) {

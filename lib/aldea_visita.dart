@@ -218,7 +218,7 @@ extension Visitas on Aldea {
     for (final (k, c) in casos.take(4).indexed) {
       v.rincones[orden[k]].caso = c;
     }
-    final n = (s.peligro * 15 * invierno.fuerza).round();
+    final n = (s.peligro * 15 * fuerza).round();
     for (var k = 0; k < n; k++) {
       final r = v.rincones[a.nextInt(6)], g = a.nextDouble() * 6.28, d = r.radio + .8 + a.nextDouble() * 1.6;
       v.zombis.add(_nuevoMuerto(Punto((r.sitio.x + cos(g) * d).clamp(1.5, 22), (r.sitio.y + sin(g) * d).clamp(1.5, 22)), a.nextInt(12), id: -100 - k));
@@ -433,7 +433,7 @@ extension Visitas on Aldea {
 
   void _muertos(Visita v) {
     final e = tuya!, noche_ = ((v.minuto - anochece) / 120).clamp(0.0, 1.0);
-    if (_pasa((.0015 + v.ruido * .00026 + noche_ * .03) * invierno.fuerza) && v.zombis.length < 26) {
+    if (_pasa((.0015 + v.ruido * .00026 + noche_ * .03) * fuerza) && v.zombis.length < 26) {
       final g = z.nextDouble() * ladoSitio, x = _nuevoMuerto(_pasa(.5) ? Punto(g, 1) : Punto(1, g), z.nextInt(12));
       v.zombis.add(x);
       v.despiertos.add(x.id);

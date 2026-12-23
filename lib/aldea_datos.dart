@@ -59,8 +59,10 @@ enum Etapa {
 
 /// Una forma de hacer las cosas. Los tres números dicen cuánto gusta a quien valora la libertad, la igualdad y el orden.
 class Opcion {
-  const Opcion(this.nombre, this.texto, this.libertad, this.igualdad, this.orden);
-  final String nombre, texto;
+  const Opcion(this.nombre, this.texto, this.libertad, this.igualdad, this.orden, [this.costumbre = '']);
+
+  /// `costumbre` es cómo se cuenta cuando ya nadie recuerda haberlo hecho de otra manera.
+  final String nombre, texto, costumbre;
   final double libertad, igualdad, orden;
 }
 
@@ -75,40 +77,50 @@ enum Gobierno {
 
 enum Ley {
   raciones('Raciones', [
-    Opcion('Por igual', 'Todo el mundo come lo mismo', 0, .7, 0),
-    Opcion('Según trabajo', 'Primero, quien trabaja. Luego, el resto', .1, -.4, .3),
-    Opcion('La guardia primero', 'Quien defiende el muro no pasa hambre', 0, -.6, .5),
+    Opcion('Por igual', 'Todo el mundo come lo mismo', 0, .7, 0, 'comer todo el mundo lo mismo'),
+    Opcion('Según trabajo', 'Primero, quien trabaja. Luego, el resto', .1, -.4, .3, 'que coma antes quien trabaja'),
+    Opcion('La guardia primero', 'Quien defiende el muro no pasa hambre', 0, -.6, .5, 'que la guardia coma primero'),
   ]),
   jornada('Jornada', [
-    Opcion('Ocho horas', 'Se produce menos y se vive mejor', .5, .1, -.1),
-    Opcion('Diez horas', 'Lo normal', 0, 0, 0),
-    Opcion('Trece horas', 'Se produce más. Se enferma más', -.7, -.1, .2),
+    Opcion('Ocho horas', 'Se produce menos y se vive mejor', .5, .1, -.1, 'dejar las herramientas a media tarde'),
+    Opcion('Diez horas', 'Lo normal', 0, 0, 0, 'trabajar mientras hay luz'),
+    Opcion('Trece horas', 'Se produce más. Se enferma más', -.7, -.1, .2, 'trabajar hasta caer'),
   ], alEmpezar: 1),
   puertas('Forasteros', [
-    Opcion('Bienvenidos', 'La norma es abrir a quien lo pida', .4, .4, -.6),
-    Opcion('Cuarentena', 'La norma es esperar tres días aparte', 0, .1, .3),
-    Opcion('Cerradas', 'La norma es no abrir a nadie', -.2, -.3, .3),
+    Opcion('Bienvenidos', 'La norma es abrir a quien lo pida', .4, .4, -.6, 'abrir la puerta a quien llama'),
+    Opcion('Cuarentena', 'La norma es esperar tres días aparte', 0, .1, .3, 'esperar tres días aparte antes de entrar'),
+    Opcion('Cerradas', 'La norma es no abrir a nadie', -.2, -.3, .3, 'no abrir la puerta a nadie'),
   ], alEmpezar: 1),
   bienes('Propiedad', [
-    Opcion('Todo es común', 'Nadie tiene más que nadie. Esforzarse no renta', -.3, .8, 0),
-    Opcion('Cada cual lo suyo', 'Se trabaja con más ganas. Crecen la envidia y los robos', .5, -.5, 0),
+    Opcion('Todo es común', 'Nadie tiene más que nadie. Esforzarse no renta', -.3, .8, 0, 'que todo sea de todo el mundo'),
+    Opcion('Cada cual lo suyo', 'Se trabaja con más ganas. Crecen la envidia y los robos', .5, -.5, 0, 'que cada cual tenga lo suyo'),
   ]),
   toque('Toque de queda', [
-    Opcion('No hay', 'Las noches son de quien las quiera', .2, 0, -.1),
-    Opcion('A las ocho', 'Menos robos y contagios. Menos vida', -.6, 0, .6),
+    Opcion('No hay', 'Las noches son de quien las quiera', .2, 0, -.1, 'alargar las noches junto al fuego'),
+    Opcion('A las ocho', 'Menos robos y contagios. Menos vida', -.6, 0, .6, 'estar en casa a las ocho'),
   ]),
   reunion('Reuniones', [
-    Opcion('Libres', 'Se habla, se discute y se protesta', .4, 0, -.1),
-    Opcion('Prohibidas', 'Cuesta más organizarse contra ti', -.9, 0, .3),
+    Opcion('Libres', 'Se habla, se discute y se protesta', .4, 0, -.1, 'hablar de todo sin bajar la voz'),
+    Opcion('Prohibidas', 'Cuesta más organizarse contra ti', -.9, 0, .3, 'callarse cuando hay más de tres personas'),
   ]),
   castigo('Justicia', [
-    Opcion('Mediar', 'La norma es perdonar y hablar', .3, .1, -.3),
-    Opcion('Encierro', 'La norma son tres días sin salir', -.1, 0, .4),
-    Opcion('Destierro', 'La norma es echar a quien roba', -.5, -.2, .5),
+    Opcion('Mediar', 'La norma es perdonar y hablar', .3, .1, -.3, 'arreglar las cosas hablando'),
+    Opcion('Encierro', 'La norma son tres días sin salir', -.1, 0, .4, 'encerrar a quien roba'),
+    Opcion('Destierro', 'La norma es echar a quien roba', -.5, -.2, .5, 'echar a quien roba'),
   ], alEmpezar: 1),
   menores('Menores', [
-    Opcion('A la escuela', 'Hoy no producen. Mañana, sí', .1, .4, .1),
-    Opcion('A trabajar', 'Manos pequeñas, pero manos', -.5, -.3, 0),
+    Opcion('A la escuela', 'Hoy no producen. Mañana, sí', .1, .4, .1, 'que los pequeños estudien'),
+    Opcion('A trabajar', 'Manos pequeñas, pero manos', -.5, -.3, 0, 'que los pequeños trabajen'),
+  ]),
+  pregon('Noticias', [
+    Opcion('De boca en boca', 'Cada cual se entera por su gente, y cada cual lo cuenta a su manera', 0, 0, 0, 'enterarse de las cosas en los corrillos'),
+    Opcion('Contarlo todo', 'Al mediodía se cuenta en la plaza, bueno y malo. La gente se fía más de ti', .4, .2, -.1, 'contarlo todo en la plaza'),
+    Opcion('Tu versión', 'Se cuenta lo que te conviene. Quien lo vio de otra manera deja de creerte', -.6, 0, .3, 'creer lo que se cuenta desde arriba'),
+  ]),
+  ensenanza('El saber', [
+    Opcion('Cada cual', 'Se aprende mirando, y de quien te aprecia', 0, 0, 0, 'aprender mirando'),
+    Opcion('Hay que enseñar', 'Todo el mundo cuenta sus trucos. Quien enseña rinde un poco menos', -.1, .4, .2, 'enseñar lo que se sabe'),
+    Opcion('Secreto de oficio', 'Quien más sabe rinde más, pero no lo cuenta', .3, -.4, 0, 'guardarse los trucos del oficio'),
   ]),
   informantes('Informantes', [
     Opcion('No', 'Te enteras de lo que quieran contarte', 0, 0, 0),

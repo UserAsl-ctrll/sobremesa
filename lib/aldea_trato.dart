@@ -150,9 +150,10 @@ extension Trato on Aldea {
         _globo(p, 'mal', 6);
         cuenta('Le dijiste a ${p.nombre} que ${diceDe(x)}. Hoy se acababa el plazo.');
       }
-      // Lo que se cumple y lo que no, se comenta.
+      // Lo que se cumple se queda entre amigos. Lo que no, corre por toda la aldea.
+      if (!si) sucede('promesa_no', quien: p, ven: 0);
       for (final q in gente) {
-        if (q != p && !q.menor && p.con(q.id) > 40) q.palabra.oye(Creencia(si ? 1 : 0, 1), .15);
+        if (si && q != p && !q.menor && p.con(q.id) > 40) q.palabra.oye(Creencia(1, 1), .15);
       }
     }
   }
@@ -213,11 +214,17 @@ extension Trato on Aldea {
     }
     switch (z.nextInt(3)) {
       case 0 when amigas.isNotEmpty:
+        // Una mentira corre igual que una verdad: cada cual decide si se la cree.
+        sucede('rumor', ven: 0);
+        final h = hechos.last..lee[p.id] = 0;
+        var n = 0;
         for (final q in amigas) {
-          _carino(q, -9);
-          recuerda(q, 'Oyó cosas feas de ti', apoyo: -5);
+          _entera(h, q, p);
+          if (h.lee[q.id] != 0) continue;
+          _carino(q, -8);
+          n++;
         }
-        cuenta('Corre un rumor sobre ti. ${amigas.length == 1 ? 'Una persona' : '${amigas.length} personas'} se lo ha creído.', gordo: true);
+        cuenta('Corre un rumor sobre ti: que guardas comida. ${n == 0 ? 'De momento, nadie se lo cree.' : n == 1 ? 'Una persona se lo ha creído.' : '$n personas se lo han creído.'}', gordo: true);
       case 1:
         final n = min(comida, 6.0 + z.nextInt(5));
         comida -= n;

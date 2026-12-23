@@ -156,6 +156,24 @@ Al irte cambian tres cosas, y conviene no mezclarlas:
 
 El motor de las visitas (`Visita`) no sabe nada de la pantalla: `ticSitio` avanza un minuto y `herramientas/aldea.dart` lo usa igual que el móvil.
 
+## Lo que pasa por dentro
+
+Cuatro sistemas, cada uno en su archivo. No hay ningún modelo de lenguaje en el móvil: son tablas escritas a mano y sumas que se pueden leer.
+
+1. **La mente** (`aldea_mente`): lo que se recuerda deja huella. De noche se asienta en lo que valora cada cual (libertad, igualdad, orden) y, si empuja mucho, le da la vuelta a un rasgo. Siempre con un porqué que se enseña.
+2. **Los hechos** (`aldea_hechos`): un hecho tiene varias lecturas. Cada persona se queda con la que mejor encaja con lo que valora, su carácter, su miedo y lo que siente por ti. Luego la cuenta junto al fuego.
+3. **Los propósitos** (`aldea_afan`): nacen de lo vivido, ocupan la tarde (de 18 a 20 h) y acaban bien, mal o dejándolo.
+4. **Los años** (`aldea_anos`): `dia` nunca vuelve atrás; el día de este invierno es `diaInv`. Para enseñar un día se usa siempre `cuando(d)`.
+
+Con `pensando = false` se apagan los tres primeros. Sirve para medir qué aportan.
+
+Cómo se enseña:
+
+- Lo nuevo llega poco a poco: la primera noticia lo explica, las leyes de noticias y de saber salen cuando ya hacen falta, y la guía de la primera partida tiene cuatro tarjetas.
+- Una noticia son una barra partida, un número por lectura y la frase tal como se dice. El color nunca va solo.
+- La raya de la ficha es cómo era al llegar. Lo que se ve entre la raya y la barra es lo que ha cambiado.
+- Un propósito que no te han contado se insinúa por lo que hace, sin decir cuál es.
+
 ## Recetas
 
 | Quiero añadir… | Dónde |
@@ -165,6 +183,11 @@ El motor de las visitas (`Visita`) no sabe nada de la pantalla: `ticSitio` avanz
 | Un sector de la economía | Una línea en `Sector`. El mando sale solo |
 | Una ley | Una línea en `Ley`. Si es de dinero, también en `_leyesEconomia` (`aldea_paneles`) |
 | Un tema de conversación | Una entrada en `temas` (`aldea_charla`): cuándo le pasa, qué dice y qué puedes contestar. Con `promete`, la respuesta queda apuntada. La prueba «cada tema se puede abrir» lo comprueba sola |
+| Una vivencia que marque | Una línea en `_huellas` (`aldea_mente`): cómo empieza el recuerdo, hacia qué rasgo tira y qué hace valorar |
+| Una noticia | Una entrada en `sucesos` (`aldea_hechos`) con dos lecturas o más, y una llamada a `sucede` donde pase. Al menos una tiene que dejarte bien |
+| Un propósito | Una línea en `Afan`, cuándo nace en `_posibles`, dónde se pone en `_lugarAfan`, cómo acaba en `_logra` (`aldea_afan`) y cómo lo confiesa en `_confiesa` (`aldea_charla`) |
+| Una prueba de invierno | Una línea en `Prueba` (`aldea_anos`) y su número donde toque en `aldea_reglas` |
+| Una época | Una línea en `Epoca` y lo que pide, en `pide` (`aldea_anos`) |
 | Una clase de promesa | Un caso en `diceDe` y otro donde se comprueba si se ha cumplido (`aldea_trato`) |
 | Un sitio al que ir | Una línea en `Sitio` (`aldea_datos`) y sus seis rincones en `_parajes` (`aldea_visita`): nombre, dónde está y cuánto se tarda. El dibujo de cada rincón, un caso en `_parajea` (`aldea_parajes`) |
 | Algo que pasa al rebuscar | Un caso en `_caso`, con su asunto `sitio_…`, y su respuesta en `_respondeSitio` (`aldea_visita`) |

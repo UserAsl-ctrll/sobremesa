@@ -42,7 +42,9 @@ class _BarraPersona extends StatelessWidget {
                             ? 'Va contra ti'
                             : !a.puedeCharlar(p)
                                 ? a.porQueNoCharla(p)
-                                : _estado(a, p);
+                                : p.afan != null && p.hace == Hace.afan
+                                    ? (a.sabesAfan(p) ? a.quiere(p) : p.afan!.que.hace)
+                                    : _estado(a, p);
     Widget tecla(String k, String t, String i, VoidCallback? f) => Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -211,7 +213,7 @@ List<Widget> _pendientes(BuildContext context, Aldea a, void Function(Persona) v
           Text('Lo que has prometido', style: ax(Letra.titulo, color: _naranja)),
           for (final x in [...a.promesas]..sort((x, y) => x.hasta.compareTo(y.hasta)))
             if (a.persona(x.quien) case final p?)
-              Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [Retrato(p, 34), const SizedBox(width: 8), Expanded(child: Text('A ${p.nombre}, que ${a.diceDe(x)}', style: ax(Letra.texto))), const SizedBox(width: 6), Text(x.hasta <= a.dia ? 'Hoy' : 'Día ${x.hasta}', style: ax(Letra.boton, color: x.hasta - a.dia < 2 ? rojoA : tintaA))])),
+              Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [Retrato(p, 34), const SizedBox(width: 8), Expanded(child: Text('A ${p.nombre}, que ${a.diceDe(x)}', style: ax(Letra.texto))), const SizedBox(width: 6), Text(x.hasta <= a.dia ? 'Hoy' : 'Día ${a.cuando(x.hasta)}', style: ax(Letra.boton, color: x.hasta - a.dia < 2 ? rojoA : tintaA))])),
         ]),
       if (a.enemigos.isNotEmpty)
         _caja([
@@ -232,7 +234,7 @@ Widget _vuestro(Aldea a, Persona p, VoidCallback pinta) => _caja([
       _lazo(a, p),
       const SizedBox(height: 4),
       Text('${_fe(p)}.${p.sabes ? ' Le gusta de verdad: ${a.gusto(p).nombre.toLowerCase()}.' : ''}', style: ax(Letra.texto)),
-      for (final x in a.promesas.where((x) => x.quien == p.id)) Text('Le has dicho que ${a.diceDe(x)}. Hasta el día ${x.hasta}.', style: ax(Letra.texto, color: _naranja)),
+      for (final x in a.promesas.where((x) => x.quien == p.id)) Text('Le has dicho que ${a.diceDe(x)}. Hasta el día ${a.cuando(x.hasta)}.', style: ax(Letra.texto, color: _naranja)),
       if (p.fase > 0) ...[
         Text(_fases[p.fase], style: ax(Letra.texto, color: rojoA)),
         const SizedBox(height: 8),
@@ -242,7 +244,7 @@ Widget _vuestro(Aldea a, Persona p, VoidCallback pinta) => _caja([
                 toque();
                 a.vigila(p);
                 pinta();
-              }, key: const ValueKey('vigila'), fuerte: false, sub: a.vigilada(p) ? 'Hasta el día ${p.vigilado}' : 'Ocho días. Si intenta algo, le pillarán'),
+              }, key: const ValueKey('vigila'), fuerte: false, sub: a.vigilada(p) ? 'Hasta el día ${a.cuando(p.vigilado)}' : 'Ocho días. Si intenta algo, le pillarán'),
       ],
     ], viva: p.fase > 0);
 

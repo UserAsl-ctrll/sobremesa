@@ -48,12 +48,16 @@ void main() {
   test('nada se sale de sus límites en ciento veinte inviernos', () {
     for (var s = 0; s < 120; s++) {
       final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], invierno: Invierno.values[s ~/ 3 % 3]);
-      var antes = a.paso;
+      var antes = a.paso, ciclo = a.ciclo;
       while (a.final_ == null && a.dia < 45) {
         if (a.asuntos.isNotEmpty) {
           final o = a.asuntos.first.opciones;
           expect(o, isNotEmpty);
           a.responde(a.z.nextInt(o.length));
+          if (a.ciclo != ciclo) {
+            ciclo = a.ciclo;
+            antes = a.paso;
+          }
           continue;
         }
         if (a.paso % pasosPorDia == 0) {
@@ -73,6 +77,13 @@ void main() {
           if (s % 5 == 0) a.cuentaDeVerdad();
         }
         a.tic();
+        // Si han pasado los años, el reloj salta hasta la mañana siguiente.
+        if (a.ciclo != ciclo) {
+          ciclo = a.ciclo;
+          expect(a.paso, inInclusiveRange(antes, antes + 2 * pasosPorDia));
+          antes = a.paso;
+          continue;
+        }
         expect(a.paso, ++antes);
         if (a.paso % 24 != 0) continue;
         expect(a.comida, greaterThanOrEqualTo(0));

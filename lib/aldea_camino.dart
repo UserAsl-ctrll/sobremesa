@@ -23,7 +23,7 @@ class _EnCamino extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(ida ? 'De camino a ${e.aldea >= 0 ? a.vecinas[e.aldea].nombre : a.lugares[e.lugar].sitio.conArticulo}' : 'De vuelta a casa', style: ax(Letra.cabecera)),
-          Text('${e.gente.isEmpty ? 'Llegas' : 'Llegáis'} ${ida ? 'el día ${e.llega}' : 'a casa el día ${e.vuelve}'}.', style: ax(Letra.texto)),
+          Text('${e.gente.isEmpty ? 'Llegas' : 'Llegáis'} ${ida ? 'el día ${a.cuando(e.llega)}' : 'a casa el día ${a.cuando(e.vuelve)}'}.', style: ax(Letra.texto)),
           if (e.gente.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [for (final p in e.gente) _sello(p, 40, p.salud < 40 ? Tono.peligro : papel2)]),

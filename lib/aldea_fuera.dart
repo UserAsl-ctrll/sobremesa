@@ -112,7 +112,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
       for (final e in a.expediciones)
         _caja([
           Text('${e.gente.isEmpty && e.caidos.isEmpty ? 'Nadie' : [...e.gente, ...e.caidos].map((p) => p.nombre).join(', ')}, ${e.viaje.nombre.toLowerCase()}', style: ax(Letra.boton)),
-          Text('${e.aldea >= 0 ? 'A ${a.vecinas[e.aldea].nombre}' : a.lugares[e.lugar].sitio.nombre}. ${a.dia < e.vuelve ? 'Vuelven el día ${e.vuelve}.' : 'Tendrían que haber vuelto ya.'}', style: ax(Letra.texto, color: a.dia < e.vuelve ? pizarra : rojoA)),
+          Text('${e.aldea >= 0 ? 'A ${a.vecinas[e.aldea].nombre}' : a.lugares[e.lugar].sitio.nombre}. ${a.dia < e.vuelve ? 'Vuelven el día ${a.cuando(e.vuelve)}.' : 'Tendrían que haber vuelto ya.'}', style: ax(Letra.texto, color: a.dia < e.vuelve ? pizarra : rojoA)),
         ], viva: true),
       if (v == null && l == null) ...[
         const SizedBox(height: 10),

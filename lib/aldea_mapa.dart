@@ -112,7 +112,7 @@ class MapaPintor extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     m.encuadra(s);
-    final a = m.a, e = m.escala, vista = Rect.fromCenter(center: m.vista, width: s.width / e, height: s.height / e), amplia = vista.inflate(90), verde = a.dia > finInvierno;
+    final a = m.a, e = m.escala, vista = Rect.fromCenter(center: m.vista, width: s.width / e, height: s.height / e), amplia = vista.inflate(90), verde = a.verde;
     // De lejos se suaviza; de cerca, píxel puro.
     final q = Paint()
       ..isAntiAlias = false
@@ -482,7 +482,7 @@ class MapaPintor extends CustomPainter {
       // Donde hay mucha gente junta, solo algunos: que se vea quién habla. Quien te busca, siempre.
       final puestos = <Offset>[];
       for (final p in [...a.gente.where((p) => p.busca > 0), ...a.gente.where((p) => p.busca == 0)]) {
-        final g = p.busca > 0 ? 'aviso' : p.enferma ? 'fiebre' : p.globoHasta > a.paso ? p.globo : p.mordida >= 0 ? 'sangre' : p.hace == Hace.corrillo ? 'chisme' : p.hace == Hace.duelo && p.id % 3 == 0 ? 'llanto' : p.hace == Hace.pasea && p.id < p.pareja ? 'amor' : p.hace == Hace.boda && p.id % 4 == 0 ? 'musica' : '';
+        final g = p.busca > 0 ? 'aviso' : p.enferma ? 'fiebre' : p.globoHasta > a.paso ? p.globo : p.mordida >= 0 ? 'sangre' : p.hace == Hace.afan && p.afan != null && p.id % 2 == a.paso ~/ 40 % 2 ? p.afan!.que.icono : p.hace == Hace.corrillo ? 'chisme' : p.hace == Hace.duelo && p.id % 3 == 0 ? 'llanto' : p.hace == Hace.pasea && p.id < p.pareja ? 'amor' : p.hace == Hace.boda && p.id % 4 == 0 ? 'musica' : '';
         if (g.isEmpty) continue;
         final o = iso(m.donde(p.id, p.sitio), alturas[p.id] ?? 0) + const Offset(7, -14);
         if (!amplia.contains(o) || puestos.any((x) => (x.dx - o.dx).abs() < 24 && (x.dy - o.dy).abs() < 17)) continue;
@@ -498,7 +498,7 @@ class MapaPintor extends CustomPainter {
     c.restore();
     if (a.ventisca) c.drawRect(Offset.zero & s, Paint()..color = Colors.white.withValues(alpha: .28));
     if (!quieto) {
-      final f = Paint()..color = (a.ventisca ? sombraNieve : Colors.white).withValues(alpha: .85), n = a.dia > finInvierno ? 0 : a.ventisca ? 190 : 46, viento = a.ventisca ? 240.0 : 9.0, cae = a.ventisca ? 2.5 : 1.0;
+      final f = Paint()..color = (a.ventisca ? sombraNieve : Colors.white).withValues(alpha: .85), n = a.verde ? 0 : a.ventisca ? 190 : 46, viento = a.ventisca ? 240.0 : 9.0, cae = a.ventisca ? 2.5 : 1.0;
       for (var k = 0; k < n; k++) {
         final v = 22 + k % 5 * 9, x = (k * 97.3 + m.reloj * viento + sin(m.reloj + k) * 8) % s.width, y = (k * 53.7 + m.reloj * v * cae) % s.height;
         c.drawRect(Rect.fromLTWH(x, y, a.ventisca ? 9.0 + k % 9 : 2.0 + k % 2, 2.0 + k % 2), f);
@@ -586,7 +586,7 @@ class MapaPintor extends CustomPainter {
       final k = lumbre(x) * n;
       if (k <= 0) continue;
       final o = iso(x.sitio);
-      c.drawImage(Maquetas.luces(x.que, nivel: x.nivel, nevado: a.dia <= finInvierno, tono: x.parcela), (o - Maquetas.pie).roundedToPixel, Paint()..filterQuality = FilterQuality.none..color = Colors.white.withValues(alpha: k));
+      c.drawImage(Maquetas.luces(x.que, nivel: x.nivel, nevado: !a.verde, tono: x.parcela), (o - Maquetas.pie).roundedToPixel, Paint()..filterQuality = FilterQuality.none..color = Colors.white.withValues(alpha: k));
       final w = o - Offset(0, altoDe(x.que, x.nivel) * .4);
       c.drawCircle(w, 30, Paint()..blendMode = BlendMode.plus..shader = ui.Gradient.radial(w, 30, [brasa.withValues(alpha: .22 * k), Colors.transparent]));
     }

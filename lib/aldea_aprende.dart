@@ -37,7 +37,7 @@ const _valen = [.62, .82, 1.02, 1.42];
 extension Aprende on Aldea {
   /// Lo que rinde de verdad cada manera. Sale de la semilla, y con el frío fuerte cambian la pesca y la caza.
   double valeManera(Oficio o, int k) {
-    final cambio = (o == Oficio.pescador || o == Oficio.cazador) && dia > 21 ? 1 : 0;
+    final cambio = (o == Oficio.pescador || o == Oficio.cazador) && diaInv > 21 ? 1 : 0;
     return (_secretos[(semilla, o.index, cambio)] ??= ([..._valen]..shuffle(Random(semilla * 131 + o.index * 17 + cambio * 7))))[k];
   }
 
@@ -104,7 +104,8 @@ extension Aprende on Aldea {
 
   /// Junto al fuego se cuentan lo que saben. A quien se aprecia se le escucha más.
   void _cuentaTrucos(Persona a, Persona b, double trato) {
-    if (!aprendiendo || trato < 5) return;
+    // Con el saber en secreto, solo se le cuenta a quien se quiere de verdad.
+    if (!aprendiendo || trato < const [5, -30, 45][ley(Ley.ensenanza)]) return;
     for (final (x, y) in [(a, b), (b, a)]) {
       final o = y.oficio;
       if (o == null || !maneras.containsKey(o)) continue;
@@ -124,7 +125,7 @@ extension Aprende on Aldea {
     if (!aprendiendo) return;
     final o = p.oficio!, m = p.maestro < 0 ? null : persona(p.maestro);
     final techo = m == null ? 0.0 : m.sabe(o);
-    p.mana[o] = min(1.8, p.sabe(o) + .00034 * (p.es(Rasgo.curioso) ? 1.6 : 1) * (techo > p.sabe(o) ? 3 : 1));
+    p.mana[o] = min(1.8, p.sabe(o) + .00034 * (p.es(Rasgo.curioso) ? 1.6 : 1) * (techo > p.sabe(o) ? const [3, 4.5, 1.5][ley(Ley.ensenanza)] : 1));
   }
 
   /// Si con alguien se va lo que nadie más sabía, se dice.

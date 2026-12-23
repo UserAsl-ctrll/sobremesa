@@ -21,6 +21,7 @@ extension Vida on Aldea {
   Hace _ocio(Persona p, double h) {
     if (_hayEntierro) return Hace.duelo;
     if (hayBoda) return Hace.boda;
+    if (_tardeLibre(p, h)) return Hace.afan;
     if (p.fase > 1 && h >= 12 && h < 22 && p.junto >= 0) return Hace.corrillo;
     if (!p.menor && gente.any((q) => q.fase > 1 && q.junto == p.id && q.hace == Hace.corrillo)) return Hace.corrillo;
     // Las parejas pasean al caer la tarde. Y a solas, quien prefiere estarlo.
@@ -73,13 +74,16 @@ extension Vida on Aldea {
       final l = [for (final q in adultos) if (q != p && q.preso == 0 && !q.enferma) q];
       p.junto = l.isEmpty ? -1 : l.reduce((a, b) => p.con(a.id) >= p.con(b.id) ? a : b).id;
     }
-    if (marcas['boda'] == dia && novios.length == 2) {
-      final [a, b] = novios;
-      cuenta('Se casan ${a.nombre} y ${b.nombre}. Hay música en la plaza.', gordo: true);
-      for (final p in gente) {
-        recuerda(p, p == a || p == b ? 'Se casó en la plaza' : 'La boda de ${a.nombre} y ${b.nombre}', animo: p == a || p == b ? 14 : 5);
-        _globo(p, p == a || p == b ? 'amor' : 'fiesta', 4);
-      }
+  }
+
+  /// Aparte del corro, que también se hace al abrir una partida: nadie se casa dos veces.
+  void _casan() {
+    if (marcas['boda'] != dia || novios.length != 2) return;
+    final [a, b] = novios;
+    cuenta('Se casan ${a.nombre} y ${b.nombre}. Hay música en la plaza.', gordo: true);
+    for (final p in gente) {
+      recuerda(p, p == a || p == b ? 'Se casó en la plaza' : 'La boda de ${a.nombre} y ${b.nombre}', animo: p == a || p == b ? 14 : 5);
+      _globo(p, p == a || p == b ? 'amor' : 'fiesta', 4);
     }
   }
 
