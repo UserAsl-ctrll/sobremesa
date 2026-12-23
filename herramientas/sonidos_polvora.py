@@ -36,3 +36,52 @@ guarda("moneda8", une(cae(tono(988, 988, .07), 10), cae(tono(1319, 1319, .3), 11
 guarda("premio8", une(*[cae(tono(f, f, .09), 8) for f in (523, 659, 784, 1047)], cae(tono(1319, 1319, .4), 7)), .6)
 guarda("gana8", une(*[cae(tono(f, f, d), 5) for f, d in ((392, .12), (523, .12), (659, .12), (784, .24), (659, .12), (1047, .6))]), .6)
 guarda("pierde8", une(*[cae(tono(f, f * .97, d), 4) for f, d in ((392, .2), (370, .2), (349, .2), (262, .7))]), .6)
+
+guarda("poder", une(cae(tono(180, 1400, .32), 2), cae(tono(1400, 1400, .25), 9)))
+guarda("rayo", suma(cae(tono(1800, 60, .6), 5), cae(ruido(.5), 9) * .8, cae(tono(90, 30, .7, False), 4)))
+silba = lambda s: (tono(740, 730, s, False) + tono(932, 920, s, False) + ruido(int(s * R) / R)[:int(R * s)] * .15)
+guarda("silbato", une(cae(silba(.18), 2), np.zeros(1100), cae(silba(.55), 3)), .55)
+traca = cae(grave(ruido(1.2), 9), 1.2) * (.5 + .5 * np.sign(np.sin(2 * np.pi * 9 * t(1.2))))
+guarda("tren", suma(traca * 2, une(cae(silba(.8), 2), np.zeros(10)) * .35))
+guarda("martillo", suma(cae(tono(240, 90, .18), 22), cae(grave(ruido(.2), 3), 30)))
+
+# Música: galope en mi menor. Melodía propia; `lucha` es la misma idea más rápida y con más bombo.
+NOTA = {n: i for i, n in enumerate(["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"])}
+hz = lambda n: 440 * 2 ** ((NOTA[n[:-1]] + 12 * int(n[-1]) - 57) / 12)
+def pulso(f, s, ancho=.25, fuerza=1.0):
+    x = t(s); e = np.minimum(1, x / .006) * np.exp(-3.2 * x / s) * np.minimum(1, (s - x) / .01)
+    return ((x * f % 1 < ancho) * 2 - 1.0) * e * fuerza
+def silbido(f, s):
+    x = t(s); vib = 1 + .006 * np.sin(2 * np.pi * 5.5 * x) * np.minimum(1, x * 4)
+    return np.sin(2 * np.pi * np.cumsum(f * vib) / R) * np.minimum(1, x / .03) * np.minimum(1, (s - x) / .05)
+MELODIA = [("E4", 3), ("G4", 1), ("B4", 4), ("A4", 2), ("G4", 2), ("F#4", 4), ("G4", 3), ("A4", 1), ("B4", 4), ("D5", 2), ("B4", 2), ("E4", 4),
+           ("C5", 3), ("B4", 1), ("A4", 4), ("B4", 2), ("A4", 2), ("G4", 4), ("F#4", 3), ("G4", 1), ("A4", 2), ("F#4", 2), ("E4", 6), ("", 2)]
+BAJO = ["E2", "E2", "G2", "B1", "C2", "G2", "B1", "E2"]
+ACORDE = {"E2": ["E3", "G3", "B3"], "G2": ["G3", "B3", "D4"], "B1": ["F#3", "A3", "B3"], "C2": ["E3", "G3", "C4"]}
+def musica(nombre, negra, vueltas, fuerte):
+    paso = negra / 4; compas = negra * 4; total = int(R * compas * 8 * vueltas); x = np.zeros(total + R)
+    def pon(k, s): i = int(k * R); s = s[:len(x) - i]; x[i:i + len(s)] += s
+    for v in range(vueltas):
+        base = v * compas * 8
+        for c, b in enumerate(BAJO):
+            for q in range(4):
+                for d, g in ((0, 1), (2, .5), (3, .7)):  # tacatá, tacatá: el galope
+                    k = base + c * compas + (q * 4 + d) * paso
+                    pon(k, pulso(hz(b) * (1 if q % 2 == 0 else 1.5), paso * 1.6, .5, .22 * g))
+                    if fuerte or v % 2: pon(k, cae(ruido(.04), 110) * .16 * g)
+                if q % 2: pon(base + c * compas + q * negra, cae(ruido(.09), 45) * (.3 if fuerte else .14))
+                if fuerte: pon(base + c * compas + q * negra, cae(tono(120, 45, .1, False), 28) * .5)
+            for q in range(8):
+                pon(base + c * compas + q * negra / 2, pulso(hz(ACORDE[b][q % 3]), negra / 2, .125, .07))
+        k = base
+        for n, d in MELODIA * 2:
+            if k >= base + compas * 8 - .001: break
+            s = d * paso * 2
+            if n and (fuerte or v % 2 == 0 or v == vueltas - 1): pon(k, silbido(hz(n), s) * .2 + pulso(hz(n), s, .25, .06))
+            k += s
+    x[:R] += x[total:total + R]  # la cola suena sobre el principio: no se nota el corte
+    x = x[:total]; x = np.tanh(x * 1.4); x = x / np.abs(x).max() * .5
+    with wave.open(f"assets/sonidos/{nombre}.wav", "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((x * 32767).astype("<i2").tobytes())
+musica("musica", .50, 2, False)
+musica("lucha", .40, 2, True)

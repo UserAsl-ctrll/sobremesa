@@ -7,6 +7,36 @@ class Sonido {
   static bool activo = true;
   static final _voces = <String, AudioPlayer>{};
 
+  static AudioPlayer? _disco;
+  static String? _suena, _pedida;
+
+  /// Al salir de la app la música calla, y vuelve al regresar.
+  static void pausa(bool si) {
+    final q = _pedida;
+    musica(si ? null : q);
+    _pedida = q;
+  }
+
+  /// Música de fondo en bucle, o silencio con `null`. Repetir la misma no la reinicia.
+  static void musica(String? nombre) {
+    _pedida = nombre;
+    final n = activo ? nombre : null;
+    if (n == _suena) return;
+    _suena = n;
+    unawaited(_musica(n));
+  }
+
+  static Future<void> _musica(String? n) async {
+    try {
+      if (n == null) return await _disco?.stop();
+      final v = _disco ??= AudioPlayer();
+      await v.setReleaseMode(ReleaseMode.loop);
+      await v.play(AssetSource('sonidos/$n.wav'), volume: .35, ctx: AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build());
+    } catch (_) {
+      // Sin música también se juega.
+    }
+  }
+
   static void toca(String nombre) {
     if (activo) unawaited(_toca(nombre));
   }

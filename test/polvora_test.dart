@@ -11,15 +11,7 @@ import 'package:sobremesa/polvora_reglas.dart';
 
 import 'ayuda.dart';
 
-/// Tablero a partir de un dibujo: mayúsculas abajo (bando 0), minúsculas arriba, `*` barril.
-Arena dibuja(List<String> filas, {int turno = 0, List<Cartucho> c0 = const [], List<Cartucho> c1 = const [], List<Ficha> r0 = const [], int mecha = 10}) {
-  final w = filas.first.length, t = Uint8List(w * filas.length);
-  for (final (i, x) in filas.join().split('').indexed) {
-    if (x == '.') continue;
-    t[i] = x == '*' ? barril : codigo(x == x.toUpperCase() ? 0 : 1, Ficha.values['pcatdr'.indexOf(x.toLowerCase())]);
-  }
-  return Arena(w, filas.length, t, [for (var i = 0; i < t.length; i++) i], turno: turno, mecha: mecha, cartas: [Partida.mascara(c0), Partida.mascara(c1)], reservas: [[for (final f in r0) codigo(0, f)], []]);
-}
+const dibuja = Arena.dibujada;
 
 String mira(Arena a) => [for (var i = 0; i < a.tab.length; i++) a.tab[i] == 0 ? '.' : (a.tab[i] == barril ? '*' : (bandoDe(a.tab[i]) == 0 ? 'PCATDR' : 'pcatdr')[tipoDe(a.tab[i]) - 1])].join();
 Set<int> van(Arena a, int i) => {for (final m in a.jugadas) if (m.$1 == i) m.$2};
@@ -31,7 +23,7 @@ void main() {
     await cargaLetras();
     PolvoraJuego.enHilo = false;
   });
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'flutter.polvora_escuela': 1}));
 
   group('Reglas', () {
     test('las piezas se mueven como en el ajedrez y matar es ocupar la casilla', () {
@@ -77,10 +69,11 @@ void main() {
       expect(dibuja(['p..', '...', '...', 'T..'], r0: [Ficha.peon]).jugadas.where((m) => m.$1 == -1).length, 5);
       expect(van(dibuja(['..p', '...', 'R..'], c0: [Cartucho.pistolero]), 6), {3, 4, 7, 2});
       expect(mira(j(['p..', '*..', 'TT.'], (6, 3), [Cartucho.piromano])), '......TT.');
+      expect(mira(j(['pt..', '....', 'C..t'], (8, 1), [Cartucho.perdigones])), '.C.........t');
       expect(mira(j(['d.p', '...', 'T..'], (6, 0), const [], c1: [Cartucho.matrioska])), 't.p...T..');
       expect(van(dibuja(['...', '.p.', '.P.'], c0: [Cartucho.bayoneta]), 7), {4});
       expect(van(dibuja(['...p', '....', 'P...'], c0: [Cartucho.ultimo]), 8), {4, 1, 6});
-      final z = Random(1), con = monta(5, 6, [salidaDuelo, salidaDuelo], [[], []], [Cartucho.chaleco.bit | Cartucho.reclutas.bit, 0], 0, z);
+      final z = Random(1), con = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [Cartucho.chaleco.bit | Cartucho.reclutas.bit, 0], 0, z);
       expect(con.tab.where(conChaleco).length, 3);
       expect(con.reservas[0].length, 2);
       final i = con.tab.indexWhere(conChaleco);
@@ -88,14 +81,77 @@ void main() {
       final r = (con..turno = 1).juega((i - 5, i));
       expect([r.bajas, conChaleco(r.tab[i]), tipoDe(r.tab[i])], [[0, 0], false, 1]);
     });
+    test('cada poder hace lo suyo, vacía la carga y no la recarga con sus propias bajas', () {
+      Arena suelta(List<String> f, int i, int z) {
+        final a = dibuja(f, carga: Arena.cargaLlena), m = (poder + i, z);
+        expect(a.jugadas, contains(m), reason: '$f $i $z');
+        final n = a.juega(m);
+        expect(n.cargas[0], lessThan(3));
+        return n;
+      }
+
+      expect(mira(suelta(['.p..', 'pp..', '....', 'P..t'], 12, 5)), '............P..t');
+      expect(mira(suelta(['.p.p', 'p...', '....', 'C..t'], 12, 5)), '.p.p.C.........t'.replaceRange(1, 2, '.'), reason: 'cae en medio');
+      expect(mira(suelta(['...p', '..p.', '.P..', 'A..t'], 12, 6)), '.........P..A..t');
+      expect(mira(suelta(['p..', 'p..', 'T.t'], 6, 3)), '......T.t');
+      final d = suelta(['p.p', '...', 'D..'], 6, 0);
+      expect([mira(d), conChaleco(d.tab[6])], ['..p...D..', true]);
+      final k = suelta(['p..', '...', 'R..'], 6, 7);
+      expect([mira(k), conChaleco(k.tab[7]), k.turno], ['p.....RP.', true, 0]);
+      expect(dibuja(['p..', '...', 'T..']).jugadas.any((m) => m.$1 >= poder && m != pasar), isFalse);
+    });
+    test('una baja carga un punto y perder una pieza, dos', () => expect(dibuja(['p.p', '...', 'T..']).juega((6, 0)).cargas, [1, 2]));
+    test('el tren avisa, arrolla su fila entera y cambia de vía', () {
+      final a = dibuja(['....', '....', 'p.Pp', '....', '....', 'T...'], via: 2, faltan: 1).juega((20, 21));
+      expect(mira(a), '.....................T..');
+      expect([a.via, a.faltan, a.ganador], [1, Arena.cadaTren, 0]);
+    });
+    test('las piezas conservan nombre y bajas, y las caídas pasan a la enfermería', () {
+      final p = Partida.asalto(semilla: 9), todos = {for (final x in p.ejercitos[0]) x.nombre};
+      expect(todos.length, 6);
+      p.listo();
+      while (p.arena.ganador == null) {
+        p.aplica(piensa(p.arena, p.arena.turno == 0 ? cabezas[3] : cabezas[0], Random(1)));
+      }
+      final muertas = p.arena.bajas[1];
+      expect([for (final x in p.ejercitos[0]) x.bajas].fold(0, (a, b) => a + b), greaterThan(0));
+      expect(p.proeza, isNotNull);
+      p.cierra();
+      expect(p.caidos[0].length, muertas);
+      expect({for (final x in [...p.ejercitos[0], ...p.reservas[0], ...p.caidos[0]]) x.nombre}, todos);
+    });
+    test('la subasta la gana quien más pone, y en empate quien perdió', () {
+      Partida nueva() {
+        final p = Partida.duelo(personas: 2, semilla: 3)..fase = Fase.juega;
+        p.arena = dibuja(['p...', '....', 'T...']);
+        p.aplica((8, 0));
+        p.cierra();
+        return p;
+      }
+
+      // Pone primero quien perdió, el bando 1.
+      for (final (uno, cero, gana) in [(5, 3, 1), (1, 3, 0), (2, 2, 1)]) {
+        final p = nueva();
+        expect([p.fase, p.fondos, p.quien], [Fase.subasta, [3, 5], 1]);
+        final lote = p.lote!;
+        p.puja(uno);
+        expect(p.quien, 0);
+        p.puja(cero);
+        expect(p.ganaPuja, gana);
+        p.adjudica();
+        expect(p.cartuchos[gana], [lote]);
+        expect(p.fondos, gana == 1 ? [3, 5 - uno] : [3 - cero, 5]);
+        expect([p.fase, p.quien], [Fase.tienda, 1]);
+      }
+    });
     test('toda partida acaba, aunque se juegue al azar', () {
       final z = Random(5);
       for (var n = 0; n < 400; n++) {
         List<Cartucho> c() => ([...Cartucho.values]..shuffle(z)).take(5).toList();
-        var a = monta(6, 7, [salidaDuelo, salidaDuelo], [[Ficha.dama], [Ficha.rey]], [Partida.mascara(c()), Partida.mascara(c())], 4, z), k = 0;
+        var a = monta(6, 7, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [anonimos([Ficha.dama]), anonimos([Ficha.rey])], [Partida.mascara(c()), Partida.mascara(c())], 4, z, tren: n.isEven), k = 0;
         while (a.ganador == null) {
           a = a.juega(a.jugadas[z.nextInt(a.jugadas.length)]);
-          expect(++k, lessThan(700));
+          expect(++k, lessThan(900));
         }
       }
     });
@@ -115,7 +171,7 @@ void main() {
       final p = Partida.asalto(semilla: 9), z = Random(2);
       p.listo();
       while (p.fase == Fase.juega) {
-        p.arena = p.arena.juega(piensa(p.arena, p.arena.turno == 0 ? cabezas[2] : cabezas[0], z));
+        p.aplica(piensa(p.arena, p.arena.turno == 0 ? cabezas[2] : cabezas[0], z));
         if (p.arena.ganador != null) p.cierra();
       }
       expect(p.fase, Fase.tienda);
@@ -146,7 +202,7 @@ void main() {
   });
 
   group('Pantallas', () {
-    Widget app(Widget w) => MaterialApp(home: w);
+    Widget app(Widget w) => MaterialApp(key: UniqueKey(), home: w);
 
     /// Elige con la app las jugadas de quien esté al mando y las hace tocando.
     Future<void> juegaRonda(WidgetTester t, Partida p, {Cabeza c = const Cabeza('prueba', 1, 300, 0)}) async {
@@ -162,12 +218,25 @@ void main() {
           await t.pumpAndSettle();
           continue;
         }
-        await t.tap(clave(m.$1 < 0 ? 'refuerzo${p.arena.turno}${-1 - m.$1}' : 'c${m.$1}'));
+        if (m.$1 >= poder) {
+          await t.tap(clave('poder${p.arena.turno}'));
+          await t.pump();
+        }
+        await t.tap(clave(m.$1 < 0 ? 'refuerzo${p.arena.turno}${-1 - m.$1}' : 'c${m.$1 % poder}'));
         await t.pump();
         await t.tap(clave('c${m.$2}'));
         await t.pumpAndSettle();
       }
       await toca(t, 'ronda');
+    }
+
+    Future<void> subasta(WidgetTester t, Partida p) async {
+      while (!p.selladas) {
+        if (clave('soy_yo').evaluate().isNotEmpty) await toca(t, 'soy_yo');
+        await toca(t, 'mas');
+        await toca(t, 'sellar');
+      }
+      await toca(t, 'cobrar');
     }
 
     Future<void> compra(WidgetTester t, Partida p) async {
@@ -188,18 +257,20 @@ void main() {
         final p = Partida.duelo(personas: 2, semilla: 4);
         await pon(t, (m) => app(PolvoraJuego(key: UniqueKey(), partida: p, memoria: m, clave: 'polvora_duo')), tam: tam, letra: letra);
         await juegaRonda(t, p);
-        expect(p.fase, Fase.tienda);
+        expect(p.fase, Fase.subasta);
+        await subasta(t, p);
         await compra(t, p);
         await compra(t, p);
         expect(p.ronda, 1);
         await juegaRonda(t, p);
       });
       testWidgets('un asalto con jefe y tienda llena cabe en $tam', (t) async {
-        final p = Partida.asalto(semilla: 1)
+        final p = Partida.asalto(semilla: 1);
+        p
           ..ronda = 8
           ..dinero = 40
           ..cartuchos[0] = [Cartucho.reclutas, Cartucho.perforante, Cartucho.paracaidas, Cartucho.chaleco]
-          ..reservas[0] = [Ficha.dama, Ficha.torre, Ficha.rey]
+          ..reservas[0] = [for (final f in [Ficha.dama, Ficha.torre, Ficha.rey]) p.ficha(f)]
           ..prepara();
         final m = await pon(t, (m) => app(PolvoraJuego(partida: p, memoria: m, clave: 'polvora_asalto')), tam: tam, letra: letra);
         expect(find.text('SE BUSCA'), findsOneWidget);
@@ -232,6 +303,10 @@ void main() {
       final p = Partida.duelo(personas: 1, nivel: 0, semilla: 8);
       final m = await pon(t, (m) => app(PolvoraJuego(partida: p, memoria: m, clave: 'polvora_contra')));
       while (p.fase != Fase.fin) {
+        if (p.fase == Fase.subasta) {
+          await subasta(t, p);
+          continue;
+        }
         p.fase == Fase.tienda ? await compra(t, p) : await juegaRonda(t, p, c: cabezas[1]);
       }
       expect(m.numero('polvora_v', 0) + m.numero('polvora_d', 0), 1);
@@ -239,6 +314,31 @@ void main() {
       await toca(t, 'otra');
       expect(clave('listo'), findsOneWidget);
     });
+
+    for (final (tam, letra) in tamanos) {
+      testWidgets('la escuela, el final y el cementerio caben en $tam', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await pon(t, (m) => app(PolvoraPantalla(memoria: m)), tam: tam, letra: letra);
+        await toca(t, 'asalto');
+        // Primero mal, para ver que se repite; después, bien.
+        for (final l in [['c17', 'c16', 'c17', 'c2'], ['c12', 'c8'], ['c22', 'c12'], ['c0', 'c6'], ['poder0', 'c20', 'c10']]) {
+          for (final k in l) {
+            await toca(t, k);
+          }
+          await toca(t, 'leccion');
+        }
+        expect(clave('listo'), findsOneWidget);
+        final p = Partida.asalto(semilla: 2)..listo();
+        while (p.arena.ganador == null) {
+          p.aplica(piensa(p.arena, p.arena.turno == 0 ? cabezas[0] : cabezas[3], Random(1)));
+        }
+        p.arena.ganador = 1;
+        await pon(t, (m) => app(PolvoraJuego(key: UniqueKey(), partida: p, memoria: m, clave: 'x')), tam: tam, letra: letra);
+        expect(find.text('Fin del asalto'), findsOneWidget);
+        await toca(t, 'otra');
+        expect(clave('listo'), findsOneWidget);
+      });
+    }
 
     testWidgets('se sale a mitad de partida y se sigue donde estaba', (t) async {
       late Memoria mem;
