@@ -1,5 +1,5 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|profundidad|tiempo [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|profundidad|azar|palanca|tiempo [segundos] [semilla]
 library;
 
 import 'dart:io';
@@ -24,11 +24,13 @@ void main(List<String> x) {
   bool queda(double parte) => reloj.elapsedMilliseconds < seg * 1000 * parte;
   switch (x.first) {
     case 'asalto':
-      for (var nivel = 0; nivel < 4; nivel++) {
+      // El tercer número elige una sola dificultad.
+      final solo = x.length > 3 ? int.parse(x[3]) : -1;
+      for (var nivel = max(0, solo); nivel < (solo < 0 ? 4 : solo + 1); nivel++) {
         final llega = List.filled(9, 0), gana = List.filled(9, 0);
         var n = 0, turnos = 0, poderes = 0;
         final retos = {for (final r in Reto.values) r: [0, 0]};
-        while (queda((nivel + 1) / 4)) {
+        while (queda(solo < 0 ? (nivel + 1) / 4 : 1)) {
           n++;
           final p = Partida.asalto(nivel: nivel, semilla: z.nextInt(1 << 30));
           while (p.fase != Fase.fin) {
@@ -59,7 +61,7 @@ void main(List<String> x) {
       for (final (k, c) in cabezas.indexed) {
         final t = <int>[];
         while (queda((k + 1) / 4)) {
-          var a = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [0, 0], 1, z);
+          var a = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [0, 0], 1, z, destino: destinoAl(z));
           for (var i = 0; i < 16 && a.ganador == null; i++) {
             a = a.juega(piensa(a, cabezas[0], z));
           }
@@ -79,7 +81,7 @@ void main(List<String> x) {
         while (queda((c.index + 1) / Cartucho.values.length)) {
           final e = [Ficha.peon, Ficha.peon, Ficha.peon, Ficha.caballo, Ficha.alfil, Ficha.torre, if (c.para.contains(Ficha.dama)) Ficha.dama, if (c.para.contains(Ficha.rey)) Ficha.rey], b = n % 2;
           final r = c == Cartucho.paracaidas || n % 4 > 1 ? [Ficha.caballo] : <Ficha>[];
-          final a = monta(5, 6, [anonimos(e), anonimos(e)], [anonimos(r), anonimos(r)], [b == 0 ? c.bit : 0, b == 1 ? c.bit : 0], z.nextInt(3), z, empieza: n ~/ 2 % 2);
+          final a = monta(5, 6, [anonimos(e), anonimos(e)], [anonimos(r), anonimos(r)], [b == 0 ? c.bit : 0, b == 1 ? c.bit : 0], z.nextInt(3), z, empieza: n ~/ 2 % 2, destino: destinoAl(z));
           if (juega(a, persona, persona, z) == b) g++;
           n++;
         }
@@ -93,7 +95,7 @@ void main(List<String> x) {
         var n = 0, g = 0;
         while (queda((k + 1) / pares.length)) {
           final b = n % 2, e1 = anonimos([p, p, p, c, a, ...x1]), e2 = anonimos([p, p, p, c, a, ...x2]);
-          if (juega(monta(5, 6, b == 0 ? [e1, e2] : [e2, e1], [[], []], [0, 0], z.nextInt(3), z, empieza: n ~/ 2 % 2), persona, persona, z) == b) g++;
+          if (juega(monta(5, 6, b == 0 ? [e1, e2] : [e2, e1], [[], []], [0, 0], z.nextInt(3), z, empieza: n ~/ 2 % 2, destino: destinoAl(z)), persona, persona, z) == b) g++;
           n++;
         }
         stdout.writeln('${x1.map((f) => f.nombre).join('+')} contra ${x2.map((f) => f.nombre).join('+')}: ${(100 * g / n).round()} % de $n');
@@ -104,7 +106,7 @@ void main(List<String> x) {
       final hechas = [for (final _ in Receta.values) 0], ganan = [for (final _ in Receta.values) 0];
       while (queda(1)) {
         final e = n % 2;
-        var a = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [0, 0], 1, z, empieza: e, tren: n % 3 == 0);
+        var a = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [0, 0], 1, z, empieza: e, tren: n % 3 == 0, destino: destinoAl(z));
         final va = <double>[], forjas = <(int, int)>[];
         while (a.ganador == null) {
           final v = valora(a, const Cabeza('mide', 2, 2500, 1), z), buenas = [for (final x in v) if (x.$1 >= v.first.$1 - 1) x.$2];
@@ -152,6 +154,76 @@ void main(List<String> x) {
       for (final x in Receta.values) {
         stdout.writeln('  ${x.nombre.padRight(34)} ${(100 * hechas[x.index] / max(1, f)).toStringAsFixed(1)} % de las forjas, gana ${(100 * ganan[x.index] / max(1, hechas[x.index])).round()} %');
       }
+    case 'palanca':
+      // Si vale la pena pagar por tirar: dos rivales iguales, y uno no lo hace nunca.
+      var n = 0, gana = 0;
+      while (queda(1)) {
+        final p = Partida.duelo(personas: 2, semilla: z.nextInt(1 << 30))..listo()..listo(), sin = n % 2;
+        while (p.arena.ganador == null) {
+          var m = piensa(p.arena, persona, z);
+          if (esTirada(m) && p.arena.turno == sin) m = valora(p.arena, persona, z).firstWhere((x) => !esTirada(x.$2), orElse: () => (0, m)).$2;
+          p.aplica(m);
+        }
+        n++;
+        if (p.arena.ganador != sin) gana++;
+      }
+      stdout.writeln('Quien puede pagar por tirar gana ${(100 * gana / n).round()} % de $n rondas');
+    case 'azar':
+      // Cuánto manda la suerte. Con dos rivales iguales, qué pasa con cada ley y con quien más tira de la máquina.
+      final por = {for (final l in Ley.values) l: [0, 0, 0]}, sale = {for (final f in Suerte.values) f: [0, 0]}, armas = {for (final f in Arma.values) f: [0, 0]};
+      final finales = <int>{}, salidas = <String>{};
+      var n = 0, tiradas = 0, pagadas = 0, cosas = 0, crecen = 0, empujan = 0, conMas = 0, deMas = 0, caminos = 0.0;
+      while (queda(1)) {
+        final p = Partida.duelo(personas: 2, semilla: z.nextInt(1 << 30))..listo()..listo();
+        final e = p.arena.turno, suyas = [0, 0], tiros = <(int, Suerte)>[];
+        final cogen = <(int, Arma)>[];
+        salidas.add('${p.arena.tab}${p.arena.cosas}${p.arena.ley}${p.arena.caidas}');
+        var t = 0;
+        while (p.arena.ganador == null) {
+          final m = piensa(p.arena, persona, z), ev = <Evento>[];
+          if (esTirada(m)) pagadas++;
+          p.aplica(m, ev);
+          t++;
+          for (final (s, _, _, c) in ev) {
+            if (s == Suceso.maquina) {
+              tiradas++;
+              suyas[c >> 9 & 1]++;
+              tiros.add((c >> 9 & 1, Suerte.values[c & 7]));
+            }
+            if (s == Suceso.armado) cogen.add((bandoDe(c), armaDe(c)!));
+            if (s == Suceso.aparece) cosas++;
+            if (s == Suceso.crece) crecen++;
+            if (s == Suceso.empuja) empujan++;
+          }
+        }
+        final g = p.arena.ganador!, l = por[p.arena.ley]!;
+        n++;
+        l[0]++;
+        l[1] += g == e ? 1 : 0;
+        l[2] += t;
+        finales.add(p.huella);
+        caminos += p.caminos;
+        for (final (b, f) in tiros) {
+          sale[f]![0]++;
+          if (b == g) sale[f]![1]++;
+        }
+        for (final (b, f) in cogen) {
+          armas[f]![0]++;
+          if (b == g) armas[f]![1]++;
+        }
+        if (suyas[0] != suyas[1]) {
+          deMas++;
+          if ((suyas[0] > suyas[1] ? 0 : 1) == g) conMas++;
+        }
+      }
+      String de(int a, int b) => '${(100 * a / max(1, b)).round()} %';
+      stdout.writeln('$n primeras rondas. Salidas distintas ${salidas.length}, partidas distintas ${finales.length}. Caminos por ronda: 10^${(caminos / n).round()}');
+      stdout.writeln('Por ronda: caen ${(cosas / n).toStringAsFixed(1)} cosas, ${(tiradas / n).toStringAsFixed(1)} tiradas (${de(pagadas, tiradas)} pagadas), ${(crecen / n).toStringAsFixed(1)} forzudos, ${(empujan / n).toStringAsFixed(1)} empujones. Quien más tira de la máquina gana ${de(conMas, deMas)}');
+      for (final MapEntry(key: k, value: v) in por.entries) {
+        stdout.writeln('  ${k.nombre.padRight(20)} ${v[0]} rondas, gana quien empieza ${de(v[1], v[0])}, ${v[2] ~/ max(1, v[0])} jugadas');
+      }
+      stdout.writeln('Gana quien saca: ${[for (final MapEntry(key: k, value: v) in sale.entries) '${k.nombre} ${de(v[1], v[0])}'].join(', ')}');
+      stdout.writeln('Gana quien coge: ${[for (final MapEntry(key: k, value: v) in armas.entries) '${k.nombre} ${de(v[1], v[0])}'].join(', ')}');
     case 'duelo':
       var n = 0, primero = 0, turnos = 0;
       final veces = <int, int>{};
@@ -184,7 +256,7 @@ void main(List<String> x) {
       for (var k = 0; k < 3; k++) {
         var g = 0, m = 0;
         while (queda(.6 + .4 * (k + 1) / 3)) {
-          final b = m % 2, a = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [0, 0], 1, z, empieza: m ~/ 2 % 2);
+          final b = m % 2, a = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [0, 0], 1, z, empieza: m ~/ 2 % 2, destino: destinoAl(z));
           if (juega(a, cabezas[b == 0 ? k + 1 : k], cabezas[b == 1 ? k + 1 : k], z) == b) g++;
           m++;
         }

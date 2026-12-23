@@ -111,7 +111,12 @@ Future<void> actua(WidgetTester t, Falso d, Random z) async {
         await t.tap(clave('poder${d.lado}'));
         await t.pump();
       }
-      if (esForja(m)) {
+      if (esTirada(m)) {
+        await t.tap(clave('forja${d.lado}'));
+        await t.pumpAndSettle();
+        await t.tap(clave('receta_palanca'));
+        await t.pumpAndSettle();
+      } else if (esForja(m)) {
         await t.tap(clave('forja${d.lado}'));
         await t.pumpAndSettle();
         await t.tap(clave('receta_${Receta.values[m.$1 - forja].name}'));

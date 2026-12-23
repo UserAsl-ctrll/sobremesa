@@ -95,3 +95,15 @@ palmas = np.zeros(int(R * 1.1))
 for k in azar.uniform(.05, .95, 26):
     x = cae(ruido(.03), 110); palmas[int(k * R):int(k * R) + len(x)] += x * .35
 guarda("publico", suma(gentio * 2.2, palmas), .5)
+
+# Azar, armas y músculos.
+guarda("bocado", une(*[une(suma(cae(ruido(.07), 60), cae(tono(260, 120, .07), 40) * .5), np.zeros(int(R * .06))) for _ in range(3)]), .55)
+guarda("crece", suma(cae(tono(90, 420, .5), 2), cae(tono(135, 630, .5), 3) * .5), .55)
+guarda("encoge", cae(tono(900, 90, .55, False) * (1 + .4 * np.sin(2 * np.pi * 22 * t(.55))), 3), .5)
+guarda("empuje", suma(cae(tono(130, 40, .3), 10), cae(grave(ruido(.3), 9), 14) * 2), .8)
+guarda("rodillo", une(*[une(cae(tono(f, f, .028), 60), np.zeros(int(R * .022))) for f in (880, 990, 1100, 990) * 5]), .3)
+guarda("escopetazo", suma(cae(ruido(.5), 11), cae(tono(220, 30, .4), 9) * 1.1, np.concatenate([np.zeros(int(R * .3)), cae(ruido(.05), 90) * .5, np.zeros(int(R * .06)), cae(ruido(.05), 90) * .6])))
+guarda("llamas", cae(grave(ruido(.9), 4) * (1 + .5 * np.sin(2 * np.pi * 13 * t(.9))), 2.6), .7)
+guarda("silba", grave(ruido(.5), 3) * np.abs(np.sin(2 * np.pi * 7 * t(.5))) * np.exp(-1.5 * t(.5)), .4)
+guarda("gordo", une(*[cae(tono(f, f, .07), 6) for f in (784, 988, 1175, 1568) * 3], cae(tono(1568, 1568, .5), 5)), .6)
+guarda("mala", une(*[cae(tono(f, f * .94, .16), 5) for f in (330, 311, 294)], cae(tono(277, 180, .6), 3)), .55)

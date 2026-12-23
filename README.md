@@ -7,7 +7,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a tiros en píxeles. Quien dispara se queda con el alma de su víctima y suma sus movimientos, las bajas dejan materiales para forjar piezas y a medianoche el suelo cae sin parar | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a tiros en píxeles, y ninguna partida se repite: una tragaperras decide la ley de cada ronda, caen manzanas que vuelven forzudo a un peón y cajas con armas. Quien dispara se queda con el alma de su víctima | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o un asalto de nueve tableros con jefes |
 | **Póker** | Seis tipos con fichas de mentira: clásico (Texas Hold'em), cinco cartas con descartes, Omaha, baraja corta, piña loca y mixta. A solas no hace falta internet; con amigos, una persona abre la mesa y las demás la encuentran en la misma wifi | 2 a 6, cada cual en su móvil, o 1 contra hasta cinco rivales de la app |
 | **Un plato de más** | Una casa, seis cenas y seis asesinatos encadenados. Registra, coloca a cada persona y descubre qué dabas por hecho | 1, 6 casos con historia y 40 sueltos |
 | **Picante** | Sirve cartas boca abajo y di que llevan el plato pedido. A quien pillen mintiendo, se come un picante | Mano a mano contra la app o contra otra persona en el mismo móvil, o mesa de hasta 5 |
@@ -21,15 +21,15 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
 | La pantalla de un juego | `lib/polvora.dart`, `lib/poquer.dart`, `lib/picante.dart`, `lib/ultimo.dart`, `lib/menu.dart`, `lib/plato.dart`. Niveles sueltos: `lib/bocado.dart`, `lib/croqueta.dart` |
 | Colores, letras y piezas comunes | `lib/diseno.dart` |
-| Cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
+| Leyes (`Ley`), terrenos, armas (`Arma`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
 | Reglas, ciegas y forma de jugar de la app en el póker | `lib/poquer_reglas.dart`, y después `dart run herramientas/poquer.dart 30 texas` (o el tipo que toque) |
 | Los tipos de póker | `enum Tipo` en `lib/poquer_reglas.dart`: nombre, texto, cartas y descartes. El menú, la sala y la red los leen de ahí |
 | Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. La mesa de póker, `lib/poquer_red.dart`; el duelo de Pólvora, `lib/polvora_red.dart` |
 | Aspecto del póker | `lib/poquer.dart`. Caras en `assets/caras/` |
-| Lecciones de la escuela de tiro | `_lecciones` en `lib/polvora.dart` |
-| Figuras e iconos de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los 42 aspectos salen de 6 cuerpos y 6 adornos (`almas`) |
+| Lecciones de la escuela de tiro y pistas de la primera partida | `_lecciones` y `_pistas` en `lib/polvora.dart` |
+| Figuras e iconos de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo y 6 armas |
 | El salón, la luna y el público de Pólvora | `lib/polvora_salon.dart` |
-| Colores, tiros, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` |
+| Cómo anda cada pieza (`_camina`), cómo dispara cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` |
 | Reglas o baraja de Picante | Después, volver a entrenar la IA: `herramientas/entrena.dart` → `assets/picante_ia.json` |
 | Carácter de los rivales | `caracteres` en `lib/picante_reglas.dart`, y después `herramientas/equilibrio.dart` |
 | Historia de Eres lo que comiste | `assets/menu.json` (textos, a mano) |
@@ -59,6 +59,16 @@ Pocas reglas que se multiplican. Seis piezas por seis almas (o ninguna) dan 42 f
 dan diez recetas justas. Y aun naciendo piezas, toda ronda acaba: desde la jugada `Arena.medianoche` las bajas ya no apagan la mecha, así que ninguna pasa de
 `Arena.cota` (120 jugadas en un tablero de 5 × 6). Al cambiar una regla que toque lo que se guarda o se manda, sube la `version` de `Partida` y la `v` de `lib/red.dart`.
 
+### Por qué no hay dos partidas iguales de Pólvora
+
+El tablero es finito, así que el número de partidas también lo es; lo que se busca es que no se puedan estudiar. Cada ronda empieza con una formación, un terreno, un refuerzo
+y una ley sacados al azar (`destinoAl`), iguales para los dos bandos. Durante la ronda caen cosas y se tira de la máquina. La suerte vive en `Arena.azar`: con la misma semilla
+y las mismas jugadas sale siempre lo mismo, y por eso dos móviles no se separan y una partida guardada sigue igual.
+La app no hace trampas: `valora` piensa con `Arena.ciega`, que no destapa el azar y solo cuenta lo que suele valer. Hay una prueba para eso.
+`Partida.caminos` es el exponente de cuántas partidas podían haber salido, contando las opciones de cada turno y cada golpe de suerte, como hizo Shannon con el ajedrez.
+
+Para añadir un arma, una ley o un premio: un valor más en su `enum`, su caso en las reglas y su dibujo con el mismo nombre en `lib/polvora_sprites.dart`. El compilador avisa de lo que falte.
+
 ### Cómo va un duelo de Pólvora en dos móviles
 
 Quien abre (`DueloAbierto`, puerto 47114) guarda la partida buena. Cada toque es una orden (`['mueve', 12, 7]`, `['compra', 3]`): `Partida.vale` dice si se puede
@@ -77,6 +87,7 @@ dart run herramientas/mesas.dart                          # tableros nuevos de E
 python3 herramientas/verifica.py                          # comprueba los niveles con reglas escritas aparte
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora
 dart run herramientas/polvora.dart profundidad             # opciones por turno, remontadas y recetas que se usan
+dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
 dart run herramientas/poquer.dart                         # cuánto gana la app al póker contra varias formas de jugar
 dart run herramientas/equilibrio.dart                     # rivales equilibrados y sin trucos fáciles para ganarles
 ```
