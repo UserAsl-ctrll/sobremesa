@@ -1,0 +1,176 @@
+/// Lo que se puede cambiar de Empalizada sin tocar el motor: oficios, leyes, edificios, inventos y armas.
+library;
+
+/// `rinde` es lo que saca una persona normal en una jornada de diez horas.
+enum Oficio {
+  cazador('Caza', 'Trae carne. Sale al bosque, y el bosque se vacía', 5.6),
+  pescador('Pesca', 'Trae pescado del lago. Menos, pero siempre', 4.4),
+  carnicero('Carnicería', 'Aprovecha más la carne y evita que se pudra', 1),
+  lenador('Leña', 'Madera para el fuego y para construir', 10),
+  constructor('Construcción', 'Levanta edificios y repara la empalizada', 10),
+  herrero('Herrería', 'Convierte el hierro en armas', .7),
+  guardia('Guardia', 'Defiende el muro. Y a ti, si hace falta', 1),
+  sanador('Sanidad', 'Cura heridas y enfermedades', 1),
+  educador('Educación', 'Los niños aprenden y las familias respiran', 1),
+  inventor('Investigación', 'Descubre cosas. No siempre lo que esperas', 2),
+  explorador('Exploración', 'Trae hierro y medicinas de las ruinas. Arriesga la vida', 1),
+  hogar('Hogar', 'Cocina, cuida y mantiene en pie a los demás', 1);
+
+  const Oficio(this.nombre, this.texto, this.rinde);
+  final String nombre, texto;
+  final double rinde;
+}
+
+/// Una forma de hacer las cosas. Los tres números dicen cuánto gusta a quien valora la libertad, la igualdad y el orden.
+class Opcion {
+  const Opcion(this.nombre, this.texto, this.libertad, this.igualdad, this.orden);
+  final String nombre, texto;
+  final double libertad, igualdad, orden;
+}
+
+enum Gobierno {
+  democracia(Opcion('Democracia', 'La asamblea vota cada ley y cada doce días hay elecciones. Sabes lo que piensa la gente, porque te lo dice.', .6, .2, -.1)),
+  dictadura(Opcion('Dictadura', 'Mandas y se hace. Nadie te vota, pero nadie te dice la verdad: el apoyo que ves incluye el miedo.', -.8, -.1, .4));
+
+  const Gobierno(this.o);
+  final Opcion o;
+}
+
+enum Ley {
+  raciones('Raciones', [
+    Opcion('Por igual', 'Todo el mundo come lo mismo', 0, .7, 0),
+    Opcion('Según trabajo', 'Primero, quien trabaja. Luego, el resto', .1, -.4, .3),
+    Opcion('La guardia primero', 'Quien defiende el muro no pasa hambre', 0, -.6, .5),
+  ]),
+  jornada('Jornada', [
+    Opcion('Ocho horas', 'Se produce menos y se vive mejor', .5, .1, -.1),
+    Opcion('Diez horas', 'Lo normal', 0, 0, 0),
+    Opcion('Trece horas', 'Se produce más. Se enferma más', -.7, -.1, .2),
+  ], alEmpezar: 1),
+  puertas('Forasteros', [
+    Opcion('Bienvenidos', 'La norma es abrir a quien lo pida', .4, .4, -.6),
+    Opcion('Cuarentena', 'La norma es esperar tres días aparte', 0, .1, .3),
+    Opcion('Cerradas', 'La norma es no abrir a nadie', -.2, -.3, .3),
+  ], alEmpezar: 1),
+  bienes('Propiedad', [
+    Opcion('Todo es común', 'Nadie tiene más que nadie. Esforzarse no renta', -.3, .8, 0),
+    Opcion('Cada cual lo suyo', 'Se trabaja con más ganas. Crecen la envidia y los robos', .5, -.5, 0),
+  ]),
+  toque('Toque de queda', [
+    Opcion('No hay', 'Las noches son de quien las quiera', .2, 0, -.1),
+    Opcion('A las ocho', 'Menos robos y contagios. Menos vida', -.6, 0, .6),
+  ]),
+  reunion('Reuniones', [
+    Opcion('Libres', 'Se habla, se discute y se protesta', .4, 0, -.1),
+    Opcion('Prohibidas', 'Cuesta más organizarse contra ti', -.9, 0, .3),
+  ]),
+  castigo('Justicia', [
+    Opcion('Mediar', 'La norma es perdonar y hablar', .3, .1, -.3),
+    Opcion('Encierro', 'La norma son tres días sin salir', -.1, 0, .4),
+    Opcion('Destierro', 'La norma es echar a quien roba', -.5, -.2, .5),
+  ], alEmpezar: 1),
+  menores('Menores', [
+    Opcion('A la escuela', 'Hoy no producen. Mañana, sí', .1, .4, .1),
+    Opcion('A trabajar', 'Manos pequeñas, pero manos', -.5, -.3, 0),
+  ]),
+  informantes('Informantes', [
+    Opcion('No', 'Te enteras de lo que quieran contarte', 0, 0, 0),
+    Opcion('Sí', 'Sabes lo que se piensa de verdad. Nadie se fía de nadie', -.8, 0, .2),
+  ], soloDictadura: true);
+
+  const Ley(this.nombre, this.opciones, {this.alEmpezar = 0, this.soloDictadura = false});
+  final String nombre;
+  final List<Opcion> opciones;
+  final int alEmpezar;
+  final bool soloDictadura;
+}
+
+enum Edificio {
+  hoguera('Hoguera', 'El centro de todo', 0, 0),
+  almacen('Almacén', 'Aquí se guarda todo', 0, 0),
+  tienda('Tienda', 'Techo para cuatro', 14, 10),
+  cabana('Cabaña', 'Techo caliente para seis', 34, 26),
+  taller('Taller', 'La herrería y la investigación rinden el doble', 30, 24),
+  enfermeria('Enfermería', 'Se cura antes y se contagia menos', 26, 20),
+  escuela('Escuela', 'Los menores aprenden casi el doble', 26, 20),
+  torre('Torre', 'La guardia alcanza más lejos', 30, 24),
+  huerto('Huerto', 'Comida cada día, sin salir. Hace falta el invernadero', 24, 22),
+  calabozo('Calabozo', 'Impone respeto. Y miedo', 20, 16);
+
+  const Edificio(this.nombre, this.texto, this.madera, this.obra);
+  final String nombre, texto;
+  final int madera, obra;
+}
+
+/// Con qué se pelea, de peor a mejor: daño y alcance en casillas.
+enum Arma {
+  palo('Palos y piedras', .8, 1.4, 0),
+  cuchillo('Cuchillos', 1.2, 1.3, 1),
+  lanza('Lanzas', 1.4, 2.2, 1),
+  hacha('Hachas', 1.9, 1.5, 2),
+  arco('Arcos', 1.5, 6, 1),
+  ballesta('Ballestas', 2.3, 7, 2),
+  mosquete('Mosquetes', 4, 8, 3);
+
+  const Arma(this.nombre, this.dano, this.alcance, this.hierro);
+  final String nombre;
+  final double dano, alcance;
+  final int hierro;
+}
+
+enum Rama { defensa, comida, salud, vida }
+
+/// Nadie elige qué se descubre: solo hacia dónde se mira. Sale uno al azar de los que ya son posibles.
+enum Invento {
+  cuchillos('Cuchillos', 'Hojas de hierro atadas a un mango', Rama.defensa, 5, arma: Arma.cuchillo),
+  lanzas('Lanzas', 'Se pelea sin que te toquen', Rama.defensa, 5, arma: Arma.lanza),
+  arcos('Arcos', 'La guardia dispara desde el muro. La caza rinde más', Rama.defensa, 9, tras: [lanzas], arma: Arma.arco),
+  hachas('Hachas', 'Para la leña y para lo otro', Rama.defensa, 8, tras: [cuchillos], arma: Arma.hacha),
+  murallas('Troncos dobles', 'La empalizada aguanta el doble', Rama.defensa, 10),
+  ballestas('Ballestas', 'Más lejos y más fuerte que un arco', Rama.defensa, 16, tras: [arcos, hachas], arma: Arma.ballesta),
+  polvora('Pólvora', 'Nada volverá a ser igual', Rama.defensa, 24, tras: [ballestas], arma: Arma.mosquete),
+  trampas('Trampas', 'El bosque caza por ti', Rama.comida, 6),
+  redes('Redes', 'Se pesca más con las mismas manos', Rama.comida, 6),
+  barca('Barca', 'El lago entero, no solo la orilla', Rama.comida, 11, tras: [redes]),
+  ahumado('Ahumado', 'La carne dura semanas', Rama.comida, 7),
+  invernadero('Invernadero', 'Se puede cultivar en plena nieve. Permite el huerto', Rama.comida, 13),
+  infusiones('Infusiones', 'Las hierbas hacen de medicina', Rama.salud, 6),
+  jabon('Jabón', 'La mitad de contagios', Rama.salud, 8),
+  cirugia('Cirugía', 'Una mordedura ya no siempre es una condena', Rama.salud, 15, tras: [jabon]),
+  estufas('Estufas', 'La mitad de leña para el mismo calor', Rama.vida, 8),
+  imprenta('Imprenta', 'La escuela y la investigación avanzan más', Rama.vida, 12),
+  musica('Instrumentos', 'Por la noche hay canciones', Rama.vida, 7);
+
+  const Invento(this.nombre, this.texto, this.rama, this.saber, {this.tras = const [], this.arma});
+  final String nombre, texto;
+  final Rama rama;
+  final double saber;
+
+  /// Hacen falta todos estos antes.
+  final List<Invento> tras;
+  final Arma? arma;
+}
+
+/// Cómo es alguien. Cambia lo que siente, lo que recuerda y lo que hace.
+enum Rasgo {
+  valiente('Valiente'),
+  miedoso('Asustadizo'),
+  generoso('Generoso'),
+  envidioso('Envidioso'),
+  trabajador('Incansable'),
+  vago('Tranquilo'),
+  leal('Leal'),
+  rebelde('Rebelde'),
+  rencoroso('No olvida'),
+  alegre('Alegre'),
+  grunon('Gruñón'),
+  curioso('Curioso');
+
+  const Rasgo(this.nombre);
+  final String nombre;
+}
+
+const nombresAldea = [
+  'Abril', 'Adrián', 'Alma', 'Amaia', 'Aitor', 'Bruno', 'Candela', 'Carmen', 'Darío', 'Diego', 'Elena', 'Elías', 'Emma', 'Gael', 'Gala', 'Greta', 'Hugo', 'Inés', 'Iker', 'Irene', 'Iván', 'Jana', 'Jorge', 'Julia', 'Lara', 'León', 'Lola', 'Lucas', //
+  'Manuela', 'Marcos', 'Marta', 'Mateo', 'Mina', 'Nadia', 'Nico', 'Nora', 'Olivia', 'Omar', 'Óscar', 'Paula', 'Pilar', 'Ramón', 'Rita', 'Rocío', 'Samuel', 'Sara', 'Simón', 'Sofía', 'Teo', 'Tomás', 'Uxía', 'Valeria', 'Vera', 'Víctor', 'Yago', 'Zoe',
+];

@@ -8,6 +8,9 @@ import 'bocado.dart';
 import 'bocado_reglas.dart';
 import 'croqueta.dart';
 import 'croqueta_reglas.dart';
+import 'aldea.dart';
+import 'aldea_mapa.dart' show Dibujos;
+import 'aldea_reglas.dart' show Edificio;
 import 'diseno.dart';
 import 'memoria.dart';
 import 'menu.dart';
@@ -88,9 +91,10 @@ class Portada extends StatelessWidget {
                             child: Column(children: [
                               FittedBox(child: Transform.rotate(angle: -.035, child: Text('Sobremesa', textScaler: TextScaler.noScaling, style: titular(60)))),
                               const SizedBox(height: 6),
-                              Text('Seis juegos para cuando nadie se levanta', textAlign: TextAlign.center, style: letra(17, color: tenue)),
+                              Text('Siete juegos para cuando nadie se levanta', textAlign: TextAlign.center, style: letra(17, color: tenue)),
                             ]),
                           ),
+                          _tablero(context, 'aldea', const Color(0xFFDDE6EC), -.02, 'Empalizada', 'Gobierna una aldea rodeada de zombis', _pieAldea(), _adornoAldea(), () => AldeaPantalla(memoria: memoria)),
                           _tablero(context, 'polvora', const Color(0xFFABA5E6), .02, 'Pólvora', 'Ajedrez a cuchillo, para dos o contra la app', _piePolvora(), _adornoPolvora(), () => PolvoraPantalla(memoria: memoria)),
                           _tablero(context, 'poquer', const Color(0xFFF4F3F1), -.02, 'Póker', 'Aprende desde cero y juega con quien quieras', _piePoquer(), _adornoPoquer(), () => PoquerPantalla(memoria: memoria)),
                           _tablero(context, 'plato', amarillo, .02, 'Un plato de más', 'Seis asesinatos, una casa', '${memoria.resueltos('plato', plato.casos.length)} de ${plato.casos.length}', _adornoPlato(), () => Caja(plato: plato, memoria: memoria, sueltos: () => Niveles(titulo: 'La última croqueta', clave: 'croqueta', total: planos.length, color: amarillo, capitulos: const {0: 'Tres salas', 8: 'Cuatro salas', 18: 'Pistas en negativo', 28: 'Cinco salas'}, memoria: memoria, abre: (i) => Croqueta(planos, i, memoria)))),
@@ -147,6 +151,17 @@ class Portada extends StatelessWidget {
           ),
         ),
       );
+
+  String _pieAldea() {
+    final n = memoria.numero('aldea_dias', 0);
+    return n == 0 ? 'Democracia o dictadura: tú decides' : 'Tu mandato más largo: $n días';
+  }
+
+  Widget _adornoAldea() => Stack(clipBehavior: Clip.none, children: [
+        Positioned(right: 0, top: 0, child: RawImage(image: Dibujos.edificio(Edificio.cabana), width: 84, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
+        Positioned(left: 0, bottom: 0, child: RawImage(image: Dibujos.zombi(0), width: 26, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
+        Positioned(left: 40, bottom: 0, child: RawImage(image: Dibujos.de('fuego0'), width: 28, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
+      ]);
 
   String _piePolvora() {
     final r = [for (var i = 0; i < 4; i++) memoria.estrellas('polvora', i)].reduce((a, b) => a > b ? a : b);

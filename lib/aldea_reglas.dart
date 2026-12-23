@@ -1,0 +1,1619 @@
+/// El motor de Empalizada: una aldea en invierno, rodeada de muertos que andan, y quien la gobierna.
+/// Dart puro, sin pantallas. Todo sale de una semilla: la misma semilla y las mismas decisiones dan la misma historia.
+///
+/// La regla de oro: nadie siente nada sin motivo. El ánimo y el apoyo se calculan sumando `razones`,
+/// y la pantalla enseña esas mismas razones. Los recuerdos son razones que se van apagando.
+library;
+
+import 'dart:math';
+
+import 'aldea_datos.dart';
+
+export 'aldea_datos.dart';
+
+/// Un paso son diez minutos.
+const pasosPorHora = 6, pasosPorDia = 24 * pasosPorHora;
+
+/// El mapa y el muro, en casillas.
+const lado = 56, muroA = 17, muroB = 39, centro = Punto(28, 28), puertaSur = Punto(28, 39), orilla = Punto(13, 45), ruinas = Punto(47, 9), plaza = Punto(28, 32.5);
+
+/// El invierno dura cuarenta días. Llegar a la primavera es ganar; luego se sigue lo que se quiera.
+const finInvierno = 40, cadaEleccion = 12;
+
+class Punto {
+  const Punto(this.x, this.y);
+  final double x, y;
+  double a(Punto p) => sqrt((x - p.x) * (x - p.x) + (y - p.y) * (y - p.y));
+  Punto hacia(Punto p, double n) {
+    final d = a(p);
+    return d <= n ? p : Punto(x + (p.x - x) / d * n, y + (p.y - y) / d * n);
+  }
+
+  /// La puerta que da a este lado del muro.
+  Punto get puerta => (x - 28).abs() > (y - 28).abs() ? Punto(x < 28 ? 17.0 : 39.0, 28) : Punto(28, y < 28 ? 17.0 : 39.0);
+  bool get dentro => x > muroA && x < muroB && y > muroA && y < muroB;
+}
+
+/// Azar que se puede guardar a media partida.
+class Azar implements Random {
+  Azar(int semilla) : estado = (semilla * 2654435761 + 1013904223) & 0xFFFFFFFF | 1;
+  int estado;
+  int _mas() {
+    var x = estado;
+    x ^= x << 13 & 0xFFFFFFFF;
+    x ^= x >> 17;
+    x ^= x << 5 & 0xFFFFFFFF;
+    return estado = x & 0xFFFFFFFF;
+  }
+
+  @override
+  int nextInt(int max) => _mas() % max;
+  @override
+  double nextDouble() => _mas() / 0x100000000;
+  @override
+  bool nextBool() => _mas() & 64 == 0;
+}
+
+/// Lo que alguien no olvida. `apoyo` y `animo` son su peso el primer día.
+class Recuerdo {
+  Recuerdo(this.dia, this.texto, {this.apoyo = 0, this.animo = 0, this.con = -1});
+  final int dia, con;
+  final String texto;
+  final double apoyo, animo;
+
+  /// Se apaga a la mitad cada nueve días. A quien no olvida, cada treinta.
+  double queda(int hoy, bool rencor) => pow(.5, (hoy - dia) / (rencor ? 30 : 9)).toDouble();
+  List<Object> aJson() => [dia, texto, apoyo, animo, con];
+  static Recuerdo de(List<dynamic> j) => Recuerdo(j[0] as int, j[1] as String, apoyo: (j[2] as num).toDouble(), animo: (j[3] as num).toDouble(), con: j[4] as int);
+}
+
+enum Hace { duerme, trabaja, fuego, casa, escuela, protesta, encierro, pelea, huye, cama }
+
+class Persona {
+  Persona(this.id, this.nombre, this.edad, this.sitio);
+  final int id;
+  final String nombre;
+  double edad;
+  Punto sitio;
+  Oficio? oficio, prefiere;
+  List<Rasgo> rasgos = [];
+
+  /// Lo que valora, de 0 a 1.
+  double libertad = .5, igualdad = .5, orden = .5, carisma = .5;
+  double salud = 100, hambre = 0, animo = 55, apoyo = 55, miedo = 10;
+
+  /// Días que le quedan de enfermedad, pasos desde la mordedura (-1 si no), días de encierro y hasta cuándo no se contagia.
+  double enfermedad = 0;
+  int mordida = -1, preso = 0, inmune = 0;
+  int pareja = -1;
+  List<int> padres = [];
+  final Map<int, double> trato = {};
+  final Map<Oficio, double> mana = {};
+  List<Recuerdo> recuerdos = [];
+
+  /// Con quienes se levantan contra ti.
+  bool rebelde = false;
+
+  // Lo de este momento. No se guarda.
+  Hace hace = Hace.duerme;
+  Punto? destino;
+  bool techo = true;
+  String globo = '';
+  int globoHasta = 0;
+
+  bool get menor => edad < 14;
+  bool get mayor => edad >= 66;
+  bool es(Rasgo r) => rasgos.contains(r);
+  bool get enferma => enfermedad > 0;
+  double con(int otro) => trato[otro] ?? 0;
+  double sabe(Oficio o) => mana[o] ?? .6;
+
+  Map<String, dynamic> aJson() => {
+        'id': id, 'n': nombre, 'e': edad, 'x': sitio.x, 'y': sitio.y, 'o': oficio?.name, 'p': prefiere?.name, 'r': [for (final r in rasgos) r.name],
+        'v': [libertad, igualdad, orden, carisma, salud, hambre, animo, apoyo, miedo, enfermedad], 'i': [mordida, preso, inmune, pareja], 'pa': padres,
+        't': {for (final e in trato.entries) '${e.key}': e.value.roundToDouble()}, 'm': {for (final e in mana.entries) e.key.name: e.value}, 're': [for (final r in recuerdos) r.aJson()], 'rb': rebelde, //
+      };
+  static Persona de(Map<String, dynamic> j) {
+    final p = Persona(j['id'] as int, j['n'] as String, (j['e'] as num).toDouble(), Punto((j['x'] as num).toDouble(), (j['y'] as num).toDouble())), v = [for (final x in j['v'] as List) (x as num).toDouble()], i = (j['i'] as List).cast<int>();
+    p
+      ..oficio = Oficio.values.asNameMap()[j['o']]
+      ..prefiere = Oficio.values.asNameMap()[j['p']]
+      ..rasgos = [for (final r in j['r'] as List) Rasgo.values.byName(r as String)]
+      ..libertad = v[0]
+      ..igualdad = v[1]
+      ..orden = v[2]
+      ..carisma = v[3]
+      ..salud = v[4]
+      ..hambre = v[5]
+      ..animo = v[6]
+      ..apoyo = v[7]
+      ..miedo = v[8]
+      ..enfermedad = v[9]
+      ..mordida = i[0]
+      ..preso = i[1]
+      ..inmune = i[2]
+      ..pareja = i[3]
+      ..padres = (j['pa'] as List).cast<int>()
+      ..recuerdos = [for (final r in j['re'] as List) Recuerdo.de(r as List)]
+      ..rebelde = j['rb'] as bool;
+    (j['t'] as Map).forEach((k, x) => p.trato[int.parse(k as String)] = (x as num).toDouble());
+    (j['m'] as Map).forEach((k, x) => p.mana[Oficio.values.byName(k as String)] = (x as num).toDouble());
+    return p;
+  }
+}
+
+class Zombi {
+  Zombi(this.id, this.sitio, [this.vida = 3]);
+  final int id;
+  Punto sitio;
+  double vida;
+}
+
+/// Un trozo de empalizada. Entero vale 1.
+class Tramo {
+  Tramo(this.sitio, [this.vida = 1]);
+  final Punto sitio;
+  double vida;
+  bool get roto => vida <= 0;
+}
+
+/// Un edificio en su parcela. Con obra pendiente, todavía no sirve.
+class Casa {
+  Casa(this.que, this.parcela, [this.falta = 0]);
+  final Edificio que;
+  final int parcela;
+  double falta;
+  bool get hecha => falta <= 0;
+  Punto get sitio => parcelas[parcela];
+}
+
+/// Dónde se puede construir, de dentro a fuera.
+const parcelas = [
+  Punto(28, 27), Punto(32, 26), Punto(24, 26), Punto(24, 31), Punto(32, 31), Punto(28, 22), Punto(20, 28), Punto(36, 28), Punto(20, 23), Punto(36, 23), //
+  Punto(24, 21), Punto(32, 21), Punto(20, 33), Punto(36, 33), Punto(24, 35.5), Punto(32, 35.5), Punto(20, 19.5), Punto(36, 19.5), Punto(28, 19), Punto(20, 36.8), Punto(36, 36.8),
+];
+
+/// Una decisión que espera a quien gobierna. Con la partida parada hasta que contesta.
+class Asunto {
+  Asunto(this.tipo, this.titulo, this.texto, this.opciones, {this.quien = -1, this.otro = -1, this.dato = 0});
+  final String tipo, titulo, texto;
+
+  /// Lo que se puede hacer y lo que se sabe que pasará.
+  final List<(String, String)> opciones;
+  final int quien, otro, dato;
+  Map<String, dynamic> aJson() => {'t': tipo, 'ti': titulo, 'x': texto, 'o': [for (final (a, b) in opciones) [a, b]], 'q': quien, 'w': otro, 'd': dato};
+  static Asunto de(Map<String, dynamic> j) => Asunto(j['t'] as String, j['ti'] as String, j['x'] as String, [for (final o in j['o'] as List) ((o as List)[0] as String, o[1] as String)], quien: j['q'] as int, otro: j['w'] as int, dato: j['d'] as int);
+}
+
+class Aldea {
+  Aldea({required int semilla, this.gobierno = Gobierno.democracia}) : z = Azar(semilla) {
+    _funda();
+  }
+  Aldea._(this.gobierno, int estado) : z = (Azar(1)..estado = estado);
+
+  final Azar z;
+  Gobierno gobierno;
+
+  /// Pasos desde las ocho de la mañana del primer día.
+  int paso = 0;
+  List<Persona> gente = [];
+  List<Zombi> zombis = [];
+  List<Tramo> muro = [];
+  List<Casa> casas = [];
+  List<Punto> tumbas = [];
+  Map<Ley, int> leyes = {for (final l in Ley.values) l: l.alEmpezar};
+  Set<Invento> inventos = {};
+  Rama mira = Rama.comida;
+  Map<Arma, int> armas = {Arma.palo: 99};
+
+  double comida = 70, madera = 60, hierro = 4, medicina = 6, saber = 0;
+
+  /// Cuánta caza queda en el bosque, de 0 a 1.
+  double caza = 1;
+  List<Asunto> asuntos = [];
+
+  /// Lo que ha pasado, lo último al final: (día, qué, si es importante).
+  List<(int, String, bool)> cronica = [];
+
+  /// Cuánto queda para que la guardia gane o pierda. Solo en guerra civil.
+  bool guerra = false;
+  String? final_;
+  bool primavera = false;
+
+  /// Días en que toca o no se puede volver a algo.
+  final Map<String, int> marcas = {};
+  int muertos = 0, bajas = 0, _ids = 0;
+
+  /// Lo que se come y se quema al día, y lo que ha entrado hoy y ayer. Para que la pantalla dé cuentas claras.
+  Map<String, double> hoy = {}, ayer = {};
+
+  int get dia => (paso + 8 * pasosPorHora) ~/ pasosPorDia + 1;
+  double get hora => (paso + 8 * pasosPorHora) % pasosPorDia / pasosPorHora;
+  bool get noche => hora < 6 || hora >= 20;
+  /// Han entrado: entonces defiende casi todo el mundo.
+  bool get _dentro => zombis.any((x) => x.sitio.dentro);
+  bool get ataque => zombis.any((x) => x.sitio.a(centro) < 19);
+  int ley(Ley l) => leyes[l]!;
+  Opcion opcion(Ley l) => l.opciones[ley(l)];
+  bool sabe(Invento i) => inventos.contains(i);
+  Persona? persona(int id) => gente.where((p) => p.id == id).firstOrNull;
+  Iterable<Persona> get adultos => gente.where((p) => !p.menor);
+  int cuantos(Oficio o) => gente.where((p) => p.oficio == o).length;
+  bool hay(Edificio e) => casas.any((c) => c.que == e && c.hecha);
+  int hechas(Edificio e) => casas.where((c) => c.que == e && c.hecha).length;
+  int get techo => hechas(Edificio.tienda) * 4 + hechas(Edificio.cabana) * 6;
+  double get gastoComida => gente.fold(0, (n, p) => n + (p.menor ? .6 : 1));
+  double get gastoMadera => gente.length * .3 * frio * (sabe(Invento.estufas) ? .5 : 1);
+
+  /// Aprieta hasta la mitad del invierno y luego afloja.
+  double get frio => dia > finInvierno ? .3 : .8 + .7 * sin(pi * dia / finInvierno);
+
+  /// El apoyo que ve quien gobierna. En dictadura, sin informantes, el miedo se hace pasar por cariño.
+  double apoyoDe(Persona p) => gobierno == Gobierno.dictadura && ley(Ley.informantes) == 0 ? min(100, p.apoyo + p.miedo * .55) : p.apoyo;
+  double _media(double Function(Persona) f) => adultos.isEmpty ? 0 : adultos.fold(0.0, (n, p) => n + f(p)) / adultos.length;
+  double get apoyo => _media(apoyoDe);
+  double get apoyoReal => _media((p) => p.apoyo);
+  double get animo => gente.isEmpty ? 0 : gente.fold(0.0, (n, p) => n + p.animo) / gente.length;
+
+  bool _pasa(double p) => z.nextDouble() < p;
+  T _uno<T>(List<T> l) => l[z.nextInt(l.length)];
+  Punto _cerca(Punto p, double r) => Punto(p.x + (z.nextDouble() - .5) * 2 * r, p.y + (z.nextDouble() - .5) * 2 * r);
+  void cuenta(String t, {bool gordo = false}) {
+    cronica.add((dia, t, gordo));
+    if (cronica.length > 400) cronica.removeAt(0);
+  }
+
+  void _entra(String k, double n) => hoy.update(k, (x) => x + n, ifAbsent: () => n);
+  bool _toca(String k, int cada) {
+    if (dia < (marcas[k] ?? 0)) return false;
+    marcas[k] = dia + cada;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- Fundación
+
+  void _funda() {
+    for (var k = muroA; k <= muroB; k++) {
+      for (final p in [Punto(k.toDouble(), muroA.toDouble()), Punto(k.toDouble(), muroB.toDouble()), if (k > muroA && k < muroB) ...[Punto(muroA.toDouble(), k.toDouble()), Punto(muroB.toDouble(), k.toDouble())]]) {
+        muro.add(Tramo(p, .75 + z.nextDouble() * .25));
+      }
+    }
+    for (final (k, e) in const [Edificio.hoguera, Edificio.almacen, Edificio.tienda, Edificio.tienda, Edificio.tienda, Edificio.tienda].indexed) {
+      casas.add(Casa(e, k));
+    }
+    // Cuatro familias y gente suelta: dieciocho personas.
+    for (final (a, b, hijos) in const [(34, 36, 2), (41, 29, 1), (52, 48, 1), (27, 25, 0)]) {
+      final x = _nace(a.toDouble()), y = _nace(b.toDouble());
+      _empareja(x, y);
+      for (var h = 0; h < hijos; h++) {
+        final n = _nace(4.0 + z.nextInt(9))..padres = [x.id, y.id];
+        for (final p in [x, y]) {
+          _trato(p, n, 80);
+        }
+      }
+    }
+    for (final e in const [71, 23, 31, 38, 45, 19]) {
+      _nace(e.toDouble());
+    }
+    for (final p in gente) {
+      for (final q in gente) {
+        if (p.id < q.id && !p.trato.containsKey(q.id)) _trato(p, q, (z.nextDouble() - .4) * 40);
+      }
+    }
+    const plan = {Oficio.cazador: 3, Oficio.pescador: 3, Oficio.lenador: 2, Oficio.guardia: 2, Oficio.constructor: 1, Oficio.sanador: 1, Oficio.inventor: 1, Oficio.hogar: 1};
+    plan.forEach((o, n) {
+      for (var k = 0; k < n; k++) {
+        pon(o, 1, enSilencio: true);
+      }
+    });
+    for (final p in gente) {
+      p
+        ..animo = 55
+        ..apoyo = _llega(razonesApoyo(p)).toDouble();
+    }
+    cuenta('Quedáis ${gente.length} personas. Te han elegido para mandar. Empieza el invierno.', gordo: true);
+  }
+
+  Persona _nace(double edad, {Punto? donde}) {
+    final libres = [for (final n in nombresAldea) if (!gente.any((p) => p.nombre == n)) n];
+    final p = Persona(_ids++, libres.isEmpty ? 'Nadie $_ids' : _uno(libres), edad, donde ?? _cerca(centro, 5));
+    while (p.rasgos.length < 2) {
+      final r = _uno(Rasgo.values), i = r.index;
+      // Cada par de rasgos seguidos son contrarios.
+      if (!p.rasgos.any((x) => x.index ~/ 2 == i ~/ 2)) p.rasgos.add(r);
+    }
+    double v() => (z.nextDouble() + z.nextDouble()) / 2;
+    p
+      ..libertad = (v() + (p.es(Rasgo.rebelde) ? .25 : 0)).clamp(0, 1)
+      ..igualdad = (v() + (p.es(Rasgo.generoso) ? .25 : p.es(Rasgo.envidioso) ? .15 : 0)).clamp(0, 1)
+      ..orden = (v() + (p.es(Rasgo.miedoso) ? .25 : p.es(Rasgo.leal) ? .1 : 0)).clamp(0, 1)
+      ..carisma = z.nextDouble();
+    for (final o in Oficio.values) {
+      p.mana[o] = .45 + z.nextDouble() * .4;
+    }
+    p.prefiere = _uno(Oficio.values);
+    p.mana[p.prefiere!] = 1 + z.nextDouble() * .35;
+    gente.add(p);
+    return p;
+  }
+
+  void _empareja(Persona a, Persona b) {
+    a.pareja = b.id;
+    b.pareja = a.id;
+    _trato(a, b, 75);
+  }
+
+  void _trato(Persona a, Persona b, double n) {
+    a.trato[b.id] = (a.con(b.id) + n).clamp(-100, 100);
+    b.trato[a.id] = (b.con(a.id) + n).clamp(-100, 100);
+  }
+
+  void recuerda(Persona p, String t, {double apoyo = 0, double animo = 0, int con = -1}) {
+    // Lo que se repite no ocupa dos recuerdos: refuerza el que ya había.
+    final ya = p.recuerdos.where((r) => r.texto == t).firstOrNull, q = ya == null ? 0.0 : ya.queda(dia, p.es(Rasgo.rencoroso)) * .5;
+    p.recuerdos
+      ..remove(ya)
+      ..add(Recuerdo(dia, t, apoyo: apoyo + (ya?.apoyo ?? 0) * q, animo: animo + (ya?.animo ?? 0) * q, con: con));
+    // Se queda lo que más pesa.
+    if (p.recuerdos.length > 14) {
+      double peso(Recuerdo r) => (r.apoyo.abs() + r.animo.abs()) * r.queda(dia, p.es(Rasgo.rencoroso));
+      p.recuerdos.remove(p.recuerdos.reduce((a, b) => peso(b) < peso(a) ? b : a));
+    }
+  }
+
+  void _globo(Persona p, String que, [int horas = 2]) => p
+    ..globo = que
+    ..globoHasta = paso + horas * pasosPorHora;
+
+  // ---------------------------------------------------------------- Lo que siente cada cual
+
+  /// Lo mismo que alegra a una persona le molesta a otra: por debajo de .3, un valor cuenta al revés.
+  double _gusta(Persona p, Opcion o) {
+    // Con miedo, la seguridad pesa más y la libertad menos.
+    final m = p.miedo / 100;
+    return 1.5 * ((p.libertad - .3) * (1 - .6 * m) * o.libertad + (p.igualdad - .3) * o.igualdad + (p.orden - .3 + .5 * m) * o.orden);
+  }
+
+  /// Lo que una ley le hace a esta persona en concreto, más allá de lo que piense.
+  double _leConviene(Persona p, Ley l, int i) => switch ((l, i)) {
+        (Ley.raciones, 1) => p.oficio != null ? .25 : -.7,
+        (Ley.raciones, 2) => p.oficio == Oficio.guardia ? .8 : -.35,
+        (Ley.jornada, 0) => .15,
+        (Ley.jornada, 2) => p.es(Rasgo.trabajador) ? -.05 : (p.es(Rasgo.vago) ? -.6 : -.35),
+        (Ley.bienes, 1) => p.es(Rasgo.trabajador) ? .4 : (p.es(Rasgo.vago) ? -.3 : 0),
+        (Ley.menores, 1) => _hijos(p).any((h) => h.menor) ? -.7 : 0,
+        (Ley.puertas, 2) => comida < gastoComida * 2 ? .3 : 0,
+        _ => 0,
+      };
+  Iterable<Persona> _hijos(Persona p) => gente.where((h) => h.padres.contains(p.id));
+
+  double _ley(Persona p, Ley l, int i) => _gusta(p, l.opciones[i]) + _leConviene(p, l, i);
+
+  /// Por qué apoya o no a quien gobierna. Se suma sobre 42.
+  List<(String, double)> razonesApoyo(Persona p) {
+    final l = <(String, double)>[(gobierno.o.nombre, 22 * _gusta(p, gobierno.o))];
+    for (final x in Ley.values) {
+      if (x.soloDictadura && gobierno != Gobierno.dictadura) continue;
+      l.add(('${x.nombre}: ${opcion(x).nombre.toLowerCase()}', 13 * _ley(p, x, ley(x))));
+    }
+    if (p.hambre > 30) l.add(('Pasa hambre', -p.hambre * .3));
+    if (comida > gastoComida * 4 && p.hambre < 10) l.add(('El almacén está lleno', 5));
+    // Gobernar desgasta. Ganar unas elecciones pone la cuenta a cero; a quien manda sin votos no le renueva nadie.
+    final llevas = dia - (marcas['mandato'] ?? 0);
+    if (llevas > 5) l.add(('Llevas $llevas días mandando${gobierno == Gobierno.dictadura ? ' sin votos' : ''}', -min(gobierno == Gobierno.dictadura ? 26.0 : 16.0, (llevas - 4) * .75)));
+    if (!p.techo) l.add(('Duerme sin techo', -10));
+    l.add(('Su ánimo', (p.animo - 50) * .35));
+    if (p.es(Rasgo.leal)) l.add(('Es leal', 8));
+    if (p.es(Rasgo.rebelde)) l.add(('Es rebelde', -8));
+    for (final r in p.recuerdos) {
+      if (r.apoyo != 0) l.add((r.texto, r.apoyo * r.queda(dia, p.es(Rasgo.rencoroso))));
+    }
+    return _limpia(l);
+  }
+
+  /// Por qué está como está. Se suma sobre 55.
+  List<(String, double)> razonesAnimo(Persona p) {
+    final l = <(String, double)>[];
+    if (p.hambre > 20) l.add(('Tiene hambre', -p.hambre * .35));
+    if (p.enferma) l.add(('Está con fiebre', -14));
+    if (p.salud < 60) l.add(('Tiene heridas o debilidad', (p.salud - 60) * .3));
+    if (!p.techo) l.add(('No tiene cama', -12));
+    if (madera <= 0) l.add(('Pasa frío', -14));
+    if (p.miedo > 25) l.add(('Tiene miedo', -(p.miedo - 25) * .3));
+    if (p.preso > 0) l.add(('No puede salir', -22));
+    if (p.pareja >= 0) l.add(('Tiene pareja', 6));
+    final amigos = p.trato.values.where((x) => x > 45).length, malos = p.trato.values.where((x) => x < -45).length;
+    if (amigos > 0) l.add(('Tiene gente cerca', min(9, amigos * 2.5)));
+    if (malos > 0) l.add(('Hay a quien no puede ver', -min(9.0, malos * 3.0)));
+    if (p.oficio != null && !p.menor) l.add(p.oficio == p.prefiere ? ('Hace lo que le gusta', 9.0) : p.sabe(p.oficio!) < .62 ? ('Su trabajo se le da mal', -6.0) : ('', 0.0));
+    if (ley(Ley.jornada) == 2 && p.oficio != null) l.add(('Está sin fuerzas', p.es(Rasgo.trabajador) ? -3 : -9));
+    if (ley(Ley.jornada) == 0 && p.oficio != null) l.add(('Tiene tiempo libre', 5));
+    if (ley(Ley.toque) == 1) l.add(('Las noches son tristes', -4));
+    final h = cuantos(Oficio.hogar);
+    if (h > 0) l.add(('Alguien cuida de la casa', min(8, 60 * h / gente.length)));
+    if (sabe(Invento.musica) && ley(Ley.toque) == 0) l.add(('Hay canciones en el fuego', 5));
+    if (_hijos(p).any((x) => x.menor)) {
+      if (ley(Ley.menores) == 1) l.add(('Ve trabajar a sus hijos', -9));
+      if (ley(Ley.menores) == 0 && cuantos(Oficio.educador) > 0) l.add(('Sus hijos aprenden', 6));
+    }
+    if (p.es(Rasgo.alegre)) l.add(('Es alegre', 8));
+    if (p.es(Rasgo.grunon)) l.add(('Es de mal humor', -7));
+    for (final r in p.recuerdos) {
+      if (r.animo != 0) l.add((r.texto, r.animo * r.queda(dia, p.es(Rasgo.rencoroso))));
+    }
+    return _limpia(l);
+  }
+
+  List<(String, double)> _limpia(List<(String, double)> l) => l.where((x) => x.$2.abs() >= .8).toList()..sort((a, b) => b.$2.abs().compareTo(a.$2.abs()));
+  double _llega(List<(String, double)> l, [double base = 42]) => l.fold(base, (n, x) => n + x.$2).clamp(0, 100);
+
+  // ---------------------------------------------------------------- Lo que puede hacer quien gobierna
+
+  /// Da (o quita) una persona a un oficio. Va quien mejor lo haría de quienes están libres.
+  bool pon(Oficio o, int n, {bool enSilencio = false}) {
+    if (n < 0) {
+      final l = gente.where((p) => p.oficio == o).toList()..sort((a, b) => a.sabe(o).compareTo(b.sabe(o)));
+      if (l.isEmpty) return false;
+      l.first.oficio = null;
+      return true;
+    }
+    final l = gente.where((p) => p.oficio == null && _puede(p)).toList()..sort((a, b) => (b.sabe(o) + (b.prefiere == o ? .4 : 0)).compareTo(a.sabe(o) + (a.prefiere == o ? .4 : 0)));
+    if (l.isEmpty) return false;
+    _coloca(l.first, o, enSilencio);
+    return true;
+  }
+
+  bool _puede(Persona p) => p.menor ? ley(Ley.menores) == 1 && p.edad >= 8 : p.edad < 80;
+  int get libres => gente.where((p) => p.oficio == null && _puede(p)).length;
+  void _coloca(Persona p, Oficio o, [bool enSilencio = false]) {
+    if (p.oficio == o) return;
+    p.oficio = o;
+    if (!enSilencio && o == p.prefiere) recuerda(p, 'Le diste el trabajo que quería', apoyo: 7, animo: 5);
+  }
+
+  /// Reparte los oficios por orden de urgencia. Es un buen comienzo, no lo mejor: no mira quién sirve para qué ni a quién le gusta.
+  void reparte({int guardias = 3}) {
+    final dias = comida / max(1, gastoComida), m = madera / max(1, gastoMadera), j = const [.9, 1.0, 1.15][ley(Ley.jornada)];
+    final comer = (gastoComida * (dias < 3 ? 1.35 : dias > 6 ? .75 : 1.1) / (4.3 * j)).ceil(), cazan = min(3, comer ~/ 2);
+    final quiere = <(Oficio, int)>[
+      (Oficio.cazador, cazan), (Oficio.pescador, comer - cazan), (Oficio.lenador, (gastoMadera * (m < 4 ? 1.7 : m > 12 ? 0 : m > 7 ? .6 : 1.2) / (7 * j)).ceil()), (Oficio.guardia, guardias + dia ~/ 12), //
+      (Oficio.sanador, gente.where((p) => p.enferma).length > 3 ? 2 : 1), if (_obra != null || _reparable != null) (Oficio.constructor, 1), (Oficio.inventor, 1), if (mejorArma != Arma.palo && hierro > 1) (Oficio.herrero, 1), (Oficio.explorador, 1), (Oficio.hogar, 1), (Oficio.educador, 1), (Oficio.inventor, 2), (Oficio.pescador, 99),
+    ];
+    var quedan = gente.where((p) => p.oficio != null).length + libres;
+    final plan = <Oficio, int>{for (final o in Oficio.values) o: 0};
+    for (final (o, k) in quiere) {
+      final mas = min(quedan, max(0, k - plan[o]!));
+      plan[o] = plan[o]! + mas;
+      quedan -= mas;
+    }
+    plan.forEach((o, k) {
+      while (cuantos(o) > k && pon(o, -1)) {}
+    });
+    plan.forEach((o, k) {
+      while (cuantos(o) < k && pon(o, 1)) {}
+    });
+  }
+
+  /// Lo más urgente ahora mismo, y qué se puede hacer. Nada, si no hay nada urgente.
+  String? get consejo {
+    final dias = comida / max(1, gastoComida), m = madera / max(1, gastoMadera), malos = gente.where((p) => p.enferma).length, sin = libres;
+    String n(double x) => x < 1 ? 'menos de un día' : x < 2 ? 'un día' : '${x.floor()} días';
+    if (guerra) return 'Tu guardia pelea contra quienes se han levantado.';
+    if (ataque) return 'Os atacan. Pelea la guardia y quien tenga valor.';
+    if (dias < 2.5) return 'Queda comida para ${n(dias)}. Pon más gente en Caza o en Pesca.';
+    if (m < 2.5) return 'Queda leña para ${n(m)}. Pon más gente en Leña.';
+    if (sin > 0) return sin == 1 ? 'Hay una persona sin oficio.' : 'Hay $sin personas sin oficio.';
+    if (malos > 1 && cuantos(Oficio.sanador) == 0) return '$malos personas enfermas y nadie en Sanidad.';
+    if (techo < gente.length) return 'Faltan ${gente.length - techo} camas. Construye una tienda o una cabaña.';
+    if (muro.where((t) => t.vida < .5).length > 3 && cuantos(Oficio.constructor) == 0) return 'El muro está dañado. Pon a alguien en Construcción.';
+    if (_obra != null && cuantos(Oficio.constructor) == 0) return 'Hay una obra parada. Pon a alguien en Construcción.';
+    if (apoyo < 40) return 'Mucha gente está en tu contra. Mira por qué en Gente.';
+    if (dia > 2 && cuantos(Oficio.guardia) < 3) return 'Tenéis ${cuantos(Oficio.guardia)} en la guardia. Los muertos vienen de noche.';
+    if (mejorArma == Arma.palo && cuantos(Oficio.inventor) == 0) return 'Os defendéis con palos y piedras. En Investigación pueden descubrir algo mejor.';
+    return null;
+  }
+
+  void asigna(Persona p, Oficio? o) => o == null ? p.oficio = null : _coloca(p, o);
+
+  bool puedeConstruir(Edificio e) => e.madera > 0 && madera >= e.madera && casas.length < parcelas.length && (e != Edificio.huerto || sabe(Invento.invernadero));
+  void construye(Edificio e) {
+    if (!puedeConstruir(e)) return;
+    madera -= e.madera;
+    final libre = [for (var k = 0; k < parcelas.length; k++) if (!casas.any((c) => c.parcela == k)) k].first;
+    casas.add(Casa(e, libre, e.obra.toDouble()));
+    cuenta('Empieza la obra: ${e.nombre.toLowerCase()}.');
+  }
+
+  /// Quién votaría a favor. En una asamblea, votan los adultos que no están presos.
+  List<Persona> aFavor(Ley l, int i) => [for (final p in adultos) if (p.preso == 0 && _ley(p, l, i) - _ley(p, l, ley(l)) + (p.apoyo - 50) / 140 > 0) p];
+  int get votan => adultos.where((p) => p.preso == 0).length;
+
+  /// Cambia una ley. En democracia puede perder la votación: devuelve (a favor, en contra), o nada si se decide sin votar.
+  (int, int)? propone(Ley l, int i) {
+    if (ley(l) == i) return null;
+    if (gobierno == Gobierno.dictadura) {
+      _aprueba(l, i, null);
+      return null;
+    }
+    final si = aFavor(l, i), n = votan;
+    if (si.length * 2 > n) {
+      _aprueba(l, i, si);
+    } else {
+      marcas['ley_${l.name}'] = dia + 3;
+      cuenta('La asamblea rechaza «${l.nombre}: ${l.opciones[i].nombre.toLowerCase()}» (${si.length} a ${n - si.length}).');
+    }
+    return (si.length, n - si.length);
+  }
+
+  bool puedeProponer(Ley l) => dia >= (marcas['ley_${l.name}'] ?? 0);
+
+  void _aprueba(Ley l, int i, List<Persona>? si) {
+    final antes = ley(l);
+    leyes[l] = i;
+    marcas['ley_${l.name}'] = dia + 2;
+    cuenta(si == null ? 'Ordenas: ${l.nombre.toLowerCase()}, ${l.opciones[i].nombre.toLowerCase()}.' : 'La asamblea aprueba «${l.nombre}: ${l.opciones[i].nombre.toLowerCase()}» (${si.length} a ${votan - si.length}).');
+    for (final p in adultos) {
+      final d = _ley(p, l, i) - _ley(p, l, antes);
+      if (d.abs() < .35) continue;
+      // Perder una votación duele menos que recibir una orden.
+      final fuerza = si == null ? 9.0 : 5.0;
+      recuerda(p, d > 0 ? 'Cambiaste «${l.nombre.toLowerCase()}» como quería' : 'Le impusiste «${l.opciones[i].nombre.toLowerCase()}»', apoyo: (d * fuerza).clamp(-11, 9));
+      _globo(p, d > 0 ? 'bien' : 'mal', 4);
+    }
+    if (l == Ley.menores && i == 0) {
+      for (final p in gente) {
+        if (p.menor) p.oficio = null;
+      }
+    }
+  }
+
+  /// Una noche de fiesta: cuesta comida y une a la gente.
+  double get costeFiesta => (gastoComida * .8).roundToDouble();
+  bool get puedeFiesta => comida > costeFiesta * 1.5 && dia >= (marcas['fiesta'] ?? 0) && !ataque && !guerra;
+  void fiesta() {
+    if (!puedeFiesta) return;
+    comida -= costeFiesta;
+    marcas['fiesta'] = dia + 6;
+    for (final p in gente) {
+      recuerda(p, 'La fiesta del día $dia', animo: p.es(Rasgo.grunon) ? 4 : 9, apoyo: 3);
+      _globo(p, 'fiesta', 5);
+    }
+    for (var k = 0; k < gente.length; k++) {
+      _trato(_uno(gente), _uno(gente), 8);
+    }
+    cuenta('Fiesta alrededor del fuego.', gordo: true);
+  }
+
+  /// Dar un golpe, o devolver la palabra a la gente.
+  void cambiaGobierno() {
+    final a = gobierno = gobierno == Gobierno.democracia ? Gobierno.dictadura : Gobierno.democracia, golpe = a == Gobierno.dictadura;
+    if (!golpe) leyes[Ley.informantes] = 0;
+    marcas['eleccion'] = dia + cadaEleccion;
+    for (final p in adultos) {
+      final d = _gusta(p, a.o) * 18;
+      recuerda(p, golpe ? 'Disolviste la asamblea' : 'Devolviste el voto a la aldea', apoyo: golpe ? min(-3, d - 6) : max(3, d + 6));
+      if (golpe) p.miedo = min(100, p.miedo + 22);
+      _globo(p, golpe ? 'mal' : 'bien', 6);
+    }
+    cuenta(golpe ? 'Disuelves la asamblea. Desde hoy, mandas sin votos.' : 'Convocas a la asamblea. La aldea vuelve a votar.', gordo: true);
+  }
+
+  // ---------------------------------------------------------------- El tiempo
+
+  /// Avanza diez minutos.
+  void tic() {
+    if (final_ != null || asuntos.isNotEmpty) return;
+    paso++;
+    final h = hora;
+    for (final p in [...gente]) {
+      _decide(p, h);
+      _anda(p);
+      if (p.hace == Hace.trabaja) _trabaja(p);
+    }
+    _zombis();
+    if (guerra) _guerra();
+    if (paso % pasosPorHora == 0) _cadaHora(h.round());
+  }
+
+  double get _finJornada => 8 + const [8.0, 10.0, 13.0][ley(Ley.jornada)];
+
+  void _decide(Persona p, double h) {
+    final turnoNoche = p.oficio == Oficio.guardia && _guardias.indexOf(p).isOdd;
+    final hace = p.preso > 0
+        ? Hace.encierro
+        : guerra && !p.menor && (p.rebelde || p.oficio == Oficio.guardia)
+            ? Hace.pelea
+            : ataque && !p.menor && (p.oficio == Oficio.guardia || p.salud > 50 && (p.es(Rasgo.valiente) || _dentro && !p.es(Rasgo.miedoso) && !p.mayor))
+                ? Hace.pelea
+                : ataque || guerra
+                    ? Hace.huye
+                    : p.enferma || p.salud < 35 || p.mordida >= 0
+                        ? Hace.cama
+                        : p.rebelde
+                            ? (h >= 8 && h < 22 ? Hace.protesta : Hace.duerme)
+                            : p.oficio != null && (turnoNoche ? h >= 20 || h < 7 : h >= 8 && h < _finJornada)
+                                ? Hace.trabaja
+                                : p.menor && h >= 9 && h < 14 && cuantos(Oficio.educador) > 0
+                                    ? Hace.escuela
+                                    : h >= 7 && h < (ley(Ley.toque) == 1 ? 20 : 23) && !turnoNoche
+                                        ? Hace.fuego
+                                        : Hace.duerme;
+    if (hace == p.hace && p.destino != null && hace != Hace.pelea && !(hace == Hace.trabaja && p.oficio == Oficio.constructor && _reparable != null)) return;
+    p.hace = hace;
+    p.destino = _donde(p);
+  }
+
+  List<Persona> get _guardias => [for (final p in gente) if (p.oficio == Oficio.guardia) p];
+  Tramo? get _reparable {
+    Tramo? r;
+    for (final t in muro) {
+      if (t.vida < .7 && (r == null || t.vida < r.vida)) r = t;
+    }
+    return r;
+  }
+
+  Casa? _casa(Edificio e) => casas.where((c) => c.que == e && c.hecha).firstOrNull;
+  Punto _junto(Edificio e) => _cerca(_casa(e)?.sitio ?? centro, 1.4);
+  Punto _hogar(Persona p) {
+    final l = casas.where((c) => c.hecha && (c.que == Edificio.tienda || c.que == Edificio.cabana)).toList();
+    // Las familias duermen juntas: cuenta el menor de los identificadores.
+    final f = [p.id, if (p.pareja >= 0) p.pareja, ...p.padres].reduce(min);
+    return l.isEmpty ? _cerca(centro, 3) : _cerca(l[f % l.length].sitio, .7);
+  }
+
+  Punto _donde(Persona p) => switch (p.hace) {
+        Hace.duerme || Hace.casa || Hace.huye => _hogar(p),
+        Hace.cama => hay(Edificio.enfermeria) ? _junto(Edificio.enfermeria) : _hogar(p),
+        Hace.fuego => _cerca(centro, 3.6),
+        Hace.escuela => _junto(Edificio.escuela),
+        Hace.protesta => _cerca(plaza, 2.6),
+        Hace.encierro => hay(Edificio.calabozo) ? _junto(Edificio.calabozo) : _hogar(p),
+        Hace.pelea => _enemigo(p) ?? _cerca(puertaSur, 3),
+        Hace.trabaja => switch (p.oficio!) {
+            Oficio.cazador => _bosque(p.id * 1.7 + dia),
+            Oficio.lenador => _bosque(p.id * .9 + dia ~/ 3, 14),
+            Oficio.pescador => sabe(Invento.barca) ? _cerca(const Punto(8, 48), 2.4) : _cerca(orilla, 1.6),
+            Oficio.explorador => _cerca(ruinas, 3),
+            Oficio.constructor => _obra?.sitio ?? _reparable?.sitio.hacia(centro, 1) ?? _junto(Edificio.almacen),
+            Oficio.guardia => muro[(p.id * 37 + dia * 11) % muro.length].sitio.hacia(centro, 1.2),
+            Oficio.herrero || Oficio.inventor => _junto(Edificio.taller),
+            Oficio.sanador => _junto(Edificio.enfermeria),
+            Oficio.educador => _junto(Edificio.escuela),
+            Oficio.carnicero => _junto(Edificio.almacen),
+            Oficio.hogar => _cerca(centro, 2),
+          },
+      };
+  Casa? get _obra => casas.where((c) => !c.hecha).firstOrNull;
+  Punto _bosque(double giro, [double r = 19]) {
+    // Un arco que evita el lago.
+    final a = -2.5 + giro * 2.4 % 3.6;
+    return Punto((28 + cos(a) * r).clamp(3, 53), (28 + sin(a) * r).clamp(3, 53));
+  }
+
+  Punto? _enemigo(Persona p) {
+    if (guerra) {
+      final l = gente.where((q) => q.id != p.id && !q.menor && q.preso == 0 && q.rebelde != p.rebelde && (q.rebelde || q.oficio == Oficio.guardia)).toList();
+      return l.isEmpty ? null : l.reduce((a, b) => a.sitio.a(p.sitio) < b.sitio.a(p.sitio) ? a : b).sitio;
+    }
+    if (zombis.isEmpty) return null;
+    final x = zombis.reduce((a, b) => a.sitio.a(p.sitio) < b.sitio.a(p.sitio) ? a : b).sitio;
+    // Se defiende desde dentro mientras el muro aguante.
+    return x.dentro ? x : Punto(x.x.clamp(muroA + 1.2, muroB - 1.2), x.y.clamp(muroA + 1.2, muroB - 1.2));
+  }
+
+  void _anda(Persona p) {
+    final d = p.destino;
+    if (d == null) return;
+    // De dentro a fuera, y al revés, se pasa por la puerta de ese lado.
+    final paso = p.salud < 40 ? .7 : 1.3;
+    if (p.sitio.dentro == d.dentro) {
+      p.sitio = p.sitio.hacia(d, paso);
+      return;
+    }
+    final q = (d.dentro ? p.sitio : d).puerta;
+    p.sitio = p.sitio.hacia(q, paso);
+    if (p.sitio.a(q) < .3) p.sitio = q.hacia(d.dentro ? centro : Punto(2 * q.x - 28, 2 * q.y - 28), .7);
+  }
+
+  /// Lo que rinde ahora mismo, contando fuerzas, ganas y mana.
+  double rinde(Persona p) {
+    final o = p.oficio!, ganas = .55 + .3 * p.animo / 100 + .3 * (p.rebelde ? 0 : p.apoyo) / 100;
+    return p.sabe(o) * ganas * (.4 + .6 * p.salud / 100) * (1 - p.hambre / 200) * (p.menor || p.mayor ? .5 : 1) * (ley(Ley.bienes) == 1 ? 1.12 : .97) * (p.es(Rasgo.trabajador) ? 1.15 : p.es(Rasgo.vago) ? .85 : 1) * const [1.12, 1.0, .9][ley(Ley.jornada)];
+  }
+
+  void _trabaja(Persona p) {
+    if (p.destino == null || p.sitio.a(p.destino!) > 1.5) return;
+    final o = p.oficio!, n = rinde(p) * o.rinde / (10 * pasosPorHora) * 1.2, taller = hay(Edificio.taller) ? 1.0 : .55;
+    p.mana[o] = min(1.8, p.sabe(o) + .00022 * (p.es(Rasgo.curioso) ? 1.6 : 1));
+    switch (o) {
+      case Oficio.cazador:
+        final x = n * (.35 + .65 * caza) * (1 + .15 * min(2, cuantos(Oficio.carnicero))) * (sabe(Invento.trampas) ? 1.25 : 1) * (sabe(Invento.arcos) ? 1.2 : 1);
+        comida += x;
+        caza = max(0, caza - x * .0045);
+        _entra('comida', x);
+      case Oficio.pescador:
+        final x = n * (sabe(Invento.redes) ? 1.25 : 1) * (sabe(Invento.barca) ? 1.35 : 1);
+        comida += x;
+        _entra('comida', x);
+      case Oficio.lenador:
+        final x = n * (sabe(Invento.hachas) ? 1.3 : 1);
+        madera += x;
+        _entra('madera', x);
+      case Oficio.constructor:
+        final c = _obra;
+        if (c != null) {
+          c.falta -= n;
+          if (c.hecha) {
+            cuenta('Terminada: ${c.que.nombre.toLowerCase()}.', gordo: true);
+            p.destino = null;
+          }
+        } else if (_reparable case final t? when madera > 0) {
+          t.vida = min(1, t.vida + n * .32);
+          madera -= n * .12;
+        }
+      case Oficio.herrero:
+        final a = mejorArma;
+        if (a == Arma.palo || hierro < a.hierro) return;
+        _forja += n * taller;
+        if (_forja >= 1) {
+          _forja = 0;
+          hierro -= a.hierro;
+          armas.update(a, (x) => x + 1, ifAbsent: () => 1);
+        }
+      case Oficio.inventor:
+        saber += n * taller * (sabe(Invento.imprenta) ? 1.35 : 1) * (p.es(Rasgo.curioso) ? 1.2 : 1);
+        _descubre(p);
+      case Oficio.explorador:
+        if (_pasa(n * .55)) hierro += 1;
+        if (_pasa(n * .4)) medicina += 1;
+        if (_pasa(.0007 * (p.es(Rasgo.valiente) ? .7 : 1))) _hiere(p, 25, 'en las ruinas', muerde: .35);
+      case Oficio.sanador when sabe(Invento.infusiones):
+        medicina += n * .5;
+      default:
+        break;
+    }
+    if (o == Oficio.cazador && _pasa(.00022)) _hiere(p, 22, 'en el bosque', muerde: .25);
+  }
+
+  double _forja = 0;
+  Arma get mejorArma => [for (final i in inventos) ?i.arma].fold(Arma.palo, (a, b) => b.index > a.index ? b : a);
+
+  /// Los que se pueden descubrir ahora.
+  List<Invento> get posibles => [for (final i in Invento.values) if (!sabe(i) && i.tras.every(sabe)) i];
+  double get costeInvento => posibles.isEmpty ? 1e9 : posibles.map((i) => i.saber).reduce((a, b) => a + b) / posibles.length * .8;
+  void _descubre(Persona p) {
+    if (posibles.isEmpty || saber < costeInvento) return;
+    saber = 0;
+    // Lo que se busca sale más, pero nunca es seguro.
+    final l = [for (final i in posibles) for (var k = 0; k < (i.rama == mira ? 4 : 1); k++) i], i = _uno(l);
+    inventos.add(i);
+    recuerda(p, 'Descubrió: ${i.nombre.toLowerCase()}', animo: 14, apoyo: 4);
+    _globo(p, 'idea', 8);
+    if (i == Invento.murallas) {
+      for (final t in muro) {
+        t.vida = min(1, t.vida + .3);
+      }
+    }
+    cuenta('${p.nombre} descubre algo: ${i.nombre.toLowerCase()}. ${i.texto}.', gordo: true);
+  }
+
+  // ---------------------------------------------------------------- Cada hora y cada día
+
+  void _cadaHora(int h) {
+    if (h == 0) return _cadaDia();
+    for (final p in [...gente]) {
+      p.animo += (_llega(razonesAnimo(p), 55) - p.animo) * .12;
+      p.apoyo += (_llega(razonesApoyo(p)) - p.apoyo) * .12;
+      p.miedo = max(0, p.miedo - .35);
+      if (p.mordida >= 0) {
+        p.mordida += pasosPorHora;
+        if (p.mordida > pasosPorDia * 1.6) _convierte(p);
+      }
+      if (p.salud <= 0) _muere(p, p.enferma ? 'de fiebre' : p.hambre > 60 ? 'de hambre' : 'por sus heridas');
+    }
+    if (h == 20) _cena();
+    if (h == 21 && !ataque && !guerra) _velada();
+    if (h == 22) _oleada();
+    if (h == 9 && !guerra) _asunto();
+    if (h == 12 && !guerra) _politica();
+    // La primera vez, se pregunta cuando la gente ya ha llegado a la plaza.
+    if (h == 14 && !guerra && marcas['plaza'] == dia && asuntos.isEmpty && gente.any((p) => p.rebelde)) asuntos.add(_protesta(_lider([for (final p in gente) if (p.rebelde) p])));
+  }
+
+  void _cena() {
+    final tierno = 1 - .08 * (sabe(Invento.ahumado) ? .3 : 1) * (cuantos(Oficio.carnicero) > 0 ? .5 : 1);
+    if (comida > gastoComida * 3) comida *= tierno;
+    if (hay(Edificio.huerto)) {
+      final x = hechas(Edificio.huerto) * 3.2;
+      comida += x;
+      _entra('comida', x);
+    }
+    final r = ley(Ley.raciones), orden = [...gente];
+    int turno(Persona p) => switch (r) { 1 => p.menor ? 1 : p.oficio != null ? 0 : 2, 2 => p.oficio == Oficio.guardia ? 0 : 1, _ => 0 };
+    var hambrientos = 0;
+    for (final t in const [0, 1, 2]) {
+      final l = [for (final p in orden) if (turno(p) == t) p];
+      if (l.isEmpty) continue;
+      final pide = l.fold(0.0, (n, p) => n + (p.menor ? .6 : 1)), parte = min(1.0, comida / pide);
+      comida = max(0, comida - pide * parte);
+      for (final p in l) {
+        p.hambre = (p.hambre + (parte >= .95 ? -45 : (1 - parte) * 38)).clamp(0, 100);
+        if (parte < .7) {
+          hambrientos++;
+          _globo(p, 'hambre', 8);
+          if (p.recuerdos.every((x) => x.texto != 'Se fue a dormir sin cenar' || dia - x.dia > 3)) recuerda(p, 'Se fue a dormir sin cenar', apoyo: r == 0 ? -5 : -8, animo: -5);
+        }
+      }
+    }
+    if (hambrientos > 0 && _toca('hambre', 3)) cuenta('No hay cena para todos: $hambrientos se acuestan con hambre.', gordo: true);
+    final quema = gastoMadera;
+    if (madera < quema && _toca('frio', 3)) cuenta('Se apaga la hoguera. No queda leña.', gordo: true);
+    madera = max(0, madera - quema);
+  }
+
+  /// Alrededor del fuego la gente habla. De ahí salen amistades, amores y peleas.
+  void _velada() {
+    final l = [for (final p in gente) if (p.hace == Hace.fuego && !p.menor) p];
+    final veces = ley(Ley.toque) == 1 ? l.length ~/ 3 : l.length;
+    for (var k = 0; k < veces && l.length > 1; k++) {
+      final a = _uno(l), b = _uno(l);
+      if (a == b) continue;
+      final piensan = 1 - (a.libertad - b.libertad).abs() - (a.igualdad - b.igualdad).abs() - (a.orden - b.orden).abs(), t = a.con(b.id);
+      final n = piensan * 7 - 2.5 + (a.animo + b.animo - 100) * .07 + t * .04 + (z.nextDouble() - .5) * 14 - (ley(Ley.informantes) == 1 ? 3 : 0) - (a.es(Rasgo.envidioso) && ley(Ley.bienes) == 1 ? 3 : 0);
+      _trato(a, b, n);
+      if (n < -4 && t < -12) {
+        final por = (a.igualdad - b.igualdad).abs() > .4 ? 'el reparto' : (a.libertad - b.libertad).abs() > .4 ? 'cómo mandas' : (a.hambre > 30 ? 'la comida' : 'una tontería');
+        recuerda(a, 'Discutió con ${b.nombre} por $por', animo: -5, con: b.id);
+        recuerda(b, 'Discutió con ${a.nombre} por $por', animo: -5, con: a.id);
+        _globo(a, 'rayo', 3);
+        _globo(b, 'rayo', 3);
+        if (t < -30 && dia >= (marcas['pelea'] ?? 0)) {
+          marcas['pelea'] = dia + 4;
+          asuntos.add(_pelea(a, b, por));
+        }
+      } else if (t > 55 && n > 3 && a.pareja < 0 && b.pareja < 0 && (a.edad - b.edad).abs() < 14 && a.edad > 17 && b.edad > 17 && !a.padres.contains(b.id) && !b.padres.contains(a.id) && _pasa(.3)) {
+        _empareja(a, b);
+        recuerda(a, 'Empezó a vivir con ${b.nombre}', animo: 16, con: b.id);
+        recuerda(b, 'Empezó a vivir con ${a.nombre}', animo: 16, con: a.id);
+        _globo(a, 'amor', 8);
+        _globo(b, 'amor', 8);
+        cuenta('${a.nombre} y ${b.nombre} son pareja.', gordo: true);
+      }
+      // Se contagia lo que se piensa, más cuanto más carisma, y también la fiebre.
+      if (ley(Ley.reunion) == 0 && t > 0) b.apoyo += (a.apoyo - b.apoyo) * .06 * a.carisma;
+      if (a.enferma != b.enferma) _contagia(a.enferma ? b : a, .14);
+    }
+  }
+
+  void _contagia(Persona p, double prob) {
+    if (p.enferma || dia < p.inmune || !_pasa(prob * (sabe(Invento.jabon) ? .5 : 1) * (hay(Edificio.enfermeria) ? .75 : 1))) return;
+    p.enfermedad = 4 + z.nextDouble() * 4;
+    _globo(p, 'fiebre', 12);
+  }
+
+  void _cadaDia() {
+    ayer = hoy;
+    hoy = {};
+    caza = min(1, caza + .015 + .03 * caza);
+    final camas = techo;
+    // Curar: cada sanador atiende a cinco, con medicina.
+    final malos = [for (final p in gente) if (p.enferma || p.salud < 90) p]..sort((a, b) => a.salud.compareTo(b.salud));
+    var manos = (gente.where((p) => p.oficio == Oficio.sanador && !p.enferma).length * (hay(Edificio.enfermeria) ? 7 : 4));
+    for (final (k, p) in [...gente].indexed) {
+      p.edad += 1 / 80;
+      p.techo = k < camas;
+      if (p.preso > 0) p.preso--;
+      var cura = 7.0;
+      if (malos.contains(p) && manos > 0) {
+        manos--;
+        final con = medicina >= .5;
+        if (con) medicina -= .5;
+        cura += con ? 14 : 6;
+        if (p.enferma) p.enfermedad -= con ? 1.6 : .6;
+      }
+      if (p.enferma) {
+        p.enfermedad -= 1;
+        cura -= p.mayor || p.menor ? 22 : 17;
+        for (final q in gente) {
+          if (q != p && q.sitio.a(p.sitio) < 2.2) _contagia(q, .1);
+        }
+        if (p.enfermedad <= 0) {
+          p
+            ..enfermedad = 0
+            ..inmune = dia + 18;
+        }
+      } else {
+        final riesgo = .004 + (madera <= 0 ? .035 : 0) + (p.techo ? 0 : .025) + (p.hambre > 40 ? .02 : 0) + (ley(Ley.jornada) == 2 && p.oficio != null ? .01 : 0);
+        _contagia(p, riesgo);
+      }
+      if (p.hambre > 50) cura -= p.hambre * .25;
+      if (madera <= 0) cura -= p.menor || p.mayor ? 9 : 5;
+      p.salud = (p.salud + cura).clamp(0, 100);
+      if (p.menor && ley(Ley.menores) == 0 && cuantos(Oficio.educador) > 0) {
+        for (final o in Oficio.values) {
+          p.mana[o] = min(1.3, p.sabe(o) + .006 * (sabe(Invento.imprenta) ? 1.5 : 1) * (hay(Edificio.escuela) ? 1.7 : 1));
+        }
+      }
+      if (p.pareja >= 0 && p.edad < 42 && p.id < p.pareja && gente.length < techo && p.hambre < 20 && p.animo > 55 && _pasa(.012)) {
+        final q = persona(p.pareja);
+        if (q != null && q.edad < 42) {
+          final n = _nace(0, donde: p.sitio)..padres = [p.id, q.id];
+          for (final x in [p, q]) {
+            _trato(x, n, 85);
+            recuerda(x, 'Nació ${n.nombre}', animo: 20, con: n.id);
+          }
+          cuenta('Nace ${n.nombre}, de ${p.nombre} y ${q.nombre}.', gordo: true);
+        }
+      }
+    }
+    final malitos = gente.where((p) => p.enferma).length;
+    if (malitos * 5 > gente.length && malitos > 3 && _toca('plaga', 12)) {
+      asuntos.add(Asunto('plaga', 'Se extiende la fiebre', 'Hay $malitos personas en cama y cada noche son más. ${cuantos(Oficio.sanador) == 0 ? 'Nadie se ocupa de curarlas.' : 'En sanidad no dan abasto.'}', const [
+        ('Aislar a los enfermos', 'Se corta el contagio. Las familias, separadas'),
+        ('Cerrar el fuego dos noches', 'Menos contagio y menos ánimo para todos'),
+        ('Seguir como siempre', 'Que cada cual se cuide'),
+      ]));
+    }
+    if (dia == finInvierno + 1 && !primavera) {
+      primavera = true;
+      cuenta('Se rompe el hielo del lago. Habéis llegado a la primavera ${gente.length} personas.', gordo: true);
+      asuntos.add(Asunto('primavera', 'Primavera', 'El hielo se rompe y vuelven los pájaros. Quedáis ${gente.length}. Habéis enterrado a $muertos. ${gobierno == Gobierno.democracia ? 'Y todavía se vota.' : 'Y mandas tú.'}', const [('Seguir gobernando', 'La historia no se acaba aquí')]));
+    }
+  }
+
+  // ---------------------------------------------------------------- Muertos que andan
+
+  /// Cuántos vienen esta noche. Atrae la gente, y cada vez son más.
+  int get oleada => dia < 3 ? 0 : (1 + dia * .27 + gente.length * .06).floor();
+  void _oleada() {
+    if (dia < 3 || !_pasa(dia % 7 == 0 ? 1 : .42)) return;
+    final n = max(1, (oleada * (dia % 7 == 0 ? 1.7 : .6 + z.nextDouble() * .5)).round()), a = z.nextDouble() * 2 * pi;
+    for (var k = 0; k < n; k++) {
+      final b = a + (z.nextDouble() - .5) * .8;
+      zombis.add(Zombi(_ids++, Punto((28 + cos(b) * 30).clamp(0, lado - 1), (28 + sin(b) * 30).clamp(0, lado - 1))));
+    }
+    cuenta(dia % 7 == 0 ? 'Una horda sale del bosque: son $n.' : n == 1 ? 'Un muerto ronda el muro.' : 'Se acercan $n muertos.', gordo: dia % 7 == 0);
+    for (final p in gente) {
+      p.miedo = min(100, p.miedo + (p.es(Rasgo.miedoso) ? 9 : 5) * (dia % 7 == 0 ? 2 : 1));
+    }
+  }
+
+  void _zombis() {
+    disparos.removeWhere((d) => d.$4 < paso - 2);
+    if (zombis.isEmpty) return;
+    final fuerza = [for (final p in gente) if (p.hace == Hace.pelea && !guerra) p]..sort((a, b) => (b.oficio == Oficio.guardia ? 1 : 0) - (a.oficio == Oficio.guardia ? 1 : 0));
+    // Las mejores armas, para la guardia.
+    final arsenal = [for (final a in Arma.values.reversed) for (var k = 0; k < min(99, armas[a] ?? 0); k++) a];
+    for (final (k, p) in fuerza.indexed) {
+      final a = arsenal[min(k, arsenal.length - 1)], alcance = a.alcance + (hay(Edificio.torre) ? 1.5 : 0) + 1;
+      final l = [for (final x in zombis) if (x.sitio.a(p.sitio) < alcance) x];
+      if (l.isEmpty || !_pasa(.3 * (.6 + .4 * p.sabe(Oficio.guardia)))) continue;
+      final x = l.reduce((a, b) => a.sitio.a(p.sitio) < b.sitio.a(p.sitio) ? a : b);
+      x.vida -= a.dano;
+      disparos.add((p.sitio, x.sitio, a, paso));
+      if (x.vida <= 0) {
+        zombis.remove(x);
+        bajas++;
+        if (zombis.isEmpty) {
+          cuenta('El muro ha aguantado.');
+          for (final q in fuerza) {
+            recuerda(q, 'Defendió el muro el día $dia', animo: 4, apoyo: 2);
+          }
+          for (final q in gente) {
+            q.destino = null;
+          }
+        }
+      }
+    }
+    for (final x in [...zombis]) {
+      final cerca = [for (final p in gente) if (p.sitio.a(x.sitio) < (x.sitio.dentro ? 60 : 5) && p.sitio.dentro == x.sitio.dentro) p];
+      if (cerca.isNotEmpty) {
+        final p = cerca.reduce((a, b) => a.sitio.a(x.sitio) < b.sitio.a(x.sitio) ? a : b);
+        if (p.sitio.a(x.sitio) < 1.1) {
+          if (_pasa(p.hace == Hace.huye ? .05 : .1)) _hiere(p, 13 + z.nextInt(14).toDouble(), p.hace == Hace.pelea ? 'defendiendo la aldea' : 'en el ataque', muerde: .13);
+        } else {
+          x.sitio = x.sitio.hacia(p.sitio, .5);
+        }
+        continue;
+      }
+      if (x.sitio.dentro) {
+        x.sitio = x.sitio.hacia(centro, .4);
+        continue;
+      }
+      // Hacia el trozo de muro más cercano; si está roto, por el agujero.
+      final t = muro.reduce((a, b) => a.sitio.a(x.sitio) < b.sitio.a(x.sitio) ? a : b);
+      if (t.sitio.a(x.sitio) > 1.1) {
+        x.sitio = x.sitio.hacia(t.sitio, .5);
+      } else if (t.roto) {
+        x.sitio = Punto(t.sitio.x + (centro.x - t.sitio.x).sign * (t.sitio.x == muroA || t.sitio.x == muroB ? 1.1 : 0), t.sitio.y + (centro.y - t.sitio.y).sign * (t.sitio.y == muroA || t.sitio.y == muroB ? 1.1 : 0));
+      } else {
+        t.vida -= .014 * (sabe(Invento.murallas) ? .5 : 1);
+        if (t.roto) cuenta('Han abierto un agujero en el muro.', gordo: true);
+      }
+    }
+    // Al amanecer, los que quedan fuera se van.
+    if (!noche) zombis.removeWhere((x) => !x.sitio.dentro && _pasa(.03));
+  }
+
+  /// Golpes y disparos de ahora, para dibujarlos: de dónde, a dónde, con qué y cuándo.
+  final List<(Punto, Punto, Arma, int)> disparos = [];
+
+  void _hiere(Persona p, double n, String donde, {double muerde = 0}) {
+    p.salud = max(0, p.salud - n);
+    p.miedo = min(100, p.miedo + 14);
+    _globo(p, 'sangre', 3);
+    if (p.salud <= 0) return _muere(p, donde);
+    if (p.mordida < 0 && _pasa(muerde)) {
+      p.mordida = 0;
+      asuntos.add(_mordedura(p, donde));
+    } else if (p.recuerdos.every((r) => r.dia != dia || !r.texto.startsWith('Salió con heridas'))) {
+      recuerda(p, 'Salió con heridas $donde', animo: -6);
+    }
+  }
+
+  void _convierte(Persona p) {
+    cuenta('${p.nombre} abre los ojos, pero ya no es ${p.nombre}.', gordo: true);
+    final s = p.sitio;
+    _muere(p, '', callado: true);
+    zombis.add(Zombi(_ids++, s, 2.5));
+    for (final q in gente) {
+      q
+        ..destino = null
+        ..miedo = min(100, q.miedo + 16);
+    }
+  }
+
+  void _muere(Persona p, String como, {bool callado = false, bool culpa = false}) {
+    if (!gente.remove(p)) return;
+    muertos++;
+    tumbas.add(Punto(41.5 + (tumbas.length % 6) * 1.6, 41.5 + tumbas.length ~/ 6 * 1.8));
+    if (!callado) cuenta('Muere ${p.nombre} $como. Tenía ${p.edad.floor()} años.', gordo: true);
+    for (final q in gente) {
+      final t = q.con(p.id);
+      if (q.pareja == p.id) q.pareja = -1;
+      final cerca = t > 60;
+      if (t > 30) {
+        recuerda(q, 'Perdió a ${p.nombre}', animo: cerca ? -26 : -11, apoyo: culpa ? (cerca ? -40 : -20) : (cerca ? -6 : -2), con: p.id);
+        _globo(q, 'llanto', cerca ? 20 : 6);
+      } else if (culpa) {
+        recuerda(q, 'Mandaste matar a ${p.nombre}', apoyo: -10, con: p.id);
+      }
+      q.trato.remove(p.id);
+    }
+    _quedaAlguien();
+  }
+
+  void _quedaAlguien() {
+    if (adultos.isNotEmpty || final_ != null) return;
+    final_ = gente.isEmpty ? 'La aldea se ha quedado vacía el día $dia.' : 'El día $dia ya no queda nadie adulto en la aldea vacía.';
+    cuenta(final_!, gordo: true);
+  }
+
+  // ---------------------------------------------------------------- Asuntos que piden una decisión
+
+  Asunto _mordedura(Persona p, String donde) => Asunto('mordida', 'Han mordido a ${p.nombre}', 'Ha pasado $donde. En día y medio dejará de ser ${p.nombre}. ${_quienes(p)}', [
+        ('Intentar curar', sabe(Invento.cirugia) ? 'Con cirugía sale bien 7 de cada 10 veces. Gasta 2 medicinas' : 'Sale bien 1 de cada 4 veces. Gasta 2 medicinas'),
+        ('Encerrar y esperar', 'Si se convierte, será en el sitio de los encierros, con la guardia avisada'),
+        ('Que se vaya', 'Al otro lado del muro. Nadie corre peligro, y nadie lo olvida'),
+      ], quien: p.id);
+
+  String _quienes(Persona p) {
+    final q = persona(p.pareja), h = _hijos(p).length;
+    return [if (q != null) '${q.nombre} no se separa de su lado.', if (h > 0) 'Tiene ${h == 1 ? 'un hijo o hija' : '$h hijos'} aquí.', if (q == null && h == 0) 'No tiene familia aquí.'].join(' ');
+  }
+
+  Asunto _pelea(Persona a, Persona b, String por) => Asunto('pelea', '${a.nombre} y ${b.nombre} han llegado a las manos', 'Todo empezó por $por. No es la primera vez. ${a.recuerdos.where((r) => r.con == b.id).length > 1 ? '${a.nombre} dice que ${b.nombre} se la tiene jurada.' : 'La gente ha hecho corro.'}', [
+        ('Sentarlos a hablar', 'Puede arreglarse, o no. Depende del ánimo que tengan'),
+        ('Dar la razón a ${a.nombre}', '${b.nombre} no te lo perdonará'),
+        ('Dar la razón a ${b.nombre}', '${a.nombre} no te lo perdonará'),
+        ('Encerrar a los dos', 'Tres días sin trabajar. Los demás toman nota'),
+      ], quien: a.id, otro: b.id);
+
+  /// Por la mañana llega como mucho un asunto, y siempre por algo que está pasando.
+  void _asunto() {
+    if (asuntos.isNotEmpty) return;
+    final con = <Asunto Function()>[];
+    final ladron = [for (final p in adultos) if (p.preso == 0 && (p.hambre > 28 || ley(Ley.bienes) == 1 && p.es(Rasgo.envidioso) && p.animo < 50)) p];
+    if (ladron.isNotEmpty && dia >= (marcas['robo'] ?? 0) && (ley(Ley.toque) == 0 || _pasa(.4))) {
+      con.add(() {
+        marcas['robo'] = dia + 5;
+        final p = _uno(ladron), n = min(comida, 6.0).round(), h = _hijos(p).where((x) => x.menor).firstOrNull;
+        comida -= n;
+        return Asunto('robo', '${p.nombre} ha robado comida', 'Faltan $n raciones. ${h != null && p.hambre > 28 ? 'Dice que eran para ${h.nombre}, que lleva días con hambre.' : p.hambre > 28 ? 'Dice que tenía hambre, y se le nota.' : 'No tenía hambre. Tenía envidia.'} La justicia que has elegido es «${opcion(Ley.castigo).nombre.toLowerCase()}».', [
+          ('Perdonar', p.hambre > 28 ? 'La mayoría lo entiende. Quien valora el orden, no' : 'Sin castigo, otros probarán suerte'),
+          ('Encerrar tres días', 'Tres días sin sus manos'),
+          ('Desterrar', 'Una boca menos. Y un ejemplo'),
+        ], quien: p.id);
+      });
+    }
+    if (dia > 3 && dia >= (marcas['forasteros'] ?? 0)) {
+      con.add(() {
+        marcas['forasteros'] = dia + 4 + z.nextInt(4);
+        final n = 1 + z.nextInt(4), malo = z.nextInt(100);
+        return Asunto('forasteros', n == 1 ? 'Alguien llama a la puerta' : '$n personas llaman a la puerta', '${n == 1 ? 'Viene' : 'Vienen'} de lejos y con frío. ${malo < 30 ? 'Alguien tose.' : 'No se ven heridas.'} Tenéis comida para ${(comida / gastoComida).toStringAsFixed(1).replaceAll('.', ',')} días y ${max(0, techo - gente.length)} camas libres. Lo normal sería: ${opcion(Ley.puertas).nombre.toLowerCase()}.', const [
+          ('Abrir la puerta', 'Más manos y más bocas. Y lo que traigan'),
+          ('Tres días aparte', 'Entran más tarde y sin contagiar'),
+          ('Que sigan su camino', 'Nadie come de vuestra comida'),
+        ], dato: n * 100 + malo);
+      });
+    }
+    final quiere = [for (final p in adultos) if (p.oficio != null && p.prefiere != p.oficio && p.animo < 48 && p.preso == 0) p];
+    if (quiere.isNotEmpty && dia >= (marcas['oficio'] ?? 0)) {
+      con.add(() {
+        marcas['oficio'] = dia + 6;
+        final p = _uno(quiere);
+        return Asunto('oficio', '${p.nombre} pide otro trabajo', 'Trabaja en ${p.oficio!.nombre.toLowerCase()} y no puede más. Quiere pasar a ${p.prefiere!.nombre.toLowerCase()}, y se le daría bien.', [
+          ('Aceptar', 'Pasa a ${p.prefiere!.nombre.toLowerCase()}'),
+          ('Ahora no', 'Hace falta donde está'),
+        ], quien: p.id);
+      });
+    }
+    if (gobierno == Gobierno.dictadura && cuantos(Oficio.guardia) > 2 && adultos.any((p) => p.oficio != Oficio.guardia) && dia >= (marcas['abuso'] ?? 0)) {
+      con.add(() {
+        marcas['abuso'] = dia + 7;
+        final g = _uno(_guardias), v = _uno([for (final p in adultos) if (p.oficio != Oficio.guardia) p]);
+        return Asunto('abuso', 'Un guardia se ha pasado', '${g.nombre} ha golpeado a ${v.nombre} por contestar. ${v.nombre} pide justicia. La guardia te mira.', [
+          ('Castigar a ${g.nombre}', 'La gente lo agradece. La guardia, no'),
+          ('Mirar a otro lado', 'La guardia te debe una. ${v.nombre} no lo olvida'),
+        ], quien: g.id, otro: v.id);
+      });
+    }
+    if (con.isNotEmpty && _pasa(.62)) asuntos.add(_uno(con)());
+  }
+
+  /// Al mediodía se ve cómo respira la aldea: votos, protestas y conspiraciones.
+  void _politica() {
+    if (asuntos.isNotEmpty) return;
+    final contra = [for (final p in adultos) if (p.apoyo < 33 && p.preso == 0) p], parte = votan == 0 ? 0 : contra.length / votan;
+    if (gobierno == Gobierno.democracia && dia >= (marcas['eleccion'] ??= cadaEleccion)) {
+      marcas['eleccion'] = dia + cadaEleccion;
+      final (si, no) = encuesta;
+      final r = _rival;
+      final gana = si >= no;
+      asuntos.add(Asunto('eleccion', gana ? 'Has ganado las elecciones' : 'Has perdido las elecciones', '${r?.nombre ?? 'Nadie'} se presentaba contra ti. $si votos para ti, $no para ${r?.nombre ?? 'el resto'}.', gana
+          ? const [('Dar las gracias', 'Doce días más')]
+          : [('Aceptar el resultado', '${r?.nombre} gobernará. Se acaba tu mandato'), ('No reconocerlo', 'Anulas la votación y mandas sin votos. Que se atrevan')], quien: r?.id ?? -1, dato: gana ? 1 : 0));
+      return;
+    }
+    final enMarcha = gente.any((p) => p.rebelde);
+    if (enMarcha) {
+      final l = [for (final p in gente) if (p.rebelde) p];
+      // Se suma quien está harto y se va a casa quien ya no lo está.
+      for (final p in adultos) {
+        if (!p.rebelde && p.apoyo < 35 && p.preso == 0 && _pasa(.5 - p.miedo / 250)) p.rebelde = true;
+        if (p.rebelde && p.apoyo > 46) p.rebelde = false;
+      }
+      final van = gente.where((p) => p.rebelde).length;
+      if (van == 0) {
+        cuenta('La protesta se deshace sola.');
+      } else if (van * 100 > votan * 42 && dia >= (marcas['aguante'] ?? 0)) {
+        guerra = true;
+        // Parte de la guardia se pasa al otro lado.
+        for (final p in _guardias) {
+          if (p.apoyo < 40) p.rebelde = true;
+        }
+        for (final p in gente) {
+          p
+            ..destino = null
+            ..miedo = min(100, p.miedo + 25);
+        }
+        cuenta('La protesta coge palos y antorchas. Es una guerra dentro del muro.', gordo: true);
+      } else if (dia >= (marcas['protesta'] ?? 0)) {
+        asuntos.add(_protesta(l.first));
+      }
+      return;
+    }
+    // Hace falta gente harta y alguien que la mueva. El miedo y las prohibiciones lo retrasan, no lo arreglan.
+    if (contra.length < 3 || dia < (marcas['protesta'] ?? 0)) return;
+    final miedo = contra.fold(0.0, (n, p) => n + p.miedo) / contra.length, freno = miedo / 140 + (ley(Ley.reunion) == 1 ? .25 : 0) + (ley(Ley.informantes) == 1 ? .15 : 0);
+    if (parte < .26 || !_pasa(parte * 1.5 - freno)) {
+      if (gobierno == Gobierno.dictadura && parte > .3 && ley(Ley.informantes) == 1 && _toca('trama', 8)) {
+        final p = _lider(contra);
+        asuntos.add(Asunto('trama', 'Tus informantes han oído algo', '${p.nombre} se reúne de noche con otras ${contra.length - 1} personas. Hablan de ti. ${_porque(p)}', const [
+          ('Detener a quien manda', 'Se quedan sin cabeza, y con más motivos'),
+          ('Hablar en secreto', 'Le das algo de lo que pide'),
+          ('Dejar que hablen', 'Hablar no es delito. Todavía'),
+        ], quien: p.id));
+      }
+      return;
+    }
+    final p = _lider(contra);
+    for (final q in contra) {
+      if (q == p || _pasa(.75 - q.miedo / 200)) q.rebelde = true;
+    }
+    marcas['aguante'] = dia + 3;
+    cuenta('${p.nombre} encabeza una protesta en la plaza.', gordo: true);
+    marcas['plaza'] = dia;
+  }
+
+  Persona _lider(List<Persona> l) => l.reduce((a, b) => a.carisma * (60 - a.apoyo) > b.carisma * (60 - b.apoyo) ? a : b);
+  Persona? get _rival {
+    final l = [for (final p in adultos) if (p.preso == 0) p];
+    double tiron(Persona p) => p.carisma * 60 - p.apoyo * .4 + p.trato.values.fold(0.0, (n, x) => n + x) / max(1, p.trato.length);
+    return l.isEmpty ? null : l.reduce((a, b) => tiron(a) > tiron(b) ? a : b);
+  }
+
+  /// Los votos que tendrías hoy, a favor y en contra.
+  (int, int) get encuesta {
+    final r = _rival, l = [for (final p in adultos) if (p.preso == 0) p], si = l.where((p) => p.id != r?.id && p.apoyo - (r == null ? 0 : p.con(r.id) * .15) >= 50).length;
+    return (si, l.length - si);
+  }
+
+  /// Lo que más le duele, con sus palabras.
+  String _porque(Persona p) {
+    final l = [for (final (t, n) in razonesApoyo(p)) if (n < -2) t[0].toLowerCase() + t.substring(1)].take(2).toList();
+    return l.isEmpty ? '' : 'Lo que más pesa: ${l.join(' y ')}.';
+  }
+
+  /// Qué ley cambiaría más el apoyo de quienes protestan.
+  (Ley, int)? _pide(List<Persona> l) {
+    (Ley, int)? mejor;
+    var n = .12 * l.length;
+    for (final x in Ley.values) {
+      if (x.soloDictadura && gobierno != Gobierno.dictadura) continue;
+      for (var i = 0; i < x.opciones.length; i++) {
+        final d = l.fold(0.0, (s, p) => s + _ley(p, x, i) - _ley(p, x, ley(x)));
+        if (i != ley(x) && d > n) {
+          n = d;
+          mejor = (x, i);
+        }
+      }
+    }
+    return mejor;
+  }
+
+  Asunto _protesta(Persona p) {
+    marcas['protesta'] = dia + 2;
+    final l = [for (final q in gente) if (q.rebelde) q], pide = _pide(l), hambre = l.fold(0.0, (n, q) => n + q.hambre) / max(1, l.length) > 30;
+    final que = hambre ? 'comida' : pide == null ? 'que te vayas' : '«${pide.$1.nombre.toLowerCase()}: ${pide.$1.opciones[pide.$2].nombre.toLowerCase()}»';
+    return Asunto('protesta', '${l.length} personas en la plaza', 'Las encabeza ${p.nombre}. Piden $que. ${_porque(p)} Mientras protestan, no trabajan.', [
+      hambre ? ('Repartir de la despensa', 'Doble ración hoy') : pide == null ? ('Convocar a la aldea', gobierno == Gobierno.dictadura ? 'Vuelve la asamblea' : 'Elecciones mañana') : ('Ceder', 'Cambia la ley, sin votación'),
+      ('Salir a hablar', 'Convencerás a más cuanto más te respeten'),
+      ('Esperar', 'Se cansarán. O serán más'),
+      ('Mandar a la guardia', '${cuantos(Oficio.guardia)} guardias. Habrá heridos, y nadie lo olvidará'),
+    ], quien: p.id, dato: hambre ? -2 : pide == null ? -1 : pide.$1.index * 10 + pide.$2);
+  }
+
+  /// Contesta al primer asunto de la lista. Devuelve lo que ha pasado, en una frase.
+  String responde(int i) {
+    final a = asuntos.removeAt(0), p = persona(a.quien), q = persona(a.otro);
+    final r = _responde(a, i, p, q);
+    if (r.isNotEmpty) cuenta(r, gordo: true);
+    return r;
+  }
+
+  void _opinan(bool Function(Persona) quien, String t, double apoyo) {
+    for (final p in adultos) {
+      if (quien(p)) recuerda(p, t, apoyo: apoyo);
+    }
+  }
+
+  /// Saltarse la propia ley molesta a quien valora el orden.
+  void _cumple(Ley l, int i) {
+    if (i != ley(l)) _opinan((x) => x.orden > .5, 'No cumpliste tu propia ley: ${l.nombre.toLowerCase()}', -5);
+  }
+
+  void _encierra(Persona p) {
+    p
+      ..preso = 3
+      ..rebelde = false
+      ..destino = null;
+    recuerda(p, 'Le encerraste', apoyo: -18, animo: -8);
+    for (final x in adultos) {
+      if (x.con(p.id) > 40) recuerda(x, 'Encerraste a ${p.nombre}', apoyo: -9, con: p.id);
+      if (hay(Edificio.calabozo)) x.miedo = min(100, x.miedo + 5);
+    }
+  }
+
+  void _destierra(Persona p) {
+    gente.remove(p);
+    for (final x in gente) {
+      final t = x.con(p.id);
+      if (x.pareja == p.id) x.pareja = -1;
+      if (t > 30) {
+        recuerda(x, 'Echaste a ${p.nombre} al bosque', apoyo: t > 60 ? -34 : -15, animo: t > 60 ? -20 : -7, con: p.id);
+        _globo(x, 'llanto', 12);
+      }
+      x
+        ..trato.remove(p.id)
+        ..miedo = min(100, x.miedo + 6);
+    }
+    _quedaAlguien();
+  }
+
+  String _responde(Asunto a, int i, Persona? p, Persona? q) {
+    switch (a.tipo) {
+      case 'mordida' when p != null:
+        if (i == 0) {
+          medicina = max(0, medicina - 2);
+          if (_pasa(sabe(Invento.cirugia) ? .7 : .25)) {
+            p
+              ..mordida = -1
+              ..salud = 40;
+            recuerda(p, 'Le salvaste la vida', apoyo: 30, animo: 12);
+            _opinan((x) => x.con(p.id) > 40, 'Salvaste a ${p.nombre}', 12);
+            return '${p.nombre} se salva.';
+          }
+          _opinan((x) => x.con(p.id) > 40, 'Intentaste salvar a ${p.nombre}', 5);
+          return 'La herida de ${p.nombre} no mejora. Seguirá en cama hasta el final.';
+        }
+        if (i == 1) {
+          p
+            ..preso = 3
+            ..destino = null;
+          return 'Encierran a ${p.nombre} y ponen vigilancia.';
+        }
+        _destierra(p);
+        return '${p.nombre} cruza la puerta sin mirar atrás.';
+      case 'pelea' when p != null && q != null:
+        if (i == 0) {
+          final bien = _pasa((p.animo + q.animo) / 170 + (p.con(q.id) + 50) / 200);
+          _trato(p, q, bien ? 55 : -10);
+          for (final x in [p, q]) {
+            recuerda(x, bien ? 'Hizo las paces delante de ti' : 'Hablar no sirvió de nada', apoyo: bien ? 7 : -3, animo: bien ? 7 : -4);
+          }
+          return bien ? '${p.nombre} y ${q.nombre} se dan la mano.' : '${p.nombre} y ${q.nombre} salen peor que entraron.';
+        }
+        if (i == 3) {
+          _encierra(p);
+          _encierra(q);
+          _opinan((x) => x.orden > .55, 'Pusiste orden en una pelea', 5);
+          return 'Tres días de encierro para los dos.';
+        }
+        final (g, m) = i == 1 ? (p, q) : (q, p);
+        recuerda(g, 'Te pusiste de su parte contra ${m.nombre}', apoyo: 13, animo: 5);
+        recuerda(m, 'Diste la razón a ${g.nombre}', apoyo: -17, animo: -7, con: g.id);
+        _trato(g, m, -20);
+        return 'Das la razón a ${g.nombre}.';
+      case 'robo' when p != null:
+        _cumple(Ley.castigo, i);
+        final hambre = p.hambre > 28;
+        if (i == 0) {
+          recuerda(p, 'Le perdonaste el robo', apoyo: 16);
+          _opinan((x) => x != p && x.orden > .55, 'Dejaste sin castigo un robo', hambre ? -5 : -9);
+          if (hambre) _opinan((x) => x != p && x.igualdad > .55, 'Perdonaste a quien robó por hambre', 6);
+          return '${p.nombre} se va con un aviso.';
+        }
+        if (i == 1) {
+          _encierra(p);
+          _opinan((x) => x != p && x.orden > .55, 'Castigaste un robo', 5);
+          if (hambre) _opinan((x) => x != p && x.igualdad > .55, 'Encerraste a alguien por tener hambre', -7);
+          return '${p.nombre} pasa tres días sin salir.';
+        }
+        _destierra(p);
+        _opinan((x) => x.igualdad > .5 || x.libertad > .6, 'Echaste a ${p.nombre} por ${hambre ? 'tener hambre' : 'robar'}', hambre ? -13 : -7);
+        return '${p.nombre} se pierde entre los árboles.';
+      case 'forasteros':
+        _cumple(Ley.puertas, i);
+        final n = a.dato ~/ 100, malo = a.dato % 100;
+        if (i == 2) {
+          _opinan((x) => x.igualdad > .55, 'Cerraste la puerta a quien pedía ayuda', -6);
+          _opinan((x) => x.miedo > 30 || x.orden > .65, 'No dejaste entrar a desconocidos', 4);
+          return 'Se alejan por la nieve.';
+        }
+        for (var k = 0; k < n; k++) {
+          final x = _nace(k == 2 ? 7.0 : 18.0 + z.nextInt(40), donde: const Punto(28, 41));
+          for (final y in gente) {
+            if (y != x) _trato(x, y, k > 0 && y.id >= x.id - k ? 35 : -5 + z.nextDouble() * 16 - (y.es(Rasgo.miedoso) ? 8 : 0));
+          }
+          recuerda(x, 'Le abriste la puerta en pleno invierno', apoyo: 20, animo: 8);
+          x.apoyo = 65;
+          if (i == 0 && malo < 30) x.enfermedad = 5;
+          if (i == 1) x.preso = 3;
+        }
+        _opinan((x) => x.igualdad > .6, 'Acogiste a quien no tenía a nadie', 5);
+        if (comida < gastoComida * 2) _opinan((x) => x.igualdad < .45, 'Metiste más bocas con la despensa vacía', -8);
+        return i == 0 ? '${n == 1 ? 'Entra una persona' : 'Entran $n personas'}. Sois ${gente.length}.' : '${n == 1 ? 'Espera' : 'Esperan'} tres días aparte.';
+      case 'oficio' when p != null:
+        if (i == 0) {
+          _coloca(p, p.prefiere!);
+          return '${p.nombre} pasa a ${p.oficio!.nombre.toLowerCase()}.';
+        }
+        recuerda(p, 'Le negaste cambiar de trabajo', apoyo: -9, animo: -4);
+        return '';
+      case 'abuso' when p != null && q != null:
+        if (i == 0) {
+          for (final g in _guardias) {
+            recuerda(g, 'Castigaste a ${p.nombre} delante de todos', apoyo: g == p ? -22 : -10);
+          }
+          recuerda(q, 'Hiciste justicia', apoyo: 18);
+          _opinan((x) => x.oficio != Oficio.guardia && x != q, 'Paraste los pies a la guardia', 6);
+          return '${p.nombre} pide perdón en la plaza.';
+        }
+        recuerda(q, 'Un guardia le golpeó y miraste a otro lado', apoyo: -28, animo: -12);
+        _opinan((x) => x.libertad > .45 && x.oficio != Oficio.guardia && x != q, 'La guardia pega y tú callas', -8);
+        for (final g in _guardias) {
+          recuerda(g, 'Cubriste a la guardia', apoyo: 8);
+        }
+        for (final x in adultos) {
+          x.miedo = min(100, x.miedo + 8);
+        }
+        return 'Nadie vuelve a hablar del tema. En voz alta.';
+      case 'plaga':
+        if (i == 0) {
+          for (final x in gente) {
+            if (x.enferma) {
+              x.preso = max(x.preso, 3);
+              recuerda(x, 'Pasó la fiebre a solas', animo: -7, apoyo: -4);
+            } else {
+              x.inmune = max(x.inmune, dia + 5);
+            }
+          }
+          return 'Los enfermos, aparte. Las familias se hablan a través de la tela.';
+        }
+        if (i == 1) {
+          for (final x in gente) {
+            if (_pasa(.6)) x.inmune = max(x.inmune, dia + 4);
+            recuerda(x, 'Dos noches sin fuego por la fiebre', animo: -6);
+          }
+          return 'Dos noches sin fuego y sin canciones.';
+        }
+        _opinan((x) => x.orden > .5, 'No hiciste nada contra la fiebre', -7);
+        return 'La vida sigue. La tos, también.';
+      case 'eleccion':
+        if (a.dato == 1) {
+          marcas['mandato'] = dia;
+          _opinan((x) => x.apoyo > 60, 'Celebró tu victoria', 4);
+          return 'Ganas las elecciones.';
+        }
+        if (i == 0) {
+          final_ = 'Pierdes las elecciones el día $dia y dejas el cargo. ${p?.nombre ?? 'Otra persona'} toma el mando de ${gente.length} personas vivas.';
+          return final_!;
+        }
+        cambiaGobierno();
+        _opinan((x) => x.libertad > .35, 'Robaste unas elecciones', -22);
+        return 'No reconoces el resultado.';
+      case 'trama' when p != null:
+        if (i == 0) {
+          _encierra(p);
+          for (final x in adultos) {
+            x.miedo = min(100, x.miedo + 9);
+          }
+          marcas['protesta'] = dia + 5;
+          return 'De madrugada se llevan a ${p.nombre}.';
+        }
+        if (i == 1) {
+          recuerda(p, 'Le escuchaste cuando pudiste encerrarle', apoyo: 20);
+          return '${p.nombre} sale de tu casa pensando.';
+        }
+        return '';
+      case 'protesta':
+        final l = [for (final x in gente) if (x.rebelde) x];
+        if (i == 0) {
+          if (a.dato == -2) {
+            comida = max(0, comida - gastoComida);
+            for (final x in gente) {
+              x.hambre = max(0, x.hambre - 40);
+            }
+          } else if (a.dato == -1) {
+            gobierno == Gobierno.dictadura ? cambiaGobierno() : marcas['eleccion'] = dia + 1;
+          } else {
+            leyes[Ley.values[a.dato ~/ 10]] = a.dato % 10;
+          }
+          for (final x in l) {
+            recuerda(x, 'Protestó y le hiciste caso', apoyo: 20, animo: 7);
+            x.rebelde = false;
+          }
+          _opinan((x) => !l.contains(x) && x.orden > .6, 'Cediste ante una protesta', -5);
+          marcas['protesta'] = dia + 6;
+          return 'Cedes. La plaza se vacía entre aplausos.';
+        }
+        if (i == 1) {
+          var n = 0;
+          for (final x in l) {
+            if (_pasa(.2 + x.apoyo / 110 + apoyoReal / 400)) {
+              recuerda(x, 'Saliste a dar la cara', apoyo: 13);
+              x.rebelde = false;
+              n++;
+            }
+          }
+          marcas['aguante'] = dia + 2;
+          return n == l.length ? 'Todos vuelven a casa.' : n == 0 ? 'No te dejan hablar.' : '$n de ${l.length} vuelven a casa.';
+        }
+        if (i == 2) return 'La plaza sigue llena.';
+        final g = _guardias.where((x) => !x.rebelde && x.apoyo > 30).length;
+        if (g == 0) return 'La guardia no se mueve. Te has quedado sin nadie que obedezca.';
+        for (final x in l) {
+          x.miedo = min(100, x.miedo + 28);
+          recuerda(x, 'La guardia cargó contra la plaza', apoyo: -26, animo: -14);
+          if (_pasa(.18 * g)) x.salud = max(5, x.salud - 30);
+          if (_pasa(.3 + g * .1)) x.rebelde = false;
+        }
+        _opinan((x) => !l.contains(x) && x.oficio != Oficio.guardia, 'Mandaste a la guardia contra la gente', -13);
+        final cae = l.where((x) => x.salud < 45).toList();
+        if (cae.isNotEmpty && _pasa(.12 * g)) {
+          final m = _uno(cae);
+          _muere(m, 'en la plaza, por orden tuya', culpa: true);
+          return 'La plaza queda vacía. ${m.nombre} no se levanta.';
+        }
+        return 'La plaza queda vacía. Hay sangre en la nieve.';
+    }
+    return '';
+  }
+
+  // ---------------------------------------------------------------- Guerra civil
+
+  void _guerra() {
+    disparos.removeWhere((d) => d.$4 < paso - 2);
+    final l = [for (final p in gente) if (!p.menor && p.preso == 0 && p.hace == Hace.pelea) p], fuego = mejorArma;
+    for (final p in [...l]) {
+      if (!gente.contains(p)) continue;
+      final e = [for (final q in l) if (gente.contains(q) && q.rebelde != p.rebelde && q.sitio.a(p.sitio) < 1.8) q];
+      if (e.isEmpty || !_pasa(.1)) continue;
+      final x = _uno(e), n = (p.rebelde ? 12 : 12 + 4 * min(3, fuego.dano)) * (.6 + z.nextDouble() * .8);
+      disparos.add((p.sitio, x.sitio, p.rebelde ? Arma.palo : fuego, paso));
+      x.salud -= n;
+      if (x.salud <= 0) {
+        _muere(x, 'a manos de ${p.nombre}');
+      } else if (x.salud < 28 && _pasa(.5)) {
+        // Hay quien suelta el palo.
+        x.rebelde ? x.rebelde = false : x.oficio = null;
+      }
+    }
+    final ellos = gente.where((p) => p.rebelde).length, tuyos = gente.where((p) => !p.rebelde && p.oficio == Oficio.guardia && p.preso == 0).length;
+    if (ellos > 0 && tuyos > 0) return;
+    guerra = false;
+    if (ellos > 0) {
+      final_ = 'El día $dia, la aldea se levanta y te echa. ${gobierno == Gobierno.dictadura ? 'Mandabas sin votos.' : 'Ni los votos te salvaron.'} Quedan ${gente.length} personas vivas.';
+      cuenta(final_!, gordo: true);
+      return;
+    }
+    for (final p in gente) {
+      recuerda(p, 'La guerra dentro del muro', animo: -14, apoyo: -8);
+      p
+        ..destino = null
+        ..miedo = min(100, p.miedo + 20);
+    }
+    marcas['protesta'] = dia + 7;
+    cuenta('Tu guardia gana. Nadie lo celebra.', gordo: true);
+  }
+
+  // ---------------------------------------------------------------- Guardar
+
+  Map<String, dynamic> aJson() => {
+        'v': 1, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida]], 'muro': [for (final t in muro) (t.vida * 1000).round()],
+        'casas': [for (final c in casas) [c.que.name, c.parcela, c.falta]], 'tumbas': tumbas.length, 'leyes': {for (final e in leyes.entries) e.key.name: e.value}, 'inv': [for (final i in inventos) i.name], 'mira': mira.name, 'armas': {for (final e in armas.entries) e.key.name: e.value},
+        'r': [comida, madera, hierro, medicina, saber, caza, _forja], 'as': [for (final a in asuntos) a.aJson()], 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
+      };
+  factory Aldea.deJson(Map<String, dynamic> j) {
+    if (j['v'] != 1) throw const FormatException('Otra versión');
+    final a = Aldea._(Gobierno.values.byName(j['g'] as String), j['z'] as int), r = [for (final x in j['r'] as List) (x as num).toDouble()], n = (j['n'] as List).cast<int>();
+    Map<String, double> d(Object? m) => {for (final e in (m as Map).entries) e.key as String: (e.value as num).toDouble()};
+    var k = 0;
+    final vida = (j['muro'] as List).cast<int>();
+    for (var i = muroA; i <= muroB; i++) {
+      for (final p in [Punto(i.toDouble(), muroA.toDouble()), Punto(i.toDouble(), muroB.toDouble()), if (i > muroA && i < muroB) ...[Punto(muroA.toDouble(), i.toDouble()), Punto(muroB.toDouble(), i.toDouble())]]) {
+        a.muro.add(Tramo(p, vida[k++] / 1000));
+      }
+    }
+    a
+      ..paso = j['paso'] as int
+      ..gente = [for (final p in j['gente'] as List) Persona.de(p as Map<String, dynamic>)]
+      ..zombis = [for (final x in (j['zombis'] as List).cast<List<dynamic>>()) Zombi(x[0] as int, Punto((x[1] as num).toDouble(), (x[2] as num).toDouble()), (x[3] as num).toDouble())]
+      ..casas = [for (final c in (j['casas'] as List).cast<List<dynamic>>()) Casa(Edificio.values.byName(c[0] as String), c[1] as int, (c[2] as num).toDouble())]
+      ..tumbas = [for (var t = 0; t < (j['tumbas'] as int); t++) Punto(41.5 + (t % 6) * 1.6, 41.5 + t ~/ 6 * 1.8)]
+      ..leyes = {for (final l in Ley.values) l: (j['leyes'] as Map)[l.name] as int? ?? l.alEmpezar}
+      ..inventos = {for (final i in j['inv'] as List) Invento.values.byName(i as String)}
+      ..mira = Rama.values.byName(j['mira'] as String)
+      ..armas = {for (final e in (j['armas'] as Map).entries) Arma.values.byName(e.key as String): e.value as int}
+      ..comida = r[0]
+      ..madera = r[1]
+      ..hierro = r[2]
+      ..medicina = r[3]
+      ..saber = r[4]
+      ..caza = r[5]
+      .._forja = r[6]
+      ..asuntos = [for (final x in j['as'] as List) Asunto.de(x as Map<String, dynamic>)]
+      ..cronica = [for (final x in (j['cr'] as List).cast<List<dynamic>>()) (x[0] as int, x[1] as String, x[2] as bool)]
+      ..guerra = j['gu'] as bool
+      ..final_ = j['fin'] as String?
+      ..primavera = j['pr'] as bool
+      ..muertos = n[0]
+      ..bajas = n[1]
+      .._ids = n[2]
+      ..hoy = d(j['hoy'])
+      ..ayer = d(j['ayer'])
+      ..marcas.addAll((j['ma'] as Map).cast<String, int>());
+    return a;
+  }
+}
