@@ -57,7 +57,7 @@ class _MundoPintor extends CustomPainter {
     c.restore();
     // Los nombres, a tamaño de letra normal.
     void nombre(String t, double x, double y) {
-      final l = TextPainter(text: TextSpan(text: t, style: ax(13)), textDirection: TextDirection.ltr, textAlign: TextAlign.center)..layout(maxWidth: 110);
+      final l = TextPainter(text: TextSpan(text: t, style: ax(Letra.nota)), textDirection: TextDirection.ltr, textAlign: TextAlign.center)..layout(maxWidth: 110);
       final o = Offset((x * e - l.width / 2).clamp(3, s.width - l.width - 3), y * e);
       c.drawRect((o & l.size).inflate(2), Paint()..color = const Color(0xE6FFFFFF));
       l.paint(c, o);
@@ -110,23 +110,23 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
       ),
       for (final e in a.expediciones)
         _caja([
-          Text('${e.gente.isEmpty && e.caidos.isEmpty ? 'Nadie' : [...e.gente, ...e.caidos].map((p) => p.nombre).join(', ')}, ${e.viaje.nombre.toLowerCase()}', style: ax(18)),
-          Text('${e.aldea >= 0 ? 'A ${a.vecinas[e.aldea].nombre}' : a.lugares[e.lugar].sitio.nombre}. ${a.dia < e.vuelve ? 'Vuelven el día ${e.vuelve}.' : 'Tendrían que haber vuelto ya.'}', style: ax(16, color: a.dia < e.vuelve ? pizarra : rojoA)),
+          Text('${e.gente.isEmpty && e.caidos.isEmpty ? 'Nadie' : [...e.gente, ...e.caidos].map((p) => p.nombre).join(', ')}, ${e.viaje.nombre.toLowerCase()}', style: ax(Letra.boton)),
+          Text('${e.aldea >= 0 ? 'A ${a.vecinas[e.aldea].nombre}' : a.lugares[e.lugar].sitio.nombre}. ${a.dia < e.vuelve ? 'Vuelven el día ${e.vuelve}.' : 'Tendrían que haber vuelto ya.'}', style: ax(Letra.texto, color: a.dia < e.vuelve ? pizarra : rojoA)),
         ], viva: true),
       if (v == null && l == null) ...[
         const SizedBox(height: 10),
-        Text('Elige un sitio en el mapa o aquí debajo. Quien sale no trabaja, no vota y puede no volver.', style: ax(17)),
+        Text('Elige un sitio en el mapa o aquí debajo. Quien sale no trabaja, no vota y puede no volver.', style: ax(Letra.texto)),
       ] else
         _caja([
           Row(key: ficha, children: [
-            Expanded(child: Text(v?.nombre ?? l!.sitio.nombre, key: const ValueKey('elegido'), style: ax(22, color: _naranja))),
+            Expanded(child: Text(v?.nombre ?? l!.sitio.nombre, key: const ValueKey('elegido'), style: ax(Letra.titulo, color: _naranja))),
             if (v != null) Container(width: 22, height: 14, color: _banderas[v.gobierno]),
           ]),
           if (v != null) ...[
-            Text('${v.gobierno.o.nombre}. Unas ${v.gente.round()} personas. Habla por ellas ${v.lider}. ${v.riqueza > 60 ? 'Viven bien.' : v.riqueza < 28 ? 'Pasan hambre.' : 'Van tirando.'}', style: ax(16)),
-            Text('${_trato(v.trato)}.${v.aliada ? ' Tenéis una alianza.' : ''}', style: ax(17, color: v.trato < -12 ? rojoA : tintaA)),
+            Text('${v.gobierno.o.nombre}. Unas ${v.gente.round()} personas. Habla por ellas ${v.lider}. ${v.riqueza > 60 ? 'Viven bien.' : v.riqueza < 28 ? 'Pasan hambre.' : 'Van tirando.'}', style: ax(Letra.texto)),
+            Text('${_trato(v.trato)}.${v.aliada ? ' Tenéis una alianza.' : ''}', style: ax(Letra.texto, color: v.trato < -12 ? rojoA : tintaA)),
             _barra((v.trato + 100) / 200, color: _banderas[v.gobierno]!),
-            Text('Les sobra ${a.falta(v.vende)} y les falta ${a.falta(v.compra)}.', style: ax(16)),
+            Text('Les sobra ${a.falta(v.vende)} y les falta ${a.falta(v.compra)}.', style: ax(Letra.texto)),
             const SizedBox(height: 8),
             for (final m in Mision.values)
               if (m != Mision.buscar && !(m == Mision.alianza && v.aliada))
@@ -136,11 +136,11 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
                   pinta();
                 }, key: ValueKey('mision_${m.name}'), fuerte: mision == m, sub: m.texto)),
           ] else ...[
-            Text('${l!.sitio.texto}.', style: ax(16)),
-            Text(l.queda < .3 ? 'Ya casi no queda nada que llevarse.' : 'Puede haber: ${l.sitio.botin.keys.map((k) => a.falta(k)).join(' y ')}.', style: ax(16)),
+            Text('${l!.sitio.texto}.', style: ax(Letra.texto)),
+            Text(l.queda < .3 ? 'Ya casi no queda nada que llevarse.' : 'Puede haber: ${l.sitio.botin.keys.map((k) => a.falta(k)).join(' y ')}.', style: ax(Letra.texto)),
           ],
           const SizedBox(height: 6),
-          Text('Cómo van', style: ax(18)),
+          Text('Cómo van', style: ax(Letra.boton)),
           const SizedBox(height: 4),
           for (final t in Viaje.values)
             if (l != null && l.sitio.agua ? t == Viaje.barco : t != Viaje.barco)
@@ -149,7 +149,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
                 viaje = t;
                 pinta();
               } : null, key: ValueKey('viaje_${t.name}'), fuerte: viaje == t, sub: a.enViaje(t) != null ? 'Está fuera' : t == Viaje.barco && !a.puedeViaje(t, agua: true) ? 'Hace falta descubrir las redes, que traen un bote' : 'Cada persona carga ${t.carga.round()}')),
-          Text('Quién va: ${van.length} de 6', style: ax(18)),
+          Text('Quién va: ${van.length} de 6', style: ax(Letra.boton)),
           for (final p in a.disponibles)
             Semantics(
               selected: van.contains(p),
@@ -164,18 +164,18 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
                 child: Container(
                   margin: const EdgeInsets.only(top: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  color: van.contains(p) ? const Color(0xFFFFE7B8) : null,
+                  color: van.contains(p) ? Tono.crema : null,
                   child: Row(children: [
                     _sello(p, 34, papel2),
                     const SizedBox(width: 10),
-                    Expanded(child: Text('${p.nombre}. ${_oficio(p)}. ${p.rasgos.map((r) => r.nombre.toLowerCase()).join(' y ')}', style: ax(16))),
+                    Expanded(child: Text('${p.nombre}. ${_oficio(p)}. ${p.rasgos.map((r) => r.nombre.toLowerCase()).join(' y ')}', style: ax(Letra.texto))),
                     Container(width: 26, height: 26, padding: const EdgeInsets.all(4), decoration: _hoja(van.contains(p) ? salvia : Colors.white), child: van.contains(p) ? const Icono('bien', 18) : null),
                   ]),
                 ),
               ),
             ),
           const SizedBox(height: 10),
-          if (gente.isNotEmpty) Text('Son $dias días y ${a.provisiones(gente.length, lugar).round()} raciones. Peligro: ${mision == Mision.saquear ? 'depende de cuántos sean' : _peligro(a.riesgo(lugar, gente))}.', style: ax(17)),
+          if (gente.isNotEmpty) Text('Son $dias días y ${a.provisiones(gente.length, lugar).round()} raciones. Peligro: ${mision == Mision.saquear ? 'depende de cuántos sean' : _peligro(a.riesgo(lugar, gente))}.', style: ax(Letra.texto)),
           const SizedBox(height: 6),
           Boton('Que salgan', pega == null ? () {
             a.manda(lugar, aldea, mision, viaje, gente);
@@ -187,7 +187,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
           } : null, key: const ValueKey('sale'), sub: pega),
         ], viva: true),
       const SizedBox(height: 14),
-      Text('Otras aldeas', style: ax(21, color: _naranja)),
+      Text('Otras aldeas', style: ax(Letra.titulo, color: _naranja)),
       for (final (i, v) in a.vecinas.indexed)
         InkWell(
           key: ValueKey('vecina$i'),
@@ -195,7 +195,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
           child: _fila(!v.conocida ? 'm_nose' : v.caida ? 'm_caida' : 'm_aldea', v.conocida ? v.nombre : 'Hay humo de chimeneas', !v.conocida ? 'Todavía no sabéis quiénes son' : v.caida ? 'Ya no queda nadie' : '${v.gobierno.o.nombre}. ${_trato(v.trato)}'),
         ),
       const SizedBox(height: 14),
-      Text('Sitios', style: ax(21, color: _naranja)),
+      Text('Sitios', style: ax(Letra.titulo, color: _naranja)),
       for (final (i, l) in a.lugares.indexed)
         InkWell(key: ValueKey('lugar$i'), onTap: () => elige(i, -1), child: _fila('m_${l.sitio.name}', l.sitio.nombre, l.queda < .3 ? 'Casi vacío' : '${l.sitio.texto}. ${l.sitio.dias == 1 ? 'Un día' : '${l.sitio.dias} días'} de ida')),
     ];
@@ -207,21 +207,21 @@ Widget _fila(String dibujo, String t, String s) => Padding(
       child: Row(children: [
         _lamina(_dibujo(dibujo), ancho: 58, alto: 50, fondo: papel2),
         const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: ax(19)), Text(s, style: ax(16, color: pizarra))])),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: ax(Letra.boton)), Text(s, style: ax(Letra.texto, color: pizarra))])),
       ]),
     );
 
 /// Las cuatro puertas, y qué máquina guarda cada una.
 List<Widget> _maquinas(Aldea a, VoidCallback pinta) => [
       const SizedBox(height: 16),
-      Text('Máquinas en las puertas', style: ax(21, color: _naranja)),
-      Text('Cada máquina la maneja alguien de Guardia. ${a.artilleros == 0 ? 'Ahora no hay nadie que pueda.' : 'Ahora podéis manejar ${min(a.artilleros, puestos.length)}.'}', style: ax(16)),
-      if (!Maquina.values.any(a.conoce)) Text('Todavía no sabéis hacer ninguna. Investigad en Defensa: hachas, troncos dobles, ballestas o pólvora.', key: const ValueKey('sin_maquinas'), style: ax(16, color: pizarra)),
+      Text('Máquinas en las puertas', style: ax(Letra.titulo, color: _naranja)),
+      Text('Cada máquina la maneja alguien de Guardia. ${a.artilleros == 0 ? 'Ahora no hay nadie que pueda.' : 'Ahora podéis manejar ${min(a.artilleros, a.puestos.length)}.'}', style: ax(Letra.texto)),
+      if (!Maquina.values.any(a.conoce)) Text('Todavía no sabéis hacer ninguna. Investigad en Defensa: hachas, troncos dobles, ballestas o pólvora.', key: const ValueKey('sin_maquinas'), style: ax(Letra.texto, color: pizarra)),
       if (Maquina.values.any(a.conoce))
-        for (var k = 0; k < puestos.length; k++)
+        for (var k = 0; k < a.puestos.length; k++)
           _caja([
             Row(children: [
-              Expanded(child: Text('Puerta ${const ['norte', 'sur', 'oeste', 'este'][k]}: ${a.maquinas[k]?.nombre.toLowerCase() ?? 'nada'}', style: ax(18))),
+              Expanded(child: Text('Puerta ${const ['norte', 'sur', 'oeste', 'este'][k]}: ${a.maquinas[k]?.nombre.toLowerCase() ?? 'nada'}', style: ax(Letra.boton))),
               if (a.maquinas[k] case final m?) RawImage(image: Dibujos.de('maquina${m.index}'), scale: .5, filterQuality: FilterQuality.none),
             ]),
             for (final m in Maquina.values)

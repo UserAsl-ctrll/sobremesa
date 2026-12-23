@@ -61,9 +61,6 @@ class Expedicion {
   }
 }
 
-/// Dónde se plantan las máquinas: junto a las puertas norte, sur, oeste y este.
-const puestos = [Punto(30.2, 19.6), Punto(30.2, 37.4), Punto(19, 30.6), Punto(37, 30.6)];
-
 /// Tamaño del mapa grande, y dónde estáis en él.
 const mundoAncho = 180.0, mundoAlto = 130.0, casaMundo = (90.0, 68.0);
 
@@ -89,6 +86,9 @@ extension Fuera on Aldea {
 
   // ---------------------------------------------------------------- Máquinas
 
+  /// Dónde se plantan: junto a las puertas norte, sur, oeste y este.
+  List<Punto> get puestos => [Punto(30.2, muroA + 2.6), Punto(30.2, muroB - 1.6), Punto(muroA + 2, 30.6), Punto(muroB - 2, 30.6)];
+
   /// Quienes pueden manejar una máquina ahora.
   int get artilleros => _guardias.where((p) => p.preso == 0 && !p.rebelde && p.salud > 35 && !p.enferma).length;
   bool conoce(Maquina m) => m.tras.any(sabe);
@@ -110,7 +110,7 @@ extension Fuera on Aldea {
       final m = e.value, de = puestos[e.key];
       if ((paso + e.key) % m.cada != 0 || m == Maquina.escorpion && madera < 1 || m == Maquina.canon && hierro < .25) continue;
       // Nunca dentro del muro: ahí está la gente.
-      final l = [for (final x in zombis) if (!x.sitio.dentro && x.sitio.a(de) < m.alcance) x];
+      final l = [for (final x in zombis) if (!dentro(x.sitio) && x.sitio.a(de) < m.alcance) x];
       if (l.isEmpty) continue;
       int juntos(Zombi x) => l.where((y) => y.sitio.a(x.sitio) <= m.radio).length;
       final x = l.reduce((a, b) => m == Maquina.escorpion ? (a.vida >= b.vida ? a : b) : (juntos(a) >= juntos(b) ? a : b)), al = x.sitio;

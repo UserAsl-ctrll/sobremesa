@@ -1,7 +1,7 @@
 /// La maqueta de Empalizada: la isla, los edificios, el muro y las ruinas, en isométrico y píxel a píxel.
 ///
 /// Todo sale de tres piezas de `Maqueta`: `izq` (pared que mira al sur), `der` (pared que mira al este) y
-/// `manto` (tejados y suelos). Para un edificio nuevo basta un caso más en `_levanta`.
+/// `manto` (tejados y suelos). Aquí está el terreno; las casas y el muro, en `aldea_edificios`.
 library;
 
 import 'dart:math';
@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'aldea_dibujos.dart';
 import 'aldea_reglas.dart';
+
+part 'aldea_edificios.dart';
 
 /// Del mapa al dibujo: una casilla es un rombo de 16×8 píxeles.
 Offset iso(Punto p, [double alto = 0]) => Offset((p.x - p.y) * 8, (p.x + p.y) * 4 - alto);
@@ -39,20 +41,29 @@ class Maqueta extends Lienzo {
   /// Lo que pasa de esta altura no se pinta: así se ve un edificio a medio levantar.
   double tope = 999;
 
-  void izq(double x, double y, int a, int abajo, int arriba, Textura f, {int de = 0}) {
+  /// Los píxeles que dan luz de noche: ventanas, fraguas y faroles.
+  final List<(int, int, Color)> luces = [];
+  void brilla(num x, num y, Color k, bool luz) {
+    final a = x.floor(), b = y.floor();
+    if (a < 0 || b < 0 || a >= w || b >= h) return;
+    punto(a, b, k);
+    if (luz) luces.add((a, b, k));
+  }
+
+  void izq(double x, double y, int a, int abajo, int arriba, Textura f, {int de = 0, bool brillo = false}) {
     final u = ox + ((x - y) * 8).round(), v = oy + ((x + y) * 4).round();
     for (var i = de; i < de + a; i++) {
       for (var t = abajo; t < arriba && t < tope; t++) {
-        if (f(i - de, t - abajo) case final k?) punto(u + i, v + (i >> 1) - 1 - t, k);
+        if (f(i - de, t - abajo) case final k?) brilla(u + i, v + (i >> 1) - 1 - t, k, brillo && (k == brasa || k.r > .98 && k.g > .8));
       }
     }
   }
 
-  void der(double x, double y, int a, int abajo, int arriba, Textura f, {int de = 0}) {
+  void der(double x, double y, int a, int abajo, int arriba, Textura f, {int de = 0, bool brillo = false}) {
     final u = ox + ((x - y) * 8).round(), v = oy + ((x + y) * 4).round();
     for (var i = de; i < de + a; i++) {
       for (var t = abajo; t < arriba && t < tope; t++) {
-        if (f(i - de, t - abajo) case final k?) punto(u + i, v - (i >> 1) - 1 - t, k);
+        if (f(i - de, t - abajo) case final k?) brilla(u + i, v - (i >> 1) - 1 - t, k, brillo && (k == brasa || k.r > .98 && k.g > .8));
       }
     }
   }
@@ -93,7 +104,8 @@ class Maqueta extends Lienzo {
                 : t < 2
                     ? brasa
                     : const Color(0xFFFFD27A);
-    izquierda ? izq(x, y, a + 2, z - 1, z + b + 1, f, de: de - 1) : der(x, y, a + 2, z - 1, z + b + 1, f, de: de - 1);
+    // El alféizar blanco no da luz: solo el cristal.
+    izquierda ? izq(x, y, a + 2, z - 1, z + b + 1, f, de: de - 1, brillo: true) : der(x, y, a + 2, z - 1, z + b + 1, f, de: de - 1, brillo: true);
   }
 
   void puerta_(double x, double y, int de, int a, int b, [Color k = const Color(0xFF6B4632)]) => izq(x, y, a, 0, b, (s, t) => s == 0 || s == a - 1 || t == b - 1 ? mezcla(k, -.45) : s == a - 3 && t == b ~/ 2 ? const Color(0xFFFFD27A) : s.isEven ? k : mezcla(k, -.16), de: de);
@@ -136,280 +148,21 @@ class Maquetas {
   static final _hechas = <String, ui.Image>{};
 
   /// Dónde pisa el centro del edificio dentro de su imagen.
-  static const pie = Offset(34, 80), pieRuina = Offset(52, 132), pieArbol = Offset(14, 40), pieMuro = Offset(10, 34);
+  static const pie = Offset(42, 126), pieRuina = Offset(52, 132), pieArbol = Offset(14, 40), pieMuro = Offset(13, 46), piePasarela = Offset(22, 28), pieEsquina = Offset(24, 72), piePuerta = Offset(32, 66);
 
-  static ui.Image edificio(Edificio e, {int parte = 4, bool nevado = true}) => _hechas['e${e.name}$parte$nevado'] ??= () {
-        final l = Maqueta(68, 98, pie.dx.toInt(), pie.dy.toInt()), alto = e == Edificio.torre ? 46.0 : 26.0;
-        if (parte < 4) {
-          // El solar y lo que se lleve levantado, con andamio.
-          l
-            ..manto(-1.5, -1.5, 1.5, 1.5, (_, _) => 0, (x, y) => (x * 4).floor().isEven ? const Color(0xFFB98A5E) : const Color(0xFFA87A50))
-            ..tope = alto * parte / 4;
-        }
-        _levanta(l, e, nevado);
-        if (parte < 4) {
-          l.tope = 999;
-          final h = (alto * parte / 4).round() + 9;
-          for (final (x, y) in const [(-1.55, 1.55), (0.0, 1.6), (1.55, 1.55), (1.6, 0.0), (1.55, -1.55)]) {
-            l.caja(l.ox + ((x - y) * 8).round(), l.oy + ((x + y) * 4).round() - h, 2, h, const Color(0xFFC08A57));
-          }
-          for (var z = 7; z < h; z += 9) {
-            l
-              ..izq(-1.6, 1.6, 26, z, z + 2, (s, t) => t == 0 ? const Color(0xFF6B4632) : const Color(0xFFD9A36B))
-              ..der(1.6, 1.6, 26, z, z + 2, (s, t) => t == 0 ? const Color(0xFF54362A) : const Color(0xFFA9703F));
-          }
-          l.planta(const ['.lll.', 'lMMMl', 'lllll', 'lMMMl'], 1.9, 1.4);
-        }
-        l.contorno();
-        return l.imagen();
-      }();
+  /// `parte`: cuánto lleva levantado, de 0 a 4. `tono`, el color del tejado de las casas.
+  static ui.Image edificio(Edificio e, {int nivel = 1, int parte = 4, bool nevado = true, int tono = 0}) => _alzado(e, nivel, parte, nevado, tono).i;
 
-  static void _levanta(Maqueta l, Edificio e, bool n) {
-    const tronco = Color(0xFFB57A45), piedra = Color(0xFF98A0B0), cal = Color(0xFFF3ECDC), oro = Color(0xFFFFD27A);
-    final barril = Dibujos.filas('barril'), saco = Dibujos.filas('saco'), mata = Dibujos.filas('mata');
-    void chimenea(double x, double y, int z, int h, [Color c = piedra]) {
-      l
-        ..bloque(x - .22, y - .22, x + .22, y + .22, z, h, c)
-        ..bloque(x - .28, y - .28, x + .28, y + .28, z + h, 2, mezcla(c, -.3), tapa: n ? Colors.white : tintaA);
-    }
-
-    switch (e) {
-      case Edificio.tienda:
-        const r = 1.3;
-        l.manto(-r, -r, r, r, (x, y) => max(0, 27 * (1 - sqrt(x * x + y * y) / r)), (x, y) {
-          final d = sqrt(x * x + y * y) / r, g = atan2(y, x);
-          if (d > 1) return null;
-          final luz = cos(g - 2.5), franja = d > .52 && d < .72, dibujo = franja && ((g * 6).floor().isEven != (d > .62));
-          final c = dibujo ? const Color(0xFFC8503C) : d > .9 ? const Color(0xFFB98A5E) : const Color(0xFFF0DFBA);
-          if (n && d < .34 + _azar((g * 5).floor(), 3) * .16) return luz > 0 ? Colors.white : nieve2;
-          return luz > .35 ? mezcla(c, .15) : luz < -.35 ? mezcla(c, -.26) : c;
-        });
-        for (var t = 0; t < 14; t++) {
-          final m = ((14 - t) * .28).floor();
-          l.caja(l.ox - 7 - m + t * .28, l.oy + 5 - t - 1, m * 2 + 1, 1, t < 3 ? const Color(0xFFE8823A) : const Color(0xFF3A2430));
-        }
-        l.pon(const ['m....m', '.M..M.', '..MM..', '..MM..'], l.ox - 3, l.oy - 31);
-      case Edificio.cabana:
-        chimenea(.8, -.7, 10, 19);
-        l
-          ..casa(pared: troncos(tronco), techo: const Color(0xFFC8423F), nevada: n)
-          ..puerta_(-1.4, 1.35, 8, 7, 11, const Color(0xFF8E2B34))
-          ..hueco(true, -1.4, 1.35, 9, 16, 4, 4)
-          ..hueco(false, 1.4, 1.35, 6, 4, 5, 5, nieve_: n)
-          ..planta(const ['.lll.', 'lMlMl', 'MlMlM'], 1.75, .4);
-      case Edificio.almacen:
-        l
-          ..casa(a: 1.5, b: 1.4, h: 14, r: 10, pared: tablas(const Color(0xFFC04E3C)), techo: const Color(0xFF7A5142), nevada: n)
-          ..izq(-1.5, 1.4, 14, 0, 13, (s, t) => s == 0 || s == 13 || t == 12 || (s - t).abs() < 1 || (s + t - 13).abs() < 1 ? cal : const Color(0xFF8E3A30), de: 5)
-          ..izq(-1.5, 1.4, 5, 16, 20, (s, t) => oro, de: 10)
-          ..planta(barril, 1.75, .9)
-          ..planta(saco, 1.95, .2)
-          ..planta(barril, -.9, 1.85);
-      case Edificio.taller:
-        chimenea(-.75, -.6, 8, 28, const Color(0xFFB8604A));
-        l
-          ..casa(a: 1.45, b: 1.35, h: 13, r: 11, pared: sillares(piedra), techo: const Color(0xFF4F6690), nevada: n)
-          ..izq(-1.45, 1.35, 11, 0, 11, (s, t) {
-            final d = (s - 5).abs();
-            return t > 10 - d * .6 ? null : d == 5 ? tintaA : t < 2 ? const Color(0xFF5B3A34) : t < 7 - d * 1.2 + (s % 3) ? (t < 5 - d ? const Color(0xFFFFF0B8) : t < 6 - d * .8 ? oro : brasa) : const Color(0xFF7A2B1C);
-          }, de: 6)
-          ..hueco(false, 1.45, 1.35, 8, 4, 6, 4, nieve_: n)
-          ..planta(Dibujos.filas('yunque'), .6, 1.95)
-          ..planta(const ['g..', 'dgM', 'g.M', '..M', '..M'], 1.9, .7);
-      case Edificio.enfermeria:
-        l
-          ..casa(pared: encalada(cal), techo: const Color(0xFF2F9C94), nevada: n)
-          ..puerta_(-1.4, 1.35, 8, 7, 11, const Color(0xFF2F8C86))
-          ..izq(-1.4, 1.35, 7, 13, 20, (s, t) => (s - 3).abs() < 1 && t > 0 && t < 6 || (t - 3).abs() < 1 && s > 0 && s < 6 ? rojoA : Colors.white, de: 8)
-          ..hueco(false, 1.4, 1.35, 3, 4, 4, 5, nieve_: n)
-          ..hueco(false, 1.4, 1.35, 12, 4, 4, 5, nieve_: n);
-      case Edificio.escuela:
-        l
-          ..bloque(-.5, -1.2, .4, -.3, 0, 32, cal)
-          ..izq(-.5, -.3, 4, 24, 30, (s, t) => t == 1 || t > 1 && s > 0 && s < 3 ? oro : tintaA, de: 2);
-        final base = l.tope;
-        l
-          ..casa(a: .55, b: .5, h: 0, r: 11, z: 32, cx: -.05, cy: -.75, pared: encalada(cal), techo: const Color(0xFF3E5FA0), nevada: n)
-          ..tope = base
-          ..casa(h: 13, r: 11, pared: encalada(const Color(0xFFF0B95C)), techo: const Color(0xFF3E6FB4), nevada: n)
-          ..puerta_(-1.4, 1.35, 8, 7, 11, const Color(0xFF3E5FA0))
-          ..hueco(true, -1.4, 1.35, 2, 5, 3, 4, nieve_: n)
-          ..hueco(true, -1.4, 1.35, 17, 5, 3, 4, nieve_: n)
-          ..hueco(false, 1.4, 1.35, 3, 5, 4, 4, nieve_: n)
-          ..hueco(false, 1.4, 1.35, 12, 5, 4, 4, nieve_: n);
-      case Edificio.torre:
-        for (final (x, y) in const [(-.75, -.75), (.75, -.75), (-.75, .75), (.75, .75)]) {
-          l.bloque(x - .12, y - .12, x + .12, y + .12, 0, 31, const Color(0xFF9A6B42));
-        }
-        for (final z in const [4, 17]) {
-          l
-            ..izq(-.8, .85, 13, z, z + 12, (s, t) => (s - t).abs() < 1 || (s + t - 12).abs() < 1 ? const Color(0xFFD9A36B) : null)
-            ..der(.85, .8, 13, z, z + 12, (s, t) => (s - t).abs() < 1 || (s + t - 12).abs() < 1 ? const Color(0xFF8A5C3A) : null);
-        }
-        l
-          ..manto(-1.1, -1.1, 1.1, 1.1, (_, _) => 31, (x, y) => (y * 5).floor().isEven ? const Color(0xFFD9A36B) : tronco)
-          ..izq(-1.1, 1.1, 18, 28, 37, (s, t) => t == 8 ? const Color(0xFFE8BE86) : troncos(tronco)(s, t))
-          ..der(1.1, 1.1, 18, 28, 37, (s, t) => mezcla(troncos(tronco)(s, t)!, -.28))
-          ..bloque(-.2, -.2, .3, .3, 37, 5, oro);
-        for (final (x, y) in const [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]) {
-          l.bloque(x - .1, y - .1, x + .1, y + .1, 36, 11, const Color(0xFF9A6B42));
-        }
-        l
-          ..casa(a: 1.1, b: 1.1, h: 0, r: 11, z: 46, pared: tablas(const Color(0xFF34477F)), techo: const Color(0xFF3E5FA0), nevada: n)
-          ..pon(const ['Mrrrrr', 'Mrrrr.', 'Mrrrrr', 'M.....', 'M.....'], l.ox, l.oy - 66);
-      case Edificio.huerto:
-        const vidrio = Color(0xFFBFE6E4);
-        Color? cristal(int s, int t) => s % 6 == 0 || t % 7 == 0 ? Colors.white : t < 6 ? ((s * 3 + t) % 7 < 3 ? const Color(0xFF3F8F4F) : const Color(0xFF7CC06A)) : (s + t) % 9 == 0 ? Colors.white : vidrio;
-        l
-          ..casa(a: 1.45, b: 1.4, h: 9, r: 11, pared: cristal, techo: vidrio, nevada: false)
-          ..manto(-1.6, -1.45, 1.7, 1.6, (x, y) => 9 + 11 * (1 - x.abs() / 1.45) + 1.6, (x, y) {
-            final raya = (x.abs() * 8).round() % 5 == 0 || ((y + 2) * 8).round() % 7 == 0;
-            return raya ? Colors.white : n && x.abs() < .2 + _mancha(y * 3, 4) * .3 ? Colors.white : (x * 3 + y * 5).round() % 6 == 0 ? const Color(0xFF8FCB84) : x < 0 ? const Color(0xFFD8F1EF) : vidrio;
-          })
-          ..puerta_(-1.45, 1.4, 8, 7, 10, const Color(0xFF58A06B))
-          ..planta(mata, -1.0, 1.85)
-          ..planta(mata, 1.9, .5)
-          ..planta(mata, 1.9, -.5);
-      case Edificio.calabozo:
-        final m = sillares(const Color(0xFF7E879B));
-        l
-          ..manto(-1.2, -1.2, 1.2, 1.2, (_, _) => 20, (x, y) => n ? (_mancha(x * 2, y * 2) > .4 ? Colors.white : nieve2) : piedra)
-          ..izq(-1.2, 1.2, 19, 0, 20, m)
-          ..der(1.2, 1.2, 19, 0, 20, (s, t) => mezcla(m(s, t)!, -.28));
-        for (var k = 0; k < 4; k++) {
-          final d = -1.2 + k * .67;
-          l
-            ..bloque(1.0, 1.0 - d - .8, 1.2, 1.35 - d - .8, 20, 5, const Color(0xFF8D94A6), tapa: n ? Colors.white : null)
-            ..bloque(d, 1.0, d + .35, 1.2, 20, 5, const Color(0xFF9AA2B4), tapa: n ? Colors.white : null);
-        }
-        Color reja(int s, int t) => s.isEven ? const Color(0xFFA9B1C2) : tintaA;
-        l
-          ..izq(-1.2, 1.2, 5, 10, 15, reja, de: 2)
-          ..puerta_(-1.2, 1.2, 9, 8, 12, const Color(0xFF454A5C))
-          ..der(1.2, 1.2, 5, 9, 14, reja, de: 3)
-          ..der(1.2, 1.2, 5, 9, 14, reja, de: 11);
-      case Edificio.hoguera:
-        l.planta(Dibujos.filas('fuego0'), 0, .4);
-    }
-  }
-
-  /// Por dentro, sin tejado: suelo de tablas, dos paredes y los muebles.
-  static ui.Image interior(Edificio e) => _hechas['i${e.name}'] ??= () {
-        final l = Maqueta(68, 98, pie.dx.toInt(), pie.dy.toInt());
-        const a = 1.45, w = 23;
-        final (suelo, muro) = switch (e) {
-          Edificio.huerto => (const Color(0xFF8A6A4C), const Color(0xFFBFE6E4)),
-          Edificio.calabozo => (const Color(0xFF6B7286), const Color(0xFF98A0B0)),
-          Edificio.enfermeria => (const Color(0xFFD9E3E0), const Color(0xFFF3ECDC)),
-          Edificio.escuela => (const Color(0xFFC98B4E), const Color(0xFFF0B95C)),
-          Edificio.taller => (const Color(0xFF8D8A8C), const Color(0xFF98A0B0)),
-          _ => (const Color(0xFFC98B4E), const Color(0xFFB57A45)),
-        };
-        l
-          ..manto(-a, -a, a, a, (_, _) => 0, (x, y) => ((y + 2) * 4 % 1) < .2 || ((x + 2) * 2 + ((y + 2) * 4).floor() * 1.3) % 4 < .14 ? mezcla(suelo, -.2) : suelo)
-          // Las paredes de atrás se ven por dentro.
-          ..izq(-a, -a, w, 0, 11, (s, t) => t > 9 ? Colors.white : troncos(mezcla(muro, -.1))(s, t))
-          ..der(-a, a, w, 0, 11, (s, t) => t > 9 ? Colors.white : troncos(muro)(s, t));
-        void cama(double x, double y, Color c) => l
-          ..bloque(x, y, x + .95, y + .5, 0, 3, const Color(0xFF9A6B42), tapa: c)
-          ..bloque(x, y, x + .28, y + .5, 3, 1, Colors.white);
-        void caja(double x, double y, double p, double q, int h, Color c, [Color? tapa]) => l.bloque(x, y, x + p, y + q, 0, h, c, tapa: tapa);
-        const mad = Color(0xFFB57A45), rojo = Color(0xFFC8423F), azul = Color(0xFF4E7FB5);
-        switch (e) {
-          case Edificio.cabana:
-            cama(-1.35, -1.3, rojo);
-            cama(-1.35, -.55, azul);
-            cama(.3, -1.3, const Color(0xFFE0A63E));
-            caja(-.1, .1, .6, .5, 5, mad, const Color(0xFFE2B27A));
-            caja(-1.3, .5, .4, .5, 7, const Color(0xFF7A5142));
-          case Edificio.almacen:
-            for (final (x, y, h) in const [(-1.3, -1.3, 9), (-.7, -1.3, 6), (-1.3, -.7, 6), (.3, -1.3, 7)]) {
-              caja(x, y, .5, .5, h, const Color(0xFFC08A57));
-            }
-            l
-              ..planta(Dibujos.filas('barril'), .8, .1)
-              ..planta(Dibujos.filas('barril'), 1.1, .6)
-              ..planta(Dibujos.filas('saco'), -.9, .6)
-              ..planta(Dibujos.filas('saco'), -.6, .9);
-          case Edificio.taller:
-            caja(-1.35, -1.35, .8, .6, 10, const Color(0xFFB8604A), tintaA);
-            l.izq(-1.35, -.75, 4, 1, 6, (s, t) => t < 3 ? const Color(0xFFFFD27A) : brasa, de: 1);
-            caja(.2, -1.3, 1, .45, 5, mad, const Color(0xFFE2B27A));
-            l.planta(Dibujos.filas('yunque'), -.1, .3);
-            caja(-1.3, .4, .4, .9, 5, mad, const Color(0xFFE2B27A));
-          case Edificio.enfermeria:
-            for (final (x, y) in const [(-1.35, -1.3), (-1.35, -.45), (.35, -1.3), (.35, -.45)]) {
-              cama(x, y, const Color(0xFF8FC9C3));
-            }
-            caja(-1.3, .5, .5, .5, 7, Colors.white);
-            l.izq(-1.3, 1.0, 3, 2, 5, (s, t) => s == 1 || t == 1 ? rojoA : Colors.white, de: 1);
-          case Edificio.escuela:
-            l.izq(-1.45, -1.45, 14, 3, 9, (s, t) => s == 0 || s == 13 || t == 0 || t == 5 ? mad : (s * 3 + t * 5) % 11 == 0 ? Colors.white : const Color(0xFF2F5B4A), de: 5);
-            for (final (x, y) in const [(-1.0, -.6), (0.0, -.6), (-1.0, .3), (0.0, .3)]) {
-              caja(x, y, .6, .35, 4, mad, const Color(0xFFE2B27A));
-            }
-          case Edificio.huerto:
-            for (var y = -1.2; y < 1; y += .75) {
-              caja(-1.2, y, 2.3, .42, 2, const Color(0xFF6B4632), const Color(0xFF4A3024));
-              for (var x = -1.0; x < 1; x += .55) {
-                l.planta(Dibujos.filas('mata').sublist(0, 3), x, y + .2, 2);
-              }
-            }
-          case Edificio.calabozo:
-            for (var i = 0; i < 12; i++) {
-              l.caja(l.ox - 12 + i * 2, l.oy - 12 + i, 1, 13, const Color(0xFFA9B1C2));
-            }
-            cama(-1.3, -1.3, humo);
-          default:
-        }
-        // El zócalo de delante.
-        l
-          ..izq(-a, a, w, 0, 3, (s, t) => s > 8 && s < 16 ? null : mezcla(muro, t == 2 ? .2 : -.1))
-          ..der(a, a, w, 0, 3, (s, t) => mezcla(muro, t == 2 ? 0 : -.35))
-          ..contorno();
-        return l.imagen();
-      }();
-
-  /// Un tramo de empalizada: dos troncos afilados. `alto` va de 0 (roto) a 2 (entero).
-  static ui.Image muro(bool aLoLargo, int alto, bool nevado) => _hechas['m$aLoLargo$alto$nevado'] ??= () {
-        final l = Maqueta(20, 38, pieMuro.dx.toInt(), pieMuro.dy.toInt());
-        for (var k = 0; k < 2; k++) {
-          final i = k * 4, u = l.ox + (aLoLargo ? i - 4 : i - 4), v = l.oy + (aLoLargo ? (i - 4) ~/ 2 : -(i - 4) ~/ 2), h = alto == 0 ? 3 + k : (alto == 1 ? (k == 0 ? 9 : 14) : 18 - k);
-          final claro = aLoLargo ? const Color(0xFFC98F58) : const Color(0xFF9A6840), medio = mezcla(claro, -.2), oscuro = mezcla(claro, -.42);
-          l
-            ..caja(u, v - h, 4, h, medio)
-            ..caja(u, v - h, 1, h, claro)
-            ..caja(u + 2, v - h, 1, h, oscuro)
-            ..caja(u + 3, v - h, 1, h, tintaA)
-            ..caja(u + 1, v - h - 2, 1, 2, nevado ? Colors.white : claro)
-            ..caja(u, v - h - 1, 1, 1, alto == 0 ? tintaA : claro)
-            ..caja(u + 1, v - h - 3, 1, 1, tintaA)
-            ..caja(u, v - h - 2, 1, 1, tintaA)
-            ..caja(u + 2, v - h - 2, 1, 1, tintaA)
-            ..caja(u, v, 4, 1, tintaA);
-          if (nevado && alto > 0) l.caja(u, v - h, 2, 1, Colors.white);
-          if (alto > 0) {
-            for (final z in const [5, 11]) {
-              if (z < h - 1) l..caja(u, v - z, 3, 1, const Color(0xFFE8BE86))..caja(u, v - z + 1, 3, 1, oscuro);
-            }
-          }
-        }
-        return l.imagen();
-      }();
-
-  /// La puerta: dos postes, un travesaño y un farol.
-  static ui.Image puerta(bool aLoLargo) => _hechas['p$aLoLargo'] ??= () {
-        final l = Maqueta(44, 52, 22, 42);
-        void poste(double d) => aLoLargo ? l.bloque(d - .16, -.16, d + .16, .16, 0, 27, const Color(0xFF9A6B42), tapa: Colors.white) : l.bloque(-.16, d - .16, .16, d + .16, 0, 27, const Color(0xFF9A6B42), tapa: Colors.white);
-        final orden = aLoLargo ? const [-1.1, 1.1] : const [-1.1, 1.1];
-        poste(orden.first);
-        aLoLargo ? l.izq(-1.1, .1, 18, 22, 26, (s, t) => t == 3 ? const Color(0xFFE8BE86) : const Color(0xFFB57A45)) : l.der(.1, 1.1, 18, 22, 26, (s, t) => t == 3 ? const Color(0xFFC08A57) : const Color(0xFF8A5C3A));
-        poste(orden.last);
-        l
-          ..pon(const ['.k.', 'yyy', 'ywy', 'yoy', '.k.'], l.ox - 1, l.oy - 22)
-          ..contorno();
-        return l.imagen();
-      }();
+  /// Solo lo que da luz de ese edificio, para pintarlo encima de la noche.
+  static ui.Image luces(Edificio e, {int nivel = 1, bool nevado = true, int tono = 0}) => _alzado(e, nivel, 4, nevado, tono).luces;
+  static ui.Image interior(Edificio e, [int nivel = 1]) => _interior(e, nivel);
+  static ui.Image pila(String que, int n) => _pila(que, n);
+  static ui.Image andamio(double alto) => _andamio((alto / 6).round() * 6 + 8);
+  static ui.Image durmiente(Persona p, int fase, {bool saco = false, bool espejo = false}) => _durmiente(p, fase, saco, espejo);
+  static ui.Image muro(bool aLoLargo, int nivel, int alto, bool nevado) => _muro(aLoLargo, nivel, alto, nevado);
+  static ui.Image pasarela(int lado, int nivel) => _pasarela(lado, nivel);
+  static ui.Image esquina(int nivel, bool nevado) => _esquina(nivel, nevado);
+  static ui.Image puerta(bool aLoLargo, int nivel, bool nevado) => _puerta(aLoLargo, nivel, nevado);
 
   /// Lo que quedó de la ciudad: 0 bloque de pisos, 1 hospital, 2 casa sin techo, 3 coche.
   static ui.Image ruina(int n, bool nevado) => _hechas['r$n$nevado'] ??= () {
@@ -510,47 +263,30 @@ class Maquetas {
           return l.imagen();
         }
         l.caja(x - 1, y - 2, 2, 3, const Color(0xFF4A3024));
+        // Un abeto: faldas de ramas, cada una más ancha, con la nieve posada encima y la sombra debajo.
+        const alta = 6;
+        final claro = verde ? const Color(0xFF6BAA5E) : const Color(0xFF4E8076), medio = verde ? const Color(0xFF3F7F58) : const Color(0xFF365F63), hondo = verde ? const Color(0xFF2A5A48) : const Color(0xFF25424E);
         for (var k = 0; k < h - 2; k++) {
-          final m = max(0, (k * .33 - (k % 5 == 0 ? 2.5 : k % 5 == 1 ? 1.4 : 0))).floor() + (k > 3 ? z.nextInt(2) : 0);
+          final f = k ~/ alta, r = k % alta, m = (.4 + f * 1.25 + r * (.75 + f * .07)).round(), copo = z.nextInt(2);
           for (var i = -m; i <= m; i++) {
-            final borde = i.abs() == m || z.nextInt(6) == 0;
-            l.punto(x + i, y - h + k, borde ? tintaA : verde ? (i < 0 ? const Color(0xFF5FA05A) : const Color(0xFF2C5F46)) : (i + k).isEven ? (i <= m * .3 ? Colors.white : const Color(0xFF9FB4C4)) : i < 0 ? const Color(0xFF3F5668) : tintaA);
+            final u = m == 0 ? 0.0 : i / m, cae = r == alta - 1 || k == h - 3;
+            final c = !verde && r < (u < -.2 ? 3 + copo : u < .35 ? 2 : 1 + (i + f) % 2) && k > 0 ? (u < .35 ? Colors.white : const Color(0xFFC3D3DF)) : cae ? hondo : u < -.3 ? claro : u < .4 ? medio : hondo;
+            if (cae && i.abs() < m && (i + f) % 3 == 0) continue;
+            l.punto(x + i, y - h + k, c);
           }
         }
+        l.contorno();
         return l.imagen();
       }();
 
-  static final _bosques = <int, List<(double, double, int)>>{};
-
-  /// Dónde hay árboles (talla 0 a 4) y piedras (talla 9).
-  static List<(double, double, int)> bosque(int semilla) => _bosques[semilla] ??= () {
-        final z = Random(semilla), l = <(double, double, int)>[];
-        for (var k = 0; k < 2400 && l.length < 300; k++) {
-          final x = .6 + z.nextDouble() * (lado - 1.2), y = .6 + z.nextDouble() * (lado - 1.2), s = Punto(x, y), d = s.a(centro);
-          if (x > muroA - 2.2 && x < muroB + 2.4 && y > muroA - 2.2 && y < muroB + 3.6) continue;
-          if (_lago(x, y) < 1.12 || s.a(const Punto(47, 8)) < 9 || s.a(const Punto(45, 45)) < 6) continue;
-          if ((x - 28).abs() < 1.6 || (y - 27).abs() < 1.6 || l.any((o) => (o.$1 - x).abs() + (o.$2 - y).abs() < 1.1)) continue;
-          // Más espeso cuanto más lejos.
-          if (z.nextDouble() > (d - 11) / 17) continue;
-          l.add((x, y, k % 17 == 0 ? 9 : z.nextInt(5)));
-        }
-        return l;
-      }();
-
-  /// Menos de 1, dentro del lago.
-  static double _lago(double x, double y) {
-    final a = x * 8 - 50, b = y * 8 - 392, g = atan2(b, a);
-    return sqrt(a * a * .8 + b * b * 1.5) / (78 + 9 * sin(g * 3 + 1) + 5 * sin(g * 7));
-  }
-
   /// El margen de la isla dentro de su imagen: el punto (0, 0) del mapa.
-  static const pieIsla = Offset(456, 10);
+  static const pieIsla = Offset(456, 54);
 
-  /// La isla entera: el suelo y el corte de tierra. No cambia en toda la partida.
-  static ui.Image isla(int semilla, {bool verde = false}) => _hechas['isla$semilla$verde'] ??= () {
-        final l = Maqueta(912, 530, pieIsla.dx.toInt(), pieIsla.dy.toInt());
+  /// La isla entera: el suelo, los cerros y el corte de tierra. Solo cambia si crece el muro.
+  static ui.Image isla(int semilla, {bool verde = false, int radio = 11}) => _hechas['isla$semilla$verde$radio'] ??= () {
+        final muroA = 28 - radio, muroB = 28 + radio, l = Maqueta(912, 574, pieIsla.dx.toInt(), pieIsla.dy.toInt());
         final suelo = verde ? const Color(0xFF8FBF6A) : nieve, claro = verde ? const Color(0xFFA6D07A) : Colors.white, sombra = verde ? const Color(0xFF6FA257) : const Color(0xFFCBD8E2), tierra = verde ? const Color(0xFFCBB083) : const Color(0xFFE2D5C8), barro = verde ? const Color(0xFFB28F66) : const Color(0xFFCDB49C);
-        const caminos = [(Punto(28, 39), Punto(15, 45)), (Punto(39, 28), Punto(46, 12)), (Punto(28, 17), Punto(28, 0)), (Punto(17, 28), Punto(0, 24)), (Punto(28, 39), Punto(30, 56)), (Punto(39, 28), Punto(56, 31)), (Punto(28, 39), Punto(43, 43))];
+        const caminos = [(Punto(28, 39), Punto(15, 45)), (Punto(39, 28), Punto(46, 12)), (Punto(28, 17), Punto(28, 0)), (Punto(17, 28), Punto(0, 24)), (Punto(28, 39), Punto(30, 56)), (Punto(39, 28), Punto(56, 31)), (Punto(28, 39), Punto(45, 45)), (Punto(17, 28), Punto(15.5, 9))];
         double alCamino(Punto p) {
           var m = 99.0;
           for (final (a, b) in caminos) {
@@ -560,9 +296,8 @@ class Maquetas {
           return m;
         }
 
-        final arboles = bosque(semilla);
         Color pinta(double x, double y, int u, int v) {
-          final d = _lago(x, y), tr = (u + v).isEven;
+          final d = lago(x, y), tr = (u + v).isEven;
           if (d < 1) {
             if (d > .97) return verde ? const Color(0xFFE8D6A0) : Colors.white;
             if (d > .92) return verde ? const Color(0xFF9FD8CF) : const Color(0xFFDDEFF5);
@@ -586,19 +321,19 @@ class Maquetas {
         for (var v = 0; v < 448; v++) {
           for (var u = -448; u < 448; u++) {
             final p = desdeIso(Offset(u + .5, v + .5));
-            if (p.x >= 0 && p.y >= 0 && p.x < lado && p.y < lado) l.punto(l.ox + u, l.oy + v, pinta(p.x, p.y, u, v));
-          }
-        }
-        // Las sombras, todas hacia el mismo lado.
-        final gris = verde ? const Color(0xFF5E9150) : const Color(0xFFB4C6D6);
-        for (final (x, y, t) in arboles) {
-          final o = iso(Punto(x, y)), h = t == 9 ? 8 : 15 + t * 4;
-          for (var k = 0; k < h * 1.1; k++) {
-            // Dientes de sierra a los dos lados, como la copa.
-            final w = t == 9 ? 2 : ((h * 1.1 - k) * .17 + (k % 5) * .5).floor();
-            for (var j = -w; j <= w; j++) {
-              final u = o.dx.round() + k, v = o.dy.round() + (k * .4).round() + j, q = desdeIso(Offset(u + .5, v + .5));
-              if (q.x < lado && q.y < lado && q.x > 0 && q.y > 0 && _lago(q.x, q.y) > 1) l.punto(l.ox + u, l.oy + v, gris);
+            if (p.x < 0 || p.y < 0 || p.x >= lado || p.y >= lado) continue;
+            final z = relieve(p.x, p.y).round();
+            if (z > 0) {
+              // El cortado: roca a vetas, clara donde da la luz y con nieve en los salientes.
+              final luz = relieve(p.x, p.y + .5) < z, borde = luz || relieve(p.x + .5, p.y) < z;
+              for (var t = 0; t < z; t++) {
+                final k = _mancha(u / 5, t / 3), veta = (t + (_mancha(u / 9, 4) * 5).floor()) % 6;
+                final c = k > .74 ? (verde ? const Color(0xFF7FA35A) : Colors.white) : veta == 0 ? const Color(0xFF5F667A) : veta == 3 ? const Color(0xFFA9B1C2) : const Color(0xFF868EA2);
+                l.punto(l.ox + u, l.oy + v - t, mezcla(c, luz ? (t < 2 ? -.25 : 0) : -.3));
+              }
+              l.punto(l.ox + u, l.oy + v - z, borde ? claro : pinta(p.x, p.y, u, v));
+            } else {
+              l.punto(l.ox + u, l.oy + v, pinta(p.x, p.y, u, v));
             }
           }
         }
@@ -606,7 +341,7 @@ class Maquetas {
         final z = Random(semilla + 5);
         for (var k = 0; k < 420; k++) {
           final x = z.nextDouble() * lado, y = z.nextDouble() * lado;
-          if (_lago(x, y) < 1.08 || x > muroA - 1 && x < muroB + 1 && y > muroA - 1 && y < muroB + 1) continue;
+          if (lago(x, y) < 1.08 || relieve(x, y) > 0 || relieve(x + 1, y + 1) > 0 || x > muroA - 1 && x < muroB + 1 && y > muroA - 1 && y < muroB + 1) continue;
           final o = iso(Punto(x, y));
           l.pon(verde ? const ['.a.a', 'a.a.'] : const ['.aa.', 'a..a'], l.ox + o.dx.round(), l.oy + o.dy.round() - 3, {'a': verde ? const Color(0xFF4F8A4A) : const Color(0xFFA9BCCB)});
         }
@@ -614,7 +349,7 @@ class Maquetas {
         double fondo(double i) => 27 + _mancha(i / 14, 3) * 14 + _mancha(i / 4, 8) * 6;
         Color? corte(int s, int t0, bool derecha) {
           final t = 52 - 1 - t0, x = derecha ? 56.0 : s / 8, y = derecha ? 56 - s / 8 : 56.0;
-          if (_lago(x, y - .1) < .95) {
+          if (lago(x, y - .1) < .95) {
             return t > 44 - (s % 7) * 2 ? ((s + t).isEven && t < 50 ? const Color(0xFFBFE3EA) : null) : t < 2 ? Colors.white : (s + (t ~/ 9)) % 5 == 0 ? Colors.white : (s * 3 + t ~/ 5) % 7 < 2 ? const Color(0xFF9AD0DC) : const Color(0xFF5CA3B7);
           }
           if (t > fondo(s + (derecha ? 500 : 0))) return null;
@@ -630,6 +365,34 @@ class Maquetas {
           ..contorno();
         return l.imagen();
       }();
+
+  static String _firmaCaminos = '';
+  static ui.Image? _caminos;
+
+  /// Los caminos que ha abierto la gente andando. En un pueblo ya están empedrados. Se rehacen una vez al día.
+  static ui.Image caminos(Aldea a, int semilla, bool verde) {
+    final f = '$semilla ${a.semilla} ${a.dia} ${a.etapa.index} $verde';
+    if (f == _firmaCaminos && _caminos != null) return _caminos!;
+    _firmaCaminos = f;
+    final l = Lienzo(912, 574), piedra_ = a.etapa.index > 1;
+    const ancho = lado * 2;
+    for (final (k, n) in a.pisadas.indexed) {
+      if (n < 12) continue;
+      final p = Punto((k % ancho) / 2 + .25, (k ~/ ancho) / 2 + .25);
+      if (lago(p.x, p.y) < 1.05) continue;
+      final o = iso(p) + pieIsla, mucho = min(1.0, n / 70), empedrado = piedra_ && n > 55 && a.dentro(p);
+      for (var v = -2; v < 2; v++) {
+        final w = v == -1 || v == 0 ? 5 : 2;
+        for (var u = -w; u < w; u++) {
+          final x = (o.dx + u).floor(), y = (o.dy + v).floor(), r = _azar(x, y);
+          if (!empedrado && r > .35 + mucho * .65) continue;
+          final c = empedrado ? ((x ~/ 3 + y ~/ 2) % 2 == 0 ? const Color(0xFFB3B0B4) : const Color(0xFF9A98A2)) : verde ? const Color(0xFFBE9C70) : mucho > .6 ? const Color(0xFFC9AE96) : const Color(0xFFD9C8B8);
+          l.punto(x, y, empedrado && x % 3 == 0 ? const Color(0xFF85838F) : c);
+        }
+      }
+    }
+    return _caminos = l.imagen();
+  }
 
   /// Una esquina de puntos, para el fondo.
   static ui.Image trama() => _hechas['trama'] ??= () {

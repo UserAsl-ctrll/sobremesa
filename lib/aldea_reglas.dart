@@ -6,11 +6,13 @@
 library;
 
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'aldea_datos.dart';
 
 export 'aldea_datos.dart';
 
+part 'aldea_evolucion.dart';
 part 'aldea_mundo.dart';
 part 'aldea_poder.dart';
 
@@ -18,7 +20,7 @@ part 'aldea_poder.dart';
 const pasosPorHora = 6, pasosPorDia = 24 * pasosPorHora;
 
 /// El mapa y el muro, en casillas.
-const lado = 56, muroA = 17, muroB = 39, centro = Punto(28, 28), puertaSur = Punto(28, 39), orilla = Punto(13, 45), ruinas = Punto(47, 9), plaza = Punto(28, 32.5);
+const lado = 56, centro = Punto(28, 28), orilla = Punto(13, 45), ruinas = Punto(47, 9), plaza = Punto(28, 32.5), cantera = Punto(15.9, 8.4), despensa = Punto(32, 27.9);
 
 /// El invierno dura cuarenta días. Llegar a la primavera es ganar; luego se sigue lo que se quiera.
 const finInvierno = 40, cadaEleccion = 12, diasPlan = 7;
@@ -31,10 +33,6 @@ class Punto {
     final d = a(p);
     return d <= n ? p : Punto(x + (p.x - x) / d * n, y + (p.y - y) / d * n);
   }
-
-  /// La puerta que da a este lado del muro.
-  Punto get puerta => (x - 28).abs() > (y - 28).abs() ? Punto(x < 28 ? 17.0 : 39.0, 28) : Punto(28, y < 28 ? 17.0 : 39.0);
-  bool get dentro => x > muroA && x < muroB && y > muroA && y < muroB;
 }
 
 /// Azar que se puede guardar a media partida.
@@ -70,7 +68,7 @@ class Recuerdo {
   static Recuerdo de(List<dynamic> j) => Recuerdo(j[0] as int, j[1] as String, apoyo: (j[2] as num).toDouble(), animo: (j[3] as num).toDouble(), con: j[4] as int);
 }
 
-enum Hace { duerme, trabaja, fuego, casa, escuela, protesta, encierro, pelea, huye, cama }
+enum Hace { duerme, trabaja, entrega, fuego, casa, escuela, protesta, encierro, pelea, huye, cama }
 
 class Persona {
   Persona(this.id, this.nombre, this.edad, this.sitio);
@@ -97,6 +95,16 @@ class Persona {
   /// Con quienes se levantan contra ti.
   bool rebelde = false;
 
+  /// En qué parcela vive y qué cama es la suya. Sin casa, -1.
+  int hogar = -1, plaza = -1;
+
+  /// El oficio se lo has dado tú: nadie se lo cambia.
+  bool fijo = false;
+
+  /// Lo que lleva encima hasta dejarlo en el almacén.
+  String lleva = '';
+  double carga = 0;
+
   /// Con quién está, y hasta qué día no trabaja en protesta.
   Bando? bando;
   int huelga = 0;
@@ -104,7 +112,8 @@ class Persona {
   // Lo de este momento. No se guarda.
   Hace hace = Hace.duerme;
   Punto? destino;
-  bool techo = true;
+  int arbol = -1, faena = 0;
+  bool get techo => hogar >= 0;
   String globo = '';
   int globoHasta = 0;
 
@@ -118,7 +127,7 @@ class Persona {
   Map<String, dynamic> aJson() => {
         'id': id, 'n': nombre, 'e': edad, 'x': sitio.x, 'y': sitio.y, 'o': oficio?.name, 'p': prefiere?.name, 'r': [for (final r in rasgos) r.name],
         'v': [libertad, igualdad, orden, carisma, salud, hambre, animo, apoyo, miedo, enfermedad], 'i': [mordida, preso, inmune, pareja], 'pa': padres,
-        't': {for (final e in trato.entries) '${e.key}': e.value.roundToDouble()}, 'm': {for (final e in mana.entries) e.key.name: e.value}, 're': [for (final r in recuerdos) r.aJson()], 'rb': rebelde, 'bd': bando?.name, 'hg': huelga, //
+        't': {for (final e in trato.entries) '${e.key}': e.value.roundToDouble()}, 'm': {for (final e in mana.entries) e.key.name: e.value}, 're': [for (final r in recuerdos) r.aJson()], 'rb': rebelde, 'bd': bando?.name, 'hg': huelga, 'ho': [hogar, plaza], 'fj': fijo, 'll': lleva, 'cg': carga, //
       };
   static Persona de(Map<String, dynamic> j) {
     final p = Persona(j['id'] as int, j['n'] as String, (j['e'] as num).toDouble(), Punto((j['x'] as num).toDouble(), (j['y'] as num).toDouble())), v = [for (final x in j['v'] as List) (x as num).toDouble()], i = (j['i'] as List).cast<int>();
@@ -144,7 +153,15 @@ class Persona {
       ..recuerdos = [for (final r in j['re'] as List) Recuerdo.de(r as List)]
       ..rebelde = j['rb'] as bool
       ..bando = Bando.values.asNameMap()[j['bd']]
-      ..huelga = j['hg'] as int? ?? 0;
+      ..huelga = j['hg'] as int? ?? 0
+      ..fijo = j['fj'] as bool? ?? false
+      ..lleva = j['ll'] as String? ?? ''
+      ..carga = (j['cg'] as num? ?? 0).toDouble();
+    if (j['ho'] case [final int h, final int c]) {
+      p
+        ..hogar = h
+        ..plaza = c;
+    }
     (j['t'] as Map).forEach((k, x) => p.trato[int.parse(k as String)] = (x as num).toDouble());
     (j['m'] as Map).forEach((k, x) => p.mana[Oficio.values.byName(k as String)] = (x as num).toDouble());
     return p;
@@ -159,29 +176,44 @@ class Zombi {
   double vida;
 }
 
-/// Un trozo de empalizada. Entero vale 1.
+/// Un trozo de muro. Entero vale 1. Nivel 1, empalizada; 2, doble y con pasarela; 3, de piedra.
 class Tramo {
-  Tramo(this.sitio, [this.vida = 1]);
+  Tramo(this.sitio, [this.vida = 1, this.nivel = 1]);
   final Punto sitio;
   double vida;
+  int nivel;
   bool get roto => vida <= 0;
 }
 
-/// Un edificio en su parcela. Con obra pendiente, todavía no sirve.
+/// Un edificio en su parcela. Nivel 0, todavía en obras. Al crecer se sigue usando con el andamio puesto.
 class Casa {
-  Casa(this.que, this.parcela, [this.falta = 0]);
-  final Edificio que;
+  Casa(this.que, this.parcela, [this.falta = 0, int? nivel])
+      : nivel = nivel ?? (falta > 0 ? 0 : 1),
+        total = falta;
+  Edificio que;
   final int parcela;
-  double falta;
-  bool get hecha => falta <= 0;
+  int nivel;
+
+  /// Trabajo que le queda a la obra, y cuánto era al empezar.
+  double falta, total;
+
+  /// En qué se está convirtiendo, si cambia de clase.
+  Edificio? futuro;
+  bool get hecha => nivel > 0;
+  bool get enObra => falta > 0;
+  double get avance => total <= 0 ? 1 : (1 - falta / total).clamp(0, 1);
+  int get camas => !hecha || que.camas.isEmpty ? 0 : que.camas[nivel - 1];
   Punto get sitio => parcelas[parcela];
+  String get nombre => que.nombreEn(max(1, nivel));
 }
 
-/// Dónde se puede construir, de dentro a fuera.
+/// Dónde se puede construir, de dentro a fuera. Las últimas, solo con el muro ensanchado.
 const parcelas = [
   Punto(28, 27), Punto(32, 26), Punto(24, 26), Punto(24, 31), Punto(32, 31), Punto(28, 22), Punto(20, 28), Punto(36, 28), Punto(20, 23), Punto(36, 23), //
-  Punto(24, 21), Punto(32, 21), Punto(20, 33), Punto(36, 33), Punto(24, 35.5), Punto(32, 35.5), Punto(20, 19.5), Punto(36, 19.5), Punto(28, 19), Punto(20, 36.8), Punto(36, 36.8),
+  Punto(24, 21), Punto(32, 21), Punto(20, 33), Punto(36, 33), Punto(24, 35.5), Punto(32, 35.5), Punto(20, 19.5), Punto(36, 19.5), Punto(28, 19), Punto(20, 36.8), Punto(36, 36.8), //
+  Punto(16.6, 24), Punto(39.4, 24), Punto(16.6, 32), Punto(39.4, 32), Punto(24, 16.6), Punto(32, 16.6), Punto(16.6, 20), Punto(39.4, 20), Punto(24, 39.4), Punto(32, 39.4), Punto(16.6, 36), Punto(39.4, 36), Punto(20, 16.4), Punto(36, 16.4),
 ];
+const parcelasDentro = 21;
 
 /// Una decisión que espera a quien gobierna. Con la partida parada hasta que contesta.
 class Asunto {
@@ -196,12 +228,39 @@ class Asunto {
 }
 
 class Aldea {
-  Aldea({required int semilla, this.gobierno = Gobierno.democracia, this.invierno = Invierno.duro}) : z = Azar(semilla) {
+  Aldea({required this.semilla, this.gobierno = Gobierno.democracia, this.invierno = Invierno.duro}) : z = Azar(semilla) {
     _funda();
   }
-  Aldea._(this.gobierno, this.invierno, int estado) : z = (Azar(1)..estado = estado);
+  Aldea._(this.semilla, this.gobierno, this.invierno, int estado) : z = (Azar(1)..estado = estado);
 
   final Azar z;
+
+  /// De aquí salen el bosque, el terreno y los gustos de cada aldea.
+  final int semilla;
+
+  /// Lo que manda quien gobierna: cuánto esfuerzo se lleva cada sector y cuánta leña no se toca.
+  Map<Sector, int> esfuerzo = {for (final s in Sector.values) s: 2};
+  int reserva = 1;
+
+  /// Medio lado del muro. Crece una vez, si la aldea no cabe. `ensanche` es el trabajo que le queda a esa obra.
+  int radio = 11;
+  double ensanche = 0;
+
+  /// Los árboles caídos y qué día cayeron, los golpes que lleva cada uno, y los que caen ahora mismo.
+  Map<int, int> talados = {};
+  final Map<int, double> hachazos = {};
+  final List<(int, int)> caidas = [];
+
+  /// Por dónde se puede andar, y lo que falta hasta cada sitio. Se calcula solo cuando cambia algo.
+  List<int> suelo = const [];
+  final Map<int, List<int>> _campos = {};
+  int _firmaSuelo = -1;
+
+  /// Por dónde pisa la gente, a media casilla. De ahí salen los caminos.
+  List<int> pisadas = List.filled(lado * lado * 4, 0);
+
+  /// Comida, madera y gente al acabar cada día.
+  List<(int, int, int)> historia = [];
   Gobierno gobierno;
   final Invierno invierno;
   List<Faccion> facciones = [];
@@ -234,7 +293,7 @@ class Aldea {
   Rama mira = Rama.comida;
   Map<Arma, int> armas = {Arma.palo: 99};
 
-  double comida = 70, madera = 60, hierro = 4, medicina = 6, saber = 0;
+  double comida = 70, madera = 60, piedra = 0, hierro = 4, medicina = 6, saber = 0;
 
   /// Cuánta caza queda en el bosque, de 0 a 1.
   double caza = 1;
@@ -259,7 +318,7 @@ class Aldea {
   double get hora => (paso + 8 * pasosPorHora) % pasosPorDia / pasosPorHora;
   bool get noche => hora < 6 || hora >= 20;
   /// Han entrado: entonces defiende casi todo el mundo.
-  bool get _dentro => zombis.any((x) => x.sitio.dentro);
+  bool get _dentro => zombis.any((x) => dentro(x.sitio));
   bool get ataque => zombis.any((x) => x.sitio.a(centro) < 19);
   int ley(Ley l) => leyes[l]!;
   Opcion opcion(Ley l) => l.opciones[ley(l)];
@@ -271,7 +330,7 @@ class Aldea {
   int cuantos(Oficio o) => gente.where((p) => p.oficio == o).length;
   bool hay(Edificio e) => casas.any((c) => c.que == e && c.hecha);
   int hechas(Edificio e) => casas.where((c) => c.que == e && c.hecha).length;
-  int get techo => hechas(Edificio.tienda) * 4 + hechas(Edificio.cabana) * 6;
+  int get techo => casas.fold(0, (n, c) => n + c.camas);
   double get gastoComida => gente.fold(0.0, (n, p) => n + (p.menor ? .6 : 1)) * (aconseja(Bando.iguales) ? .92 : 1);
   double get gastoMadera => gente.length * .3 * frio * (sabe(Invento.estufas) ? .5 : 1) * (ventisca ? 1.6 : 1);
 
@@ -320,10 +379,9 @@ class Aldea {
   // ---------------------------------------------------------------- Fundación
 
   void _funda() {
-    for (var k = muroA; k <= muroB; k++) {
-      for (final p in [Punto(k.toDouble(), muroA.toDouble()), Punto(k.toDouble(), muroB.toDouble()), if (k > muroA && k < muroB) ...[Punto(muroA.toDouble(), k.toDouble()), Punto(muroB.toDouble(), k.toDouble())]]) {
-        muro.add(Tramo(p, .75 + z.nextDouble() * .25));
-      }
+    muro = _anillo(radio);
+    for (final t in muro) {
+      t.vida = .75 + z.nextDouble() * .25;
     }
     for (final (k, e) in const [Edificio.hoguera, Edificio.almacen, Edificio.tienda, Edificio.tienda, Edificio.tienda, Edificio.tienda].indexed) {
       casas.add(Casa(e, k));
@@ -347,12 +405,8 @@ class Aldea {
         if (p.id < q.id && !p.trato.containsKey(q.id)) _trato(p, q, (z.nextDouble() - .4) * 40);
       }
     }
-    const plan = {Oficio.cazador: 3, Oficio.pescador: 3, Oficio.lenador: 2, Oficio.guardia: 2, Oficio.constructor: 1, Oficio.sanador: 1, Oficio.inventor: 1, Oficio.hogar: 1};
-    plan.forEach((o, n) {
-      for (var k = 0; k < n; k++) {
-        pon(o, 1, enSilencio: true);
-      }
-    });
+    _reparteCamas();
+    organiza();
     for (final p in gente) {
       p
         ..animo = 55
@@ -506,7 +560,7 @@ class Aldea {
   /// Da (o quita) una persona a un oficio. Va quien mejor lo haría de quienes están libres.
   bool pon(Oficio o, int n, {bool enSilencio = false}) {
     if (n < 0) {
-      final l = gente.where((p) => p.oficio == o).toList()..sort((a, b) => a.sabe(o).compareTo(b.sabe(o)));
+      final l = gente.where((p) => p.oficio == o && !p.fijo).toList()..sort((a, b) => a.sabe(o).compareTo(b.sabe(o)));
       if (l.isEmpty) return false;
       l.first.oficio = null;
       return true;
@@ -525,57 +579,28 @@ class Aldea {
     if (!enSilencio && o == p.prefiere) recuerda(p, 'Le diste el trabajo que quería', apoyo: 7, animo: 5);
   }
 
-  /// Reparte los oficios por orden de urgencia. Es un buen comienzo, no lo mejor: no mira quién sirve para qué ni a quién le gusta.
-  void reparte({int guardias = 3}) {
-    final dias = comidaVista / max(1, gastoComida), m = maderaVista / max(1, gastoMadera), j = const [.9, 1.0, 1.15][ley(Ley.jornada)];
-    final comer = (gastoComida * (dias < 3 ? 1.35 : dias > 6 ? .75 : 1.1) / (4.3 * j)).ceil(), cazan = min(3, comer ~/ 2);
-    final quiere = <(Oficio, int)>[
-      (Oficio.cazador, cazan), (Oficio.pescador, comer - cazan), (Oficio.lenador, (gastoMadera * (m < 4 ? 1.7 : m > 12 ? 0 : m > 7 ? .6 : 1.2) / (7 * j)).ceil()), (Oficio.guardia, guardias + dia ~/ 12), //
-      (Oficio.sanador, gente.where((p) => p.enferma).length > 3 ? 2 : 1), if (_obra != null || _reparable != null) (Oficio.constructor, 1), (Oficio.inventor, 1), if (mejorArma != Arma.palo && hierro > 1) (Oficio.herrero, 1), (Oficio.explorador, 1), (Oficio.hogar, 1), (Oficio.educador, 1), (Oficio.inventor, 2), (Oficio.pescador, 99),
-    ];
-    var quedan = gente.where((p) => p.oficio != null).length + libres;
-    final plan = <Oficio, int>{for (final o in Oficio.values) o: 0};
-    for (final (o, k) in quiere) {
-      final mas = min(quedan, max(0, k - plan[o]!));
-      plan[o] = plan[o]! + mas;
-      quedan -= mas;
-    }
-    plan.forEach((o, k) {
-      while (cuantos(o) > k && pon(o, -1)) {}
-    });
-    plan.forEach((o, k) {
-      while (cuantos(o) < k && pon(o, 1)) {}
-    });
-  }
-
   /// Lo más urgente ahora mismo, y qué se puede hacer. Nada, si no hay nada urgente.
   String? get consejo {
-    final dias = comidaVista / max(1, gastoComida), m = maderaVista / max(1, gastoMadera), malos = gente.where((p) => p.enferma).length, sin = libres;
+    final dias = comidaVista / max(1, gastoComida), m = maderaVista / max(1, gastoMadera), malos = gente.where((p) => p.enferma).length, sin = alRaso.length;
     String n(double x) => x < 1 ? 'menos de un día' : x < 2 ? 'un día' : '${x.floor()} días';
     if (guerra) return 'Tu guardia pelea contra quienes se han levantado.';
     if (ataque) return 'Os atacan. Pelea la guardia y quien tenga valor.';
-    if (dias < 2.5) return 'Queda comida para ${n(dias)}. Pon más gente en Caza o en Pesca.';
-    if (m < 2.5) return 'Queda leña para ${n(m)}. Pon más gente en Leña.';
-    if (sin > 0) return sin == 1 ? 'Hay una persona sin oficio.' : 'Hay $sin personas sin oficio.';
-    if (malos > 1 && cuantos(Oficio.sanador) == 0) return '$malos personas enfermas y nadie en Sanidad.';
-    if (techo < gente.length) return 'Faltan ${gente.length - techo} camas. Construye una tienda o una cabaña.';
-    if (muro.where((t) => t.vida < .5).length > 3 && cuantos(Oficio.constructor) == 0) return 'El muro está dañado. Pon a alguien en Construcción.';
-    if (_obra != null && cuantos(Oficio.constructor) == 0) return 'Hay una obra parada. Pon a alguien en Construcción.';
+    if (dias < 2.5) return 'Queda comida para ${n(dias)}. Sube Comida en Economía.';
+    if (m < 2.5) return 'Queda leña para ${n(m)}. Sube Leña en Economía.';
+    if (malos > 1 && cuantos(Oficio.sanador) == 0) return '$malos personas enfermas y nadie en Sanidad. Sube Cuidados.';
+    if (sin > 0 && _obra == null) return '${sin == 1 ? 'Una persona duerme' : '$sin personas duermen'} al raso. ${meta == null ? 'Sube Obras y Leña.' : loQueFalta(meta!)}';
+    if (muro.where((t) => t.vida < .5).length > 3 && cuantos(Oficio.constructor) == 0) return 'El muro está dañado y nadie lo repara. Sube Obras.';
+    if (_obra != null && cuantos(Oficio.constructor) == 0) return 'Hay una obra parada. Sube Obras.';
     if (apoyo < 40) return 'Mucha gente está en tu contra. Mira por qué en Gente.';
-    if (dia > 2 && cuantos(Oficio.guardia) < 3) return 'Tenéis ${cuantos(Oficio.guardia)} en la guardia. Los muertos vienen de noche.';
-    if (mejorArma == Arma.palo && cuantos(Oficio.inventor) == 0) return 'Os defendéis con palos y piedras. En Investigación pueden descubrir algo mejor.';
+    if (dia > 2 && cuantos(Oficio.guardia) < 3) return 'Tenéis ${cuantos(Oficio.guardia)} en la guardia. Los muertos vienen de noche. Sube Defensa.';
+    if (mejorArma == Arma.palo && cuantos(Oficio.inventor) == 0) return 'Os defendéis con palos y piedras. Sube Saber y descubrirán algo mejor.';
     return null;
   }
 
-  void asigna(Persona p, Oficio? o) => o == null ? p.oficio = null : _coloca(p, o);
-
-  bool puedeConstruir(Edificio e) => e.madera > 0 && madera >= e.madera && casas.length < parcelas.length && (e != Edificio.huerto || sabe(Invento.invernadero));
-  void construye(Edificio e) {
-    if (!puedeConstruir(e)) return;
-    madera -= e.madera;
-    final libre = [for (var k = 0; k < parcelas.length; k++) if (!casas.any((c) => c.parcela == k)) k].first;
-    casas.add(Casa(e, libre, e.obra.toDouble()));
-    cuenta('Empieza la obra: ${e.nombre.toLowerCase()}.');
+  /// Darle a alguien un oficio concreto. Desde entonces no se lo cambia nadie; sin oficio, vuelve a elegir por su cuenta.
+  void asigna(Persona p, Oficio? o) {
+    p.fijo = o != null;
+    o == null ? organiza() : _coloca(p, o);
   }
 
   /// Quién votaría a favor. En una asamblea, votan los adultos que no están presos.
@@ -674,6 +699,7 @@ class Aldea {
       _decide(p, h);
       _anda(p);
       if (p.hace == Hace.trabaja) _trabaja(p);
+      if (p.carga > 0) _deja(p);
     }
     _zombis();
     if (guerra) _guerra();
@@ -698,12 +724,15 @@ class Aldea {
                             ? (h >= 8 && h < 22 ? Hace.protesta : Hace.duerme)
                             : p.oficio != null && (turnoNoche ? h >= 20 || h < 7 : h >= 8 && h < _finJornada)
                                 ? Hace.trabaja
+                                : p.carga > 0 && h >= 8 && h < 23
+                                    ? Hace.entrega
                                 : p.menor && h >= 9 && h < 14 && cuantos(Oficio.educador) > 0
                                     ? Hace.escuela
                                     : h >= 7 && h < (ley(Ley.toque) == 1 ? 20 : 23) && !turnoNoche
                                         ? Hace.fuego
                                         : Hace.duerme;
-    if (hace == p.hace && p.destino != null && hace != Hace.pelea && !(hace == Hace.trabaja && p.oficio == Oficio.constructor && _reparable != null)) return;
+    if (hace == p.hace && p.destino != null && hace != Hace.pelea) return;
+    if (hace != p.hace) p.faena = 0;
     p.hace = hace;
     p.destino = _donde(p);
   }
@@ -718,43 +747,29 @@ class Aldea {
   }
 
   Casa? _casa(Edificio e) => casas.where((c) => c.que == e && c.hecha).firstOrNull;
+  Casa? get _obra => casas.where((c) => c.enObra).firstOrNull;
   Punto _junto(Edificio e) => _cerca(_casa(e)?.sitio ?? centro, 1.4);
-  Punto _hogar(Persona p) {
-    final l = casas.where((c) => c.hecha && (c.que == Edificio.tienda || c.que == Edificio.cabana)).toList();
-    // Las familias duermen juntas: cuenta el menor de los identificadores.
-    final f = [p.id, if (p.pareja >= 0) p.pareja, ...p.padres].reduce(min);
-    return l.isEmpty ? _cerca(centro, 3) : _cerca(l[f % l.length].sitio, .7);
+
+  /// Delante de la puerta de un edificio, o junto al fuego si no hay.
+  Punto _ante(Edificio e, Persona p) => _casa(e) == null ? _alFuego(p) : Punto(_casa(e)!.sitio.x - .9 + p.id % 4 * .6, _casa(e)!.sitio.y + 1.9);
+
+  /// Alrededor del fuego, cada cual en su hueco.
+  Punto _alFuego(Persona p) {
+    final n = gente.indexOf(p), r = n.isEven ? 2.7 : 3.9, g = n * 2 * pi / max(10, gente.length) + (n.isEven ? 0 : .2);
+    return Punto(28 + cos(g) * r, 27.6 + sin(g) * r);
   }
 
   Punto _donde(Persona p) => switch (p.hace) {
-        Hace.duerme || Hace.casa || Hace.huye => _hogar(p),
-        Hace.cama => hay(Edificio.enfermeria) ? _junto(Edificio.enfermeria) : _hogar(p),
-        Hace.fuego => _cerca(centro, 3.6),
-        Hace.escuela => _junto(Edificio.escuela),
+        Hace.duerme || Hace.casa || Hace.huye => camaDe(p),
+        Hace.cama => _camilla(p) ?? camaDe(p),
+        Hace.fuego => p.menor && hora < 20 ? _juego(p) : _alFuego(p),
+        Hace.escuela => _pupitre(p),
         Hace.protesta => _cerca(plaza, 2.6),
-        Hace.encierro => hay(Edificio.calabozo) ? _junto(Edificio.calabozo) : _hogar(p),
+        Hace.encierro => hay(Edificio.calabozo) ? _junto(Edificio.calabozo) : camaDe(p),
         Hace.pelea => _enemigo(p) ?? _cerca(puertaSur, 3),
-        Hace.trabaja => switch (p.oficio!) {
-            Oficio.cazador => _bosque(p.id * 1.7 + dia),
-            Oficio.lenador => _bosque(p.id * .9 + dia ~/ 3, 14),
-            Oficio.pescador => sabe(Invento.barca) ? _cerca(const Punto(8, 48), 2.4) : _cerca(orilla, 1.6),
-            Oficio.explorador => _cerca(ruinas, 3),
-            Oficio.constructor => _obra?.sitio ?? _reparable?.sitio.hacia(centro, 1) ?? _junto(Edificio.almacen),
-            Oficio.guardia => muro[(p.id * 37 + dia * 11) % muro.length].sitio.hacia(centro, 1.2),
-            Oficio.herrero || Oficio.inventor => _junto(Edificio.taller),
-            Oficio.sanador => _junto(Edificio.enfermeria),
-            Oficio.educador => _junto(Edificio.escuela),
-            Oficio.carnicero => _junto(Edificio.almacen),
-            Oficio.hogar => _cerca(centro, 2),
-          },
+        Hace.entrega => _cerca(despensa, .7),
+        Hace.trabaja => p.carga >= cupo(p.oficio!) ? _cerca(despensa, .7) : _tajo(p),
       };
-  Casa? get _obra => casas.where((c) => !c.hecha).firstOrNull;
-  Punto _bosque(double giro, [double r = 19]) {
-    // Un arco que evita el lago.
-    final a = -2.5 + giro * 2.4 % 3.6;
-    return Punto((28 + cos(a) * r).clamp(3, 53), (28 + sin(a) * r).clamp(3, 53));
-  }
-
   Punto? _enemigo(Persona p) {
     if (guerra) {
       final l = gente.where((q) => q.id != p.id && !q.menor && q.preso == 0 && q.rebelde != p.rebelde && (q.rebelde || q.oficio == Oficio.guardia)).toList();
@@ -763,21 +778,15 @@ class Aldea {
     if (zombis.isEmpty) return null;
     final x = zombis.reduce((a, b) => a.sitio.a(p.sitio) < b.sitio.a(p.sitio) ? a : b).sitio;
     // Se defiende desde dentro mientras el muro aguante.
-    return x.dentro ? x : Punto(x.x.clamp(muroA + 1.2, muroB - 1.2), x.y.clamp(muroA + 1.2, muroB - 1.2));
+    return dentro(x) ? x : Punto(x.x.clamp(muroA + 1.2, muroB - 1.2), x.y.clamp(muroA + 1.2, muroB - 1.2));
   }
 
   void _anda(Persona p) {
     final d = p.destino;
     if (d == null) return;
-    // De dentro a fuera, y al revés, se pasa por la puerta de ese lado.
-    final paso = p.salud < 40 ? .7 : 1.3;
-    if (p.sitio.dentro == d.dentro) {
-      p.sitio = p.sitio.hacia(d, paso);
-      return;
-    }
-    final q = (d.dentro ? p.sitio : d).puerta;
-    p.sitio = p.sitio.hacia(q, paso);
-    if (p.sitio.a(q) < .3) p.sitio = q.hacia(d.dentro ? centro : Punto(2 * q.x - 28, 2 * q.y - 28), .7);
+    final antes = p.sitio;
+    p.sitio = _camina(antes, d, p.salud < 40 ? .7 : 1.3);
+    if (p.sitio.a(antes) > .5) _pisa(p.sitio);
   }
 
   /// Lo que rinde ahora mismo, contando fuerzas, ganas y mana.
@@ -787,35 +796,27 @@ class Aldea {
   }
 
   void _trabaja(Persona p) {
-    if (p.destino == null || p.sitio.a(p.destino!) > 1.5) return;
-    final o = p.oficio!, n = rinde(p) * o.rinde / (10 * pasosPorHora) * 1.2 * (ventisca && const {Oficio.cazador, Oficio.pescador, Oficio.lenador, Oficio.explorador}.contains(o) ? .3 : 1), taller = hay(Edificio.taller) ? 1.0 : .55;
+    if (p.destino == null || p.sitio.a(p.destino!) > 1.5 || p.carga >= cupo(p.oficio!)) return;
+    final o = p.oficio!, n = rinde(p) * o.rinde / (10 * pasosPorHora) * 1.2 * (ventisca && const {Oficio.cazador, Oficio.pescador, Oficio.lenador, Oficio.explorador, Oficio.cantero}.contains(o) ? .3 : 1), taller = .55 + .45 * _poder(Edificio.taller);
     p.mana[o] = min(1.8, p.sabe(o) + .00022 * (p.es(Rasgo.curioso) ? 1.6 : 1));
+    p.faena++;
     switch (o) {
       case Oficio.cazador:
-        final x = n * (.35 + .65 * caza) * (1 + .15 * min(2, cuantos(Oficio.carnicero))) * (sabe(Invento.trampas) ? 1.25 : 1) * (sabe(Invento.arcos) ? 1.2 : 1);
-        comida += x;
+        final x = n * viajes * (.35 + .65 * caza) * (1 + .15 * min(2, cuantos(Oficio.carnicero))) * (sabe(Invento.trampas) ? 1.25 : 1) * (sabe(Invento.arcos) ? 1.2 : 1);
         caza = max(0, caza - x * .0045);
-        _entra('comida', x);
+        _carga(p, 'comida', x);
+        if (p.faena % 14 == 0) p.destino = null;
       case Oficio.pescador:
-        final x = n * (sabe(Invento.redes) ? 1.25 : 1) * (sabe(Invento.barca) ? 1.35 : 1);
-        comida += x;
-        _entra('comida', x);
+        _carga(p, 'comida', n * viajes * (sabe(Invento.redes) ? 1.25 : 1) * (sabe(Invento.barca) ? 1.35 : 1));
       case Oficio.lenador:
-        final x = n * (sabe(Invento.hachas) ? 1.3 : 1);
-        madera += x;
-        _entra('madera', x);
+        final x = n * viajes * 1.3 * (sabe(Invento.hachas) ? 1.3 : 1);
+        _carga(p, 'madera', x);
+        _hachazo(p, x);
+      case Oficio.cantero:
+        _carga(p, 'piedra', n * viajes);
+        if (_pasa(n * .045)) hierro += 1;
       case Oficio.constructor:
-        final c = _obra;
-        if (c != null) {
-          c.falta -= n;
-          if (c.hecha) {
-            cuenta('Terminada: ${c.que.nombre.toLowerCase()}.', gordo: true);
-            p.destino = null;
-          }
-        } else if (_reparable case final t? when madera > 0) {
-          t.vida = min(1, t.vida + n * .32);
-          madera = max(0, madera - n * .12);
-        }
+        _construye(p, n * 1.7);
       case Oficio.herrero:
         final a = mejorArma;
         if (a == Arma.palo || hierro < a.hierro) return;
@@ -849,8 +850,9 @@ class Aldea {
   void _descubre(Persona p) {
     if (posibles.isEmpty || saber < costeInvento) return;
     saber = 0;
-    // Lo que se busca sale más, pero nunca es seguro.
-    final l = [for (final i in posibles) for (var k = 0; k < (i.rama == mira ? 4 : 1); k++) i], i = _uno(l);
+    // Lo que se busca sale más, pero nunca es seguro. Construir mejor le interesa a todo el mundo.
+    const obra = {Invento.sierra, Invento.murallas, Invento.mortero};
+    final l = [for (final i in posibles) for (var k = 0; k < (i.rama == mira ? 4 : 1) + (obra.contains(i) ? 2 : 0); k++) i], i = _uno(l);
     inventos.add(i);
     recuerda(p, 'Descubrió: ${i.nombre.toLowerCase()}', animo: 14, apoyo: 4);
     _globo(p, 'idea', 8);
@@ -867,6 +869,7 @@ class Aldea {
   void _cadaHora(int h) {
     if (h == 0) return _cadaDia();
     for (final p in [...gente]) {
+      if (p.hace == Hace.trabaja && p.oficio == Oficio.guardia || p.hace == Hace.fuego && p.menor) p.destino = null;
       p.animo += (_llega(razonesAnimo(p), 55) - p.animo) * .12;
       p.apoyo += (_llega(razonesApoyo(p)) - p.apoyo) * .12;
       p.miedo = max(0, p.miedo - (aconseja(Bando.callados) ? .7 : .35));
@@ -876,6 +879,8 @@ class Aldea {
       }
       if (p.salud <= 0) _muere(p, p.enferma ? 'de fiebre' : p.hambre > 60 ? 'de hambre' : 'por sus heridas');
     }
+    if (h == 7 && !guerra) organiza();
+    if (h > 7 && h < 19 && !guerra && !ataque) _proyecta();
     if (h == 10 && !guerra) _facciones();
     if (h == 11 && !guerra && gobierno == Gobierno.comunismo) _plan();
     if (h == 8 && !guerra) {
@@ -895,10 +900,10 @@ class Aldea {
   }
 
   void _cena() {
-    final tierno = 1 - .08 * (sabe(Invento.ahumado) ? .3 : 1) * (cuantos(Oficio.carnicero) > 0 ? .5 : 1);
+    final tierno = 1 - .08 * (sabe(Invento.ahumado) ? .3 : 1) * (cuantos(Oficio.carnicero) > 0 ? .5 : 1) * _guarda;
     if (comida > gastoComida * 3) comida *= tierno;
     if (hay(Edificio.huerto)) {
-      final x = hechas(Edificio.huerto) * 3.2;
+      final x = casas.where((c) => c.que == Edificio.huerto).fold(0, (n, c) => n + c.nivel) * 3.2;
       comida += x;
       _entra('comida', x);
     }
@@ -972,6 +977,9 @@ class Aldea {
   void _cadaDia() {
     ayer = hoy;
     hoy = {};
+    historia.add((comidaVista.round(), maderaVista.round(), gente.length));
+    if (historia.length > 60) historia.removeAt(0);
+    _crece();
     for (final k in const ['comida', 'madera']) {
       media[k] = (media[k] ?? ayer[k] ?? 0) * .6 + (ayer[k] ?? 0) * .4;
     }
@@ -982,18 +990,16 @@ class Aldea {
       cuenta('El cielo se cierra. Mañana habrá ventisca.', gordo: true);
     }
     if (comida > gastoComida * 7 && _pasa(.25 * invierno.fuerza) && _toca('ratas', 6)) {
-      final n = comida * (.18 + z.nextDouble() * .14);
+      final n = comida * (.18 + z.nextDouble() * .14) * _guarda;
       comida -= n;
       cuenta('Ratas en el almacén: se pierden ${n.round()} raciones. Guardar mucho las atrae.', gordo: true);
     }
     caza = min(1, caza + .015 + .03 * caza);
-    final camas = techo;
     // Curar: cada sanador atiende a cinco, con medicina.
     final malos = [for (final p in gente) if (p.enferma || p.salud < 90) p]..sort((a, b) => a.salud.compareTo(b.salud));
-    var manos = (gente.where((p) => p.oficio == Oficio.sanador && !p.enferma).length * (hay(Edificio.enfermeria) ? 7 : 4));
-    for (final (k, p) in [...gente].indexed) {
+    var manos = (gente.where((p) => p.oficio == Oficio.sanador && !p.enferma).length * (hay(Edificio.enfermeria) ? 5.5 + 1.5 * _nivel(Edificio.enfermeria) : 4)).round();
+    for (final p in [...gente]) {
       p.edad += 1 / 80;
-      p.techo = k < camas;
       if (p.preso > 0) p.preso--;
       var cura = 7.0;
       if (malos.contains(p) && manos > 0) {
@@ -1023,7 +1029,7 @@ class Aldea {
       p.salud = (p.salud + cura).clamp(0, 100);
       if (p.menor && ley(Ley.menores) == 0 && cuantos(Oficio.educador) > 0) {
         for (final o in Oficio.values) {
-          p.mana[o] = min(1.3, p.sabe(o) + .006 * (sabe(Invento.imprenta) ? 1.5 : 1) * (hay(Edificio.escuela) ? 1.7 : 1));
+          p.mana[o] = min(1.3, p.sabe(o) + .006 * (sabe(Invento.imprenta) ? 1.5 : 1) * (1 + .7 * _poder(Edificio.escuela)));
         }
       }
       if (p.pareja >= 0 && p.edad < 42 && p.id < p.pareja && gente.length < techo && p.hambre < 20 && p.animo > 55 && _pasa(.012)) {
@@ -1038,6 +1044,7 @@ class Aldea {
         }
       }
     }
+    _reparteCamas();
     final malitos = gente.where((p) => p.enferma).length;
     if (malitos * 5 > gente.length && malitos > 3 && _toca('plaga', 12)) {
       asuntos.add(Asunto('plaga', 'Se extiende la fiebre', 'Hay $malitos personas en cama y cada noche son más. ${cuantos(Oficio.sanador) == 0 ? 'Nadie se ocupa de curarlas.' : 'En sanidad no dan abasto.'}', const [
@@ -1065,6 +1072,8 @@ class Aldea {
       final t = dia > 18 && _pasa(.1) ? Muerto.bruto : dia > 11 && _pasa(.22) ? Muerto.corredor : Muerto.normal;
       zombis.add(Zombi(_ids++, Punto((28 + cos(b) * 30).clamp(0, lado - 1), (28 + sin(b) * 30).clamp(0, lado - 1)), t.vida, t));
     }
+    // Por donde vienen, se refuerza.
+    marcas['flanco'] = (a * 100).round();
     cuenta(dia % 7 == 0 ? 'Una horda sale del bosque: son $n.' : n == 1 ? 'Un muerto ronda el muro.' : 'Se acercan $n muertos.', gordo: dia % 7 == 0);
     if (dia % 7 == 0) _ayudan();
     for (final p in gente) {
@@ -1080,7 +1089,7 @@ class Aldea {
     // Las mejores armas, para la guardia.
     final arsenal = [for (final a in Arma.values.reversed) for (var k = 0; k < min(99, armas[a] ?? 0); k++) a];
     for (final (k, p) in fuerza.indexed) {
-      final a = arsenal[min(k, arsenal.length - 1)], alcance = a.alcance + (hay(Edificio.torre) ? 1.5 : 0) + 1;
+      final a = arsenal[min(k, arsenal.length - 1)], alcance = a.alcance + (hay(Edificio.torre) ? 1 + .5 * _nivel(Edificio.torre) : 0) + 1;
       final l = [for (final x in zombis) if (x.sitio.a(p.sitio) < alcance) x];
       if (l.isEmpty || !_pasa(.3 * (aconseja(Bando.firmes) ? 1.2 : 1) * (.6 + .4 * p.sabe(Oficio.guardia)))) continue;
       final x = l.reduce((a, b) => a.sitio.a(p.sitio) < b.sitio.a(p.sitio) ? a : b);
@@ -1089,14 +1098,14 @@ class Aldea {
     }
     _huyen();
     for (final x in [...zombis]) {
-      if (x.tipo == Muerto.saqueador && x.sitio.dentro && x.sitio.a(const Punto(32, 27)) < 1.6) {
+      if (x.tipo == Muerto.saqueador && dentro(x.sitio) && x.sitio.a(despensa) < 1.6) {
         final n = min(comida, 9.0);
         comida -= n;
         zombis.remove(x);
         cuenta('Alguien salta el muro con ${n.round()} raciones al hombro.');
         continue;
       }
-      final cerca = [for (final p in gente) if (p.sitio.a(x.sitio) < (x.sitio.dentro ? 60 : 5) && p.sitio.dentro == x.sitio.dentro) p];
+      final cerca = [for (final p in gente) if (p.sitio.a(x.sitio) < (dentro(x.sitio) ? 60 : 5) && dentro(p.sitio) == dentro(x.sitio)) p];
       if (cerca.isNotEmpty) {
         final p = cerca.reduce((a, b) => a.sitio.a(x.sitio) < b.sitio.a(x.sitio) ? a : b);
         if (p.sitio.a(x.sitio) < 1.1) {
@@ -1106,8 +1115,8 @@ class Aldea {
         }
         continue;
       }
-      if (x.sitio.dentro) {
-        x.sitio = x.sitio.hacia(x.tipo == Muerto.saqueador ? const Punto(32, 27) : centro, .4);
+      if (dentro(x.sitio)) {
+        x.sitio = x.sitio.hacia(x.tipo == Muerto.saqueador ? despensa : centro, .4);
         continue;
       }
       // Hacia el trozo de muro más cercano; si está roto, por el agujero.
@@ -1117,12 +1126,12 @@ class Aldea {
       } else if (t.roto) {
         x.sitio = Punto(t.sitio.x + (centro.x - t.sitio.x).sign * (t.sitio.x == muroA || t.sitio.x == muroB ? 1.1 : 0), t.sitio.y + (centro.y - t.sitio.y).sign * (t.sitio.y == muroA || t.sitio.y == muroB ? 1.1 : 0));
       } else {
-        t.vida -= .014 * x.tipo.muro * (sabe(Invento.murallas) ? .5 : 1);
+        t.vida = max(0, t.vida - .014 * x.tipo.muro * const [1.0, 1.0, .5, .26][t.nivel]);
         if (t.roto) cuenta('Han abierto un agujero en el muro.', gordo: true);
       }
     }
     // Al amanecer, los que quedan fuera se van.
-    if (!noche) zombis.removeWhere((x) => !x.sitio.dentro && _pasa(.03));
+    if (!noche) zombis.removeWhere((x) => !dentro(x.sitio) && _pasa(.03));
   }
 
   void _dana(Zombi x, double n) {
@@ -1180,7 +1189,7 @@ class Aldea {
   void _muere(Persona p, String como, {bool callado = false, bool culpa = false}) {
     if (!gente.remove(p)) return;
     muertos++;
-    tumbas.add(Punto(41.5 + (tumbas.length % 6) * 1.6, 41.5 + tumbas.length ~/ 6 * 1.8));
+    tumbas.add(_tumba(tumbas.length));
     if (!callado) cuenta('Muere ${p.nombre} $como. Tenía ${p.edad.floor()} años.', gordo: true);
     for (final q in todos) {
       final t = q.con(p.id);
@@ -1692,22 +1701,29 @@ class Aldea {
   // ---------------------------------------------------------------- Guardar
 
   Map<String, dynamic> aJson() => {
-        'v': 3, 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name]], 'muro': [for (final t in muro) (t.vida * 1000).round()],
-        'casas': [for (final c in casas) [c.que.name, c.parcela, c.falta]], 'tumbas': tumbas.length, 'leyes': {for (final e in leyes.entries) e.key.name: e.value}, 'inv': [for (final i in inventos) i.name], 'mira': mira.name, 'armas': {for (final e in armas.entries) e.key.name: e.value},
-        'r': [comida, madera, hierro, medicina, saber, caza, _forja], 'as': [for (final a in asuntos) a.aJson()], 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
+        'v': 4, 'se': semilla, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
+        'casas': [for (final c in casas) [c.que.name, c.parcela, c.falta, c.nivel, c.total, c.futuro?.name]], 'tumbas': tumbas.length, 'leyes': {for (final e in leyes.entries) e.key.name: e.value}, 'inv': [for (final i in inventos) i.name], 'mira': mira.name, 'armas': {for (final e in armas.entries) e.key.name: e.value},
+        'r': [comida, madera, hierro, medicina, saber, caza, _forja, piedra], 'as': [for (final a in asuntos) a.aJson()], 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
       };
   factory Aldea.deJson(Map<String, dynamic> j) {
-    // La versión 1 no tenía facciones ni inviernos: se sigue con el suave. La 2 no tenía mundo: se crea.
-    if (!const [1, 2, 3].contains(j['v'])) throw const FormatException('Otra versión');
-    final a = Aldea._(Gobierno.values.byName(j['g'] as String), Invierno.values.asNameMap()[j['inv_']] ?? Invierno.suave, j['z'] as int), r = [for (final x in j['r'] as List) (x as num).toDouble()], n = (j['n'] as List).cast<int>();
+    // La versión 1 no tenía facciones ni inviernos: se sigue con el suave. La 2 no tenía mundo: se crea. En la 3 mandabas tú las obras.
+    if (!const [1, 2, 3, 4].contains(j['v'])) throw const FormatException('Otra versión');
+    final a = Aldea._(j['se'] as int? ?? j['mapa'] as int? ?? 1, Gobierno.values.byName(j['g'] as String), Invierno.values.asNameMap()[j['inv_']] ?? Invierno.suave, j['z'] as int), r = [for (final x in j['r'] as List) (x as num).toDouble()], n = (j['n'] as List).cast<int>();
     Map<String, double> d(Object? m) => {for (final e in (m as Map).entries) e.key as String: (e.value as num).toDouble()};
-    var k = 0;
-    final vida = (j['muro'] as List).cast<int>();
-    for (var i = muroA; i <= muroB; i++) {
-      for (final p in [Punto(i.toDouble(), muroA.toDouble()), Punto(i.toDouble(), muroB.toDouble()), if (i > muroA && i < muroB) ...[Punto(muroA.toDouble(), i.toDouble()), Punto(muroB.toDouble(), i.toDouble())]]) {
-        a.muro.add(Tramo(p, vida[k++] / 1000));
-      }
+    a.radio = j['rd'] as int? ?? 11;
+    a.muro = a._anillo(a.radio);
+    for (final (k, n) in (j['muro'] as List).cast<int>().indexed) {
+      // Antes, los troncos dobles valían para todo el muro a la vez.
+      a.muro[k]
+        ..nivel = n >= 10000 ? n ~/ 10000 : (j['inv'] as List).contains('murallas') ? 2 : 1
+        ..vida = n % 10000 / 1000;
     }
+    a.pisadas = List.filled(lado * lado * 4, 0);
+    final pi = (j['pi'] as List? ?? const []).cast<int>();
+    for (var k = 0; k < pi.length; k += 2) {
+      a.pisadas[pi[k]] = pi[k + 1];
+    }
+    if (j['ef'] case final List<dynamic> l) a.esfuerzo = {for (final (k, x) in l.indexed) Sector.values[k]: x as int};
     a
       ..paso = j['paso'] as int
       ..gente = [for (final p in j['gente'] as List) Persona.de(p as Map<String, dynamic>)]
@@ -1717,8 +1733,17 @@ class Aldea {
       ..mentira = d(j['me'] ?? const {})
       ..media = d(j['md'] ?? const {})
       ..exigencia = (j['ex'] as num? ?? 0).toDouble()
-      ..casas = [for (final c in (j['casas'] as List).cast<List<dynamic>>()) Casa(Edificio.values.byName(c[0] as String), c[1] as int, (c[2] as num).toDouble())]
-      ..tumbas = [for (var t = 0; t < (j['tumbas'] as int); t++) Punto(41.5 + (t % 6) * 1.6, 41.5 + t ~/ 6 * 1.8)]
+      ..casas = [
+        for (final c in (j['casas'] as List).cast<List<dynamic>>())
+          Casa(Edificio.values.byName(c[0] as String), c[1] as int, max(0, (c[2] as num).toDouble()), c.length > 3 ? c[3] as int : null)
+            ..total = c.length > 4 ? (c[4] as num).toDouble() : Edificio.values.byName(c[0] as String).obra.toDouble()
+            ..futuro = c.length > 5 ? Edificio.values.asNameMap()[c[5]] : null,
+      ]
+      ..reserva = j['rs'] as int? ?? 1
+      ..ensanche = (j['en'] as num? ?? 0).toDouble()
+      ..talados = {for (final e in (j['ta'] as Map? ?? const {}).entries) int.parse(e.key as String): e.value as int}
+      ..historia = [for (final x in (j['hi'] as List? ?? const []).cast<List<dynamic>>()) (x[0] as int, x[1] as int, x[2] as int)]
+      ..tumbas = [for (var t = 0; t < (j['tumbas'] as int); t++) _tumba(t)]
       ..leyes = {for (final l in Ley.values) l: (j['leyes'] as Map)[l.name] as int? ?? l.alEmpezar}
       ..inventos = {for (final i in j['inv'] as List) Invento.values.byName(i as String)}
       ..mira = Rama.values.byName(j['mira'] as String)
@@ -1730,6 +1755,7 @@ class Aldea {
       ..saber = r[4]
       ..caza = r[5]
       .._forja = r[6]
+      ..piedra = r.length > 7 ? r[7] : 0
       ..asuntos = [for (final x in j['as'] as List) Asunto.de(x as Map<String, dynamic>)]
       ..cronica = [for (final x in (j['cr'] as List).cast<List<dynamic>>()) (x[0] as int, x[1] as String, x[2] as bool)]
       ..guerra = j['gu'] as bool
@@ -1750,6 +1776,7 @@ class Aldea {
         ..expediciones = [for (final e in j['ep'] as List) Expedicion.de(e as Map<String, dynamic>)]
         ..maquinas = {for (final e in (j['mq'] as Map).entries) int.parse(e.key as String): Maquina.values.byName(e.value as String)};
     }
+    if (j['v'] != 4) a._reparteCamas();
     return a;
   }
 }

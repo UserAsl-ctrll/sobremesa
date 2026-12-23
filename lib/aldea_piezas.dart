@@ -3,6 +3,24 @@ part of 'aldea.dart';
 /// Los colores de la interfaz: papel, tinta y unos pocos acentos.
 const papel = Color(0xFFF7F1E3), papel2 = Color(0xFFE6DCC6), naranjaA = Color(0xFFF2A65A), salvia = Color(0xFF9CCBAE), _naranja = Color(0xFFA9501A);
 
+/// Los demás tonos, con nombre de lo que significan. Ningún panel escribe un color a mano: se elige de aquí.
+/// Cómo se usa cada uno está en `docs/empalizada-diseno.md`.
+abstract final class Tono {
+  // Fondos y líneas.
+  static const crema = Color(0xFFFFE7B8), aviso = Color(0xFFFFE0A0), linea = Color(0xFFD5C9AE), lineaApagada = Color(0xFFBDB197), letraApagada = Color(0xFF5C5545), letraSuave = Color(0xFF4F4A5C);
+  // La noche: mandos, telón y final triste.
+  static const noche = Color(0xFF31405F), nocheClara = Color(0xFF5A6A8C), telon = Color(0x99131C40), punto = Color(0xFFFF5B4F);
+  // Lo que se cuenta.
+  static const comida = Color(0xFFC96A1E), madera = Color(0xFF2F6F8C), saber = Color(0xFF2F8C86), plan = rojoA, peligro = Color(0xFFE88A7A);
+  // La cabecera de cada panel.
+  static const economia = Color(0xFFF2C14E), leyes = Color(0xFF9DB8E0), aldea = Color(0xFFE88A7A), inventos = Color(0xFF8FCFC6), gente = Color(0xFFC9B3E0), diario = Color(0xFFD9B48A);
+}
+
+/// Los cinco tamaños de letra. No hay más.
+abstract final class Letra {
+  static const nota = 15.0, texto = 16.5, boton = 18.5, titulo = 21.0, cabecera = 26.0;
+}
+
 TextStyle ax(double t, {Color color = tintaA}) => TextStyle(fontFamily: 'Jersey15', fontSize: t * 1.15, height: 1.14, color: color, fontWeight: FontWeight.w400);
 
 /// Un rectángulo con las esquinas mordidas, como de píxel gordo.
@@ -65,7 +83,7 @@ class _TeclaState extends State<Tecla> {
       child: Padding(
         padding: EdgeInsets.only(top: hundida ? 3 : 0, bottom: hundida ? 0 : 3),
         child: DecoratedBox(
-          decoration: _hoja(vale ? widget.color : papel2, borde: vale ? tintaA : const Color(0xFFBDB197), sombra: hundida ? 0 : 3),
+          decoration: _hoja(vale ? widget.color : papel2, borde: vale ? tintaA : Tono.lineaApagada, sombra: hundida ? 0 : 3),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -91,10 +109,10 @@ class Boton extends StatelessWidget {
   final Widget? dibujo;
   @override
   Widget build(BuildContext context) {
-    final vale = alTocar != null, letra = !vale ? const Color(0xFF6A6250) : peligro ? Colors.white : tintaA;
+    final vale = alTocar != null, letra = !vale ? Tono.letraApagada : peligro ? Colors.white : tintaA;
     final texto = Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: sub == null ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
-      Text(t, textAlign: sub == null ? TextAlign.center : TextAlign.start, style: ax(19, color: letra)),
-      if (sub != null) Text(sub!, style: ax(15, color: vale && !peligro ? const Color(0xFF4F4A5C) : letra)),
+      Text(t, textAlign: sub == null ? TextAlign.center : TextAlign.start, style: ax(Letra.boton, color: letra)),
+      if (sub != null) Text(sub!, style: ax(Letra.nota, color: vale && !peligro ? Tono.letraSuave : letra)),
     ]);
     return Tecla(
       alTocar: alTocar,
@@ -109,7 +127,7 @@ class Boton extends StatelessWidget {
 Widget _caja(List<Widget> l, {bool viva = false}) => Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(14),
-      decoration: _hoja(Colors.white, borde: viva ? tintaA : const Color(0xFFD5C9AE)),
+      decoration: _hoja(Colors.white, borde: viva ? tintaA : Tono.linea),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: l),
     );
 
@@ -152,7 +170,7 @@ Widget _elige<T extends Enum>(List<(T, String)> l, T ahora, void Function(T) f) 
               toque();
               f(r);
             },
-            child: Center(heightFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(18)))),
+            child: Center(heightFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.boton)))),
           ),
         ),
       ],
@@ -164,8 +182,32 @@ Widget _sello(Persona p, double tam, [Color fondo = salvia]) => Container(paddin
 /// Un dibujo sobre un trozo de color.
 Widget _lamina(Widget dibujo, {double ancho = 72, double alto = 72, Color fondo = salvia}) => Container(width: ancho, height: alto, padding: const EdgeInsets.all(5), decoration: _hoja(fondo), child: FittedBox(child: dibujo));
 
-/// Un edificio en su lámina, recortado para que se vea grande.
-Widget _planoDe(Edificio e) => Container(width: 88, height: e == Edificio.torre ? 118 : 88, padding: const EdgeInsets.all(3), decoration: _hoja(salvia), child: CustomPaint(painter: _Recorte(Maquetas.edificio(e), Rect.fromLTRB(4, e == Edificio.torre ? 12 : 34, 64, 96))));
+/// Una escala de la que se elige un punto, de menos a más. `clave` nombra cada tecla para las pruebas.
+Widget _escala(String clave, List<String> l, int ahora, void Function(int) f) => Row(children: [
+      for (final (i, t) in l.indexed) ...[
+        if (i > 0) const SizedBox(width: 4),
+        Expanded(
+          child: Tecla(
+            key: ValueKey('$clave$i'),
+            elegida: ahora == i,
+            color: ahora == i ? naranjaA : i < ahora ? Tono.crema : Colors.white,
+            relleno: const EdgeInsets.symmetric(horizontal: 3, vertical: 9),
+            minimo: 46,
+            alTocar: () {
+              toque();
+              f(i);
+            },
+            child: Center(heightFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.texto)))),
+          ),
+        ),
+      ],
+    ]);
+
+/// Qué trozo del dibujo de un edificio se enseña: el edificio entero, sin aire alrededor.
+Rect _marcoDe(Edificio e, int nivel) => Rect.fromLTRB(8, Maquetas.pie.dy - altoDe(e, nivel) - 18, 80, Maquetas.pie.dy + 15);
+
+/// Un edificio en su lámina.
+Widget _planoDe(Edificio e, [int nivel = 1]) => Container(width: 88, height: 88, padding: const EdgeInsets.all(3), decoration: _hoja(salvia), child: CustomPaint(painter: _Recorte(Maquetas.edificio(e, nivel: nivel, tono: 0), _marcoDe(e, nivel))));
 
 class _Recorte extends CustomPainter {
   _Recorte(this.i, this.r);
@@ -185,7 +227,7 @@ Future<T?> _panel<T>(BuildContext context, String titulo, List<Widget> Function(
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: papel,
-      barrierColor: const Color(0x99131C40),
+      barrierColor: Tono.telon,
       shape: const Muesca(grosor: 3, m: 6),
       clipBehavior: Clip.antiAlias,
       constraints: const BoxConstraints(maxWidth: 700),
@@ -202,7 +244,7 @@ Future<T?> _panel<T>(BuildContext context, String titulo, List<Widget> Function(
                 child: Row(children: [
                   sello ?? Icono(icono, 34),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(titulo, style: ax(27))),
+                  Expanded(child: Text(titulo, style: ax(Letra.cabecera))),
                   Tecla(key: const ValueKey('cierra'), dice: 'Cerrar', relleno: const EdgeInsets.all(8), alTocar: () => Navigator.pop(x), child: const Icono('i_cierra', 22)),
                 ]),
               ),
@@ -214,4 +256,4 @@ Future<T?> _panel<T>(BuildContext context, String titulo, List<Widget> Function(
     );
 
 /// Un aviso corto, encima de todo.
-Widget _dicho(String t) => Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(12), decoration: _hoja(const Color(0xFFFFE7B8)), child: Text(t, key: const ValueKey('dicho'), style: ax(18)));
+Widget _dicho(String t) => Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(12), decoration: _hoja(Tono.crema), child: Text(t, key: const ValueKey('dicho'), style: ax(Letra.boton)));

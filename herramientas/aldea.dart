@@ -8,16 +8,15 @@ import 'dart:math';
 
 import 'package:sobremesa/aldea_reglas.dart';
 
-/// Cada mañana reparte los oficios y construye lo que falta. Lo que haría cualquiera con dos dedos de frente.
+/// Cada mañana mira las reservas y mueve el esfuerzo. Lo que haría cualquiera con dos dedos de frente; las obras son cosa de la aldea.
 void _administra(Aldea a, {int guardias = 3}) {
-  a.reparte(guardias: guardias);
-  if (a.casas.any((c) => !c.hecha)) return;
-  final e = a.techo < a.gente.length + 3 && a.madera > 14
-      ? (a.madera < 40 ? Edificio.tienda : Edificio.cabana)
-      : a.madera < a.gastoMadera * 4
-          ? null
-          : [Edificio.taller, Edificio.torre, Edificio.enfermeria, Edificio.huerto, Edificio.escuela].where((e) => !a.hay(e) && a.puedeConstruir(e)).firstOrNull;
-  if (e != null) a.construye(e);
+  final comida = a.comidaVista / max(1, a.gastoComida), lena = a.maderaVista / max(1, a.gastoMadera), malos = a.gente.where((p) => p.enferma).length;
+  void pon(Sector s, int n) => a.esfuerzo[s] == n ? null : a.ajusta(s, n);
+  pon(Sector.comida, comida < 3 ? 3 : comida > 8 ? 1 : 2);
+  pon(Sector.calor, lena < 3 ? 3 : 2);
+  pon(Sector.obras, comida < 2 || lena < 2 ? 1 : a.alRaso.isNotEmpty ? 3 : 2);
+  pon(Sector.defensa, guardias > 3 || a.dia % 7 > 4 || a.dia % 7 == 0 ? 3 : 2);
+  pon(Sector.cuidados, malos > 3 ? 3 : 2);
 }
 
 /// El invierno con el que se mide.
@@ -34,7 +33,7 @@ void _corteja(Aldea a) {
 
 /// Lo que haría quien usa todo lo de fuera: máquinas en las puertas, salidas cada pocos días y tratos con las vecinas.
 void _sale(Aldea a, {bool roba = false}) {
-  for (var k = 0; k < puestos.length; k++) {
+  for (var k = 0; k < a.puestos.length; k++) {
     final m = Maquina.values.reversed.where(a.conoce).firstOrNull;
     if (m != null && a.madera > m.madera + a.gastoMadera * 2) a.monta(m, k);
   }
@@ -143,7 +142,7 @@ void main(List<String> x) {
   }
   if (x.firstOrNull == 'cronica') {
     final a = _juega(x.length > 1 ? int.parse(x[1]) : 1, formas[x.length > 2 ? x[2] : 'demócrata atento']!, mira: (a) {
-      stdout.writeln('día ${a.dia}: ${a.gente.length} personas (${a.gente.where((p) => p.enferma).length} enfermas), comida ${a.comida.round()} (+${(a.ayer['comida'] ?? 0).round()} −${a.gastoComida.round()}), madera ${a.madera.round()} (+${(a.ayer['madera'] ?? 0).round()} −${a.gastoMadera.round()}), hierro ${a.hierro.round()}, medicina ${a.medicina.round()}, caza ${(a.caza * 100).round()} %, saber ${a.saber.toStringAsFixed(1)}, apoyo ${a.apoyoReal.round()}, ánimo ${a.animo.round()}, muro ${(a.muro.fold(0.0, (n, t) => n + t.vida.clamp(0, 1)) / a.muro.length * 100).round()} % | ${[for (final o in Oficio.values) if (a.cuantos(o) > 0) '${o.name} ${a.cuantos(o)}'].join(' ')}');
+      stdout.writeln('día ${a.dia}: ${a.gente.length} personas (${a.gente.where((p) => p.enferma).length} enfermas), comida ${a.comida.round()} (+${(a.ayer['comida'] ?? 0).round()} −${a.gastoComida.round()}), ${a.etapa.name} ${a.desarrollo}, techo ${a.techo}, al raso ${a.alRaso.length}, piedra ${a.piedra.round()}, madera ${a.madera.round()} (+${(a.ayer['madera'] ?? 0).round()} −${a.gastoMadera.round()}), hierro ${a.hierro.round()}, medicina ${a.medicina.round()}, caza ${(a.caza * 100).round()} %, saber ${a.saber.toStringAsFixed(1)}, apoyo ${a.apoyoReal.round()}, ánimo ${a.animo.round()}, muro ${(a.muro.fold(0.0, (n, t) => n + t.vida.clamp(0, 1)) / a.muro.length * 100).round()} % | ${[for (final o in Oficio.values) if (a.cuantos(o) > 0) '${o.name} ${a.cuantos(o)}'].join(' ')}');
     });
     for (final (d, t, g) in a.cronica) {
       stdout.writeln('${g ? '*' : ' '} Día $d: $t');
@@ -156,7 +155,8 @@ void main(List<String> x) {
   final seg = x.isEmpty ? 50 : int.parse(x.first), van = x.length > 1 ? [x[1]] : formas.keys.toList(), r = Stopwatch()..start();
   for (final (k, n) in van.indexed) {
     var partidas = 0, llega = 0, vivos = 0, muertos = 0, inv = 0, pasos = 0;
-    var apoyo = 0.0, animo = 0.0, bandos = 0.0;
+    var apoyo = 0.0, animo = 0.0, bandos = 0.0, crece = 0.0, raso = 0.0;
+    final etapas = <String, int>{};
     final fin = <String, int>{}, asuntos = <String, int>{};
     final guerras = <int>{};
     while (r.elapsedMilliseconds < seg * 1000 * (k + 1) / van.length) {
@@ -171,6 +171,9 @@ void main(List<String> x) {
         vivos += a.gente.length;
         apoyo += a.apoyoReal;
         animo += a.animo;
+        crece += a.desarrollo;
+        raso += a.alRaso.length;
+        etapas.update(a.etapa.name, (v) => v + 1, ifAbsent: () => 1);
       } else {
         fin.update(a.final_!.contains('vacía') ? 'vacía' : a.final_!.contains('elecciones') || a.final_!.contains('congreso') ? 'urnas' : 'levantamiento', (v) => v + 1, ifAbsent: () => 1);
       }
@@ -178,6 +181,6 @@ void main(List<String> x) {
       muertos += a.muertos;
       inv += a.inventos.length;
     }
-    stdout.writeln('$n: $partidas partidas, llega a primavera el ${100 * llega ~/ partidas} %. ${llega == 0 ? '' : 'Quedan ${vivos ~/ llega}, apoyo ${apoyo ~/ llega}, ánimo ${animo ~/ llega}. '}Mueren ${(muertos / partidas).toStringAsFixed(1)}, inventan ${(inv / partidas).toStringAsFixed(1)}, facciones ${(bandos / partidas).toStringAsFixed(1)}, guerra civil en el ${100 * guerras.length ~/ partidas} %. Finales $fin\n   asuntos por partida: ${asuntos.entries.map((e) => '${e.key} ${(e.value / partidas).toStringAsFixed(1)}').join(', ')}. ${(r.elapsedMicroseconds / (k + 1) / max(1, pasos)).round()} µs por paso');
+    stdout.writeln('$n: $partidas partidas, llega a primavera el ${100 * llega ~/ partidas} %. ${llega == 0 ? '' : 'Quedan ${vivos ~/ llega}, apoyo ${apoyo ~/ llega}, ánimo ${animo ~/ llega}. '}Mueren ${(muertos / partidas).toStringAsFixed(1)}, inventan ${(inv / partidas).toStringAsFixed(1)}, facciones ${(bandos / partidas).toStringAsFixed(1)}, guerra civil en el ${100 * guerras.length ~/ partidas} %. Finales $fin\n   desarrollo ${(crece / max(1, llega)).round()}, al raso ${(raso / max(1, llega)).toStringAsFixed(1)}, etapas $etapas\n   asuntos por partida: ${asuntos.entries.map((e) => '${e.key} ${(e.value / partidas).toStringAsFixed(1)}').join(', ')}. ${(r.elapsedMicroseconds / (k + 1) / max(1, pasos)).round()} µs por paso');
   }
 }

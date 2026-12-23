@@ -212,10 +212,10 @@ extension Poder on Aldea {
   }
 
   void _sabotea(Faccion f) {
-    final l = [for (final c in casas) if (c.hecha && c.que.obra > 0) c];
+    final l = [for (final c in casas) if (c.hecha && !c.enObra && c.que.obra > 0) c];
     if (l.isNotEmpty && _pasa(.5)) {
       final c = _uno(l);
-      c.falta = c.que.obra * .5;
+      _baja(c);
       cuenta('Arde de madrugada: ${c.que.nombre.toLowerCase()}. ${f.secreta ? 'Nadie ha visto nada.' : 'Todo el mundo mira a ${f.bando.nombre}.'}', gordo: true);
     } else {
       final n = comida * .2;

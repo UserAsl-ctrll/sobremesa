@@ -1,7 +1,7 @@
 name: sobremesa
 description: "Seis juegos de mesa para la sobremesa."
 publish_to: 'none'
-version: 0.18.0+18
+version: 0.19.0+19
 
 environment:
   sdk: ^3.14.4

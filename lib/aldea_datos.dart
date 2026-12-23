@@ -1,6 +1,8 @@
 /// Lo que se puede cambiar de Empalizada sin tocar el motor: oficios, leyes, edificios, inventos y armas.
 library;
 
+import 'dart:math';
+
 /// `rinde` es lo que saca una persona normal en una jornada de diez horas.
 enum Oficio {
   cazador('Caza', 'Trae carne. Sale al bosque, y el bosque se vacía', 5.6),
@@ -14,11 +16,45 @@ enum Oficio {
   educador('Educación', 'Los niños aprenden y las familias respiran', 1),
   inventor('Investigación', 'Descubre cosas. No siempre lo que esperas', 2),
   explorador('Exploración', 'Trae hierro y medicinas de las ruinas. Arriesga la vida', 1),
-  hogar('Hogar', 'Cocina, cuida y mantiene en pie a los demás', 1);
+  hogar('Hogar', 'Cocina, cuida y mantiene en pie a los demás', 1),
+  cantero('Cantera', 'Pica piedra al pie del cerro. A veces sale hierro', 6);
 
   const Oficio(this.nombre, this.texto, this.rinde);
   final String nombre, texto;
   final double rinde;
+}
+
+/// En qué se va el esfuerzo de la aldea. Es lo que decide quien gobierna; quién hace qué, lo decide la gente.
+/// `parte` es la porción que se lleva cada uno cuando todo está en «normal».
+enum Sector {
+  comida('Comida', 'Caza, pesca y carnicería', .37),
+  calor('Leña', 'Para el fuego y para construir', .17),
+  obras('Obras', 'Cantera, casas y muro', .13),
+  defensa('Defensa', 'Guardia y armas', .18),
+  cuidados('Cuidados', 'Sanidad, cocina y ánimo', .08),
+  saber('Saber', 'Inventos, escuela y exploración', .1);
+
+  const Sector(this.nombre, this.texto, this.parte);
+  final String nombre, texto;
+  final double parte;
+}
+
+/// Cuánto se aprieta en cada sector, y por cuánto multiplica su porción.
+const esfuerzos = [('Nada', 0.0), ('Poco', .5), ('Normal', 1.0), ('Mucho', 1.7), ('Todo', 2.7)];
+
+/// Días de leña que nadie puede gastar en construir.
+const reservas = [0, 2, 4, 7];
+
+/// Lo que llega a ser la aldea. `desde` son puntos de desarrollo: casas, sus pisos y el muro.
+enum Etapa {
+  campamento('Campamento', 'Tiendas, una hoguera y frío', 0),
+  aldea('Aldea', 'Las primeras casas de verdad', 12),
+  pueblo('Pueblo', 'Dos pisos, calles y oficios', 20),
+  villa('Villa', 'Piedra, tejas y un muro que impone', 31);
+
+  const Etapa(this.nombre, this.texto, this.desde);
+  final String nombre, texto;
+  final int desde;
 }
 
 /// Una forma de hacer las cosas. Los tres números dicen cuánto gusta a quien valora la libertad, la igualdad y el orden.
@@ -126,19 +162,27 @@ enum Muerto {
 
 enum Edificio {
   hoguera('Hoguera', 'El centro de todo', 0, 0),
-  almacen('Almacén', 'Aquí se guarda todo', 0, 0),
-  tienda('Tienda', 'Techo para cuatro', 14, 10),
-  cabana('Cabaña', 'Techo caliente para seis', 34, 26),
-  taller('Taller', 'La herrería y la investigación rinden el doble', 30, 24),
-  enfermeria('Enfermería', 'Se cura antes y se contagia menos', 26, 20),
-  escuela('Escuela', 'Los menores aprenden casi el doble', 26, 20),
-  torre('Torre', 'La guardia alcanza más lejos', 30, 24),
-  huerto('Huerto', 'Comida cada día, sin salir. Hace falta el invernadero', 24, 22),
+  almacen('Almacén', 'Aquí se guarda todo', 0, 0, crece: ['Granero', 'Silo de piedra']),
+  tienda('Tienda', 'Techo para cuatro', 14, 10, camas: [4]),
+  cabana('Cabaña', 'Techo caliente para seis', 34, 26, camas: [6, 8, 12], crece: ['Casa de dos pisos', 'Casona de piedra']),
+  taller('Taller', 'La herrería y la investigación rinden el doble', 30, 24, crece: ['Taller con fragua', 'Fábrica']),
+  enfermeria('Enfermería', 'Se cura antes y se contagia menos', 26, 20, crece: ['Casa de salud', 'Hospital']),
+  escuela('Escuela', 'Los menores aprenden casi el doble', 26, 20, crece: ['Escuela grande', 'Academia']),
+  torre('Torre', 'La guardia alcanza más lejos', 30, 24, crece: ['Torre reforzada', 'Torreón']),
+  huerto('Huerto', 'Comida cada día, sin salir. Hace falta el invernadero', 24, 22, crece: ['Huerto grande', 'Jardín de cristal']),
   calabozo('Calabozo', 'Impone respeto. Y miedo', 20, 16);
 
-  const Edificio(this.nombre, this.texto, this.madera, this.obra);
+  const Edificio(this.nombre, this.texto, this.madera, this.obra, {this.camas = const [], this.crece = const []});
   final String nombre, texto;
   final int madera, obra;
+
+  /// Cuánta gente duerme dentro, por nivel, y cómo se llama cuando crece.
+  final List<int> camas;
+  final List<String> crece;
+  String nombreEn(int nivel) => nivel < 2 ? nombre : crece[nivel - 2];
+
+  /// Lo que cuesta llegar a un nivel: madera, piedra y trabajo.
+  (int, int, double) cuesta(int nivel) => switch (nivel) { 1 => (madera, 0, obra.toDouble()), 2 => (max(14, madera ~/ 2), 12, max(16, obra) * .9), _ => (max(16, madera ~/ 1.8), 26, max(20, obra) * 1.1) };
 }
 
 /// Con qué se pelea, de peor a mejor: daño y alcance en casillas.
@@ -165,7 +209,7 @@ enum Invento {
   lanzas('Lanzas', 'Se pelea sin que te toquen', Rama.defensa, 5, arma: Arma.lanza),
   arcos('Arcos', 'La guardia dispara desde el muro. La caza rinde más', Rama.defensa, 9, tras: [lanzas], arma: Arma.arco),
   hachas('Hachas', 'Para la leña y para lo otro', Rama.defensa, 8, tras: [cuchillos], arma: Arma.hacha),
-  murallas('Troncos dobles', 'La empalizada aguanta el doble', Rama.defensa, 10),
+  murallas('Troncos dobles', 'Un segundo muro de troncos, con pasarela. Aguanta el doble', Rama.defensa, 10),
   ballestas('Ballestas', 'Más lejos y más fuerte que un arco', Rama.defensa, 16, tras: [arcos, hachas], arma: Arma.ballesta),
   polvora('Pólvora', 'Nada volverá a ser igual', Rama.defensa, 24, tras: [ballestas], arma: Arma.mosquete),
   trampas('Trampas', 'El bosque caza por ti', Rama.comida, 6),
@@ -178,7 +222,9 @@ enum Invento {
   cirugia('Cirugía', 'Una mordedura ya no siempre es una condena', Rama.salud, 15, tras: [jabon]),
   estufas('Estufas', 'La mitad de leña para el mismo calor', Rama.vida, 8),
   imprenta('Imprenta', 'La escuela y la investigación avanzan más', Rama.vida, 12),
-  musica('Instrumentos', 'Por la noche hay canciones', Rama.vida, 7);
+  musica('Instrumentos', 'Por la noche hay canciones', Rama.vida, 7),
+  sierra('Serrería', 'Tablas y vigas de verdad. Las casas pueden tener dos pisos', Rama.vida, 5),
+  mortero('Mortero', 'Piedra sobre piedra. Casas de tres pisos y, con troncos dobles, muralla', Rama.vida, 9, tras: [sierra]);
 
   const Invento(this.nombre, this.texto, this.rama, this.saber, {this.tras = const [], this.arma});
   final String nombre, texto;

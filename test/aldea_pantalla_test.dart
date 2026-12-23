@@ -9,6 +9,7 @@ import 'package:sobremesa/aldea_maqueta.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 
 import 'ayuda.dart';
+import 'ayuda_aldea.dart';
 
 Widget _app(Widget w) => MaterialApp(key: UniqueKey(), home: w);
 Finder k(String s) => find.byKey(ValueKey(s));
@@ -26,7 +27,7 @@ Aldea vivida(int semilla, int dia, [Gobierno g = Gobierno.democracia]) {
     if (a.asuntos.isNotEmpty) {
       a.responde(0);
     } else {
-      if (a.paso % 144 == 0) a.reparte(guardias: 5);
+      if (a.paso % 144 == 0) economia(a, guardias: 5);
       a.tic();
     }
   }
@@ -46,7 +47,7 @@ final Map<String, String> asuntos = () {
         continue;
       }
       if (a.paso % 144 == 0) {
-        a.reparte(guardias: 4);
+        economia(a, guardias: 4);
         a.manda(s % 5, -1, Mision.buscar, Viaje.pie, a.disponibles.take(3).toList());
       }
       a.tic();
@@ -61,7 +62,7 @@ void main() {
   for (final (tam, letra) in tamanos) {
     testWidgets('todo cabe en ${tam.width.toInt()}×${tam.height.toInt()} con letra $letra', (t) async {
       final a = vivida(3, 12, Gobierno.comunismo), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
-      for (final p in ['cuentas', 'panel_trabajo', 'panel_leyes', 'panel_obras', 'panel_saber', 'panel_mundo', 'panel_gente', 'panel_diario']) {
+      for (final p in ['cuentas', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_saber', 'panel_mundo', 'panel_gente', 'panel_diario']) {
         await t.tap(k(p));
         await t.pumpAndSettle();
         expect(k('cierra'), findsOneWidget, reason: p);
@@ -122,18 +123,19 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
     expect(a.paso, greaterThan(p0 + 5));
-    await t.tap(k('panel_trabajo'));
+    await t.tap(k('panel_economia'));
     await t.pumpAndSettle();
     final p1 = a.paso;
     await t.pump(const Duration(seconds: 2));
     expect(a.paso, p1);
-    final n = a.cuantos(Oficio.hogar);
-    a.pon(Oficio.pescador, -1);
-    await t.tap(k('reparte'));
-    await t.pumpAndSettle();
-    await pulsa(t, 'cazador-');
-    await pulsa(t, 'hogar+');
-    expect(a.cuantos(Oficio.hogar), isNot(lessThan(n)));
+    final antes = a.enSector(Sector.saber).length;
+    await pulsa(t, 'saber4');
+    await pulsa(t, 'defensa0');
+    expect(a.enSector(Sector.saber).length, greaterThan(antes));
+    expect(a.enSector(Sector.defensa), isEmpty);
+    expect(find.text('Nadie se dedica a esto.'), findsWidgets);
+    await pulsa(t, 'reserva3');
+    expect(a.reserva, 3);
     await t.tap(k('cierra'));
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 50));
@@ -160,7 +162,7 @@ void main() {
 
   testWidgets('votar una ley enseña el resultado y sale al volver a entrar', (t) async {
     final a = Aldea(semilla: 3), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
-    await t.tap(k('panel_leyes'));
+    await t.tap(k('panel_economia'));
     await t.pumpAndSettle();
     await pulsa(t, 'jornada0');
     expect(k('dicho'), findsOneWidget);
@@ -229,7 +231,7 @@ void main() {
       ..hierro = 50
       ..inventos.addAll([Invento.polvora, Invento.hachas, Invento.ballestas]);
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
-    await t.tap(k('panel_obras'));
+    await t.tap(k('panel_aldea'));
     await t.pumpAndSettle();
     await pulsa(t, 'monta_canon1');
     await pulsa(t, 'monta_catapulta0');
@@ -237,12 +239,36 @@ void main() {
     await t.tap(k('cierra'));
     await t.pumpAndSettle();
     for (final m in Maquina.values) {
-      a.tiros.add((puestos[1], const Punto(28, 46), m, a.paso - m.index));
+      a.tiros.add((a.puestos[1], const Punto(28, 46), m, a.paso - m.index));
     }
     await t.tap(k('lupa0'));
     await t.pump();
     await t.tap(k('lupa2'));
     await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('la aldea enseña qué quieren levantar, y a quien le diste un oficio lo puedes soltar', (t) async {
+    final a = vivida(3, 5)..madera = 0;
+    a.casas.removeWhere((c) => c.que != Edificio.hoguera);
+    for (final p in a.gente) {
+      p.hogar = -1;
+    }
+    await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: const Size(320, 568), letra: 1.5);
+    await t.tap(k('panel_aldea'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('${a.gente.length} personas duermen al raso'), findsOneWidget);
+    expect(k('meta'), findsOneWidget);
+    expect(find.textContaining('de madera'), findsWidgets);
+    await t.tap(k('cierra'));
+    await t.pumpAndSettle();
+    final p = a.adultos.first;
+    a.asigna(p, Oficio.hogar);
+    await t.tap(k('panel_gente'));
+    await t.pumpAndSettle();
+    await pulsa(t, 'persona${p.id}');
+    await pulsa(t, 'suelta_oficio');
+    expect(p.fijo, isFalse);
     expect(t.takeException(), isNull);
   });
 }

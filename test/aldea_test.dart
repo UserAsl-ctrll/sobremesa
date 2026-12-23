@@ -4,19 +4,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 
-/// Juega hasta un día contestando siempre lo mismo.
-void hasta(Aldea a, int dia, {int r = 0, bool reparte = true}) {
-  while (a.final_ == null && a.dia < dia) {
-    if (a.asuntos.isNotEmpty) {
-      a.responde(r.clamp(0, a.asuntos.first.opciones.length - 1));
-    } else {
-      if (reparte && a.paso % pasosPorDia == 0) a.reparte(guardias: 4);
-      a.tic();
-    }
-  }
-}
-
-String foto(Aldea a) => jsonEncode(a.aJson());
+import 'ayuda_aldea.dart';
 
 void main() {
   test('empieza con dieciocho personas, familias y oficios', () {
@@ -69,8 +57,12 @@ void main() {
           continue;
         }
         if (a.paso % pasosPorDia == 0) {
-          if (s % 3 > 0) a.reparte(guardias: s % 6);
-          if (s % 4 == 0) a.construye(Edificio.values[a.z.nextInt(Edificio.values.length)]);
+          if (s % 3 > 0) economia(a, guardias: s % 6);
+          if (s % 4 == 0) {
+            a
+              ..ajusta(Sector.values[a.z.nextInt(6)], a.z.nextInt(5))
+              ..reserva = a.z.nextInt(reservas.length);
+          }
           final l = Ley.values[a.z.nextInt(Ley.values.length)];
           if (a.puedeProponer(l) && a.rige(l)) a.propone(l, a.z.nextInt(l.opciones.length));
           if (a.facciones.isNotEmpty) {
@@ -86,6 +78,7 @@ void main() {
         expect(a.comida, greaterThanOrEqualTo(0));
         expect(a.madera, greaterThanOrEqualTo(0));
         expect(a.hierro, greaterThanOrEqualTo(0));
+        expect(a.piedra, greaterThanOrEqualTo(0));
         expect(a.medicina, greaterThanOrEqualTo(0));
         expect(a.facciones.map((f) => f.bando).toSet().length, a.facciones.length);
         expect(a.facciones.where((f) => f.consejera).length, lessThan(2));
@@ -175,7 +168,7 @@ void main() {
       final a = Aldea(semilla: s), vistos = <Invento>[];
       while (a.final_ == null && a.dia < 40) {
         if (a.asuntos.isNotEmpty) a.responde(0);
-        if (a.paso % 144 == 0) a.reparte(guardias: 5);
+        if (a.paso % 144 == 0) economia(a, guardias: 5);
         a.saber += .02;
         a.tic();
         for (final i in a.inventos) {
@@ -260,7 +253,7 @@ void main() {
   });
 
   test('en comunismo vota un consejo de oficios y los bienes no se discuten', () {
-    final a = Aldea(semilla: 4, gobierno: Gobierno.comunismo)..reparte();
+    final a = Aldea(semilla: 4, gobierno: Gobierno.comunismo);
     expect(a.electores.map((p) => p.oficio).toSet().length, a.electores.length);
     final r = a.propone(Ley.jornada, 2)!;
     expect(r.$1 + r.$2, a.electores.length);
@@ -331,7 +324,7 @@ void main() {
           l.addAll([x.titulo, x.texto, for (final (p, q) in x.opciones) '$p $q']);
         }
         if (a.asuntos.isNotEmpty) a.responde(s % 3 % a.asuntos.first.opciones.length);
-        if (a.paso % 144 == 0) a.reparte();
+        if (a.paso % 144 == 0) economia(a);
         a.tic();
         l.add(a.consejo ?? '');
       }
@@ -344,7 +337,7 @@ void main() {
 
   /// Una aldea con sitio y despensa para mandar gente fuera.
   Aldea lista(int semilla, [Gobierno g = Gobierno.democracia]) => Aldea(semilla: semilla, gobierno: g)
-    ..reparte(guardias: 4)
+    ..ajusta(Sector.defensa, 3)
     ..comida = 300
     ..madera = 300
     ..hierro = 60;

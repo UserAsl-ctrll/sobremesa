@@ -158,7 +158,7 @@ class Portada extends StatelessWidget {
   }
 
   Widget _adornoAldea() => Stack(clipBehavior: Clip.none, children: [
-        Positioned(right: -14, bottom: -24, child: RawImage(image: Maquetas.edificio(Edificio.cabana), width: 108, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
+        Positioned(right: -22, bottom: -30, child: RawImage(image: Maquetas.edificio(Edificio.cabana, nivel: 2), width: 140, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
         Positioned(left: 0, bottom: 0, child: RawImage(image: Dibujos.zombi(0), width: 52, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
         Positioned(left: 40, bottom: 0, child: RawImage(image: Dibujos.de('fuego0'), width: 28, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
       ]);

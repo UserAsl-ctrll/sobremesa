@@ -21,7 +21,7 @@ const _tinte = <String, Color>{
 /// La ropa dice el oficio.
 const ropa = <Oficio, Color>{
   Oficio.cazador: Color(0xFF8A6238), Oficio.pescador: Color(0xFF3E74A8), Oficio.carnicero: Color(0xFFA34B4B), Oficio.lenador: Color(0xFFC2512F), Oficio.constructor: Color(0xFFD9A441), Oficio.herrero: Color(0xFF565C72), //
-  Oficio.guardia: Color(0xFF34477F), Oficio.sanador: Color(0xFFE9EDF2), Oficio.educador: Color(0xFF7D62A8), Oficio.inventor: Color(0xFF2F8C86), Oficio.explorador: Color(0xFF6C8A3A), Oficio.hogar: Color(0xFFD98CA4),
+  Oficio.guardia: Color(0xFF34477F), Oficio.sanador: Color(0xFFE9EDF2), Oficio.educador: Color(0xFF7D62A8), Oficio.inventor: Color(0xFF2F8C86), Oficio.explorador: Color(0xFF6C8A3A), Oficio.hogar: Color(0xFFD98CA4), Oficio.cantero: Color(0xFF8C8470),
 };
 const _pelos = [Color(0xFF33221C), Color(0xFF6B4229), Color(0xFF9C6636), Color(0xFFD6A558), Color(0xFF24242E), Color(0xFF8F402B)], _pieles = [Color(0xFFF2CFB1), Color(0xFFDDAE86), Color(0xFFB07E58), Color(0xFF7C5239)];
 
@@ -39,6 +39,7 @@ const _gorros = <Oficio, (List<String>, int, int)>{
   Oficio.inventor: (['.......', 'YYYYYYY', '..YBYBY'], 0, 0),
   Oficio.explorador: (['..vvvv..', '.vvvvvv.', 'Vvvvvvvv', 'Vvv.....', 'Vvv.....', 'VVv.....'], -1, -1),
   Oficio.hogar: (['.ppppp.', 'pppwppp', 'ppp....', 'pp.....'], 0, 0),
+  Oficio.cantero: (['..ddgg...', '.dddggyy.', 'dddddgyyg'], -1, -1),
 };
 
 /// Herramientas en vertical, con el mango abajo. Tumbadas, se giran solas.
@@ -53,7 +54,8 @@ const _utiles = <Oficio, List<String>>{
   Oficio.educador: ['rrwr', 'rrwr', 'rrwr'],
   Oficio.inventor: ['.yy.', 'ywwy', 'yBBy', '.gg.'],
   Oficio.explorador: ['.kk.', 'kook', 'kyyk', 'kook', '.kk.'],
-  Oficio.hogar: ['gddddg', '.dddd.', '.dddd.'],
+  Oficio.hogar: ['.l', '.l', '.l', '.l', 'lll', 'lll'],
+  Oficio.cantero: ['.ggggg.', 'gg.M.gg', 'g..M..g', '...M', '...M', '...M', '...M'],
 };
 const _armas = <Arma, List<String>>{
   Arma.palo: ['MM', 'lM', 'MM', '.M', '.M', '.M'],
@@ -73,9 +75,35 @@ const _piernas = <List<String>>[
   ['..tttt.', '..ttt..', '.ttttt.', '.qq.qq.'],
 ];
 
+/// Lo que cada cual está haciendo con el cuerpo. `golpea` sirve para talar, picar, martillear y pelear.
+enum Pose { pie, golpea, agachada, sentada }
+
+/// Lo que se lleva encima: dibujo y sitio respecto al cuello.
+const _cargas = <String, (List<String>, int, int)>{
+  'madera': (['.llllllllllll.', 'lyMMMMMMMMMMMl', 'lyMmMMMmMMMmMl', '.mmmmmmmmmmmm.'], -4, -1),
+  'tabla': (['llllllllllllllll', 'MMMMMMMMMMMMMMMM'], -5, 0),
+  'ciervo': (['m.m.........', '.mmMMMMMMMn.', '.kMMMMMMMMM.', '..Ml.....lM.', '..m.......m.'], -3, -3),
+  'pescado': (['..bBb.B..', '.BbdBbBb.', 'lMlMlMlMl', 'MlMlMlMlM', '.MlMlMlM.'], 0, 4),
+  'piedra': (['..gwg.g..', '.gwggdgg.', 'lMlMlMlMl', 'MlMlMlMlM', '.MlMlMlM.'], 0, 4),
+};
+
 /// Lo que se dibuja entero, letra a letra.
 const _dibujos = <String, List<String>>{
-  'cama': ['..hhh...........', '.hhsssccccccccc.', '.hhssscccccLcccc', '.hhssscccccccccc', '..hhh.CCCCCCCCC.'],
+  // Lo que hay por la aldea según se trabaja.
+  'asiento': ['.llllllll.', 'lMMMMMMMMl', 'lMmMMmMMMl', '.mmmmmmmm.'],
+  'caldero': ['.....m.....', '....mMm....', '...m.d.m...', '...m.d.m...', '..mddddd.m.', '..mkoyoykm.', '.m.ddddd.m.', '.m.ddddd..m', 'm...ddd...m', 'm..royor..m'],
+  'tajo': ['...rRr.....', '..rrwrr.w..', 'llllllllllll', 'lMMMMMMMMMMl', '.MM......MM.', '.MM......MM.'],
+  'banco': ['..gB...yy..', 'llllllllllll', 'MMMMMMMMMMMM', '.MM......MM.', '.MM......MM.'],
+  'pizarra': ['MMMMMMMMMMM', 'MVVVwVVVVVM', 'MVwVwVwwwVM', 'MVVwVVVVVVM', 'MVVVVVwwVVM', 'MMMMMMMMMMM', '..M.....M..', '..M.....M..'],
+  'tocon': ['.llll.', 'lyMMyl', 'MllllM', 'MMmMMm', 'MmMMmM'],
+  'tronco': ['...............ll.', 'llllllllllllllyMyl', 'MMMmMMMMmMMMMMlMyl', 'mMMMMMmMMMMMmMyMyl', '.mmmmmmmmmmmmm.ll.'],
+  'brote': ['...v...', '..vVv..', '.vVVVv.', '..vVv..', '.vVVVv.', 'vVVVVVv', '...m...'],
+  'muneco': ['...kkk...', '...kkk...', '..kkkkk..', '...www...', '..wkwkw..', '..wwoow..', '...www...', '..rrrrr..', '.wwwwrww.', 'm.wkwww.m', '.wwwwwww.', '.wwkwwww.', '..wwwww..'],
+  'boya': ['r', 'w'],
+  'zeta': ['wwww', '..w.', '.w..', 'wwww'],
+  'zetita': ['www', '.w.', 'www'],
+  'nieve': ['.w.', 'www', '.w.'],
+  'pez': ['.bBB..b', 'bBwBBbb', '.bBB..b'],
   'pancarta': ['rrrrrrrrr', 'rwwrwrwwr', 'rwrrwrwrr', 'rrrrrrrrr', '....m....', '....m....', '....m....', '....m....'],
   'antorcha': ['..y..', '.yoy.', '.oyo.', '..o..', '..m..', '..m..', '..m..', '..m..'],
   'bruto0': ['......kddddk......', '.....kddddddk.....', '.....zzzzzzzz.....', '.....zezzzezz.....', '.....zzzkkkzz.....', '...DDDzkwkwkDDD...', '..DDDDDzzzzDDDDD..', '.zDDDDDDDDDDDDDDz.', '.zzDDrDDDDDDDDDzz.', '.zzDDrrDDDDDDDDzz.', '.zz.DDrDDDDDDD.zz.', '.zz.DDDDDDDDDD.zz.', 'zzz.mmmmmmmmmm.zzz', 'zzz.tttt..tttt.zzz', '....tttt..tttt....', '....tttt..tttt....', '....qqqq..qqqqq...'],
@@ -171,7 +199,7 @@ const _dibujos = <String, List<String>>{
 };
 
 /// Los que llevan contorno de tinta.
-const _conContorno = {'cama', 'pancarta', 'bruto0', 'bruto1', 'tumba', 'poste', 'poste1', 'poste2', 'jamba', 'barco0', 'barco1', 'barco2', 'trineo', 'maquina0', 'maquina1', 'maquina2', 'ciervo'};
+const _conContorno = {'asiento', 'caldero', 'tajo', 'banco', 'pizarra', 'tocon', 'tronco', 'brote', 'muneco', 'boya', 'pez', 'pancarta', 'bruto0', 'bruto1', 'tumba', 'poste', 'poste1', 'poste2', 'jamba', 'barco0', 'barco1', 'barco2', 'trineo', 'maquina0', 'maquina1', 'maquina2', 'ciervo'};
 
 Color _mas(Color c, double n) => Color.lerp(c, n > 0 ? Colors.white : tintaA, n.abs())!;
 List<String> _tumba(List<String> l) {
@@ -189,6 +217,7 @@ class Lienzo {
     if (a >= 0 && b >= 0 && a < w && b < h) _p[b * w + a] = k;
   }
 
+  Color? color(int x, int y) => _p[y * w + x];
   void caja(num x, num y, num a, num b, Color? k) {
     for (var j = 0; j < b; j++) {
       for (var i = 0; i < a; i++) {
@@ -201,6 +230,18 @@ class Lienzo {
     for (final (j, f) in filas.indexed) {
       for (var i = 0; i < f.length; i++) {
         if (t[f[i]] case final k?) punto(x + i, y + j, k);
+      }
+    }
+  }
+
+  /// Un dibujo girado alrededor de su mango, que es el último píxel de abajo. 0, en vertical; 90, tumbado a la derecha.
+  void gira(List<String> f, double x, double y, double grados, Map<String, Color> t) {
+    final g = grados * pi / 180, s = sin(g), c = cos(g), fy = f.length - 1, fx = f.last.lastIndexOf(RegExp('[^.]'));
+    for (var j = -16; j <= 16; j++) {
+      for (var i = -16; i <= 16; i++) {
+        final a = (i * c + j * s).round() + fx, b = (-i * s + j * c).round() + fy;
+        if (b < 0 || b >= f.length || a < 0 || a >= f[b].length) continue;
+        if (t[f[b][a]] case final k?) punto(x + i, y + j, k);
       }
     }
   }
@@ -241,66 +282,91 @@ class Dibujos {
         return l.imagen();
       }();
 
-  /// Alguien, de pie. `paso` es la pierna (0 en reposo, 1 y 2 andando) y `golpe`, si baja la herramienta.
-  static ui.Image persona(Persona p, {int paso = 0, bool cama = false, bool izquierda = false, bool espaldas = false, Arma? arma, bool util = false, bool golpe = false, Color? panuelo}) {
+  /// Los colores de alguien: piel, pelo y ropa de su oficio.
+  static Map<String, Color> tonos(Persona p) {
+    final o = p.oficio, c = o == null ? (p.menor ? const Color(0xFFE0B04C) : humo) : ropa[o]!, piel = p.enferma || p.mordida >= 0 ? const Color(0xFF9CBF7F) : _pieles[p.id * 3 % 4];
+    return {
+      ..._tinte, 'h': p.mayor ? const Color(0xFFD5D8DE) : _pelos[p.id * 5 % 7 % 6], 's': piel, 'S': _mas(piel, -.2), 'f': _mas(piel, .15), 'e': tintaA, //
+      'c': c, 'C': _mas(c, -.28), 'L': _mas(c, .22), 'j': _mas(c, -.5), 't': const [Color(0xFF3D4259), Color(0xFF54443C), Color(0xFF2E3B3A)][p.id % 3], 'q': const Color(0xFF2B2024),
+    };
+  }
+
+  /// Dónde caen los pies dentro de la imagen de una persona.
+  static const piePersona = Offset(17, 29);
+
+  /// Alguien. `paso` es la pierna (0 quieto, 1 a 4 andando); `fase`, el momento del gesto: 0 coge impulso, 1 baja, 2 golpea, 3 recoge.
+  static ui.Image persona(Persona p, {int paso = 0, Pose pose = Pose.pie, int fase = 0, bool izquierda = false, bool espaldas = false, Arma? arma, bool util = false, String lleva = '', Color? panuelo}) {
     final o = p.oficio, malo = p.enferma || p.mordida >= 0, rizo = p.id * 7 % 5;
-    return _hechos['g${p.id % 84}${o?.index}$malo${p.mayor}${p.menor}${p.rebelde}$paso$cama$izquierda$espaldas${arma?.index}$util$golpe${panuelo?.toARGB32()}'] ??= () {
-      final c = o == null ? (p.menor ? const Color(0xFFE0B04C) : humo) : ropa[o]!, piel = malo ? const Color(0xFF9CBF7F) : _pieles[p.id * 3 % 4];
-      final t = {
-        ..._tinte, 'h': p.mayor ? const Color(0xFFD5D8DE) : _pelos[p.id * 5 % 7 % 6], 's': piel, 'S': _mas(piel, -.2), 'f': _mas(piel, .15), 'e': tintaA, //
-        'c': c, 'C': _mas(c, -.28), 'L': _mas(c, .22), 'j': _mas(c, -.5), 't': const [Color(0xFF3D4259), Color(0xFF54443C), Color(0xFF2E3B3A)][p.id % 3], 'q': const Color(0xFF2B2024),
+    return _hechos['g${p.id % 84}${o?.index}$malo${p.mayor}${p.menor}${p.rebelde}$paso${pose.index}$fase$izquierda$espaldas${arma?.index}$util$lleva${panuelo?.toARGB32()}'] ??= () {
+      final t = tonos(p), l = Lienzo(34, 30), bebe = p.menor, falda = !bebe && pose == Pose.pie && (o == Oficio.sanador || o == Oficio.educador || o == Oficio.hogar || o == null && p.id.isEven);
+      // El cuerpo se echa hacia atrás para coger impulso y hacia delante al golpear.
+      final golpe = pose == Pose.golpea, inclina = golpe ? const [-1, 0, 1, 1][fase] : pose == Pose.agachada ? 2 : 0, baja = pose == Pose.sentada ? 3 : pose == Pose.agachada ? 2 + fase % 2 : golpe && fase == 2 ? 1 : paso.isEven && paso > 0 ? -1 : 0;
+      // De abajo arriba. Los pies, siempre en la fila 28.
+      final pie = bebe ? 26 : 25, tronco = (bebe ? 23 : 20) + baja, cab = tronco - 6, x = 13 + inclina, y = cab;
+      if (o == Oficio.explorador) l.pon(const ['.mmm', 'mMMM', 'mMlM', 'mMMM', 'mmmm', '.mmm'], x - 4, tronco - 1, t);
+      if (rizo > 2 && !bebe && !espaldas) l.pon(const ['hh', 'hh', 'hh', 'hh'], x - 1, cab + 4, t);
+      final pierna = switch (pose) {
+        Pose.sentada => const ['', '.tttttt', '.ttttttt', '......qq'],
+        Pose.agachada => const ['', '.tttttt', 'ttt.ttt', 'qqq.qqq'],
+        Pose.golpea => const ['.tttt..', '.tt.tt.', 'tt...tt', 'qq...qqq'],
+        _ => _piernas[const [0, 1, 0, 2, 0][paso]],
       };
-      if (cama) {
-        return (Lienzo(18, 7)
-              ..pon(_dibujos['cama']!, 1, 1, t)
-              ..contorno())
-            .imagen(espejo: izquierda);
-      }
-      final l = Lienzo(28, 26), bebe = p.menor, falda = !bebe && (o == Oficio.sanador || o == Oficio.educador || o == Oficio.hogar || o == null && p.id.isEven);
-      // De abajo arriba. Los pies, siempre en la fila 24.
-      final pie = bebe ? 22 : 21, tronco = bebe ? 19 : 16, cab = tronco - 6;
-      if (o == Oficio.explorador) l.pon(const ['.mmm', 'mMMM', 'mMlM', 'mMMM', 'mmmm', '.mmm'], 6, tronco - 1, t);
-      if (rizo > 2 && !bebe && !espaldas) l.pon(const ['hh', 'hh', 'hh', 'hh'], 9, cab + 4, t);
       l
-        ..pon(bebe ? _piernas[paso].sublist(1) : falda ? (paso == 1 ? [..._tunica.take(3), 'q...q..'] : _tunica) : _piernas[paso], 10, pie, t)
-        ..pon(bebe ? _torso.sublist(1, 4) : _torso, 10, tronco, t);
+        ..pon(bebe ? pierna.sublist(1) : falda ? (paso.isOdd ? [..._tunica.take(3), 'q...q..'] : _tunica) : pierna, 13, pie, t)
+        ..pon(bebe ? _torso.sublist(1, 4) : _torso, x, tronco, t);
       if (!espaldas) {
-        if (o == Oficio.carnicero) l.pon(const ['www', 'wwwn', 'wwrn', 'wwwn'], 13, tronco + 1, t);
-        if (o == Oficio.herrero) l.pon(const ['mm', 'mmmm', 'mmmm', 'mmmm', 'mmmm', 'mm.m'], 13, tronco, t);
-        if (o == Oficio.hogar) l.pon(const ['ww', 'wwww', 'wwww', 'wwwn', 'wwwn'], 13, tronco + 2, t);
-        if (o == Oficio.guardia) l.pon(const ['y', 'y', 'y'], 14, tronco + 1, t);
-        if (o == Oficio.lenador) l.pon(const ['m..m', 'm..m', 'm..m'], 12, tronco, t);
+        if (o == Oficio.carnicero) l.pon(const ['www', 'wwwn', 'wwrn', 'wwwn'], x + 3, tronco + 1, t);
+        if (o == Oficio.herrero) l.pon(const ['mm', 'mmmm', 'mmmm', 'mmmm', 'mmmm', 'mm.m'], x + 3, tronco, t);
+        if (o == Oficio.hogar) l.pon(const ['ww', 'wwww', 'wwww', 'wwwn', 'wwwn'], x + 3, tronco + 2, t);
+        if (o == Oficio.guardia) l.pon(const ['y', 'y', 'y'], x + 4, tronco + 1, t);
+        if (o == Oficio.lenador || o == Oficio.cantero) l.pon(const ['m..m', 'm..m', 'm..m'], x + 2, tronco, t);
       }
-      l.pon(espaldas ? _nuca : _cara, 10, cab, t);
-      if (!espaldas && !bebe && p.id % 3 == 1) l.pon(const ['.hhhh', 'hhhhh', '.hhh'], 12, cab + 4, t);
+      l.pon(espaldas ? _nuca : _cara, x, y, t);
+      if (!espaldas && !bebe && p.id % 3 == 1) l.pon(const ['.hhhh', 'hhhhh', '.hhh'], x + 2, y + 4, t);
       if (p.rebelde) {
-        l.pon(const ['.......', 'rrrrrrr', 'rRrrrrr', 'r'], 10, cab - 1, t);
-        l.caja(8, cab + 1, 2, 1, rojoA);
+        l.pon(const ['.......', 'rrrrrrr', 'rRrrrrr', 'r'], x, y - 1, t);
+        l.caja(x - 2, y + 1, 2, 1, rojoA);
       } else if (_gorros[o] case final (List<String>, int, int) g) {
-        l.pon(espaldas && o == Oficio.inventor ? const ['', 'YYYYYYY'] : g.$1, 10 + g.$2, cab + g.$3, t);
+        l.pon(espaldas && o == Oficio.inventor ? const ['', 'YYYYYYY'] : g.$1, x + g.$2, y + g.$3, t);
       }
       if (panuelo != null) {
-        l.caja(10, tronco - 1, 7, 2, panuelo);
-        l.caja(9, tronco, 2, 3, _mas(panuelo, -.2));
+        l.caja(x, tronco - 1, 7, 2, panuelo);
+        l.caja(x - 1, tronco, 2, 3, _mas(panuelo, -.2));
       }
       // Los brazos, y lo que llevan en la mano.
       final cosa = arma != null ? _armas[arma]! : util ? _utiles[o] : null, brazo = bebe ? tronco : tronco + 1;
-      if (cosa == null) {
-        final d = paso == 1 ? 1 : 0;
+      if (_cargas[lleva] case final (List<String>, int, int) g) {
+        final alHombro = g.$3 < 2;
         l
-          ..pon(const ['C', 'C', 'S'], 9 - d, brazo, t)
-          ..pon(const ['c', 'c', 's'], 17 + d, brazo, t);
+          ..pon(g.$1, x + g.$2, tronco + g.$3 - (alHombro ? 1 : 2), t)
+          ..pon(alHombro ? const ['.s', '.c', 'cc'] : const ['cc', '.cs'], x + 5, tronco - (alHombro ? 1 : -1), t);
+      } else if (golpe && cosa != null) {
+        // La herramienta va por encima del hombro y baja con todo el cuerpo.
+        final (mx, my, g) = const [(4.0, -3.0, -48.0), (7.0, -3.0, 18.0), (8.0, 3.0, 96.0), (8.0, 2.0, 78.0)][fase];
+        l.gira(cosa, x + mx, brazo + my, g, t);
+        for (var k = 0; k <= 3; k++) {
+          l.caja(x + 4 + (mx - 4) * k / 3, brazo + my * k / 3, 2, 2, k == 3 ? t['s'] : t['c']);
+        }
+      } else if (pose == Pose.agachada) {
+        l.pon(fase.isEven ? const ['cc..', '.cc.', '..cs'] : const ['cc..', '.ccs'], x + 5, brazo, t);
+      } else if (pose == Pose.sentada) {
+        l.pon(fase.isEven ? const ['ccs', '...'] : const ['cc.', '.cs'], x + 5, brazo, t);
+      } else if (cosa == null) {
+        final d = paso.isOdd ? 1 : 0;
+        l
+          ..pon(const ['C', 'C', 'S'], x - 1 - d, brazo, t)
+          ..pon(const ['c', 'c', 's'], x + 7 + d, brazo, t);
       } else {
-        l.pon(const ['C', 'C', 'S'], 9, brazo, t);
-        if (golpe || arma == Arma.mosquete || arma == Arma.ballesta) {
+        l.pon(const ['C', 'C', 'S'], x - 1, brazo, t);
+        if (arma == Arma.mosquete || arma == Arma.ballesta) {
           final f = _tumba(cosa);
           l
-            ..pon(f, 18, brazo + 1 - f.length ~/ 2, t)
-            ..pon(const ['cccs'], 15, brazo + 1, t);
+            ..pon(f, x + 8, brazo + 1 - f.length ~/ 2, t)
+            ..pon(const ['cccs'], x + 5, brazo + 1, t);
         } else {
           l
-            ..pon(cosa, 18, max(1, brazo + 4 - cosa.length), t)
-            ..pon(const ['.c.', 'ccs'], 16, brazo, t);
+            ..pon(cosa, x + 8, max(1, brazo + 4 - cosa.length), t)
+            ..pon(const ['.c.', 'ccs'], x + 6, brazo, t);
         }
       }
       l.contorno();
