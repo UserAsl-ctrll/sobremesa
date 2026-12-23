@@ -2,7 +2,6 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -10,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'aldea_guardado.dart';
 import 'aldea_mapa.dart';
 import 'aldea_reglas.dart';
 import 'diseno.dart' show toque;
@@ -17,6 +17,7 @@ import 'memoria.dart';
 import 'sonido.dart';
 
 part 'aldea_fuera.dart';
+part 'aldea_hablar.dart';
 part 'aldea_paneles.dart';
 part 'aldea_piezas.dart';
 
@@ -24,8 +25,12 @@ String _dias(double x) => x > 60 ? '+60 días' : x >= 10 ? '${x.floor()} días' 
 
 const _guia = [
   ('Gobiernas a dieciocho personas', 'Es invierno y fuera del muro andan los muertos. Tu meta: llegar a la primavera, el día ${finInvierno + 1}, con la aldea viva y contigo al mando.'),
-  ('No mueves a nadie. Das órdenes', 'Llevas la economía, las leyes y las decisiones gordas. Las casas, el muro, los amores y las peleas son cosa suya: la aldea crece sola con lo que haya.'),
+  ('Eres uno más', 'Tu figura lleva capucha y una flecha encima. Toca el suelo para andar y toca a alguien para hablar, echar una mano o hacerle un regalo. El día no da para todo el mundo: elegir con quién estás también es gobernar.'),
+  ('Gánate a la gente', 'Cada persona te aprecia más o menos, y se fía o no de tu palabra. Lo que prometes queda apuntado. Quien te quiere te avisa y te defiende. Quien no, primero deja de saludarte, luego habla mal de ti y al final actúa: siempre hay tiempo de arreglarlo.'),
+  ('Das órdenes, no empujones', 'Llevas la economía, las leyes y las decisiones gordas. Las casas, el muro, los amores y las peleas son cosa suya: la aldea crece sola con lo que haya.'),
   ('Todo el mundo recuerda', 'Si alguien pasa hambre, pierde a un ser querido o le quitas la razón, no se le olvida. Toca a una persona y verás qué siente, qué recuerda y por qué te apoya o no.'),
+  ('Aprenden solos', 'Cada aldea esconde la mejor manera de pescar, cazar, talar, picar y explorar. La gente prueba, compara y se lo cuenta junto al fuego. Si muere quien sabía y no se lo enseñó a nadie, se pierde.'),
+  ('Animales', 'Los perros avisan de los ataques. Gallinas y cabras dan de comer. Los ciervos salen de la caza que queda: si se acaban, bajan los lobos. A un animal suelto se le gana con comida y paciencia.'),
   ('Tres formas de mandar', 'En democracia, la asamblea puede decirte que no y te pueden echar en las urnas. En dictadura mandas y se hace, pero el miedo hace callar a la gente. En comunismo todo es de todos, vota un consejo de oficios y hay un plan que cumplir. Si fallar da miedo, te mentirán con las cuentas.'),
   ('La gente se organiza', 'Quienes piensan parecido forman facciones, cada una con su color. Piden cosas, hacen huelgas, se pelean entre sí y ayudan si se les escucha. Contentar a una suele molestar a otra. Las verás en Gente.'),
   ('Hay más mundo', 'Mandas gente a buscar comida, hierro o medicinas, y cada salida tiene su riesgo. También hay otras aldeas: comercian, piden ayuda, exigen tributo o vienen a robar. Si montas máquinas en las puertas, la guardia las usará.'),
@@ -44,18 +49,7 @@ class AldeaPantalla extends StatefulWidget {
 class _AldeaPantallaState extends State<AldeaPantalla> {
   Memoria get m => widget.memoria;
 
-  /// La partida guardada, si la hay y se entiende.
-  (Aldea, int)? _guardada() {
-    try {
-      if (m.aMedias('aldea') case final s?) {
-        final j = jsonDecode(s) as Map<String, dynamic>;
-        return (Aldea.deJson(j), j['mapa'] as int);
-      }
-    } catch (_) {
-      m.guarda('aldea', null);
-    }
-    return null;
-  }
+  (Aldea, int)? _guardada() => aldeaGuardada(m);
 
   Future<void> _juega(Aldea a, int semilla) async {
     await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AldeaJuego(aldea: a, semilla: semilla, memoria: m)));
@@ -70,7 +64,33 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
       if (!mounted) return;
     }
     var v = m.numero('aldea_primaveras', 0) == 0 ? Invierno.suave : Invierno.duro;
+    var abrigo = m.numero('aldea_abrigo', 0);
     final g = await _panel<Gobierno>(context, 'Cómo vas a mandar', (x, pinta) => [
+          Text('Tu abrigo', style: ax(Letra.titulo, color: _naranja)),
+          const SizedBox(height: 6),
+          Row(children: [
+            for (var k = 0; k < abrigos.length; k++)
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(left: k == 0 ? 0 : 4),
+                  child: Tecla(
+                    key: ValueKey('abrigo$k'),
+                    dice: 'Abrigo ${const ['rojo', 'azul', 'amarillo', 'morado', 'verde', 'negro'][k]}',
+                    elegida: abrigo == k,
+                    color: abrigo == k ? salvia : Colors.white,
+                    relleno: const EdgeInsets.all(3),
+                    alTocar: () {
+                      toque();
+                      abrigo = k;
+                      m.ponNumero('aldea_abrigo', k);
+                      pinta();
+                    },
+                    child: AspectRatio(aspectRatio: 1, child: RawImage(image: Gente.tuBusto(k), fit: BoxFit.contain, filterQuality: FilterQuality.none)),
+                  ),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 12),
           Text('El invierno', style: ax(Letra.titulo, color: _naranja)),
           const SizedBox(height: 6),
           _elige([for (final i in Invierno.values) (i, i.nombre)], v, (i) {
@@ -87,7 +107,7 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
         ], icono: 'i_ley');
     if (g == null || !mounted) return;
     final s = Random().nextInt(1 << 30);
-    await _juega(Aldea(semilla: s, gobierno: g, invierno: v), s);
+    await _juega(Aldea(semilla: s, gobierno: g, invierno: v)..yo.color = abrigo, s);
   }
 
   @override
@@ -199,7 +219,7 @@ class _PaisajeState extends State<_Paisaje> {
 Future<void> _explica(BuildContext context) => _panel<void>(context, 'Cómo se juega', (x, _) => [
       for (final (i, (t, s)) in _guia.indexed)
         _caja([
-          Row(children: [Icono(const ['i_gente', 'i_oficio', 'i_animo', 'i_ley', 'i_apoyo', 'i_mundo', 'i_comida'][i], 28), const SizedBox(width: 10), Expanded(child: Text(t, style: ax(Letra.titulo, color: _naranja)))]),
+          Row(children: [Icono(const ['i_gente', 'i_centro', 'amor', 'i_oficio', 'i_animo', 'i_idea', 'i_caza', 'i_ley', 'i_apoyo', 'i_mundo', 'i_comida'][i], 28), const SizedBox(width: 10), Expanded(child: Text(t, style: ax(Letra.titulo, color: _naranja)))]),
           const SizedBox(height: 4),
           Text(s, style: ax(Letra.texto)),
         ]),
@@ -238,6 +258,10 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
   double _escala0 = 1, _alto = 0;
   Offset _foco = Offset.zero;
 
+  /// A quién has tocado: una persona o un animal, por su número. Y si la vista va detrás de ti.
+  int _tocada = -1;
+  bool _sigue = false;
+
   @override
   void initState() {
     super.initState();
@@ -246,7 +270,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
       _pon(0);
       _guarda();
     });
-    _noticia = a.paso == 0 ? 'Mira Economía y pon el tiempo en marcha' : 'Día ${a.dia}. Pon el tiempo en marcha';
+    _noticia = a.paso == 0 ? 'Toca el suelo para andar y a la gente para hablar' : 'Día ${a.dia}. Pon el tiempo en marcha';
     _noticiaHasta = double.infinity;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && a.asuntos.isNotEmpty) _enfoca(a.asuntos.first);
@@ -262,7 +286,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     super.dispose();
   }
 
-  void _guarda() => widget.memoria.guarda('aldea', a.final_ == null ? jsonEncode({...a.aJson(), 'mapa': widget.semilla}) : null);
+  void _guarda() => guardaAldea(widget.memoria, a, widget.semilla);
 
   void _pon(int r) {
     if (r > 0 && (a.final_ != null || a.asuntos.isNotEmpty || _abierto)) return;
@@ -284,7 +308,15 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     var cambia = false;
     while (_debe >= 1) {
       _debe -= 1;
+      final con = a.yo.ayuda ? a.persona(a.yo.con) : null;
       mundo.avanza();
+      if (con != null && !a.yo.ayuda && con.charlado['ayuda'] == a.dia) _di('Has pasado dos horas con ${con.nombre}. ${a.lazo(con).nombre}.');
+      if (a.yo.llegado && !a.yo.ayuda && a.asuntos.isEmpty && a.final_ == null) {
+        _debe = 0;
+        mundo.parte = 1;
+        unawaited(_llega());
+        return;
+      }
       if (a.paso % 3 == 0) cambia = true;
       _suena();
       if (a.dia != _dia) {
@@ -304,8 +336,62 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
       }
     }
     mundo.parte = _debe.clamp(0, 1);
+    if (_sigue) {
+      final o = iso(mundo.donde(Mundo.tu, a.yo.sitio));
+      mundo.vista = Offset.lerp(mundo.vista, o, min(1, dt * 3))!;
+      if (a.yo.destino == null) _sigue = false;
+    }
     mundo.avisa();
     if (cambia || mundo.reloj > _noticiaHasta && _noticia != null) setState(() {});
+  }
+
+  void _di(String t) {
+    _noticia = t;
+    _noticiaHasta = mundo.reloj + 6;
+  }
+
+  /// Pone el tiempo en marcha para que puedas andar, y la vista te acompaña.
+  void _anda() {
+    _sigue = true;
+    if (ritmo == 0) _pon(1);
+    setState(() {});
+  }
+
+  void _toca(int id) {
+    toque();
+    mundo.elegida = a.persona(id) == null ? -1 : id;
+    setState(() => _tocada = id);
+    mundo.avisa();
+  }
+
+  void _suelta() {
+    mundo.elegida = -1;
+    setState(() => _tocada = -1);
+    mundo.avisa();
+  }
+
+  void _tocaMapa(Offset o) {
+    if (a.asuntos.isNotEmpty) return;
+    final p = mundo.enPunto(o), b = p == null ? mundo.bichoEn(o) : null;
+    if (p != null || b != null) return _toca(p?.id ?? b!.id);
+    if (_tocada >= 0) _suelta();
+    if (!a.enPie) return setState(() => _di('Todavía no te tienes en pie.'));
+    a.ve(desdeIso(o));
+    _anda();
+  }
+
+  /// Has llegado hasta quien buscabas.
+  Future<void> _llega() async {
+    final p = a.persona(a.yo.con), b = a.bicho(a.yo.con), q = a.yo.quiere;
+    a.deja();
+    if (b != null) {
+      if (a.puedeAcariciar(b)) _di(a.acaricia(b));
+      _suelta();
+      return;
+    }
+    if (p == null) return;
+    if (q == Quiere.regalar) return _abre(() => _panelRegala(context, a, p));
+    if (q == Quiere.hablar && a.puedeCharlar(p)) await _abre(() => _panelHabla(context, a, p));
   }
 
   void _suena() {
@@ -388,6 +474,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     _abierto = false;
     if (!mounted) return;
     _guarda();
+    _tocada = -1;
     mundo
       ..elegida = -1
       ..avisa();
@@ -422,6 +509,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
                   _foco = d.localFocalPoint;
                 },
                 onScaleUpdate: (d) {
+                  _sigue = false;
                   mundo
                     ..escala = _escala0 * d.scale
                     ..arrastra(d.localFocalPoint - _foco)
@@ -429,10 +517,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
                     ..avisa();
                   _foco = d.localFocalPoint;
                 },
-                onTapUp: (d) {
-                  final p = mundo.enPunto(mundo.alDibujo(d.localPosition, s));
-                  if (p != null && a.asuntos.isEmpty) unawaited(_ficha(p));
-                },
+                onTapUp: (d) => _tocaMapa(mundo.alDibujo(d.localPosition, s)),
                 child: RepaintBoundary(child: CustomPaint(painter: MapaPintor(mundo, quieto: quieto), size: Size.infinite)),
               ),
             ),
@@ -456,7 +541,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
                           ]),
                         ),
                         const SizedBox(height: 8),
-                        _mandos(),
+                        _abajo(),
                       ] else
                         Expanded(child: Align(alignment: Alignment.bottomCenter, child: _asunto(asunto))),
                     ]),
@@ -468,6 +553,19 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
         }),
       ),
     );
+  }
+
+  /// La barra de quien has tocado, o los mandos de siempre.
+  Widget _abajo() {
+    void va(Quiere q) {
+      toque();
+      a.veA(_tocada, q);
+      _anda();
+    }
+
+    if (a.persona(_tocada) case final p?) return _BarraPersona(a, p, alHacer: va, alVer: () => unawaited(_ficha(p)), alCerrar: _suelta);
+    if (a.bicho(_tocada) case final b?) return _BarraBicho(a, b, alIr: () => va(Quiere.bicho), alCerrar: _suelta);
+    return _mandos();
   }
 
   /// Volver, el día con el sol o la luna por donde van, y el paso del tiempo.
@@ -506,7 +604,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
         for (final (n, (t, i, f)) in [
           ('Acercar', 'i_mas', () => mundo.escala *= 1.5),
           ('Alejar', 'i_menos', () => mundo.escala /= 1.5),
-          ('Ir a la hoguera', 'i_centro', () => mundo..escala = 0..mira(centro)),
+          ('Ir a donde estás', 'i_centro', () => mundo..escala = 0..mira(a.yo.sitio)),
         ].indexed)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -563,7 +661,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
             ('aldea', 'Aldea', 'i_obra', () => _panelAldea(context, a), a.alRaso.isNotEmpty),
             ('saber', 'Inventos', 'i_idea', () => _panelSaber(context, a), false),
             ('mundo', 'Mundo', 'i_mundo', () => _panelMundo(context, a), false),
-            ('gente', 'Gente', 'i_gente', () => _panelGente(context, a), a.conocidas.any((x) => x.trato < -12 && a.puedeHablar(x))),
+            ('gente', 'Gente', 'i_gente', () => _panelGente(context, a), a.conocidas.any((x) => x.trato < -12 && a.puedeHablar(x)) || a.promesas.any((x) => x.hasta - a.dia < 2) || a.enemigos.isNotEmpty),
             ('diario', 'Diario', 'i_libro', () => _panelDiario(context, a), false),
           ])
             Expanded(

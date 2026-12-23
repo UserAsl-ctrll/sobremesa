@@ -100,6 +100,7 @@ void main() {
       await pulsa(t, 'aldea_nueva');
       expect(find.text('Cómo se juega'), findsOneWidget);
       await pulsa(t, 'aldea_entendido');
+      await pulsa(t, 'abrigo2');
       await pulsa(t, 'elige_cruel');
       expect(find.text('${Invierno.cruel.texto}.'), findsOneWidget);
       await pulsa(t, 'gobierno_comunismo');
@@ -145,7 +146,7 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets('tocar a alguien en el mapa abre su ficha, y la dictadura calla sus motivos', (t) async {
+  testWidgets('tocar a alguien en el mapa abre su barra y su ficha, y la dictadura calla sus motivos', (t) async {
     final a = Aldea(semilla: 3, gobierno: Gobierno.dictadura);
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
     final p = a.adultos.first..sitio = const Punto(28, 33);
@@ -153,11 +154,97 @@ void main() {
       if (q != p) q.sitio = const Punto(20, 20);
     }
     // La vista empieza centrada en la hoguera.
-    final r = t.getRect(k('mapa')), e = min(r.width, r.height * .8) / 232;
-    await t.tapAt(r.center + (iso(const Punto(28, 33), 9) - iso(centro)) * e);
+    final r = t.getRect(k('mapa')), e = min(r.width, r.height * .8) / 205;
+    await t.tapAt(r.center + (iso(const Punto(28, 33), 6) - iso(centro)) * e);
     await t.pumpAndSettle();
+    expect(k('barra_persona'), findsOneWidget);
+    await pulsa(t, 'trato_ficha');
     expect(find.text('${p.nombre}, ${p.edad.floor()} años'), findsOneWidget);
+    expect(find.text('Vuestra relación'), findsOneWidget);
     expect(find.textContaining('No te lo va a decir'), findsOneWidget);
+  });
+
+  for (final (tam, letra) in tamanos) {
+    testWidgets('se anda, se habla, se promete y se regala en ${tam.width.toInt()} con letra $letra', (t) async {
+      final a = Aldea(semilla: 3)..comida = 200..madera = 200;
+      await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
+      final r = t.getRect(k('mapa')), e = min(r.width, r.height * .8) / 205;
+      Offset en(Punto p, [double alto = 0]) => r.center + (iso(p, alto) - iso(centro)) * e;
+      Future<void> pasa(bool Function() f, [int n = 120]) async {
+        for (var i = 0; i < n && !f(); i++) {
+          await t.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      while (a.hora < 10) {
+        a.tic();
+      }
+      final p = a.adultos.first;
+      void aparta() {
+        for (final q in a.gente) {
+          q.sitio = q == p ? const Punto(28, 32) : const Punto(20, 20);
+        }
+        for (final b in a.bichos) {
+          b.sitio = const Punto(50, 50);
+        }
+      }
+
+      // Andar: se toca el suelo, el tiempo se pone en marcha y se llega.
+      aparta();
+      a.yo.sitio = const Punto(30, 32);
+      await t.tapAt(en(const Punto(30, 29)));
+      await pasa(() => a.yo.destino == null);
+      expect(a.yo.sitio.a(const Punto(30, 29)), lessThan(1.6));
+      expect(t.takeException(), isNull);
+
+      // Hablar: se toca a la persona, se va hasta ella y se abre la conversación.
+      Future<void> tocaA(String que, String sale) async {
+        a.yo.sitio = centro;
+        aparta();
+        await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
+        await t.tapAt(en(const Punto(28, 32), 6));
+        await t.pump();
+        expect(k('barra_persona'), findsOneWidget);
+        expect(t.takeException(), isNull);
+        await t.tap(k('trato_$que'));
+        await pasa(() => k(sale).evaluate().isNotEmpty);
+        await t.pumpAndSettle();
+        expect(k(sale), findsOneWidget);
+      }
+
+      await tocaA('hablar', 'dice');
+      final paso = a.paso;
+      await pulsa(t, 'responde0');
+      expect(k('contesta'), findsOneWidget);
+      if (k('pregunta').evaluate().isNotEmpty) await pulsa(t, 'pregunta');
+      expect(a.paso, paso, reason: 'el tiempo se para mientras se habla');
+      await t.ensureVisible(k('despide'));
+      await t.tap(k('despide'));
+      await pasa(() => k('contesta').evaluate().isEmpty);
+
+      await tocaA('regalar', 'regalo_dicho');
+      final comida = a.comida, madera = a.madera;
+      await pulsa(t, 'regalo_${Regalo.values.firstWhere(a.tengo).name}');
+      expect(a.comida + a.madera, lessThan(comida + madera));
+      await t.tap(k('regalo_listo'));
+      await pasa(() => k('regalo_listo').evaluate().isEmpty);
+      await t.tap(k('ritmo0'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('lo prometido y quien va contra ti encabezan Gente, y se le puede vigilar', (t) async {
+    final a = Aldea(semilla: 3), p = a.adultos.first..fase = 2;
+    p.carino = -60;
+    await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: const Size(320, 568));
+    await t.tap(k('panel_gente'));
+    await t.pumpAndSettle();
+    expect(find.text('Quien va contra ti'), findsOneWidget);
+    await pulsa(t, 'enemigo_${p.id}');
+    await pulsa(t, 'vigila');
+    expect(a.vigilada(p), isTrue);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('votar una ley enseña el resultado y sale al volver a entrar', (t) async {

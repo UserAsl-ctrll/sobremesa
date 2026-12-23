@@ -15,7 +15,7 @@ import 'aldea_maqueta.dart';
 import 'aldea_reglas.dart';
 
 export 'aldea_dibujos.dart';
-export 'aldea_maqueta.dart' show Maquetas, altoDe;
+export 'aldea_maqueta.dart' show Maquetas, altoDe, desdeIso, iso;
 
 part 'aldea_escena.dart';
 
@@ -39,10 +39,13 @@ class Mundo extends ChangeNotifier {
   /// Lo que se puede bajar de más, en píxeles de pantalla, cuando una tarjeta tapa la parte de abajo.
   double margen = 0;
   int elegida = -1;
+
+  /// Tu número en `antes`.
+  static const tu = -2;
   void avisa() => notifyListeners();
 
   void avanza() {
-    antes = {for (final p in a.gente) p.id: p.sitio, for (final x in a.zombis) x.id: x.sitio};
+    antes = {for (final p in a.gente) p.id: p.sitio, for (final x in a.zombis) x.id: x.sitio, for (final b in a.bichos) b.id: b.sitio, tu: a.yo.sitio};
     a.tic();
   }
 
@@ -57,8 +60,8 @@ class Mundo extends ChangeNotifier {
   void arrastra(Offset d) => vista -= d / escala;
   void encuadra(Size s) {
     final minima = min(s.width / 940, s.height / 620);
-    if (escala == 0) escala = lejos ? minima : max(minima, min(s.width, s.height * .8) / 232);
-    escala = escala.clamp(minima, 6);
+    if (escala == 0) escala = lejos ? minima : max(minima, min(s.width, s.height * .8) / 205);
+    escala = escala.clamp(minima, 9);
     final w = max(0.0, 480 - s.width / escala / 2), h = s.height / escala / 2, sobra = 70 / escala;
     vista = Offset(vista.dx.clamp(-w, w), h * 2 > 590 ? 222 + (margen > 0 ? margen / escala / 2 : 0) : vista.dy.clamp(h - 74 - sobra, 500 - h + sobra + margen / escala));
   }
@@ -66,10 +69,10 @@ class Mundo extends ChangeNotifier {
   Offset alDibujo(Offset o, Size s) => vista + (o - s.center(Offset.zero)) / escala;
   Persona? enPunto(Offset toque) {
     Persona? r;
-    var m = max(13.0, 24 / escala);
+    var m = max(9.0, 24 / escala);
     for (final p in a.gente) {
       // Se toca el cuerpo, que queda por encima de los pies.
-      final d = (iso(donde(p.id, p.sitio), 9) - toque).distance;
+      final d = (iso(donde(p.id, p.sitio), 6) - toque).distance;
       if (d < m) {
         m = d;
         r = p;
@@ -77,13 +80,24 @@ class Mundo extends ChangeNotifier {
     }
     return r;
   }
+
+  /// El animal de casa, o que se deja ganar, que hay en un punto.
+  Bicho? bichoEn(Offset toque) {
+    for (final b in a.bichos) {
+      if (b.especie.deCasa && (iso(donde(b.id, b.sitio), 3) - toque).distance < max(7.0, 20 / escala)) return b;
+    }
+    return null;
+  }
 }
 
 /// Desde este acercamiento empiezan a irse los tejados. Medio punto después, las casas se ven enteras por dentro.
 const cerca = 2.0;
 
+/// Donde atracan los barcos.
+const muelle = Punto(6.4, 42.6);
+
 /// Los sitios de la ruina: qué, dónde.
-const _ruinas = [(0, 44.4, 4.4), (1, 51.8, 11.6), (2, 45.4, 13.2), (3, 49.4, 5.6)];
+const _ruinas = [(0, 44.4, 4.4), (1, 51.8, 11.6), (2, 45.4, 13.2), (3, 49.4, 5.6), (4, 42.2, 9.4)];
 
 class MapaPintor extends CustomPainter {
   MapaPintor(this.m, {this.quieto = false}) : super(repaint: m);
@@ -187,13 +201,21 @@ class MapaPintor extends CustomPainter {
     for (final (n, x, y) in _ruinas) {
       final o = iso(Punto(x, y));
       if (!amplia.inflate(60).contains(o)) continue;
-      bloque(Punto(x, y), n == 3 ? .8 : 2, const [66.0, 44.0, 14.0, 9.0][n]);
+      bloque(Punto(x, y), n > 2 ? .8 : 2, const [66.0, 44.0, 14.0, 9.0, 14.0][n]);
       cosas.add((x + y, () => c.drawImage(Maquetas.ruina(n, !verde), o - Maquetas.pieRuina, q)));
     }
-    for (final (x, y) in const [(9.0, 22.0), (47.5, 34.0), (12.0, 30.0)]) {
-      final o = iso(Punto(x, y));
-      tumba(Dibujos.de('ciervo'), o, const Offset(5, 10));
-      cosas.add((x + y, () => pon(Dibujos.de('ciervo'), o)));
+    for (final b in a.bichos) {
+      if (!mios && !b.vive) continue;
+      final s = m.donde(b.id, b.sitio), o = iso(s, b.vive ? 0 : relieve(s.x, s.y)), viene = m.antes[b.id], d = viene == null ? Offset.zero : iso(b.sitio) - iso(viene), va = d.distance > .6;
+      // De noche los de casa duermen; quietos, mueven la cabeza de vez en cuando.
+      final f = va ? (m.reloj * 7 + b.id).floor() % 2 : b.vive && a.noche ? 0 : (m.reloj * .7 + b.id * .37) % 1 > .8 ? 1 : 0, izq = va ? d.dx < 0 : (b.id * 7 + (m.reloj * .1).floor()) % 3 == 0;
+      final i = Gente.animal(b.especie, b.id, paso: f, izquierda: izq), vuela = b.especie == Especie.cuervo && va ? 14.0 : 0.0;
+      pisa(o, i.width * .55);
+      cosas.add((s.x + s.y, () => pon(i, o - Offset(0, vuela - 1))));
+    }
+    {
+      final o = iso(muelle);
+      cosas.add((muelle.x + muelle.y - 1.6, () => img(Maquetas.muelle(), o, Maquetas.pieMuelle)));
     }
     // La flota crece con lo que sabéis: balsa, bote y velero.
     final barco = a.sabe(Invento.barca) ? 2 : a.sabe(Invento.redes) ? 1 : 0;
@@ -213,6 +235,17 @@ class MapaPintor extends CustomPainter {
     for (final t in a.tumbas) {
       suelta('tumba', t);
     }
+    // Rincones que salen cuando hay quien los use.
+    if (a.enCasa(Especie.gallina) + a.enCasa(Especie.cabra) > 0) {
+      const k = Animales.corral, pie = Offset(40, 30);
+      final o = iso(k);
+      suelta('gallinero', Punto(k.x + .1, k.y - Animales.corralY + .3));
+      cosas
+        ..add((k.x + k.y - 2.3, () => img(Maquetas.cerca(false), o, pie)))
+        ..add((k.x + k.y + 2, () => img(Maquetas.cerca(true), o, pie)));
+    }
+    if (a.gente.any((p) => p.edad > 3 && p.edad < 14)) suelta(!quieto && a.gente.any((p) => p.menor && p.hace == Hace.fuego) && sin(m.reloj * 2.4) > 0 ? 'columpio1' : 'columpio0', const Punto(26.4, 35.6));
+    if (a.cuantos(Oficio.hogar) > 0 && !a.ventisca) suelta('tendedero', const Punto(22, 30.4));
     if (!verde && a.dia > 2) suelta('muneco', const Punto(31.9, 34.3));
     if (a.cuantos(Oficio.hogar) > 0) {
       suelta('caldero', const Punto(28, 30.4));
@@ -321,8 +354,8 @@ class MapaPintor extends CustomPainter {
       final sube = p.oficio == Oficio.guardia || p.hace == Hace.pelea ? _alturaMuro(a, s) : 0.0, o = suelo - Offset(0, sube);
       alturas[p.id] = sube;
       if (cama) {
-        final z = casa == null || casa.que == Edificio.tienda ? 0 : p.hace == Hace.duerme && p.plaza > 5 ? 13 : 3, raso = casa == null, t = o - Offset(0, z.toDouble());
-        if (p.hace == Hace.duerme && (raso || p.plaza % 3 == 0)) duermen.add((t + Offset(raso && p.id.isOdd ? 6 : -6, -10), p.id));
+        final z = casa == null || casa.que == Edificio.tienda ? 0 : p.hace == Hace.duerme && p.plaza > 5 ? 12 : 2, raso = casa == null, t = o - Offset(0, z.toDouble());
+        if (p.hace == Hace.duerme && (raso || p.plaza % 3 == 0)) duermen.add((t + Offset(raso && p.id.isOdd ? 4 : -4, -7), p.id));
         cosas.add((s.x + s.y + z * .01, () {
           if (p.id == m.elegida) _anillo(c, t);
           img(Maquetas.durmiente(p, sin(m.reloj * 1.5 + p.id) > 0 ? 1 : 0, saco: raso, espejo: raso && p.id.isOdd), t, const Offset(14, 13));
@@ -332,43 +365,57 @@ class MapaPintor extends CustomPainter {
       final protesta = p.rebelde || p.huelga >= a.dia && p.hace == Hace.protesta, d = p.destino ?? p.sitio;
       final g = va || protesta ? null : _gestoDe(c, p, s, casa == null, pon);
       // Mira hacia donde va, en pantalla. Quieto, hacia lo que hace.
-      final rumbo = va ? iso(d) - iso(p.sitio) : g?.mira != null ? iso(g!.mira!) - suelo : Offset(p.id.isEven ? 1 : -1, 0);
-      final bota = p.globo == 'fiesta' && p.globoHasta > a.paso && (anda * .6 + p.id).floor().isEven ? 2.0 : 0.0;
+      // Al pasar tú, quien te aprecia te mira y quien no te puede ver te da la espalda.
+      final tuya = !va && g?.pose != Pose.golpea && p.hace != Hace.trabaja && s.a(a.yo.sitio) < 3.2 ? iso(m.donde(Mundo.tu, a.yo.sitio)) - suelo : Offset.zero;
+      final rumbo = va ? iso(d) - iso(p.sitio) : tuya != Offset.zero ? (p.fase > 0 ? -tuya : tuya) : g?.mira != null ? iso(g!.mira!) - suelo : Offset(p.id.isEven ? 1 : -1, 0);
+      final bota = p.globo == 'fiesta' && p.globoHasta > a.paso && (anda * .6 + p.id).floor().isEven ? 2.0 : g?.sube ?? 0;
       final lleva = p.lleva == 'tabla' ? 'tabla' : p.carga < 1 || !va && p.hace == Hace.trabaja ? '' : p.lleva == 'comida' ? (p.oficio == Oficio.pescador ? 'pescado' : 'ciervo') : p.lleva;
-      final i = Dibujos.persona(
+      final i = Gente.persona(
         p,
         paso: va ? 1 + (anda + p.id).floor() % 4 : 0,
         pose: g?.pose ?? Pose.pie,
         fase: g?.fase ?? 0,
         izquierda: rumbo.dx < 0,
-        espaldas: rumbo.dy < -rumbo.dx.abs() * .3 - 1 && (va || g?.pose == Pose.sentada),
+        cara: caraDe(p),
+        espaldas: rumbo.dy < -rumbo.dx.abs() * .3 - 1 && (va || tuya != Offset.zero || g?.pose == Pose.sentada || p.hace == Hace.boda || p.hace == Hace.duelo),
         arma: protesta ? null : g?.arma ?? (va && p.oficio == Oficio.guardia ? a.mejorArma : null),
         util: g?.util ?? va && p.hace == Hace.trabaja && lleva.isEmpty,
         lleva: g?.pose == Pose.golpea ? '' : lleva,
         panuelo: p.bando != null && conocidas.contains(p.bando) ? Color(p.bando!.color) : null,
       );
       if (sube == 0) {
-        pisa(o, 11);
+        pisa(o, 8);
         final f = s.a(centro);
         if (deNoche && f < 9 && f > 1 && a.madera > 0) {
           // De noche, la sombra huye del fuego.
           final w = (suelo - iso(centro)) / (suelo - iso(centro)).distance;
-          tumba(i, o, Dibujos.piePersona, w.dx * 1.2, w.dy.abs() < .2 ? .2 : w.dy);
+          tumba(i, o, Gente.pie, w.dx * 1.2, w.dy.abs() < .2 ? .2 : w.dy);
         } else {
-          tumba(i, o, Dibujos.piePersona);
+          tumba(i, o, Gente.pie);
         }
       }
       cosas.add((s.x + s.y, () {
         if (p.id == m.elegida) _anillo(c, o);
         g?.detras?.call(o);
-        img(i, o + Offset(0, 1 - bota), Dibujos.piePersona);
+        img(i, o + Offset(0, 1 - bota), Gente.pie);
         g?.delante?.call(o);
-        if (protesta) pon(Dibujos.de(a.guerra ? 'antorcha' : 'pancarta'), o + const Offset(6, -11));
+        if (protesta) pon(Dibujos.de(a.guerra ? 'antorcha' : 'pancarta'), o + const Offset(4, -8));
+        // Una pelea levanta polvo.
+        if (p.globo == 'rayo' && p.globoHasta > a.paso && !quieto) {
+          for (var k = 0; k < 6; k++) {
+            final t = (m.reloj * 1.8 + k / 6) % 1, x = k * 1.05;
+            c.drawRect(Rect.fromCenter(center: o + Offset(cos(x) * (4 + t * 6), sin(x) * 2 - 3 - t * 5), width: 5 - t * 3, height: 5 - t * 3), Paint()..color = (k.isEven ? Colors.white : const Color(0xFFD8CBB8)).withValues(alpha: .9 * (1 - t)));
+          }
+        }
       }));
     }
+    _tu(c, a, suma: (k, f) => cosas.add((k, f)), img: img, sombra: (i, o) {
+      pisa(o, 8);
+      tumba(i, o, Gente.pie);
+    });
     for (final x in a.zombis) {
-      final s = m.donde(x.id, x.sitio), o = iso(s), i = Dibujos.zombi((m.reloj * (x.tipo == Muerto.corredor ? 5 : 2.5) + x.id).floor() % 2, x.tipo, x.id, o.dx > 0);
-      pisa(o, x.tipo == Muerto.bruto ? 18 : 11);
+      final s = m.donde(x.id, x.sitio), o = iso(s), i = Gente.zombi((m.reloj * (x.tipo == Muerto.corredor ? 5 : 2.5) + x.id).floor() % 2, x.tipo, x.id, o.dx > 0);
+      pisa(o, x.tipo == Muerto.bruto ? 13 : 8);
       tumba(i, o, Offset(i.width / 2, i.height - 2));
       cosas.add((s.x + s.y, () => pon(i, o + const Offset(0, 2))));
     }
@@ -386,7 +433,7 @@ class MapaPintor extends CustomPainter {
 
     for (final (de, al, arma, cuando) in a.disparos) {
       if (cuando < a.paso - 1) continue;
-      final f = iso(de, 9 + _alturaMuro(a, de)), g = iso(al, 8);
+      final f = iso(de, 6 + _alturaMuro(a, de)), g = iso(al, 6);
       c.drawLine(arma == Arma.mosquete ? f : Offset.lerp(f, g, .55)!, g, Paint()..color = arma == Arma.mosquete ? brasa : tintaA..strokeWidth = 1);
       c.drawRect(Rect.fromCenter(center: g, width: 3, height: 3), Paint()..color = rojoA);
     }
@@ -420,21 +467,25 @@ class MapaPintor extends CustomPainter {
     for (final x in a.zombis) {
       if (x.tipo == Muerto.saqueador) continue;
       final o = iso(m.donde(x.id, x.sitio)), i = o.dx > 0, grande = x.tipo == Muerto.bruto;
-      for (final d in grande ? const [-3.0, 1.0] : x.tipo == Muerto.corredor ? const [1.0, 3.0] : const [0.0, 2.0]) {
-        final r = Rect.fromLTWH((o.dx + (i ? -d - 1 : d)).roundToDouble(), (o.dy + (grande ? -13 : -11)).roundToDouble(), 1, 1);
+      for (final d in grande ? const [-2.0, 1.0] : x.tipo == Muerto.corredor ? const [1.0, 3.0] : const [0.0, 2.0]) {
+        final r = Rect.fromLTWH((o.dx + (i ? -d - 1 : d)).roundToDouble(), (o.dy + (grande ? -9 : -6)).roundToDouble(), 1, 1);
         c
           ..drawRect(r.inflate(1), Paint()..color = const Color(0x66FF4B4B))
           ..drawRect(r, Paint()..color = const Color(0xFFFF6B5B));
       }
       if (e < 1.2) c.drawCircle(o, 4 / e, Paint()..color = rojoA);
     }
+    _lazos(c, a, q);
     // Los bocadillos, por encima de la noche: se tienen que leer siempre.
     if (e > 1.2) {
-      for (final p in a.gente) {
-        final g = p.enferma ? 'fiebre' : p.globoHasta > a.paso ? p.globo : p.mordida >= 0 ? 'sangre' : '';
+      // Donde hay mucha gente junta, solo algunos: que se vea quién habla. Quien te busca, siempre.
+      final puestos = <Offset>[];
+      for (final p in [...a.gente.where((p) => p.busca > 0), ...a.gente.where((p) => p.busca == 0)]) {
+        final g = p.busca > 0 ? 'aviso' : p.enferma ? 'fiebre' : p.globoHasta > a.paso ? p.globo : p.mordida >= 0 ? 'sangre' : p.hace == Hace.corrillo ? 'chisme' : p.hace == Hace.duelo && p.id % 3 == 0 ? 'llanto' : p.hace == Hace.pasea && p.id < p.pareja ? 'amor' : p.hace == Hace.boda && p.id % 4 == 0 ? 'musica' : '';
         if (g.isEmpty) continue;
-        final o = iso(m.donde(p.id, p.sitio), alturas[p.id] ?? 0) + const Offset(8, -19);
-        if (!amplia.contains(o)) continue;
+        final o = iso(m.donde(p.id, p.sitio), alturas[p.id] ?? 0) + const Offset(7, -14);
+        if (!amplia.contains(o) || puestos.any((x) => (x.dx - o.dx).abs() < 24 && (x.dy - o.dy).abs() < 17)) continue;
+        puestos.add(o);
         c
           ..drawRect(Rect.fromLTWH(o.dx - 5, o.dy - 11, 9, 13), Paint()..color = tintaA)
           ..drawRect(Rect.fromLTWH(o.dx - 6, o.dy - 10, 11, 11), Paint()..color = tintaA)
@@ -512,7 +563,7 @@ class MapaPintor extends CustomPainter {
   }
 
   void _anillo(Canvas c, Offset o) => c.drawOval(
-    Rect.fromCenter(center: o, width: 22, height: 10),
+    Rect.fromCenter(center: o, width: 15, height: 7),
     Paint()
       ..color = brasa
       ..style = PaintingStyle.stroke
@@ -522,12 +573,14 @@ class MapaPintor extends CustomPainter {
   /// Lo alto que está quien pisa la pasarela. En el suelo, 0.
   double _alturaMuro(Aldea a, Punto p) {
     if (!a.dentro(p)) return 0;
-    final d = [p.y - a.muroA, a.muroB - p.x, a.muroB - p.y, p.x - a.muroA], n = d.reduce(min), lado_ = d.indexOf(n);
+    final d = [p.y - a.muroA, a.muroB - p.x, a.muroB - p.y, p.x - a.muroA], n = d.reduce(min), lado_ = d[2] < n + .1 ? 2 : d[1] < n + .1 ? 1 : d.indexOf(n);
     if (n < .2 || n > 1.7) return 0;
     final x = lado_ == 1 ? a.muroB : lado_ == 3 ? a.muroA : p.x.round(), y = lado_ == 0 ? a.muroA : lado_ == 2 ? a.muroB : p.y.round();
     if ((x - 28).abs() < 3 || (y - 28).abs() < 3) return 0;
     final t = a.muro.where((t) => t.sitio.x == x && t.sitio.y == y).firstOrNull;
-    return t == null || t.nivel < 2 || t.vida < .5 ? 0 : altoPasarela.toDouble();
+    if (t == null || t.vida < .5) return 0;
+    // Sin pasarela, quien defiende los lados de delante se sube a un cajón: si no, el muro lo tapa.
+    return t.nivel > 1 ? altoPasarela.toDouble() : lado_ == 1 || lado_ == 2 ? 9 : 0;
   }
 
   /// La hora dorada tiñe, y de noche solo se ve lo que alumbra algo: el fuego, los faroles y las ventanas.
@@ -589,22 +642,3 @@ const _humos = <Edificio, List<Offset>>{
   Edificio.cabana: [Offset(13, -38), Offset(13, -52), Offset(13, -68)],
   Edificio.taller: [Offset(-1, -46), Offset(-1, -58), Offset(6, -66)],
 };
-
-/// Una persona suelta, para las listas y las fichas.
-class Retrato extends StatelessWidget {
-  const Retrato(this.p, this.tam, {super.key});
-  final Persona p;
-  final double tam;
-  @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(tam), painter: _RetratoPintor(Dibujos.persona(p)));
-}
-
-/// Solo el busto, sin el margen que la imagen guarda para las herramientas.
-class _RetratoPintor extends CustomPainter {
-  _RetratoPintor(this.i);
-  final ui.Image i;
-  @override
-  void paint(Canvas c, Size s) => c.drawImageRect(i, const Rect.fromLTWH(7, 11, 19, 19), Offset.zero & s, Paint()..filterQuality = FilterQuality.none);
-  @override
-  bool shouldRepaint(_RetratoPintor o) => o.i != i;
-}

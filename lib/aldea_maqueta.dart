@@ -159,6 +159,7 @@ class Maquetas {
   static ui.Image pila(String que, int n) => _pila(que, n);
   static ui.Image andamio(double alto) => _andamio((alto / 6).round() * 6 + 8);
   static ui.Image durmiente(Persona p, int fase, {bool saco = false, bool espejo = false}) => _durmiente(p, fase, saco, espejo);
+  static ui.Image tuSaco(int color, int fase) => _tuSaco(color, fase);
   static ui.Image muro(bool aLoLargo, int nivel, int alto, bool nevado) => _muro(aLoLargo, nivel, alto, nevado);
   static ui.Image pasarela(int lado, int nivel) => _pasarela(lado, nivel);
   static ui.Image esquina(int nivel, bool nevado) => _esquina(nivel, nevado);
@@ -171,7 +172,7 @@ class Maquetas {
         // Hiedra que cuelga: más arriba que abajo.
         Color? hiedra(int s, int t, int h, double sitio) {
           final m = _mancha(s / 5 + sitio * 9, t / 9 + sitio);
-          return m > .62 + (h - t) / h * .5 - (s - sitio * 10).abs() * -.004 ? (_azar(s, t) > .66 ? verde3 : _azar(s, t) > .3 ? verde : verde2) : null;
+          return m > .55 + (h - t) / h * .46 - (s - sitio * 10).abs() * -.004 ? (_azar(s, t) > .66 ? verde3 : _azar(s, t) > .3 ? verde : verde2) : null;
         }
 
         Color? nieveO(double x, double y, Color c) => nevado && _mancha(x * 1.6 + 3, y * 1.6) > .36 ? (_mancha(x * 1.6 + 3, y * 1.6) > .5 ? Colors.white : nieve2) : _mancha(x * 2, y * 2 + 9) < .22 ? mezcla(c, -.35) : c;
@@ -180,8 +181,14 @@ class Maquetas {
           Color cara(int s, int t, int ancho_, bool oscura) {
             final p = t % piso, col = s % 9, fila = t ~/ piso, vent = p > 3 && p < 11 && col > 1 && col < 8 && s < ancho_ - 1 && t < h - 4;
             final q = _azar(s ~/ 9 + semilla * 3, fila + (oscura ? 7 : 0));
+            // Grietas que bajan por el hormigón, y ventanas que alguien tapió con tablas.
+            final grieta = (s - (ancho_ * .3 + semilla * 9) % ancho_ - sin(t * .55 + semilla * 7) * 2.2 - _azar(t, semilla * 5) * 1.4).abs() < .7 && t < h * .8 && t > h * .12;
             Color k;
-            if (vent) {
+            if (vent && q > .82) {
+              k = (col + p).isEven && (col - p + 1).abs() < 1 || p % 3 == 2 ? const Color(0xFF7A4A2C) : const Color(0xFFB9743F);
+            } else if (grieta && !vent) {
+              k = mezcla(c, -.55);
+            } else if (vent) {
               final borde = col == 2 || col == 7 || p == 4 || p == 10;
               k = borde ? const Color(0xFF5D5F6C) : q > .72 ? ((col + p) % 4 < 2 ? const Color(0xFFB9743F) : const Color(0xFF7A4A2C)) : q > .4 ? ((col - p).abs() < 1 ? const Color(0xFF8FA6B8) : tintaA) : p > 7 ? const Color(0xFFB4C9E0) : const Color(0xFF7F98BC);
             } else {
@@ -232,6 +239,21 @@ class Maquetas {
               ..izq(-1.6, 1.6, 26, 0, 14, (s, t) => t > 3 + _mancha(s / 3, 8) * 9 ? null : t0(s, t))
               ..der(1.6, 1.6, 26, 0, 12, (s, t) => t > 2 + _mancha(s / 3, 3) * 8 ? null : mezcla(t0(s, t)!, -.28));
             matojo(1.2, 1.9);
+          case 4:
+            // La ambulancia que se quedó en la puerta, con la hiedra subiéndole por detrás.
+            const c = Color(0xFFE9E6DA);
+            Color? lado_(int s, int t) => s < 6 && _mancha(s / 2, t / 3) > .42 ? (_azar(s, t) > .5 ? verde : verde2) : t == 4 || t == 5 ? rojoA : s > 5 && s < 11 && (s == 8 && t > 6 && t < 12 || t == 9 && s > 5 && s < 11) ? rojoA : s > 12 && s < 17 && t > 7 && t < 12 ? const Color(0xFF6F87A0) : c;
+            l
+              ..bloque(-1.4, -.5, 1.0, .5, 2, 13, c, tapa: nevado ? Colors.white : const Color(0xFFD5D1C2))
+              ..izq(-1.4, .5, 19, 2, 15, lado_)
+              ..bloque(1.0, -.5, 1.5, .5, 2, 7, c, tapa: nevado ? Colors.white : c)
+              ..der(1.0, .5, 8, 9, 14, (s, t) => (s - t).abs() < 1 ? Colors.white : const Color(0xFF6F87A0))
+              ..der(1.5, .5, 8, 3, 6, (s, t) => s < 2 || s > 5 ? const Color(0xFFFFD27A) : tintaA)
+              ..bloque(.3, -.3, .6, .3, 15, 2, rojoA)
+              ..izq(-1.4, .5, 4, 0, 4, (s, t) => tintaA, de: 3)
+              ..izq(-1.4, .5, 4, 0, 4, (s, t) => tintaA, de: 17);
+            matojo(-1.5, .7);
+            matojo(.2, .9);
           default:
             // Un coche que no llegó a salir.
             const c = Color(0xFFE08A3C);
@@ -243,6 +265,42 @@ class Maquetas {
               ..der(1.1, .45, 7, 3, 5, (s, t) => s < 2 || s > 4 ? const Color(0xFFFFD27A) : tintaA);
             matojo(-1.3, .3);
         }
+        l.contorno();
+        return l.imagen();
+      }();
+
+  static const pieMuelle = Offset(40, 34);
+
+  /// Un muelle de tablas sobre el agua, con sus postes y un farol.
+  static ui.Image muelle() => _hechas['muelle'] ??= () {
+        final l = Maqueta(80, 64, pieMuelle.dx.toInt(), pieMuelle.dy.toInt());
+        for (final (x, y) in const [(-1.9, .35), (-.2, .35), (1.5, .35)]) {
+          l.bloque(x, y, x + .22, y + .22, -4, 10, const Color(0xFF6B4632));
+        }
+        l
+          ..manto(-2, -.4, 2, .4, (_, _) => 4, (x, y) => (x * 8).floor() % 4 == 0 ? const Color(0xFF7A5136) : (x * 8).floor() % 8 < 4 ? const Color(0xFFC08A57) : const Color(0xFFB07A49))
+          ..izq(-2, .4, 32, 2, 4, (s, t) => s % 4 == 3 ? tintaA : const Color(0xFF6B4632))
+          ..der(2, .4, 6, 2, 4, (s, t) => const Color(0xFF573726))
+          ..bloque(-1.95, -.42, -1.75, -.22, 4, 12, const Color(0xFF6B4632))
+          ..bloque(-2, -.47, -1.7, -.17, 16, 4, const Color(0xFFFFD27A))
+          ..contorno();
+        return l.imagen(espejo: true);
+      }();
+
+  /// La cerca del corral: el fondo por un lado y el frente por otro, para que los animales queden en medio.
+  static ui.Image cerca(bool frente) => _hechas['cerca$frente'] ??= () {
+        final l = Maqueta(80, 56, pieMuelle.dx.toInt(), pieMuelle.dy.toInt() - 4), a = Animales.corralX, b = Animales.corralY;
+        const palo = Color(0xFFC08A57);
+        void poste(double x, double y) => l.bloque(x - .06, y - .06, x + .06, y + .06, 0, 7, palo);
+        Color? barra(int s, int t) => t == 1 || t == 4 ? palo : t == 0 || t == 3 ? const Color(0xFF6B4632) : null;
+        for (var k = 0; k < 3; k++) {
+          frente ? poste(-a + k * a, b) : poste(-a + k * a, -b);
+        }
+        for (var k = 0; k < 5; k++) {
+          poste(frente ? a : -a, -b + k * b / 2);
+        }
+        frente ? l.izq(-a, b, (a * 16).round(), 1, 6, barra) : l.izq(-a, -b, (a * 16).round(), 1, 6, barra);
+        l.der(frente ? a : -a, b, (b * 16).round(), 1, 6, barra);
         l.contorno();
         return l.imagen();
       }();

@@ -3,6 +3,7 @@
 ///      dart run herramientas/aldea.dart cronica [semilla] [forma]: la historia entera de una partida.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -52,8 +53,45 @@ void _sale(Aldea a, {bool roba = false}) {
   }
 }
 
+/// Lo que haría quien pasa el día entre la gente: habla, echa una mano y se gana al perro del bosque.
+/// Con `promete`, promete todo lo que puede y no hace nada por cumplirlo.
+void _trata(Aldea a, {bool promete = false, int cuantas = 6}) {
+  final l = [for (final p in a.gente) if (a.puedeCharlar(p)) p]..sort((x, y) => (x.busca > 0 ? -200 : x.carino).compareTo(y.busca > 0 ? -200 : y.carino));
+  // La mitad del tiempo, a quien peor está contigo; la otra mitad, a quien ya empieza a apreciarte.
+  for (final p in {...l.take(cuantas ~/ 2), ...l.reversed.where((p) => p.carino < 78).take(cuantas ~/ 2)}) {
+    final c = a.conversa(p), con = c.respuestas.where((r) => r.promete).firstOrNull;
+    dichas.add('${p.nombre}${c.texto}');
+    temasVistos.update(c.tema.clave, (n) => n + 1, ifAbsent: () => 1);
+    a.contesta(c, promete ? con ?? c.respuestas.last : c.respuestas.firstWhere((r) => !r.promete));
+    if (!promete && a.puedePreguntar(p)) a.pregunta(p);
+  }
+  if (promete) return;
+  for (final p in l.take(3)) {
+    if (a.puedeAyudar(p)) a.ayudado(p);
+    if (a.leEnsenas(p) >= 0) a.ensena(p);
+  }
+  for (final b in [...a.bichos]) {
+    if (!b.vive && a.puedeAcariciar(b)) a.acaricia(b);
+  }
+}
+
+final dichas = <String>{}, temasVistos = <String, int>{};
+
 typedef Forma = ({Gobierno g, void Function(Aldea) dia, int Function(Aldea, Asunto) responde});
 final formas = <String, Forma>{
+  'cercano': (g: Gobierno.democracia, dia: (a) {
+    _administra(a, guardias: 4);
+    _corteja(a);
+    _sale(a);
+    _trata(a);
+    if (a.puedeFiesta) a.fiesta();
+  }, responde: (x, a) => switch (a.tipo) { 'protesta' => 1, 'trama' => 1, 'forasteros' => 1, _ => 0 }),
+  'promete y no cumple': (g: Gobierno.democracia, dia: (a) {
+    _administra(a, guardias: 4);
+    _corteja(a);
+    _sale(a);
+    _trata(a, promete: true);
+  }, responde: (x, a) => switch (a.tipo) { 'protesta' => 1, 'trama' => 1, 'forasteros' => 1, _ => 0 }),
   'no hace nada': (g: Gobierno.democracia, dia: (_) {}, responde: (_, a) => a.opciones.length - 1),
   'al azar': (g: Gobierno.democracia, dia: (a) {
     _administra(a);
@@ -119,8 +157,53 @@ final formas = <String, Forma>{
   }, responde: (x, a) => switch (a.tipo) { 'plan' => 1, 'plan_fallo' => 1, 'congreso' => 1, 'protesta' => 3, 'huelga' => 2, 'exige' => 2, 'robo' => 2, 'trama' => 0, 'forasteros' => 2, _ => 1 }),
 };
 
-Aldea _juega(int semilla, Forma f, {int dias = finInvierno + 2, void Function(Aldea)? mira}) {
-  final a = Aldea(semilla: semilla, gobierno: f.g, invierno: invierno);
+/// Cuánto se aprende, cuánta gente te quiere y si hablan siempre de lo mismo.
+void _miden(List<String> x) {
+  for (final (n, aprende) in [('demócrata amable', true), ('demócrata amable', false), ('cercano', true), ('promete y no cumple', true)]) {
+    if (x.isNotEmpty && !n.startsWith(x.first)) continue;
+    var partidas = 0, amigos = 0, enemigos = 0, mejor = 0, con = 0, frases = 0, avisos = 0, golpes = 0, bytes = 0, perros = 0, corral = 0, lobos = 0;
+    final tino = <int, List<double>>{5: [], 15: [], 20: [], 25: [], 38: []}, mano = <int, List<double>>{5: [], 15: [], 20: [], 25: [], 38: []};
+    final r = Stopwatch()..start();
+    while (r.elapsedMilliseconds < (x.length > 1 ? int.parse(x[1]) : 9) * 1000) {
+      dichas.clear();
+      final torcidas = <int, int>{}, vistas = <int, int>{};
+      final a = _juega(++partidas + 500, formas[n]!, aprende: aprende, mira: (a) {
+        for (final p in a.gente) {
+          if (p.fase > 0) torcidas.putIfAbsent(p.id, () => a.dia);
+          if (p.fase == 0) torcidas.remove(p.id);
+          if (p.fase == 3 && vistas[p.id] != p.desde) {
+            vistas[p.id] = p.desde;
+            golpes++;
+            if (a.dia - torcidas[p.id]! >= 2) avisos++;
+          }
+          if (tino.containsKey(a.dia) && maneras.containsKey(p.oficio) && p.manera >= 0) {
+            tino[a.dia]!.add(a.valeManera(p.oficio!, p.manera));
+            mano[a.dia]!.add(p.sabe(p.oficio!));
+            if (a.dia == 20) {
+              con++;
+              if (a.valeManera(p.oficio!, p.manera) > 1.3) mejor++;
+            }
+          }
+        }
+        if (a.dia == 30) {
+          amigos += a.gente.where((p) => p.carino >= 45).length;
+          enemigos += a.enemigos.length;
+          perros += a.enCasa(Especie.perro);
+          corral += a.enCasa(Especie.gallina) + a.enCasa(Especie.cabra);
+          lobos += a.deEspecie(Especie.lobo).length;
+        }
+      });
+      frases += dichas.length;
+      bytes += gzip.encode(utf8.encode(jsonEncode(a.aJson()))).length;
+    }
+    String m(Map<int, List<double>> t) => [for (final e in t.entries) 'd${e.key} ${e.value.isEmpty ? '-' : (e.value.reduce((a, b) => a + b) / e.value.length).toStringAsFixed(2)}'].join(' ');
+    stdout.writeln('$n${aprende ? '' : ' (sin aprender)'}: $partidas partidas. Manera ${m(tino)}. Mano ${m(mano)}. Usan la mejor el día 20: ${con == 0 ? 0 : 100 * mejor ~/ con} %\n   día 30: amistades ${(amigos / partidas).toStringAsFixed(1)}, en contra ${(enemigos / partidas).toStringAsFixed(1)}, perros ${(perros / partidas).toStringAsFixed(1)}, corral ${(corral / partidas).toStringAsFixed(1)}, lobos ${(lobos / partidas).toStringAsFixed(1)}. Golpes $golpes, avisados $avisos. Frases ${frases ~/ partidas}. Guardado ${bytes ~/ partidas ~/ 1024} KB');
+  }
+  if (temasVistos.isNotEmpty) stdout.writeln('temas: ${(temasVistos.entries.toList()..sort((a, b) => b.value - a.value)).map((e) => '${e.key} ${e.value}').join(', ')}\nnunca: ${[for (final t in temas) if (!temasVistos.containsKey(t.clave)) t.clave].join(', ')}');
+}
+
+Aldea _juega(int semilla, Forma f, {bool aprende = true, int dias = finInvierno + 2, void Function(Aldea)? mira}) {
+  final a = Aldea(semilla: semilla, gobierno: f.g, invierno: invierno)..aprendiendo = aprende;
   var ya = 0;
   while (a.final_ == null && a.dia < dias) {
     if (a.asuntos.isNotEmpty) {
@@ -140,6 +223,7 @@ void main(List<String> x) {
     invierno = i;
     x = x.sublist(0, x.length - 1);
   }
+  if (x.firstOrNull == 'trato') return _miden(x.sublist(1));
   if (x.firstOrNull == 'cronica') {
     final a = _juega(x.length > 1 ? int.parse(x[1]) : 1, formas[x.length > 2 ? x[2] : 'demócrata atento']!, mira: (a) {
       stdout.writeln('día ${a.dia}: ${a.gente.length} personas (${a.gente.where((p) => p.enferma).length} enfermas), comida ${a.comida.round()} (+${(a.ayer['comida'] ?? 0).round()} −${a.gastoComida.round()}), ${a.etapa.name} ${a.desarrollo}, techo ${a.techo}, al raso ${a.alRaso.length}, piedra ${a.piedra.round()}, madera ${a.madera.round()} (+${(a.ayer['madera'] ?? 0).round()} −${a.gastoMadera.round()}), hierro ${a.hierro.round()}, medicina ${a.medicina.round()}, caza ${(a.caza * 100).round()} %, saber ${a.saber.toStringAsFixed(1)}, apoyo ${a.apoyoReal.round()}, ánimo ${a.animo.round()}, muro ${(a.muro.fold(0.0, (n, t) => n + t.vida.clamp(0, 1)) / a.muro.length * 100).round()} % | ${[for (final o in Oficio.values) if (a.cuantos(o) > 0) '${o.name} ${a.cuantos(o)}'].join(' ')}');

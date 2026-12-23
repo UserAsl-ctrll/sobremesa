@@ -161,7 +161,7 @@ extension Evolucion on Aldea {
     }
     final r = <Oficio, int>{};
     void da(Oficio o, int n) => r[o] = max(0, n);
-    final c = toca[Sector.comida]!, carne = c > 5 ? 1 : 0, cazan = min(((c - carne) / 2).ceil(), (caza * 5).ceil());
+    final c = toca[Sector.comida]!, carne = c > 5 ? 1 : 0, cazan = min(((c - carne) * ((marcas['veda'] ?? 0) > dia ? .15 : .5)).ceil(), (caza * 5).ceil());
     da(Oficio.carnicero, carne);
     da(Oficio.cazador, cazan);
     da(Oficio.pescador, c - carne - cazan);

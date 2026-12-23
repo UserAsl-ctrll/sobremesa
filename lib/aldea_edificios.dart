@@ -417,8 +417,8 @@ ui.Image _interior(Edificio e, int nivel) => _otras['i${e.name}$nivel'] ??= () {
       void caja(double x, double y, double p, double q, int h, Color c, [Color? tapa]) => l.bloque(x, y, x + p, y + q, 0, h, c, tapa: tapa);
       const mad = _troncoE, tabla = Color(0xFFE2B27A), mantas = [Color(0xFFC8423F), Color(0xFF4E7FB5), Color(0xFFE0A63E), Color(0xFF5B9A66), Color(0xFF8A5C9A), Color(0xFFD98A5A)];
       void cama(Punto p, Color c, [int z = 0]) => l
-        ..bloque(p.x - .62, p.y - .29, p.x + .62, p.y + .29, z, 3, const Color(0xFF9A6B42), tapa: c)
-        ..bloque(p.x - .62, p.y - .25, p.x - .3, p.y + .25, z + 3, 1, Colors.white);
+        ..bloque(p.x - .5, p.y - .25, p.x + .5, p.y + .25, z, 2, const Color(0xFF9A6B42), tapa: c)
+        ..bloque(p.x - .5, p.y - .21, p.x - .24, p.y + .21, z + 2, 1, Colors.white);
       void alfombra(Color c) => l.manto(-.35, -1.2, .3, 1.1, (_, _) => 0, (x, y) => x < -.29 || x > .24 ? _oroE : (y * 6).floor().isEven ? c : mezcla(c, .12));
       switch (e) {
         case Edificio.cabana:
@@ -430,7 +430,7 @@ ui.Image _interior(Edificio e, int nivel) => _otras['i${e.name}$nivel'] ??= () {
             cama(p, mantas[k]);
             if (k + 6 >= Edificio.cabana.camas[nivel - 1]) continue;
             // La litera de arriba, con sus postes.
-            for (final (x, y) in const [(-.62, -.29), (.58, -.29), (-.62, .27), (.58, .27)]) {
+            for (final (x, y) in const [(-.5, -.25), (.44, -.25), (-.5, .2), (.44, .2)]) {
               l.bloque(p.x + x, p.y + y, p.x + x + .1, p.y + y + .1, 0, 15, _vigaE);
             }
             cama(p, mantas[(k + 2) % 6], 10);
@@ -503,20 +503,32 @@ ui.Image _interior(Edificio e, int nivel) => _otras['i${e.name}$nivel'] ??= () {
     }();
 
 /// Alguien que duerme, tapado hasta el cuello. `fase` es la respiración: 0 o 1. Con saco, al raso.
+ui.Image _tuSaco(int color, int fase) => _otras['yo$color$fase'] ??= () {
+      final l = Maqueta(28, 24, 14, 13), k = abrigos[color % abrigos.length];
+      l
+        ..manto(-.6, -.32, .6, .32, (_, _) => 0, (x, y) => const Color(0xFF7A5142))
+        ..manto(-.2, -.22, .46, .22, (x, y) => 2.0 + fase, (x, y) => k)
+        ..izq(-.2, .22, 5, 0, 2 + fase, (s, q) => mezcla(k, -.2))
+        ..der(.46, .22, 4, 0, 1 + fase, (s, q) => mezcla(k, -.4))
+        ..pon(const ['.ccc.', 'ccccs', 'csksk', '.sss.'], l.ox - 7, l.oy - 7, {'c': k, 's': const Color(0xFFDDAE86), 'k': const Color(0xFF7C5239)})
+        ..contorno();
+      return l.imagen();
+    }();
+
 ui.Image _durmiente(Persona p, int fase, bool saco, bool espejo) => _otras['d${p.id % 84}${p.oficio?.index}${p.enferma || p.mordida >= 0}${p.menor}${p.mayor}$fase$saco$espejo'] ??= () {
-      final l = Maqueta(28, 24, 14, 13), t = Dibujos.tonos(p), k = p.id * 5 % 6, fin = p.menor ? .42 : .68;
+      final l = Maqueta(28, 24, 14, 13), t = Gente.tonos(p), k = p.id * 5 % 6, fin = p.menor ? .26 : .46;
       final manta = saco ? const [Color(0xFF6C7A3A), Color(0xFF8A5A3A), Color(0xFF4E6A8A)][p.id % 3] : const [Color(0xFFC8423F), Color(0xFF4E7FB5), Color(0xFFE0A63E), Color(0xFF5B9A66), Color(0xFF8A5C9A), Color(0xFFD98A5A)][k];
       if (saco) {
         l
-          ..manto(-.85, -.42, .85, .42, (_, _) => 0, (x, y) => const Color(0xFF7A5142))
-          ..bloque(-.8, -.3, -.4, .3, 0, 2, const Color(0xFFC08A57));
+          ..manto(-.6, -.32, .6, .32, (_, _) => 0, (x, y) => const Color(0xFF7A5142))
+          ..bloque(-.56, -.22, -.26, .22, 0, 1, const Color(0xFFC08A57));
       }
       l
-        ..manto(-.3, -.3, fin, .3, (x, y) => 3 + fase + 1.6 * (1 - (y / .3) * (y / .3)) - (x > .3 ? 1 : 0), (x, y) => ((x + 1) * 8).floor() % 4 == 0 ? mezcla(manta, .25) : mezcla(manta, .06))
-        ..izq(-.3, .3, ((fin + .3) * 8).round(), 0, 3 + fase, (s, q) => mezcla(manta, -.16))
-        ..der(fin, .3, 5, 0, 2 + fase, (s, q) => mezcla(manta, -.36))
-        ..pon(const ['.hhhh.', 'hhhhhs', 'hhssss', 'hskskf', '.sssS.'], l.ox - 10, l.oy - 10, {...t, 'k': mezcla(t['s']!, -.55)});
-      if (!saco) l.caja(l.ox - 5, l.oy - 6, 2, 2, Colors.white);
+        ..manto(-.2, -.22, fin, .22, (x, y) => 2 + fase + 1.2 * (1 - (y / .22) * (y / .22)) - (x > .2 ? 1 : 0), (x, y) => ((x + 1) * 8).floor() % 4 == 0 ? mezcla(manta, .25) : mezcla(manta, .06))
+        ..izq(-.2, .22, ((fin + .2) * 8).round(), 0, 2 + fase, (s, q) => mezcla(manta, -.16))
+        ..der(fin, .22, 4, 0, 1 + fase, (s, q) => mezcla(manta, -.36))
+        ..pon(const ['.hhh.', 'hhhhs', 'hsksk', '.sss.'], l.ox - 7, l.oy - 7, {...t, 'k': mezcla(t['s']!, -.55)});
+      if (!saco) l.caja(l.ox - 4, l.oy - 4, 2, 1, Colors.white);
       l.contorno();
       return l.imagen(espejo: espejo);
     }();

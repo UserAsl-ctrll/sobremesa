@@ -339,6 +339,10 @@ String _oficio(Persona p) => p.oficio?.nombre ?? (p.menor ? 'Menor' : 'Sin ofici
 Future<void> _panelGente(BuildContext context, Aldea a) => _panel(context, 'Gente', (x, pinta) {
       final l = [...a.gente]..sort((p, q) => p.menor != q.menor ? (p.menor ? 1 : -1) : a.apoyoDe(p).compareTo(a.apoyoDe(q)));
       return [
+        ..._pendientes(context, a, (p) async {
+          await _panelPersona(context, a, p);
+          pinta();
+        }),
         for (final f in a.conocidas) _faccion(a, f, pinta),
         if (a.conocidas.isEmpty) Text('De momento, nadie se ha organizado. Que sepas.', key: const ValueKey('sin_facciones'), style: ax(Letra.texto)),
         const SizedBox(height: 14),
@@ -417,6 +421,8 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
       const SizedBox(height: 10),
       for (final (t, v, k) in [('Salud', p.salud, verdeA), ('Ánimo', p.animo, brasa), if (!p.menor) (calla ? 'Apoyo que dice tener' : 'Apoyo', a.apoyoDe(p), tintaA), ('Miedo', p.miedo, rojoA)])
         Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [SizedBox(width: 118, child: Text(t, style: ax(Letra.texto))), Expanded(child: _barra(v / 100, color: k)), SizedBox(width: 36, child: Text('${v.round()}', textAlign: TextAlign.end, style: ax(Letra.texto)))])),
+      _vuestro(a, p, pinta),
+      ?_aprendido(a, p),
       if (!p.menor)
         _caja([
           Text('Por qué te apoya o no', style: ax(Letra.boton, color: _naranja)),
@@ -428,6 +434,11 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
         if (p.recuerdos.isEmpty) Text('Todavía nada importante.', style: ax(Letra.texto)),
         for (final r in p.recuerdos.reversed) Text('Día ${r.dia}. ${r.texto}', style: ax(Letra.texto)),
       ]),
+      if (p.vida.isNotEmpty)
+        _caja([
+          Text('Su vida hasta aquí', style: ax(Letra.boton, color: _naranja)),
+          for (final (d, t) in p.vida.reversed) Text('Día $d. $t', style: ax(Letra.texto)),
+        ]),
       _caja([
         Text('Su gente', style: ax(Letra.boton, color: _naranja)),
         if (pareja != null) Text('Pareja: ${pareja.nombre}', style: ax(Letra.texto)),

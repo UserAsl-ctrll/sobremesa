@@ -4,12 +4,13 @@ Vale solo para Empalizada. Cada juego de Sobremesa tiene su propio aspecto.
 
 El código manda: si este documento y el código no dicen lo mismo, se corrige el documento.
 
-## Cuatro ideas que lo deciden todo
+## Cinco ideas que lo deciden todo
 
 1. **Se mira antes que se lee.** Si algo pasa en la aldea, se ve en el mapa: quién duerme al raso, cuánta leña hay, qué muro falta. El panel lo explica después.
 2. **Tú gobiernas, ellos viven.** Un botón solo existe si la decisión es de quien gobierna: economía, leyes, máquinas, expediciones y respuestas. Las casas, el muro y las relaciones se enseñan, no se mandan.
 3. **Siempre se dice qué falta.** Nada aparece bloqueado sin su porqué: «Faltan 12 de madera», «Se puede volver a tratar el día 9».
-4. **Un significado, un color.** El naranja es lo elegido o lo que toca hacer. El rojo es peligro. El verde es lo que está en vigor o va bien.
+4. **Tu tiempo es la moneda.** Hablar, ayudar y regalar gastan el día, y nadie llega a todo el mundo. Una enemistad siempre avisa antes de hacer daño.
+5. **Un significado, un color.** El naranja es lo elegido o lo que toca hacer. El rojo es peligro. El verde es lo que está en vigor o va bien.
 
 ## Auditoría
 
@@ -74,7 +75,10 @@ Una sola familia, Jersey 15. Cinco tamaños en `Letra`:
 | `_barra` | Cuánto, de un vistazo. Siempre con el dato escrito cerca | color normal, rojo si va mal |
 | `_Curva` | Cómo ha ido una reserva, día a día | – |
 | `_planoDe` | Un edificio, en su nivel | – |
-| `_sello` | La cara de alguien | – |
+| `_sello` | La cara de alguien, con lo que siente | cinco caras; fondo rojo si va contra ti |
+| `_BarraPersona`, `_BarraBicho` | Lo que puedes hacer con quien has tocado. Ocupa el sitio de los mandos y el mapa sigue vivo | cada tecla se apaga si no se puede, y la línea gris dice por qué |
+| `_lazo` | Lo que sois tú y esa persona: corazón o corazón roto, palabra y barra | rojo, naranja, gris, azul y verde, siempre con su palabra |
+| `_panelHabla` | Una conversación. Lo suyo en blanco, lo tuyo en crema | un pergamino marca las respuestas que son una promesa |
 | Punto rojo de la barra | Ahí hay algo que atender. No se usa para novedades | – |
 
 Todas las que se pulsan se anuncian como botón, dicen si están elegidas y admiten letra al 150 %. Las pruebas abren cada panel en cuatro tamaños de pantalla, desde 320×568.
@@ -117,7 +121,13 @@ Empalizada, troncos dobles con pasarela, y piedra con almenas. Mejora tramo a tr
 
 ### Gente
 
-Cada persona mide 34×30 píxeles, con los pies en la fila 28. Ropa y sombrero dicen el oficio; el pañuelo, la facción.
+Cada persona mide unos 12 píxeles de alto: cabeza grande, cuerpo corto y el equipo a la espalda. El sombrero y el equipo dicen el oficio; el pañuelo, la facción. Está en `lib/aldea_gente.dart`, con los retratos y los animales.
+
+Hay cinco caras (`Cara`): normal, alegre, triste, enfadada y asustada. La decide `caraDe(p)`, y es la misma en el mapa y en el retrato de 40×40.
+
+Tú llevas capucha del color que elijas y una flecha encima. Eres la única figura con flecha.
+
+Al tocar a alguien se dibujan sus lazos: verde y corazón, rosa y pareja, rojo y corazón roto. Donde hay mucha gente junta solo salen algunos bocadillos; el de quien te busca sale siempre.
 
 | Postura | Para qué |
 |---|---|
@@ -144,6 +154,10 @@ Dormir tiene dos dibujos: en cama, con manta, y al raso, en saco junto al fuego.
 | Un oficio | Una línea en `Oficio`, su sector en `_de` y su puesto en `_tajo` (`aldea_evolucion`), su ropa (`aldea_dibujos`) y su gesto en `_gestoDe` (`aldea_escena`) |
 | Un sector de la economía | Una línea en `Sector`. El mando sale solo |
 | Una ley | Una línea en `Ley`. Si es de dinero, también en `_leyesEconomia` (`aldea_paneles`) |
+| Un tema de conversación | Una entrada en `temas` (`aldea_charla`): cuándo le pasa, qué dice y qué puedes contestar. Con `promete`, la respuesta queda apuntada. La prueba «cada tema se puede abrir» lo comprueba sola |
+| Una clase de promesa | Un caso en `diceDe` y otro donde se comprueba si se ha cumplido (`aldea_trato`) |
+| Un animal | Una línea en `Especie`, lo que hace en `Animales` (`aldea_animales`) y su dibujo en `Gente.animal` (`aldea_gente`) |
+| Una manera de trabajar | Su nombre en `maneras` (`aldea_aprende`). Cuál funciona mejor lo sortea cada aldea |
 | Un color | Un nombre en `Tono`. Nunca dentro de un panel |
 
 ## Sí y no

@@ -109,7 +109,8 @@ void main() {
     a.recuerda(p, 'Una prueba', apoyo: -20);
     final l = a.razonesApoyo(p);
     expect(l.any((x) => x.$1 == 'Una prueba' && x.$2 == -20), isTrue);
-    expect(l.fold(0.0, (n, x) => n + x.$2), closeTo(antes - 20, .001));
+    // Lo que recuerda pesa por sí mismo, y además te aprecia menos.
+    expect(l.fold(0.0, (n, x) => n + x.$2), inInclusiveRange(antes - 24, antes - 20));
   });
 
   test('los recuerdos se apagan, y más despacio en quien no olvida', () {
