@@ -11,8 +11,8 @@ import 'package:sobremesa/plato_piezas.dart';
 import 'package:sobremesa/sonido.dart';
 
 dynamic _lee(String f) => jsonDecode(File('assets/$f.json').readAsStringSync());
-final contenido = Contenido.deJson(_lee('niveles') as Map<String, dynamic>, _lee('batallas') as List, _lee('ultimo') as List, _lee('picante_ia') as Map<String, dynamic>, _lee('plato') as Map<String, dynamic>);
-final retos = contenido.retos, planos = contenido.planos, mapas = contenido.mapas, casos = contenido.casos, cerebro = contenido.cerebro, plato = contenido.plato;
+final contenido = Contenido.deJson(_lee('niveles') as Map<String, dynamic>, _lee('batallas') as List, _lee('ultimo') as List, _lee('picante_ia') as Map<String, dynamic>, _lee('plato') as Map<String, dynamic>, _lee('menu') as Map<String, dynamic>, _lee('mesas') as List);
+final retos = contenido.retos, planos = contenido.planos, mapas = contenido.mapas, casos = contenido.casos, cerebro = contenido.cerebro, plato = contenido.plato, menu = contenido.menu;
 const tamanos = [(Size(320, 568), 1.0), (Size(360, 740), 1.5), (Size(390, 844), 1.0), (Size(820, 1180), 1.0)];
 
 Future<Memoria> pon(WidgetTester t, Widget Function(Memoria) w, {Size tam = const Size(390, 844), double letra = 1}) async {

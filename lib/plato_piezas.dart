@@ -48,9 +48,13 @@ class Nota extends StatelessWidget {
 
 /// La historia, página a página. Cada toque añade una línea.
 class Relato extends StatefulWidget {
-  const Relato(this.lineas, {super.key, required this.plato, required this.boton, required this.alAcabar, this.titulo, this.sub, this.color = rojo});
+  const Relato(this.lineas, {super.key, required this.nombre, this.retrato = _retrato, required this.boton, required this.alAcabar, this.titulo, this.sub, this.color = rojo});
   final List<Linea> lineas;
-  final Plato plato;
+
+  /// Cómo se llama y cómo se dibuja quien habla.
+  final String Function(String) nombre;
+  final Widget Function(String) retrato;
+  static Widget _retrato(String q) => Retrato(q, 62);
   final String boton;
   final String? titulo, sub;
   final Color color;
@@ -106,13 +110,13 @@ class _RelatoState extends State<Relato> {
         '' => Text(l.$2, textAlign: TextAlign.center, style: letra(19)),
         'nota' => Nota(l.$2),
         final q => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Retrato(q, 62),
+            widget.retrato(q),
             const SizedBox(width: 12),
             Expanded(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
                 decoration: const BoxDecoration(color: pizarra, borderRadius: BorderRadius.only(topRight: Radius.circular(18), bottomLeft: Radius.circular(18), bottomRight: Radius.circular(18))),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.plato.gente[q]!.nombre, style: letra(14, color: tenue)), Text(l.$2, style: letra(18))]),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.nombre(q), style: letra(14, color: tenue)), Text(l.$2, style: letra(18))]),
               ),
             ),
           ]),

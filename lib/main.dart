@@ -10,6 +10,7 @@ import 'croqueta.dart';
 import 'croqueta_reglas.dart';
 import 'diseno.dart';
 import 'memoria.dart';
+import 'menu.dart';
 import 'migas.dart';
 import 'migas_reglas.dart' hide enMano, Pieza, Ficha;
 import 'niveles.dart';
@@ -26,25 +27,27 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   Future<dynamic> lee(String f) async => jsonDecode(await rootBundle.loadString('assets/$f.json'));
-  final contenido = Contenido.deJson(await lee('niveles') as Map<String, dynamic>, await lee('batallas') as List, await lee('ultimo') as List, await lee('picante_ia') as Map<String, dynamic>, await lee('plato') as Map<String, dynamic>);
+  final contenido = Contenido.deJson(await lee('niveles') as Map<String, dynamic>, await lee('batallas') as List, await lee('ultimo') as List, await lee('picante_ia') as Map<String, dynamic>, await lee('plato') as Map<String, dynamic>, await lee('menu') as Map<String, dynamic>, await lee('mesas') as List);
   runApp(App(contenido, Memoria(await SharedPreferences.getInstance())));
 }
 
 /// Todo lo que se lee de `assets/` al arrancar.
 class Contenido {
-  Contenido.deJson(Map<String, dynamic> niveles, List<dynamic> batallas, List<dynamic> ultimo, Map<String, dynamic> ia, Map<String, dynamic> plato)
+  Contenido.deJson(Map<String, dynamic> niveles, List<dynamic> batallas, List<dynamic> ultimo, Map<String, dynamic> ia, Map<String, dynamic> plato, Map<String, dynamic> menu, List<dynamic> mesas)
       : retos = [for (final x in niveles['bocado'] as List) Reto.deJson(x as Map<String, dynamic>)],
         planos = [for (final x in niveles['croqueta'] as List) Plano.deJson(x as Map<String, dynamic>)],
         mapas = [for (final x in batallas) Mapa.deJson(x as Map<String, dynamic>)],
         casos = [for (final x in ultimo) Caso.deJson(x as Map<String, dynamic>)],
         cerebro = Cerebro.deJson(ia),
-        plato = Plato.deJson(plato);
+        plato = Plato.deJson(plato),
+        menu = Menu.deJson(menu, mesas);
   final List<Reto> retos;
   final List<Plano> planos;
   final List<Mapa> mapas;
   final List<Caso> casos;
   final Cerebro cerebro;
   final Plato plato;
+  final Menu menu;
 }
 
 class App extends StatelessWidget {
@@ -67,7 +70,7 @@ class Portada extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Contenido(:retos, :planos, :mapas, :casos, :cerebro, :plato) = contenido;
+    final Contenido(:retos, :planos, :mapas, :casos, :cerebro, :plato, :menu) = contenido;
     final margen = MediaQuery.paddingOf(context);
     return Scaffold(
       body: ListenableBuilder(
@@ -93,7 +96,7 @@ class Portada extends StatelessWidget {
                           _tablero(context, 'picante', rojo, .025, 'Picante', 'Cartas y faroles para 2 a 5', memoria.jugadas == 0 ? 'Contra la app o con amigos' : '${memoria.ganadas} ganadas de ${memoria.jugadas}', _adornoCartas(), () => Mesas(memoria: memoria, cerebro: cerebro)),
                           _tablero(context, 'migas', verde, -.02, 'Guerra de migas', 'Hormigas contra merienda', '${memoria.resueltos('migas', mapas.length)} de ${mapas.length}', _adornoMigas(), () => Niveles(titulo: 'Guerra de migas', clave: 'migas', total: mapas.length, color: verde, capitulos: const {0: 'La merienda', 5: 'La gran reina', 10: 'Dos reinas'}, memoria: memoria, abre: (i) => Migas(mapas, i, memoria))),
                           _tablero(context, 'ultimo', morado, .02, 'El último en entrar', 'Quien llega tarde, miente', '${memoria.resueltos('ultimo', casos.length)} de ${casos.length}', _adornoUltimo(), () => Niveles(titulo: 'El último en entrar', clave: 'ultimo', total: casos.length, color: morado, capitulos: const {0: 'Tres sospechosos', 3: 'Cuatro sospechosos', 8: 'Cinco sospechosos'}, memoria: memoria, abre: (i) => Ultimo(casos, i, memoria))),
-                          _tablero(context, 'bocado', azul, -.02, 'Eres lo que comiste', 'Ajedrez con digestión', '${memoria.resueltos('bocado', retos.length)} de ${retos.length}', _adornoAjedrez(), () => Niveles(titulo: 'Eres lo que comiste', clave: 'bocado', total: retos.length, color: azul, capitulos: const {0: 'Torres y alfiles', 8: 'Llega el caballo', 16: 'Peones y agujeros', 24: 'La dama y el rey', 32: 'Banquete'}, memoria: memoria, abre: (i) => Bocado(retos, i, memoria))),
+                          _tablero(context, 'bocado', azul, -.02, 'Eres lo que comiste', 'Un peón con hambre busca al rey', '${memoria.resueltos('menu', menu.mesas.length)} de ${menu.mesas.length}', _adornoAjedrez(), () => MenuPantalla(menu: menu, memoria: memoria, sueltos: () => Niveles(titulo: 'Bocados sueltos', clave: 'bocado', total: retos.length, color: azul, capitulos: const {0: 'Torres y alfiles', 8: 'Llega el caballo', 16: 'Peones y agujeros', 24: 'La dama y el rey', 32: 'Banquete'}, memoria: memoria, abre: (i) => Bocado(retos, i, memoria)))),
                           Padding(
                             padding: EdgeInsets.zero,
                             child: TextButton.icon(onPressed: memoria.cambiaSonido, icon: Icon(Sonido.activo ? Icons.volume_up_rounded : Icons.volume_off_rounded, color: tenue), label: Text(Sonido.activo ? 'Sonido activado' : 'Sonido apagado', style: letra(15, color: tenue))),

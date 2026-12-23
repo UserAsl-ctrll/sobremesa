@@ -351,7 +351,7 @@ class _CasoPantallaState extends State<CasoPantalla> {
       MaterialPageRoute(
         builder: (context) => PopScope(
           canPop: false,
-          child: Scaffold(backgroundColor: Colors.black, body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: Relato(g.cuenta, plato: widget.plato, titulo: _golpes[g.tipo], boton: 'Volver al plano', alAcabar: () => Navigator.pop(context)))))),
+          child: Scaffold(backgroundColor: Colors.black, body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: Relato(g.cuenta, nombre: (q) => widget.plato.gente[q]!.nombre, titulo: _golpes[g.tipo], boton: 'Volver al plano', alAcabar: () => Navigator.pop(context)))))),
         ),
       ),
     );
@@ -401,11 +401,11 @@ class _CasoPantallaState extends State<CasoPantalla> {
       reglas: _reglas,
       fondo: fase == _Fase.plano || fase == _Fase.acusar ? carbon : const Color(0xFF141213),
       child: switch (fase) {
-        _Fase.intro => Relato(caso.intro, plato: widget.plato, sub: '${caso.ano}', titulo: caso.titulo, color: Color(caso.color), boton: 'Abrir el plano', alAcabar: () => _cambia(() => fase = _Fase.plano)),
+        _Fase.intro => Relato(caso.intro, nombre: (q) => widget.plato.gente[q]!.nombre, sub: '${caso.ano}', titulo: caso.titulo, color: Color(caso.color), boton: 'Abrir el plano', alAcabar: () => _cambia(() => fase = _Fase.plano)),
         _Fase.plano || _Fase.acusar => _mesa(),
-        _Fase.fin => Relato(caso.fin, key: const ValueKey('fin'), plato: widget.plato, boton: caso.decision != null ? 'Decidir' : (sigue ? 'Siguiente caso' : 'Cerrar la caja'), alAcabar: () => caso.decision == null ? _termina() : _cambia(() => fase = _Fase.decide)),
+        _Fase.fin => Relato(caso.fin, key: const ValueKey('fin'), nombre: (q) => widget.plato.gente[q]!.nombre, boton: caso.decision != null ? 'Decidir' : (sigue ? 'Siguiente caso' : 'Cerrar la caja'), alAcabar: () => caso.decision == null ? _termina() : _cambia(() => fase = _Fase.decide)),
         _Fase.decide => _decide(caso.decision!),
-        _Fase.desenlace => Relato(caso.decision!.opciones[decision ?? 0].$2, key: const ValueKey('desenlace'), plato: widget.plato, boton: 'Cerrar la caja', alAcabar: _termina),
+        _Fase.desenlace => Relato(caso.decision!.opciones[decision ?? 0].$2, key: const ValueKey('desenlace'), nombre: (q) => widget.plato.gente[q]!.nombre, boton: 'Cerrar la caja', alAcabar: _termina),
       },
     );
   }

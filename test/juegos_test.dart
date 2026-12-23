@@ -145,7 +145,19 @@ void main() {
         await t.tap(find.byTooltip('Volver'));
         await t.pumpAndSettle();
       }
-      for (final (j, dentro) in [('bocado', 'c0'), ('migas', 'mitad0a'), ('ultimo', 'persona0')]) {
+      await toca(t, 'bocado');
+      await toca(t, 'mesa0');
+      expect(find.textContaining('Hace horas'), findsOneWidget);
+      Navigator.of(t.element(clave('sigue'))).pop();
+      await t.pumpAndSettle();
+      await toca(t, 'sueltos');
+      await toca(t, 'nivel2');
+      expect(clave('c0'), findsOneWidget);
+      for (var k = 0; k < 3; k++) {
+        Navigator.of(t.element(find.byType(Scaffold).last)).pop();
+        await t.pumpAndSettle();
+      }
+      for (final (j, dentro) in [('migas', 'mitad0a'), ('ultimo', 'persona0')]) {
         await toca(t, j);
         await toca(t, 'nivel2');
         expect(clave(dentro), findsOneWidget);
