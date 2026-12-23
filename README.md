@@ -1,6 +1,6 @@
 # Sobremesa
 
-Siete juegos en una app Flutter para Android e iOS. Sin cuentas, sin anuncios y sin servidor: el póker y los duelos de Pólvora entre móviles van por la wifi, de uno a otro.
+Tres juegos en una app Flutter para Android e iOS. Sin cuentas, sin anuncios y sin servidor: el póker y los duelos de Pólvora entre móviles van por la wifi, de uno a otro.
 La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 ![Pantallas](docs/pantallas.png)
@@ -10,18 +10,15 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | **Pólvora** | Ajedrez a cuchillo en píxeles, y ninguna partida se repite. Una aventura de cuatro capítulos con tu propia banda enseña el juego combate a combate: empiezas solo con piezas y cuchillos. Comer es apuñalar; las pistolas, bazucas y cestas hay que ganárselas. Una tragaperras decide la ley de cada ronda, salen barreras del suelo y quien mata evoluciona: alma, forzudo y leyenda. Las piezas se llevan con el dedo, lo que decides vuelve combates después, y si pierdes te enseña dónde se torció | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o a solas, la aventura, el combate de hoy y un asalto de nueve tableros con jefes |
 | **Empalizada** | Simulador de gobierno. Dieciocho personas con memoria, un muro y zombis fuera. Vives entre ellas con tu propio personaje: hablas, prometes, regalas y te ganas a cada una, o te haces enemigos. Aprenden solas y hay animales. Tú llevas la economía y las decisiones gordas; la aldea crece sola, de cuatro tiendas a una villa de piedra. Democracia, dictadura o comunismo, facciones que se organizan solas, máquinas en las puertas, expediciones a las que puedes ir en persona y otras tres aldeas que puedes visitar, hasta la primavera. Lo que viven les cambia el carácter, cada cual entiende las noticias a su manera y tiene sus propios planes, y hasta cinco inviernos separados por años | 1 |
 | **Póker** | Se aprende jugando: ocho clases y consejos en plena partida. Seis tipos con fichas de mentira, mesa de fieltro y tomates que volar. Quien queda en último lugar paga prenda | 1 contra hasta cinco rivales de la app, sin internet; de 2 a 6 en un solo móvil que se pasa; o cada cual con el suyo en la misma wifi |
-| **Un plato de más** | Una casa, seis cenas y seis asesinatos encadenados. Registra, coloca a cada persona y descubre qué dabas por hecho | 1, 6 casos con historia y 40 sueltos |
-| **Picante** | Sirve cartas boca abajo y di que llevan el plato pedido. A quien pillen mintiendo, se come un picante | Mano a mano contra la app o contra otra persona en el mismo móvil, o mesa de hasta 5 |
-| **El último en entrar** | Ordena quién llegó. Todos dicen la verdad menos quien entró en último lugar | 1, 20 casos |
-| **Eres lo que comiste** | Eres un peón con hambre y el rey blanco ha desaparecido. Lo que comes decide cómo te mueves y quién te confunde con los suyos | 1, 24 mesas con historia y 40 sueltas |
 
 ## Dónde se cambia cada cosa
 
 | Quiero cambiar… | Archivo |
 |---|---|
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
-| La pantalla de un juego | `lib/polvora.dart`, `lib/poquer.dart`, `lib/picante.dart`, `lib/ultimo.dart`, `lib/menu.dart`, `lib/plato.dart`. Niveles sueltos: `lib/bocado.dart`, `lib/croqueta.dart` |
-| Colores, letras y piezas comunes | `lib/diseno.dart` |
+| La pantalla de un juego | `lib/poquer.dart`, `lib/polvora.dart`, `lib/aldea.dart` |
+| La portada | `lib/portada.dart`: tres escenas, cada una con el aspecto de su juego |
+| Lo mínimo que puede medir una letra o un botón | `letraMinima` y `dedo` en `test/medidas.dart`. `test/recorrido_test.dart` abre las pantallas en tres tamaños y falla si algo es más pequeño o no cabe |
 | Leyes (`Ley`), terrenos, armas (`Arma`, con lo que sale cada una), cada cuántas bajas se gana una pistola (`cadaPistola`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
 | Oficios, leyes, edificios, inventos y armas de Empalizada | `lib/aldea_datos.dart`: listas de nombres, textos y números. Añadir una ley o un edificio es añadir una línea; su efecto especial, si lo tiene, va en `lib/aldea_reglas.dart` |
 | Cómo siente, recuerda y actúa la gente de Empalizada | `razonesApoyo` y `razonesAnimo` en `lib/aldea_reglas.dart`. La pantalla enseña esas mismas razones. Después, `dart run herramientas/aldea.dart` |
@@ -66,22 +63,8 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Figuras e iconos de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
 | El salón, la luna y el público de Pólvora | `lib/polvora_salon.dart` |
 | Cómo anda cada pieza (`_camina`), cómo apuñala (`_apunala` y `_punaladas`), cómo remata a cámara lenta (`_remata`), cómo ataca cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` |
-| Reglas o baraja de Picante | Después, volver a entrenar la IA: `herramientas/entrena.dart` → `assets/picante_ia.json` |
-| Carácter de los rivales | `caracteres` en `lib/picante_reglas.dart`, y después `herramientas/equilibrio.dart` |
-| Historia de Eres lo que comiste | `assets/menu.json` (textos, a mano) |
-| Tableros de Eres lo que comiste | `pedidos` en `herramientas/mesas.dart` → `assets/mesas.json` |
-| Niveles sueltos de ajedrez y croqueta | `herramientas/generar.dart` → `assets/niveles.json` |
-| Casos y confesiones de El último en entrar | `assets/ultimo.json` (casos nuevos con `herramientas/casos.dart`, textos a mano) |
-| Historia, pistas y giros de Un plato de más | `assets/plato.json`, y después `python3 herramientas/verifica.py` |
-| Retratos y muebles | `herramientas/retratos.py` → `assets/svg/` |
 
-Para añadir otro juego: sus reglas, su pantalla y un tablero más en `Portada`.
-
-### Escribir un caso de Un plato de más
-
-Cada caso es un bloque de `assets/plato.json`. Las casillas son «fila columna», de `00` a `55`. Cada pista lleva su texto y su dato (`p`):
-`en`, `junto`, `misma`, `distinta`, `oeste`, `norte`, `vacia`, `cuantos` o `solo`. Los giros son cuatro: `miente`, `misma`, `hueco` y `victima`.
-`verifica.py` avisa si el caso tiene más de una solución, si se resuelve sin el giro o si lo arregla otro giro.
+Para añadir otro juego: sus reglas, su pantalla, una escena más en `Portada` y su recorrido en `test/recorrido_test.dart`.
 
 ### Cómo va una mesa de póker
 
@@ -102,7 +85,7 @@ Antes de cada combate se dice cómo van a jugar. La medida que hay que cuidar es
 
 ### Probar Pólvora con alguien
 
-Deja el móvil, no expliques nada y mira. Al final del menú está el cuaderno de pruebas: cuánto tardó en mover la primera pieza, dónde perdió más, dónde dejó de jugar y si volvió otro día.
+Deja el móvil, no expliques nada y mira. En el menú está el cuaderno de pruebas: cuánto tardó en mover la primera pieza, dónde perdió más, dónde dejó de jugar y si volvió otro día.
 Se guarda solo en ese móvil, y sale cuando alguien toca «Copiar el informe».
 
 ### Por qué no hay dos partidas iguales de Pólvora
@@ -127,10 +110,8 @@ Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un
 ## Comprobar
 
 ```sh
-flutter test                                              # reglas y partidas enteras en 4 tamaños de pantalla
-dart run herramientas/generar.dart > assets/niveles.json  # niveles nuevos (borra los anteriores)
-dart run herramientas/mesas.dart                          # tableros nuevos de Eres lo que comiste (unos 8 minutos)
-python3 herramientas/verifica.py                          # comprueba los niveles con reglas escritas aparte
+flutter test                                              # reglas, partidas enteras y tamaño de letras y botones
+FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora
 dart run herramientas/polvora.dart profundidad             # opciones por turno, remontadas y recetas que se usan
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
@@ -139,7 +120,6 @@ dart run herramientas/aldea.dart                          # cuánto dura la alde
 dart run herramientas/aldea.dart cronica 3                # la historia entera de una partida
 dart run herramientas/poquer.dart                         # cuánto gana la app al póker contra varias formas de jugar
 dart run herramientas/poquer.dart consejos 65 texas        # cuánto gana quien hace siempre caso a los consejos
-dart run herramientas/equilibrio.dart                     # rivales equilibrados y sin trucos fáciles para ganarles
 ```
 
-Dibujos propios, salvo las caras y los palos del póker: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`). Letras Figtree, Inter, Bagel Fat One, Jersey 15 y MaquinaCoja (Courier Prime modificada), con licencia OFL (`assets/fuentes/`).
+Dibujos propios, salvo las caras y los palos del póker: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`). Letras Inter y Jersey 15, con licencia OFL (`assets/fuentes/`).

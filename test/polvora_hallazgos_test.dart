@@ -232,7 +232,9 @@ void main() {
       await toca(t, 'habia');
       await toca(t, 'volver_ahi');
       expect(clave('ronda'), findsNothing);
-      expect(find.textContaining('Te '), findsWidgets);
+      // Vuelve a tocarte: sale tu turno o una pista.
+      expect(clave('repaso'), findsNothing);
+      expect(find.textContaining(RegExp('Te toca|Te amenazan|Pista')), findsWidgets);
       expect(t.takeException(), isNull);
     });
   });

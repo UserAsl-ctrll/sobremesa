@@ -236,14 +236,14 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
   Widget _arriba(Visita v) {
     final h = v.minuto ~/ 60, fin = v.esAldea ? cierran : anochece, falta = fin - v.minuto, noche = falta <= 0;
     return Row(children: [
-      Tecla(dice: 'Volver', minimo: 46, relleno: const EdgeInsets.all(9), alTocar: () {
+      Tecla(dice: 'Volver', minimo: 52, relleno: const EdgeInsets.all(14), alTocar: () {
         widget.alGuardar();
         unawaited(Navigator.maybePop(context));
       }, child: const Icono('i_atras', 20)),
       const SizedBox(width: 6),
       Expanded(
         child: Container(
-          height: 46,
+          height: 52,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: _hoja(noche ? Tono.noche : papel),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -261,8 +261,8 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
       const SizedBox(width: 6),
       for (final (k, dice, i, elegida, f) in [('pausa', 'Parar', 'i_ritmo0', _parado, () => _parado = !_parado), ('deprisa', 'Deprisa', 'i_ritmo2', _deprisa, () => _deprisa = !_deprisa)])
         Padding(
-          padding: const EdgeInsets.only(left: 2),
-          child: Tecla(key: ValueKey('sitio_$k'), dice: dice, minimo: 46, elegida: elegida, color: elegida ? naranjaA : papel, relleno: const EdgeInsets.symmetric(horizontal: 11, vertical: 11), alTocar: () {
+          padding: EdgeInsets.only(left: k == 'pausa' ? 0 : 6),
+          child: Tecla(key: ValueKey('sitio_$k'), dice: dice, minimo: 52, elegida: elegida, color: elegida ? naranjaA : papel, relleno: const EdgeInsets.all(15), alTocar: () {
             toque();
             setState(f);
           }, child: Icono(i, 18)),
@@ -280,7 +280,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
               const SizedBox(height: 3),
               _barra(lleno, color: mal ? rojoA : verdeA, alto: 8),
               const SizedBox(height: 2),
-              SizedBox(height: 15, child: FittedBox(child: Text(t, style: ax(Letra.nota, color: pizarra)))),
+              SizedBox(height: 20, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.nota, color: pizarra)))),
             ]),
           ),
         );

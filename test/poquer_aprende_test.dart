@@ -12,6 +12,7 @@ import 'package:sobremesa/poquer_reglas.dart';
 import 'package:sobremesa/red.dart';
 
 import 'ayuda.dart';
+import 'medidas.dart';
 
 const yo = Yo('identificador', 'Leo', 0);
 Future<void> hasta(bool Function() f, [String que = '']) async {
@@ -238,12 +239,10 @@ void main() {
             final dice = clave('dice').evaluate().isEmpty ? '' : (clave('dice').evaluate().first.widget as Text).data!, p = k.pasos.where((x) => x.texto == dice).firstOrNull;
             if (p == null) continue;
             await espera(t, 300);
-            if (p.hace == 'fuera') {
-              await t.tap(clave('mano'));
+            await t.tap(clave(p.hace == 'fuera' ? 'novoy' : p.hace));
+            if (p.hace == 'sube') {
               await espera(t, 400);
-              await t.tap(clave('tirar'));
-            } else {
-              await t.tap(clave(p.hace));
+              if (clave('subir').evaluate().isNotEmpty) await t.tap(clave('subir'));
             }
             await espera(t, 240);
           }
@@ -289,6 +288,7 @@ void main() {
         if (clave('ver').evaluate().isNotEmpty) {
           pasa++;
           expect(clave('mano'), findsNothing);
+          if (pasa == 1) await comprueba(t, 'pasa');
           await pulsa(t, 'ver');
         } else if (clave('siguiente').evaluate().isNotEmpty) {
           await t.tap(clave('siguiente'));
@@ -301,18 +301,21 @@ void main() {
             await t.tap(clave('lanza8'));
             await espera(t, 700);
           }
-          if (pasa % 3 == 0 && find.textContaining(RegExp(r'^(Subir|Todo) \d')).evaluate().isNotEmpty) {
-            await t.tap(clave('cuanto'));
-            await espera(t, 400);
-            if (clave('todo').evaluate().isNotEmpty) await t.tap(clave('todo'));
-            await t.pump();
+          if (pasa % 3 == 0 && t.widget<AnimatedOpacity>(find.descendant(of: clave('sube'), matching: find.byType(AnimatedOpacity))).opacity == 1) {
             await t.tap(clave('sube'));
+            await espera(t, 400);
+            if (clave('todo').evaluate().isNotEmpty) {
+              await t.tap(clave('todo'));
+              await t.pump();
+              await t.tap(clave('subir'));
+            }
           } else {
             await t.tap(clave('sigue'));
           }
         }
       }
       expect(clave('prenda'), findsOneWidget);
+      await comprueba(t, 'prenda');
       expect(pasa, greaterThan(1));
       await pulsa(t, 'otra_prenda');
       expect(m.numero('poquer_jugadas', 0), 0);

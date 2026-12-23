@@ -12,6 +12,7 @@ import 'package:sobremesa/polvora_escena.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 
 import 'ayuda.dart';
+import 'medidas.dart';
 
 const dibuja = Arena.dibujada;
 
@@ -657,7 +658,7 @@ void main() {
 
     for (final (tam, letra) in tamanos) {
       testWidgets('el menú, un duelo entre dos y la tienda caben en $tam', (t) async {
-        final m = await pon(t, (m) => app(PolvoraPantalla(memoria: m)), tam: tam, letra: letra);
+        final m = await pon(t, (m) => app(DuelosPantalla(memoria: m)), tam: tam, letra: letra);
         await toca(t, 'nivel3');
         expect(m.numero('polvora_nivel', 1), 3);
         final p = Partida.duelo(personas: 2, semilla: 4);
@@ -724,7 +725,7 @@ void main() {
     for (final (tam, letra) in tamanos) {
       testWidgets('la escuela, el final y el cementerio caben en $tam', (t) async {
         SharedPreferences.setMockInitialValues({});
-        await pon(t, (m) => app(PolvoraPantalla(memoria: m)), tam: tam, letra: letra);
+        await pon(t, (m) => app(DuelosPantalla(memoria: m)), tam: tam, letra: letra);
         await toca(t, 'asalto');
         // Primero mal, para ver que se repite; después, bien.
         for (final l in [['c17', 'c16', 'c17', 'c2'], ['c12', 'c8'], ['c22', 'c12'], ['c0', 'c6'], ['c17', 'c12'], ['c21', 'c12'], ['c12', 'c7'], ['c12', 'c2'], ['c20', 'c24'], ['poder0', 'c20', 'c10'], ['poder0', 'c20', 'c10'], ['forja0', 'receta_jinete', 'c22']]) {
@@ -741,6 +742,7 @@ void main() {
         p.arena.ganador = 1;
         await pon(t, (m) => app(PolvoraJuego(key: UniqueKey(), partida: p, memoria: m, clave: 'x')), tam: tam, letra: letra);
         expect(find.text('Fin del asalto'), findsOneWidget);
+        await comprueba(t, 'fin del asalto');
         await toca(t, 'otra');
         expect(clave('listo'), findsOneWidget);
       });
@@ -801,7 +803,7 @@ void main() {
 
     testWidgets('se sale a mitad de partida y se sigue donde estaba', (t) async {
       late Memoria mem;
-      mem = await pon(t, (m) => app(PolvoraPantalla(memoria: m)));
+      mem = await pon(t, (m) => app(DuelosPantalla(memoria: m)));
       await toca(t, 'asalto');
       await toca(t, 'listo');
       final antes = mem.aMedias('polvora_asalto');

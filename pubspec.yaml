@@ -1,7 +1,7 @@
 name: sobremesa
-description: "Seis juegos de mesa para la sobremesa."
+description: "Póker, Pólvora y Empalizada: tres juegos para la sobremesa."
 publish_to: 'none'
-version: 0.24.0+24
+version: 0.25.0+25
 
 environment:
   sdk: ^3.14.4
@@ -23,25 +23,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/niveles.json
-    - assets/ultimo.json
-    - assets/plato.json
-    - assets/menu.json
-    - assets/mesas.json
-    - assets/picante_ia.json
-    - assets/svg/
     - assets/sonidos/
     - assets/caras/
   fonts:
-    - family: Figtree
-      fonts:
-        - asset: assets/fuentes/Figtree.ttf
-    - family: BagelFatOne
-      fonts:
-        - asset: assets/fuentes/BagelFatOne.ttf
-    - family: MaquinaCoja
-      fonts:
-        - asset: assets/fuentes/MaquinaCoja.ttf
     - family: Inter
       fonts:
         - asset: assets/fuentes/Inter.ttf

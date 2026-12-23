@@ -62,6 +62,8 @@ void main() {
 
       await toca(t, 'panel_gente');
       await toca(t, 'persona${p.id}');
+      await toca(t, 'abre_afan');
+      await toca(t, 'abre_piensa');
       expect(clave('afan'), findsOneWidget);
       expect(clave('giro9'), findsOneWidget);
       await t.ensureVisible(clave('afan'));
@@ -71,9 +73,10 @@ void main() {
       await t.pumpAndSettle();
       await toca(t, 'cierra');
 
-      await toca(t, 'panel_diario');
+      await toca(t, 'panel_gente');
+      await toca(t, 'pagina1');
       final h = a.hechos.last;
-      expect(clave('hecho${h.id}'), findsOneWidget);
+      expect(clave('pliego_hecho${h.id}'), findsOneWidget);
       await foto(t, 'diario$n');
       await toca(t, 'explica${h.id}');
       await toca(t, 'version${a.versiones(h).first}');
@@ -83,13 +86,13 @@ void main() {
       await toca(t, 'cierra');
 
       await toca(t, 'panel_aldea');
-      expect(clave('epoca'), findsOneWidget);
-      await t.ensureVisible(clave('epoca'));
+      await toca(t, 'abre_epoca');
+      await t.ensureVisible(clave('pliego_epoca'));
       await t.pumpAndSettle();
       await foto(t, 'epoca$n');
       await toca(t, 'cierra');
       await toca(t, 'panel_leyes');
-      await t.ensureVisible(find.text('El saber'));
+      await t.ensureVisible(clave('pliego_ensenanza'));
       await t.pumpAndSettle();
       await foto(t, 'leyes$n');
       await toca(t, 'cierra');
@@ -106,7 +109,7 @@ void main() {
       await foto(t, 'anos$n');
       await toca(t, 'empieza_invierno');
       expect(clave('mapa'), findsOneWidget);
-      await toca(t, 'ritmo0');
+      if (clave('pausa').evaluate().isNotEmpty) await toca(t, 'pausa');
       await foto(t, 'invierno$n');
       a.asuntos.clear();
 

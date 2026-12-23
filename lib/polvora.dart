@@ -13,7 +13,6 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'diseno.dart' show golpe, toque;
 import 'memoria.dart';
 import 'polvora_cuaderno.dart';
 import 'polvora_escena.dart';
@@ -94,22 +93,8 @@ class _ReglamentoState extends State<_Reglamento> {
   Widget build(BuildContext context) {
     final n = widget.m.numero('polvora_reglas', 0);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        for (final (i, t) in ['Sencillo', 'Con todo'].indexed)
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(right: i == 0 ? 6 : 0),
-              child: Semantics(
-                selected: i == n,
-                child: BotonPixel(t, () {
-                  toque('paso');
-                  setState(() => widget.m.ponNumero('polvora_reglas', i));
-                }, key: ValueKey('reglas$i'), color: i == n ? oro : borde, alto: 48, letra: 17),
-              ),
-            ),
-          ),
-      ]),
-      const SizedBox(height: 6),
+      _Fila('reglas', const ['Sencillo', 'Con todo'], n, (i) => setState(() => widget.m.ponNumero('polvora_reglas', i))),
+      const SizedBox(height: 8),
       Text(n == 0 ? 'Piezas, cuchillos, barriles y armas. Gana quien se lleve dos rondas.' : 'Además: almas, poderes, forja, máquina, leyes, subasta y tienda. A tres rondas.', style: px(16, color: cian)),
     ]);
   }
@@ -268,14 +253,13 @@ class PolvoraPantalla extends StatefulWidget {
 }
 
 class _PolvoraPantallaState extends State<PolvoraPantalla> {
-  late int nivel = widget.memoria.numero('polvora_nivel', 0);
   Memoria get m => widget.memoria;
   late final AppLifecycleListener _vida;
 
   @override
   void initState() {
     super.initState();
-    rayas.value = m.numero('polvora_rayas', 1) == 1;
+    rayas.value = m.numero('polvora_rayas', 0) == 1;
     Cuaderno(m).abre(DateTime.now());
     _vida = AppLifecycleListener(onHide: () => Sonido.pausa(true), onShow: () => Sonido.pausa(false));
     Sonido.musica('musica');
@@ -290,16 +274,146 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
 
   void _refresca() => mounted ? setState(() {}) : null;
 
-  Future<void> _escuela() async {
-    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const Escuela()));
-    m.ponNumero('polvora_escuela', 1);
-    if (mounted) setState(() {});
+  Future<void> _va(Widget w) async {
+    toque('papel');
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => w));
+    _refresca();
   }
+
+  @override
+  Widget build(BuildContext context) => _Marco(
+        titulo: '',
+        extra: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            key: const ValueKey('rayas'),
+            tooltip: rayas.value ? 'Quitar las rayas de televisor' : 'Poner rayas de televisor',
+            onPressed: () {
+              toque('paso');
+              setState(() => rayas.value = !rayas.value);
+              m.ponNumero('polvora_rayas', rayas.value ? 1 : 0);
+            },
+            icon: Icon(Icons.tv, color: rayas.value ? oro : hueso),
+          ),
+          IconButton(
+            tooltip: Sonido.activo ? 'Apagar sonido y música' : 'Encender sonido y música',
+            onPressed: () => setState(() {
+              m.cambiaSonido();
+              Sonido.musica('musica');
+            }),
+            icon: Icon(Sonido.activo ? Icons.volume_up : Icons.volume_off, color: hueso),
+          ),
+        ]),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (MediaQuery.sizeOf(context).height >= 640) SizedBox(height: 84, child: Galeria(lugar: 0, quieta: PolvoraJuego.quieto)),
+            const SizedBox(height: 8),
+            const _Rotulo(),
+            const SizedBox(height: 16),
+            _tarjetaAventura(),
+            _tarjetaHoy(),
+            const SizedBox(height: 16),
+            _Modo('duelos', 'Duelos', 'Con alguien o con la app', const [('torre', 0), ('torre', 1)], () => _va(DuelosPantalla(memoria: m))),
+            const SizedBox(height: 24),
+            Row(children: [
+              for (final (i, (k, t, d, f)) in <(String, String, String, VoidCallback)>[
+                ('escuela', 'Escuela', 'peon', () => _escuela(context, m)),
+                if (_hallados(m).isNotEmpty) ('album', 'Hallazgos', _hallados(m).last.dibujo, () => _va(AlbumPantalla(memoria: m))),
+                ('cuaderno', 'Cuaderno', 'mira', () => _va(CuadernoPantalla(memoria: m))),
+              ].indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    label: t,
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: ValueKey(k),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: f,
+                      child: _Caja(child: Column(children: [Estampa(d, 36), const SizedBox(height: 4), FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: px(17)))])),
+                    ),
+                  ),
+                ),
+              ],
+            ]),
+          ]),
+        ),
+      );
+}
+
+/// Un minuto de escuela, sin rival.
+Future<void> _escuela(BuildContext context, Memoria m) async {
+  await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const Escuela()));
+  m.ponNumero('polvora_escuela', 1);
+}
+
+/// Una manera de jugar: qué es, una línea y su dibujo.
+class _Modo extends StatelessWidget {
+  const _Modo(this.clave, this.t, this.sub, this.dibujos, this.alTocar);
+  final String clave, t, sub;
+  final List<(String, int)> dibujos;
+  final VoidCallback alTocar;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: GestureDetector(
+          key: ValueKey(clave),
+          behavior: HitTestBehavior.opaque,
+          onTap: alTocar,
+          child: _Caja(
+            borde: hueso,
+            margen: 12,
+            child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: px(22, color: hueso)), const SizedBox(height: 2), Text(sub, style: px(16, color: cian))])),
+              const SizedBox(width: 8),
+              for (final (s, b) in dibujos) Estampa(s, 44, bando: b),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Botones en fila de los que vale uno.
+class _Fila extends StatelessWidget {
+  const _Fila(this.clave, this.nombres, this.n, this.alElegir);
+  final String clave;
+  final List<String> nombres;
+  final int n;
+  final void Function(int) alElegir;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (final (i, t) in nombres.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Semantics(
+              selected: i == n,
+              child: BotonPixel(t, () {
+                toque('paso');
+                alElegir(i);
+              }, key: ValueKey('$clave$i'), color: i == n ? oro : borde, alto: 48, letra: 17),
+            ),
+          ),
+        ],
+      ]);
+}
+
+/// Todo lo que no es la aventura: primero con qué reglas, luego contra quién.
+class DuelosPantalla extends StatefulWidget {
+  const DuelosPantalla({super.key, required this.memoria});
+  final Memoria memoria;
+  @override
+  State<DuelosPantalla> createState() => _DuelosPantallaState();
+}
+
+class _DuelosPantallaState extends State<DuelosPantalla> {
+  late int nivel = widget.memoria.numero('polvora_nivel', 0);
+  Memoria get m => widget.memoria;
 
   /// La primera vez, antes de jugar, un minuto de escuela.
   Future<bool> _sabe() async {
     toque('palanca');
-    if (m.numero('polvora_escuela', 0) == 0 && m.aMedias(AventuraPantalla.clave) == null) await _escuela();
+    if (m.numero('polvora_escuela', 0) == 0 && m.aMedias(AventuraPantalla.clave) == null) await _escuela(context, m);
     return mounted;
   }
 
@@ -334,90 +448,28 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
   @override
   Widget build(BuildContext context) {
     final mejor = m.estrellas('polvora', nivel);
-    Widget modo(String k, String t, String sub, Color c, List<(String, int)> l, VoidCallback f) => Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Semantics(
-            button: true,
-            child: GestureDetector(
-              key: ValueKey(k),
-              onTap: f,
-              child: _Caja(
-                borde: c,
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: px(22, color: c)), Text(sub, style: px(16))]),
-                  ),
-                  for (final (s, b) in l) Estampa(s, 48, bando: b),
-                ]),
-              ),
-            ),
-          ),
-        );
+    Widget rotulo(String t) => Padding(padding: const EdgeInsets.only(top: 28, bottom: 10), child: Text(t, style: px(22, color: oro)));
     return _Marco(
-      titulo: '',
-      extra: IconButton(
-        tooltip: Sonido.activo ? 'Apagar sonido y música' : 'Encender sonido y música',
-        onPressed: () => setState(() {
-          m.cambiaSonido();
-          Sonido.musica('musica');
-        }),
-        icon: Icon(Sonido.activo ? Icons.volume_up : Icons.volume_off, color: hueso),
-      ),
+      titulo: 'Duelos',
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(height: 118, child: Galeria(lugar: 0, quieta: PolvoraJuego.quieto)),
-          const SizedBox(height: 6),
-          const _Rotulo(),
-          Text('Ajedrez a cuchillo', textAlign: TextAlign.center, style: px(20, color: cian)),
-          const SizedBox(height: 8),
-          _tarjetaAventura(),
-          _tarjetaHoy(),
-          _tarjetaAlbum(),
-          const SizedBox(height: 22),
-          Text('Entre dos, o a tu aire', style: px(18)),
-          modo('red', 'Duelo en dos móviles', 'Cada cual con el suyo, en la misma wifi.', hueso, const [('torre', 0), ('torre', 1)], _red),
-          modo('duo', 'Duelo en un móvil', 'Cara a cara, con el móvil en la mesa.', hueso, const [('caballo', 0), ('caballo', 1)], () => _abre('polvora_duo', () => Partida.duelo(personas: 2, partes: _partesDe(m)))),
-          modo('contra', 'Duelo contra la app', 'Las mismas armas para los dos.', hueso, const [('dama', 1)], () => _abre('polvora_contra', () => Partida.duelo(personas: 1, nivel: nivel, partes: _partesDe(m)))),
-          modo('asalto', 'Asalto', mejor == 0 ? 'Nueve tableros seguidos, con todas las reglas.' : (mejor >= tableros.length ? '¡Completado en ${dificultades[nivel].toLowerCase()}!' : 'Tu récord: $mejor de ${tableros.length} tableros'), hueso, const [('peon', 0), ('barril', 0)], () => _abre('polvora_asalto', () => Partida.asalto(nivel: nivel))),
-          const SizedBox(height: 20),
-          Text('Reglas de los duelos', style: px(18)),
-          const SizedBox(height: 8),
           _Reglamento(m),
-          const SizedBox(height: 18),
-          Text('Cómo juega la app en duelos y asaltos', style: px(18)),
+          rotulo('Entre dos'),
+          _Modo('red', 'En dos móviles', 'En la misma wifi', const [('torre', 0), ('torre', 1)], _red),
+          const SizedBox(height: 12),
+          _Modo('duo', 'En este móvil', 'Cara a cara, sobre la mesa', const [('caballo', 0), ('caballo', 1)], () => _abre('polvora_duo', () => Partida.duelo(personas: 2, partes: _partesDe(m)))),
+          rotulo('Contra la app'),
+          _Fila('nivel', dificultades, nivel, (i) {
+            m.ponNumero('polvora_nivel', i);
+            setState(() => nivel = i);
+          }),
           const SizedBox(height: 8),
-          Row(children: [
-            for (final (i, d) in dificultades.indexed)
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: i < 3 ? 6 : 0),
-                  child: Semantics(
-                    selected: i == nivel,
-                    child: BotonPixel(d, () {
-                      toque('paso');
-                      m.ponNumero('polvora_nivel', i);
-                      setState(() => nivel = i);
-                    }, key: ValueKey('nivel$i'), color: i == nivel ? oro : borde, alto: 48, letra: 17),
-                  ),
-                ),
-              ),
-          ]),
-          const SizedBox(height: 8),
-          Text(const ['Para aprender: se despista a menudo.', 'Ve dos jugadas, y de vez en cuando se despista.', 'Ve tres y perdona poco.', 'Ve hasta cinco. No regala nada.'][nivel], style: px(16, color: cian)),
-          const SizedBox(height: 16),
-          BotonPixel('Escuela de cuchillo · dos minutos', _escuela, key: const ValueKey('escuela'), color: violeta),
-          const SizedBox(height: 10),
-          BotonPixel(rayas.value ? 'Rayas de televisor: sí' : 'Rayas de televisor: no', () {
-            toque('paso');
-            setState(() => rayas.value = !rayas.value);
-            m.ponNumero('polvora_rayas', rayas.value ? 1 : 0);
-          }, key: const ValueKey('rayas'), color: borde, alto: 48, letra: 17),
-          const SizedBox(height: 10),
-          BotonPixel('Cuaderno de pruebas', () {
-            toque('papel');
-            unawaited(Navigator.push(context, MaterialPageRoute<void>(builder: (_) => CuadernoPantalla(memoria: m))));
-          }, key: const ValueKey('cuaderno'), color: borde, alto: 48, letra: 17),
+          Text(const ['Se despista a menudo.', 'Ve dos jugadas y a veces se despista.', 'Ve tres y perdona poco.', 'Ve hasta cinco. No regala nada.'][nivel], style: px(16, color: cian)),
+          const SizedBox(height: 12),
+          _Modo('contra', 'Duelo', 'Las mismas armas para los dos', const [('dama', 1)], () => _abre('polvora_contra', () => Partida.duelo(personas: 1, nivel: nivel, partes: _partesDe(m)))),
+          const SizedBox(height: 12),
+          _Modo('asalto', 'Asalto', mejor == 0 ? 'Nueve tableros, con todas las reglas' : (mejor >= tableros.length ? '¡Completado en ${dificultades[nivel].toLowerCase()}!' : 'Tu récord: $mejor de ${tableros.length}'), const [('barril', 0)], () => _abre('polvora_asalto', () => Partida.asalto(nivel: nivel))),
         ]),
       ),
     );
@@ -1142,7 +1194,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
               alCoger: (i) => _coge(_g(i)),
               alSoltar: (i, j) => _suelta(_g(i), j < 0 ? -1 : _g(j)),
               voz: _voz,
-              encima: _cartel ? Center(child: _cartelRonda()) : (p.fase == Fase.coloca && !p.esJefe && p.combate == null ? _Sorteo(key: ValueKey('sorteo${p.ronda}'), p: p) : (_nuevos.isNotEmpty ? _Pista('${_nuevos.last.nombre}. ${_nuevos.last.texto}', titulo: '¡Hallazgo!') : _pista == null ? null : _Pista(_pista!))),
+              encima: _cartel ? Center(child: _cartelRonda()) : (p.fase == Fase.coloca && !p.esJefe && p.combate == null ? _Sorteo(key: ValueKey('sorteo${p.ronda}'), p: p) : (p.fase == Fase.coloca ? _dice : null)),
             ),
           ),
           const SizedBox(height: 4),
@@ -1170,10 +1222,14 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
           ] else
             Semantics(
               liveRegion: true,
-              child: Column(children: [
-                SizedBox(height: 26, child: FittedBox(fit: BoxFit.scaleDown, child: Text(_estado, style: px(18, color: _avisos.isNotEmpty && sel == null && _mirada == null && !_conPoder && !_palanca && _forja == null ? sangre : hueso)))),
-                if (MediaQuery.sizeOf(context).height >= 640) SizedBox(height: 20, child: FittedBox(fit: BoxFit.scaleDown, child: Text(_detalle, style: px(15, color: cian)))),
-              ]),
+              child: SizedBox(
+                height: MediaQuery.sizeOf(context).height >= 640 ? 64 : 48,
+                child: _dice ??
+                    Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(_estado, style: px(20, color: _avisos.isNotEmpty && sel == null && _mirada == null && !_conPoder && !_palanca && _forja == null ? sangre : hueso)))),
+                      if (_detalle.isNotEmpty) Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(_detalle, style: px(16, color: cian)))),
+                    ]),
+              ),
             ),
           const SizedBox(height: 6),
           _Banda(p: p, a: a, b: yo, nombre: _nombre(yo), sel: a.turno == yo ? sel : null, alTocar: (n) => _refuerzo(yo, n), alPoder: () => _pidePoder(yo), alForjar: () => _libro(yo), forjando: (_forja != null || _palanca) && a.turno == yo, conPoder: _conPoder && a.turno == yo),
@@ -1188,6 +1244,9 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     final que = c == 0 ? (a.cosa(i)?.nombre ?? 'Vacía') : (!esPieza(c) ? _bulto(c) : '${nombreDe(c)}, de ${_nombre(bandoDe(c))}${conChaleco(c) ? ' con chaleco' : ''}');
     return '$que, $donde${_destinos.containsKey(_g(i)) ? ', puedes ir' : ''}';
   }
+
+  /// Lo que hay que contar ahora: un hallazgo o una pista. Va debajo del tablero, para no tapar a nadie.
+  Widget? get _dice => _nuevos.isNotEmpty ? _Pista('${_nuevos.last.nombre}. ${_nuevos.last.texto}', titulo: '¡Hallazgo!') : _pista == null ? null : _Pista(_pista!);
 
   Widget _cartelRonda() {
     final g = p.arena.ganador!, bien = _mio(g);
@@ -1258,7 +1317,7 @@ class _Encargo extends StatelessWidget {
       );
 }
 
-/// Una explicación sobre el tablero. Se va con el primer toque, que no se pierde.
+/// Una explicación. Se va con el primer toque, que no se pierde.
 class _Pista extends StatelessWidget {
   const _Pista(this.t, {this.titulo = 'Pista.'});
   final String t, titulo;
@@ -1267,10 +1326,12 @@ class _Pista extends StatelessWidget {
         child: Align(
           alignment: Alignment.topCenter,
           child: Container(
-            margin: const EdgeInsets.all(6),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            width: double.infinity,
+            alignment: Alignment.center,
+            constraints: const BoxConstraints(maxHeight: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(color: noche, border: Border.all(color: oro, width: 3)),
-            child: Text.rich(TextSpan(children: [TextSpan(text: '$titulo ', style: px(17, color: oro)), TextSpan(text: t, style: px(17))]), textAlign: TextAlign.center),
+            child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: 310, child: Text.rich(TextSpan(children: [TextSpan(text: '$titulo ', style: px(17, color: oro)), TextSpan(text: t, style: px(17))]), textAlign: TextAlign.center))),
           ),
         ),
       );
@@ -1829,7 +1890,7 @@ class _TiendaState extends State<_Tienda> with SingleTickerProviderStateMixin {
                   _figura(f, 0, 'cura$i', '${Partida.cura(f.f)}', p.dinero >= Partida.cura(f.f) && !p.lleno ? () => _haz(['cura', i]) : null),
               ]),
             ],
-            titulo('Tu banda', 'Toca para cambiar entre tablero y banquillo'),
+            titulo('Tu banda', 'Toca para mover al banquillo'),
             _Caja(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Tablero ${p.ejercitos[yo].length} de ${Partida.maxTablero}', style: px(15)),
@@ -1926,7 +1987,7 @@ class _TiendaState extends State<_Tienda> with SingleTickerProviderStateMixin {
           ]),
           const SizedBox(height: 8),
           Text(
-            elegir ? (p.lleno ? 'Estás al completo: sustituye a tu pieza más floja' : 'Toca la que quieras') : (gratis ? 'Siempre te llevas algo' : 'Cada tirada, ${Partida.precioTirada} monedas. Siempre te llevas algo'),
+            elegir ? (p.lleno ? 'Estás al completo: sustituye a tu pieza más floja' : 'Toca la que quieras') : (gratis ? 'Siempre te llevas algo' : 'Cada tirada, ${Partida.precioTirada} monedas. Siempre toca algo'),
             textAlign: TextAlign.center,
             style: px(15),
           ),

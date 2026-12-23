@@ -53,7 +53,7 @@ class _BarraPersona extends StatelessWidget {
               color: k == 'hablar' ? naranjaA : Colors.white,
               relleno: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
               alTocar: f,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [Opacity(opacity: f == null ? .4 : 1, child: Icono(i, 22)), SizedBox(height: 18, child: FittedBox(child: Text(t, style: ax(Letra.nota, color: f == null ? Tono.letraApagada : tintaA))))]),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [Opacity(opacity: f == null ? .4 : 1, child: Icono(i, 22)), SizedBox(height: 20, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.nota, color: f == null ? Tono.letraApagada : tintaA))))]),
             ),
           ),
         );
@@ -252,8 +252,7 @@ Widget _vuestro(Aldea a, Persona p, VoidCallback pinta) => _caja([
 Widget? _aprendido(Aldea a, Persona p) {
   final l = a.loQueSabe(p), m = a.persona(p.maestro);
   if (l.isEmpty && m == null) return null;
-  return _caja([
-    Text('Lo que ha aprendido', style: ax(Letra.boton, color: _naranja)),
+  return _Pliego('aprendido', 'Lo que ha aprendido', m == null ? '${l.length} ${l.length == 1 ? 'cosa' : 'cosas'}' : 'Aprende de ${m.nombre}', [
     for (final t in l) Text(t, style: ax(Letra.texto)),
     if (m != null) Text('Aprende de ${m.nombre}.', style: ax(Letra.texto)),
   ]);

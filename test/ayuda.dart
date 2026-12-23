@@ -1,18 +1,12 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sobremesa/main.dart';
 import 'package:sobremesa/memoria.dart';
-import 'package:sobremesa/plato_piezas.dart';
 import 'package:sobremesa/sonido.dart';
 
-dynamic _lee(String f) => jsonDecode(File('assets/$f.json').readAsStringSync());
-final contenido = Contenido.deJson(_lee('niveles') as Map<String, dynamic>, _lee('ultimo') as List, _lee('picante_ia') as Map<String, dynamic>, _lee('plato') as Map<String, dynamic>, _lee('menu') as Map<String, dynamic>, _lee('mesas') as List);
-final retos = contenido.retos, planos = contenido.planos, casos = contenido.casos, cerebro = contenido.cerebro, plato = contenido.plato, menu = contenido.menu;
 const tamanos = [(Size(320, 568), 1.0), (Size(360, 740), 1.5), (Size(390, 844), 1.0), (Size(820, 1180), 1.0)];
 
 Future<Memoria> pon(WidgetTester t, Widget Function(Memoria) w, {Size tam = const Size(390, 844), double letra = 1}) async {
@@ -23,7 +17,6 @@ Future<Memoria> pon(WidgetTester t, Widget Function(Memoria) w, {Size tam = cons
   addTearDown(t.platformDispatcher.clearAllTestValues);
   final m = Memoria(await SharedPreferences.getInstance());
   Sonido.activo = false;
-  Lluvia.activa = false;
   await t.pumpWidget(w(m));
   await t.pumpAndSettle();
   return m;
@@ -52,7 +45,7 @@ Future<void> arrastra(WidgetTester t, String a, String b) async {
 }
 
 Future<void> cargaLetras() async {
-  for (final (f, a) in [('Figtree', 'Figtree'), ('BagelFatOne', 'BagelFatOne'), ('MaquinaCoja', 'MaquinaCoja'), ('Jersey15', 'Jersey15'), ('Inter', 'Inter')]) {
+  for (final (f, a) in [('Jersey15', 'Jersey15'), ('Inter', 'Inter')]) {
     await (FontLoader(f)..addFont(Future.value(File('assets/fuentes/$a.ttf').readAsBytesSync().buffer.asByteData()))).load();
   }
 }

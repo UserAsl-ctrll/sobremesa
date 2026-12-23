@@ -10,6 +10,8 @@ import 'package:sobremesa/aldea_reglas.dart';
 
 import 'ayuda.dart';
 import 'ayuda_aldea.dart';
+import 'ayuda_pliegos.dart';
+import 'medidas.dart';
 
 Widget _app(Widget w) => MaterialApp(key: UniqueKey(), home: w);
 Finder k(String s) => find.byKey(ValueKey(s));
@@ -57,14 +59,21 @@ final Map<String, String> asuntos = () {
 }();
 
 void main() {
+  setUpAll(cargaLetras);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final (tam, letra) in tamanos) {
     testWidgets('todo cabe en ${tam.width.toInt()}×${tam.height.toInt()} con letra $letra', (t) async {
       final a = vivida(3, 12, Gobierno.comunismo), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
-      for (final p in ['cuentas', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_saber', 'panel_mundo', 'panel_gente', 'panel_diario']) {
+      for (final p in ['cuentas', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_mundo', 'panel_gente']) {
         await t.tap(k(p));
         await t.pumpAndSettle();
+        await despliega(t);
+        if (k('pagina1').evaluate().isNotEmpty) {
+          await t.tap(k('pagina1'));
+          await t.pumpAndSettle();
+          await despliega(t);
+        }
         expect(k('cierra'), findsOneWidget, reason: p);
         await t.tap(k('cierra'));
         await t.pumpAndSettle();
@@ -74,6 +83,7 @@ void main() {
       await t.tap(k('panel_gente'));
       await t.pumpAndSettle();
       await pulsa(t, 'persona${a.gente.first.id}');
+      await despliega(t);
       expect(find.text('Lo que recuerda'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
@@ -85,12 +95,13 @@ void main() {
         final tipo = a.asuntos.first.tipo, n = a.asuntos.length;
         await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: a, semilla: 1, memoria: m)), tam: tam, letra: letra);
         expect(find.text(a.asuntos.first.titulo), findsOneWidget, reason: tipo);
+        await comprueba(t, tipo);
         await t.ensureVisible(k('opcion0'));
         await t.tap(k('opcion0'));
         await t.pump();
         expect(a.asuntos.length < n || a.final_ != null, isTrue, reason: tipo);
         expect(t.takeException(), isNull, reason: tipo);
-        if (k('ritmo0').evaluate().isNotEmpty) await t.tap(k('ritmo0'));
+        if (k('pausa').evaluate().isNotEmpty) await t.tap(k('pausa'));
         await t.pumpAndSettle();
       }
     });
@@ -111,6 +122,7 @@ void main() {
       }
       await pon(t, (m) => _app(AldeaFinal(a: a)), tam: tam, letra: letra);
       expect(find.text(a.final_!), findsWidgets);
+      await comprueba(t, 'final');
       expect(t.takeException(), isNull);
     });
   }
@@ -119,7 +131,8 @@ void main() {
     final a = vivida(3, 5);
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
     final p0 = a.paso;
-    await t.tap(k('ritmo2'));
+    await t.tap(k('prisa'));
+    await t.tap(k('corre'));
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 50));
     }
@@ -130,19 +143,22 @@ void main() {
     await t.pump(const Duration(seconds: 2));
     expect(a.paso, p1);
     final antes = a.enSector(Sector.saber).length;
-    await pulsa(t, 'saber4');
-    await pulsa(t, 'defensa0');
+    for (var i = 0; i < 4; i++) {
+      if (a.esfuerzo[Sector.saber]! < 4) await pulsa(t, 'saber_mas');
+      if (a.esfuerzo[Sector.defensa]! > 0) await pulsa(t, 'defensa_menos');
+    }
     expect(a.enSector(Sector.saber).length, greaterThan(antes));
     expect(a.enSector(Sector.defensa), isEmpty);
-    expect(find.text('Nadie se dedica a esto.'), findsWidgets);
-    await pulsa(t, 'reserva3');
-    expect(a.reserva, 3);
+    expect(find.text('Nada · 0 personas'), findsOneWidget);
+    final guarda = a.reserva;
+    await pulsa(t, 'reserva_mas');
+    expect(a.reserva, guarda + 1);
     await t.tap(k('cierra'));
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 50));
     }
     expect(a.paso > p1 || a.asuntos.isNotEmpty, isTrue);
-    if (a.asuntos.isEmpty) await t.tap(k('ritmo0'));
+    if (a.asuntos.isEmpty) await t.tap(k('pausa'));
     await t.pumpAndSettle();
   });
 
@@ -161,7 +177,8 @@ void main() {
     await pulsa(t, 'trato_ficha');
     expect(find.text('${p.nombre}, ${p.edad.floor()} años'), findsOneWidget);
     expect(find.text('Vuestra relación'), findsOneWidget);
-    expect(find.textContaining('No te lo va a decir'), findsOneWidget);
+    await pulsa(t, 'abre_apoyo');
+    expect(find.textContaining('Con miedo, la gente calla'), findsOneWidget);
   });
 
   for (final (tam, letra) in tamanos) {
@@ -213,6 +230,7 @@ void main() {
       }
 
       await tocaA('hablar', 'dice');
+      await comprueba(t, 'conversación');
       final paso = a.paso;
       await pulsa(t, 'responde0');
       expect(k('contesta'), findsOneWidget);
@@ -228,7 +246,7 @@ void main() {
       expect(a.comida + a.madera, lessThan(comida + madera));
       await t.tap(k('regalo_listo'));
       await pasa(() => k('regalo_listo').evaluate().isEmpty);
-      await t.tap(k('ritmo0'));
+      if (k('pausa').evaluate().isNotEmpty) await t.tap(k('pausa'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     });
@@ -251,6 +269,7 @@ void main() {
     final a = Aldea(semilla: 3), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
     await t.tap(k('panel_economia'));
     await t.pumpAndSettle();
+    await pulsa(t, 'abre_jornada');
     await pulsa(t, 'jornada0');
     expect(k('dicho'), findsOneWidget);
     await t.tap(k('cierra'));
@@ -265,6 +284,7 @@ void main() {
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
     await t.tap(k('panel_gente'));
     await t.pumpAndSettle();
+    await pulsa(t, 'abre_faccion_$n');
     await pulsa(t, 'habla_$n');
     expect(a.puedeHablar(f), isFalse);
     await pulsa(t, 'nombra_$n');
@@ -279,6 +299,7 @@ void main() {
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
     await t.tap(k('panel_leyes'));
     await t.pumpAndSettle();
+    await pulsa(t, 'abre_gobierno');
     await pulsa(t, 'cambia_comunismo');
     expect(a.gobierno, Gobierno.democracia);
     await pulsa(t, 'cambia_comunismo');
@@ -320,6 +341,7 @@ void main() {
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
     await t.tap(k('panel_aldea'));
     await t.pumpAndSettle();
+    await pulsa(t, 'abre_maquinas');
     await pulsa(t, 'monta_canon1');
     await pulsa(t, 'monta_catapulta0');
     expect(a.maquinas, {1: Maquina.canon, 0: Maquina.catapulta});
@@ -330,7 +352,7 @@ void main() {
     }
     await t.tap(k('lupa0'));
     await t.pump();
-    await t.tap(k('lupa2'));
+    await t.tap(k('lupa1'));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
   });
@@ -344,6 +366,7 @@ void main() {
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: const Size(320, 568), letra: 1.5);
     await t.tap(k('panel_aldea'));
     await t.pumpAndSettle();
+    await despliega(t);
     expect(find.textContaining('${a.gente.length} personas duermen al raso'), findsOneWidget);
     expect(k('meta'), findsOneWidget);
     expect(find.textContaining('de madera'), findsWidgets);

@@ -2,11 +2,11 @@
 
 ## En una frase
 
-Siete juegos en el móvil, para jugar en solitario, contra la app o con quien tengas al lado, sin anuncios, sin cuentas y sin internet.
+Tres juegos en el móvil, para jugar en solitario, contra la app o con quien tengas al lado, sin anuncios, sin cuentas y sin internet.
 
 ## Descripción breve para la tienda (máximo 80 caracteres)
 
-Póker, ajedrez a cuchillo y una aldea por gobernar. Siete juegos sin anuncios.
+Póker, ajedrez a cuchillo y una aldea por gobernar. Sin anuncios.
 
 ## Descripción completa
 
@@ -25,21 +25,8 @@ No hace falta saber jugar. Rose te enseña en ocho clases de un par de minutos, 
 En pareja, en familia o con amigos: basta un móvil que pasa de mano en mano, o cada persona con el suyo en la misma wifi. Las fichas son de mentira, pero quien queda en último lugar paga prenda. ¿Alguien se ha tirado un farol? Tírale un tomate. A solas, contra uno a cinco rivales fáciles, normales o difíciles, sin internet.
 Seis maneras de jugar: el clásico, cinco cartas con descartes, Omaha, baraja corta, piña loca y una mixta que va cambiando.
 
-UN PLATO DE MÁS
-Una casa, seis cenas y seis asesinatos entre 1921 y 1953. Registra las habitaciones, escucha a los testigos y coloca a cada persona en su sitio. Cuando las cuentas no salgan, pregúntate qué estabas dando por hecho.
-
-ERES LO QUE COMISTE
-El rey blanco ha desaparecido en mitad de la partida. Tú eres un peón con hambre. Lo que comes decide cómo te mueves y también tu disfraz. Cuélate, esquiva la ronda de noche y averigua dónde está el rey.
-
-PICANTE
-Cartas, faroles y un plato que nadie quiere. Juega contra la app, contra otra persona en el mismo móvil o en una mesa de hasta cinco.
-
-EL ÚLTIMO EN ENTRAR
-Todos dicen la verdad menos quien llegó en último lugar. Ordena la fila y descubre quién es.
-
-- Dos historias completas, con giros y final a elegir
-- 80 niveles sueltos para ratos cortos
-- Pistas que ayudan a pensar antes de dar la respuesta
+- Se aprende jugando, poco a poco
+- Partidas de cinco minutos o de toda una tarde
 - Sin anuncios, sin cuentas y sin internet: tu progreso se queda en tu móvil
 
 ## Al publicarla
@@ -48,4 +35,4 @@ El póker cuenta como «juego de azar simulado» en el cuestionario de edades de
 
 ## Para quién es
 
-Para quien disfruta con libros de misterio, sudokus y juegos de mesa, y quiere algo con principio y final en lugar de un juego que le persiga con avisos.
+Para quien disfruta con los juegos de mesa, de cartas y de estrategia, y no quiere que un juego le persiga con avisos.

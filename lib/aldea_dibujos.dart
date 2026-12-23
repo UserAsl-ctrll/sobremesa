@@ -80,6 +80,7 @@ const _dibujos = <String, List<String>>{
   'i_libro': ['.RRRRRRRR..', 'RrrrrrrrrR.', 'RrrrrrrrrR.', 'RrryyyyrrR.', 'RrryyyyrrR.', 'RrrrrrrrrR.', 'RrrrrrrrrR.', 'RrrrrrrrrR.', 'RwwwwwwwwR.', 'RnnnnnnnnR.', '.RRRRRRRRR.'],
   'i_cierra': ['kk.....kk', 'kkk...kkk', '.kkk.kkk.', '..kkkkk..', '...kkk...', '..kkkkk..', '.kkk.kkk.', 'kkk...kkk', 'kk.....kk'],
   'i_atras': ['....kk...', '...kkk...', '..kkk....', '.kkkkkkkk', 'kkkkkkkkk', '.kkkkkkkk', '..kkk....', '...kkk...', '....kk...'],
+  'i_abre': ['kk.....kk', 'kkk...kkk', '.kkk.kkk.', '..kkkkk..', '...kkk...', '....k....'],
   'i_mas': ['...kkk...', '...kkk...', '...kkk...', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', '...kkk...', '...kkk...', '...kkk...'],
   'i_menos': ['.........', '.........', '.........', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', '.........', '.........', '.........'],
   'i_centro': ['....k....', '...kkk...', '..kkkkk..', '.kkkkkkk.', 'kkkkkkkkk', '.kkkkkkk.', '.kkk.kkk.', '.kkk.kkk.', '.kkk.kkk.'],

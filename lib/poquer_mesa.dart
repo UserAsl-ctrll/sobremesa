@@ -90,9 +90,8 @@ class _Rayas extends CustomPainter {
 }
 
 class _Tecla extends StatelessWidget {
-  const _Tecla(this.t, this.alTocar, {super.key, this.icono, this.alto = 46, this.clara = false, this.resalta = false});
+  const _Tecla(this.t, this.alTocar, {super.key, this.alto = 52, this.clara = false, this.resalta = false});
   final String t;
-  final IconData? icono;
   final VoidCallback? alTocar;
   final double alto;
   final bool clara;
@@ -119,7 +118,7 @@ class _Tecla extends StatelessWidget {
                 constraints: BoxConstraints(minHeight: alto),
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: icono != null ? Icon(icono, size: 17, color: Colors.white) : FittedBox(fit: BoxFit.scaleDown, child: Text(t, maxLines: 1, style: _l(15, p: FontWeight.w500, c: clara ? _negro : Colors.white))),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, maxLines: 1, style: _l(17, p: FontWeight.w600, c: clara ? _negro : Colors.white))),
               ),
             ),
           ),
@@ -168,7 +167,7 @@ class Tapete extends StatefulWidget {
 
 class _TapeteState extends State<Tapete> {
   int? _sube;
-  bool _abierto = false, _tirar = false;
+  bool _abierto = false;
   double _dy = 0;
 
   /// Las cartas elegidas para tirar.
@@ -190,10 +189,11 @@ class _TapeteState extends State<Tapete> {
   var _fichas = <(Offset, Offset)>[];
 
   // Medidas de la mesa, sobre 330 puntos de ancho útil. Todo lo que vuela sale de aquí.
-  double _h = 0, _arriba = 64;
-  double get _abajo => _h - 214 - (_conMaestro ? 106 : 0);
-  double get _centro => max(_arriba + 166, _arriba + 164 + (_abajo - 12 - _arriba - 164 - 138) / 2);
-  Offset get _bote => Offset(306, _centro + 121);
+  double _h = 0;
+  static const _arriba = 60.0, _filaAjena = 166.0, _filaMesa = 95.0 + 10 + 46;
+  double get _abajo => _h - 214 - (_conMaestro ? 112 : 0);
+  double get _centro => _arriba + _filaAjena + max(0, (_abajo - 10 - _arriba - _filaAjena - _filaMesa) / 2);
+  Offset get _bote => Offset(165, _centro + 116);
   Offset _sitio(int i) {
     if (i == v.yo) return v.tipo.conMesa ? Offset(264, _h - 75) : Offset(45, _centro + 47);
     final n = v.sitios.length - 1, x = -8 + 346 * ((i - v.yo - 1) % v.sitios.length + .5) / n;
@@ -217,7 +217,7 @@ class _TapeteState extends State<Tapete> {
     super.didUpdateWidget(a);
     if (a.v.paso != v.paso) {
       _sube = null;
-      _abierto = _tirar = false;
+      _abierto = false;
       _dy = 0;
       _tira.clear();
       _nota = null;
@@ -234,6 +234,9 @@ class _TapeteState extends State<Tapete> {
     }
   }
 
+  /// Lo que hay en juego: el bote y lo que cada cual tiene delante.
+  int get _total => v.bote + v.sitios.fold(0, (n, x) => n + x.apuesta);
+
   int get _hasta => v.subida.isEmpty ? 0 : (_sube ?? v.subida[0]).clamp(v.subida[0], v.subida[1]);
 
   void _marca(int c) => setState(() {
@@ -249,7 +252,6 @@ class _TapeteState extends State<Tapete> {
     if (v.debe == 0) {
       return setState(() {
         _dy = 0;
-        _tirar = false;
         _nota = 'Puedes pasar sin pagar nada';
       });
     }
@@ -269,11 +271,11 @@ class _TapeteState extends State<Tapete> {
       return g == v.yo && !v.corro ? 'Ganas ${s[g].gana}${larga(g)}' : '${s[g].nombre} gana ${s[g].gana}${larga(g)}';
     }
     if (_tension) return 'Todo dentro. A ver qué sale';
-    if (mio && widget.ayuda && v.debe > 0) return 'Desliza tus cartas hacia arriba para no ir';
+    if (mio && widget.ayuda) return v.debe > 0 ? 'Te toca. Seguir cuesta ${min(v.debe, yo.fichas)}' : 'Te toca. Pasar es gratis';
     if (v.ultimo case (final i, _, _)? when i != v.yo) return _jugada(v);
     if (v.mixta && v.ultimo == null && v.estrena) return 'Ahora, ${v.tipo.nombre}: ${v.tipo.lema.toLowerCase()}';
     if (v.estrena && v.ultimo == null && v.mano > 1) return 'Suben las ciegas: ${v.ciegas[0]} y ${v.ciegas[1]}';
-    return '';
+    return mio ? 'Te toca' : '';
   }
 
   @override
@@ -288,7 +290,6 @@ class _TapeteState extends State<Tapete> {
             // Se dibuja sobre 390 puntos de ancho y se escala entero: así es igual en todos los móviles.
             final alto = (390 * k.maxHeight / k.maxWidth).clamp(735.0, 797.0), pie = alto > 770 ? 44.0 : 24.0;
             _h = alto - pie;
-            _arriba = alto > 770 ? 74 : 64;
             final gano = v.fin && (yo.gana > 0 || v.corro);
             return Center(
               child: FittedBox(
@@ -313,29 +314,39 @@ class _TapeteState extends State<Tapete> {
                           Transform.translate(offset: const Offset(-13, 0), child: IconButton(key: const ValueKey('volver'), tooltip: 'Volver', onPressed: widget.alVolver, icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 23))),
                           Expanded(
                             child: Center(
-                              child: TextButton(key: const ValueKey('tipo'), onPressed: widget.alTipo, child: Text(v.mixta ? 'Mixta · ${v.tipo.nombre}' : v.tipo.nombre, maxLines: 1, style: _l(13.5, c: _gris))),
+                              child: TextButton(key: const ValueKey('tipo'), onPressed: widget.alTipo, child: Text(v.mixta ? 'Mixta · ${v.tipo.nombre}' : v.tipo.nombre, maxLines: 1, style: _l(15, c: _tenue))),
                             ),
                           ),
                           Transform.translate(offset: const Offset(13, 0), child: IconButton(key: const ValueKey('mas'), tooltip: 'Más', onPressed: widget.alMas, icon: const Icon(Icons.more_horiz_rounded, color: Colors.white, size: 23))),
                         ]),
                       ),
-                      for (final i in otros) Positioned(left: _sitio(i).dx - 173 / (n - 1), width: 346 / (n - 1), top: _sitio(i).dy - 27, height: 162, child: _otro(i, s[i])),
+                      for (final i in otros) Positioned(left: _sitio(i).dx - 173 / (n - 1), width: 346 / (n - 1), top: _sitio(i).dy - 27, height: _filaAjena, child: _otro(i, s[i])),
                       Positioned(left: 0, right: 0, top: _centro, child: v.tipo.conMesa ? _comunes() : SizedBox(height: 95, child: _yo(ancho: true))),
                       Positioned(
                         left: 0,
                         right: 0,
-                        top: _centro + 104,
-                        height: 34,
-                        child: Row(children: [
-                          Expanded(child: AnimatedSwitcher(duration: const Duration(milliseconds: 200), child: Align(key: ValueKey(_estado), alignment: Alignment.centerLeft, child: Text(_estado, key: const ValueKey('estado'), maxLines: 2, style: _l(13.5, c: gano ? _limon : _tenue))))),
-                          const SizedBox(width: 12),
-                          Semantics(label: 'Bote ${v.bote}', excludeSemantics: true, child: Row(mainAxisSize: MainAxisSize.min, children: [if (v.bote > 0) Padding(padding: const EdgeInsets.only(right: 6), child: _Ficha(v.bote, 21)), _Numero(v.bote, _l(23.5))])),
-                        ]),
+                        top: _centro + 105,
+                        height: 46,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: SizedBox(
+                            width: 320,
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Semantics(
+                                label: 'Bote $_total',
+                                excludeSemantics: true,
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [_Ficha(_total, 20), const SizedBox(width: 6), Text('Bote ', style: _l(15, c: _tenue)), _Numero(_total, _l(20, p: FontWeight.w600))]),
+                              ),
+                              const SizedBox(height: 3),
+                              AnimatedSwitcher(duration: const Duration(milliseconds: 200), child: Text(_estado, key: ValueKey(_estado), maxLines: 2, textAlign: TextAlign.center, style: _l(15, c: gano ? _limon : Colors.white))),
+                            ]),
+                          ),
+                        ),
                       ),
-                      if (_conMaestro) Positioned(left: -14, right: -14, bottom: 214, height: 96, child: _maestro()),
-                      Positioned(left: 0, right: 0, bottom: 156, child: _teclas()),
+                      if (_conMaestro) Positioned(left: -14, right: -14, bottom: 213, height: 102, child: _maestro()),
+                      Positioned(left: 0, right: 0, bottom: 149, child: _teclas()),
                       Positioned(left: 0, right: 0, bottom: 0, height: 137, child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [_mano(), if (v.tipo.conMesa) _yo()])),
-                      Positioned(left: -14, right: -14, bottom: 208, child: _cuanto()),
+                      Positioned(left: -14, right: -14, bottom: 141, child: _cuanto()),
                       Positioned.fill(child: IgnorePointer(child: _efectos())),
                     ]),
                   ),
@@ -387,7 +398,7 @@ class _TapeteState extends State<Tapete> {
       label: '$arriba${c != null && arriba == c.mano ? ', gana ${c.de100} de cada 100' : ''}. $abajo',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+        padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
         decoration: BoxDecoration(color: const Color(0xFF17171B), borderRadius: BorderRadius.circular(20)),
         child: Row(children: [
           l != null ? _cara(caraMaestra, 46) : Image.asset('assets/caras/luz.webp', width: 34, height: 34, excludeFromSemantics: true),
@@ -405,15 +416,15 @@ class _TapeteState extends State<Tapete> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     if (arriba.isNotEmpty)
                       Row(children: [
-                        Expanded(child: Text(arriba, key: const ValueKey('llevas'), style: _l(13.5, p: FontWeight.w600))),
-                        if (c != null && !yo.fuera) Text('Gana ${c.de100} de 100', style: _l(12.5, c: _gris)),
+                        Expanded(child: Text(arriba, key: const ValueKey('llevas'), style: _l(15, p: FontWeight.w600))),
+                        if (c != null && !yo.fuera) Text('Ganas ${c.de100} de 100', style: _l(14.5, c: _tenue)),
                       ]),
                     if (arriba.isNotEmpty && c != null && !yo.fuera)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 5),
                         child: ClipRRect(borderRadius: BorderRadius.circular(3), child: SizedBox(height: 5, width: 290, child: TweenAnimationBuilder<double>(tween: Tween(end: c.de100 / 100), duration: const Duration(milliseconds: 500), curve: Curves.easeOut, builder: (_, x, _) => LinearProgressIndicator(value: x, backgroundColor: _panel, color: x < .34 ? _coral : (x < .6 ? _limon : const Color(0xFF6FD08C)))))),
                       ),
-                    if (abajo.isNotEmpty) Text(abajo, key: const ValueKey('dice'), style: _l(13.5, c: l != null ? Colors.white : _tenue)),
+                    if (abajo.isNotEmpty) Text(abajo, key: const ValueKey('dice'), style: _l(14.5, c: l != null ? Colors.white : _tenue)),
                   ]),
                 ),
               ),
@@ -446,24 +457,24 @@ class _TapeteState extends State<Tapete> {
               if (widget.gestos[i] case final g?) Positioned(top: -14, child: _Salta(key: ValueKey('g$i$g'), child: _gesto(g, 44))),
             ]),
           ),
-          const SizedBox(height: 9),
-          Text(x.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: _l(11, c: turno ? Colors.white : _tenue, p: turno ? FontWeight.w600 : FontWeight.w400)),
+          const SizedBox(height: 5),
+          Text(x.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: _l(14.5, c: turno ? Colors.white : _tenue, p: turno ? FontWeight.w600 : FontWeight.w400)),
           const SizedBox(height: 1),
-          sin ? Text('Fuera', style: _l(13.5, c: _tenue)) : _Numero(x.fichas, _l(14, c: gana ? _limon : Colors.white)),
-          const SizedBox(height: 12),
+          sin ? Text('Fuera', style: _l(14.5, c: _tenue)) : _Numero(x.fichas, _l(16, c: gana ? _limon : Colors.white, p: FontWeight.w600)),
+          const SizedBox(height: 6),
           SizedBox(
-            height: 52,
+            height: 60,
             child: OverflowBox(
-              maxHeight: 60,
+              maxHeight: 64,
               alignment: Alignment.topCenter,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 320),
                 transitionBuilder: (w, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .9), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOut)), child: w)),
                 child: x.ensena
                     ? Column(key: const ValueKey('cartas'), children: [
-                        SizedBox(width: x.cartas.length > 2 ? 66 : 45, height: 34, child: Stack(children: [for (final (k, c) in x.cartas.indexed) Positioned(left: k * (x.cartas.length > 2 ? 42 / (x.cartas.length - 1) : 21.0), child: Naipe(c, ancho: 24, alto: 34, abanico: x.cartas.length > 2, sombra: k > 0, apagada: v.fin && v.brillan.isNotEmpty && !v.brillan.contains(c)))])),
+                        SizedBox(width: x.cartas.length > 2 ? 68 : 57, height: 42, child: Stack(children: [for (final (k, c) in x.cartas.indexed) Positioned(left: k * (x.cartas.length > 2 ? 37 / (x.cartas.length - 1) : 26.0), child: Naipe(c, ancho: 31, alto: 42, abanico: x.cartas.length > 2, sombra: k > 0, apagada: v.fin && v.brillan.isNotEmpty && !v.brillan.contains(c)))])),
                         const SizedBox(height: 3),
-                        SizedBox(width: 62, height: 14, child: FittedBox(fit: BoxFit.scaleDown, child: Text(i < _vivo.length && _vivo[i] >= 0 ? '${_vivo[i]} %' : x.mano, style: _l(10.5, c: gana || _tension ? _limon : _tenue, p: _tension ? FontWeight.w600 : FontWeight.w400)))),
+                        SizedBox(width: 68, height: 18, child: FittedBox(fit: BoxFit.scaleDown, child: Text(i < _vivo.length && _vivo[i] >= 0 ? '${_vivo[i]} %' : x.mano, style: _l(14.5, c: gana || _tension ? _limon : _tenue, p: _tension ? FontWeight.w600 : FontWeight.w400)))),
                       ])
                     : x.apuesta > 0
                         ? _Apuesta(x.apuesta, key: ValueKey(x.apuesta))
@@ -482,11 +493,11 @@ class _TapeteState extends State<Tapete> {
         child: Stack(children: [
           for (var i = 0; i < 5; i++)
             Positioned(
-              left: i * 65.25,
+              left: i * 67.0,
               child: _Vuelta(
                 clave: i < v.comunes.length ? v.comunes[i] : -1,
                 espera: i < 3 ? i * 110 : 0,
-                child: (c) => Naipe(c, ancho: 69, alto: 95, sombra: i > 0, apagada: v.fin && v.brillan.isNotEmpty && !v.brillan.contains(c)),
+                child: (c) => Naipe(c, ancho: 62, alto: 95, apagada: v.fin && v.brillan.isNotEmpty && !v.brillan.contains(c)),
               ),
             ),
         ]),
@@ -501,41 +512,43 @@ class _TapeteState extends State<Tapete> {
       return Row(children: [Expanded(child: _Tecla(v.tipo.conMesa ? 'Tirar' : (n == 0 ? 'No cambiar' : 'Cambiar $n'), n < v.tipo.tira.$1 ? null : () => widget.cambia([..._tira]), key: const ValueKey('cambia')))]);
     }
     final marca = !mio ? null : widget.resalta ?? (_nivel == Ayuda.consejos ? widget.consejo?.que : null);
-    final hay = mio && v.subida.isNotEmpty, todo = hay && _hasta == yo.apuesta + yo.fichas;
+    final l = v.subida, hay = mio && l.isNotEmpty, unica = hay && l[0] == l[1];
+    // Siempre en el mismo sitio, aunque una no se pueda usar: el dedo aprende dónde está cada cosa.
     return Row(children: [
-      Expanded(child: _Tecla(!mio ? 'Igualar' : v.debe == 0 ? 'Pasar' : v.debe >= yo.fichas ? 'Todo ${v.debe}' : 'Igualar ${v.debe}', mio ? () => widget.juega('sigue', 0) : null, key: const ValueKey('sigue'), resalta: marca == 'sigue')),
+      SizedBox(width: 84, child: _Tecla('No ir', mio && v.debe > 0 ? _noVa : null, key: const ValueKey('novoy'), resalta: marca == 'fuera')),
       const SizedBox(width: 10),
-      Expanded(child: _Tecla(!hay ? 'Subir' : todo ? 'Todo $_hasta' : 'Subir $_hasta', hay ? () => widget.juega('sube', _hasta) : null, key: const ValueKey('sube'), resalta: marca == 'sube')),
+      Expanded(child: _Tecla(!mio ? 'Igualar' : v.debe == 0 ? 'Pasar' : v.debe >= yo.fichas ? 'Todo ${v.debe}' : 'Igualar ${v.debe}', mio ? () => widget.juega('sigue', 0) : null, key: const ValueKey('sigue'), clara: true, resalta: marca == 'sigue')),
       const SizedBox(width: 10),
-      SizedBox(width: 47, child: _Tecla(_abierto ? 'Cerrar' : 'Cuánto subir', mio ? () => setState(() => _abierto = !_abierto) : null, key: const ValueKey('cuanto'), icono: _abierto ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, resalta: marca == 'fuera' && !_abierto && !_tirar)),
+      SizedBox(width: 108, child: _Tecla(unica ? 'Todo ${l[0]}' : 'Subir', !hay ? null : () => unica ? widget.juega('sube', l[0]) : setState(() => _abierto = true), key: const ValueKey('sube'), resalta: marca == 'sube')),
     ]);
   }
 
-  /// Lo que sale con la flecha: cuánto subir, y no ir.
+  /// Cuánto subir. Ocupa el sitio de las teclas: mientras se decide, no hay nada más que tocar.
   Widget _cuanto() {
-    if (!mio || !_abierto || v.cambio) return const SizedBox.shrink();
-    final l = v.subida, bolsa = v.bote + v.sitios.fold(0, (n, x) => n + x.apuesta) + v.debe;
+    final l = v.subida;
+    if (!mio || !_abierto || v.cambio || l.isEmpty) return const SizedBox.shrink();
+    final bolsa = _total + v.debe, tope = yo.apuesta + yo.fichas;
     int redondea(num x) => (x / 5).round() * 5;
-    final fuera = widget.resalta == 'fuera' || _nivel == Ayuda.consejos && widget.consejo?.que == 'fuera';
-    Widget pastilla(String t, String k, VoidCallback f) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: _Tecla(t, f, key: ValueKey(k), alto: 40, resalta: k == 'novoy' && fuera)));
-    void pon(num x) => setState(() => _sube = redondea(x).clamp(l[0], l[1]));
+    Widget pastilla(String t, String k, int n) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: _Tecla(t, () => setState(() => _sube = n), key: ValueKey(k), alto: 48, resalta: _hasta == n)));
+    int cerca(num x) => redondea(x).clamp(l[0], l[1]);
     return _Salta(
       child: Container(
-        color: Colors.black,
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        padding: const EdgeInsets.fromLTRB(14, 28, 14, 8),
+        decoration: BoxDecoration(color: const Color(0xFF17171B), borderRadius: BorderRadius.circular(24)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (l.isNotEmpty && l[1] > l[0])
-            SliderTheme(
-              data: const SliderThemeData(trackHeight: 5, activeTrackColor: Colors.white, inactiveTrackColor: _panel, thumbColor: Colors.white, overlayColor: Color(0x22FFFFFF)),
-              child: Slider(key: const ValueKey('barra'), value: _hasta.toDouble(), min: l[0].toDouble(), max: l[1].toDouble(), semanticFormatterCallback: (x) => '${x.round()} fichas', onChanged: (x) => setState(() => _sube = x >= l[1] - 2 ? l[1] : redondea(x))),
-            ),
+          Text('$_hasta', style: _l(30, p: FontWeight.w600)),
+          SliderTheme(
+            data: const SliderThemeData(trackHeight: 6, activeTrackColor: _limon, inactiveTrackColor: Color(0xFF3A393F), thumbColor: Colors.white, overlayColor: Color(0x22FFFFFF)),
+            child: Slider(key: const ValueKey('barra'), value: _hasta.toDouble(), min: l[0].toDouble(), max: l[1].toDouble(), semanticFormatterCallback: (x) => '${x.round()} fichas', onChanged: (x) => setState(() => _sube = x >= l[1] - 2 ? l[1] : cerca(x))),
+          ),
+          Row(children: [pastilla('½ bote', 'medio', cerca(v.maxima + bolsa / 2)), pastilla('Bote', 'bote', cerca(v.maxima + bolsa)), pastilla(l[1] == tope ? 'Todo' : 'Máximo', 'todo', l[1])]),
+          const SizedBox(height: 12),
           Row(children: [
-            pastilla('No voy', 'novoy', _noVa),
-            if (l.isNotEmpty) ...[
-              pastilla('½ bote', 'medio', () => pon(v.maxima + bolsa / 2)),
-              pastilla('Bote', 'bote', () => pon(v.maxima + bolsa)),
-              pastilla(l[1] == yo.apuesta + yo.fichas ? 'Todo' : 'Máximo', 'todo', () => setState(() => _sube = l[1])),
-            ],
+            const SizedBox(width: 4),
+            SizedBox(width: 104, child: _Tecla('Volver', () => setState(() => _abierto = false), key: const ValueKey('cierra_subir'))),
+            const SizedBox(width: 10),
+            Expanded(child: _Tecla(_hasta == tope ? 'Todo $_hasta' : 'Subir a $_hasta', () => widget.juega('sube', _hasta), key: const ValueKey('subir'), clara: true, resalta: widget.resalta == 'sube')),
+            const SizedBox(width: 4),
           ]),
         ]),
       ),
@@ -545,13 +558,12 @@ class _TapeteState extends State<Tapete> {
   /// Tus cartas. Cinco ocupan todo el ancho; tres o cuatro van en abanico, para que quepas tú al lado.
   Widget _mano() {
     final c = yo.cartas, n = c.length;
-    if (c.isEmpty) return SizedBox(width: 176, child: Align(alignment: Alignment.centerLeft, child: Text(v.corro ? '${yo.nombre} se ha quedado sin fichas.' : 'Te has quedado sin fichas. Puedes mirar.', style: _l(13.5, c: _gris))));
-    final (ancho, paso, alto) = switch (n) { <= 2 => (100.0, 76.0, 137.0), 3 => (88.0, 50.0, 126.0), 4 => (80.0, 36.0, 116.0), _ => (86.0, 61.0, 122.0) };
+    if (c.isEmpty) return SizedBox(width: 176, child: Align(alignment: Alignment.centerLeft, child: Text(v.corro ? '${yo.nombre} se ha quedado sin fichas.' : 'Te has quedado sin fichas. Puedes mirar.', style: _l(15, c: _gris))));
+    final (ancho, paso, alto) = switch (n) { <= 2 => (92.0, 98.0, 137.0), 3 => (88.0, 50.0, 126.0), 4 => (80.0, 36.0, 116.0), _ => (86.0, 61.0, 122.0) };
     final elige = mio && v.cambio;
     return GestureDetector(
       key: const ValueKey('mano'),
       behavior: HitTestBehavior.opaque,
-      onTap: mio && !elige ? () => setState(() => _tirar = !_tirar) : null,
       onVerticalDragUpdate: mio && !elige ? (d) => setState(() => _dy = min(0, _dy + d.delta.dy)) : null,
       onVerticalDragEnd: mio && !elige ? (d) => _dy < -55 || (d.primaryVelocity ?? 0) < -700 ? _noVa() : setState(() => _dy = 0) : null,
       child: AnimatedContainer(
@@ -574,12 +586,11 @@ class _TapeteState extends State<Tapete> {
                   child: GestureDetector(
                     key: ValueKey('carta$k'),
                     onTap: elige ? () => _marca(x) : null,
-                    child: Naipe(x, ancho: ancho, alto: alto, abanico: n > 2, sombra: k > 0, marcada: elige && _nivel == Ayuda.consejos && (widget.consejo?.tira.contains(x) ?? false), apagada: yo.fuera || _tira.contains(x) || v.fin && v.brillan.isNotEmpty && yo.ensena && !v.brillan.contains(x)),
+                    child: Naipe(x, ancho: ancho, alto: alto, abanico: n > 2, sombra: n > 2 && k > 0, marcada: elige && _nivel == Ayuda.consejos && (widget.consejo?.tira.contains(x) ?? false), apagada: yo.fuera || _tira.contains(x) || v.fin && v.brillan.isNotEmpty && yo.ensena && !v.brillan.contains(x)),
                   ),
                 ),
               ),
             ),
-          if (_tirar) Positioned.fill(child: Center(child: SizedBox(width: 116, child: _Salta(child: _Tecla('No voy', _noVa, key: const ValueKey('tirar'))))))
         ]),
       ),
     );
@@ -602,25 +613,24 @@ class _TapeteState extends State<Tapete> {
           borderRadius: BorderRadius.circular(23),
           onTap: widget.alGesto,
           child: SizedBox(
-            width: ancho ? 330 : 132,
+            width: ancho ? 330 : 128,
             height: ancho ? 95 : 137,
             child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: ancho
                 ? [
                     Positioned(left: 22, top: 24, child: cara),
                     if (plazo) Positioned(left: 17, top: 19, child: SizedBox(width: 56, height: 56, child: _Plazo(v.plazo, key: ValueKey('plazo${v.paso}')))),
                     if (v.boton == v.yo) const Positioned(left: 55, top: 54, child: _Reparte()),
-                    Positioned(left: 90, right: 70, top: 22, child: Text(yo.fuera ? 'No vas' : mano, maxLines: 1, style: _l(14, c: _gris))),
+                    Positioned(left: 90, right: 70, top: 22, child: Text(yo.fuera ? 'No vas' : mano, maxLines: 1, style: _l(15, c: _tenue))),
                     Positioned(left: 90, top: 43, child: fichas),
                     if (yo.apuesta > 0) Positioned(right: 20, top: 37, child: _Apuesta(yo.apuesta, fondo: Colors.black)),
                     if (widget.gestos[v.yo] case final g?) Positioned(left: 15, top: -24, child: _Salta(key: ValueKey('yo$g'), child: _gesto(g, 60))),
                   ]
                 : [
-                    Positioned(top: 15, left: 6, right: 6, child: SizedBox(height: 17, child: FittedBox(fit: BoxFit.scaleDown, child: Text(yo.fuera ? 'No vas' : mano, style: _l(12, c: _gris))))),
+                    Positioned(top: 13, left: 8, right: 8, child: SizedBox(height: 19, child: FittedBox(fit: BoxFit.scaleDown, child: Text(yo.fuera ? 'No vas' : mano, style: _l(14.5, c: _tenue))))),
                     Positioned(top: 39, child: cara),
                     if (plazo) Positioned(top: 34, child: SizedBox(width: 56, height: 56, child: _Plazo(v.plazo, key: ValueKey('plazo${v.paso}')))),
                     if (v.boton == v.yo) const Positioned(top: 69, left: 77, child: _Reparte()),
-                    Positioned(bottom: 16, child: fichas),
-                    if (yo.apuesta > 0) Positioned(right: 9, bottom: 17, child: _Apuesta(yo.apuesta, fondo: Colors.black)),
+                    Positioned(bottom: 12, child: Row(mainAxisSize: MainAxisSize.min, children: [fichas, if (yo.apuesta > 0) ...[const SizedBox(width: 8), _Apuesta(yo.apuesta, fondo: Colors.black)]])),
                     if (widget.gestos[v.yo] case final g?) Positioned(top: -22, child: _Salta(key: ValueKey('yo$g'), child: _gesto(g, 60))),
                   ]),
           ),
@@ -633,7 +643,7 @@ class _TapeteState extends State<Tapete> {
 class _Reparte extends StatelessWidget {
   const _Reparte();
   @override
-  Widget build(BuildContext context) => Container(width: 20, height: 20, alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Colors.black, width: 1.5)), child: Text('D', style: _l(10, c: Colors.black, p: FontWeight.w600).copyWith(letterSpacing: 0)));
+  Widget build(BuildContext context) => Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Colors.black, width: 1.5)), child: Text('D', style: _l(14.5, c: Colors.black, p: FontWeight.w600).copyWith(letterSpacing: 0)));
 }
 
 class _Apuesta extends StatelessWidget {
@@ -641,7 +651,7 @@ class _Apuesta extends StatelessWidget {
   final int n;
   final Color fondo;
   @override
-  Widget build(BuildContext context) => Container(height: 21, constraints: const BoxConstraints(minWidth: 21), padding: const EdgeInsets.fromLTRB(3, 0, 7, 0), decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(11)), child: Row(mainAxisSize: MainAxisSize.min, children: [_Ficha(n, 15), const SizedBox(width: 3), Text('$n', style: _l(10.5, c: _limon, p: FontWeight.w600).copyWith(letterSpacing: 0))]));
+  Widget build(BuildContext context) => Container(height: 26, padding: const EdgeInsets.fromLTRB(4, 0, 9, 0), decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(13)), child: Row(mainAxisSize: MainAxisSize.min, children: [_Ficha(n, 18), const SizedBox(width: 4), Text('$n', style: _l(14.5, c: _limon, p: FontWeight.w600).copyWith(letterSpacing: 0))]));
 }
 
 /// El aro de quien piensa. Con prisa, se va vaciando.

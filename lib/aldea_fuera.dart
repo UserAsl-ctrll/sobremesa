@@ -74,7 +74,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
   var lugar = -1, aldea = -1, mision = Mision.buscar, viaje = Viaje.pie, voy = false, manda = -1;
   final van = <Persona>{}, ficha = GlobalKey();
   String? dicho;
-  return _panel(context, 'Al otro lado del bosque', (x, pinta) {
+  return _panel(context, 'El mundo', (x, pinta) {
     void elige(int l, int v) {
       toque();
       lugar = l;
@@ -266,9 +266,7 @@ Widget _fila(String dibujo, String t, String s) => Padding(
     );
 
 /// Las cuatro puertas, y qué máquina guarda cada una.
-List<Widget> _maquinas(Aldea a, VoidCallback pinta) => [
-      const SizedBox(height: 16),
-      Text('Máquinas en las puertas', style: ax(Letra.titulo, color: _naranja)),
+Widget _maquinas(Aldea a, VoidCallback pinta) => _Pliego('maquinas', 'Máquinas en las puertas', !Maquina.values.any(a.conoce) ? 'Todavía no sabéis hacerlas' : a.maquinas.values.isEmpty ? 'Ninguna montada' : '${a.maquinas.length} de ${a.puestos.length} montadas', dibujo: const Icono('i_oficio', 28), [
       Text('Cada máquina la maneja alguien de Guardia. ${a.artilleros == 0 ? 'Ahora no hay nadie que pueda.' : 'Ahora podéis manejar ${min(a.artilleros, a.puestos.length)}.'}', style: ax(Letra.texto)),
       if (!Maquina.values.any(a.conoce)) Text('Todavía no sabéis hacer ninguna. Investigad en Defensa: hachas, troncos dobles, ballestas o pólvora.', key: const ValueKey('sin_maquinas'), style: ax(Letra.texto, color: pizarra)),
       if (Maquina.values.any(a.conoce))
@@ -289,4 +287,4 @@ List<Widget> _maquinas(Aldea a, VoidCallback pinta) => [
                   } : null, key: ValueKey('monta_${m.name}$k'), fuerte: false, sub: '${m.texto}. ${m.madera} de madera${m.hierro > 0 ? ' y ${m.hierro} de hierro' : ''}'),
                 ),
           ]),
-    ];
+    ]);

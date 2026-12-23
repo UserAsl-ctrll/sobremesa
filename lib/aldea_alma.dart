@@ -7,8 +7,7 @@ part of 'aldea.dart';
 /// Quién es ahora y cómo era al llegar. La muesca marca de dónde partía.
 Widget _quienEs(Aldea a, Persona p) {
   final cambios = a.loQueCambio(p);
-  return _caja([
-    Text('Cómo piensa', style: ax(Letra.boton, color: _naranja)),
+  return _Pliego('piensa', 'Cómo piensa', cambios.isEmpty && p.giros.isEmpty ? 'Sigue igual que ${p.deAqui ? 'siempre' : 'cuando llegó'}' : 'Ha cambiado', [
     if (p.deAqui) Text('Nació aquí. No conoce otra cosa.', style: ax(Letra.texto, color: pizarra)),
     for (final (k, t) in const ['Libertad', 'Igualdad', 'Orden'].indexed)
       Padding(
@@ -63,8 +62,7 @@ Widget? _proposito(Aldea a, Persona p) {
   final x = p.afan;
   if (x == null) return null;
   final sabe = a.sabesAfan(p);
-  return _caja([
-    Text('Lo que quiere', style: ax(Letra.boton, color: _naranja)),
+  return _Pliego('afan', 'Lo que quiere', sabe ? a.quiere(p) : 'Algo le ronda', [
     if (!sabe) Text('Algo le ronda. ${x.que.hace}, y no te cuenta por qué. Con más confianza, lo hará.', key: const ValueKey('afan_oculto'), style: ax(Letra.texto)) else ...[
       Text('${a.quiere(p)}.', key: const ValueKey('afan'), style: ax(Letra.titulo, color: x.que.turbio ? rojoA : tintaA)),
       Text('${x.que.hace}. Lo que lo empezó: ${x.porque[0].toLowerCase()}${x.porque.substring(1)}.', style: ax(Letra.texto)),
@@ -73,7 +71,7 @@ Widget? _proposito(Aldea a, Persona p) {
       const SizedBox(height: 4),
       Text(x.hablado ? 'Ya lo habéis hablado.' : 'Habla con ${p.nombre} para echarle una mano o pedirle que lo deje.', style: ax(Letra.texto, color: pizarra)),
     ],
-  ], viva: sabe);
+  ], viva: sabe, tono: sabe && x.que.turbio ? rojoA : pizarra);
 }
 
 // ---------------------------------------------------------------- Lo que se dice
@@ -81,18 +79,18 @@ Widget? _proposito(Aldea a, Persona p) {
 Color _tonoLectura(Hecho h, int k) => k >= h.suceso.lecturas.length ? Tono.linea : h.lectura(k).apoyo > 0 ? (h.suceso.lecturas.take(k).any((l) => l.apoyo > 0) ? Tono.saber : verdeA) : h.lectura(k).apoyo < 0 ? (h.suceso.lecturas.take(k).any((l) => l.apoyo < 0) ? brasa : rojoA) : Tono.comida;
 
 /// Los hechos de estos días, cuánta gente lo sabe y qué ha entendido cada cual.
-Future<void> _panelDiario(BuildContext context, Aldea a) {
+_Pagina _diario(Aldea a) {
   String? dicho;
   var explica = -1;
-  return _panel(context, 'Diario', (x, pinta) {
+  return _Pagina('Diario', (x, pinta) {
     final l = [for (final h in a.hechos.reversed) if (a.dia - h.dia <= 8 && a.reparto(h).any((n) => n > 0)) h].take(4).toList();
     return [
       if (dicho != null) _dicho(dicho!),
       if (l.isNotEmpty) ...[
-        Text('Lo que se dice', style: ax(Letra.titulo, color: _naranja)),
-        Text('Pasa una cosa y cada cual entiende la suya. Luego se la cuenta a los suyos.', style: ax(Letra.texto, color: pizarra)),
+        _rotulo('Lo que se dice'),
+        Text('Pasa una cosa y cada cual entiende la suya.', style: ax(Letra.nota, color: pizarra)),
         for (final h in l)
-          _hecho(a, h, explica == h.id, () {
+          _hecho(a, h, h == l.first, explica == h.id, () {
             toque();
             explica = explica == h.id ? -1 : h.id;
             pinta();
@@ -103,21 +101,17 @@ Future<void> _panelDiario(BuildContext context, Aldea a) {
             explica = -1;
             pinta();
           }),
-        const SizedBox(height: 16),
-        Text('Lo que ha pasado', style: ax(Letra.titulo, color: _naranja)),
+        _rotulo('Lo que ha pasado'),
       ],
       ..._cronica(a),
     ];
   }, color: Tono.diario);
 }
 
-Widget _hecho(Aldea a, Hecho h, bool abierto, VoidCallback abre, void Function(int) da) {
+Widget _hecho(Aldea a, Hecho h, bool primero, bool abierto, VoidCallback abre, void Function(int) da) {
   final n = a.reparto(h), total = n.fold(0, (x, y) => x + y), orden = [for (var k = 0; k < n.length; k++) if (n[k] > 0) k]..sort((x, y) => n[y] - n[x]);
   final saben = total * 100 ~/ (a.adultos.isEmpty ? 1 : a.adultos.length);
-  return _caja([
-    Text(h.titulo, key: ValueKey('hecho${h.id}'), style: ax(Letra.titulo)),
-    Text('Día ${a.cuando(h.dia)}. ${saben >= 98 ? 'Lo sabe toda la aldea' : saben > 50 ? 'Lo sabe más de media aldea' : total == 1 ? 'Lo sabe una persona' : 'Lo saben $total personas'}.', style: ax(Letra.texto, color: pizarra)),
-    const SizedBox(height: 6),
+  return _Pliego('hecho${h.id}', h.titulo, 'Día ${a.cuando(h.dia)}. ${saben >= 98 ? 'Lo sabe toda la aldea' : saben > 50 ? 'Lo sabe más de media aldea' : total == 1 ? 'Lo sabe una persona' : 'Lo saben $total personas'}', abierto: primero, [
     Container(
       height: 16,
       padding: const EdgeInsets.all(2),
@@ -155,9 +149,7 @@ Widget _hecho(Aldea a, Hecho h, bool abierto, VoidCallback abre, void Function(i
 /// La época de ahora, lo que da y lo que falta para la siguiente.
 Widget _epoca(Aldea a) {
   final e = a.epoca, sigue = a.siguienteEpoca;
-  return _caja([
-    Text('Qué clase de pueblo sois', style: ax(Letra.boton, color: _naranja)),
-    Text(e.nombre, key: const ValueKey('epoca'), style: ax(Letra.titulo)),
+  return _Pliego('epoca', 'Sois: ${e.nombre.toLowerCase()}', sigue == null ? e.texto : '${a.pide(sigue).where((x) => x.$2).length} de ${a.pide(sigue).length} pasos para ser ${sigue.nombre.toLowerCase()}', [
     Text('${e.texto}.${e.da.isEmpty ? '' : ' ${e.da}.'}', style: ax(Letra.texto)),
     if (sigue != null) ...[
       const SizedBox(height: 10),
@@ -175,15 +167,14 @@ Widget _epoca(Aldea a) {
         ),
       if (sigue.da.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${sigue.da}.', style: ax(Letra.texto, color: pizarra))),
     ],
-  ]);
+  ], dibujo: const Icono('i_gente', 28), viva: true);
 }
 
 /// Lo que ya se hace sin que lo mande nadie.
 Widget? _costumbres(Aldea a) {
   final l = [for (final l in Ley.values) if (a.rige(l) && !l.soloDictadura && a.costumbre(l)) a.opcion(l).costumbre];
   if (l.isEmpty) return null;
-  return _caja([
-    Text('Lo que ya es costumbre', style: ax(Letra.boton, color: _naranja)),
+  return _Pliego('costumbres', 'Lo que ya es costumbre', '${l.length} ${l.length == 1 ? 'cosa' : 'cosas'}', dibujo: const Icono('i_ley', 28), [
     for (final t in l) Text('${t[0].toUpperCase()}${t.substring(1)}.', style: ax(Letra.texto)),
   ]);
 }
@@ -191,8 +182,7 @@ Widget? _costumbres(Aldea a) {
 /// El libro de la aldea: un capítulo por invierno.
 Widget? _libro(Aldea a) => a.anales.isEmpty
     ? null
-    : _caja([
-        Text('El libro de la aldea', style: ax(Letra.boton, color: _naranja)),
+    : _Pliego('libro', 'El libro de la aldea', 'Un capítulo por invierno', dibujo: const Icono('i_libro', 28), [
         for (final c in {for (final (c, _) in a.anales) c}) ...[
           Padding(padding: const EdgeInsets.only(top: 8), child: Text('Invierno $c', style: ax(Letra.boton))),
           for (final (k, t) in a.anales) if (k == c) Text(t, style: ax(Letra.texto)),

@@ -15,6 +15,7 @@ import 'package:sobremesa/aldea_reglas.dart';
 import 'aldea_salida_test.dart' show llega, sale;
 import 'ayuda.dart';
 import 'ayuda_aldea.dart';
+import 'medidas.dart';
 
 /// Con `FOTOS=carpeta` guarda además una imagen de cada paso.
 final _dir = Platform.environment['FOTOS'];
@@ -84,6 +85,7 @@ void main() {
       }
       final manda = a.suplentes(va)[1];
       await pulsa(t, 'manda${manda.id}');
+      await comprueba(t, 'v_panel');
       await foto(t, 'v_panel$n');
       await pulsa(t, 'sale');
       expect(a.fuera, isTrue);
@@ -91,11 +93,13 @@ void main() {
       await pasa(t, 2);
       expect(clave('en_camino'), findsOneWidget);
       expect(t.takeException(), isNull);
+      await comprueba(t, 'v_camino');
       await foto(t, 'v_camino$n');
       for (var k = 0; k < 40 && a.visita == null; k++) {
         await pasa(t, 1, () => a.asuntos.isNotEmpty || a.visita != null);
         if (a.asuntos.isNotEmpty) {
-          if (k < 3) await foto(t, 'v_fogata$n');
+          await comprueba(t, 'v_fogata');
+ await foto(t, 'v_fogata$n');
           await pulsa(t, 'opcion0');
         }
       }
@@ -108,6 +112,7 @@ void main() {
       expect(v.destino, isNotNull);
       await tocaSitio(t, v.rincones[3].sitio);
       expect(clave('barra_rincon'), findsOneWidget);
+      await comprueba(t, 'v_rincon');
       await foto(t, 'v_rincon$n');
       await pulsa(t, 'cuidado');
       await tocaSitio(t, v.rincones[4].sitio);
@@ -117,12 +122,14 @@ void main() {
       if (a.asuntos.isEmpty) {
         pintor(t).m.suelta = false;
         await pasa(t, .5);
+        await comprueba(t, 'v_busca');
         await foto(t, 'v_busca$n');
         expect(clave('juntaos'), findsOneWidget);
       }
       for (var k = 0; k < 60 && !v.rincones[3].hecho && a.visita != null; k++) {
         await pasa(t, 1, () => a.asuntos.isNotEmpty);
         if (a.asuntos.isNotEmpty) {
+          await comprueba(t, 'v_caso');
           await foto(t, 'v_caso$n');
           await pulsa(t, 'opcion0');
         }
@@ -143,6 +150,7 @@ void main() {
       await pasa(t, 1, () => a.asuntos.isNotEmpty);
       expect(a.asuntos.first.tipo, 'vuelta');
       await t.pump(const Duration(milliseconds: 300));
+      await comprueba(t, 'v_vuelta');
       await foto(t, 'v_vuelta$n');
       await pulsa(t, 'opcion0');
       expect(clave('mapa'), findsOneWidget);

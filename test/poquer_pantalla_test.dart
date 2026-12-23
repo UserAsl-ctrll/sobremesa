@@ -11,6 +11,7 @@ import 'package:sobremesa/poquer_reglas.dart' show Tipo;
 import 'package:sobremesa/red.dart';
 
 import 'ayuda.dart';
+import 'medidas.dart';
 
 /// La mesa de la maqueta: cinco rivales, tres cartas a la vista, pareja de jotas y te toca.
 Vista maqueta() => Vista({
@@ -41,32 +42,38 @@ void main() {
       final hecho = <(String, int)>[];
       var gesto = 0;
       await pon(t, (m) => app(Scaffold(body: Tapete(v: maqueta(), juega: (q, n) => hecho.add((q, n)), otraMano: () {}, cambia: (_) {}, alTipo: () {}, alVolver: () {}, alMas: () {}, alGesto: () => gesto++))), tam: tam, letra: letra);
-      for (final x in ['Igualar 10', 'Subir 20', 'Pareja', 'Gina', '235', '250']) {
+      for (final x in ['Igualar 10', 'Subir', 'No ir', 'Pareja', 'Gina', '235', '250']) {
         expect(find.text(x), findsWidgets, reason: x);
       }
       await toca(t, 'sigue');
       await toca(t, 'sube');
-      await toca(t, 'cuanto');
+      expect(find.text('Subir a 20'), findsOneWidget);
+      await toca(t, 'subir');
       await toca(t, 'todo');
       expect(find.text('Todo 250'), findsOneWidget);
       await toca(t, 'medio');
-      await toca(t, 'sube');
+      await toca(t, 'subir');
+      await toca(t, 'cierra_subir');
+      expect(clave('barra'), findsNothing);
       await toca(t, 'novoy');
-      await toca(t, 'mano');
-      await toca(t, 'tirar');
       await t.drag(clave('mano'), const Offset(0, -120));
       await t.pumpAndSettle();
       await toca(t, 'yo');
-      expect(hecho.map((x) => x.$1), ['sigue', 'sube', 'sube', 'fuera', 'fuera', 'fuera']);
+      expect(hecho.map((x) => x.$1), ['sigue', 'sube', 'sube', 'fuera', 'fuera']);
       expect([hecho[1].$2, hecho[2].$2, gesto], [20, 25, 1]);
     });
     testWidgets('del menú a una partida entera contra la app, en $tam x$letra', (t) async {
       final m = await pon(t, (m) => app(PoquerPantalla(memoria: m, azar: Random(7))), tam: tam, letra: letra);
       await toca(t, 'cara');
       await toca(t, 'cara4');
+      await toca(t, 'listo');
+      await toca(t, 'elige_tipo');
       await toca(t, 'como_va');
       await toca(t, 'entendido');
+      await toca(t, 'tipo_texas');
+      await toca(t, 'normas');
       await toca(t, 'rivales2');
+      await toca(t, 'listo');
       await t.ensureVisible(clave('solo'));
       await t.tap(clave('solo'));
       await espera(t);
@@ -82,18 +89,21 @@ void main() {
           manos++;
           await t.tap(clave('siguiente'));
         } else if (find.textContaining(RegExp(r'^(Igualar \d|Pasar|Todo)')).evaluate().isNotEmpty) {
-          if (n.isEven && find.textContaining(RegExp(r'^(Subir|Todo) \d')).evaluate().isNotEmpty) {
-            await t.tap(clave('cuanto'));
-            await espera(t, 400);
-            if (clave('todo').evaluate().isNotEmpty) await t.tap(clave('todo'));
-            await t.pump();
+          if (n.isEven && t.widget<AnimatedOpacity>(find.descendant(of: clave('sube'), matching: find.byType(AnimatedOpacity))).opacity == 1) {
             await t.tap(clave('sube'));
+            await espera(t, 400);
+            if (clave('todo').evaluate().isNotEmpty) {
+              await t.tap(clave('todo'));
+              await t.pump();
+              await t.tap(clave('subir'));
+            }
           } else {
             await t.tap(clave('sigue'));
           }
         }
       }
       expect(clave('revancha'), findsOneWidget);
+      await comprueba(t, 'final');
       expect(manos, greaterThanOrEqualTo(0));
       expect([m.numero('poquer_jugadas', 0), m.aMedias('poquer')], [1, null]);
       await t.ensureVisible(clave('revancha'));
@@ -113,9 +123,8 @@ void main() {
     testWidgets('los otros tipos se juegan desde la pantalla en $tam x$letra', (t) async {
       for (final tipo in Tipo.values.skip(1)) {
         final m = await pon(t, (m) => app(PoquerPantalla(memoria: m, azar: Random(3))), tam: tam, letra: letra);
+        await toca(t, 'elige_tipo');
         await toca(t, 'tipo_${tipo.name}');
-        await toca(t, 'como_va');
-        await toca(t, 'entendido');
         await t.ensureVisible(clave('solo'));
         await t.tap(clave('solo'));
         await espera(t);
@@ -148,6 +157,8 @@ void main() {
       final a = Anfitrion(const Yo('identificador', 'Fer', 0))..ponApp();
       await pon(t, (m) => app(Partida(silla: a, memoria: m, codigo: 'BKTR')), tam: tam, letra: letra);
       expect(find.text('B K T R'), findsOneWidget);
+      await comprueba(t, 'sala');
+      await toca(t, 'elige_tipo');
       await toca(t, 'tipo_omaha');
       expect(a.tipo, Tipo.omaha);
       await toca(t, 'sitio3');

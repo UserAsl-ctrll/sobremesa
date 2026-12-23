@@ -59,10 +59,13 @@ class Mundo extends ChangeNotifier {
   /// Lleva la vista a un sitio, que queda `sube` píxeles de pantalla por encima del centro.
   void mira(Punto p, {double sube = 0}) => vista = iso(p) + Offset(0, escala > 0 ? sube / escala : 0);
   void arrastra(Offset d) => vista -= d / escala;
+  static double _minima(Size s) => min(s.width / 940, s.height / 620);
+
+  /// La escala de siempre: la aldea entera, a lo ancho.
+  double justa(Size s) => max(_minima(s), min(s.width, s.height * .8) / 205);
   void encuadra(Size s) {
-    final minima = min(s.width / 940, s.height / 620);
-    if (escala == 0) escala = lejos ? minima : max(minima, min(s.width, s.height * .8) / 205);
-    escala = escala.clamp(minima, 9);
+    if (escala == 0) escala = lejos ? _minima(s) : justa(s);
+    escala = escala.clamp(_minima(s), 9);
     final w = max(0.0, 480 - s.width / escala / 2), h = s.height / escala / 2, sobra = 70 / escala;
     vista = Offset(vista.dx.clamp(-w, w), h * 2 > 590 ? 222 + (margen > 0 ? margen / escala / 2 : 0) : vista.dy.clamp(h - 74 - sobra, 500 - h + sobra + margen / escala));
   }

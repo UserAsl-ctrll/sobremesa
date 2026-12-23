@@ -90,7 +90,7 @@ class _TeclaState extends State<Tecla> {
               customBorder: const Muesca(),
               onTap: widget.alTocar,
               onHighlightChanged: (x) => setState(() => _baja = x),
-              child: ConstrainedBox(constraints: BoxConstraints(minHeight: widget.minimo - 3, minWidth: widget.minimo - 6), child: Padding(padding: widget.relleno, child: widget.child)),
+              child: ConstrainedBox(constraints: BoxConstraints(minHeight: widget.minimo - 3, minWidth: widget.minimo - 4), child: Padding(padding: widget.relleno, child: widget.child)),
             ),
           ),
         ),
@@ -130,6 +130,66 @@ Widget _caja(List<Widget> l, {bool viva = false}) => Container(
       decoration: _hoja(Colors.white, borde: viva ? tintaA : Tono.linea),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: l),
     );
+
+/// Algo que se cuenta en una línea y se abre si interesa. Así cada panel cabe de un vistazo.
+class _Pliego extends StatefulWidget {
+  _Pliego(this.clave, this.titulo, this.resumen, this.dentro, {this.dibujo, this.viva = false, this.abierto = false, this.tono = pizarra}) : super(key: ValueKey('pliego_$clave'));
+  final String clave, titulo, resumen;
+  final List<Widget> dentro;
+  final Widget? dibujo;
+  final bool viva, abierto;
+
+  /// El color del resumen: rojo o naranja si hay que mirarlo.
+  final Color tono;
+  @override
+  State<_Pliego> createState() => _PliegoState();
+}
+
+class _PliegoState extends State<_Pliego> {
+  late bool _abierto = widget.abierto;
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      decoration: _hoja(Colors.white, borde: w.viva ? tintaA : Tono.linea),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          button: true,
+          expanded: _abierto,
+          child: InkWell(
+            key: ValueKey('abre_${w.clave}'),
+            onTap: () {
+              toque();
+              setState(() => _abierto = !_abierto);
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 60),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 12, 8),
+                child: Row(children: [
+                  if (w.dibujo case final d?) ...[d, const SizedBox(width: 12)],
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(w.titulo, style: ax(Letra.boton)),
+                      if (w.resumen.isNotEmpty) Text(w.resumen, style: ax(Letra.nota, color: w.tono)),
+                    ]),
+                  ),
+                  const SizedBox(width: 8),
+                  AnimatedRotation(turns: _abierto ? .5 : 0, duration: const Duration(milliseconds: 160), child: const Icono('i_abre', 16)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        if (_abierto) Padding(padding: const EdgeInsets.fromLTRB(14, 2, 14, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: w.dentro)),
+      ]),
+    );
+  }
+}
+
+/// Un rótulo entre grupos.
+Widget _rotulo(String t) => Padding(padding: const EdgeInsets.only(top: 22, bottom: 2), child: Text(t, style: ax(Letra.titulo, color: _naranja)));
 
 /// Una barra a trozos, para contar de un vistazo.
 Widget _barra(double x, {Color color = tintaA, double alto = 14}) => SizedBox(height: alto, width: double.infinity, child: CustomPaint(painter: _BarraPintor(x.clamp(0, 1).toDouble(), color)));
@@ -182,26 +242,30 @@ Widget _sello(Persona p, double tam, [Color fondo = salvia]) => Container(paddin
 /// Un dibujo sobre un trozo de color.
 Widget _lamina(Widget dibujo, {double ancho = 72, double alto = 72, Color fondo = salvia}) => Container(width: ancho, height: alto, padding: const EdgeInsets.all(5), decoration: _hoja(fondo), child: FittedBox(child: dibujo));
 
-/// Una escala de la que se elige un punto, de menos a más. `clave` nombra cada tecla para las pruebas.
-Widget _escala(String clave, List<String> l, int ahora, void Function(int) f) => Row(children: [
-      for (final (i, t) in l.indexed) ...[
-        if (i > 0) const SizedBox(width: 4),
+/// Algo que se sube o se baja: qué es, cómo está y dos botones. Las claves acaban en `_menos` y `_mas`.
+Widget _palanca(String clave, Widget dibujo, String titulo, String nota, int ahora, int tope, void Function(int) f, {Color tono = pizarra}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(children: [
+        dibujo,
+        const SizedBox(width: 12),
         Expanded(
-          child: Tecla(
-            key: ValueKey('$clave$i'),
-            elegida: ahora == i,
-            color: ahora == i ? naranjaA : i < ahora ? Tono.crema : Colors.white,
-            relleno: const EdgeInsets.symmetric(horizontal: 3, vertical: 9),
-            minimo: 46,
-            alTocar: () {
-              toque();
-              f(i);
-            },
-            child: Center(heightFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.texto)))),
-          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titulo, style: ax(Letra.boton)),
+            Text(nota, key: ValueKey('n_$clave'), style: ax(Letra.nota, color: tono)),
+            const SizedBox(height: 4),
+            ExcludeSemantics(child: Row(children: [for (var i = 0; i < tope; i++) Container(width: 18, height: 7, margin: const EdgeInsets.only(right: 3), color: i < ahora ? naranjaA : papel2)])),
+          ]),
         ),
-      ],
-    ]);
+        for (final (k, i, d, n) in [('menos', 'i_menos', 'Menos', ahora - 1), ('mas', 'i_mas', 'Más', ahora + 1)])
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Tecla(key: ValueKey('${clave}_$k'), dice: '$d ${titulo.toLowerCase()}', minimo: 52, relleno: const EdgeInsets.all(14), alTocar: n < 0 || n > tope ? null : () {
+              toque();
+              f(n);
+            }, child: Icono(i, 18)),
+          ),
+      ]),
+    );
 
 /// Qué trozo del dibujo de un edificio se enseña: el edificio entero, sin aire alrededor.
 Rect _marcoDe(Edificio e, int nivel) => Rect.fromLTRB(8, Maquetas.pie.dy - altoDe(e, nivel) - 18, 80, Maquetas.pie.dy + 15);
@@ -221,39 +285,71 @@ class _Recorte extends CustomPainter {
 
 Widget _dibujo(String n) => RawImage(image: Dibujos.de(n), filterQuality: FilterQuality.none);
 
+typedef _Pinta = List<Widget> Function(BuildContext, VoidCallback);
+
+/// Un panel: su nombre, su color y lo que lleva dentro.
+class _Pagina {
+  const _Pagina(this.titulo, this.pinta, {this.icono = 'i_libro', this.color = naranjaA});
+  final String titulo, icono;
+  final Color color;
+  final _Pinta pinta;
+}
+
 /// Una hoja desde abajo, con su cabecera de color. `pinta` recibe cómo volver a dibujarla cuando algo cambia dentro.
-Future<T?> _panel<T>(BuildContext context, String titulo, List<Widget> Function(BuildContext, VoidCallback) pinta, {String icono = 'i_libro', Color color = naranjaA, Widget? sello}) => showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: papel,
-      barrierColor: Tono.telon,
-      shape: const Muesca(grosor: 3, m: 6),
-      clipBehavior: Clip.antiAlias,
-      constraints: const BoxConstraints(maxWidth: 700),
-      builder: (_) => MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.25,
-        child: StatefulBuilder(
-          builder: (x, pon) => ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(x).height * .88),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Container(
-                margin: const EdgeInsets.fromLTRB(3, 3, 3, 0),
-                padding: const EdgeInsets.fromLTRB(15, 9, 9, 9),
-                decoration: BoxDecoration(color: color, border: const Border(bottom: BorderSide(color: tintaA, width: 3))),
+Future<T?> _panel<T>(BuildContext context, String titulo, _Pinta pinta, {String icono = 'i_libro', Color color = naranjaA}) => _paneles(context, [_Pagina(titulo, pinta, icono: icono, color: color)]);
+
+/// Lo mismo con varias páginas, y sus pestañas arriba.
+Future<T?> _paneles<T>(BuildContext context, List<_Pagina> l) {
+  var cual = 0;
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: papel,
+    barrierColor: Tono.telon,
+    shape: const Muesca(grosor: 3, m: 6),
+    clipBehavior: Clip.antiAlias,
+    constraints: const BoxConstraints(maxWidth: 700),
+    builder: (_) => MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.25,
+      child: StatefulBuilder(builder: (x, pon) {
+        final p = l[cual];
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(x).height * .88),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(
+              margin: const EdgeInsets.fromLTRB(3, 3, 3, 0),
+              padding: const EdgeInsets.fromLTRB(15, 7, 9, 7),
+              decoration: BoxDecoration(color: p.color, border: const Border(bottom: BorderSide(color: tintaA, width: 3))),
+              child: Row(children: [
+                Icono(p.icono, 30),
+                const SizedBox(width: 12),
+                Expanded(child: Text(p.titulo, style: ax(Letra.cabecera))),
+                Tecla(key: const ValueKey('cierra'), dice: 'Cerrar', minimo: 54, relleno: const EdgeInsets.all(14), alTocar: () => Navigator.pop(x), child: const Icono('i_cierra', 20)),
+              ]),
+            ),
+            if (l.length > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Row(children: [
-                  sello ?? Icono(icono, 34),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(titulo, style: ax(Letra.cabecera))),
-                  Tecla(key: const ValueKey('cierra'), dice: 'Cerrar', relleno: const EdgeInsets.all(8), alTocar: () => Navigator.pop(x), child: const Icono('i_cierra', 22)),
+                  for (final (i, q) in l.indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: Tecla(key: ValueKey('pagina$i'), elegida: i == cual, color: i == cual ? q.color : Colors.white, minimo: 50, alTocar: () {
+                        toque();
+                        pon(() => cual = i);
+                      }, child: Center(heightFactor: 1, child: Text(q.titulo, style: ax(Letra.boton)))),
+                    ),
+                  ],
                 ]),
               ),
-              Flexible(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 26), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: pinta(x, () => pon(() {}))))),
-            ]),
-          ),
-        ),
-      ),
-    );
+            Flexible(child: SingleChildScrollView(key: ValueKey(cual), padding: const EdgeInsets.fromLTRB(16, 12, 16, 28), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: p.pinta(x, () => pon(() {}))))),
+          ]),
+        );
+      }),
+    ),
+  );
+}
 
 /// Un aviso corto, encima de todo.
 Widget _dicho(String t) => Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(12), decoration: _hoja(Tono.crema), child: Text(t, key: const ValueKey('dicho'), style: ax(Letra.boton)));

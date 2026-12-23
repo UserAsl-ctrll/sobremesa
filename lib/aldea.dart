@@ -12,7 +12,6 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'aldea_guardado.dart';
 import 'aldea_mapa.dart';
 import 'aldea_reglas.dart';
-import 'diseno.dart' show toque;
 import 'memoria.dart';
 import 'sonido.dart';
 
@@ -23,7 +22,7 @@ part 'aldea_hablar.dart';
 part 'aldea_paneles.dart';
 part 'aldea_piezas.dart';
 
-String _dias(double x) => x > 60 ? '+60 días' : x >= 10 ? '${x.floor()} días' : '${x.toStringAsFixed(1).replaceAll('.', ',')} días';
+String _dias(double x) => x > 60 ? '+60 d' : x >= 10 ? '${x.floor()} d' : '${x.toStringAsFixed(1).replaceAll('.', ',')} d';
 
 const _guia = [
   ('Gobiernas a dieciocho personas', 'Es invierno y fuera del muro andan los muertos. Tu meta: llegar a la primavera, el día ${finInvierno + 1}, con la aldea viva y contigo al mando.'),
@@ -123,7 +122,7 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
       maxScaleFactor: 1.25,
       child: Scaffold(
         body: Stack(children: [
-          const Positioned.fill(child: _Paisaje()),
+          const Positioned.fill(child: PaisajeAldea()),
           SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -196,30 +195,25 @@ class _Rotulo extends StatelessWidget {
   }
 }
 
-/// El campamento, quieto, detrás del menú.
-class _Paisaje extends StatefulWidget {
-  const _Paisaje();
-  @override
-  State<_Paisaje> createState() => _PaisajeState();
-}
-
-class _PaisajeState extends State<_Paisaje> {
-  late final Mundo m = () {
+/// El campamento de lejos, quieto, al caer la tarde y con las luces recién encendidas. Se calcula una sola vez.
+class PaisajeAldea extends StatelessWidget {
+  const PaisajeAldea({super.key});
+  static final Mundo _m = () {
     final a = Aldea(semilla: 11);
-    // Al caer la tarde, con las luces recién encendidas.
     while (a.hora < 18.9) {
       a.tic();
     }
     return Mundo(a, 11, lejos: true);
   }();
   @override
-  void dispose() {
-    m.dispose();
-    super.dispose();
-  }
+  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(painter: MapaPintor(_m), size: Size.infinite));
+}
 
+/// El nombre del juego en letras gordas, para su menú y para la portada.
+class RotuloAldea extends StatelessWidget {
+  const RotuloAldea({super.key});
   @override
-  Widget build(BuildContext context) => CustomPaint(painter: MapaPintor(m));
+  Widget build(BuildContext context) => const FittedBox(child: _Rotulo('Empalizada'));
 }
 
 /// La primera vez, solo lo que hace falta para empezar. El resto, cuando se pide.
@@ -658,12 +652,12 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
   Widget _cabecera() {
     final h = a.hora, sol = h >= 6 && h < 20, t = sol ? (h - 6) / 14 : ((h + 4) % 24) / 10;
     return Row(children: [
-      Tecla(dice: 'Volver', minimo: 46, relleno: const EdgeInsets.all(9), alTocar: () => Navigator.maybePop(context), child: const Icono('i_atras', 20)),
+      Tecla(dice: 'Volver', minimo: 52, relleno: const EdgeInsets.all(14), alTocar: () => Navigator.maybePop(context), child: const Icono('i_atras', 20)),
       const SizedBox(width: 6),
       Expanded(
         child: Container(
-          height: 46,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: _hoja(sol ? papel : Tono.noche),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Flexible(child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text('${a.ciclo > 1 ? 'Invierno ${a.ciclo}, día' : 'Día'} ${a.diaInv}, ${h.floor()}:${((h % 1) * 60).round().toString().padLeft(2, '0')}', style: ax(Letra.boton, color: sol ? tintaA : Colors.white)))),
@@ -678,61 +672,65 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
         ),
       ),
       const SizedBox(width: 6),
-      for (final (i, t) in const ['Parar', 'Despacio', 'Deprisa', 'Muy deprisa'].indexed)
+      Tecla(key: ValueKey(ritmo == 0 ? 'corre' : 'pausa'), dice: ritmo == 0 ? 'Seguir' : 'Parar', minimo: 52, color: ritmo == 0 ? naranjaA : papel, relleno: const EdgeInsets.all(15), alTocar: () => _pon(ritmo == 0 ? _antes : 0), child: Icono(ritmo == 0 ? 'i_ritmo1' : 'i_ritmo0', 18)),
+      const SizedBox(width: 6),
+      Tecla(
+        key: const ValueKey('prisa'),
+        dice: 'Velocidad $_antes de 3. Cambiar',
+        minimo: 52,
+        color: papel,
+        relleno: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        alTocar: () {
+          toque();
+          _antes = _antes % 3 + 1;
+          ritmo == 0 ? setState(() {}) : _pon(_antes);
+        },
+        child: Center(widthFactor: 1, heightFactor: 1, child: SizedBox(width: 30, child: Text('×$_antes', textAlign: TextAlign.center, textScaler: TextScaler.noScaling, style: ax(Letra.titulo)))),
+      ),
+    ]);
+  }
+
+  /// Acercar o alejar, y volver a donde estás. Con dos dedos se hace lo mismo.
+  Widget _lupa(Size s) {
+    final cerca = mundo.escala > mundo.justa(s) * 1.4;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      for (final (n, (t, i, f)) in [
+        (cerca ? 'Alejar' : 'Acercar', cerca ? 'i_menos' : 'i_mas', () => cerca ? mundo.escala = mundo.justa(s) : mundo.escala *= 2),
+        ('Ir a donde estás', 'i_centro', () => mundo.mira(a.yo.sitio)),
+      ].indexed)
         Padding(
-          padding: EdgeInsets.only(left: i == 0 ? 0 : 2),
-          child: Tecla(key: ValueKey('ritmo$i'), dice: t, minimo: 46, elegida: ritmo == i, color: ritmo == i ? naranjaA : papel, relleno: const EdgeInsets.symmetric(horizontal: 9, vertical: 11), alTocar: () => _pon(i), child: Icono('i_ritmo$i', 18)),
+          padding: const EdgeInsets.only(top: 6),
+          child: Tecla(key: ValueKey('lupa$n'), dice: t, minimo: 52, color: papel, relleno: const EdgeInsets.all(14), alTocar: () {
+            f();
+            mundo
+              ..encuadra(s)
+              ..avisa();
+            setState(() {});
+          }, child: Icono(i, 20)),
         ),
     ]);
   }
 
-  Widget _lupa(Size s) => Column(mainAxisSize: MainAxisSize.min, children: [
-        for (final (n, (t, i, f)) in [
-          ('Acercar', 'i_mas', () => mundo.escala *= 1.5),
-          ('Alejar', 'i_menos', () => mundo.escala /= 1.5),
-          ('Ir a donde estás', 'i_centro', () => mundo..escala = 0..mira(a.yo.sitio)),
-        ].indexed)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Tooltip(
-              message: t,
-              excludeFromSemantics: true,
-              child: Tecla(key: ValueKey('lupa$n'), dice: t, minimo: 46, color: papel, relleno: const EdgeInsets.all(11), alTocar: () {
-                f();
-                mundo
-                  ..encuadra(s)
-                  ..avisa();
-              }, child: Icono(i, 18)),
-            ),
-          ),
-      ]);
-
   Widget _cifras() {
     final d = a.comidaVista / max(1, a.gastoComida), m = a.maderaVista / max(1, a.gastoMadera);
-    Widget c(String i, String t, String v, double lleno, bool mal) => Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: Column(children: [
-              SizedBox(height: 24, child: FittedBox(child: Row(children: [Icono(i, 20), const SizedBox(width: 4), Text(v, style: ax(Letra.titulo, color: mal ? rojoA : tintaA))]))),
-              const SizedBox(height: 3),
-              _barra(lleno, color: mal ? rojoA : verdeA, alto: 8),
-              const SizedBox(height: 2),
-              SizedBox(height: 15, child: FittedBox(child: Text(t, style: ax(Letra.nota, color: pizarra)))),
-            ]),
-          ),
+    Widget c(String i, String t, String v, bool mal) => Expanded(
+          child: Column(children: [
+            FittedBox(child: Row(children: [const SizedBox(width: 4), Icono(i, 22), const SizedBox(width: 4), Text(v, style: ax(Letra.titulo, color: mal ? rojoA : tintaA)), const SizedBox(width: 4)])),
+            FittedBox(child: Text(t, style: ax(Letra.nota, color: mal ? rojoA : pizarra))),
+          ]),
         );
     return Tecla(
       key: const ValueKey('cuentas'),
       dice: 'Ver las cuentas',
       color: papel,
-      relleno: const EdgeInsets.fromLTRB(5, 6, 5, 4),
+      relleno: const EdgeInsets.fromLTRB(6, 7, 6, 5),
       alTocar: a.asuntos.isEmpty ? () => _abre(() => _panelCuentas(context, a)) : () {},
       child: Row(children: [
-        c('i_comida', 'Comida', _dias(d), d / 8, d < 2.5),
-        c('i_lena', 'Leña', _dias(m), m / 8, m < 2.5),
-        c('i_gente', 'Gente', '${a.gente.length}', a.gente.length / max(1, a.techo), a.gente.length < 8),
-        c('i_animo', 'Ánimo', '${a.animo.round()}', a.animo / 100, a.animo < 40),
-        c('i_apoyo', a.callan ? 'Dicen apoyo' : 'Apoyo', '${a.apoyo.round()}', a.apoyo / 100, a.apoyo < 40),
+        c('i_comida', 'Comida', _dias(d), d < 2.5),
+        c('i_lena', 'Leña', _dias(m), m < 2.5),
+        c('i_gente', 'Gente', '${a.gente.length}', a.gente.length < 8),
+        c('i_animo', 'Ánimo', '${a.animo.round()}', a.animo < 40),
+        c('i_apoyo', a.callan ? '¿Apoyo?' : 'Apoyo', '${a.apoyo.round()}', a.apoyo < 40),
       ]),
     );
   }
@@ -745,10 +743,8 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
             ('economia', 'Economía', 'i_oficio', () => _panelEconomia(context, a), a.comidaVista < a.gastoComida * 2.5 || a.maderaVista < a.gastoMadera * 2.5),
             ('leyes', 'Leyes', 'i_ley', () => _panelLeyes(context, a), false),
             ('aldea', 'Aldea', 'i_obra', () => _panelAldea(context, a), a.alRaso.isNotEmpty),
-            ('saber', 'Inventos', 'i_idea', () => _panelSaber(context, a), false),
             ('mundo', 'Mundo', 'i_mundo', () => _panelMundo(context, a), false),
-            ('gente', 'Gente', 'i_gente', () => _panelGente(context, a), a.conocidas.any((x) => x.trato < -12 && a.puedeHablar(x)) || a.promesas.any((x) => x.hasta - a.dia < 2) || a.enemigos.isNotEmpty),
-            ('diario', 'Diario', 'i_libro', () => _panelDiario(context, a), a.hechos.any((h) => a.dia - h.dia < 3 && a.puedeExplicar(h) && a.vaMal(h))),
+            ('gente', 'Gente', 'i_gente', () => _panelGente(context, a), a.conocidas.any((x) => x.trato < -12 && a.puedeHablar(x)) || a.promesas.any((x) => x.hasta - a.dia < 2) || a.enemigos.isNotEmpty || a.hechos.any((h) => a.dia - h.dia < 3 && a.puedeExplicar(h) && a.vaMal(h))),
           ])
             Expanded(
               child: Semantics(
@@ -757,7 +753,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
                   key: ValueKey('panel_$k'),
                   onTap: () => _abre(f),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 1),
+                    padding: const EdgeInsets.symmetric(vertical: 7),
                     child: Column(children: [
                       Stack(clipBehavior: Clip.none, children: [
                         Icono(i, 30),
@@ -765,7 +761,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
                         if (avisa) Positioned(right: -5, top: -3, child: Container(width: 11, height: 11, decoration: BoxDecoration(color: Tono.punto, border: Border.all(color: Colors.white, width: 2)))),
                       ]),
                       const SizedBox(height: 3),
-                      SizedBox(height: 17, child: FittedBox(child: Text(t, style: ax(Letra.nota, color: Colors.white)))),
+                      SizedBox(height: 20, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, textScaler: TextScaler.noScaling, style: ax(Letra.nota, color: Colors.white)))),
                     ]),
                   ),
                 ),

@@ -9,56 +9,40 @@ const _iconoSector = {Sector.comida: 'i_comida', Sector.calor: 'i_lena', Sector.
 /// Dónde se aprieta. Quién hace cada cosa ya lo arreglan entre ellos.
 Future<void> _panelEconomia(BuildContext context, Aldea a) {
   String? dicho;
-  return _panel(context, 'Economía', (x, pinta) {
-    final libres = a.adultos.where((p) => p.oficio == null).length;
-    return [
-      if (dicho != null) _dicho(dicho!),
-      Text('Tú decides en qué se vuelca la aldea. Quién hace cada cosa lo arreglan entre ellos.', style: ax(Letra.texto)),
-      if (a.historia.length > 2) _caja([
-        Text('Lo que hay guardado, día a día', style: ax(Letra.boton)),
-        const SizedBox(height: 6),
-        _Curva([...a.historia, (a.comidaVista.round(), a.maderaVista.round(), a.gente.length)]),
-      ]),
-      for (final s in Sector.values) _sector(a, s, pinta),
-      if (libres > 0) Padding(padding: const EdgeInsets.only(top: 8), child: Text(libres == 1 ? 'Una persona adulta no puede trabajar ahora.' : '$libres personas adultas no pueden trabajar ahora.', style: ax(Letra.texto, color: pizarra))),
-      _caja([
-        Row(children: [const Icono('i_lena', 30), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Leña que no se toca', style: ax(Letra.boton)), Text('Lo que se guarda para el fuego. Con el resto se construye', style: ax(Letra.nota, color: pizarra))]))]),
-        const SizedBox(height: 8),
-        _escala('reserva', [for (final d in reservas) d == 0 ? 'Nada' : '$d días'], a.reserva, (n) {
+  return _paneles(context, [
+    _Pagina('Economía', (x, pinta) {
+      final libres = a.adultos.where((p) => p.oficio == null).length;
+      return [
+        if (dicho != null) _dicho(dicho!),
+        for (final s in Sector.values) ...[_sector(a, s, pinta), Container(height: 2, color: papel2)],
+        _palanca('reserva', const Icono('i_lena', 30), 'Leña que no se toca', a.reserva == 0 ? 'Toda se puede gastar' : 'Se guarda para ${reservas[a.reserva]} días', a.reserva, reservas.length - 1, (n) {
           a.reserva = n;
           pinta();
         }),
         const SizedBox(height: 6),
-        Text(a.maderaLibre < 1 ? 'Ahora no sobra leña para obras.' : 'Para obras quedan ${a.maderaLibre.floor()} de madera y ${a.piedra.floor()} de piedra.', key: const ValueKey('para_obras'), style: ax(Letra.texto)),
-      ]),
-      const SizedBox(height: 14),
-      Text('Reparto y trabajo', style: ax(Letra.titulo, color: _naranja)),
-      for (final l in Ley.values)
-        if (_leyesEconomia.contains(l) && a.rige(l)) _tarjetaLey(a, l, (t) {
-          dicho = t;
-          pinta();
-        }),
-    ];
-  }, icono: 'i_oficio', color: Tono.economia);
+        Text('Tú marcas cuánto se vuelca la aldea en cada cosa. Quién hace qué lo arreglan entre ellos.${libres > 0 ? ' ${libres == 1 ? 'Una persona adulta no puede' : '$libres personas adultas no pueden'} trabajar ahora.' : ''}', style: ax(Letra.nota, color: pizarra)),
+        const SizedBox(height: 8),
+        if (a.historia.length > 2)
+          _Pliego('curva', 'Lo que hay guardado', 'Comida ${a.comidaVista.round()} · Madera ${a.maderaVista.round()}', [_Curva([...a.historia, (a.comidaVista.round(), a.maderaVista.round(), a.gente.length)])], dibujo: const Icono('i_comida', 28)),
+        _Pliego('obras', 'Lo que queda para obras', a.maderaLibre < 1 ? 'Ahora no sobra leña' : '${a.maderaLibre.floor()} de madera y ${a.piedra.floor()} de piedra', [Text('Es lo que sobra después de guardar la leña del fuego. Con eso construyen.', style: ax(Letra.texto))], dibujo: const Icono('i_obra', 28)),
+        _rotulo('Reparto y trabajo'),
+        for (final l in Ley.values)
+          if (_leyesEconomia.contains(l) && a.rige(l)) _tarjetaLey(a, l, (t) {
+            dicho = t;
+            pinta();
+          }),
+      ];
+    }, icono: 'i_oficio', color: Tono.economia),
+    _saber(a),
+  ]);
 }
 
 Widget _sector(Aldea a, Sector s, VoidCallback pinta) {
-  final n = a.enSector(s).length, quienes = [for (final o in a.oficiosDe(s)) if (a.cuantos(o) > 0) '${a.cuantos(o)} en ${o.nombre}'].join(', ');
-  return _caja([
-    Row(children: [
-      Icono(_iconoSector[s]!, 34),
-      const SizedBox(width: 10),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(s.nombre, style: ax(Letra.titulo)), Text(s.texto, style: ax(Letra.nota, color: pizarra))])),
-      Text('$n', key: ValueKey('n_${s.name}'), style: ax(Letra.cabecera)),
-    ]),
-    const SizedBox(height: 8),
-    _escala(s.name, [for (final e in esfuerzos) e.$1], a.esfuerzo[s]!, (n) {
-      a.ajusta(s, n);
-      pinta();
-    }),
-    const SizedBox(height: 6),
-    Text(quienes.isEmpty ? 'Nadie se dedica a esto.' : '$quienes.', style: ax(Letra.texto, color: quienes.isEmpty && a.esfuerzo[s]! > 0 ? _naranja : tintaA)),
-  ]);
+  final n = a.enSector(s).length, e = a.esfuerzo[s]!, solo = n == 0 && e > 0;
+  return _palanca(s.name, Icono(_iconoSector[s]!, 30), s.nombre, solo ? 'Nadie se dedica a esto' : '${esfuerzos[e].$1} · $n ${n == 1 ? 'persona' : 'personas'}', e, esfuerzos.length - 1, (n) {
+    a.ajusta(s, n);
+    pinta();
+  }, tono: solo ? _naranja : pizarra);
 }
 
 /// Comida y madera de los últimos treinta días. Una sola escala, y el nombre al final de cada línea.
@@ -137,7 +121,8 @@ Future<void> _panelLeyes(BuildContext context, Aldea a) {
           dicho = 'Esta noche hay fiesta.';
           pinta();
         } : null, key: const ValueKey('fiesta'), fuerte: false, sub: a.puedeFiesta ? 'Cuesta ${a.costeFiesta.round()} raciones. Une a la gente' : 'Una cada seis días, con la despensa llena y sin peligro'),
-        const SizedBox(height: 8),
+      ], viva: true),
+      _Pliego('gobierno', 'Cambiar de gobierno', 'Ahora, ${a.gobierno.o.nombre.toLowerCase()}', [
         for (final g in Gobierno.values)
           if (g != a.gobierno)
             Padding(
@@ -151,8 +136,8 @@ Future<void> _panelLeyes(BuildContext context, Aldea a) {
                 pinta();
               }, key: ValueKey('cambia_${g.name}'), fuerte: false, peligro: cambio == g, sub: cambio == g ? 'La aldea no lo olvidará. Cierra este panel para dejarlo' : 'Pasar a ${g.o.nombre.toLowerCase()}'),
             ),
-      ], viva: true),
-      const SizedBox(height: 8),
+      ], dibujo: const Icono('i_apoyo', 28)),
+      _rotulo('Las leyes'),
       for (final l in Ley.values)
         if (!_leyesEconomia.contains(l) && a.rige(l)) _tarjetaLey(a, l, (t) {
           dicho = t;
@@ -164,26 +149,27 @@ Future<void> _panelLeyes(BuildContext context, Aldea a) {
   }, icono: 'i_ley', color: Tono.leyes);
 }
 
-/// Una ley con lo que está en vigor y lo que se puede proponer.
-Widget _tarjetaLey(Aldea a, Ley l, void Function(String) dice) => _caja([
-      Text(l.nombre, style: ax(Letra.titulo)),
+/// Una ley: qué rige ahora y, al abrirla, qué se puede proponer.
+Widget _tarjetaLey(Aldea a, Ley l, void Function(String) dice) => _Pliego(l.name, l.nombre, a.opcion(l).nombre, [
+      Text('${a.opcion(l).texto}.', style: ax(Letra.texto)),
       if (a.arraigo(l) >= 12 && !l.soloDictadura) ...[
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         _barra(a.arraigo(l) / 100, color: a.costumbre(l) ? Tono.saber : Tono.linea, alto: 10),
+        const SizedBox(height: 2),
         Text(a.costumbre(l) ? 'Ya es costumbre: ${a.opcion(l).costumbre}. Quitarla dolerá.' : 'Se va haciendo costumbre.', style: ax(Letra.nota, color: pizarra)),
       ],
-      if (a.fija(l)) Text('En comunismo no se discute.', style: ax(Letra.nota, color: pizarra)) else if (!a.puedeProponer(l)) Text('Se puede volver a tratar el día ${a.marcas['ley_${l.name}']}.', style: ax(Letra.nota, color: pizarra)),
-      for (final (i, o) in l.opciones.indexed) ...[
-        const SizedBox(height: 7),
-        if (i == a.ley(l))
-          Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), decoration: _hoja(salvia), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${o.nombre}: en vigor', style: ax(Letra.boton)), Text(o.texto, style: ax(Letra.nota))]))
-        else
-          Boton(o.nombre, a.puedeProponer(l) ? () {
-            toque();
-            a.propone(l, i);
-            dice(a.cronica.last.$2);
-          } : null, key: ValueKey('${l.name}$i'), fuerte: false, sub: '${o.texto}. ${a.gobierno == Gobierno.dictadura ? 'Basta con ordenarlo' : '${a.gobierno == Gobierno.comunismo ? 'En el consejo, votarían' : 'Votarían'} a favor ${a.aFavor(l, i).length} de ${a.votan}'}'),
-      ],
+      const SizedBox(height: 10),
+      Text(a.fija(l) ? 'En comunismo no se discute.' : a.puedeProponer(l) ? 'Cambiarla por:' : 'Se puede volver a tratar el día ${a.marcas['ley_${l.name}']}.', style: ax(Letra.nota, color: pizarra)),
+      for (final (i, o) in l.opciones.indexed)
+        if (i != a.ley(l))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Boton(o.nombre, a.puedeProponer(l) ? () {
+              toque();
+              a.propone(l, i);
+              dice(a.cronica.last.$2);
+            } : null, key: ValueKey('${l.name}$i'), fuerte: false, sub: '${o.texto}. ${a.gobierno == Gobierno.dictadura ? 'Basta con ordenarlo' : '${a.gobierno == Gobierno.comunismo ? 'En el consejo, votarían' : 'Votarían'} a favor ${a.aFavor(l, i).length} de ${a.votan}'}'),
+          ),
     ]);
 
 // ---------------------------------------------------------------- La aldea
@@ -205,8 +191,7 @@ Future<void> _panelAldea(BuildContext context, Aldea a) => _panel(context, 'La a
         Text(e.nombre, key: const ValueKey('etapa'), style: ax(Letra.cabecera, color: _naranja)),
         Text('${e.texto}. ${sigue == null ? 'No hay nada más grande por aquí.' : 'Lo siguiente: ${sigue.nombre.toLowerCase()}.'}', style: ax(Letra.texto)),
         if (sigue != null) Padding(padding: const EdgeInsets.only(top: 6), child: _barra((a.desarrollo - e.desde) / (sigue.desde - e.desde), color: Tono.saber)),
-        const SizedBox(height: 6),
-        Text('Qué se levanta, dónde y para quién lo deciden ellos. De ti dependen la leña, la piedra y las manos.', style: ax(Letra.texto, color: pizarra)),
+        const SizedBox(height: 4),
         _epoca(a),
         for (final c in a.casas)
           if (c.enObra)
@@ -237,34 +222,31 @@ Future<void> _panelAldea(BuildContext context, Aldea a) => _panel(context, 'La a
             const SizedBox(height: 8),
             Text(manos == 0 ? 'Nadie construye. Sube Obras en Economía.' : a.loQueFalta(meta), key: const ValueKey('falta'), style: ax(Letra.texto, color: _naranja)),
           ], viva: true),
-        _caja([
-          Text('Dónde duermen', style: ax(Letra.boton, color: _naranja)),
+        const SizedBox(height: 8),
+        _Pliego('camas', 'Dónde duermen', raso == 0 ? 'Todo el mundo tiene cama' : raso == 1 ? 'Una persona, al raso' : '$raso personas, al raso', [
           Text(raso == 0 ? 'Todo el mundo tiene cama. Hay ${a.techo} y sois ${a.gente.length}.' : raso == 1 ? '${a.alRaso.first.nombre} duerme al raso, junto al fuego.' : '$raso personas duermen al raso, junto al fuego.', key: const ValueKey('raso'), style: ax(Letra.texto)),
-        ]),
-        _caja([
-          Text('El muro', style: ax(Letra.boton, color: _naranja)),
-          const SizedBox(height: 4),
+        ], dibujo: const Icono('i_cama', 28), tono: raso == 0 ? pizarra : rojoA),
+        _Pliego('muro', 'El muro', 'Está al ${(vida * 100).round()} %', [
           _barra(vida, color: vida < .5 ? rojoA : verdeA),
           const SizedBox(height: 4),
           Text('Está al ${(vida * 100).round()} %. ${[for (final (k, n) in niveles.indexed) if (n > 0) '${const ['Empalizada', 'Troncos dobles', 'Piedra'][k]}: ${(n * 100 / a.muro.length).round()} %'].join('. ')}.', style: ax(Letra.texto)),
           if (a.muroPosible < 3) Text(a.muroPosible == 1 ? 'Para hacerlo mejor hay que inventar algo.' : 'Para hacerlo de piedra hay que inventar algo más.', style: ax(Letra.texto, color: pizarra)),
-        ]),
+        ], dibujo: const Icono('i_aviso', 28), tono: vida < .5 ? rojoA : pizarra),
         if (otros.isNotEmpty)
-          _caja([
-            Text('También se habla de', style: ax(Letra.boton, color: _naranja)),
+          _Pliego('ideas', 'También se habla de', '${otros.length} ${otros.length == 1 ? 'obra' : 'obras'} más', [
             for (final (n, por) in otros) Padding(padding: const EdgeInsets.only(top: 4), child: Text('$n. $por.', style: ax(Letra.texto))),
-          ]),
+          ], dibujo: const Icono('i_idea', 28)),
         if (grupos.isNotEmpty)
-          _caja([
-            Text('Lo que hay en pie', style: ax(Letra.boton, color: _naranja)),
-            const SizedBox(height: 8),
+          _Pliego('pie', 'Lo que hay en pie', '${grupos.values.fold(0, (n, x) => n + x)} edificios', [
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final MapEntry(key: (q, n), value: v) in grupos.entries) SizedBox(width: 88, child: Column(children: [_planoDe(q, n), const SizedBox(height: 2), Text('${q.nombreEn(n)}${v > 1 ? ' ×$v' : ''}', textAlign: TextAlign.center, style: ax(Letra.nota))])),
             ]),
-          ]),
-        ..._maquinas(a, pinta),
+          ], dibujo: const Icono('i_obra', 28)),
+        _maquinas(a, pinta),
         ?_costumbres(a),
         ?_libro(a),
+        const SizedBox(height: 12),
+        Text('Qué se levanta, dónde y para quién lo deciden ellos. De ti dependen la leña, la piedra y las manos.', style: ax(Letra.nota, color: pizarra)),
       ];
     }, icono: 'i_obra', color: Tono.aldea);
 
@@ -292,7 +274,7 @@ class _Etapas extends StatelessWidget {
 
 // ---------------------------------------------------------------- Inventos
 
-Future<void> _panelSaber(BuildContext context, Aldea a) => _panel(context, 'Inventos', (x, pinta) {
+_Pagina _saber(Aldea a) => _Pagina('Inventos', (x, pinta) {
       final n = a.cuantos(Oficio.inventor);
       return [
         Text('Os defendéis con: ${a.mejorArma == Arma.palo ? 'palos y piedras' : [for (final e in a.armas.entries) if (e.key != Arma.palo && e.value > 0) '${e.key.nombre.toLowerCase()} (${e.value})'].join(', ')}${a.mejorArma != Arma.palo && a.armas.length < 2 ? 'palos y piedras. Falta que Herrería haga ${a.mejorArma.nombre.toLowerCase()}' : ''}.', style: ax(Letra.boton)),
@@ -310,18 +292,18 @@ Future<void> _panelSaber(BuildContext context, Aldea a) => _panel(context, 'Inve
             a.mira = r;
             pinta();
           }),
-          _caja([
-            Text('Podría salir', style: ax(Letra.boton)),
-            for (final i in a.posibles) Text('${i.nombre}. ${i.texto}.', style: ax(Letra.texto, color: i.rama == a.mira ? tintaA : pizarra)),
-          ]),
+          _rotulo('Podría salir'),
+          for (final i in [...a.posibles]..sort((x, y) => (x.rama == a.mira ? 0 : 1) - (y.rama == a.mira ? 0 : 1))) _invento(i, viva: i.rama == a.mira),
         ],
-        if (a.inventos.isNotEmpty)
-          _caja([
-            Text('Ya sabéis', style: ax(Letra.boton, color: _naranja)),
-            for (final i in a.inventos) Text('${i.nombre}. ${i.texto}.', style: ax(Letra.texto)),
-          ], viva: true),
+        if (a.inventos.isNotEmpty) ...[_rotulo('Ya sabéis'), for (final i in a.inventos) _invento(i, viva: true)],
       ];
     }, icono: 'i_idea', color: Tono.inventos);
+
+/// Un invento: qué es y, debajo, para qué sirve.
+Widget _invento(Invento i, {required bool viva}) => Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(i.nombre, style: ax(Letra.boton, color: viva ? tintaA : pizarra)), Text('${i.texto}.', style: ax(Letra.nota, color: pizarra))]),
+    );
 
 // ---------------------------------------------------------------- Gente
 
@@ -346,7 +328,9 @@ String _estado(Aldea a, Persona p) => p.mordida >= 0
                                 : 'Bien';
 String _oficio(Persona p) => p.oficio?.nombre ?? (p.menor ? 'Menor' : 'Sin oficio');
 
-Future<void> _panelGente(BuildContext context, Aldea a) => _panel(context, 'Gente', (x, pinta) {
+Future<void> _panelGente(BuildContext context, Aldea a) => _paneles(context, [_gente(context, a), _diario(a)]);
+
+_Pagina _gente(BuildContext context, Aldea a) => _Pagina('Gente', (x, pinta) {
       final l = [...a.gente]..sort((p, q) => p.menor != q.menor ? (p.menor ? 1 : -1) : a.apoyoDe(p).compareTo(a.apoyoDe(q)));
       return [
         ..._pendientes(context, a, (p) async {
@@ -355,9 +339,9 @@ Future<void> _panelGente(BuildContext context, Aldea a) => _panel(context, 'Gent
         }),
         for (final f in a.conocidas) _faccion(a, f, pinta),
         if (a.conocidas.isEmpty) Text('De momento, nadie se ha organizado. Que sepas.', key: const ValueKey('sin_facciones'), style: ax(Letra.texto)),
-        const SizedBox(height: 14),
-        Text('Cada persona', style: ax(Letra.titulo, color: _naranja)),
-        Text('Primero, quien menos te apoya.', style: ax(Letra.texto, color: pizarra)),
+        _rotulo('Cada persona'),
+        Text('Primero, quien menos te apoya. El número es su apoyo.', style: ax(Letra.nota, color: pizarra)),
+        const SizedBox(height: 6),
         for (final p in l)
           InkWell(
             key: ValueKey('persona${p.id}'),
@@ -369,9 +353,10 @@ Future<void> _panelGente(BuildContext context, Aldea a) => _panel(context, 'Gent
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
                 _sello(p, 38, p.menor ? Tono.aviso : papel2),
-                Container(width: 6, height: 38, margin: const EdgeInsets.only(left: 4, right: 8), color: a.conocidas.any((f) => f.bando == p.bando) ? Color(p.bando!.color) : null),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${p.nombre}, ${p.edad.floor()}', style: ax(Letra.boton)), Text('${_oficio(p)}. ${_estado(a, p)}', style: ax(Letra.texto, color: pizarra))])),
-                if (!p.menor) SizedBox(width: 70, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text('${a.apoyoDe(p).round()}', style: ax(Letra.boton, color: a.apoyoDe(p) < 35 ? rojoA : tintaA)), _barra(a.apoyoDe(p) / 100, color: a.apoyoDe(p) < 35 ? rojoA : verdeA)])),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${p.nombre}, ${p.edad.floor()}', style: ax(Letra.boton)), Text('${_oficio(p)} · ${_estado(a, p)}', style: ax(Letra.nota, color: pizarra))])),
+                if (a.conocidas.any((f) => f.bando == p.bando)) Container(width: 12, height: 12, margin: const EdgeInsets.only(left: 8), decoration: BoxDecoration(color: Color(p.bando!.color), border: Border.all(color: tintaA, width: 2))),
+                if (!p.menor) SizedBox(width: 42, child: Text('${a.apoyoDe(p).round()}', textAlign: TextAlign.end, style: ax(Letra.titulo, color: a.apoyoDe(p) < 35 ? rojoA : tintaA))),
               ]),
             ),
           ),
@@ -387,16 +372,10 @@ Widget _faccion(Aldea a, Faccion f, VoidCallback pinta) {
     pinta();
   }
 
-  return _caja([
-    Row(children: [
-      Container(width: 14, height: 30, color: Color(b.color)),
-      const SizedBox(width: 10),
-      Expanded(child: Text(b.nombre, key: ValueKey('faccion_$n'), style: ax(Letra.titulo))),
-      Text('${l.length}', style: ax(Letra.titulo)),
-    ]),
+  return _Pliego('faccion_$n', b.nombre, '${l.length} ${l.length == 1 ? 'persona' : 'personas'} · $piensa', [
     Text('${b.texto}.${p == null ? '' : ' Habla por ellos ${p.nombre}.'}', style: ax(Letra.texto)),
     const SizedBox(height: 4),
-    Text('$piensa.${f.consejera ? ' Se sientan a tu lado.' : ''}${f.prohibida ? ' Están prohibidos y se reúnen a escondidas.' : f.secreta ? ' Se reúnen a escondidas.' : ''}', style: ax(Letra.texto, color: f.trato < -12 ? rojoA : tintaA)),
+    Text('$piensa.${f.consejera ? ' Se sientan a tu lado.' : ''}${f.prohibida ? ' Están prohibidos y se reúnen a escondidas.' : f.secreta ? ' Se reúnen a escondidas.' : ''}', key: ValueKey('trato_$n'), style: ax(Letra.texto, color: f.trato < -12 ? rojoA : tintaA)),
     _barra((f.trato + 100) / 200, color: Color(b.color)),
     if (f.promesa >= 0) Text('Les prometiste «${Ley.values[f.promesa ~/ 10].opciones[f.promesa % 10].nombre.toLowerCase()}». Hasta el día ${a.cuando(f.plazo)}.', style: ax(Letra.texto, color: _naranja)) else if (d != null) Text('Quieren «${d.$1.nombre.toLowerCase()}: ${d.$1.opciones[d.$2].nombre.toLowerCase()}».', style: ax(Letra.texto)),
     const SizedBox(height: 8),
@@ -409,7 +388,7 @@ Widget _faccion(Aldea a, Faccion f, VoidCallback pinta) {
       const SizedBox(height: 6),
       Boton('Prohibirla', () => haz(a.prohibe), key: ValueKey('prohibe_$n'), fuerte: false, sub: 'No desaparece. Se esconde'),
     ],
-  ], viva: f.consejera);
+  ], viva: f.consejera, dibujo: Container(width: 14, height: 34, color: Color(b.color)), tono: f.trato < -12 ? rojoA : pizarra);
 }
 
 Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
@@ -436,23 +415,19 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
       if (p.edad >= 5) _quienEs(a, p),
       ?_aprendido(a, p),
       if (!p.menor)
-        _caja([
-          Text('Por qué te apoya o no', style: ax(Letra.boton, color: _naranja)),
+        _Pliego('apoyo', 'Por qué te apoya o no', calla ? 'No te lo va a decir' : 'Apoyo, ${a.apoyoDe(p).round()} de 100', [
           if (calla) Text('No te lo va a decir. Con miedo, la gente calla. Sin informantes, tendrás que mirar cómo vive y qué recuerda.', style: ax(Letra.texto)) else motivos(a.razonesApoyo(p)),
         ]),
-      _caja([Text('Por qué está así', style: ax(Letra.boton, color: _naranja)), if (a.razonesAnimo(p).isEmpty) Text('Sin alegrías ni penas.', style: ax(Letra.texto)) else motivos(a.razonesAnimo(p))]),
-      _caja([
-        Text('Lo que recuerda', style: ax(Letra.boton, color: _naranja)),
+      _Pliego('animo', 'Por qué está así', 'Ánimo, ${p.animo.round()} de 100', [if (a.razonesAnimo(p).isEmpty) Text('Sin alegrías ni penas.', style: ax(Letra.texto)) else motivos(a.razonesAnimo(p))]),
+      _Pliego('recuerdos', 'Lo que recuerda', p.recuerdos.isEmpty ? 'Todavía nada importante' : p.recuerdos.last.texto, [
         if (p.recuerdos.isEmpty) Text('Todavía nada importante.', style: ax(Letra.texto)),
         for (final r in p.recuerdos.reversed) Text('Día ${a.cuando(r.dia)}. ${r.texto}', style: ax(Letra.texto)),
       ]),
       if (p.vida.isNotEmpty)
-        _caja([
-          Text('Su vida hasta aquí', style: ax(Letra.boton, color: _naranja)),
+        _Pliego('vida', 'Su vida hasta aquí', '${p.vida.length} ${p.vida.length == 1 ? 'momento' : 'momentos'}', [
           for (final (d, t) in p.vida.reversed) Text('Día ${a.cuando(d)}. $t', style: ax(Letra.texto)),
         ]),
-      _caja([
-        Text('Su gente', style: ax(Letra.boton, color: _naranja)),
+      _Pliego('suyos', 'Su gente', pareja != null ? 'Pareja: ${pareja.nombre}' : amigos.isNotEmpty ? 'Se lleva bien con ${amigos.first.nombre}' : hijos.isEmpty && padres.isEmpty ? 'Nadie en especial' : 'Con familia aquí', [
         if (pareja != null) Text('Pareja: ${pareja.nombre}', style: ax(Letra.texto)),
         if (hijos.isNotEmpty) Text('Hijos e hijas: ${nombres(hijos)}', style: ax(Letra.texto)),
         if (padres.isNotEmpty) Text('Familia: ${nombres(padres)}', style: ax(Letra.texto)),
@@ -500,12 +475,12 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
 Future<void> _panelCuentas(BuildContext context, Aldea a) {
   String? dicho;
   return _panel(context, 'Cuentas', (x, pinta) {
-      Widget f(String i, String t, String v, [String? s]) => Padding(padding: const EdgeInsets.only(top: 10), child: Row(children: [Icono(i, 30), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: ax(Letra.boton)), if (s != null) Text(s, style: ax(Letra.texto, color: pizarra))])), Text(v, style: ax(Letra.titulo))]));
-      String ayer(String k) => a.ayer.isEmpty ? 'Mañana sabrás cuánto entra' : 'Ayer entraron ${(a.ayer[k] ?? 0).round()}';
+      Widget f(String i, String t, String v, [String? s]) => Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [Icono(i, 30), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: ax(Letra.boton)), if (s != null) Text(s, style: ax(Letra.nota, color: pizarra))])), const SizedBox(width: 12), Text(v, style: ax(Letra.titulo))]));
+      String ayer(String k) => a.ayer.isEmpty ? '' : 'Entran ${(a.ayer[k] ?? 0).round()}. ';
       return [
         if (dicho != null) Text(dicho!, key: const ValueKey('recuento_dicho'), style: ax(Letra.boton, color: _naranja)),
-        f('i_comida', 'Comida', '${a.comidaVista.floor()}', '${ayer('comida')}. Hacen falta ${a.gastoComida.round()} al día'),
-        f('i_lena', 'Madera', '${a.maderaVista.floor()}', '${ayer('madera')}. El fuego quema ${a.gastoMadera.round()} al día'),
+        f('i_comida', 'Comida', '${a.comidaVista.floor()}', '${ayer('comida')}Coméis ${a.gastoComida.round()} al día'),
+        f('i_lena', 'Madera', '${a.maderaVista.floor()}', '${ayer('madera')}Se queman ${a.gastoMadera.round()} al día'),
         if (a.gobierno == Gobierno.comunismo) ...[
           const SizedBox(height: 8),
           Boton('Contar el almacén', a.puedeContar ? () {
@@ -514,10 +489,10 @@ Future<void> _panelCuentas(BuildContext context, Aldea a) {
             pinta();
           } : null, key: const ValueKey('recuento'), fuerte: false, sub: a.puedeContar ? 'Son los números que te dan. Al consejo no le gustará que no te fíes' : 'Se puede volver a contar el día ${a.cuando(a.marcas['recuento'] ?? 0)}'),
         ],
-        f('piedra', 'Piedra', '${a.piedra.floor()}', 'Sale de la cantera. Con ella se construye mejor'),
-        f('i_hierro', 'Hierro', '${a.hierro.floor()}', 'Lo trae Exploración. Con él se hacen armas'),
-        f('i_medicina', 'Medicinas', '${a.medicina.floor()}', 'Las trae Exploración'),
-        f('i_caza', 'Caza en el bosque', '${(a.caza * 100).round()} %', 'Baja si cazáis mucho y se recupera sola'),
+        f('piedra', 'Piedra', '${a.piedra.floor()}', 'De la cantera, para construir'),
+        f('i_hierro', 'Hierro', '${a.hierro.floor()}', 'De Exploración, para armas'),
+        f('i_medicina', 'Medicinas', '${a.medicina.floor()}', 'De Exploración'),
+        f('i_caza', 'Caza en el bosque', '${(a.caza * 100).round()} %', 'Se recupera sola'),
         f('i_cama', 'Camas', '${a.techo}', 'Sois ${a.gente.length}'),
         f('fiebre', 'Personas enfermas', '${a.gente.where((p) => p.enferma).length}'),
         f('i_tumba', 'Personas enterradas', '${a.muertos}'),

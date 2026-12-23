@@ -232,7 +232,7 @@ class _DialogoState extends State<_Dialogo> {
       child: Column(children: [
         Expanded(
           child: Stack(fit: StackFit.expand, children: [
-            Align(alignment: Alignment.topCenter, child: SizedBox(height: 150, child: Galeria(lugar: widget.lugar, quieta: PolvoraJuego.quieto))),
+            Align(alignment: Alignment.topCenter, child: FractionallySizedBox(heightFactor: .45, child: Galeria(lugar: widget.lugar, quieta: PolvoraJuego.quieto))),
             // Cuando nadie habla, la banda escucha.
             if (quien.isEmpty)
               Align(
@@ -325,18 +325,20 @@ class _Mapa extends StatelessWidget {
                       onTap: () => alElegir(i),
                       child: _Caja(
                         borde: p.tipo == Tipo.jefe ? sangre : oro,
-                        margen: 8,
-                        child: Row(children: [
-                          Estampa(_dibujoTipo[p.tipo]!, 34),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(_nombreTipo[p.tipo]!, style: px(14, color: p.tipo == Tipo.jefe ? sangre : cian)),
-                              FittedBox(fit: BoxFit.scaleDown, child: Text(p.nombre, style: px(19, color: oro))),
-                              if (l.length > 1) FittedBox(fit: BoxFit.scaleDown, child: Text(p.dura ? 'Más duro. Paga más' : const {Tipo.hoguera: 'Curar o entrenar', Tipo.tienda: 'Gastar monedas', Tipo.encuentro: 'Alguien nuevo'}[p.tipo] ?? '', style: px(14))),
-                            ]),
-                          ),
-                          if (l.length == 1) Text('Vamos', style: px(20)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Row(children: [
+                            Estampa(_dibujoTipo[p.tipo]!, 38),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(_nombreTipo[p.tipo]!, style: px(16, color: p.tipo == Tipo.jefe ? sangre : cian)),
+                                FittedBox(fit: BoxFit.scaleDown, child: Text(p.nombre, style: px(l.length == 1 ? 22 : 19, color: hueso))),
+                              ]),
+                            ),
+                          ]),
+                          if (l.length > 1) Padding(padding: const EdgeInsets.only(top: 4), child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(p.dura ? 'Más duro. Paga más' : const {Tipo.hoguera: 'Curar o entrenar', Tipo.tienda: 'Gastar monedas', Tipo.encuentro: 'Alguien nuevo'}[p.tipo] ?? '', style: px(16)))),
+                          const SizedBox(height: 10),
+                          IgnorePointer(child: BotonPixel(l.length == 1 ? 'Vamos' : 'Por aquí', () {}, alto: 50, letra: l.length == 1 ? 22 : 19, color: p.tipo == Tipo.jefe ? sangre : oro)),
                         ]),
                       ),
                     ),
@@ -736,16 +738,17 @@ extension on _PolvoraPantallaState {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: noche2, border: Border.all(color: oro, width: 4)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              FittedBox(child: Row(children: [for (final q in const ['Curro', 'Ramona', 'Pipo']) _Personaje.de(q, q == 'Ramona' ? 96 : 76)])),
-              const SizedBox(height: 6),
+              SizedBox(height: 88, child: FittedBox(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [for (final q in const ['Curro', 'Ramona', 'Pipo']) _Personaje.de(q, q == 'Ramona' ? 96 : 76)]))),
+              const SizedBox(height: 8),
               Text('La aventura de la Caja', textAlign: TextAlign.center, style: px(26, color: oro)),
+              const SizedBox(height: 4),
               Text(v == null ? 'Una banda, una fuga y dos reyes. Se aprende jugando.' : v.acabado ? 'Terminada. ¿Otra vuelta?' : 'Capítulo ${v.cap + 1}, ${c!.nombre}. ${v.banda.length} en la banda.', textAlign: TextAlign.center, style: px(17)),
               if (v != null) ...[
                 const SizedBox(height: 8),
                 Row(children: [for (var i = 0; i < Viaje.total; i++) Expanded(child: Container(height: 6, margin: const EdgeInsets.only(right: 2), color: i < v.hecho ? oro : borde))]),
               ],
-              const SizedBox(height: 10),
-              IgnorePointer(child: BotonPixel(v == null ? 'Empezar' : 'Seguir', () {}, alto: 54, letra: 23)),
+              const SizedBox(height: 14),
+              IgnorePointer(child: BotonPixel(v == null ? 'Empezar' : 'Seguir', () {}, alto: 58, letra: 24)),
             ]),
           ),
         ),
@@ -782,32 +785,6 @@ extension on _PolvoraPantallaState {
     ]);
   }
 
-  /// Lo descubierto. Aparece con el primer hallazgo.
-  Widget _tarjetaAlbum() {
-    final n = _hallados(m).length;
-    if (n == 0) return const SizedBox();
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Semantics(
-        button: true,
-        child: GestureDetector(
-          key: const ValueKey('album'),
-          onTap: () async {
-            toque('papel');
-            await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AlbumPantalla(memoria: m)));
-          },
-          child: _Caja(
-            borde: violeta,
-            child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Hallazgos', style: px(22, color: hueso)), Text('$n de ${Hazana.values.length}. ${[for (final x in papeles) if (x.$1 <= n) x].isEmpty ? 'Hay cosas que nadie cuenta.' : 'Han aparecido papeles.'}', style: px(16))])),
-              Estampa(_hallados(m).last.dibujo, 44),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// Un combate distinto cada día, con una banda prestada. Aparece al salir de la Caja.
   Widget _tarjetaHoy() {
     final v = AventuraPantalla.guardada(m), dia = _dia(DateTime.now());
@@ -821,9 +798,10 @@ extension on _PolvoraPantallaState {
           key: const ValueKey('hoy'),
           onTap: () => _hoy(v, dia),
           child: _Caja(
+            margen: 12,
             borde: ganado ? oro : cian,
             child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('El combate de hoy', style: px(22, color: cian)), Text(ganado ? 'Ganado. Mañana, otro. ${n == 1 ? 'Llevas un día' : 'Llevas $n días seguidos'}.' : 'Banda prestada y sorpresa. Cuatro monedas para tu aventura.${n > 0 ? ' Llevas $n.' : ''}', style: px(16))])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('El combate de hoy', style: px(22, color: cian)), Text(ganado ? 'Ganado. Mañana, otro. ${n == 1 ? 'Llevas un día' : 'Llevas $n días seguidos'}.' : 'Banda prestada. Ganas cuatro monedas.', style: px(16))])),
               Estampa(ganado ? 'moneda' : 'relampago', 44),
             ]),
           ),

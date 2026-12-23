@@ -1,6 +1,17 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/services.dart';
+
+void toque([String sonido = 'nota1']) {
+  HapticFeedback.selectionClick();
+  Sonido.toca(sonido);
+}
+
+void golpe(String sonido) {
+  HapticFeedback.heavyImpact();
+  Sonido.toca(sonido);
+}
 
 /// Efectos de sonido. Si el móvil no puede reproducirlos, el juego sigue en silencio.
 class Sonido {

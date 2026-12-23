@@ -60,7 +60,7 @@ Una sola familia, Jersey 15. Cinco tamaños en `Letra`:
 
 - Entre líneas de lo mismo, 4 o 6. Entre bloques de una tarjeta, 8. Entre tarjetas, 10. Dentro de una tarjeta, 14.
 - Las esquinas van mordidas (`Muesca`). No hay esquinas redondas ni sombras difuminadas: la profundidad es un escalón de 3 píxeles que desaparece al pulsar.
-- Todo lo que se toca mide al menos 46 de alto.
+- Todo lo que se toca mide al menos 48 de alto, y los botones del mapa, 52. La letra más pequeña, `Letra.nota`, se queda en unos 17 puntos.
 
 ### Piezas
 
@@ -68,7 +68,10 @@ Una sola familia, Jersey 15. Cinco tamaños en `Letra`:
 |---|---|---|
 | `Tecla` | La base de todo lo que se pulsa | normal, pulsada (baja 3), elegida (hundida), apagada |
 | `Boton` | Una acción. Debajo dice qué pasará | fuerte, normal, peligro, apagado |
-| `_escala` | Un grado, de menos a más: cuánto se aprieta en un sector | el elegido en naranja, y los de debajo en crema |
+| `_palanca` | Subir o bajar un grado con dos botones: un sector, la leña que se guarda | la nota dice cuánto y a cuánta gente ocupa; los cuadros, el grado |
+| `_Pliego` | Todo lo que no hace falta ver de entrada. Cerrado dice lo importante en una línea; al tocarlo se abre | cerrado, abierto; `abierto: true` si es lo primero que se busca |
+| `_paneles` | Dos páginas del mismo asunto en un panel: Economía e Inventos, Gente y Diario | la página elegida, con el color del panel |
+| `_rotulo` | El título de un grupo dentro de un panel | |
 | `_elige` | Una entre pocas que no van en orden: hacia dónde se investiga | elegida, normal |
 | `_tarjetaLey` | Una ley: lo que está en vigor y lo que se puede proponer | se puede, no se puede hasta un día, fija |
 | `_caja` | Un tema. `viva`, con borde negro, solo para lo que hay que mirar primero | normal, viva |

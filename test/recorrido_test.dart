@@ -1,0 +1,178 @@
+/// Pasa por las pantallas de los tres juegos y mide cada una.
+/// Para verlas: `FOTOS=carpeta flutter test test/recorrido_test.dart`.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sobremesa/aldea.dart';
+import 'package:sobremesa/aldea_reglas.dart' hide Viaje;
+import 'package:sobremesa/polvora.dart';
+import 'package:sobremesa/polvora_reglas.dart';
+import 'package:sobremesa/polvora_viaje.dart';
+import 'package:sobremesa/poquer.dart' hide Partida;
+import 'package:sobremesa/portada.dart';
+
+import 'ayuda.dart';
+import 'ayuda_aldea.dart';
+import 'medidas.dart';
+
+Widget _app(Widget w) => MaterialApp(key: UniqueKey(), debugShowCheckedModeBanner: false, theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Inter'), home: w);
+
+void main() {
+  setUpAll(() async {
+    await cargaLetras();
+    final f = File('/opt/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    if (f.existsSync()) await (FontLoader('MaterialIcons')..addFont(Future.value(f.readAsBytesSync().buffer.asByteData()))).load();
+  });
+  setUp(() {
+    PolvoraJuego.enHilo = false;
+    PolvoraJuego.quieto = true;
+    SharedPreferences.setMockInitialValues({'poquer_nombre:a_medias': 'Leo'});
+  });
+
+  for (final (n, (tam, letra)) in const [(Size(360, 740), 1.0), (Size(320, 568), 1.0), (Size(360, 740), 1.5)].indexed) {
+    Future<void> foto(WidgetTester t, String x) => retrata(t, '$x$n');
+    Future<void> espera(WidgetTester t, [int ms = 1500]) async {
+      for (var i = 0; i < ms ~/ 60; i++) {
+        await t.pump(const Duration(milliseconds: 60));
+      }
+    }
+
+    group('$tam x$letra', () {
+      testWidgets('portada', (t) async {
+        await pon(t, (m) => _app(Portada(m)), tam: tam, letra: letra);
+        await foto(t, 'portada');
+        for (final (juego, pantalla) in const [('poquer', PoquerPantalla), ('polvora', PolvoraPantalla), ('aldea', AldeaPantalla)]) {
+          await t.tap(clave(juego));
+          await espera(t, 600);
+          expect(find.byType(pantalla), findsOneWidget);
+          Navigator.of(t.element(find.byType(pantalla))).pop();
+          await espera(t, 600);
+          expect(find.byType(pantalla), findsNothing);
+        }
+      });
+
+      testWidgets('póker', (t) async {
+        await pon(t, (m) => _app(PoquerPantalla(memoria: m, azar: Random(7))), tam: tam, letra: letra);
+        await foto(t, 'k_menu');
+        await t.drag(find.byType(Scrollable).first, const Offset(0, -600));
+        await t.pumpAndSettle();
+        await foto(t, 'k_menu_b');
+        await toca(t, 'normas');
+        await foto(t, 'k_normas');
+        await toca(t, 'rivales3');
+        await toca(t, 'listo');
+        await toca(t, 'cara');
+        await foto(t, 'k_quien');
+        await toca(t, 'listo');
+        await toca(t, 'elige_tipo');
+        await foto(t, 'k_tipos');
+        await toca(t, 'como_va');
+        await foto(t, 'k_manos');
+        await toca(t, 'entendido');
+        await toca(t, 'tipo_texas');
+        await toca(t, 'plan_amigos');
+        await foto(t, 'k_corro');
+        Navigator.of(t.element(clave('repartir'))).pop();
+        await t.pumpAndSettle();
+        await toca(t, 'aprende');
+        await foto(t, 'k_escuela');
+        Navigator.of(t.element(clave('clase0'))).pop();
+        await t.pumpAndSettle();
+        await t.ensureVisible(clave('solo'));
+        await t.tap(clave('solo'));
+        await espera(t, 4000);
+        await foto(t, 'k_mesa');
+        await t.tap(clave('sube'));
+        await espera(t, 600);
+        await foto(t, 'k_subir');
+        await t.tap(clave('cierra_subir'));
+        await espera(t, 600);
+        await t.tap(clave('mas'));
+        await espera(t, 600);
+        await foto(t, 'k_mas');
+        await t.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('pólvora', (t) async {
+        final v = Viaje(semilla: 5)
+          ..marcas.add('prologo')
+          ..cap = 1
+          ..paso = 2
+          ..monedas = 9
+          ..tino = 5
+          ..recluta(Ficha.caballo, nombre: 'Lola')
+          ..recluta(Ficha.alfil, nombre: 'Fermín');
+        SharedPreferences.setMockInitialValues({});
+        await pon(t, (m) => _app(PolvoraPantalla(memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'p_menu');
+        await toca(t, 'duelos');
+        await foto(t, 'p_duelos');
+        SharedPreferences.setMockInitialValues({'polvora_viaje:a_medias': jsonEncode(v.aJson())});
+        await pon(t, (m) => _app(AventuraPantalla(memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'p_mapa');
+        await toca(t, 'parada0');
+        await foto(t, 'p_dialogo');
+        while (clave('pelea').evaluate().isEmpty) {
+          await toca(t, 'sigue');
+        }
+        await foto(t, 'p_antes');
+        await toca(t, 'pelea');
+        if (clave('que_venga').evaluate().isNotEmpty) await toca(t, 'que_venga');
+        await foto(t, 'p_coloca');
+        if (clave('listo').evaluate().isNotEmpty) await toca(t, 'listo');
+        await foto(t, 'p_tablero');
+        SharedPreferences.setMockInitialValues({'polvora_viaje:a_medias': jsonEncode((v..elegida = 0..premio = 1).aJson())});
+        await pon(t, (m) => _app(AventuraPantalla(memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'p_premio');
+        final p = Partida.asalto(nivel: 1, semilla: 7)
+          ..dinero = 14
+          ..fase = Fase.tienda;
+        await pon(t, (m) => _app(PolvoraJuego(partida: p, memoria: m, clave: 'polvora')), tam: tam, letra: letra);
+        await foto(t, 'p_tienda');
+        await pon(t, (m) => _app(DueloEntrada(memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'p_duelo');
+        await pon(t, (m) => _app(AlbumPantalla(memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'p_album');
+        await t.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('empalizada', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await pon(t, (m) => _app(AldeaPantalla(memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'e_portada');
+        final a = Aldea(semilla: 3);
+        hasta(a, 12);
+        while (a.hora < 14 || a.asuntos.isNotEmpty) {
+          a.asuntos.isEmpty ? a.tic() : a.responde(0);
+        }
+        await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'e_mapa');
+        for (final x in ['cuentas', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_mundo', 'panel_gente']) {
+          await toca(t, x);
+          await foto(t, 'e_$x');
+          if (clave('pagina1').evaluate().isNotEmpty) {
+            await toca(t, 'pagina1');
+            await foto(t, 'e_${x}_b');
+          }
+          await toca(t, 'cierra');
+        }
+        await toca(t, 'panel_leyes');
+        await toca(t, 'abre_puertas');
+        await foto(t, 'e_ley');
+        await toca(t, 'cierra');
+        final p = a.adultos.first;
+        await toca(t, 'panel_gente');
+        await toca(t, 'persona${p.id}');
+        await foto(t, 'e_ficha');
+        await t.pumpWidget(const SizedBox());
+      });
+    });
+  }
+}

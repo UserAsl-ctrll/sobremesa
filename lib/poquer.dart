@@ -12,7 +12,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'diseno.dart' show golpe, toque;
 import 'memoria.dart';
 import 'poquer_casa.dart';
 import 'poquer_maestro.dart';
@@ -172,9 +171,9 @@ class _PartidaState extends State<Partida> {
         const SizedBox(height: 8),
         Text(s is Anfitrion ? 'La mesa está en tu móvil: si sales, se acaba para todos.' : 'La app seguirá jugando con tus fichas.', style: _l(15, c: _gris)),
         const SizedBox(height: 20),
-        _Tecla('Seguir jugando', () => Navigator.pop(context, false), alto: 52, clara: true),
+        _Tecla('Seguir jugando', () => Navigator.pop(context, false), clara: true),
         const SizedBox(height: 10),
-        _Tecla(s is Anfitrion ? 'Cerrar la mesa' : 'Levantarme', () => Navigator.pop(context, true), key: const ValueKey('irse'), alto: 52),
+        _Tecla(s is Anfitrion ? 'Cerrar la mesa' : 'Levantarme', () => Navigator.pop(context, true), key: const ValueKey('irse')),
       ]);
       if (si != true) return;
     }
@@ -187,10 +186,10 @@ class _PartidaState extends State<Partida> {
         _Tecla('Cómo va y qué gana a qué', () {
           Navigator.pop(context);
           ensenaManos(context, s.vista?.tipo ?? s.tipo);
-        }, key: const ValueKey('manos'), alto: 52),
+        }, key: const ValueKey('manos')),
         const SizedBox(height: 18),
         if (_clase == null) ...[
-          Text('Cuánto te ayudo', style: _l(14, c: _gris)),
+          Text('Cuánto te ayudo', style: _l(15, c: _gris)),
           const SizedBox(height: 8),
           _Opciones(Ayuda.values, s.vista == null ? Ayuda.nada : s.vista!.sitios[s.vista!.yo].ayuda, (x) => x.nombre, 'ayuda', (x) {
             if (!_corro) widget.memoria.ponNumero('poquer_ayuda', x.index);
@@ -200,7 +199,7 @@ class _PartidaState extends State<Partida> {
           }),
           const SizedBox(height: 16),
         ],
-        Text('La mesa', style: _l(14, c: _gris)),
+        Text('La mesa', style: _l(15, c: _gris)),
         const SizedBox(height: 8),
         _Manteles(_mantel, (x) {
           widget.memoria.ponNumero('poquer_mantel', x.index);
@@ -211,8 +210,8 @@ class _PartidaState extends State<Partida> {
         _Tecla(Sonido.activo ? 'Apagar el sonido' : 'Encender el sonido', () {
           widget.memoria.cambiaSonido();
           Navigator.pop(context);
-        }, alto: 52),
-        if (s.vista case final v?) Padding(padding: const EdgeInsets.only(top: 18), child: Text('Mano ${v.mano}. Ciegas ${v.ciegas[0]} y ${v.ciegas[1]}: suben cada ${v.suben} manos.', textAlign: TextAlign.center, style: _l(14, c: _gris))),
+        }),
+        if (s.vista case final v?) Padding(padding: const EdgeInsets.only(top: 18), child: Text('Mano ${v.mano}. Ciegas ${v.ciegas[0]} y ${v.ciegas[1]}: suben cada ${v.suben} manos.', textAlign: TextAlign.center, style: _l(15, c: _gris))),
       ]);
 
   Future<void> _elige() => _hoja<void>(context, [
@@ -294,7 +293,7 @@ class _PartidaState extends State<Partida> {
       child: Scaffold(
         backgroundColor: Colors.black,
         body: s.cerrada != null
-            ? _Hueco(titulo: '', alVolver: _volver, hijos: [const Spacer(), Text(s.cerrada!, textAlign: TextAlign.center, style: _l(18)), const Spacer(), _Tecla('Volver', _volver, key: const ValueKey('fuera'), alto: 52, clara: true)])
+            ? _Hueco(titulo: '', alVolver: _volver, hijos: [const Spacer(), Text(s.cerrada!, textAlign: TextAlign.center, style: _l(18)), const Spacer(), _Tecla('Volver', _volver, key: const ValueKey('fuera'), clara: true)])
             : v == null
                 ? _sala()
                 : v.acabada
@@ -309,10 +308,10 @@ class _PartidaState extends State<Partida> {
     return _Hueco(titulo: a != null ? 'Tu mesa' : 'En la mesa', alVolver: _volver, hijos: [
       if (widget.codigo case final c?) ...[
         const SizedBox(height: 8),
-        Text('Código', style: _l(13, c: _gris)),
+        Text('Código', style: _l(14, c: _gris)),
         FittedBox(fit: BoxFit.scaleDown, child: Text(c.split('').join(' '), key: const ValueKey('codigo'), semanticsLabel: c.split('').join(' '), style: _l(46, p: FontWeight.w500))),
         const SizedBox(height: 6),
-        Text('En los otros móviles: Póker, «Unirme». Tenéis que estar en la misma wifi o en la zona wifi de uno de vosotros.', textAlign: TextAlign.center, style: _l(14, c: _gris)),
+        Text('En los otros móviles: Póker, «Unirme». Tenéis que estar en la misma wifi o en la zona wifi de uno de vosotros.', textAlign: TextAlign.center, style: _l(15, c: _gris)),
         const SizedBox(height: 26),
       ],
       if (a != null)
@@ -326,7 +325,7 @@ class _PartidaState extends State<Partida> {
         _Rotulo('Qué se juega quien quede en último lugar'),
         _Opciones(Prenda.values, a.prenda, (x) => x.nombre, 'prenda', (x) => a.pon(prenda: x)),
       ] else if (g.isNotEmpty)
-        Text('${s.ritmo.nombre}${s.prenda == Prenda.nada ? '' : ' · Con prenda ${s.prenda.nombre.toLowerCase()}'}', style: _l(14, c: _gris)),
+        Text('${s.ritmo.nombre}${s.prenda == Prenda.nada ? '' : ' · Con prenda ${s.prenda.nombre.toLowerCase()}'}', style: _l(15, c: _gris)),
       const SizedBox(height: 20),
       if (s.reconecta || g.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(g.isEmpty ? 'Entrando…' : 'Se ha cortado. Volviendo a entrar…', style: _l(15, c: _gris))),
       Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 16, children: [
@@ -346,8 +345,8 @@ class _PartidaState extends State<Partida> {
                 height: 112,
                 decoration: BoxDecoration(color: i < g.length ? _panel : const Color(0xFF131316), borderRadius: BorderRadius.circular(22)),
                 child: i < g.length
-                    ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [_cara(g[i]['cara'] as int, 48), const SizedBox(height: 6), Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: FittedBox(child: Text('${g[i]['nombre']}', style: _l(14)))), Text(g[i]['app'] == true ? 'la app' : '', style: _l(11, c: _gris))])
-                    : Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.add_rounded, color: _gris, size: 26), Text('la app', style: _l(12, c: _gris))]),
+                    ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [_cara(g[i]['cara'] as int, 48), const SizedBox(height: 6), Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: FittedBox(child: Text('${g[i]['nombre']}', style: _l(15)))), Text(g[i]['app'] == true ? 'la app' : '', style: _l(14, c: _gris))])
+                    : Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.add_rounded, color: _gris, size: 26), Text('la app', style: _l(14, c: _gris))]),
               ),
             ),
           ),
@@ -355,9 +354,9 @@ class _PartidaState extends State<Partida> {
       const Spacer(),
       const SizedBox(height: 20),
       if (a != null)
-        _Tecla(g.length < 2 ? 'Esperando gente…' : 'Empezar', g.length < 2 ? null : a.empieza, key: const ValueKey('empezar'), alto: 54, clara: true)
+        _Tecla(g.length < 2 ? 'Esperando gente…' : 'Empezar', g.length < 2 ? null : a.empieza, key: const ValueKey('empezar'), clara: true)
       else
-        Text('Empieza cuando quiera quien abrió la mesa.', textAlign: TextAlign.center, style: _l(14, c: _gris)),
+        Text('Empieza cuando quiera quien abrió la mesa.', textAlign: TextAlign.center, style: _l(15, c: _gris)),
     ]);
   }
 
@@ -378,12 +377,12 @@ class _PartidaState extends State<Partida> {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           decoration: BoxDecoration(color: _limon, borderRadius: BorderRadius.circular(24)),
           child: Column(children: [
-            Text(i == v.yo && !v.corro ? 'Te toca prenda' : 'Prenda para ${l[i].nombre}', style: _l(14, c: _negro)),
+            Text(i == v.yo && !v.corro ? 'Te toca prenda' : 'Prenda para ${l[i].nombre}', style: _l(15, c: _negro)),
             const SizedBox(height: 4),
             Text(que, key: const ValueKey('prenda'), textAlign: TextAlign.center, style: _l(21, c: _negro, p: FontWeight.w600)),
           ]),
         ),
-        if (a != null) TextButton(key: const ValueKey('otra_prenda'), onPressed: a.otraPrenda, child: Text('Otra prenda', style: _l(14, c: _gris))),
+        if (a != null) TextButton(key: const ValueKey('otra_prenda'), onPressed: a.otraPrenda, child: Text('Otra prenda', style: _l(15, c: _gris))),
         const SizedBox(height: 14),
       ],
       for (final (k, i) in p.indexed)
@@ -399,29 +398,32 @@ class _PartidaState extends State<Partida> {
       if (v.farol.isNotEmpty) _dato('Mejor farol', '${v.farol[1]} con carta alta, ${quien(v.farol[0])}'),
       if (_decide > 9 && bien >= 80 && ayuda != Ayuda.nada) ...[
         const SizedBox(height: 14),
-        Text('Ya decides casi siempre como yo. ¿Pruebas con menos ayuda?', textAlign: TextAlign.center, style: _l(14)),
+        Text('Ya decides casi siempre como yo. ¿Pruebas con menos ayuda?', textAlign: TextAlign.center, style: _l(15)),
         const SizedBox(height: 10),
         _Tecla(ayuda == Ayuda.consejos ? 'Solo pistas' : 'Sin ayuda', () {
           final x = Ayuda.values[ayuda.index - 1];
           widget.memoria.ponNumero('poquer_ayuda', x.index);
           s.ayuda(x);
-        }, key: const ValueKey('menos_ayuda'), alto: 48),
+        }, key: const ValueKey('menos_ayuda')),
       ],
       const Spacer(),
       const SizedBox(height: 18),
       if (a != null)
-        _Tecla(a.deRed ? 'Otra partida' : 'Revancha', a.revancha, key: const ValueKey('revancha'), alto: 54, clara: true)
+        _Tecla(a.deRed ? 'Otra partida' : 'Revancha', a.revancha, key: const ValueKey('revancha'), clara: true)
       else
-        Text('Quien abrió la mesa puede empezar otra.', textAlign: TextAlign.center, style: _l(14, c: _gris)),
+        Text('Quien abrió la mesa puede empezar otra.', textAlign: TextAlign.center, style: _l(15, c: _gris)),
     ]);
   }
 
-  Widget _dato(String a, String b) => Padding(padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4), child: Row(children: [Text(a, style: _l(14, c: _gris)), const SizedBox(width: 12), Expanded(child: Text(b, textAlign: TextAlign.right, style: _l(14)))]));
+  Widget _dato(String a, String b) => Padding(padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4), child: Row(children: [Text(a, style: _l(15, c: _gris)), const SizedBox(width: 12), Expanded(child: Text(b, textAlign: TextAlign.right, style: _l(15)))]));
 }
 
 /// Pantalla negra con volver arriba y contenido que, si no cabe, se desplaza.
 class _Hueco extends StatelessWidget {
-  const _Hueco({required this.titulo, required this.alVolver, required this.hijos});
+  const _Hueco({required this.titulo, required this.alVolver, required this.hijos, this.extra});
+
+  /// Lo que va arriba a la derecha.
+  final Widget? extra;
   final String titulo;
   final VoidCallback alVolver;
   final List<Widget> hijos;
@@ -432,13 +434,13 @@ class _Hueco extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 480),
             child: Column(children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Row(children: [IconButton(key: const ValueKey('volver'), tooltip: 'Volver', onPressed: alVolver, icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 23)), Expanded(child: Text(titulo, textAlign: TextAlign.center, style: _l(17, p: FontWeight.w600))), const SizedBox(width: 48)]),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Row(children: [IconButton(key: const ValueKey('volver'), tooltip: 'Volver', onPressed: alVolver, icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 24)), const SizedBox(width: 4), Expanded(child: Text(titulo, style: _l(22, p: FontWeight.w600))), ?extra]),
               ),
               Expanded(
                 child: LayoutBuilder(
                   builder: (_, k) => SingleChildScrollView(
-                    child: ConstrainedBox(constraints: BoxConstraints(minHeight: k.maxHeight), child: IntrinsicHeight(child: Padding(padding: const EdgeInsets.fromLTRB(30, 8, 30, 24), child: Column(children: hijos)))),
+                    child: ConstrainedBox(constraints: BoxConstraints(minHeight: k.maxHeight), child: IntrinsicHeight(child: Padding(padding: const EdgeInsets.fromLTRB(24, 16, 24, 24), child: Column(children: hijos)))),
                   ),
                 ),
               ),
@@ -454,52 +456,75 @@ Future<T?> _hoja<T>(BuildContext context, List<Widget> hijos) => showModalBottom
       useSafeArea: true,
       backgroundColor: const Color(0xFF131316),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
-      builder: (_) => SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(26, 28, 26, 24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: hijos))),
+      builder: (_) => SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 28, 24, 24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: hijos))),
     );
 
-/// Los seis tipos, en dos columnas, y debajo de qué va el elegido.
+/// Una fila que lleva a otra parte: dibujo, dos líneas y una flecha.
+class _Fila extends StatelessWidget {
+  const _Fila(this.titulo, this.nota, this.alTocar, {super.key, this.dibujo, this.color = _panel, this.elegida = false, this.icono = Icons.chevron_right_rounded});
+  final String titulo, nota;
+  final Widget? dibujo;
+  final Color color;
+  final bool elegida;
+  final IconData? icono;
+  final VoidCallback alTocar;
+  @override
+  Widget build(BuildContext context) {
+    final claro = color == _limon;
+    return Semantics(
+      button: true,
+      selected: elegida,
+      label: '$titulo. $nota',
+      excludeSemantics: true,
+      child: Material(
+        color: color,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: elegida ? const BorderSide(color: _limon, width: 2) : BorderSide.none),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            toque();
+            alTocar();
+          },
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 72),
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            child: Row(children: [
+              if (dibujo case final d?) ...[SizedBox(width: 48, child: Center(child: d)), const SizedBox(width: 16)],
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(titulo, style: _l(17, c: claro ? _negro : Colors.white, p: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text(nota, style: _l(15, c: claro ? const Color(0xFF45452A) : _tenue)),
+                ]),
+              ),
+              if (icono case final i?) ...[const SizedBox(width: 8), Icon(i, size: 24, color: claro ? _negro : _gris)],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A qué se juega. Abre los seis tipos, cada uno con su frase.
 class _Tipos extends StatelessWidget {
   const _Tipos({required this.elegido, required this.alElegir});
   final Tipo elegido;
   final void Function(Tipo) alElegir;
   @override
-  Widget build(BuildContext context) {
-    Widget uno(Tipo t) {
-      final si = t == elegido;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: si,
-          label: '${t.nombre}. ${t.lema}',
-          excludeSemantics: true,
-          child: GestureDetector(
-            key: ValueKey('tipo_${t.name}'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              toque();
-              alElegir(t);
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              height: 58,
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              decoration: BoxDecoration(color: si ? _panel : const Color(0xFF131316), borderRadius: BorderRadius.circular(18), border: Border.all(color: si ? _limon : const Color(0xFF131316), width: 1.5)),
-              child: Row(children: [
-                SizedBox(width: 38, height: 30, child: _Muestra(t)),
-                const SizedBox(width: 7),
-                Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(t.nombre, maxLines: 1, style: _l(15, c: si ? Colors.white : _gris, p: si ? FontWeight.w600 : FontWeight.w400)))),
-              ]),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var i = 0; i < Tipo.values.length; i += 2) Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [uno(Tipo.values[i]), const SizedBox(width: 8), uno(Tipo.values[i + 1])])),
-      TextButton(key: const ValueKey('como_va'), onPressed: () => ensenaManos(context, elegido), child: Column(children: [Text(elegido.lema, textAlign: TextAlign.center, style: _l(14)), const SizedBox(height: 2), Text('Ver cómo va', style: _l(13, c: _gris))])),
-    ]);
-  }
+  Widget build(BuildContext context) => _Fila('Se juega a ${elegido.nombre}', elegido.lema, () => _hoja<void>(context, [
+            const _Rotulo('¿A qué se juega?'),
+            for (final t in Tipo.values)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _Fila(t.nombre, t.lema, () {
+                  Navigator.pop(context);
+                  alElegir(t);
+                }, key: ValueKey('tipo_${t.name}'), dibujo: _Muestra(t), elegida: t == elegido, icono: null),
+              ),
+            const SizedBox(height: 8),
+            _Tecla('Cómo va ${elegido.nombre}', () => ensenaManos(context, elegido), key: const ValueKey('como_va')),
+          ]), key: const ValueKey('elige_tipo'), dibujo: _Muestra(elegido));
 }
 
 /// Tantas cartitas como te dan en cada tipo.
@@ -509,7 +534,7 @@ class _Muestra extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = switch (t) { Tipo.texas => const [48, 45], Tipo.cinco => const [32, 37, 40, 47, 48], Tipo.omaha => const [48, 49, 44, 45], Tipo.corta => const [16, 21], Tipo.pina => const [36, 41, 44], Tipo.mixta => const [48, -1] };
-    return Stack(children: [for (final (k, c) in l.indexed) Positioned(left: k * 16 / (l.length - 1), child: Naipe(c, ancho: 21, alto: 30, abanico: true, sombra: k > 0))]);
+    return SizedBox(width: 48, height: 42, child: Stack(children: [for (final (k, c) in l.indexed) Positioned(left: k * 18 / (l.length - 1), child: Naipe(c, ancho: 30, alto: 42, abanico: true, sombra: k > 0))]));
   }
 }
 
@@ -521,7 +546,7 @@ Future<void> ensenaManos(BuildContext context, [Tipo tipo = Tipo.texas]) => _hoj
       const SizedBox(height: 18),
       Text('Qué gana a qué', style: _l(17, p: FontWeight.w600)),
       const SizedBox(height: 2),
-      Text('Arriba, la que gana a todas.', style: _l(14, c: _gris)),
+      Text('Arriba, la que gana a todas.', style: _l(15, c: _gris)),
       const SizedBox(height: 10),
       for (final (t, c) in [
         ('Escalera real', [49, 45, 41, 37, 33]),
@@ -538,10 +563,10 @@ Future<void> ensenaManos(BuildContext context, [Tipo tipo = Tipo.texas]) => _hoj
       ])
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(children: [Expanded(child: Text(t, style: _l(15))), for (final x in c) Padding(padding: const EdgeInsets.only(left: 3), child: Naipe(x, ancho: 27, alto: 38))]),
+          child: Row(children: [Expanded(child: Text(t, style: _l(15))), for (final x in c) Padding(padding: const EdgeInsets.only(left: 3), child: Naipe(x, ancho: 31, alto: 43))]),
         ),
       const SizedBox(height: 14),
-      _Tecla('Entendido', () => Navigator.pop(context), key: const ValueKey('entendido'), alto: 52, clara: true),
+      _Tecla('Entendido', () => Navigator.pop(context), key: const ValueKey('entendido'), clara: true),
     ]);
 
 // ---------------------------------------------------------------- Sentarse
@@ -609,10 +634,16 @@ class _PoquerPantallaState extends State<PoquerPantalla> {
           }
 
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const _Rotulo('Cuántos rivales'),
+            _Numeros(1, 5, _rivales, 'rivales', (n) {
+              _rivales = n;
+              pon('rivales', n);
+            }),
+            const SizedBox(height: 24),
             const _Rotulo('Cuánto te ayudo'),
             _Opciones(Ayuda.values, _ayuda, (x) => x.nombre, 'ayuda', (x) => pon('ayuda', x.index)),
             _Nota(_ayuda.texto),
-            const _Rotulo('Los rivales de la app'),
+            const _Rotulo('Cómo juegan'),
             _Opciones(Nivel.values, _nivel, (x) => x.nombre, 'nivel', (x) => pon('nivel', x.index)),
             _Nota(_nivel.texto),
             const _Rotulo('Cuánto dura'),
@@ -621,7 +652,7 @@ class _PoquerPantallaState extends State<PoquerPantalla> {
             const _Rotulo('La mesa'),
             _Manteles(mantelEn(m), (x) => pon('mantel', x.index)),
             const SizedBox(height: 22),
-            _Tecla('Listo', () => Navigator.pop(context), key: const ValueKey('listo'), alto: 52, clara: true),
+            _Tecla('Listo', () => Navigator.pop(context), key: const ValueKey('listo'), clara: true),
           ]);
         }),
       ]);
@@ -664,110 +695,119 @@ class _PoquerPantallaState extends State<PoquerPantalla> {
     if (a != null && mounted) await _abre(Invitado(_yo, a, quiere: _ayuda));
   }
 
-  Future<void> _eligeCara() async {
-    final i = await _hoja<int>(context, [
-      Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 12, children: [
-        for (var i = 0; i < cuantasCaras; i++) Semantics(button: true, label: 'Cara ${i + 1}', child: InkResponse(key: ValueKey('cara$i'), onTap: () => Navigator.pop(context, i), child: _cara(i, 62))),
-      ]),
+  /// Tu nombre y tu cara, los que ve el resto de la mesa.
+  Future<void> _quien() async {
+    await _hoja<void>(context, [
+      StatefulBuilder(
+        builder: (context, pinta) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const _Rotulo('Cómo te llamas'),
+          TextField(
+            key: const ValueKey('nombre'),
+            controller: _nombre,
+            maxLength: 12,
+            textCapitalization: TextCapitalization.words,
+            cursorColor: Colors.white,
+            style: _l(20, p: FontWeight.w500),
+            decoration: InputDecoration(hintText: 'Tu nombre', hintStyle: _l(20, c: _gris), counterText: '', filled: true, fillColor: _panel, contentPadding: const EdgeInsets.all(16), border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none)),
+          ),
+          const SizedBox(height: 24),
+          const _Rotulo('Tu cara'),
+          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+            for (var i = 0; i < cuantasCaras; i++)
+              Semantics(
+                button: true,
+                selected: i == _c,
+                label: 'Cara ${i + 1}',
+                child: InkResponse(
+                  key: ValueKey('cara$i'),
+                  onTap: () {
+                    m.ponNumero('poquer_cara', i);
+                    pinta(() => _c = i);
+                  },
+                  child: Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(shape: BoxShape.circle, color: i == _c ? _panel : null, border: Border.all(width: 2, color: i == _c ? _limon : const Color(0x00000000))), child: _cara(i, 48)),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 24),
+          _Tecla('Listo', () => Navigator.pop(context), key: const ValueKey('listo'), clara: true),
+        ]),
+      ),
     ]);
-    if (i == null || !mounted) return;
-    m.ponNumero('poquer_cara', i);
-    setState(() => _c = i);
+    m.guarda('poquer_nombre', _nombre.text.trim());
+    if (mounted) setState(() => _error = null);
   }
 
   @override
   Widget build(BuildContext context) {
-    final van = m.numero('poquer_jugadas', 0);
+    final van = m.numero('poquer_jugadas', 0), nueva = _hechas(m) == 0 && van == 0, medias = m.aMedias('poquer') != null;
+    final aprende = _Aprende(memoria: m, alVolver: () => setState(() {}));
     return Scaffold(
       backgroundColor: Colors.black,
-      body: _Hueco(titulo: 'Póker', alVolver: () => Navigator.pop(context), hijos: [
-        const Spacer(),
-        Semantics(button: true, label: 'Cambiar de cara', child: InkResponse(key: const ValueKey('cara'), onTap: _eligeCara, child: _cara(_c, 76))),
-        const SizedBox(height: 4),
-        SizedBox(
-          width: 220,
-          child: TextField(
-            key: const ValueKey('nombre'),
-            controller: _nombre,
-            textAlign: TextAlign.center,
-            maxLength: 12,
-            textCapitalization: TextCapitalization.words,
-            cursorColor: Colors.white,
-            style: _l(24, p: FontWeight.w500),
-            decoration: InputDecoration(hintText: 'Tu nombre', hintStyle: _l(24, c: const Color(0xFF6E6E75), p: FontWeight.w500), counterText: '', border: InputBorder.none),
-            onChanged: (_) => _error == null ? null : setState(() => _error = null),
-            onEditingComplete: () {
-              m.guarda('poquer_nombre', _nombre.text.trim());
-              FocusScope.of(context).unfocus();
-            },
-          ),
-        ),
-        Text(van == 0 ? 'Toca la cara para cambiarla' : '${m.numero('poquer_ganadas', 0)} ganadas de $van · Mayor bote ${m.numero('poquer_bote', 0)}', textAlign: TextAlign.center, style: _l(13, c: _gris)),
-        const Spacer(),
-        if (_error case final e?) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(e, textAlign: TextAlign.center, style: _l(14, c: _limon))),
-        const SizedBox(height: 14),
-        _Aprende(memoria: m, alVolver: () => setState(() {})),
-        const SizedBox(height: 16),
-        _Tipos(elegido: _tipo, alElegir: _elige),
-        const SizedBox(height: 14),
-        Align(alignment: Alignment.centerLeft, child: Text('A solas, sin internet', style: _l(16, p: FontWeight.w600))),
-        Row(children: [
-          Expanded(child: Text('Rivales de la app', style: _l(13, c: _gris))),
-          for (var i = 1; i <= 5; i++)
-            Semantics(
-              button: true,
-              selected: i == _rivales,
-              label: '$i',
-              excludeSemantics: true,
-              child: GestureDetector(
-                key: ValueKey('rivales$i'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  m.ponNumero('poquer_rivales', i);
-                  setState(() => _rivales = i);
-                },
-                child: Container(width: 28, height: 40, alignment: Alignment.center, child: Text('$i', textScaler: TextScaler.noScaling, style: _l(16, c: i == _rivales ? _limon : const Color(0xFF85858C), p: i == _rivales ? FontWeight.w600 : FontWeight.w400))),
+      body: _Hueco(
+        titulo: 'Póker',
+        alVolver: () => Navigator.pop(context),
+        extra: Semantics(button: true, label: 'Tu nombre y tu cara', child: InkResponse(key: const ValueKey('cara'), onTap: _quien, child: Padding(padding: const EdgeInsets.all(4), child: _cara(_c, 44)))),
+        hijos: [
+          if (_error case final e?) Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(e, textAlign: TextAlign.center, style: _l(16, c: _limon))),
+          if (nueva) ...[aprende, const SizedBox(height: 12)],
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+            decoration: BoxDecoration(color: const Color(0xFF17171B), borderRadius: BorderRadius.circular(24)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text('Contra la app', style: _l(20, p: FontWeight.w600))),
+                if (van > 0) Text('${m.numero('poquer_ganadas', 0)} ganadas de $van', style: _l(15, c: _tenue)),
+              ]),
+              const SizedBox(height: 16),
+              if (medias) ...[_Tecla('Seguir la partida', _sigue, key: const ValueKey('seguir'), alto: 60, clara: true), const SizedBox(height: 8)],
+              _Tecla(medias ? 'Partida nueva' : 'Jugar ahora', _solo, key: const ValueKey('solo'), alto: 60, clara: !medias),
+              const SizedBox(height: 4),
+              TextButton(
+                key: const ValueKey('normas'),
+                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48), padding: const EdgeInsets.symmetric(horizontal: 4)),
+                onPressed: _normas,
+                child: Row(children: [
+                  Expanded(child: Text('$_rivales ${_rivales == 1 ? 'rival' : 'rivales'} · ${_nivel.nombre}', style: _l(15, c: _tenue))),
+                  const SizedBox(width: 8),
+                  Text('Cambiar', style: _l(15, p: FontWeight.w600)),
+                ]),
               ),
-            ),
-        ]),
-        TextButton(key: const ValueKey('normas'), onPressed: _normas, child: Row(children: [Expanded(child: Text('${_ayuda == Ayuda.nada ? 'Sin ayuda' : 'Con ${_ayuda.nombre.toLowerCase()}'} · Rivales ${_nivel.nombre.toLowerCase()} · ${_ritmo.nombre}', style: _l(14))), const SizedBox(width: 8), const Icon(Icons.tune_rounded, size: 19, color: _gris)])),
-        const SizedBox(height: 6),
-        if (m.aMedias('poquer') != null) ...[_Tecla('Seguir la partida', _sigue, key: const ValueKey('seguir'), alto: 58, clara: true), const SizedBox(height: 10)],
-        _Tecla(m.aMedias('poquer') != null ? 'Partida nueva' : 'Jugar ahora', _solo, key: const ValueKey('solo'), alto: 58, clara: m.aMedias('poquer') == null),
-        const SizedBox(height: 26),
-        Align(alignment: Alignment.centerLeft, child: Text('Con gente, en este móvil', style: _l(16, p: FontWeight.w600))),
-        const SizedBox(height: 2),
-        Align(alignment: Alignment.centerLeft, child: Text('Se pasa de mano en mano. Nadie ve las cartas de nadie.', style: _l(13, c: _gris))),
-        const SizedBox(height: 10),
-        Row(children: [
-          for (final p in Plan.values) ...[
-            if (p.index > 0) const SizedBox(width: 8),
-            Expanded(
-              child: Semantics(
-                button: true,
-                label: p.nombre,
-                excludeSemantics: true,
-                child: Material(
-                  color: _panel,
-                  borderRadius: BorderRadius.circular(20),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: ValueKey('plan_${p.name}'),
-                    onTap: () => _reune(p),
-                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 6), child: Column(children: [_gesto(p.dibujo, 38), const SizedBox(height: 7), FittedBox(child: Text(p.nombre, style: _l(14, p: FontWeight.w500)))])),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          _Tipos(elegido: _tipo, alElegir: _elige),
+          if (!nueva) ...[const SizedBox(height: 12), aprende],
+          const SizedBox(height: 32),
+          const _Rotulo('Con gente, en este móvil'),
+          Row(children: [
+            for (final p in Plan.values) ...[
+              if (p.index > 0) const SizedBox(width: 8),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: p.nombre,
+                  excludeSemantics: true,
+                  child: Material(
+                    color: _panel,
+                    borderRadius: BorderRadius.circular(20),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: ValueKey('plan_${p.name}'),
+                      onTap: () => _reune(p),
+                      child: Padding(padding: const EdgeInsets.fromLTRB(8, 16, 8, 14), child: Column(children: [_gesto(p.dibujo, 40), const SizedBox(height: 10), FittedBox(fit: BoxFit.scaleDown, child: Text(p.nombre, style: _l(15, p: FontWeight.w600)))])),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ]),
-        const SizedBox(height: 26),
-        Align(alignment: Alignment.centerLeft, child: Text('Con gente, cada persona con su móvil', style: _l(16, p: FontWeight.w600))),
-        const SizedBox(height: 10),
-        Row(children: [Expanded(child: _Tecla('Abrir mesa', _mesa, key: const ValueKey('abrir'), alto: 54)), const SizedBox(width: 10), Expanded(child: _Tecla('Unirme', _une, key: const ValueKey('unirme'), alto: 54))]),
-        const SizedBox(height: 18),
-        Text('Las fichas son de mentira.', style: _l(12, c: const Color(0xFF85858C))),
-      ]),
+            ],
+          ]),
+          const _Nota('El móvil pasa de mano en mano. Nadie ve las cartas de nadie.'),
+          const SizedBox(height: 8),
+          const _Rotulo('Cada persona con su móvil'),
+          Row(children: [Expanded(child: _Tecla('Abrir mesa', _mesa, key: const ValueKey('abrir'))), const SizedBox(width: 8), Expanded(child: _Tecla('Unirme', _une, key: const ValueKey('unirme')))]),
+          const _Nota('En la misma wifi, sin internet. Las fichas son de mentira.'),
+        ],
+      ),
     );
   }
 }
@@ -811,7 +851,7 @@ class _BuscarState extends State<Buscar> {
                 child: InkWell(
                   key: ValueKey('mesa_${h.nombre}'),
                   onTap: () => Navigator.pop(context, h.donde),
-                  child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [_cara(h.cara, 48), const SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('La mesa de ${h.nombre}', style: _l(17, p: FontWeight.w500)), Text(h.empezada ? 'Ya han empezado' : '${h.cuantos} de $asientos en la mesa', style: _l(13, c: _gris))])), const Icon(Icons.arrow_forward_rounded, color: Colors.white)])),
+                  child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [_cara(h.cara, 48), const SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('La mesa de ${h.nombre}', style: _l(17, p: FontWeight.w500)), Text(h.empezada ? 'Ya han empezado' : '${h.cuantos} de $asientos en la mesa', style: _l(14, c: _gris))])), const Icon(Icons.arrow_forward_rounded, color: Colors.white)])),
                 ),
               ),
             ),
@@ -822,7 +862,7 @@ class _BuscarState extends State<Buscar> {
           ],
           const Spacer(),
           const SizedBox(height: 30),
-          Text('¿No aparece? Escribe el código de su pantalla', textAlign: TextAlign.center, style: _l(14, c: _gris)),
+          Text('¿No aparece? Escribe el código de su pantalla', textAlign: TextAlign.center, style: _l(15, c: _gris)),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('escribe'),
@@ -836,7 +876,7 @@ class _BuscarState extends State<Buscar> {
             decoration: InputDecoration(counterText: '', filled: true, fillColor: _panel, border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none)),
             onChanged: _codigo,
           ),
-          if (_r.error case final e?) Padding(padding: const EdgeInsets.only(top: 12), child: Text(e, textAlign: TextAlign.center, style: _l(14, c: _limon))),
+          if (_r.error case final e?) Padding(padding: const EdgeInsets.only(top: 12), child: Text(e, textAlign: TextAlign.center, style: _l(15, c: _limon))),
           const SizedBox(height: 40),
         ]),
       );

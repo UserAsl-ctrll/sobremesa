@@ -206,7 +206,7 @@ final clases = [
         Paso(Calle.preflop, 'Una pareja en la mano ya es buen principio. Iguala para ver las del centro.', 'sigue', 'De momento, iguala: aún no sabemos qué sale.'),
         Paso(Calle.flop, '¡Otro ocho! Tienes un trío y yo no lo sé. Apuesto 20 porque tengo un as. Toca Subir.', 'sube', 'Con un trío no te conformes. Toca Subir.'),
         Paso(Calle.turn, 'He pagado. Sigues por delante, así que vuelve a subir.', 'sube', 'Si pasas, te quedas sin las fichas que yo pagaría. Sube.'),
-        Paso(Calle.river, 'Última carta y tu trío sigue siendo muy bueno. Sube otra vez: con la flecha eliges cuánto.', 'sube', 'Una más. Toca Subir.'),
+        Paso(Calle.river, 'Última carta y tu trío sigue siendo muy bueno. Sube otra vez: tú eliges cuánto.', 'sube', 'Una más. Toca Subir.'),
       ],
       fin: 'Yo tenía pareja de ases y he pagado hasta el final. Si solo hubieras pasado, el bote sería mucho más pequeño.'),
   Clase('No ir también es ganar', 'Lo que no pierdes, lo tienes',
@@ -217,7 +217,7 @@ final clases = [
       ella: [50],
       pasos: const [
         Paso(Calle.preflop, 'Un siete y un dos de distinto palo: la peor mano que hay. Por 5 fichas, iguala y mira qué hago.', 'sigue', 'Solo esta vez, iguala. Quiero enseñarte una cosa.'),
-        Paso(Calle.preflop, 'Subo a 50. ¿Pagar 40 más con la peor mano? No. Toca tus cartas y luego No voy, o deslízalas hacia arriba.', 'fuera', 'Con esto casi siempre perderás. Toca tus cartas y luego No voy.'),
+        Paso(Calle.preflop, 'Subo a 50. ¿Pagar 40 más con la peor mano? No merece la pena.', 'fuera', 'Con esto casi siempre perderás. Toca No ir.'),
       ],
       fin: 'Yo tenía dos reinas. Has perdido 10 fichas en vez de 250. Quien juega bien no va muchas veces, y no pasa nada.'),
   Clase('¿Sale a cuenta?', 'Mira lo que pones y lo que ganas',

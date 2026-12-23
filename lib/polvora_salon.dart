@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'polvora_escena.dart';
 
 /// Las rayas de televisor antiguo. Se quitan en el menú.
-final rayas = ValueNotifier(true);
+final rayas = ValueNotifier(false);
 
 void _bloque(Canvas c, Paint q, double x, double y, double w, double h, Color k) => c.drawRect(Rect.fromLTWH(x, y, w, h), q..color = k);
 

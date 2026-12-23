@@ -8,14 +8,14 @@ class _Rotulo extends StatelessWidget {
   const _Rotulo(this.t);
   final String t;
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Align(alignment: Alignment.centerLeft, child: Text(t, style: _l(15, p: FontWeight.w600))));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Align(alignment: Alignment.centerLeft, child: Text(t, style: _l(18, p: FontWeight.w600))));
 }
 
 class _Nota extends StatelessWidget {
   const _Nota(this.t);
   final String t;
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 7, bottom: 18), child: Text(t, style: _l(13, c: _gris)));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 8, bottom: 24), child: Align(alignment: Alignment.centerLeft, child: Text(t, style: _l(14, c: _tenue))));
 }
 
 /// Unas pocas opciones, una elegida. Con más de tres, en dos filas.
@@ -32,10 +32,10 @@ class _Opciones<T extends Enum> extends StatelessWidget {
     return Column(children: [
       for (var i = 0; i < todas.length; i += cada)
         Padding(
-          padding: EdgeInsets.only(top: i > 0 ? 6 : 0),
+          padding: EdgeInsets.only(top: i > 0 ? 8 : 0),
           child: Row(children: [
             for (var k = i; k < min(i + cada, todas.length); k++) ...[
-              if (k > i) const SizedBox(width: 6),
+              if (k > i) const SizedBox(width: 8),
               Expanded(
                 child: Semantics(
                   button: true,
@@ -51,11 +51,11 @@ class _Opciones<T extends Enum> extends StatelessWidget {
                     },
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 160),
-                      height: 46,
+                      height: 48,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: todas[k] == elegida ? _limon : _panel, width: 1.5)),
-                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(nombre(todas[k]), style: _l(14, c: todas[k] == elegida ? Colors.white : _gris, p: todas[k] == elegida ? FontWeight.w600 : FontWeight.w400))),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(nombre(todas[k]), style: _l(15, c: todas[k] == elegida ? Colors.white : _gris, p: todas[k] == elegida ? FontWeight.w600 : FontWeight.w400))),
                     ),
                   ),
                 ),
@@ -65,6 +65,37 @@ class _Opciones<T extends Enum> extends StatelessWidget {
         ),
     ]);
   }
+}
+
+/// Un número de unos pocos.
+class _Numeros extends StatelessWidget {
+  const _Numeros(this.de, this.a, this.n, this.clave, this.alElegir);
+  final int de, a, n;
+  final String clave;
+  final void Function(int) alElegir;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (var i = de; i <= a; i++) ...[
+          if (i > de) const SizedBox(width: 8),
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: i == n,
+              label: '$i',
+              excludeSemantics: true,
+              child: GestureDetector(
+                key: ValueKey('$clave$i'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  toque();
+                  alElegir(i);
+                },
+                child: AnimatedContainer(duration: const Duration(milliseconds: 160), height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: i == n ? _limon : _panel, width: 2)), child: Text('$i', textScaler: TextScaler.noScaling, style: _l(18, c: i == n ? Colors.white : _gris, p: i == n ? FontWeight.w600 : FontWeight.w400))),
+              ),
+            ),
+          ),
+        ],
+      ]);
 }
 
 class _Manteles extends StatelessWidget {
@@ -97,7 +128,7 @@ class _Manteles extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 5),
-                  Text(x.nombre, style: _l(12, c: x == elegido ? Colors.white : _gris)),
+                  Text(x.nombre, style: _l(14, c: x == elegido ? Colors.white : _gris)),
                 ]),
               ),
             ),
@@ -189,13 +220,16 @@ class _CorroState extends State<Corro> {
         backgroundColor: Colors.black,
         body: _Hueco(titulo: widget.plan.nombre, alVolver: () => Navigator.pop(context), hijos: [
           const SizedBox(height: 6),
-          Text('Al llegar tu turno, coges el móvil, ves tus cartas y juegas. Luego se lo pasas a quien le toque.', textAlign: TextAlign.center, style: _l(14, c: _gris)),
-          const SizedBox(height: 18),
+          Text('Al llegar tu turno, coges el móvil, ves tus cartas y juegas. Luego se lo pasas a quien le toque.', style: _l(16, c: _tenue)),
+          const SizedBox(height: 24),
+          const _Rotulo('Quiénes sois'),
           for (final (i, x) in _gente.indexed)
-            Container(
+            MediaQuery.withClampedTextScaling(
               key: ObjectKey(x),
+              maxScaleFactor: 1.2,
+              child: Container(
               margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.fromLTRB(8, 5, 4, 5),
+              padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
               decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20)),
               child: Row(children: [
                 Semantics(
@@ -208,10 +242,10 @@ class _CorroState extends State<Corro> {
                         x.cara = (x.cara + 1) % cuantasCaras;
                       } while (_gente.any((y) => y != x && y.cara == x.cara));
                     }),
-                    child: _cara(x.cara, 42),
+                    child: Padding(padding: const EdgeInsets.all(2), child: _cara(x.cara, 44)),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
                     key: ValueKey('corro_nombre$i'),
@@ -220,13 +254,13 @@ class _CorroState extends State<Corro> {
                     textCapitalization: TextCapitalization.words,
                     cursorColor: Colors.white,
                     style: _l(16, p: FontWeight.w500),
-                    decoration: InputDecoration(hintText: 'Jugador ${i + 1}', hintStyle: _l(16, c: _gris), counterText: '', border: InputBorder.none, isDense: true),
+                    decoration: InputDecoration(hintText: 'Jugador ${i + 1}', hintStyle: _l(16, c: _gris), counterText: '', border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(vertical: 14)),
                   ),
                 ),
                 TextButton(
                   key: ValueKey('corro_ayuda$i'),
                   onPressed: () => setState(() => x.ayuda = Ayuda.values[(x.ayuda.index + 1) % 3]),
-                  child: Text(x.ayuda.nombre, style: _l(13, c: x.ayuda == Ayuda.nada ? _gris : _limon)),
+                  child: Text(x.ayuda.nombre, style: _l(14, c: x.ayuda == Ayuda.nada ? _gris : _limon)),
                 ),
                 if (_gente.length > 2)
                   IconButton(
@@ -236,24 +270,22 @@ class _CorroState extends State<Corro> {
                     icon: const Icon(Icons.close_rounded, size: 18, color: _gris),
                   ),
               ]),
-            ),
+            )),
           if (_gente.length < asientos) TextButton.icon(key: const ValueKey('corro_mas'), onPressed: () => setState(() => _gente.add(_Quien('', _libre(), Ayuda.pistas))), icon: const Icon(Icons.add_rounded, color: Colors.white, size: 20), label: Text('Alguien más', style: _l(15))),
-          const SizedBox(height: 10),
+          const _Nota('Toca «Pistas» para cambiar cuánta ayuda quiere cada persona.'),
           if (_gente.length < asientos) ...[
-            Row(children: [
-              Expanded(child: Text('Rivales de la app', style: _l(15, p: FontWeight.w600))),
-              for (var n = 0; n <= min(3, asientos - _gente.length); n++) SizedBox(width: 38, height: 42, child: TextButton(key: ValueKey('corro_app$n'), style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero), onPressed: () => setState(() => _app = n), child: Text('$n', textScaler: TextScaler.noScaling, style: _l(16, c: n == min(_app, asientos - _gente.length) ? _limon : _gris)))),
-            ]),
-            const SizedBox(height: 14),
+            const _Rotulo('Rivales de la app'),
+            _Numeros(0, min(3, asientos - _gente.length), min(_app, asientos - _gente.length), 'corro_app', (n) => setState(() => _app = n)),
+            const SizedBox(height: 24),
           ],
           const _Rotulo('Qué se juega quien quede en último lugar'),
           _Opciones(Prenda.values, _prenda, (x) => x.nombre, 'prenda', (x) => setState(() => _prenda = x)),
-          const SizedBox(height: 18),
+          const SizedBox(height: 24),
           const _Rotulo('Cuánto dura'),
           _Opciones(Ritmo.values, _ritmo, (x) => x.nombre, 'ritmo', (x) => setState(() => _ritmo = x)),
           _Nota(_ritmo.texto),
           const Spacer(),
-          _Tecla('Repartir', _empieza, key: const ValueKey('repartir'), alto: 58, clara: true),
+          _Tecla('Repartir', _empieza, key: const ValueKey('repartir'), clara: true),
         ]),
       );
 }
@@ -280,11 +312,11 @@ class _Pasa extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: const Color(0xFF131316), borderRadius: BorderRadius.circular(20)),
-          child: Column(children: [for (final t in cronica) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text(t, textAlign: TextAlign.center, style: _l(14.5, c: _tenue)))]),
+          child: Column(children: [for (final t in cronica) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text(t, textAlign: TextAlign.center, style: _l(15, c: _tenue)))]),
         ),
       const Spacer(),
       const SizedBox(height: 20),
-      _Tecla('Soy ${x.nombre}. Ver mis cartas', alVer, key: const ValueKey('ver'), alto: 60, clara: true),
+      _Tecla('Soy ${x.nombre}. Ver mis cartas', alVer, key: const ValueKey('ver'), clara: true),
     ]);
   }
 }
@@ -300,39 +332,10 @@ class _Aprende extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = _hechas(memoria);
-    return Semantics(
-      button: true,
-      label: 'Aprende jugando. $n de ${clases.length} clases',
-      excludeSemantics: true,
-      child: Material(
-        color: n == 0 ? _limon : _panel,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: const ValueKey('aprende'),
-          onTap: () async {
-            toque();
-            await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => Escuela(memoria: memoria)));
-            alVolver();
-          },
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 11, 16, 11),
-            child: Row(children: [
-              _cara(caraMaestra, 46),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Aprende jugando', style: _l(17, c: n == 0 ? _negro : Colors.white, p: FontWeight.w600)),
-                  const SizedBox(height: 1),
-                  Text(n == 0 ? '¿No has jugado nunca? Empieza aquí' : n == clases.length ? 'Todas las clases hechas' : '$n de ${clases.length} clases', style: _l(13, c: n == 0 ? const Color(0xFF45452A) : _gris)),
-                ]),
-              ),
-              Icon(Icons.arrow_forward_rounded, size: 20, color: n == 0 ? _negro : _gris),
-            ]),
-          ),
-        ),
-      ),
-    );
+    return _Fila('Aprende jugando', n == 0 ? '¿No has jugado nunca? Empieza aquí' : n == clases.length ? 'Todas las clases hechas' : '$n de ${clases.length} clases', () async {
+      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => Escuela(memoria: memoria)));
+      alVolver();
+    }, key: const ValueKey('aprende'), dibujo: _cara(caraMaestra, 48), color: n == 0 ? _limon : _panel);
   }
 }
 
@@ -373,38 +376,12 @@ class _EscuelaState extends State<Escuela> {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         body: _Hueco(titulo: 'Aprende jugando', alVolver: () => Navigator.pop(context), hijos: [
-          const SizedBox(height: 6),
-          Text('Ocho clases de un par de minutos. No hace falta saber nada.', textAlign: TextAlign.center, style: _l(14, c: _gris)),
-          const SizedBox(height: 18),
+          Align(alignment: Alignment.centerLeft, child: Text('Ocho clases de un par de minutos. No hace falta saber nada.', style: _l(16, c: _tenue))),
+          const SizedBox(height: 20),
           for (final (i, c) in clases.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Semantics(
-                button: true,
-                label: '${c.nombre}. ${c.lema}${_hecha(i) ? '. Hecha' : ''}',
-                excludeSemantics: true,
-                child: Material(
-                  color: i == _toca ? _limon : _panel,
-                  borderRadius: BorderRadius.circular(20),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: ValueKey('clase$i'),
-                    onTap: () => _abre(i),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
-                      child: Row(children: [
-                        SizedBox(width: 30, child: _hecha(i) ? const Icon(Icons.check_rounded, color: Color(0xFF6FD08C), size: 22) : Text('${i + 1}', style: _l(19, c: i == _toca ? _negro : _gris, p: FontWeight.w600))),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(c.nombre, style: _l(16, c: i == _toca ? _negro : Colors.white, p: FontWeight.w600)),
-                            Text(c.lema, style: _l(13, c: i == _toca ? const Color(0xFF45452A) : _gris)),
-                          ]),
-                        ),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
+              child: _Fila(c.nombre, '${c.lema}${_hecha(i) ? '. Hecha' : ''}', () => _abre(i), key: ValueKey('clase$i'), color: i == _toca ? _limon : _panel, dibujo: _hecha(i) ? const Icon(Icons.check_rounded, color: Color(0xFF6FD08C), size: 28) : Text('${i + 1}', style: _l(22, c: i == _toca ? _negro : _gris, p: FontWeight.w600))),
             ),
         ]),
       );
@@ -464,7 +441,7 @@ class _QuienGanaState extends State<QuienGana> {
           child: Column(children: [
             FittedBox(fit: BoxFit.scaleDown, child: _fila(a ? _d.a : _d.b, 54)),
             const SizedBox(height: 9),
-            Text(_dijo == null ? ' ' : _d.nombre(a), textAlign: TextAlign.center, style: _l(14, c: gana ? _limon : _gris)),
+            Text(_dijo == null ? ' ' : _d.nombre(a), textAlign: TextAlign.center, style: _l(15, c: gana ? _limon : _gris)),
           ]),
         ),
       ),
@@ -491,14 +468,14 @@ class _QuienGanaState extends State<QuienGana> {
           const Spacer(),
           const SizedBox(height: 16),
           _lado(true),
-          if (_conMesa) Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Column(children: [Text('De todos', style: _l(12.5, c: _gris)), const SizedBox(height: 6), FittedBox(fit: BoxFit.scaleDown, child: _fila(_d.mesa, 54))])) else const SizedBox(height: 14),
+          if (_conMesa) Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Column(children: [Text('De todos', style: _l(14, c: _gris)), const SizedBox(height: 6), FittedBox(fit: BoxFit.scaleDown, child: _fila(_d.mesa, 54))])) else const SizedBox(height: 14),
           _lado(false),
           const Spacer(),
           const SizedBox(height: 14),
           Row(children: [
-            Expanded(child: _Tecla('Qué gana a qué', () => ensenaManos(context), key: const ValueKey('chuleta'), alto: 54)),
+            Expanded(child: _Tecla('Qué gana a qué', () => ensenaManos(context), key: const ValueKey('chuleta'))),
             const SizedBox(width: 10),
-            Expanded(child: _Tecla(_bien >= _meta ? 'Clase aprendida' : 'Otra', _dijo == null ? null : _sigue, key: const ValueKey('otra'), alto: 54, clara: true)),
+            Expanded(child: _Tecla(_bien >= _meta ? 'Clase aprendida' : 'Otra', _dijo == null ? null : _sigue, key: const ValueKey('otra'), clara: true)),
           ]),
         ]),
       );
