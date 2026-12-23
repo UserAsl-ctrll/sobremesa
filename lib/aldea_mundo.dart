@@ -18,8 +18,14 @@ class Vecina {
   /// Cuánta gente son, lo bien que comen (0 a 100) y lo que piensan de ti (-100 a 100).
   double gente = 20, riqueza = 50, trato = 0;
   bool conocida = false, aliada = false, caida = false;
+
+  /// Con quienes se puede hablar allí. La primera es quien manda. Nacen la primera vez que vas.
+  List<Persona> paisanos = [];
+
+  /// Ya os han enseñado lo que sabían hacer.
+  bool ensenado = false;
   double get fuerza => gente * (.35 + riqueza / 250);
-  List<Object> aJson() => [nombre, lider, x, y, gobierno.name, vende, compra, gente, riqueza, trato, conocida, aliada, caida];
+  List<Object> aJson() => [nombre, lider, x, y, gobierno.name, vende, compra, gente, riqueza, trato, conocida, aliada, caida, [for (final p in paisanos) p.aJson()], ensenado];
   static Vecina de(List<dynamic> j) {
     double n(int i) => (j[i] as num).toDouble();
     return Vecina(j[0] as String, j[1] as String, n(2), n(3), Gobierno.values.byName(j[4] as String), j[5] as String, j[6] as String)
@@ -28,7 +34,9 @@ class Vecina {
       ..trato = n(9)
       ..conocida = j[10] as bool
       ..aliada = j[11] as bool
-      ..caida = j[12] as bool;
+      ..caida = j[12] as bool
+      ..paisanos = [if (j.length > 13) for (final p in j[13] as List) Persona.de(p as Map<String, dynamic>)]
+      ..ensenado = j.length > 14 && j[14] as bool;
   }
 }
 
@@ -49,15 +57,30 @@ class Expedicion {
   Map<String, double> carga = {};
   bool llegado = false;
   int nuevos = 0;
+
+  /// Vas tú. `nuevas` son quienes se han unido por el camino, y `rebuscado`, los rincones que habéis vaciado.
+  bool vas = false, malherido = false;
+  List<int> nuevas = [];
+  int rebuscado = 0;
+
+  /// De quienes han caído, la persona a la que más quería alguien. O nadie.
+  Persona? lloradas(Persona p) => caidos.where((x) => p.vida.any((v) => v.$2 == 'Perdió a ${x.nombre}') || p.recuerdos.any((r) => r.con == x.id && r.texto.startsWith('Perdió'))).firstOrNull;
+
+  /// Lo que cabe en total.
+  double get cabe => (gente.length + (vas ? 1 : 0)) * viaje.carga;
   Persona? get jefe => gente.isEmpty ? null : gente.reduce((a, b) => a.carisma >= b.carisma ? a : b);
-  Map<String, dynamic> aJson() => {'l': lugar, 'a': aldea, 'm': mision.name, 'v': viaje.name, 's': sale, 'll': llega, 'r': vuelve, 'g': [for (final p in gente) p.aJson()], 'c': [for (final p in caidos) p.aJson()], 'k': carga, 'h': llegado, 'n': nuevos};
+  Map<String, dynamic> aJson() => {'l': lugar, 'a': aldea, 'm': mision.name, 'v': viaje.name, 's': sale, 'll': llega, 'r': vuelve, 'g': [for (final p in gente) p.aJson()], 'c': [for (final p in caidos) p.aJson()], 'k': carga, 'h': llegado, 'n': nuevos, if (vas) ...{'y': true, 'mh': malherido, 'nn': nuevas, 'rb': rebuscado}};
   static Expedicion de(Map<String, dynamic> j) {
     List<Persona> l(String k) => [for (final p in j[k] as List) Persona.de(p as Map<String, dynamic>)];
     return Expedicion(j['l'] as int, j['a'] as int, Mision.values.byName(j['m'] as String), Viaje.values.byName(j['v'] as String), j['s'] as int, j['ll'] as int, j['r'] as int, l('g'))
       ..caidos = l('c')
       ..carga = {for (final e in (j['k'] as Map).entries) e.key as String: (e.value as num).toDouble()}
       ..llegado = j['h'] as bool
-      ..nuevos = j['n'] as int;
+      ..nuevos = j['n'] as int
+      ..vas = j['y'] == true
+      ..malherido = j['mh'] == true
+      ..nuevas = [...?(j['nn'] as List?)?.cast<int>()]
+      ..rebuscado = j['rb'] as int? ?? 0;
   }
 }
 
@@ -142,34 +165,40 @@ extension Fuera on Aldea {
   double riesgo(int lugar, List<Persona> l) => (lugar < 0 ? .1 : lugares[lugar].sitio.peligro) * 2.4 / (1 + fuerzaDe(l));
 
   /// Por qué no se puede salir, o nada si se puede.
-  String? pega(int lugar, Viaje v, List<Persona> l) {
+  String? pega(int lugar, Viaje v, List<Persona> l, {bool vas = false}) {
+    final n = l.length + (vas ? 1 : 0);
     if (guerra || ataque) return 'Ahora no se puede salir';
-    if (l.isEmpty) return 'Elige quién va';
-    if (l.length > 6) return 'Como mucho, seis personas';
+    if (vas && fuera) return 'Ya estás de viaje';
+    if (vas && !enPie) return 'Todavía no te tienes en pie';
+    if (n == 0) return 'Elige quién va';
+    if (n > 6) return 'Como mucho, seis personas';
     if (adultos.length - l.length < 5) return 'Tienen que quedar cinco personas adultas en casa';
     if (!puedeViaje(v, agua: lugar >= 0 && lugares[lugar].sitio.agua)) return enViaje(v) != null ? 'Ya hay gente fuera así' : 'No se llega así';
-    if (comida < provisiones(l.length, lugar)) return 'No hay comida para el viaje';
+    if (comida < provisiones(n, lugar)) return 'No hay comida para el viaje';
     return null;
   }
 
-  bool manda(int lugar, int aldea, Mision m, Viaje v, List<Persona> l) {
-    if (pega(lugar, v, l) != null || aldea >= 0 && vecinas[aldea].caida) return false;
-    comida -= provisiones(l.length, lugar);
-    final ida = diasIda(lugar), e = Expedicion(lugar, aldea, m, v, dia, dia + ida, dia + ida * 2, [...l]);
+  /// Salen. Con `vas`, vas tú también, y `suplente` se queda al mando.
+  bool manda(int lugar, int aldea, Mision m, Viaje v, List<Persona> l, {bool vas = false, int suplente = -1}) {
+    if (pega(lugar, v, l, vas: vas) != null || aldea >= 0 && vecinas[aldea].caida || vas && m == Mision.saquear) return false;
+    final n = l.length + (vas ? 1 : 0);
+    comida -= provisiones(n, lugar);
+    final ida = diasIda(lugar), e = Expedicion(lugar, aldea, m, v, dia, dia + ida, dia + ida * 2, [...l])..vas = vas;
     if (m == Mision.comerciar) {
-      final q = vecinas[aldea].compra, n = min(_tengo(q) * .5, l.length * v.carga);
-      _pon(q, -n);
-      e.carga[q] = n;
+      final q = vecinas[aldea].compra, lleva = min(_tengo(q) * .5, n * v.carga);
+      _pon(q, -lleva);
+      e.carga[q] = lleva;
     }
     for (final p in l) {
-      recuerda(p, 'Le mandaste de expedición', apoyo: p.es(Rasgo.valiente) || p.es(Rasgo.curioso) ? 6 : p.es(Rasgo.miedoso) ? -8 : p.apoyo < 40 ? -5 : 1);
+      recuerda(p, vas ? 'Salió de expedición contigo' : 'Le mandaste de expedición', apoyo: vas ? (p.es(Rasgo.miedoso) ? -1 : 6) : p.es(Rasgo.valiente) || p.es(Rasgo.curioso) ? 6 : p.es(Rasgo.miedoso) ? -8 : p.apoyo < 40 ? -5 : 1);
       p
         ..destino = null
         ..huelga = 0;
       gente.remove(p);
     }
     expediciones.add(e);
-    cuenta('Salen ${_lista(l)} hacia ${_destinoDe(e)}. Volverán el día ${e.vuelve}.', gordo: true);
+    if (vas) _teVas(suplente >= 0 ? suplente : suplentes(l).firstOrNull?.id ?? -1);
+    cuenta(vas ? 'Sales ${l.isEmpty ? 'sin compañía' : 'con ${_lista(l)}'} hacia ${_destinoDe(e)}. Se queda al mando ${alMando?.nombre ?? 'quien pueda'}.' : 'Salen ${_lista(l)} hacia ${_destinoDe(e)}. Volverán el día ${e.vuelve}.', gordo: true);
     return true;
   }
 
@@ -227,6 +256,10 @@ extension Fuera on Aldea {
           continue;
         }
         e.llegado = true;
+        if (e.vas) {
+          _llegas(e);
+          continue;
+        }
         e.aldea >= 0 ? _enAldea(e) : _enSitio(e);
       } else if (e.llegado && dia >= e.vuelve) {
         _regresa(e);
@@ -306,7 +339,7 @@ extension Fuera on Aldea {
 
   void _regresa(Expedicion e) {
     // Si no queda nadie que vuelva, se espera un poco antes de darlo por perdido.
-    if (e.gente.isEmpty && dia < e.vuelve + 2) return;
+    if (e.gente.isEmpty && !e.vas && dia < e.vuelve + 2) return;
     expediciones.remove(e);
     for (final p in e.gente) {
       p
@@ -314,19 +347,20 @@ extension Fuera on Aldea {
         ..destino = null
         ..hambre = min(100, p.hambre + 10);
       gente.add(p);
-      recuerda(p, 'Volvió a casa de una expedición', animo: 9);
+      final nueva = e.nuevas.contains(p.id);
+      recuerda(p, nueva ? 'Llegó a la aldea contigo' : 'Volvió a casa de una expedición', animo: 9, apoyo: nueva ? 12 : 0);
       p.mana[Oficio.explorador] = min(1.8, p.sabe(Oficio.explorador) + .08);
       for (final q in e.gente) {
         if (p.id < q.id) _trato(p, q, 14);
       }
     }
-    if (e.gente.isEmpty) {
+    if (e.gente.isEmpty && !e.vas) {
       cuenta('Nadie ha vuelto ${'de ${_destinoDe(e)}'.replaceFirst('de el ', 'del ')}. Ya no se les espera.', gordo: true);
     } else {
       e.carga.forEach(_pon);
       if (e.lugar >= 0) {
         final l = lugares[e.lugar];
-        l.queda = max(0, l.queda - .4);
+        l.queda = max(0, l.queda - (e.vas ? .1 * e.rebuscado : .4));
       }
       for (var k = 0; k < e.nuevos; k++) {
         final x = _nace(16.0 + z.nextInt(40), donde: const Punto(28, 41))..apoyo = 68;
@@ -335,7 +369,7 @@ extension Fuera on Aldea {
           if (y != x) _trato(x, y, e.gente.contains(y) ? 40 : 5);
         }
       }
-      cuenta('Vuelven ${_lista(e.gente)} con ${_cuentaCarga(e.carga)}${e.nuevos > 0 ? ' y ${e.nuevos == 1 ? 'una persona más' : '${e.nuevos} personas más'}' : ''}.', gordo: true);
+      cuenta('${!e.vas ? 'Vuelven ${_lista(e.gente)}' : e.gente.isEmpty ? 'Vuelves' : 'Vuelves con ${_lista(e.gente)}, y'} con ${_cuentaCarga(e.carga)}${e.nuevos > 0 ? ' y ${e.nuevos == 1 ? 'una persona más' : '${e.nuevos} personas más'}' : ''}.', gordo: true);
       if (e.caidos.isEmpty) {
         for (final x in gente) {
           recuerda(x, 'La expedición volvió entera', animo: 5, apoyo: 3);
@@ -347,6 +381,7 @@ extension Fuera on Aldea {
       gente.add(p);
       _muere(p, 'lejos de casa');
     }
+    if (e.vas) _vuelves(e);
   }
 
   // ---------------------------------------------------------------- Las otras aldeas

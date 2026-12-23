@@ -53,6 +53,59 @@ void _sale(Aldea a, {bool roba = false}) {
   }
 }
 
+/// Lo que haría quien va en persona: rebusca en silencio, reparte rincones y se va antes de que se haga de noche.
+/// En una aldea lo mira todo, habla con todo el mundo, cambia género, propone alianza y se queda a cenar.
+void _visita(Aldea a) {
+  final v = a.visita!, e = a.tuya!;
+  if (v.esAldea) {
+    final o = a.anfitriona!;
+    for (final (k, r) in v.rincones.indexed) {
+      if (r.nombre.isEmpty || r.hecho) continue;
+      if (v.aRincon < 0) a.vaRincon(k);
+      return;
+    }
+    for (final p in [...o.paisanos]) {
+      if (!a.puedeCharlar(p)) continue;
+      if (v.aQuien != p.id) a.vaPersona(p.id);
+      if (!v.llegado) return;
+      final c = a.conversa(p);
+      dichas.add('${p.nombre}${c.texto}');
+      temasVistos.update(c.tema.clave, (n) => n + 1, ifAbsent: () => 1);
+      a.contesta(c, c.respuestas.first);
+      v.aQuien = -1;
+      return;
+    }
+    if (!v.regateado) a.regatea();
+    a.cambia(1);
+    if (!v.propuesto && !o.aliada && a.probAlianza > .4) a.propone_();
+    if (a.puedeAprender) a.aprende();
+    return a.despedida();
+  }
+  final mal = a.yo.salud < 40 || e.gente.any((p) => p.salud < 40);
+  if (a.hueco < 1 || v.minuto > 17 * 60 + 40 || v.rincones.every((r) => r.hecho) || mal && v.despiertos.length > 1) return a.marchaos();
+  for (final (k, r) in v.rincones.indexed) {
+    if (r.hecho || v.tareas.containsValue(k) || v.aRincon == k) continue;
+    if (!v.tareas.containsKey(Visita.tuNumero) && v.aRincon < 0) {
+      a.vaRincon(k);
+    } else if (v.tareas.length < e.gente.length) {
+      a.mandaRincon(k);
+    }
+  }
+}
+
+/// Va en persona a los mismos sitios a los que mandaría a otra gente.
+void _vas(Aldea a) {
+  if (a.dia < 4 || a.fuera || !a.enPie || a.yo.salud < 70 || a.expediciones.isNotEmpty || a.adultos.length < 12 || a.ataque || a.dia % 7 > 4 || a.comida < a.gastoComida * 2.5 || a.madera < a.gastoMadera * 2) return;
+  final l = [...a.disponibles.where((p) => p.oficio != Oficio.guardia)]..sort((p, q) => a.fuerzaDe([q]).compareTo(a.fuerzaDe([p]))), va = l.take(2).toList(), v = [for (final (i, v) in a.vecinas.indexed) if (v.conocida && !v.caida) i];
+  if (v.isNotEmpty && a.dia % 3 == 0) {
+    a.manda(-1, v[a.dia % v.length], Mision.comerciar, Viaje.trineo, va.take(1).toList(), vas: true);
+  } else {
+    for (final (i, s) in a.lugares.indexed) {
+      if (s.queda > .4 && a.manda(i, -1, Mision.buscar, s.sitio.agua ? Viaje.barco : Viaje.trineo, va, vas: true)) break;
+    }
+  }
+}
+
 /// Lo que haría quien pasa el día entre la gente: habla, echa una mano y se gana al perro del bosque.
 /// Con `promete`, promete todo lo que puede y no hace nada por cumplirlo.
 void _trata(Aldea a, {bool promete = false, int cuantas = 6}) {
@@ -79,6 +132,12 @@ final dichas = <String>{}, temasVistos = <String, int>{};
 
 typedef Forma = ({Gobierno g, void Function(Aldea) dia, int Function(Aldea, Asunto) responde});
 final formas = <String, Forma>{
+  'viajero': (g: Gobierno.democracia, dia: (a) {
+    _administra(a, guardias: 4);
+    _corteja(a);
+    _vas(a);
+    if (a.puedeFiesta) a.fiesta();
+  }, responde: (x, a) => switch (a.tipo) { 'protesta' => 1, 'trama' => 1, 'forasteros' => 1, _ => 0 }),
   'cercano': (g: Gobierno.democracia, dia: (a) {
     _administra(a, guardias: 4);
     _corteja(a);
@@ -212,6 +271,9 @@ Aldea _juega(int semilla, Forma f, {bool aprende = true, int dias = finInvierno 
       ya = a.dia;
       mira?.call(a);
       f.dia(a);
+    } else if (a.visita != null) {
+      _visita(a);
+      a.ticSitio();
     }
     a.tic();
   }

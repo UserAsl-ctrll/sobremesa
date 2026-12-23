@@ -235,7 +235,7 @@ extension Trato on Aldea {
 
   // ---------------------------------------------------------------- Tu figura
 
-  bool get enPie => paso >= yo.caido;
+  bool get enPie => ausencia == null && paso >= yo.caido;
   bool get libre => enPie && paso >= yo.ocupado;
 
   /// Va a un sitio del mapa.

@@ -16,6 +16,7 @@ import 'diseno.dart' show toque;
 import 'memoria.dart';
 import 'sonido.dart';
 
+part 'aldea_camino.dart';
 part 'aldea_fuera.dart';
 part 'aldea_hablar.dart';
 part 'aldea_paneles.dart';
@@ -34,6 +35,7 @@ const _guia = [
   ('Tres formas de mandar', 'En democracia, la asamblea puede decirte que no y te pueden echar en las urnas. En dictadura mandas y se hace, pero el miedo hace callar a la gente. En comunismo todo es de todos, vota un consejo de oficios y hay un plan que cumplir. Si fallar da miedo, te mentirán con las cuentas.'),
   ('La gente se organiza', 'Quienes piensan parecido forman facciones, cada una con su color. Piden cosas, hacen huelgas, se pelean entre sí y ayudan si se les escucha. Contentar a una suele molestar a otra. Las verás en Gente.'),
   ('Hay más mundo', 'Mandas gente a buscar comida, hierro o medicinas, y cada salida tiene su riesgo. También hay otras aldeas: comercian, piden ayuda, exigen tributo o vienen a robar. Si montas máquinas en las puertas, la guardia las usará.'),
+  ('Vete tú también', 'Desde Mundo puedes salir en persona a las ruinas o a ver otra aldea. Alguien se queda al mando y decide a su manera. En las ruinas, busca sin hacer ruido y vuelve antes de que se vaya la luz. En las aldeas, pasea, habla y haz tratos cara a cara.'),
   ('Para empezar', 'Comida y leña, lo primero: cuatro días de reserva dan tranquilidad. Los muertos llegan de noche desde el tercer día, y cada siete viene una horda. El consejo de arriba te dirá lo más urgente.'),
 ];
 
@@ -219,7 +221,7 @@ class _PaisajeState extends State<_Paisaje> {
 Future<void> _explica(BuildContext context) => _panel<void>(context, 'Cómo se juega', (x, _) => [
       for (final (i, (t, s)) in _guia.indexed)
         _caja([
-          Row(children: [Icono(const ['i_gente', 'i_centro', 'amor', 'i_oficio', 'i_animo', 'i_idea', 'i_caza', 'i_ley', 'i_apoyo', 'i_mundo', 'i_comida'][i], 28), const SizedBox(width: 10), Expanded(child: Text(t, style: ax(Letra.titulo, color: _naranja)))]),
+          Row(children: [Icono(const ['i_gente', 'i_centro', 'amor', 'i_oficio', 'i_animo', 'i_idea', 'i_caza', 'i_ley', 'i_apoyo', 'i_mundo', 'trineo', 'i_comida'][i], 28), const SizedBox(width: 10), Expanded(child: Text(t, style: ax(Letra.titulo, color: _naranja)))]),
           const SizedBox(height: 4),
           Text(s, style: ax(Letra.texto)),
         ]),
@@ -289,7 +291,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
   void _guarda() => guardaAldea(widget.memoria, a, widget.semilla);
 
   void _pon(int r) {
-    if (r > 0 && (a.final_ != null || a.asuntos.isNotEmpty || _abierto)) return;
+    if (r > 0 && (a.final_ != null || a.asuntos.isNotEmpty || a.visita != null || _abierto)) return;
     if (r > 0) _antes = r;
     if (r > 0 && !_reloj.isActive) {
       _ultimo = Duration.zero;
@@ -304,7 +306,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     _ultimo = t;
     mundo.reloj += dt;
     // De noche, sin nada que ver, el tiempo corre el doble.
-    _debe += dt * _ritmos[ritmo] * (!a.ataque && !a.guerra && (a.hora < 6 || a.hora > 22.2) ? 2 : 1);
+    _debe += dt * _ritmos[ritmo] * (a.fuera || !a.ataque && !a.guerra && (a.hora < 6 || a.hora > 22.2) ? 2 : 1);
     var cambia = false;
     while (_debe >= 1) {
       _debe -= 1;
@@ -317,13 +319,21 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
         unawaited(_llega());
         return;
       }
+      // De viaje no te enteras de lo que pasa en casa.
+      if (a.visita != null) {
+        _debe = 0;
+        _pon(0);
+        _guarda();
+        Sonido.toca('campana');
+        return;
+      }
       if (a.paso % 3 == 0) cambia = true;
-      _suena();
+      a.fuera ? _leidas = a.cronica.length : _suena();
       if (a.dia != _dia) {
         _dia = a.dia;
         _guarda();
       }
-      if (a.ataque && !_atacaban) {
+      if (a.ataque && !_atacaban && !a.fuera) {
         // Se ve por dónde vienen, y con calma.
         if (ritmo > 1) _pon(1);
         mundo.mira(a.zombis.reduce((x, y) => x.sitio.a(centro) < y.sitio.a(centro) ? x : y).sitio.hacia(centro, 5));
@@ -427,6 +437,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
 
   /// Lleva la vista a donde pasa, dejando sitio debajo para la tarjeta del asunto.
   void _enfoca(Asunto x) {
+    if (a.fuera) return;
     final p = a.persona(x.quien), s = x.tipo == 'protesta' ? plaza : p?.sitio;
     mundo.elegida = p?.id ?? -1;
     if (s != null && mundo.escala > 0) {
@@ -444,7 +455,11 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
 
   void _responde(int i) {
     toque();
-    final r = a.responde(i);
+    final r = a.responde(i), nuevo = a.visita != null;
+    if (nuevo) {
+      _guarda();
+      return setState(() {});
+    }
     mundo
       ..elegida = -1
       ..margen = 0;
@@ -480,7 +495,8 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
       ..avisa();
     _leidas = a.cronica.length;
     setState(() {});
-    if (r > 0) _pon(r);
+    // Si te has ido, el camino se pasa deprisa.
+    if (r > 0 || a.fuera) _pon(a.fuera ? 3 : r);
   }
 
   Future<void> _ficha(Persona p) => _abre(() {
@@ -496,8 +512,8 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
       child: Scaffold(
-        backgroundColor: tintaA,
-        body: LayoutBuilder(builder: (context, z) {
+        backgroundColor: a.fuera && a.visita == null ? _cieloCamino(a.hora) : tintaA,
+        body: a.visita != null ? _EnSitio(a, key: ValueKey(a.visita), alSalir: _salesDelSitio, alGuardar: _guarda) : a.fuera ? _camino(asunto) : LayoutBuilder(builder: (context, z) {
           final s = z.biggest;
           _alto = s.height;
           return Stack(children: [
@@ -543,7 +559,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
                         const SizedBox(height: 8),
                         _abajo(),
                       ] else
-                        Expanded(child: Align(alignment: Alignment.bottomCenter, child: _asunto(asunto))),
+                        Expanded(child: Align(alignment: Alignment.bottomCenter, child: _Tarjeta(a, asunto, _responde))),
                     ]),
                   ),
                 ),
@@ -554,6 +570,40 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
       ),
     );
   }
+
+  /// Se acaba la visita: a casa, y deprisa.
+  void _salesDelSitio() {
+    _guarda();
+    setState(() {});
+    a.asuntos.isNotEmpty ? _para() : _pon(3);
+  }
+
+  static Color _cieloCamino(double h) => h > 20 || h < 6 ? const Color(0xFF31405F) : h > 17 || h < 8 ? const Color(0xFFE0A48A) : const Color(0xFFA9C4C9);
+
+  /// De viaje: el mapa grande y nada más. Lo de casa ya no depende de ti.
+  Widget _camino(Asunto? asunto) => SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(children: [
+                _cabecera(),
+                const SizedBox(height: 8),
+                if (asunto == null)
+                  Expanded(child: Center(child: SingleChildScrollView(child: _EnCamino(a))))
+                else ...[
+                  if (asunto.tipo == 'fogata') Expanded(child: RepaintBoundary(child: CustomPaint(painter: NochePintor(a, mundo), size: Size.infinite))),
+                  asunto.tipo == 'fogata'
+                      ? ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .67), child: _Tarjeta(a, asunto, _responde))
+                      : Expanded(child: Align(alignment: Alignment.bottomCenter, child: _Tarjeta(a, asunto, _responde))),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      );
 
   /// La barra de quien has tocado, o los mandos de siempre.
   Widget _abajo() {
@@ -687,9 +737,17 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
             ),
         ]),
       );
+}
 
-  Widget _asunto(Asunto s) {
-    final p = a.persona(s.quien), mal = const {'mordida', 'protesta', 'plaga', 'huelga', 'choque', 'tributo', 'robo', 'trama', 'abuso', 'plan_fallo'}.contains(s.tipo);
+/// Algo que pide respuesta: qué pasa, a quién y qué se puede hacer.
+class _Tarjeta extends StatelessWidget {
+  const _Tarjeta(this.a, this.s, this.alResponder);
+  final Aldea a;
+  final Asunto s;
+  final void Function(int) alResponder;
+  @override
+  Widget build(BuildContext context) {
+    final p = a.quienSea(s.quien), mal = const {'mordida', 'protesta', 'plaga', 'huelga', 'choque', 'tributo', 'robo', 'trama', 'abuso', 'plan_fallo', 'sitio_cae', 'sitio_caes', 'sitio_noche', 'recelo'}.contains(s.tipo);
     final banda = p?.bando != null && const {'exige', 'huelga', 'choque'}.contains(s.tipo) ? Color(p!.bando!.color) : mal ? Tono.peligro : salvia;
     final dibujo = switch (s.tipo) {
       'forasteros' => 'i_puerta',
@@ -700,6 +758,13 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
       'plan' || 'plan_fallo' => 'i_oficio',
       'eleccion' || 'congreso' => 'i_apoyo',
       'primavera' => 'i_sol',
+      'fogata' => 'i_luna',
+      'recelo' || 'despedida' || 'sitio_puerta' => 'i_puerta',
+      'sitio_diario' => 'i_libro',
+      'sitio_noche' => 'i_luna',
+      'sitio_caes' => 'i_calavera',
+      'sitio_otros' => 'i_gente',
+      _ when s.tipo.startsWith('ajena_') => 'm_aldea',
       _ when s.tipo.startsWith('camino_') => 'i_mundo',
       _ => 'i_aviso',
     };
@@ -722,7 +787,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(s.texto, style: ax(Letra.boton)),
               const SizedBox(height: 4),
-              for (final (i, (t, sub)) in s.opciones.indexed) ...[const SizedBox(height: 8), Boton(t, () => _responde(i), key: ValueKey('opcion$i'), sub: sub, fuerte: false)],
+              for (final (i, (t, sub)) in s.opciones.indexed) ...[const SizedBox(height: 8), Boton(t, () => alResponder(i), key: ValueKey('opcion$i'), sub: sub, fuerte: false)],
             ]),
           ),
         ]),

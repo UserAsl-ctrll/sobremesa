@@ -12,14 +12,17 @@ import 'aldea_datos.dart';
 
 export 'aldea_datos.dart';
 
+part 'aldea_ajena.dart';
 part 'aldea_animales.dart';
 part 'aldea_aprende.dart';
 part 'aldea_charla.dart';
 part 'aldea_evolucion.dart';
 part 'aldea_mundo.dart';
 part 'aldea_poder.dart';
+part 'aldea_salida.dart';
 part 'aldea_trato.dart';
 part 'aldea_vida.dart';
+part 'aldea_visita.dart';
 
 /// Un paso son diez minutos.
 const pasosPorHora = 6, pasosPorDia = 24 * pasosPorHora;
@@ -327,6 +330,10 @@ class Aldea {
   List<Promesa> promesas = [];
   List<Bicho> bichos = [];
 
+  /// Si te has ido, quién manda en casa. Y si ya has llegado, el sitio donde estás.
+  Ausencia? ausencia;
+  Visita? visita;
+
   /// Sin esto nadie aprende. Solo para medir cuánto importa.
   bool aprendiendo = true;
 
@@ -475,7 +482,14 @@ class Aldea {
 
   Persona _nace(double edad, {Punto? donde}) {
     final libres = [for (final n in nombresAldea) if (!todos.any((p) => p.nombre == n)) n];
-    final p = Persona(_ids++, libres.isEmpty ? 'Nadie $_ids' : _uno(libres), edad, donde ?? _cerca(centro, 5));
+    final p = _crea(libres, edad, donde);
+    gente.add(p);
+    return p;
+  }
+
+  /// Alguien nuevo, con su carácter y sus manos. No entra en la aldea hasta que se añade a `gente`.
+  Persona _crea(List<String> nombres, double edad, [Punto? donde]) {
+    final p = Persona(_ids++, nombres.isEmpty ? 'Nadie $_ids' : _uno(nombres), edad, donde ?? _cerca(centro, 5));
     while (p.rasgos.length < 2) {
       final r = _uno(Rasgo.values), i = r.index;
       // Cada par de rasgos seguidos son contrarios.
@@ -492,7 +506,6 @@ class Aldea {
     }
     p.prefiere = _uno(Oficio.values);
     p.mana[p.prefiere!] = 1 + z.nextDouble() * .35;
-    gente.add(p);
     return p;
   }
 
@@ -757,7 +770,8 @@ class Aldea {
 
   /// Avanza diez minutos.
   void tic() {
-    if (final_ != null || asuntos.isNotEmpty) return;
+    // Mientras estás en otro sitio, aquí no pasa el tiempo: pasa allí.
+    if (final_ != null || asuntos.isNotEmpty || visita != null) return;
     paso++;
     final h = hora;
     for (final p in [...gente]) {
@@ -771,6 +785,7 @@ class Aldea {
     _zombis();
     if (guerra) _guerra();
     if (paso % pasosPorHora == 0) _cadaHora(h.round());
+    if (fuera) _suple();
   }
 
   double get _finJornada => 8 + const [8.0, 10.0, 13.0][ley(Ley.jornada)];
@@ -981,6 +996,7 @@ class Aldea {
     }
     if (h == 20) _cena();
     if (h == 21 && !ataque && !guerra) _velada();
+    if (h == 21 && fuera) _fogata();
     if (h == 22) {
       final k = marcas.remove('asalto_de');
       k != null && !vecinas[k].caida && zombis.isEmpty ? _asalto(vecinas[k]) : _oleada();
@@ -1515,8 +1531,9 @@ class Aldea {
   /// Contesta al primer asunto de la lista. Devuelve lo que ha pasado, en una frase.
   String responde(int i) {
     final a = asuntos.removeAt(0), p = persona(a.quien), q = persona(a.otro);
-    final r = _responde(a, i, p, q);
-    if (r.isNotEmpty) cuenta(r, gordo: true);
+    final lejos = visita != null || a.tipo == 'fogata' || a.tipo == 'recelo', sola = fuera && !_soloTuyo.contains(a.tipo), r = _responde(a, i, p, q);
+    // Lo que pasa lejos se queda allí: en casa no se enteran.
+    if (r.isNotEmpty && !lejos) cuenta(sola ? '${alMando?.nombre ?? 'Alguien'} decide en tu nombre. $r' : r, gordo: true);
     return r;
   }
 
@@ -1780,7 +1797,7 @@ class Aldea {
         }
         return 'La plaza queda vacía. Hay sangre en la nieve.';
     }
-    return const {'visita', 'tributo', 'trueque', 'socorro'}.contains(a.tipo) || a.tipo.startsWith('camino_') ? _respondeFuera(a, i) : _respondePoder(a, i, p, q);
+    return const {'visita', 'tributo', 'trueque', 'socorro'}.contains(a.tipo) || a.tipo.startsWith('camino_') ? _respondeFuera(a, i) : const {'fogata', 'vuelta', 'recelo', 'despedida'}.contains(a.tipo) || a.tipo.startsWith('sitio_') || a.tipo.startsWith('ajena_') ? _respondeViaje(a, i, p) : _respondePoder(a, i, p, q);
   }
 
   // ---------------------------------------------------------------- Guerra civil
@@ -1823,13 +1840,13 @@ class Aldea {
   // ---------------------------------------------------------------- Guardar
 
   Map<String, dynamic> aJson() => {
-        'v': 5, 'yo': yo.aJson(), 'pm': [for (final x in promesas) x.aJson()], 'bi': [for (final b in bichos) b.aJson()], 'se': semilla, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
+        'v': 6, 'yo': yo.aJson(), 'au': ausencia?.aJson(), 'vt': visita?.aJson(), 'pm': [for (final x in promesas) x.aJson()], 'bi': [for (final b in bichos) b.aJson()], 'se': semilla, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
         'casas': [for (final c in casas) [c.que.name, c.parcela, c.falta, c.nivel, c.total, c.futuro?.name]], 'tumbas': tumbas.length, 'leyes': {for (final e in leyes.entries) e.key.name: e.value}, 'inv': [for (final i in inventos) i.name], 'mira': mira.name, 'armas': {for (final e in armas.entries) e.key.name: e.value},
         'r': [comida, madera, hierro, medicina, saber, caza, _forja, piedra], 'as': [for (final a in asuntos) a.aJson()], 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
       };
   factory Aldea.deJson(Map<String, dynamic> j) {
     // La versión 1 no tenía facciones ni inviernos: se sigue con el suave. La 2 no tenía mundo: se crea. En la 3 mandabas tú las obras.
-    if (!const [1, 2, 3, 4, 5].contains(j['v'])) throw const FormatException('Otra versión');
+    if (!const [1, 2, 3, 4, 5, 6].contains(j['v'])) throw const FormatException('Otra versión');
     final a = Aldea._(j['se'] as int? ?? j['mapa'] as int? ?? 1, Gobierno.values.byName(j['g'] as String), Invierno.values.asNameMap()[j['inv_']] ?? Invierno.suave, j['z'] as int), r = [for (final x in j['r'] as List) (x as num).toDouble()], n = (j['n'] as List).cast<int>();
     Map<String, double> d(Object? m) => {for (final e in (m as Map).entries) e.key as String: (e.value as num).toDouble()};
     a.radio = j['rd'] as int? ?? 11;
@@ -1907,6 +1924,8 @@ class Aldea {
         ..promesas = [for (final x in j['pm'] as List) Promesa.de(x as List)]
         ..bichos = [for (final b in j['bi'] as List) Bicho.de(b as List)];
     }
+    if (j['au'] case final Map<String, dynamic> x) a.ausencia = Ausencia.de(x);
+    if (j['vt'] case final Map<String, dynamic> x) a.visita = Visita.de(a, x);
     if ((j['v'] as int) < 4) a._reparteCamas();
     a._corrillo();
     return a;

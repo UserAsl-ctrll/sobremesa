@@ -293,9 +293,11 @@ class Gente {
 
   // ---------------------------------------------------------------- El retrato
 
+  static bool _conBarba(Persona p) => !p.menor && p.id % 3 > 0 && nombresConBarba.contains(p.nombre);
+
   /// El busto, de cuarenta píxeles, con la misma cara que en el mapa.
-  static ui.Image busto(Persona p, Cara k, {bool parpadea = false}) => _hechos['r${p.id % 84}${p.oficio?.index}${p.enferma || p.mordida >= 0}${p.mayor}${p.menor}${p.rebelde}${k.index}$parpadea'] ??= () {
-        final t = tonos(p), l = Lienzo(40, 40), piel = t['s']!, pelo = t['h']!, c = t['c']!, menor = p.menor, rizo = p.id * 7 % 5, cy = menor ? 22.0 : 20.0, barba = !menor && p.id % 3 == 1;
+  static ui.Image busto(Persona p, Cara k, {bool parpadea = false}) => _hechos['r${p.id % 84}${_conBarba(p)}${p.oficio?.index}${p.enferma || p.mordida >= 0}${p.mayor}${p.menor}${p.rebelde}${k.index}$parpadea'] ??= () {
+        final t = tonos(p), l = Lienzo(40, 40), piel = t['s']!, pelo = t['h']!, c = t['c']!, menor = p.menor, rizo = p.id * 7 % 5, cy = menor ? 22.0 : 20.0, barba = _conBarba(p);
         Color tono(Color b, double u, double v) => u < -.55 || v > .75 ? _mas(b, -.2) : u > .45 && v < .2 ? _mas(b, .12) : b;
         // Pelo largo, por detrás.
         if (rizo > 2 || menor && p.id.isEven) l.elipse(19, cy + 5, 12, 11, (u, v) => tono(_mas(pelo, -.12), u, v));

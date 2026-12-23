@@ -146,6 +146,16 @@ Dormir tiene dos dibujos: en cama, con manta, y al raso, en saco junto al fuego.
 - Un golpe dura entre 0,7 y 1,3 segundos. Lo que salta se apaga antes del siguiente.
 - Si el móvil pide menos movimiento, se quitan nieve, humo y zetas.
 
+## Salir de casa
+
+Al irte cambian tres cosas, y conviene no mezclarlas:
+
+1. **El camino** (`_EnCamino`): el mapa grande y tu grupo. En casa pasa el tiempo, pero no se enseña nada de lo que ocurre allí. Quien se queda al mando decide según su carácter y lo cuenta a la vuelta.
+2. **Las ruinas** (`_EnSitio`): un segundo son siete minutos. Se toca un rincón y se elige cómo mirarlo. Arriba siempre está lo que obliga a decidir: luz, ruido, carga y salud.
+3. **Otra aldea** (`_EnSitio`): la misma pantalla, con el trato donde iba el ruido. Una lupa es «se puede rebuscar» y un ojo es «se puede mirar».
+
+El motor de las visitas (`Visita`) no sabe nada de la pantalla: `ticSitio` avanza un minuto y `herramientas/aldea.dart` lo usa igual que el móvil.
+
 ## Recetas
 
 | Quiero añadir… | Dónde |
@@ -156,6 +166,10 @@ Dormir tiene dos dibujos: en cama, con manta, y al raso, en saco junto al fuego.
 | Una ley | Una línea en `Ley`. Si es de dinero, también en `_leyesEconomia` (`aldea_paneles`) |
 | Un tema de conversación | Una entrada en `temas` (`aldea_charla`): cuándo le pasa, qué dice y qué puedes contestar. Con `promete`, la respuesta queda apuntada. La prueba «cada tema se puede abrir» lo comprueba sola |
 | Una clase de promesa | Un caso en `diceDe` y otro donde se comprueba si se ha cumplido (`aldea_trato`) |
+| Un sitio al que ir | Una línea en `Sitio` (`aldea_datos`) y sus seis rincones en `_parajes` (`aldea_visita`): nombre, dónde está y cuánto se tarda. El dibujo de cada rincón, un caso en `_parajea` (`aldea_parajes`) |
+| Algo que pasa al rebuscar | Un caso en `_caso`, con su asunto `sitio_…`, y su respuesta en `_respondeSitio` (`aldea_visita`) |
+| Una conversación de otra aldea | Una entrada en `temasAjenos` (`aldea_ajena`), igual que las de casa. La clave empieza por `j_` |
+| Una escena de otra aldea | Una entrada en `escenasAjenas` (`aldea_ajena`): cuándo toca, qué cuenta y qué hace cada respuesta |
 | Un animal | Una línea en `Especie`, lo que hace en `Animales` (`aldea_animales`) y su dibujo en `Gente.animal` (`aldea_gente`) |
 | Una manera de trabajar | Su nombre en `maneras` (`aldea_aprende`). Cuál funciona mejor lo sortea cada aldea |
 | Un color | Un nombre en `Tono`. Nunca dentro de un panel |

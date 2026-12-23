@@ -71,7 +71,7 @@ class _MundoPintor extends CustomPainter {
 }
 
 Future<void> _panelMundo(BuildContext context, Aldea a) {
-  var lugar = -1, aldea = -1, mision = Mision.buscar, viaje = Viaje.pie;
+  var lugar = -1, aldea = -1, mision = Mision.buscar, viaje = Viaje.pie, voy = false, manda = -1;
   final van = <Persona>{}, ficha = GlobalKey();
   String? dicho;
   return _panel(context, 'Al otro lado del bosque', (x, pinta) {
@@ -91,7 +91,8 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
       });
     }
 
-    final v = aldea >= 0 ? a.vecinas[aldea] : null, l = lugar >= 0 ? a.lugares[lugar] : null, gente = van.toList(), pega = a.pega(lugar, viaje, gente), dias = a.diasIda(lugar) * 2;
+    final v = aldea >= 0 ? a.vecinas[aldea] : null, l = lugar >= 0 ? a.lugares[lugar] : null, gente = van.toList(), pega = a.pega(lugar, viaje, gente, vas: voy), quedan = a.suplentes(gente).take(4).toList(), n = gente.length + (voy ? 1 : 0), dias = a.diasIda(lugar) * 2;
+    if (!quedan.any((p) => p.id == manda)) manda = quedan.firstOrNull?.id ?? -1;
     return [
       if (dicho != null) _dicho(dicho!),
       LayoutBuilder(
@@ -128,19 +129,31 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
             _barra((v.trato + 100) / 200, color: _banderas[v.gobierno]!),
             Text('Les sobra ${a.falta(v.vende)} y les falta ${a.falta(v.compra)}.', style: ax(Letra.texto)),
             const SizedBox(height: 8),
+            _voy(voy, a.enPie, (x) {
+              voy = x;
+              if (mision == Mision.saquear || v.aliada) mision = Mision.comerciar;
+              pinta();
+            }),
             for (final m in Mision.values)
-              if (m != Mision.buscar && !(m == Mision.alianza && v.aliada))
-                Padding(padding: const EdgeInsets.only(bottom: 6), child: Boton(m.nombre, () {
+              if (m != Mision.buscar && !(voy && m == Mision.saquear) && !(m == Mision.alianza && v.aliada && !voy))
+                Padding(padding: const EdgeInsets.only(bottom: 6), child: Boton(!voy ? m.nombre : m == Mision.comerciar ? 'Llevar género' : 'Ir de visita', () {
                   toque();
                   mision = m;
                   pinta();
-                }, key: ValueKey('mision_${m.name}'), fuerte: mision == m, sub: m.texto)),
+                }, key: ValueKey('mision_${m.name}'), fuerte: mision == m, sub: !voy ? m.texto : m == Mision.comerciar ? 'Lo que les falta, para cambiarlo allí cara a cara' : 'Con las manos vacías: a hablar y a conocer a su gente')),
           ] else ...[
             Text('${l!.sitio.texto}.', style: ax(Letra.texto)),
             Text(l.queda < .3 ? 'Ya casi no queda nada que llevarse.' : 'Puede haber: ${l.sitio.botin.keys.map((k) => a.falta(k)).join(' y ')}.', style: ax(Letra.texto)),
           ],
+          if (l != null) ...[
+            const SizedBox(height: 8),
+            _voy(voy, a.enPie, (x) {
+              voy = x;
+              pinta();
+            }),
+          ],
           const SizedBox(height: 6),
-          Text('Cómo van', style: ax(Letra.boton)),
+          Text(voy ? 'Cómo vais' : 'Cómo van', style: ax(Letra.boton)),
           const SizedBox(height: 4),
           for (final t in Viaje.values)
             if (l != null && l.sitio.agua ? t == Viaje.barco : t != Viaje.barco)
@@ -149,7 +162,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
                 viaje = t;
                 pinta();
               } : null, key: ValueKey('viaje_${t.name}'), fuerte: viaje == t, sub: a.enViaje(t) != null ? 'Está fuera' : t == Viaje.barco && !a.puedeViaje(t, agua: true) ? 'Hace falta descubrir las redes, que traen un bote' : 'Cada persona carga ${t.carga.round()}')),
-          Text('Quién va: ${van.length} de 6', style: ax(Letra.boton)),
+          Text(voy ? 'Quién va contigo: ${van.length} de 5' : 'Quién va: ${van.length} de 6', style: ax(Letra.boton)),
           for (final p in a.disponibles)
             Semantics(
               selected: van.contains(p),
@@ -158,7 +171,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
                 key: ValueKey('va${p.id}'),
                 onTap: () {
                   toque();
-                  if (!van.remove(p) && van.length < 6) van.add(p);
+                  if (!van.remove(p) && van.length < (voy ? 5 : 6)) van.add(p);
                   pinta();
                 },
                 child: Container(
@@ -175,10 +188,25 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
               ),
             ),
           const SizedBox(height: 10),
-          if (gente.isNotEmpty) Text('Son $dias días y ${a.provisiones(gente.length, lugar).round()} raciones. Peligro: ${mision == Mision.saquear ? 'depende de cuántos sean' : _peligro(a.riesgo(lugar, gente))}.', style: ax(Letra.texto)),
+          if (voy) ...[
+            Text('Quién se queda al mando', style: ax(Letra.boton)),
+            Text('Decidirá a su manera. Elige a alguien de fiar.', style: ax(Letra.texto)),
+            for (final p in quedan)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Boton(p.nombre, () {
+                  toque();
+                  manda = p.id;
+                  pinta();
+                }, key: ValueKey('manda${p.id}'), fuerte: manda == p.id, sub: '${a.lazo(p).nombre}. Carácter: ${p.rasgos.map((r) => r.nombre.toLowerCase()).join(' y ')}', dibujo: Retrato(p, 34)),
+              ),
+            const SizedBox(height: 10),
+          ],
+          if (n > 0) Text('Son $dias días y ${a.provisiones(n, lugar).round()} raciones. ${voy ? 'Lo que pase allí depende de ti' : 'Peligro: ${mision == Mision.saquear ? 'depende de cuántos sean' : _peligro(a.riesgo(lugar, gente))}'}.', style: ax(Letra.texto)),
           const SizedBox(height: 6),
-          Boton('Que salgan', pega == null ? () {
-            a.manda(lugar, aldea, mision, viaje, gente);
+          Boton(voy ? 'Salir' : 'Que salgan', pega == null ? () {
+            a.manda(lugar, aldea, mision, viaje, gente, vas: voy, suplente: manda);
+            if (voy) return Navigator.pop(x);
             dicho = a.cronica.last.$2;
             van.clear();
             lugar = aldea = -1;
@@ -201,6 +229,32 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
     ];
   }, icono: 'i_mundo', color: salvia);
 }
+
+/// Mandar gente o ponerte tú las botas.
+Widget _voy(bool voy, bool puedes, void Function(bool) f) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(children: [
+        for (final (k, t, x) in [('mandas', 'Mandar gente', false), ('voy', 'Ir en persona', true)])
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(left: x ? 6 : 0),
+              child: Tecla(
+                key: ValueKey(k),
+                elegida: voy == x,
+                color: voy == x ? salvia : Colors.white,
+                relleno: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                alTocar: x && !puedes
+                    ? null
+                    : () {
+                        toque();
+                        f(x);
+                      },
+                child: Center(heightFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.boton)))),
+              ),
+            ),
+          ),
+      ]),
+    );
 
 Widget _fila(String dibujo, String t, String s) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),

@@ -135,7 +135,7 @@ Future<void> _panelHabla(BuildContext context, Aldea a, Persona p) {
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         Container(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), decoration: _hoja(p.fase > 0 ? Tono.peligro : salvia), child: Retrato(p, 120, cara: cara)),
         const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_oficio(p), style: ax(Letra.titulo)), Text(p.rasgos.map((r) => r.nombre).join(', '), style: ax(Letra.nota, color: pizarra)), const SizedBox(height: 6), _lazo(a, p), const SizedBox(height: 4), Text(_fe(p), style: ax(Letra.nota, color: pizarra))])),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(a.anfitriona?.paisanos.firstOrNull == p ? 'Manda aquí' : _oficio(p), style: ax(Letra.titulo)), Text(p.rasgos.map((r) => r.nombre).join(', '), style: ax(Letra.nota, color: pizarra)), const SizedBox(height: 6), _lazo(a, p), const SizedBox(height: 4), Text(_fe(p), style: ax(Letra.nota, color: pizarra))])),
       ]),
       const SizedBox(height: 8),
       if (dicho == null) ...[

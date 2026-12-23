@@ -260,6 +260,13 @@ const nombresAldea = [
   'Manuela', 'Marcos', 'Marta', 'Mateo', 'Mina', 'Nadia', 'Nico', 'Nora', 'Olivia', 'Omar', 'Óscar', 'Paula', 'Pilar', 'Ramón', 'Rita', 'Rocío', 'Samuel', 'Sara', 'Simón', 'Sofía', 'Teo', 'Tomás', 'Uxía', 'Valeria', 'Vera', 'Víctor', 'Yago', 'Zoe',
 ];
 
+/// A quién le puede salir barba en el retrato. Un nombre nuevo que no esté aquí, simplemente, va sin ella.
+const nombresConBarba = {
+  'Adrián', 'Aitor', 'Bruno', 'Darío', 'Diego', 'Elías', 'Gael', 'Hugo', 'Iker', 'Iván', 'Jorge', 'León', 'Lucas', 'Marcos', 'Mateo', 'Nico', 'Omar', 'Óscar', 'Ramón', 'Samuel', 'Simón', 'Teo', 'Tomás', 'Víctor', 'Yago', //
+  'Ulises', 'Evaristo', 'Lisandro', 'Anselmo', 'Casimiro', //
+  'Cosme', 'Fermín', 'Gonzalo', 'Isidro', 'Lorenzo', 'Néstor', 'Paco', 'Quino', 'Saturnino', 'Urbano', 'Wenceslao', 'Zacarías', 'Anacleto', 'Crispín', 'Efrén',
+};
+
 /// Lo que se planta en las puertas y dispara. Vale con saber uno de los inventos de `tras`. `radio` es a cuánto alcanza el golpe y `cada`, los pasos entre disparos.
 enum Maquina {
   catapulta('Catapulta', 'Lanza piedras a varios a la vez. No gasta nada', [Invento.hachas, Invento.murallas], 20, 0, 13, 1.6, 2.4, 6),

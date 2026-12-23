@@ -134,6 +134,8 @@ const _dibujos = <String, List<String>>{
   'hambre': ['k.k.k.k', 'k.k.k.k', 'kkk..kk', '.k...k.', '.k...k.', '.k...k.', '.......'],
   'idea': ['..yyy..', '.yyyyy.', '.yyyyy.', '..yyy..', '..ddd..', '..ddd..', '.......'],
   'sangre': ['...r...', '..rr...', '..rrr..', '.rrrrr.', '.rrrrr.', '..rrr..', '.......'],
+  'lupa': ['..kkkk...', '.kBBBBk..', 'kBwwBBBk.', 'kBwBBBBk.', 'kBBBBBBk.', '.kBBBBk..', '..kkkkMM.', '......MMM', '.......MM'],
+  'ojo': ['...kkk...', '.kkwwwkk.', 'kwwbkbwwk', 'kwwbkbwwk', '.kkwwwkk.', '...kkk...'],
   'bien': ['.......', '......v', '.....vv', 'v...vv.', 'vv.vv..', '.vvv...', '..v....'],
   'mal': ['.......', 'rr...rr', '.rr.rr.', '..rrr..', '..rrr..', '.rr.rr.', 'rr...rr'],
   'aviso': ['...r...', '...r...', '...r...', '...r...', '.......', '...r...', '...r...'],

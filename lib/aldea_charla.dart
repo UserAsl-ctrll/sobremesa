@@ -41,13 +41,13 @@ extension Charlas on Aldea {
   /// Cómo habla: 0, llano; 1, cálido; 2, seco.
   int voz(Persona p) => p.es(Rasgo.grunon) || p.es(Rasgo.rebelde) || p.es(Rasgo.rencoroso) || p.carino < -25 ? 2 : p.es(Rasgo.alegre) || p.es(Rasgo.generoso) || p.carino > 40 ? 1 : 0;
 
-  bool puedeCharlar(Persona p) => p.edad >= 4 && (p.charlado['charla'] ?? -9) < dia && p.preso == 0 && !ataque && !guerra;
+  bool puedeCharlar(Persona p) => p.edad >= 4 && (p.charlado['charla'] ?? -9) < dia && p.preso == 0 && (esAjena(p) || !ataque && !guerra);
   String porQueNoCharla(Persona p) => p.edad < 4 ? 'Todavía no habla' : p.preso > 0 ? 'No puede recibir a nadie' : ataque || guerra ? 'Ahora no es momento' : 'Ya habéis hablado hoy';
 
   Tema? _temaPara(Persona p) {
     Tema? r;
     var n = .02;
-    for (final (k, t) in temas.indexed) {
+    for (final (k, t) in (esAjena(p) ? temasAjenos : temas).indexed) {
       if (t.menor == !p.menor || dia < (p.charlado[t.clave] ?? 0)) continue;
       // Un poco de azar que no cambia en todo el día: así cada cual tiene sus manías.
       final u = t.urge(this, p), v = u <= 0 ? 0.0 : u + ((p.id * 31 + dia * 17 + k * 47) % 23) / 160;
@@ -66,6 +66,7 @@ extension Charlas on Aldea {
   }
 
   String _saludo(Persona p) {
+    if (esAjena(p)) return _saludoAjeno(p);
     final l = switch (lazo(p)) {
       Lazo.enemistad => const ['No levanta la vista.', 'Se cruza de brazos.', 'Te deja hablando al aire un buen rato.'],
       Lazo.recelo => const ['«¿Qué quieres?»', 'Mira hacia la puerta antes de contestar.', '«Tengo prisa.»'],
@@ -90,6 +91,7 @@ extension Charlas on Aldea {
       ..[c.tema.clave] = dia + c.tema.cada;
     _gana(p, 1.5);
     final t = r.hace();
+    if (visita case final v?) v.minuto += 35;
     yo.ocupado = max(yo.ocupado, paso + 2);
     return t;
   }
@@ -143,6 +145,7 @@ extension Charlas on Aldea {
   /// Qué se cuenta por ahí. Cuanto más te aprecian, más te dicen.
   String pregunta(Persona p) {
     p.charlado['pregunta'] = dia + 1;
+    if (esAjena(p)) return _cuentaAjeno(p);
     final malos = [for (final q in enemigos) if (q != p) q];
     if (p.carino < 12) return '«Yo no me meto en la vida de nadie.» Y se calla lo que sabe.';
     if (p.carino > 40 && malos.isNotEmpty) {

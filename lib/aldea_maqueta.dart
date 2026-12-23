@@ -13,6 +13,7 @@ import 'aldea_dibujos.dart';
 import 'aldea_reglas.dart';
 
 part 'aldea_edificios.dart';
+part 'aldea_parajes.dart';
 
 /// Del mapa al dibujo: una casilla es un rombo de 16×8 píxeles.
 Offset iso(Punto p, [double alto = 0]) => Offset((p.x - p.y) * 8, (p.x + p.y) * 4 - alto);

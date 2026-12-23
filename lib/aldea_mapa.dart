@@ -15,9 +15,10 @@ import 'aldea_maqueta.dart';
 import 'aldea_reglas.dart';
 
 export 'aldea_dibujos.dart';
-export 'aldea_maqueta.dart' show Maquetas, altoDe, desdeIso, iso;
+export 'aldea_maqueta.dart' show Maquetas, Parajes, altoDe, desdeIso, iso;
 
 part 'aldea_escena.dart';
+part 'aldea_sitio.dart';
 
 /// Lo que se ve: la aldea y desde dónde se mira.
 class Mundo extends ChangeNotifier {
@@ -527,48 +528,7 @@ class MapaPintor extends CustomPainter {
     }
   }
 
-  /// La hoguera: un corro de piedras, leña y llamas que se mueven.
-  void _fuego(Canvas c, Offset o, bool apagado) {
-    final q = Paint()..isAntiAlias = false;
-    void px(double x, double y, double w, double h, Color k) => c.drawRect(Rect.fromLTWH((o.dx + x).roundToDouble(), (o.dy + y).roundToDouble(), w, h), q..color = k);
-    void piedra(int k) {
-      final g = k * pi / 5, x = cos(g) * 11, y = sin(g) * 5.5;
-      px(x - 3, y - 4, 6, 5, tintaA);
-      px(x - 2, y - 3, 4, 3, const Color(0xFF8D94A6));
-      px(x - 2, y - 3, 3, 1, Colors.white);
-    }
-
-    for (var k = 5; k < 10; k++) {
-      piedra(k);
-    }
-    px(-9, -3, 18, 5, const Color(0xFF3A2430));
-    px(-8, -4, 15, 2, const Color(0xFF94623F));
-    px(-5, -2, 13, 2, const Color(0xFF6B4632));
-    if (!apagado) {
-      final f = (m.reloj * 7).floor();
-      for (final (alto, ancho, k) in const [(20.0, 8.0, rojoA), (17.0, 6.5, brasa), (12.0, 4.5, Color(0xFFFFD27A)), (6.0, 2.5, Colors.white)]) {
-        for (var j = 0.0; j < alto; j++) {
-          final t = j / alto, w = ancho * sqrt(1 - t) * (.75 + .25 * sin(t * 5 + f * 1.7)), x = sin(t * 4 + f * 2.1) * t * 3;
-          if (w > .6) px(x - w, -3 - j, w * 2, 1, k);
-        }
-      }
-      for (var k = 0; k < 4; k++) {
-        final t = (m.reloj * .7 + k * .27) % 1;
-        px(sin(k * 9 + t * 5) * 7, -16 - t * 26, 1, 2, brasa.withValues(alpha: 1 - t));
-      }
-    }
-    for (var k = 0; k < 5; k++) {
-      piedra(k);
-    }
-  }
-
-  void _anillo(Canvas c, Offset o) => c.drawOval(
-    Rect.fromCenter(center: o, width: 15, height: 7),
-    Paint()
-      ..color = brasa
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5,
-  );
+  void _fuego(Canvas c, Offset o, bool apagado) => _llamas(c, o, apagado, m.reloj);
 
   /// Lo alto que está quien pisa la pasarela. En el suelo, 0.
   double _alturaMuro(Aldea a, Punto p) {
@@ -642,3 +602,46 @@ const _humos = <Edificio, List<Offset>>{
   Edificio.cabana: [Offset(13, -38), Offset(13, -52), Offset(13, -68)],
   Edificio.taller: [Offset(-1, -46), Offset(-1, -58), Offset(6, -66)],
 };
+
+/// La hoguera: un corro de piedras, leña y llamas que se mueven.
+void _llamas(Canvas c, Offset o, bool apagado, double reloj) {
+  final q = Paint()..isAntiAlias = false;
+  void px(double x, double y, double w, double h, Color k) => c.drawRect(Rect.fromLTWH((o.dx + x).roundToDouble(), (o.dy + y).roundToDouble(), w, h), q..color = k);
+  void piedra(int k) {
+    final g = k * pi / 5, x = cos(g) * 11, y = sin(g) * 5.5;
+    px(x - 3, y - 4, 6, 5, tintaA);
+    px(x - 2, y - 3, 4, 3, const Color(0xFF8D94A6));
+    px(x - 2, y - 3, 3, 1, Colors.white);
+  }
+
+  for (var k = 5; k < 10; k++) {
+    piedra(k);
+  }
+  px(-9, -3, 18, 5, const Color(0xFF3A2430));
+  px(-8, -4, 15, 2, const Color(0xFF94623F));
+  px(-5, -2, 13, 2, const Color(0xFF6B4632));
+  if (!apagado) {
+    final f = (reloj * 7).floor();
+    for (final (alto, ancho, k) in const [(20.0, 8.0, rojoA), (17.0, 6.5, brasa), (12.0, 4.5, Color(0xFFFFD27A)), (6.0, 2.5, Colors.white)]) {
+      for (var j = 0.0; j < alto; j++) {
+        final t = j / alto, w = ancho * sqrt(1 - t) * (.75 + .25 * sin(t * 5 + f * 1.7)), x = sin(t * 4 + f * 2.1) * t * 3;
+        if (w > .6) px(x - w, -3 - j, w * 2, 1, k);
+      }
+    }
+    for (var k = 0; k < 4; k++) {
+      final t = (reloj * .7 + k * .27) % 1;
+      px(sin(k * 9 + t * 5) * 7, -16 - t * 26, 1, 2, brasa.withValues(alpha: 1 - t));
+    }
+  }
+  for (var k = 0; k < 5; k++) {
+    piedra(k);
+  }
+}
+
+void _anillo(Canvas c, Offset o) => c.drawOval(
+  Rect.fromCenter(center: o, width: 15, height: 7),
+  Paint()
+    ..color = brasa
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.5,
+);
