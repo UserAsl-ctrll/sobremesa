@@ -1,13 +1,66 @@
 /// Mide a la app en el póker: cuánto gana a formas de jugar conocidas y cuánto dura una partida.
 /// Uso: dart run herramientas/poquer.dart [segundos] [tipo]   (texas, cinco, omaha, corta, pina o mixta)
+///      dart run herramientas/poquer.dart consejos [segundos] [tipo]: qué tal le va a quien hace siempre caso.
 library;
 
 import 'dart:io';
 import 'dart:math';
 
+import 'package:sobremesa/poquer_casa.dart';
+import 'package:sobremesa/poquer_maestro.dart';
 import 'package:sobremesa/poquer_reglas.dart';
+import 'package:sobremesa/poquer_vista.dart';
+
+/// Una persona contra tres rivales, en partida rápida: siguiendo los consejos, igualando siempre y jugando como la app.
+void _consejos(int seg, Tipo tipo) {
+  final z = Random(5), r = Stopwatch()..start();
+  void aconsejado(Mesa m, Map<String, int> que) {
+    final v = Vista(m.vista(0)), c = aconseja(v, z);
+    que.update(c.que, (n) => n + 1, ifAbsent: () => 1);
+    switch (c.que) {
+      case 'cambia':
+        m.cambia(c.tira);
+      case 'sube':
+        m.sube(v.maxima + max(v.ciegas[1], m.total ~/ 2 ~/ 5 * 5));
+      case 'fuera':
+        m.noVa();
+      default:
+        m.sigue();
+    }
+  }
+
+  var k = 0;
+  for (final nivel in Nivel.values) {
+    for (final como in ['consejos', 'iguala siempre', 'como la app']) {
+      k++;
+      var van = 0, gana = 0, manos = 0, ultima = 0;
+      final que = <String, int>{};
+      while (r.elapsedMilliseconds < seg * 1000 * k / 9) {
+        final m = Mesa([for (var i = 0; i < 4; i++) Jugador('$i', i)], z, elegido: tipo, ritmo: Ritmo.rapida);
+        while (!m.acabada) {
+          m.reparte();
+          while (m.calle != Calle.fin) {
+            if (m.cerrada) {
+              m.avanza();
+            } else if (m.turno > 0 || como == 'como la app' || m.cambio && como != 'consejos') {
+              juegaApp(m, z, nivel: nivel);
+            } else {
+              como == 'consejos' ? aconsejado(m, que) : m.sigue();
+            }
+          }
+        }
+        van++;
+        manos += m.mano;
+        if (m.clasificacion.first == 0) gana++;
+        if (m.clasificacion.last == 0) ultima++;
+      }
+      stdout.writeln('${tipo.nombre}, rivales ${nivel.nombre.toLowerCase()}, $como: gana ${(100 * gana / van).round()} % y queda en último lugar ${(100 * ultima / van).round()} % de $van partidas de ${manos ~/ van} manos $que');
+    }
+  }
+}
 
 void main(List<String> x) {
+  if (x.firstOrNull == 'consejos') return _consejos(x.length < 2 ? 50 : int.parse(x[1]), x.length < 3 ? Tipo.texas : Tipo.values.byName(x[2]));
   final seg = x.isEmpty ? 30 : int.parse(x.first), tipo = x.length < 2 ? Tipo.texas : Tipo.values.byName(x[1]), z = Random(3), r = Stopwatch()..start();
   final rivales = <String, void Function(Mesa)>{
     'iguala siempre': (m) => m.sigue(),

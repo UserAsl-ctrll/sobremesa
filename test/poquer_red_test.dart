@@ -39,7 +39,7 @@ void automatico(Silla s, Random z) {
 }
 
 Future<Anfitrion> mesa({int rivales = 0, double ritmo = .001, int semilla = 1}) async {
-  final a = Anfitrion(gente(0), rivales: rivales, azar: Random(semilla), ritmo: ritmo);
+  final a = Anfitrion(gente(0), rivales: rivales, azar: Random(semilla), prisa: ritmo);
   addTearDown(a.dispose);
   await a.abre(enPuerto: 0);
   return a;
@@ -82,7 +82,7 @@ void main() {
   test('si se corta la wifi se vuelve al mismo sitio, y quien se va deja su sitio a la app', () async {
     final a = await mesa(ritmo: 1);
     final s = await Socket.connect(aqui, a.enPuerto!);
-    s.write('${jsonEncode({'t': 'hola', 'v': 5, 'id': gente(1).id, 'nombre': 'Leo', 'cara': 1})}\n');
+    s.write('${jsonEncode({'t': 'hola', 'v': 6, 'id': gente(1).id, 'nombre': 'Leo', 'cara': 1})}\n');
     await hasta(() => a.sala.length == 2);
     a.empieza();
     s.destroy();
@@ -126,7 +126,7 @@ void main() {
     expect(a.vista!.paso, antes + 1);
   });
   test('si quien abrió la mesa la cierra, los demás lo saben', () async {
-    final a = Anfitrion(gente(0), ritmo: 1);
+    final a = Anfitrion(gente(0), prisa: 1);
     await a.abre(enPuerto: 0);
     final x = entra(a, 1);
     await hasta(() => x.sala.length == 2);
@@ -141,7 +141,7 @@ void main() {
     expect([h!.nombre, h.cuantos, h.empezada], ['Ana', 3, false]);
     final llega = x.gestos.first;
     a.gesto(4);
-    expect(await llega, (0, 4));
+    expect(await llega, (0, 4, null));
     expect(a.sala.length, 3);
   });
   test('el código de cuatro letras lleva a la misma dirección', () {
@@ -156,11 +156,11 @@ void main() {
   });
   test('en solitario se guarda, se sigue y acaba', () async {
     String? guardado;
-    var a = Anfitrion(gente(0), rivales: 3, azar: Random(5), ritmo: 0, alGuardar: (x) => guardado = x)..empieza();
+    var a = Anfitrion(gente(0), rivales: 3, azar: Random(5), prisa: 0, alGuardar: (x) => guardado = x)..empieza();
     expect(guardado, isNotNull);
     final total = a.vista!.sitios.length * 250;
     a.dispose();
-    a = Anfitrion.sigue(gente(0), jsonDecode(guardado!) as Mensaje, azar: Random(6), ritmo: 0, alGuardar: (x) => guardado = x);
+    a = Anfitrion.sigue(gente(0), jsonDecode(guardado!) as Mensaje, azar: Random(6), prisa: 0, alGuardar: (x) => guardado = x);
     addTearDown(a.dispose);
     expect(a.vista!.sitios.fold(a.vista!.bote, (n, x) => n + x.fichas + x.apuesta), total);
     automatico(a, Random(2));

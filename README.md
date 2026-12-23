@@ -8,7 +8,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en píxeles, y ninguna partida se repite. Comer es apuñalar; las pistolas, bazucas y cestas hay que ganárselas. Una tragaperras decide la ley de cada ronda, salen barreras del suelo y quien mata evoluciona: alma, forzudo y leyenda | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o un asalto de nueve tableros con jefes |
-| **Póker** | Seis tipos con fichas de mentira: clásico (Texas Hold'em), cinco cartas con descartes, Omaha, baraja corta, piña loca y mixta. A solas no hace falta internet; con amigos, una persona abre la mesa y las demás la encuentran en la misma wifi | 2 a 6, cada cual en su móvil, o 1 contra hasta cinco rivales de la app |
+| **Póker** | Se aprende jugando: ocho clases y consejos en plena partida. Seis tipos con fichas de mentira, mesa de fieltro y tomates que volar. Quien queda en último lugar paga prenda | 1 contra hasta cinco rivales de la app, sin internet; de 2 a 6 en un solo móvil que se pasa; o cada cual con el suyo en la misma wifi |
 | **Un plato de más** | Una casa, seis cenas y seis asesinatos encadenados. Registra, coloca a cada persona y descubre qué dabas por hecho | 1, 6 casos con historia y 40 sueltos |
 | **Picante** | Sirve cartas boca abajo y di que llevan el plato pedido. A quien pillen mintiendo, se come un picante | Mano a mano contra la app o contra otra persona en el mismo móvil, o mesa de hasta 5 |
 | **El último en entrar** | Ordena quién llegó. Todos dicen la verdad menos quien entró en último lugar | 1, 20 casos |
@@ -25,7 +25,10 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Reglas, ciegas y forma de jugar de la app en el póker | `lib/poquer_reglas.dart`, y después `dart run herramientas/poquer.dart 30 texas` (o el tipo que toque) |
 | Los tipos de póker | `enum Tipo` en `lib/poquer_reglas.dart`: nombre, texto, cartas y descartes. El menú, la sala y la red los leen de ahí |
 | Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. La mesa de póker, `lib/poquer_red.dart`; el duelo de Pólvora, `lib/polvora_red.dart` |
-| Aspecto del póker | `lib/poquer.dart`. Caras en `assets/caras/` |
+| Mesa, tapetes (`Mantel`), fichas y efectos del póker | `lib/poquer_mesa.dart`. Caras y cosas que se lanzan, en `assets/caras/`. Sonidos, `herramientas/sonidos_poquer.py` |
+| Clases de póker: cartas, lo que dice la maestra y lo que hay que tocar | `clases` en `lib/poquer_maestro.dart`. Las pruebas comprueban que cada clase acaba como dice |
+| Los consejos en plena partida | `aconseja` en `lib/poquer_maestro.dart`, y después `dart run herramientas/poquer.dart consejos` para ver si sirven |
+| Prendas, nivel de los rivales y duración de una partida | `lib/poquer_casa.dart`: listas de textos y números |
 | Lecciones de la escuela de cuchillo y pistas de la primera partida | `_lecciones` y `_pistas` en `lib/polvora.dart` |
 | Figuras e iconos de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
 | El salón, la luna y el público de Pólvora | `lib/polvora_salon.dart` |
@@ -89,6 +92,7 @@ dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada 
 dart run herramientas/polvora.dart profundidad             # opciones por turno, remontadas y recetas que se usan
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
 dart run herramientas/poquer.dart                         # cuánto gana la app al póker contra varias formas de jugar
+dart run herramientas/poquer.dart consejos 65 texas        # cuánto gana quien hace siempre caso a los consejos
 dart run herramientas/equilibrio.dart                     # rivales equilibrados y sin trucos fáciles para ganarles
 ```
 

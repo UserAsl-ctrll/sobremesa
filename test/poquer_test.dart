@@ -206,7 +206,7 @@ void main() {
     final m = Mesa([Jugador('a', 0, fichas: 100000), Jugador('b', 1, fichas: 100000)], Random(2), elegido: Tipo.mixta), vistos = <Tipo>[];
     for (var n = 0; n < 48; n++) {
       m.reparte();
-      if (n % Mesa.manosPorNivel == 0) vistos.add(m.tipo);
+      if (n % m.ritmo.manosPorNivel == 0) vistos.add(m.tipo);
       expect(m.tipo, vistos.last);
       expect(m.jugadores[0].cartas.length, m.tipo.cartas);
       corre(m);
