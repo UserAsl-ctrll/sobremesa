@@ -1250,10 +1250,10 @@ class Cabeza {
   /// De cada cien turnos, los que juega sin mirar, como cualquiera que empieza.
   final double despiste;
 
-  /// La app que toca para alguien de este nivel, de 0 a 10. Sube si ganas con holgura y baja si pierdes.
+  /// La app que toca para alguien de este nivel, de 0 a 12. Sube si ganas con holgura y baja si pierdes.
   static Cabeza para(double tino) {
-    const l = [(1, 150, 3.2, .75), (1, 300, 2.0, .38), (2, 900, 1.3, .2), (2, 2000, .8, .08), (3, 5000, .4, .02), (4, 12000, .1, 0.0)];
-    final x = tino.clamp(0, 10) / 2, i = min(4, x.floor()), k = x - i;
+    const l = [(1, 150, 3.2, .75), (1, 300, 2.0, .38), (2, 900, 1.3, .2), (2, 2000, .8, .08), (3, 5000, .4, .02), (4, 12000, .1, 0.0), (5, 20000, 0.0, 0.0)];
+    final x = tino.clamp(0, 12) / 2, i = min(l.length - 2, x.floor()), k = x - i;
     final (h, n, d, q) = l[i];
     final (h1, n1, d1, q1) = l[i + 1];
     return Cabeza('', k < .5 ? h : h1, (n + (n1 - n) * k).round(), d + (d1 - d) * k, q + (q1 - q) * k);
@@ -1417,6 +1417,37 @@ List<(double, Jugada)> valora(Arena a, Cabeza c, Random z) {
   return notas;
 }
 
+/// Dónde se torció una partida perdida: qué jugada fue, cuál había, cuánto costó en puntos de pieza y cómo habría seguido la buena.
+typedef Tropiezo = ({int n, Jugada hecha, Jugada mejor, double coste, List<Jugada> sigue});
+
+/// Repasa las últimas jugadas de quien ha perdido, con el tablero de cada una y el del final.
+/// Busca la más cara de cuando aún había partido, y prefiere las que de verdad se pagaron en los dos turnos siguientes.
+/// Sin nada claro que reprochar, no devuelve nada.
+Tropiezo? tropiezo(List<(Arena, Jugada)> mias, Arena fin) {
+  (int, Jugada, double, double)? r;
+  const c = Cabeza('', 3, 5000, 9999), rapida = Cabeza('', 2, 1500, 0);
+  int fuerza(Arena a) => [for (final x in a.tab) if (esPieza(x)) (bandoDe(x) == 0 ? 1 : -1) * fichaDe(x).valor].fold(0, (x, y) => x + y);
+  for (var n = max(0, mias.length - 12); n < mias.length; n++) {
+    final (a, m) = mias[n];
+    final notas = valora(a, c, Random(n));
+    double tope(double x) => x.clamp(-12, 12);
+    final mejor = tope(notas.first.$1), hecha = notas.where((x) => x.$2 == m).firstOrNull;
+    // Con todo perdido ya, no hay jugada buena que enseñar.
+    if (hecha == null || mejor < -7) continue;
+    final coste = mejor - tope(hecha.$1), luego = n + 2 < mias.length ? mias[n + 2].$1 : fin, peso = coste * (fuerza(luego) < fuerza(a) ? 1 : .4);
+    if (coste >= 2 && peso > (r?.$4 ?? 0) + .5) r = (n, notas.first.$2, coste, peso);
+  }
+  if (r == null) return null;
+  final (n, mejor, coste, _) = r;
+  final (antes, hecha) = mias[n];
+  // La buena, con lo mejor que podían hacer los dos después.
+  final sigue = <Jugada>[];
+  for (var a = antes.juega(mejor); a.ganador == null && sigue.length < 2; a = a.juega(sigue.last)) {
+    sigue.add(piensa(a, rapida, Random(1)));
+  }
+  return (n: n, hecha: hecha, mejor: mejor, coste: coste, sigue: sigue);
+}
+
 // ---------------------------------------------------------------- Montar un tablero
 
 /// Coloca los dos ejércitos: peones delante, el resto detrás. El bando 1, arriba.
@@ -1521,11 +1552,15 @@ enum Reto {
   limpio('Pierde como mucho tres piezas'),
   doblete('Mata a dos de una sola jugada'),
   barril('Mata a alguien con un barril'),
-  peon('Remata con un peón');
+  peon('Remata con un peón'),
+  intacta('Que no caiga nadie de tu banda');
 
   const Reto(this.texto);
   final String texto;
   static const premio = 4;
+
+  /// Los del asalto. En la aventura son apuestas, y hay una más.
+  static const asalto = [rapido, limpio, doblete, barril, peon];
 }
 
 /// Lo que ha pasado en una ronda, visto desde el bando 0.
@@ -1540,10 +1575,11 @@ class Marcas {
         Reto.doblete => doble >= 2,
         Reto.barril => barril > 0,
         Reto.peon => remate == Ficha.peon.index,
+        Reto.intacta => perdidas == 0,
       };
 
   /// Todavía se puede lograr.
-  bool vivo(Reto r) => r == Reto.rapido ? turnos < 12 : (r == Reto.limpio ? perdidas <= 3 : true);
+  bool vivo(Reto r) => r == Reto.rapido ? turnos < 12 : (r == Reto.limpio ? perdidas <= 3 : r != Reto.intacta || perdidas == 0);
 }
 
 /// La jugada más bestia de la partida, para volver a verla al final.
@@ -1861,7 +1897,7 @@ class Partida {
       cartuchos[1] = esJefe ? [...jefe.cartuchos] : (nivel >= 2 && ronda > 2 ? [Cartucho.values.where((c) => sirve(c, e) && c != Cartucho.ultimo).elementAt(z.nextInt(7))] : []);
       arena = monta(w, h, [ejercitos[0], anonimos(e)], [reservas[0], const []], [for (final l in cartuchos) mascara(l)], esJefe ? jefe.barriles : barriles, z, tren: lugar == 2, destino: destino, paraLosDos: false);
       final hay = arena.tab.contains(barril);
-      reto = ([for (final r in Reto.values) if (hay || r != Reto.barril) r]..shuffle(z)).first;
+      reto = ([for (final r in Reto.asalto) if (hay || r != Reto.barril) r]..shuffle(z)).first;
     }
     fase = Fase.coloca;
     quien = duelo && personas == 2 ? 1 - arena.turno : 0;

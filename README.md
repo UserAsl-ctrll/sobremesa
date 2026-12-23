@@ -7,7 +7,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a cuchillo en píxeles, y ninguna partida se repite. Una aventura de cuatro capítulos con tu propia banda enseña el juego combate a combate: empiezas solo con piezas y cuchillos. Comer es apuñalar; las pistolas, bazucas y cestas hay que ganárselas. Una tragaperras decide la ley de cada ronda, salen barreras del suelo y quien mata evoluciona: alma, forzudo y leyenda | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o a solas, la aventura, el combate de hoy y un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a cuchillo en píxeles, y ninguna partida se repite. Una aventura de cuatro capítulos con tu propia banda enseña el juego combate a combate: empiezas solo con piezas y cuchillos. Comer es apuñalar; las pistolas, bazucas y cestas hay que ganárselas. Una tragaperras decide la ley de cada ronda, salen barreras del suelo y quien mata evoluciona: alma, forzudo y leyenda. Las piezas se llevan con el dedo, lo que decides vuelve combates después, y si pierdes te enseña dónde se torció | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o a solas, la aventura, el combate de hoy y un asalto de nueve tableros con jefes |
 | **Empalizada** | Simulador de gobierno. Dieciocho personas con memoria, un muro y zombis fuera. Vives entre ellas con tu propio personaje: hablas, prometes, regalas y te ganas a cada una, o te haces enemigos. Aprenden solas y hay animales. Tú llevas la economía y las decisiones gordas; la aldea crece sola, de cuatro tiendas a una villa de piedra. Democracia, dictadura o comunismo, facciones que se organizan solas, máquinas en las puertas, expediciones a las que puedes ir en persona y otras tres aldeas que puedes visitar, hasta la primavera | 1 |
 | **Póker** | Se aprende jugando: ocho clases y consejos en plena partida. Seis tipos con fichas de mentira, mesa de fieltro y tomates que volar. Quien queda en último lugar paga prenda | 1 contra hasta cinco rivales de la app, sin internet; de 2 a 6 en un solo móvil que se pasa; o cada cual con el suyo en la misma wifi |
 | **Un plato de más** | Una casa, seis cenas y seis asesinatos encadenados. Registra, coloca a cada persona y descubre qué dabas por hecho | 1, 6 casos con historia y 40 sueltos |
@@ -52,6 +52,11 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Qué entra en un duelo «Sencillo» y qué en uno «Con todo» | `Parte` en `lib/polvora_reglas.dart` |
 | Cuánto se despista la app en cada nivel de Pólvora | `cabezas` y `Cabeza.para` en `lib/polvora_reglas.dart` |
 | Pantallas de la aventura | `lib/polvora_aventura.dart` |
+| Quién vuelve a ayudar o a vengarse (`Cuenta`), las apuestas (`encargo`), la crónica y las siguientes vueltas (`Viaje.otra`) | `lib/polvora_viaje.dart` |
+| Hallazgos: uno nuevo es una línea en `Hazana` y su condición en `hazanas` | `lib/polvora_hazanas.dart`. Los papeles que abren: `papeles`, en `lib/polvora_cuento.dart` |
+| El repaso de una partida perdida | `tropiezo` en `lib/polvora_reglas.dart`; cómo se cuenta, `_Repaso` en `lib/polvora_album.dart` |
+| Llevar piezas con el dedo, y cuánto vibra cada cosa | `TableroTactil._dedo` en `lib/polvora.dart`, y `coge`, `lleva`, `deja` y `_tacto` en `lib/polvora_escena.dart` |
+| Qué apunta el cuaderno de pruebas | `lib/polvora_cuaderno.dart` |
 | Lecciones de la escuela de cuchillo y pistas de la primera partida | `_lecciones` y `_pistas` en `lib/polvora.dart` |
 | Figuras e iconos de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
 | El salón, la luna y el público de Pólvora | `lib/polvora_salon.dart` |
@@ -85,6 +90,16 @@ Pocas reglas que se multiplican. Seis piezas por seis almas (o ninguna) dan 42 f
 dan diez recetas justas. Y aun naciendo piezas, toda ronda acaba: desde la jugada `Arena.medianoche` las bajas ya no apagan la mecha, así que ninguna pasa de
 `Arena.cota` (120 jugadas en un tablero de 5 × 6). Al cambiar una regla que toque lo que se guarda o se manda, sube la `version` de `Partida` y la `v` de `lib/red.dart`.
 
+### Cómo se ajusta la dificultad de Pólvora
+
+`Viaje.tino` va de 0 a 12: sube al ganar sin perder a nadie y baja con cada derrota. De él salen cuántas jugadas ve la app y cuánta gente trae, y desde 4, también lo que sabe hacer.
+Antes de cada combate se dice cómo van a jugar. La medida que hay que cuidar es cuántas veces gana a la primera quien empieza: ningún combate debería bajar de la mitad.
+
+### Probar Pólvora con alguien
+
+Deja el móvil, no expliques nada y mira. Al final del menú está el cuaderno de pruebas: cuánto tardó en mover la primera pieza, dónde perdió más, dónde dejó de jugar y si volvió otro día.
+Se guarda solo en ese móvil, y sale cuando alguien toca «Copiar el informe».
+
 ### Por qué no hay dos partidas iguales de Pólvora
 
 El tablero es finito, así que el número de partidas también lo es; lo que se busca es que no se puedan estudiar. Cada ronda empieza con una formación, un terreno, un refuerzo
@@ -114,6 +129,7 @@ python3 herramientas/verifica.py                          # comprueba los nivele
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora
 dart run herramientas/polvora.dart profundidad             # opciones por turno, remontadas y recetas que se usan
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
+dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la primera, combate a combate, quien empieza (o normal, experto)
 dart run herramientas/aldea.dart                          # cuánto dura la aldea con nueve formas de gobernar. Al final se puede poner suave, duro o cruel
 dart run herramientas/aldea.dart cronica 3                # la historia entera de una partida
 dart run herramientas/poquer.dart                         # cuánto gana la app al póker contra varias formas de jugar

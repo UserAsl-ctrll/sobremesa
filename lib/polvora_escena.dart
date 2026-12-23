@@ -270,6 +270,8 @@ class Escena extends ChangeNotifier {
   bool _muerta = false;
 
   void pon(Arena a) {
+    _traida = _pulsada = -1;
+    _cogida = null;
     ancho = a.ancho;
     alto = a.alto;
     _actores.clear();
@@ -343,10 +345,95 @@ class Escena extends ChangeNotifier {
 
   Future<void> espera(int ms) => _anima(ms, (_) {});
 
+  /// Lo que se nota en la mano con cada sonido: 1 un roce, 2 un toque, 3 un golpe, 4 un mazazo y 5 dos mazazos.
+  static const _tacto = {
+    'paso': 1, 'tope': 1, 'rodillo': 1, 'papel': 1, 'silba': 1, 'moneda8': 1, 'bocado': 1, 'silbato': 2, 'clinc': 2, 'tajo': 2, 'cesta': 2, 'alma': 2, 'encoge': 2, 'yunque': 3, 'plaf': 2, //
+    'clava': 3, 'baja': 3, 'crece': 3, 'empuje': 3, 'madera': 3, 'poder': 3, 'palanca': 3, 'premio8': 3, 'campana': 4, 'derrumbe': 4, 'rayo': 4, 'gordo': 5, 'bum': 5, 'tren': 5,
+  };
   void _suena(String s, [bool fuerte = false]) {
     Sonido.toca(s);
-    fuerte ? HapticFeedback.heavyImpact() : HapticFeedback.selectionClick();
+    _vibra(_tacto[s] ?? (fuerte ? 3 : 1));
   }
+
+  void _vibra(int n) {
+    switch (n) {
+      case 1:
+        HapticFeedback.selectionClick();
+      case 2:
+        HapticFeedback.lightImpact();
+      case 3:
+        HapticFeedback.mediumImpact();
+      default:
+        HapticFeedback.heavyImpact();
+        // El segundo mazazo, con la animación: si se acelera, llega antes.
+        if (n == 5) unawaited(espera(90).then((_) => _muerta ? null : HapticFeedback.heavyImpact()));
+    }
+  }
+
+  // ------------------------------------------------------------ El dedo
+
+  /// La pieza que se está llevando, dónde va el dedo y sobre qué casilla.
+  (int, double, double)? _cogida;
+  int _sobre = -1, _pulsada = -1;
+
+  /// Casilla de la que se acaba de soltar una pieza que sí se mueve: su viaje empieza donde está el dedo.
+  int _traida = -1;
+
+  /// Se nota al apoyar el dedo, antes de saber qué quiere hacer.
+  void pulsa(int i) {
+    if (_pulsada == i) return;
+    _pulsada = i;
+    notifyListeners();
+  }
+
+  void coge(int i, double x, double y) {
+    _pulsada = -1;
+    _cogida = (i, x, y);
+    _sobre = i;
+    _vibra(2);
+    notifyListeners();
+  }
+
+  /// El dedo se mueve. Entrar en una casilla donde se puede ir se nota.
+  void lleva(double x, double y, bool Function(int) vale) {
+    final c = _cogida;
+    if (c == null) return;
+    _cogida = (c.$1, x, y);
+    final i = x < 0 || y < 0 || x >= ancho || y >= alto ? -1 : y.floor() * ancho + x.floor();
+    if (i != _sobre) {
+      _sobre = i;
+      if (i >= 0 && vale(i)) _vibra(1);
+    }
+    notifyListeners();
+  }
+
+  /// La casilla de la pieza que se está llevando, o -1.
+  int get llevada => _cogida?.$1 ?? -1;
+
+  /// La casilla donde está el dedo, o -1.
+  int get sobre => _sobre;
+
+  /// Se suelta. Si no va a ningún sitio, vuelve sola a su casilla.
+  void deja({required bool va}) {
+    final c = _cogida;
+    _cogida = null;
+    _sobre = -1;
+    if (c == null) return;
+    final v = _actores[c.$1];
+    if (v == null) return;
+    final x0 = v.x = c.$2 - .5, y0 = v.y = c.$3 - _alza - .5;
+    if (va) {
+      _traida = c.$1;
+      return notifyListeners();
+    }
+    unawaited(_anima(150, (k) {
+      final e = Curves.easeOutBack.transform(k);
+      if (_actores[c.$1] == v) v..x = x0 + (_x(c.$1) - x0) * e..y = y0 + (_y(c.$1) - y0) * e;
+    }));
+  }
+
+  /// Cuánto se levanta por encima del dedo, para que se vea.
+  static const _alza = .55;
 
   void _salpica(double x, double y, List<Color> colores, int n, double fuerza, {double lado = 1 / 12, double vida = .7}) {
     for (var i = 0; i < n; i++) {
@@ -469,6 +556,16 @@ class Escena extends ChangeNotifier {
   /// Cada pieza anda a su manera.
   /// Con `hasta` menor que 1 se queda antes de llegar, para apuñalar.
   Future<void> _camina(_Actor yo, int a, int b, {double hasta = 1}) async {
+    if (_traida == a) {
+      // Ya la ha traído el dedo: solo falta caer.
+      final x0 = yo.x, y0 = yo.y, x1 = _x(a) + _dx(a, b) * hasta, y1 = _y(a) + (_y(b) - _y(a)) * hasta;
+      _traida = -1;
+      await _anima(90, (k) => yo..x = x0 + (x1 - x0) * k..y = y0 + (y1 - y0) * k..salto = .3 * (1 - k * k));
+      _suena('paso', fichaDe(yo.pieza) == Ficha.torre || fichaDe(yo.pieza) == Ficha.caballo);
+      _temblor = max(_temblor, .15);
+      _salpica(x1, y1 + .35, _polvo, 10, 1.4, vida: .35);
+      return _anima(110, (k) => yo..alto = 1 - .24 * sin(k * pi) * (1 - k)..gordo = 1 + .24 * sin(k * pi) * (1 - k));
+    }
     final x0 = _x(a), y0 = _y(a), dx = _dx(a, b) * hasta, dy = (_y(b) - y0) * hasta, d = max(dx.abs(), dy.abs());
     void en(double k) => yo..x = x0 + dx * k..y = y0 + dy * k;
     Future<void> aterriza(double fuerza) {
@@ -710,6 +807,15 @@ class Escena extends ChangeNotifier {
   /// Representa una jugada entera y deja la escena igual que `fin`.
   Future<void> representa(List<Evento> ev, Arena fin, int bando) async {
     if (_de != bando) _de = bando;
+    // Lo que no es andar o apuñalar se hace desde casa. Y en el mundo redondo, el camino puede ir por fuera.
+    if (_traida case final a when a >= 0) {
+      final e = ev.where((e) => e.$1 == Suceso.dispara || e.$1 == Suceso.mueve || e.$1 == Suceso.poder || e.$1 == Suceso.enjaula).firstOrNull;
+      final anda = !redondo && e != null && e.$2 == a && (e.$1 == Suceso.mueve || e.$1 == Suceso.dispara && armaDe(e.$4) == null && _actores[e.$3]?.pieza != barril);
+      if (!anda) {
+        _traida = -1;
+        _actores[a]?..x = _x(a)..y = _y(a);
+      }
+    }
     final ultima = ev.lastIndexWhere((e) => e.$1 == Suceso.muere);
     final hayBaja = ultima >= 0;
     if (!hayBaja) _racha = 0;
@@ -1175,8 +1281,21 @@ class TableroPintor extends CustomPainter {
     for (final (pieza, x, y, alfa) in e._estela) {
       _pieza(c, u, pieza, (x + .5) * u, (y + .5) * u - u * .04, alfa: alfa);
     }
-    final orden = e._actores.entries.toList()..sort((a, b) => a.value.y.compareTo(b.value.y));
+    // Por dónde anda el dedo.
+    if (e._cogida != null && e._sobre >= 0) {
+      final i = e._sobre, r = Rect.fromLTWH(i % e.ancho * u, i ~/ e.ancho * u, u, u), va = destinos.containsKey(i) || zona.contains(i);
+      caja(r.left, r.top, u, u, (va ? (destinos[i] ?? false ? sangre : cian) : gris).withValues(alpha: va ? .42 : .2));
+      c.drawRect(r.deflate(p), Paint()..color = va ? hueso : gris..style = PaintingStyle.stroke..strokeWidth = va ? 2 * p : p..isAntiAlias = false);
+    }
+    double alturaDe(MapEntry<int, _Actor> x) => x.key == e._cogida?.$1 ? 99 : x.value.y;
+    final orden = e._actores.entries.toList()..sort((a, b) => alturaDe(a).compareTo(alturaDe(b)));
     for (final MapEntry(key: i, value: a) in orden) {
+      if (e._cogida case (final j, final fx, final fy)? when j == i) {
+        // Va colgada del dedo, un poco más grande y con la sombra debajo.
+        c.drawOval(Rect.fromCenter(center: Offset(fx * u, fy * u + u * .3), width: u * .6, height: u * .16), Paint()..color = const Color(0x880B0D2A));
+        _pieza(c, u, a.pieza, fx * u, (fy - Escena._alza) * u, sx: 1.18, sy: 1.18, nombre: e.nombra(a.pieza));
+        continue;
+      }
       // Quien está elegido se levanta un poco. Los demás respiran, cada uno a su ritmo.
       final cae = e._cayendo[i] ?? 0, cy = (a.y + .5) * u + cae * u * 1.5, salto = a.salto + (sel == i && a.salto == 0 ? .1 : 0), baja = e._latido != null && (e._pulso + i * 5) % 8 < 4 ? 1 / 28 : 0;
       // En el mundo redondo, quien sale por un lado va entrando por el otro.
@@ -1192,7 +1311,7 @@ class TableroPintor extends CustomPainter {
             caja(cx + cos(g) * u * .5 - l / 2, cy + u * .36 + sin(g) * u * .16 - l / 2, l, l, oro.withValues(alpha: alfa));
           }
         }
-        _pieza(c, u, a.pieza, cx, cy - salto * u - u * .04, giro: a.ladeo, sx: a.escala * a.gordo * (1 - cae), sy: a.escala * (a.alto - baja) * (1 - cae), alfa: alfa, golpe: a.golpe, manos: a.manos, nombre: e.nombra(a.pieza), corte: a.corte);
+        _pieza(c, u, a.pieza, cx, cy - salto * u - u * .04, giro: a.ladeo, sx: a.escala * a.gordo * (i == e._pulsada ? 1.08 : 1) * (1 - cae), sy: a.escala * (a.alto - baja) * (i == e._pulsada ? .88 : 1) * (1 - cae), alfa: alfa, golpe: a.golpe, manos: a.manos, nombre: e.nombra(a.pieza), corte: a.corte);
       }
       if (avisos.contains(i) && a.salto == 0) _letra(c, '!', Offset((a.x + .88) * u, (a.y + .14) * u), u * .42, sangre);
     }

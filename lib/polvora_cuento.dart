@@ -256,7 +256,7 @@ final capitulos = <Capitulo>[
         ('Los Dos Reyes', '¿Ahora? Íbamos por la mano buena.'),
         ('Ramona', 'Majestad. Trescientas partidas. ¿Se acuerda de mí?'),
         ('Los Dos Reyes', 'Una torre. Hay dos por juego. Y las reglas, querida, las ponemos nosotros.'),
-      ], nueva: Parte.leyes, ley: Ley.redondo, rival: [_p, _p, _p, _r, _r, _t, _d], frase: 'Las reglas las ponemos nosotros.', despues: [
+      ], nueva: Parte.leyes, ley: Ley.redondo, dura: true, rival: [_p, _p, _p, _r, _r, _t, _d], frase: 'Las reglas las ponemos nosotros.', despues: [
         ('', 'Las coronas ruedan por el suelo, chocan y se paran. Son de latón.'),
         ('Curro', 'Está ahí. El trono. Vacío.'),
         ('Pipo', '¿Y ahora qué hacemos?'),
@@ -305,7 +305,21 @@ const finales = [
     ('Pipo', '¿Y ahora a qué jugamos?'),
     ('', 'Nadie lo sabe. Es la mejor pregunta que habéis oído en trescientas partidas.'),
   ]),
+  ('Volver a por los demás', 'Hay más Cajas. Lo pone en los papeles', [
+    ('', 'Sacáis los cuatro papeles y los ponéis en el trono. Encajan. Es un mapa.'),
+    ('Ramona', 'Cada tablero del mundo tiene su Caja. Y todas se abren igual: desde dentro.'),
+    ('Curro', '¿Y quién va a ir a decírselo?'),
+    ('', 'Nadie contesta. Os estáis atando ya los cordones.'),
+  ]),
+];
+
+/// Los papeles perdidos: uno por cada tantos hallazgos. Con los cuatro se abre el tercer final.
+const papeles = [
+  (3, 'Una lista de la compra', 'Cera, dos barriles, un kilo de clavos para la tapa. Abajo, otra letra: «Los clavos, por dentro no».'),
+  (6, 'Una carta sin enviar', '«Querido hermano: aquí también nos guardan en una caja. La nuestra es de lata. ¿La tuya tiene ventana?»'),
+  (9, 'Un recibo', '«Recibí: treinta y dos piezas. Devueltas: treinta y una». La que falta es una torre.'),
+  (12, 'Medio mapa', 'Cientos de cuadrados pequeños, cada uno con su candado dibujado. En uno pone «vosotros». Los demás están llenos.'),
 ];
 
 /// Qué fue de cada cual.
-const destinos = ['Puso una mercería. Va fatal, y le encanta.', 'Da clases de saltar. En cualquier dirección.', 'Se compró una casa con todas las casillas del mismo color.', 'Sigue buscando al tío de Curro.', 'Escribe un libro. Va por la portada.', 'Cuida el almacén. Ya casi no explota.', 'Duerme hasta tarde. Se lo ha ganado.', 'Toca la trompeta. Los vecinos han pedido que vuelva la guerra.', 'Pasea en diagonal, por costumbre.', 'Aprendió a jugar a las damas. Dice que es más tranquilo.'];
+const destinos = ['Puso una mercería. Va fatal, y le encanta.', 'Da clases de saltar. En cualquier dirección.', 'Se compró una casa con todas las casillas del mismo color.', 'Sigue buscando a quien se quedó dentro de la tragaperras.', 'Escribe un libro. Va por la portada.', 'Cuida el almacén. Ya casi no explota.', 'Duerme hasta tarde. Se lo ha ganado.', 'Toca la trompeta. Los vecinos han pedido que vuelva la guerra.', 'Pasea en diagonal, por costumbre.', 'Aprendió a jugar a las damas. Dice que es más tranquilo.'];

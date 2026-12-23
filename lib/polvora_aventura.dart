@@ -129,13 +129,13 @@ class _AventuraPantallaState extends State<AventuraPantalla> {
         if (s.gana && p.despues.isNotEmpty) _cuenta = (p.nombre, v.habla(p.despues), 'Seguir', () {});
       });
 
-  void _cobra({Cartucho? c, bool gente = false}) => _haz(() {
-        v.cobra(cartucho: c, gente: gente);
+  void _cobra({Cartucho? c, bool gente = false, bool libre = false}) => _haz(() {
+        v.cobra(cartucho: c, gente: gente, libre: libre);
         _sigue();
       }, 'moneda8');
 
   void _otraVuelta() => _haz(() {
-        v = Viaje()..tino = v.tino / 2;
+        v = Viaje.otra(v);
         _saldo = null;
         _cuenta = ('La Caja', prologo, 'Salir de aquí', () => v.marcas.add('prologo'));
         m.guarda(AventuraPantalla.combate, null);
@@ -158,7 +158,7 @@ class _AventuraPantallaState extends State<AventuraPantalla> {
       cuerpo = _Premio(v, _cobra);
     } else if (v.acabado) {
       cuerpo = v.final_ < 0
-          ? _Elige('El trono está vacío', 'Trescientas partidas para llegar hasta aquí. ¿Y ahora?', [for (final (i, f) in finales.indexed) (f.$1, f.$2, () => _haz(() {
+          ? _Elige('El trono está vacío', 'Trescientas partidas para llegar hasta aquí. ¿Y ahora?', [for (final (i, f) in finales.indexed) if (i < 2 || _hallados(m).length >= _paraMapa) (f.$1, f.$2, () => _haz(() {
               v.final_ = i;
               _cuenta = (f.$1, v.habla(f.$3), 'Fin', () {});
             }, 'campana'))])
@@ -168,7 +168,7 @@ class _AventuraPantallaState extends State<AventuraPantalla> {
     } else if (!_presentado) {
       cuerpo = _Dialogo(key: ValueKey(p.nombre), lugar: c.lugar, banda: v.banda, lineas: v.habla(p.lineas, en: p), boton: 'Seguir', alAcabar: () => _haz(() => _presentado = true));
     } else if (p.pelea) {
-      cuerpo = _Antes(p, v, m.aMedias(AventuraPantalla.combate) != null, _pelea);
+      cuerpo = _Antes(p, v, m.aMedias(AventuraPantalla.combate) != null, _pelea, () => _haz(() => v.apuesta = !v.apuesta, 'moneda8'));
     } else if (p.tipo == Tipo.tienda) {
       cuerpo = _Trastienda(v, (g) => _haz(() => _cuenta = ('La trastienda', [('', v.compra(g))], 'Seguir', () {}), 'moneda8'), () => _haz(_sigue));
     } else {
@@ -179,7 +179,7 @@ class _AventuraPantallaState extends State<AventuraPantalla> {
       }, 'palanca'))]);
     }
     return _Marco(
-      titulo: v.acabado ? 'Fin' : 'Capítulo ${v.cap + 1} · ${c.nombre}',
+      titulo: v.acabado ? 'Fin' : '${v.vuelta > 0 ? 'Vuelta ${v.vuelta + 1}' : 'Capítulo ${v.cap + 1}'} · ${c.nombre}',
       lugar: c.lugar,
       partes: v.partes,
       extra: Semantics(label: '${v.monedas} monedas', excludeSemantics: true, child: Row(children: [const Estampa('moneda', 24), Text('${v.monedas}', style: px(18, color: oro))])),
@@ -458,20 +458,20 @@ class _Ficha extends StatelessWidget {
 
 /// Antes de pelear: quién espera y, si estrena algo, verlo en marcha.
 class _Antes extends StatelessWidget {
-  const _Antes(this.p, this.v, this.empezado, this.alPelear);
+  const _Antes(this.p, this.v, this.empezado, this.alPelear, this.alApostar);
   final Parada p;
   final Viaje v;
   final bool empezado;
-  final VoidCallback alPelear;
+  final VoidCallback alPelear, alApostar;
   @override
   Widget build(BuildContext context) {
-    final x = p.nueva, m = x == null || v.intentos > 0 ? null : _muestra(x), c = v.combate(p);
+    final x = v.vuelta > 0 ? null : p.nueva, m = x == null || v.intentos > 0 ? null : _muestra(x), c = v.combate(p);
     return _Hoja(hijos: [
       if (x != null && v.intentos == 0) ...[
         Text('NUEVO', textAlign: TextAlign.center, style: px(18, color: cian)),
         _titular(x.nombre),
         const SizedBox(height: 8),
-        if (m != null) _Repeticion(m, (_) => '', repite: true) else Center(child: Estampa(_dibujoParte[x]!, 110)),
+        if (m != null) _Repeticion(m, (_) => '', repite: true, alto: v.visita != null || v.encargo != null ? 160 : 250) else Center(child: Estampa(_dibujoParte[x]!, 110)),
         const SizedBox(height: 8),
         Text('${p.ley != null ? '${p.ley!.nombre}. ${p.ley!.texto}' : x.texto}.', textAlign: TextAlign.center, style: px(20)),
       ] else ...[
@@ -479,8 +479,48 @@ class _Antes extends StatelessWidget {
         const SizedBox(height: 6),
         if (v.hecho == 0) Text('Deja al rival sin nadie en pie. Se come como en el ajedrez, pero a cuchillo.', textAlign: TextAlign.center, style: px(20)) else Text('«${p.frase}»', textAlign: TextAlign.center, style: px(20)),
       ],
+      if (v.vuelta > 0 && c.ley != null) Padding(padding: const EdgeInsets.only(top: 10), child: _Caja(borde: cian, child: Row(children: [Estampa(c.ley!.name, 40), const SizedBox(width: 10), Expanded(child: Text.rich(TextSpan(children: [TextSpan(text: '${c.ley!.nombre}. ', style: px(18, color: cian)), TextSpan(text: '${c.ley!.texto}.', style: px(17))])))]))),
       const SizedBox(height: 16),
       _Bandos(c.ejercito, v.banda),
+      if (v.visita case final q?)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: _Caja(
+            borde: q.amiga ? oro : sangre,
+            child: Row(children: [
+              Estampa(q.quien.f.name, 48, bando: q.amiga ? 0 : 1),
+              const SizedBox(width: 10),
+              Expanded(child: Text(q.amiga ? '${q.quien.nombre} viene a echar una mano. En «${q.donde}» le dejasteis volver a casa.' : '${q.quien.nombre} ha vuelto, y con chaleco. En «${q.donde}» le hicisteis pagar.', style: px(18))),
+            ]),
+          ),
+        ),
+      if (v.hecho > 0) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Cómo juegan: ${v.talante(c).toLowerCase()}.', textAlign: TextAlign.center, style: px(17, color: cian))),
+      if (v.encargo case final r? when !empezado)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Semantics(
+            button: true,
+            selected: v.apuesta,
+            child: GestureDetector(
+              key: const ValueKey('apuesta'),
+              behavior: HitTestBehavior.opaque,
+              onTap: v.monedas >= Viaje.pone ? alApostar : null,
+              child: _Caja(
+                borde: v.apuesta ? oro : borde,
+                child: Row(children: [
+                  Estampa(v.apuesta ? 'moneda' : 'ficha', 44),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(v.apuesta ? 'Apuesta hecha' : 'Tuerca apuesta a que no', style: px(18, color: v.apuesta ? oro : hueso)),
+                      Text('${r.texto}. ${v.monedas < Viaje.pone ? 'Hacen falta ${Viaje.pone} monedas.' : 'Pones ${Viaje.pone} y te llevas ${Viaje.cobra3}.'}', style: px(16)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
       if (v.intentos > 0) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Ya os conocéis: esta vez vienen con menos fuerza.', textAlign: TextAlign.center, style: px(17, color: cian))),
     ], botones: [BotonPixel(empezado ? 'Seguir el combate' : '¡A por ellos!', alPelear, key: const ValueKey('pelea'), alto: 58, letra: 24)]);
   }
@@ -493,7 +533,7 @@ class _Bandos extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Caja(
         child: Column(children: [
-          Wrap(alignment: WrapAlignment.center, children: [for (final x in ellos) Estampa(x.f.name, 38, bando: 1)]),
+          Wrap(alignment: WrapAlignment.center, children: [for (final x in ellos) _Personaje(aspectoDe(x.codigoDe(1)), x.nombre, 38)]),
           Text('contra', style: px(16, color: gris)),
           Wrap(alignment: WrapAlignment.center, children: [for (final x in yo) _Personaje.pieza(x, 38)]),
         ]),
@@ -524,6 +564,7 @@ class _Resultado extends StatelessWidget {
         const SizedBox(height: 10),
         _titular('Esta vez no', sangre),
         const SizedBox(height: 8),
+        if (s.apuesta == false) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Y Tuerca se queda con vuestras ${Viaje.pone} monedas.', textAlign: TextAlign.center, style: px(18, color: cian))),
         Text('Os arrastráis fuera, os curáis y volvéis. Nadie se ha quedado por el camino, y ellos también están más cansados.', textAlign: TextAlign.center, style: px(19)),
       ], botones: [BotonPixel('Volver a intentarlo', sigue, key: const ValueKey('sigue'), alto: 58, letra: 22)]);
     }
@@ -534,6 +575,8 @@ class _Resultado extends StatelessWidget {
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [const Estampa('moneda', 40), Text(' +${s.monedas}', style: px(28, color: oro))]),
       if (s.heridos.isEmpty && s.muertos.isEmpty) ...[const SizedBox(height: 14), Wrap(alignment: WrapAlignment.center, children: [for (final x in v.banda) _Personaje.pieza(x, 60)])],
       if (s.heridos.isEmpty && s.muertos.isEmpty) Padding(padding: const EdgeInsets.only(top: 14), child: Text('Sin un rasguño. Os van a tener miedo.', textAlign: TextAlign.center, style: px(19))),
+      if (s.apuesta case final b?) Padding(padding: const EdgeInsets.only(top: 12), child: Text(b ? 'Tuerca paga la apuesta: +${Viaje.cobra3 - Viaje.pone} monedas.' : 'Tuerca se queda con vuestras ${Viaje.pone} monedas.', textAlign: TextAlign.center, style: px(19, color: b ? oro : cian))),
+      if (s.vuelve case final t?) Padding(padding: const EdgeInsets.only(top: 12), child: Text(t, textAlign: TextAlign.center, style: px(19))),
       gente('Se llevan una cicatriz', s.heridos, cian),
       gente('No vuelven', s.muertos, sangre, true),
       if (s.heridos.any((x) => x.nombre != 'Ramona')) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Una cicatriz se cura en una hoguera, con vendas o al acabar el capítulo. Con otra caída antes, no hay vuelta.', textAlign: TextAlign.center, style: px(16))),
@@ -582,7 +625,7 @@ class _Elige extends StatelessWidget {
 class _Premio extends StatelessWidget {
   const _Premio(this.v, this.cobra);
   final Viaje v;
-  final void Function({Cartucho? c, bool gente}) cobra;
+  final void Function({Cartucho? c, bool gente, bool libre}) cobra;
   @override
   Widget build(BuildContext context) {
     if (v.premio == 2 && v.botin.isNotEmpty) {
@@ -599,7 +642,8 @@ class _Premio extends StatelessWidget {
     final f = v.prisionero, cabe = v.banda.length < Viaje.maxBanda;
     return _Elige(cabe ? 'Alguien quiere cambiar de bando' : 'La banda está completa', cabe ? 'Baja el cuchillo y os mira.' : 'No queda sitio para nadie más.', [
       if (cabe) ('Que se venga', '${f.nombre} para la banda', () => cobra(gente: true)),
-      ('Que pague y se vaya', 'Tres monedas', () => cobra()),
+      ('Que pague y se vaya', v.cuentas.length < 2 ? 'Tres monedas. No se le olvidará' : 'Tres monedas', () => cobra()),
+      if (v.cuentas.length < 2) ('Que vuelva a casa', 'Sin pagar nada. Tampoco se le olvidará', () => cobra(libre: true)),
     ], cara: Estampa(cabe ? f.name : 'botin', 120, bando: 1));
   }
 }
@@ -635,6 +679,14 @@ class _Epilogo extends StatelessWidget {
   const _Epilogo(this.v, this.otra);
   final Viaje v;
   final VoidCallback otra;
+
+  /// La aventura entera, para contarla fuera del juego.
+  String get historia => [
+        'Mi banda en Pólvora: ${[for (final x in v.banda) x.nombre].join(', ')}.',
+        ...v.cronica,
+        if (v.caidos.isNotEmpty) 'No llegaron: ${[for (final x in v.caidos) x.nombre].join(', ')}.',
+        'Al final: ${finales[v.final_].$1.toLowerCase()}. ${v.combates} combates, ${v.derrotas} ${v.derrotas == 1 ? 'derrota' : 'derrotas'}.',
+      ].join('\n');
   @override
   Widget build(BuildContext context) => _Hoja(hijos: [
         _titular(finales[v.final_].$1),
@@ -645,13 +697,20 @@ class _Epilogo extends StatelessWidget {
             padding: const EdgeInsets.only(top: 8),
             child: Row(children: [_Personaje.pieza(x, 54), const SizedBox(width: 10), Expanded(child: Text.rich(TextSpan(children: [TextSpan(text: '${x.nombre}. ', style: px(18, color: oro)), TextSpan(text: destinos[(i + v.semilla) % destinos.length], style: px(17))])))]),
           ),
+        if (v.cronica.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Text('Lo que se cuenta de vosotros', textAlign: TextAlign.center, style: px(18, color: cian)),
+          for (final t in v.cronica) Padding(padding: const EdgeInsets.only(top: 6), child: Text(t, style: px(17))),
+          const SizedBox(height: 10),
+          _Copiar('Copiar la historia', historia, color: borde),
+        ],
         if (v.caidos.isNotEmpty) ...[
           const SizedBox(height: 18),
           Text('No llegaron', textAlign: TextAlign.center, style: px(18, color: cian)),
           const SizedBox(height: 6),
           Wrap(alignment: WrapAlignment.center, spacing: 10, children: [for (final x in v.caidos) Column(children: [const Estampa('lapida', 46), Text(x.nombre, style: px(15))])]),
         ],
-      ], botones: [BotonPixel('Otra vuelta, más dura', otra, key: const ValueKey('otra_vuelta')), BotonPixel('Salir', () => Navigator.maybePop(context), key: const ValueKey('salir'), color: violeta)]);
+      ], botones: [BotonPixel('Otra vuelta: todo abierto y una ley por combate', otra, key: const ValueKey('otra_vuelta')), BotonPixel('Salir', () => Navigator.maybePop(context), key: const ValueKey('salir'), color: violeta)]);
 }
 
 // ---------------------------------------------------------------- En el menú
@@ -711,6 +770,42 @@ extension on _PolvoraPantallaState {
       Sonido.toca('gordo');
     }
     _refresca();
+    if (fin?.arena.ganador != 0 || !mounted) return;
+    final d = DateTime.now(), t = fin!.marcas.turnos, n = fin.arena.bajas[1];
+    final caidas = n == 0 ? 'sin perder a nadie' : 'con ${_cuantas(n)}';
+    await _hoja(context, 'Combate de hoy, ganado', [
+      const SizedBox(height: 8),
+      Text('En $t turnos y $caidas.', style: px(20)),
+      Text('Quien haya llegado a «${v.capitulo.nombre}» tiene hoy este mismo combate.', style: px(17, color: cian)),
+      const SizedBox(height: 14),
+      _Copiar('Copiar para retar a alguien', 'Pólvora, combate del ${d.day}/${d.month} en ${v.capitulo.nombre}.\nLo he ganado en $t turnos y $caidas.\n${'🟨' * max(0, 7 - n)}${'⬛' * min(7, n)}\n¿Lo haces en menos?', color: cian),
+    ]);
+  }
+
+  /// Lo descubierto. Aparece con el primer hallazgo.
+  Widget _tarjetaAlbum() {
+    final n = _hallados(m).length;
+    if (n == 0) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        button: true,
+        child: GestureDetector(
+          key: const ValueKey('album'),
+          onTap: () async {
+            toque('papel');
+            await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AlbumPantalla(memoria: m)));
+          },
+          child: _Caja(
+            borde: violeta,
+            child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Hallazgos', style: px(22, color: hueso)), Text('$n de ${Hazana.values.length}. ${[for (final x in papeles) if (x.$1 <= n) x].isEmpty ? 'Hay cosas que nadie cuenta.' : 'Han aparecido papeles.'}', style: px(16))])),
+              Estampa(_hallados(m).last.dibujo, 44),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Un combate distinto cada día, con una banda prestada. Aparece al salir de la Caja.

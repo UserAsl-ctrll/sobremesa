@@ -253,7 +253,7 @@ void main() {
         expect(clave(k), findsNothing, reason: k);
       }
       expect(find.textContaining('Mecha'), findsNothing);
-      expect(find.textContaining('Toca una de tus piezas'), findsOneWidget);
+      expect(find.textContaining('Arrastra una de tus piezas'), findsOneWidget);
       // La moviola deja el tablero como estaba.
       final p = t.widget<PolvoraJuego>(find.byType(PolvoraJuego)).partida, antes = [...p.arena.tab], j = p.arena.jugadas.first;
       await t.tap(clave('c${j.$1}'));
