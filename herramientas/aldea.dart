@@ -32,6 +32,27 @@ void _corteja(Aldea a) {
   if (a.gobierno == Gobierno.comunismo && a.puedeContar && a.dia % 5 == 0) a.cuentaDeVerdad();
 }
 
+/// Lo que haría quien usa todo lo de fuera: máquinas en las puertas, salidas cada pocos días y tratos con las vecinas.
+void _sale(Aldea a, {bool roba = false}) {
+  for (var k = 0; k < puestos.length; k++) {
+    final m = Maquina.values.reversed.where(a.conoce).firstOrNull;
+    if (m != null && a.madera > m.madera + a.gastoMadera * 2) a.monta(m, k);
+  }
+  if (a.dia < 4 || a.expediciones.isNotEmpty || a.adultos.length < 12 || a.ataque || a.dia % 7 > 4 || a.comida < a.gastoComida * 2.5 || a.madera < a.gastoMadera * 2 || roba && a.dia % 9 != 0) return;
+  final l = [...a.disponibles.where((p) => p.oficio != Oficio.guardia)]..sort((p, q) => a.fuerzaDe([q]).compareTo(a.fuerzaDe([p])));
+  final va = l.take(roba ? 5 : 3).toList(), v = [for (final (i, v) in a.vecinas.indexed) if (v.conocida && !v.caida) i];
+  if (roba && v.isNotEmpty) {
+    a.manda(-1, v.first, Mision.saquear, Viaje.trineo, va);
+  } else if (v.isNotEmpty && a.dia % 3 == 0) {
+    final i = v[a.dia % v.length];
+    a.manda(-1, i, a.vecinas[i].trato > 15 && !a.vecinas[i].aliada ? Mision.alianza : Mision.comerciar, Viaje.trineo, va.take(2).toList());
+  } else {
+    for (final (i, s) in a.lugares.indexed) {
+      if (s.queda > .4 && a.manda(i, -1, Mision.buscar, s.sitio.agua ? Viaje.barco : Viaje.trineo, va)) break;
+    }
+  }
+}
+
 typedef Forma = ({Gobierno g, void Function(Aldea) dia, int Function(Aldea, Asunto) responde});
 final formas = <String, Forma>{
   'no hace nada': (g: Gobierno.democracia, dia: (_) {}, responde: (_, a) => a.opciones.length - 1),
@@ -68,20 +89,24 @@ final formas = <String, Forma>{
     for (final (l, i) in const [(Ley.toque, 1), (Ley.raciones, 1)]) {
       if (a.dia > 2 && a.ley(l) != i && a.puedeProponer(l)) a.propone(l, i);
     }
+    _sale(a, roba: true);
   }, responde: (x, a) => switch (a.tipo) { 'protesta' => x.apoyoReal > 40 ? 1 : 0, 'robo' => 1, 'trama' => 0, 'forasteros' => x.comida > x.gastoComida * 2.5 ? 1 : 2, 'mordida' => x.medicina >= 2 ? 0 : 1, 'pelea' => 3, _ => 0 }),
   'dictador amable': (g: Gobierno.dictadura, dia: (a) {
     _administra(a, guardias: 4);
     _corteja(a);
+    _sale(a);
     if (a.puedeFiesta) a.fiesta();
   }, responde: (x, a) => switch (a.tipo) { 'protesta' => 1, 'trama' => 1, 'forasteros' => 1, _ => 0 }),
   'demócrata amable': (g: Gobierno.democracia, dia: (a) {
     _administra(a, guardias: 4);
     _corteja(a);
+    _sale(a);
     if (a.puedeFiesta) a.fiesta();
   }, responde: (x, a) => switch (a.tipo) { 'protesta' => 1, 'trama' => 1, 'forasteros' => 1, _ => 0 }),
   'comunista amable': (g: Gobierno.comunismo, dia: (a) {
     _administra(a, guardias: 4);
     _corteja(a);
+    _sale(a);
     if (a.puedeFiesta) a.fiesta();
   }, responde: (x, a) => switch (a.tipo) { 'protesta' => 1, 'trama' => 1, 'forasteros' => 1, 'plan_fallo' => 0, _ => 0 }),
   'comunista duro': (g: Gobierno.comunismo, dia: (a) {

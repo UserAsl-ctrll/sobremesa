@@ -9,7 +9,7 @@ import 'bocado_reglas.dart';
 import 'croqueta.dart';
 import 'croqueta_reglas.dart';
 import 'aldea.dart';
-import 'aldea_mapa.dart' show Dibujos;
+import 'aldea_mapa.dart' show Dibujos, Maquetas;
 import 'aldea_reglas.dart' show Edificio;
 import 'diseno.dart';
 import 'memoria.dart';
@@ -158,7 +158,7 @@ class Portada extends StatelessWidget {
   }
 
   Widget _adornoAldea() => Stack(clipBehavior: Clip.none, children: [
-        Positioned(right: 0, top: 0, child: RawImage(image: Dibujos.edificio(Edificio.cabana), width: 84, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
+        Positioned(right: -14, bottom: -24, child: RawImage(image: Maquetas.edificio(Edificio.cabana), width: 108, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
         Positioned(left: 0, bottom: 0, child: RawImage(image: Dibujos.zombi(0), width: 52, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
         Positioned(left: 40, bottom: 0, child: RawImage(image: Dibujos.de('fuego0'), width: 28, fit: BoxFit.contain, filterQuality: FilterQuality.none)),
       ]);

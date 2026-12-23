@@ -1,51 +1,21 @@
 part of 'aldea.dart';
 
-const _naranja = Color(0xFFA9501A);
-
-/// Una tarjeta blanca con borde de tinta.
-Widget _caja(List<Widget> l, {bool viva = false}) => Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: viva ? tintaA : sombraNieve, width: 2)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: l),
-    );
-
-Widget _barra(double x, {Color color = tintaA}) => Container(height: 10, color: nieve2, alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: x.clamp(0, 1), heightFactor: 1, child: ColoredBox(color: color)));
-
-/// Una fila de opciones de las que solo vale una.
-Widget _elige<T extends Enum>(List<(T, String)> l, T ahora, void Function(T) f) => Row(children: [
-      for (final (r, t) in l)
-        Expanded(
-          child: Semantics(
-            selected: ahora == r,
-            button: true,
-            child: InkWell(
-              key: ValueKey('elige_${r.name}'),
-              onTap: () {
-                toque();
-                f(r);
-              },
-              child: Container(height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: ahora == r ? tintaA : Colors.white, border: Border.all(color: tintaA, width: 2)), child: FittedBox(child: Text(t, style: ax(17, color: ahora == r ? Colors.white : tintaA)))),
-            ),
-          ),
-        ),
-    ]);
-
 // ---------------------------------------------------------------- Oficios
 
 Future<void> _panelTrabajo(BuildContext context, Aldea a) => _panel(context, 'Oficios', (x, pinta) {
-      Widget boton(Oficio o, int n, bool vale) => IconButton(
+      Widget boton(Oficio o, int n, bool vale) => Tecla(
             key: ValueKey('${o.name}${n > 0 ? '+' : '-'}'),
-            tooltip: n > 0 ? 'Añadir a ${o.nombre}' : 'Quitar de ${o.nombre}',
-            style: IconButton.styleFrom(backgroundColor: vale ? tintaA : nieve2, disabledBackgroundColor: nieve2, shape: const RoundedRectangleBorder()),
-            onPressed: vale
+            dice: n > 0 ? 'Añadir a ${o.nombre}' : 'Quitar de ${o.nombre}',
+            color: n > 0 ? naranjaA : Colors.white,
+            relleno: const EdgeInsets.all(13),
+            alTocar: vale
                 ? () {
                     a.pon(o, n);
                     toque();
                     pinta();
                   }
                 : null,
-            icon: Icon(n > 0 ? Icons.add : Icons.remove, color: vale ? Colors.white : humo, size: 20),
+            child: Icono(n > 0 ? 'i_mas' : 'i_menos', 15),
           );
       return [
         Text(a.libres == 0 ? 'Todo el mundo tiene oficio.' : a.libres == 1 ? 'Queda una persona libre.' : 'Quedan ${a.libres} personas libres.', style: ax(18, color: a.libres > 0 ? _naranja : tintaA)),
@@ -59,16 +29,16 @@ Future<void> _panelTrabajo(BuildContext context, Aldea a) => _panel(context, 'Of
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Row(children: [
-              Container(width: 8, height: 44, decoration: BoxDecoration(color: ropa[o], border: Border.all(color: tintaA))),
+              Container(padding: const EdgeInsets.all(2), decoration: _hoja(Color.lerp(ropa[o], Colors.white, .55)!), child: Retrato(a.gente.firstWhere((p) => p.oficio == o && !p.menor && !p.enferma && p.mordida < 0 && !p.rebelde, orElse: () => Persona(o.index, '', 30, centro)..oficio = o), 40)),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(o.nombre, style: ax(19)), Text(o.texto, style: ax(15, color: pizarra))])),
               boton(o, -1, a.cuantos(o) > 0),
-              SizedBox(width: 30, child: Text('${a.cuantos(o)}', key: ValueKey('n_${o.name}'), textAlign: TextAlign.center, style: ax(21))),
+              SizedBox(width: 32, child: Text('${a.cuantos(o)}', key: ValueKey('n_${o.name}'), textAlign: TextAlign.center, style: ax(21))),
               boton(o, 1, a.libres > 0),
             ]),
           ),
       ];
-    });
+    }, icono: 'i_oficio', color: const Color(0xFFF2C14E));
 
 // ---------------------------------------------------------------- Leyes y gobierno
 
@@ -80,7 +50,7 @@ Future<void> _panelLeyes(BuildContext context, Aldea a) {
     final faltan = (a.marcas['eleccion'] ?? cadaEleccion) - a.dia, cuando = faltan <= 0 ? 'hoy' : faltan == 1 ? 'mañana' : 'en $faltan días';
     final callan = a.ley(Ley.informantes) == 0 ? 'El apoyo que ves incluye el miedo.' : 'Tus informantes te cuentan lo que se piensa de verdad.', plan = a.plan;
     return [
-      if (dicho != null) Container(margin: const EdgeInsets.only(bottom: 4), padding: const EdgeInsets.all(10), color: const Color(0xFFFFE7B8), child: Text(dicho!, key: const ValueKey('dicho'), style: ax(17))),
+      if (dicho != null) _dicho(dicho!),
       _caja([
         Text(a.gobierno.o.nombre, style: ax(21, color: _naranja)),
         Text(switch (a.gobierno) {
@@ -123,7 +93,7 @@ Future<void> _panelLeyes(BuildContext context, Aldea a) {
             for (final (i, o) in l.opciones.indexed) ...[
               const SizedBox(height: 7),
               if (i == a.ley(l))
-                Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), color: nieve2, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${o.nombre}: en vigor', style: ax(18)), Text(o.texto, style: ax(15))]))
+                Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), decoration: _hoja(salvia), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${o.nombre}: en vigor', style: ax(18)), Text(o.texto, style: ax(15))]))
               else
                 Boton(o.nombre, a.puedeProponer(l) ? () {
                   toque();
@@ -134,7 +104,7 @@ Future<void> _panelLeyes(BuildContext context, Aldea a) {
             ],
           ]),
     ];
-  });
+  }, icono: 'i_ley', color: const Color(0xFF9DB8E0));
 }
 
 // ---------------------------------------------------------------- Obras
@@ -152,20 +122,15 @@ Future<void> _panelObras(BuildContext context, Aldea a) => _panel(context, 'Obra
           if (e.madera > 0)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Row(children: [
-                SizedBox(width: 56, height: 44, child: RawImage(image: Dibujos.edificio(e), filterQuality: FilterQuality.none, fit: BoxFit.contain)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Boton('${e.nombre}${a.hechas(e) > 0 ? ' (${a.hechas(e)})' : ''}', a.puedeConstruir(e) ? () {
-                    toque('martillo');
-                    a.construye(e);
-                    pinta();
-                  } : null, key: ValueKey('obra_${e.name}'), fuerte: false, sub: '${e.texto}. ${e.madera} de madera'),
-                ),
-              ]),
+              child: Boton('${e.nombre}${a.hechas(e) > 0 ? ' (${a.hechas(e)})' : ''}', a.puedeConstruir(e) ? () {
+                toque('martillo');
+                a.construye(e);
+                pinta();
+              } : null, key: ValueKey('obra_${e.name}'), fuerte: false, sub: '${e.texto}. ${e.madera} de madera', dibujo: _planoDe(e)),
             ),
+        ..._maquinas(a, pinta),
       ];
-    });
+    }, icono: 'i_obra', color: const Color(0xFFE88A7A));
 
 // ---------------------------------------------------------------- Inventos
 
@@ -198,7 +163,7 @@ Future<void> _panelSaber(BuildContext context, Aldea a) => _panel(context, 'Inve
             for (final i in a.inventos) Text('${i.nombre}. ${i.texto}.', style: ax(16)),
           ], viva: true),
       ];
-    });
+    }, icono: 'i_idea', color: const Color(0xFF8FCFC6));
 
 // ---------------------------------------------------------------- Gente
 
@@ -241,7 +206,7 @@ Future<void> _panelGente(BuildContext context, Aldea a) => _panel(context, 'Gent
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
-                Retrato(p, 38),
+                _sello(p, 38, p.menor ? const Color(0xFFFFE0A0) : papel2),
                 Container(width: 6, height: 38, margin: const EdgeInsets.only(left: 4, right: 8), color: a.conocidas.any((f) => f.bando == p.bando) ? Color(p.bando!.color) : null),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${p.nombre}, ${p.edad.floor()}', style: ax(19)), Text('${_oficio(p)}. ${_estado(a, p)}', style: ax(16, color: pizarra))])),
                 if (!p.menor) SizedBox(width: 70, child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text('${a.apoyoDe(p).round()}', style: ax(18, color: a.apoyoDe(p) < 35 ? rojoA : tintaA)), _barra(a.apoyoDe(p) / 100, color: a.apoyoDe(p) < 35 ? rojoA : verdeA)])),
@@ -249,7 +214,7 @@ Future<void> _panelGente(BuildContext context, Aldea a) => _panel(context, 'Gent
             ),
           ),
       ];
-    });
+    }, icono: 'i_gente', color: const Color(0xFFC9B3E0));
 
 Widget _faccion(Aldea a, Faccion f, VoidCallback pinta) {
   final b = f.bando, l = a.miembros(b), p = a.jefe(f), d = b == Bando.callados ? null : a.desea(b), n = b.name;
@@ -297,7 +262,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
         ]);
     return [
       Row(children: [
-        Retrato(p, 64),
+        _sello(p, 76),
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_oficio(p), style: ax(20)), Text(_estado(a, p), style: ax(17, color: pizarra)), Text(p.rasgos.map((r) => r.nombre).join(', '), style: ax(17, color: pizarra)), if (a.conocidas.any((f) => f.bando == p.bando)) Text('Con ${p.bando!.nombre}', style: ax(17, color: Color(p.bando!.color)))])),
       ]),
@@ -348,7 +313,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
         if (cambia) Padding(padding: const EdgeInsets.only(top: 6), child: Text('El número es lo bien que se le da. Lo normal es 65.', style: ax(16, color: pizarra))),
       ],
     ];
-  });
+  }, icono: 'i_gente', color: p.bando != null && a.conocidas.any((f) => f.bando == p.bando) ? Color.lerp(Color(p.bando!.color), Colors.white, .45)! : salvia);
 }
 
 // ---------------------------------------------------------------- Cuentas y diario
@@ -356,12 +321,12 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
 Future<void> _panelCuentas(BuildContext context, Aldea a) {
   String? dicho;
   return _panel(context, 'Cuentas', (x, pinta) {
-      Widget f(String t, String v, [String? s]) => Padding(padding: const EdgeInsets.only(top: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: ax(19)), if (s != null) Text(s, style: ax(16, color: pizarra))])), Text(v, style: ax(21))]));
+      Widget f(String i, String t, String v, [String? s]) => Padding(padding: const EdgeInsets.only(top: 10), child: Row(children: [Icono(i, 30), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: ax(19)), if (s != null) Text(s, style: ax(16, color: pizarra))])), Text(v, style: ax(21))]));
       String ayer(String k) => a.ayer.isEmpty ? 'Mañana sabrás cuánto entra' : 'Ayer entraron ${(a.ayer[k] ?? 0).round()}';
       return [
         if (dicho != null) Text(dicho!, key: const ValueKey('recuento_dicho'), style: ax(18, color: _naranja)),
-        f('Comida', '${a.comidaVista.floor()}', '${ayer('comida')}. Hacen falta ${a.gastoComida.round()} al día'),
-        f('Madera', '${a.maderaVista.floor()}', '${ayer('madera')}. El fuego quema ${a.gastoMadera.round()} al día'),
+        f('i_comida', 'Comida', '${a.comidaVista.floor()}', '${ayer('comida')}. Hacen falta ${a.gastoComida.round()} al día'),
+        f('i_lena', 'Madera', '${a.maderaVista.floor()}', '${ayer('madera')}. El fuego quema ${a.gastoMadera.round()} al día'),
         if (a.gobierno == Gobierno.comunismo) ...[
           const SizedBox(height: 8),
           Boton('Contar el almacén', a.puedeContar ? () {
@@ -370,15 +335,15 @@ Future<void> _panelCuentas(BuildContext context, Aldea a) {
             pinta();
           } : null, key: const ValueKey('recuento'), fuerte: false, sub: a.puedeContar ? 'Son los números que te dan. Al consejo no le gustará que no te fíes' : 'Se puede volver a contar el día ${a.marcas['recuento']}'),
         ],
-        f('Hierro', '${a.hierro.floor()}', 'Lo trae Exploración. Con él se hacen armas'),
-        f('Medicinas', '${a.medicina.floor()}', 'Las trae Exploración'),
-        f('Caza en el bosque', '${(a.caza * 100).round()} %', 'Baja si cazáis mucho y se recupera sola'),
-        f('Camas', '${a.techo}', 'Sois ${a.gente.length}'),
-        f('Personas enfermas', '${a.gente.where((p) => p.enferma).length}'),
-        f('Personas enterradas', '${a.muertos}'),
-        f('Muertos vivientes abatidos', '${a.bajas}'),
+        f('i_hierro', 'Hierro', '${a.hierro.floor()}', 'Lo trae Exploración. Con él se hacen armas'),
+        f('i_medicina', 'Medicinas', '${a.medicina.floor()}', 'Las trae Exploración'),
+        f('i_caza', 'Caza en el bosque', '${(a.caza * 100).round()} %', 'Baja si cazáis mucho y se recupera sola'),
+        f('i_cama', 'Camas', '${a.techo}', 'Sois ${a.gente.length}'),
+        f('fiebre', 'Personas enfermas', '${a.gente.where((p) => p.enferma).length}'),
+        f('i_tumba', 'Personas enterradas', '${a.muertos}'),
+        f('i_calavera', 'Muertos vivientes abatidos', '${a.bajas}'),
       ];
-    });
+    }, icono: 'i_comida', color: naranjaA);
 }
 
 List<Widget> _cronica(Aldea a, {bool soloGordo = false}) {
@@ -393,4 +358,4 @@ List<Widget> _cronica(Aldea a, {bool soloGordo = false}) {
   return l;
 }
 
-Future<void> _panelDiario(BuildContext context, Aldea a) => _panel(context, 'Diario', (x, _) => _cronica(a));
+Future<void> _panelDiario(BuildContext context, Aldea a) => _panel(context, 'Diario', (x, _) => _cronica(a), color: const Color(0xFFD9B48A));

@@ -13,9 +13,6 @@ import 'aldea_reglas.dart';
 
 const nieve = Color(0xFFF1F3F5), nieve2 = Color(0xFFDDE3E9), sombraNieve = Color(0xFFAFC0CC), tintaA = Color(0xFF1A1C29), pizarra = Color(0xFF4B5268), humo = Color(0xFF7D869B), brasa = Color(0xFFE8823A), rojoA = Color(0xFFC62F3B), verdeA = Color(0xFF3F7F58);
 
-/// Cada casilla del mapa son ocho píxeles de dibujo.
-const pz = 8.0, ancho = lado * pz;
-
 const _tinte = <String, Color>{
   'k': tintaA, 'w': Color(0xFFFFFFFF), 'g': Color(0xFFA9B1C2), 'd': Color(0xFF666F86), 'n': nieve2, //
   'm': Color(0xFF6B4632), 'M': Color(0xFF94623F), 'l': Color(0xFFC08A57), 'r': rojoA, 'R': Color(0xFF8E2230), 'o': brasa, 'y': Color(0xFFFFD27A), 'Y': Color(0xFFE0A63E), 'v': Color(0xFF58A06B), 'V': Color(0xFF2F6B4A), 'b': Color(0xFF4E7FB5), 'B': Color(0xFF8FC0DE), 'p': Color(0xFFE38BA5), 'P': Color(0xFF7D62A8), 'x': Color(0xFFE9DFC8), 'X': Color(0xFFB9AC92),
@@ -100,6 +97,51 @@ const _dibujos = <String, List<String>>{
   'maquina0': ['.........gg..', '........gddg.', '.......M.gg..', '......M......', '.....M.......', '...lMl.......', '..lMMMl......', 'lllMlMlllll..', 'mMMMMMMMMMm..', '.kddk..kddk..', '..kk....kk...'],
   'maquina1': ['l...........l', 'Ml....g....lM', '.Ml..www..lM.', '..MlllgllllM.', '..w...M...w..', '...ww.M.ww...', '.....wMw.....', '....lMMMl....', '...lM.M.Ml...', '..mM..M..Mm..'],
   'maquina2': ['............ddd..', '.........dddgggd.', '......dddggggddk.', '...dddgggggddd...', '..dgggggddddm....', '..dggdddMMMMm....', '...ddMMkkkMMm....', '..lMMMkMlMkMMMm..', '.......klklk.....', '.......kMlMk.....', '........kkk......'],
+  // Iconos de la interfaz.
+  'i_comida': ['.....rrrr..', '....rRrrrr.', '...rrrrrrr.', '...rrrrrwr.', '...RrrrrrR.', '....RrrrR..', '...lRRRR...', '..ll.......', 'lll........', 'wl.........', '.w.........'],
+  'i_lena': ['...llll....', '..lMMMMl...', '..MlMMlMM..', '.lMMllMMMl.', '.MMMMMMMMM.', '..mmmmmmm..', '.llll.llll.', 'lMMMMlMMMMl', 'MMllMMMllMM', 'MMMMMMMMMMM', '.mmmm.mmmm.'],
+  'i_gente': ['..kk...kk..', '.khhk.khhk.', '.kssk.kssk.', '.kssk.kssk.', '..kk...kk..', '.kbbk.krrk.', 'kbbbbkrrrrk', 'kbbbbkrrrrk', 'kbbbbkrrrrk', 'kbbbbkrrrrk', 'kkkkkkkkkkk'],
+  'i_animo': ['...yyyyy...', '..yyyyyyy..', '.yyyyyyyyy.', 'yyykyyykyyy', 'yyykyyykyyy', 'yyyyyyyyyyy', 'yykyyyyykyy', 'YyykkkkkyyY', '.YyyyyyyyY.', '..YYyyyYY..', '...YYYYY...'],
+  'i_apoyo': ['....ss.....', '....ss.....', '....ss.....', '.sssss.....', '.sssssssss.', 'rssssssssss', 'rrsssssssss', 'rrssssssss.', 'rrrssssss..', '.rrrr......', '..rr.......'],
+  'i_oficio': ['..ddggg....', '.ddggggg...', '.ddggggg...', '..ddgMg....', '.....MM....', '.....MM....', '.....MM....', '.....MM....', '.....MM....', '.....MM....', '.....mm....'],
+  'i_ley': ['.wwwwwwww..', 'wnwwwwwwwn.', '.nwkkkkwwn.', '..wwwwwww..', '..wkkkkkw..', '..wwwwwww..', '..wkkkwww..', '..wwwwrrw..', '.nwwwrrrrn.', 'nwwwwwrrww.', '.wwwwwwww..'],
+  'i_obra': ['.....r.....', '....rrr....', '...rrrrr...', '..rrrrrrr..', '.rrrrrrrrr.', 'rRRRRRRRRRr', '..lllllll..', '..lyylMml..', '..lyylMml..', '..lllMMml..', '..MMMMMMM..'],
+  'i_idea': ['....www....', '..wwyyyww..', '..wyyyyyw..', '.wyywyyyyw.', '.wyyyyyyyw.', '..wyyyyyw..', '..wYyyyYw..', '...YyyyY...', '...ggggg...', '...ddddd...', '....ddd....'],
+  'i_mundo': ['vv.www.vvv.', 'vvvwwwvvvvv', 'vVvwnwVvvrv', 'vvvwwwvrvrv', 'vvbwnwvvrvv', 'vbbwwwvrvrv', 'bbvwnwvvvvv', 'bvvwwwvvVvv', 'vvvwnwvvvvv', '.vvwwwvvvv.', '...www.....'],
+  'i_libro': ['.RRRRRRRR..', 'RrrrrrrrrR.', 'RrrrrrrrrR.', 'RrryyyyrrR.', 'RrryyyyrrR.', 'RrrrrrrrrR.', 'RrrrrrrrrR.', 'RrrrrrrrrR.', 'RwwwwwwwwR.', 'RnnnnnnnnR.', '.RRRRRRRRR.'],
+  'i_cierra': ['kk.....kk', 'kkk...kkk', '.kkk.kkk.', '..kkkkk..', '...kkk...', '..kkkkk..', '.kkk.kkk.', 'kkk...kkk', 'kk.....kk'],
+  'i_atras': ['....kk...', '...kkk...', '..kkk....', '.kkkkkkkk', 'kkkkkkkkk', '.kkkkkkkk', '..kkk....', '...kkk...', '....kk...'],
+  'i_mas': ['...kkk...', '...kkk...', '...kkk...', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', '...kkk...', '...kkk...', '...kkk...'],
+  'i_menos': ['.........', '.........', '.........', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', '.........', '.........', '.........'],
+  'i_centro': ['....k....', '...kkk...', '..kkkkk..', '.kkkkkkk.', 'kkkkkkkkk', '.kkkkkkk.', '.kkk.kkk.', '.kkk.kkk.', '.kkk.kkk.'],
+  'i_ayuda': ['..kkkkk..', '.kkkkkkk.', '.kk...kk.', '.....kkk.', '...kkkk..', '...kkk...', '.........', '...kkk...', '...kkk...'],
+  'i_ritmo0': ['kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk'],
+  'i_ritmo1': ['kk.......', 'kkkk.....', 'kkkkkk...', 'kkkkkkkk.', 'kkkkkkkkk', 'kkkkkkkk.', 'kkkkkk...', 'kkkk.....', 'kk.......'],
+  'i_ritmo2': ['.........', 'k...k....', 'kk..kk...', 'kkk.kkk..', 'kkkkkkkkk', 'kkk.kkk..', 'kk..kk...', 'k...k....', '.........'],
+  'i_ritmo3': ['.........', 'k..k..kkk', 'kk.kk.kkk', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', 'kk.kk.kkk', 'k..k..kkk', '.........'],
+  'i_sol': ['....o....', '.o..o..o.', '..yyyyy..', '..yyyyy..', 'ooyyyyyoo', '..yyyyy..', '..yyyyy..', '.o..o..o.', '....o....'],
+  'i_luna': ['...www...', '.wwww....', '.www.....', 'wwww.....', 'wwww.....', 'wwwwn....', '.wwwwwnn.', '.wwwwwwn.', '...www...'],
+  'i_hierro': ['...........', '...ggggg...', '..gwwwgdd..', '.ggggggddd.', 'ggggg.ggggg', 'gwwgd.gwwgd', 'ggggd.ggggd', 'dddddddddd.'],
+  'i_medicina': ['...kkkkk...', '...kwwwk...', '....kkk....', '...kwwwk...', '..kwwwwwk..', '..kwwrwwk..', '..kwrrrwk..', '..kwwrwwk..', '..krrrrrk..', '..krrrrrk..', '...kkkkk...'],
+  'i_aviso': ['....kkk....', '....krk....', '...krrrk...', '...krwrk...', '..krrwrrk..', '..krrwrrk..', '.krrrwrrrk.', '.krrrrrrrk.', 'krrrrwrrrrk', 'krrrrrrrrrk', 'kkkkkkkkkkk'],
+  'i_puerta': ['..kkkkkkk..', '.kMMMMMMMk.', '.kMlMlMlMk.', '.kMlMlMlMk.', '.kMlMlMlMk.', '.kMlMlMyMk.', '.kMlMlMyMk.', '.kMlMlMlMk.', '.kMlMlMlMk.', '.kMlMlMlMk.', 'kkkkkkkkkkk'],
+  'i_cama': ['...........', 'k..........', 'k..........', 'kwwkkkkkkk.', 'kwwbbbbbbbk', 'kwwbbbbbbbk', 'kkkkkkkkkkk', 'k.........k', 'k.........k'],
+  'i_caza': ['.m.......m.', '.mm.m.m.mm.', '..mmm.mmm..', '....mmm....', '...MMMMM...', '..MkMMMkM..', '..MMMMMMM..', '...MMMMM...', '....MkM....', '....kkk....'],
+  'i_tumba': ['...kkkkk...', '..kgggggk..', '.kggkkkggk.', '.kgkgggkgk.', '.kggkkkggk.', '.kgggggggk.', '.kggkkkggk.', '.kgggggggk.', 'kkkkkkkkkkk'],
+  'i_calavera': ['..kkkkkkk..', '.kwwwwwwwk.', 'kwwwwwwwwwk', 'kwkkwwwkkwk', 'kwkkwwwkkwk', 'kwwwwkwwwwk', '.kwwwwwwwk.', '..kwkwkwk..', '..kwkwkwk..', '...kkkkk...'],
+  // Los sitios del mapa grande.
+  'm_casa': ['.........r.....', '....k....rrr...', '...kwk...k.....', '..kwwwk.kwk....', '.kwwwwwkwwwk...', '.kkkkkkkkkkkk..', '..kwkwk.kwkwk..', 'k.kwkwk.kwkwk.k', 'lklklklklklklkl', 'MkMkMkMkMkMkMkM', 'MkMkMkMkMkMkMkM', 'kkkkkkkkkkkkkkk'],
+  'm_aldea': ['....k..........', '...kwk....k....', '..kwwwk..kwk...', '.kwwwwwkkwwwk..', '.kkkkkkkwwwwwk.', '..kwwwk.kkkkkk.', '..kwkwk..kwkwk.', '..kkkkk..kkkkk.'],
+  'm_caida': ['.........d.....', '....k...d..d...', '...kdk....d....', '..k..dk..k.....', '.k....k.kd..k..', '..kd.k..k..dk..', '..k.dk..kd.k...', '.kkkkkkkkkkkkk.'],
+  'm_nose': ['.kkkkk.', 'kk...kk', '.....kk', '...kkk.', '...kk..', '.......', '...kk..', '...kk..'],
+  'm_gente': ['.kk..kk.', '.kk..kk.', 'rrrrbbbb', 'rrrrbbbb', '.rr..bb.', '.kk..kk.', '.kk..kk.'],
+  'm_barrio': ['..kkkk........', '..kwkk...k.k..', '..kwwk..kkkkk.', '..kkwk..kwkwk.', 'kkkwwk..kwwwk.', 'kwkkwkkkkwkwk.', 'kwwwwwkwkwwwk.', 'kkkkkkkkkkkkkk'],
+  'm_granja': ['.....kkkk......', '....krrrrk.....', '...krrrrrrk....', '..kRRRRRRRRk...', '..krrwwwwrrk.yy', '..krrwrrwrrkyyy', '..krrwrrwrrkyYy', '..kkkkkkkkkkkkk'],
+  'm_hospital': ['.kkkkkkkkkkk.', '.kwwwwrwwwwk.', '.kwwwwrwwwwk.', '.kwwrrrrrwwk.', '.kwwwwrwwwwk.', '.kwkwwrwwkwk.', '.kwwwwwwwwwk.', '.kwkwkkkwkwk.', 'kkkkkkkkkkkkk'],
+  'm_biblioteca': ['......k......', '....kkwkk....', '..kkwwwwwkk..', 'kkkkkkkkkkkkk', '.kwkwkwkwkwk.', '.kwkwkwkwkwk.', '.kwkwkwkwkwk.', '.kwkwkwkwkwk.', 'kkkkkkkkkkkkk'],
+  'm_cuartel': ['kk.kk.kk.kk.kk', 'kgkgkkgkkgkgkk', 'kggggggggggggk', 'kgkgggggggkggk', 'kgggggkkgggggk', 'kggggkddkggggk', 'kggggkddkggggk', 'kkkkkkkkkkkkkk'],
+  'm_isla': ['......vv.vv....', '.....vVvVvVv...', '....v..mM..v...', '.......mM......', '..kkkkkmMkkk...', '.kyyyyymMyyyk..', 'kyYyyyyyyyYyyk.', '.kkkkkkkkkkkk..', 'B.BB.BBB.BB.BBB'],
+  'm_faro': ['....y.....', '..kkykk...', 'y.kyyyk.y.', '..kkkkk...', '..krrrk...', '..kwwwk...', '..krrrk...', '..kwwwk...', '.kwwwwwk..', 'kddddddddk', 'B.BBB.BB.B'],
   // Muebles, vistos desde arriba.
   'catre': ['kkkkkkkk', 'kwwbbbbk', 'kwwbbbbk', 'kkkkkkkk'],
   'mesa': ['kkkkkkk', 'klllllk', 'klwlylk', 'kkkkkkk'],
@@ -131,7 +173,6 @@ const _dibujos = <String, List<String>>{
 /// Los que llevan contorno de tinta.
 const _conContorno = {'cama', 'pancarta', 'bruto0', 'bruto1', 'tumba', 'poste', 'poste1', 'poste2', 'jamba', 'barco0', 'barco1', 'barco2', 'trineo', 'maquina0', 'maquina1', 'maquina2', 'ciervo'};
 
-const _nieve = nieve, _nieve2 = nieve2, _sombra = sombraNieve;
 Color _mas(Color c, double n) => Color.lerp(c, n > 0 ? Colors.white : tintaA, n.abs())!;
 List<String> _tumba(List<String> l) {
   final w = l.map((f) => f.length).reduce(max);
@@ -174,49 +215,16 @@ class Lienzo {
     }
   }
 
-  /// Dos aguas vistas de frente, con tejas y nieve arriba.
-  void tejado(int x, int y, int a, int b, double entra, Color k, {double nevado = .45}) {
-    for (var j = 0; j < b; j++) {
-      final m = ((b - 1 - j) * entra).round();
-      for (var i = m; i < a - m; i++) {
-        final borde = b * nevado + sin((x + i) * 1.1) * 1.6 + (i % 5 == 0 ? 1.5 : 0);
-        punto(x + i, y + j, j < borde ? (i < a * .62 ? Colors.white : nieve2) : j > b - 2 ? _mas(k, -.35) : (j % 3 == 2 ? _mas(k, -.22) : (i + j ~/ 3 * 2) % 5 == 0 ? _mas(k, -.14) : i < a * .4 ? _mas(k, .14) : k));
-      }
-    }
-  }
-
-  /// Pared con tablas, piedras o cal.
-  void pared(int x, int y, int a, int b, Color k, {bool piedra = false, bool lisa = false}) {
-    for (var j = 0; j < b; j++) {
-      for (var i = 0; i < a; i++) {
-        final raya = piedra ? j % 4 == 3 || (i + j ~/ 4 * 3) % 7 == 0 : !lisa && j % 3 == 2;
-        punto(x + i, y + j, j == 0 ? _mas(k, -.38) : raya ? _mas(k, -.24) : i > a * .78 ? _mas(k, -.12) : i < 2 ? _mas(k, .16) : k);
-      }
-    }
-  }
-
-  void ventana(int x, int y, [int a = 4, int b = 4]) {
-    caja(x - 1, y - 1, a + 2, b + 2, const Color(0xFF4A3024));
-    caja(x, y, a, b, const Color(0xFFFFD27A));
-    caja(x, y + b - 1, a, 1, brasa);
-    caja(x + a ~/ 2, y, 1, b, const Color(0xFF4A3024));
-    caja(x - 1, y - 1, a + 2, 1, Colors.white);
-  }
-
-  void puerta(int x, int y, int a, int b, [Color k = const Color(0xFF6B4632)]) {
-    caja(x, y, a, b, _mas(k, -.4));
-    caja(x + 1, y + 1, a - 2, b - 1, k);
-    for (var i = x + 2; i < x + a - 1; i += 2) {
-      caja(i, y + 1, 1, b - 1, _mas(k, -.2));
-    }
-    punto(x + a - 2, y + b ~/ 2, const Color(0xFFFFD27A));
-  }
-
   ui.Image imagen({bool espejo = false, int desde = 0}) {
     final r = ui.PictureRecorder(), c = Canvas(r), q = Paint()..isAntiAlias = false;
     for (var y = desde; y < h; y++) {
-      for (var x = 0; x < w; x++) {
-        if (_p[y * w + x] case final k?) c.drawRect(Rect.fromLTWH((espejo ? w - 1 - x : x).toDouble(), y.toDouble(), 1, 1), q..color = k);
+      // Los píxeles seguidos del mismo color van juntos: así caben imágenes grandes.
+      for (var x = 0, n = 1; x < w; x += n, n = 1) {
+        final k = _p[y * w + x];
+        while (x + n < w && _p[y * w + x + n] == k) {
+          n++;
+        }
+        if (k != null) c.drawRect(Rect.fromLTWH((espejo ? w - x - n : x).toDouble(), y.toDouble(), n.toDouble(), 1), q..color = k);
       }
     }
     return r.endRecording().toImageSync(w, h);
@@ -225,6 +233,7 @@ class Lienzo {
 
 class Dibujos {
   static final _hechos = <String, ui.Image>{};
+  static List<String> filas(String n) => _dibujos[n]!;
   static ui.Image de(String n) => _hechos[n] ??= () {
         final f = _dibujos[n]!, w = f.map((x) => x.length).reduce(max), o = _conContorno.contains(n) ? 1 : 0;
         final l = Lienzo(w + 2 * o, f.length + 2 * o)..pon(f, o, o, {..._tinte, 'h': tintaA, 's': _pieles[0], 'c': humo, 'C': pizarra, 'L': nieve2});
@@ -301,11 +310,23 @@ class Dibujos {
 
   /// Un muerto. Brazos por delante y la ropa que llevaba.
   static ui.Image zombi(int paso, [Muerto m = Muerto.normal, int id = 0, bool izquierda = false]) => _hechos['z${m.name}$paso${id % 5}$izquierda'] ??= () {
-        final c = const [Color(0xFF5E6478), Color(0xFF7A3B33), Color(0xFF4F6B57), Color(0xFF6B5846), Color(0xFF55507A)][id % 5], piel = switch (m) { Muerto.normal => const Color(0xFF8FB07C), Muerto.corredor => const Color(0xFFD0C08C), Muerto.bruto => const Color(0xFF6F9468) };
+        final c = const [Color(0xFF5E6478), Color(0xFF7A3B33), Color(0xFF4F6B57), Color(0xFF6B5846), Color(0xFF55507A)][id % 5], piel = switch (m) { Muerto.normal => const Color(0xFF8FB07C), Muerto.corredor => const Color(0xFFD0C08C), Muerto.bruto => const Color(0xFF6F9468), Muerto.saqueador => _pieles[id % 4] };
         final t = {..._tinte, 'z': piel, 's': piel, 'S': _mas(piel, -.25), 'f': piel, 'h': const Color(0xFF3A3A3E), 'e': const Color(0xFFFF4B4B), 'c': c, 'C': _mas(c, -.3), 'L': _mas(c, .15), 'D': c, 'j': _mas(c, -.45), 't': const Color(0xFF35384A), 'q': _mas(piel, -.3)};
         if (m == Muerto.bruto) {
           return (Lienzo(28, 26)
                 ..pon(_dibujos['bruto$paso']!, 5, 8, t)
+                ..contorno())
+              .imagen(espejo: izquierda);
+        }
+        if (m == Muerto.saqueador) {
+          return (Lienzo(28, 26)
+                ..pon(_piernas[paso + 1], 10, 21, t)
+                ..pon(const ['.lll', 'lMMl', 'lMMl', '.ll.'], 6, 15, t)
+                ..pon(_torso, 10, 16, t)
+                ..pon(_cara, 10, 10, {...t, 'e': tintaA})
+                ..pon(const ['..jjjj..', '.jjjjjj.', 'jjjj....', 'jjj.....', 'jjjrrrrr', 'jjjrrrr.'], 9, 9, t)
+                ..pon(paso == 0 ? _armas[Arma.hacha]! : _tumba(_armas[Arma.hacha]!), 18, paso == 0 ? 13 : 16, t)
+                ..pon(const ['ccs'], 16, 18, t)
                 ..contorno())
               .imagen(espejo: izquierda);
         }
@@ -320,273 +341,40 @@ class Dibujos {
         return l.imagen(espejo: izquierda);
       }();
 
-  /// Un edificio por fuera. `parte` es cuánto lleva levantado, de 0 a 4; menos de 4, con andamio.
-  static ui.Image edificio(Edificio e, {int parte = 4}) => _hechos['e${e.name}$parte'] ??= () {
-        final l = _fachada(e)..contorno();
-        if (parte >= 4) return l.imagen();
-        final alto = l.h - (l.h * (parte + .6) / 4.6).round();
-        l.caja(0, 0, l.w, alto, null);
-        for (var x = 1; x < l.w - 1; x += 9) {
-          l.caja(x, max(0, alto - 6), 2, l.h, const Color(0xFFC08A57));
-          l.caja(x + 1, max(0, alto - 6), 1, l.h, const Color(0xFF6B4632));
+  /// El mapa grande, como dibujado con pluma: sierras, bosques y el mar al sudoeste.
+  static ui.Image mundo() => _hechos['mundo'] ??= () {
+        final l = Lienzo(mundoAncho.toInt(), mundoAlto.toInt())..caja(0, 0, mundoAncho, mundoAlto, const Color(0xFFFBFAF6)), z = Random(7);
+        double costa(double x) => 84 + x * .52 + sin(x * .17) * 4 + sin(x * .5) * 1.5;
+        for (var x = 0; x < mundoAncho; x++) {
+          for (var y = 0; y < mundoAlto; y++) {
+            final d = y - costa(x.toDouble());
+            if (d >= 0 && d < 1.3) l.punto(x, y, tintaA);
+            if (d >= 1.3) l.punto(x, y, d < 5 ? const Color(0xFFE3EEF2) : (y % 5 == 0 && (x + y * 3) % 14 < 5) ? const Color(0xFF8FB4C4) : const Color(0xFFD3E4EB));
+          }
         }
-        for (var y = alto - 3; y < l.h; y += 9) {
-          l.caja(0, y, l.w, 2, const Color(0xFF94623F));
-          l.caja(0, y + 1, l.w, 1, const Color(0xFF6B4632));
+        void monte(int x, int y, int h) {
+          for (var j = 0; j < h; j++) {
+            final a = (j * .8 + sin(j * .9 + x) * 1.2).round(), b = (j * .95 + cos(j * .8 + x) * 1.2).round();
+            l
+              ..caja(x - a, y + j, a + b, 1, const Color(0xFFFBFAF6))
+              ..punto(x - a, y + j, tintaA)
+              ..punto(x + b, y + j, tintaA);
+            // La ladera en sombra, a rayas.
+            for (var i = 1; i < b; i++) {
+              if ((i * 2 + j) % 5 == 0 && i > j * .15) l.punto(x + i, y + j, j % 3 == 0 ? humo : tintaA);
+            }
+            if (j > 3 && j % 4 == 1) l.punto(x - a ~/ 2, y + j, humo);
+          }
+        }
+
+        for (final (x, y, h) in const [(64, 4, 20), (78, 8, 15), (52, 12, 14), (118, 6, 18), (106, 12, 12), (8, 44, 22), (20, 52, 17), (168, 54, 20), (156, 62, 15), (174, 68, 14), (88, 96, 15), (100, 102, 11), (134, 112, 14)]) {
+          monte(x, y, h);
+        }
+        for (var k = 0; k < 150; k++) {
+          final x = 4 + z.nextInt(172), y = 8 + z.nextInt(116);
+          if (y > costa(x.toDouble()) - 6 || Punto(x.toDouble(), y.toDouble()).a(const Punto(90, 68)) < 15 || (x * .06 + y * .08).round().isEven && z.nextInt(3) > 0) continue;
+          l.pon(const ['..k..', '.kkk.', '..k..', 'kkkkk', '..k..'], x - 2, y - 4);
         }
         return l.imagen();
       }();
-
-  static Lienzo _fachada(Edificio e) {
-    const tronco = Color(0xFFA9703F), piedra = Color(0xFF8D94A6), cal = Color(0xFFEFE8DA);
-    switch (e) {
-      case Edificio.tienda:
-        final l = Lienzo(26, 30);
-        for (var j = 0; j < 23; j++) {
-          final m = (j * .5).floor() + 1;
-          for (var i = -m; i <= m; i++) {
-            final franja = j > 5 && j < 10 && (i.abs() + j) % 5 < 3 && j - 5 > 0, abajo = j > 19;
-            l.punto(12 + i, 5 + j, franja ? const Color(0xFFB5532F) : abajo ? const Color(0xFFB08A5C) : i > m * .35 ? const Color(0xFFC9B48E) : i < -m * .6 ? const Color(0xFFFFF7E6) : const Color(0xFFE9D9B6));
-          }
-        }
-        for (var j = 0; j < 11; j++) {
-          l.caja(12 - j ~/ 3, 17 + j, 1 + j ~/ 3 * 2, 1, const Color(0xFF3A2A28));
-        }
-        l
-          ..pon(const ['m...m', '.M.M.', '..M..', '.M.M.'], 10, 1)
-          ..caja(9, 6, 3, 2, Colors.white);
-        return l;
-      case Edificio.cabana:
-        return Lienzo(36, 34)
-          ..caja(26, 2, 5, 12, piedra)
-          ..caja(25, 2, 7, 2, _mas(piedra, -.3))
-          ..caja(25, 1, 7, 1, Colors.white)
-          ..pared(4, 19, 28, 13, tronco)
-          ..tejado(1, 5, 34, 16, .62, const Color(0xFF8A4B35))
-          ..ventana(7, 24)
-          ..ventana(25, 24)
-          ..puerta(15, 22, 7, 10)
-          ..pon(const ['MlMlM', 'lMlMl'], 26, 30);
-      case Edificio.almacen:
-        return Lienzo(38, 34)
-          ..pared(4, 17, 30, 15, const Color(0xFFB34A3A))
-          ..tejado(1, 5, 36, 14, .34, const Color(0xFF6E4A3A), nevado: .5)
-          ..puerta(12, 20, 14, 12, const Color(0xFF94623F))
-          ..pon(const ['w..........w', '.w........w.', '..w......w..', '...w....w...', '....w..w....', '.....ww.....', '....w..w....', '...w....w...', '..w......w..', '.w........w.'], 13, 21)
-          ..caja(17, 11, 4, 4, const Color(0xFFFFD27A))
-          ..pon(_dibujos['barril']!, 5, 26)
-          ..pon(_dibujos['barril']!, 28, 26)
-          ..pon(_dibujos['saco']!, 32, 28);
-      case Edificio.taller:
-        return Lienzo(38, 38)
-          ..caja(4, 2, 8, 20, const Color(0xFFA0513F))
-          ..pared(4, 2, 8, 20, const Color(0xFFA0513F), piedra: true)
-          ..caja(3, 2, 10, 2, _mas(piedra, -.35))
-          ..caja(3, 1, 10, 1, Colors.white)
-          ..pared(3, 22, 32, 14, piedra, piedra: true)
-          ..tejado(9, 9, 28, 15, .5, const Color(0xFF4F5B7A))
-          ..caja(6, 25, 11, 11, tintaA)
-          ..caja(7, 26, 9, 10, const Color(0xFF7A2B1C))
-          ..pon(const ['...oo....', '..oyyo.o.', '.oyyyyoo.', 'oyywwyyo.', 'dddddddd.', 'dddddddd.'], 7, 30)
-          ..ventana(27, 26, 4, 4)
-          ..pon(const ['ggggggk', 'kggggg.', '..gg...', '.kggk..'], 18, 32);
-      case Edificio.enfermeria:
-        return Lienzo(36, 34)
-          ..pared(4, 18, 28, 14, cal, lisa: true)
-          ..tejado(1, 5, 34, 15, .55, const Color(0xFF2F8C86))
-          ..caja(13, 9, 10, 9, Colors.white)
-          ..caja(17, 10, 2, 7, rojoA)
-          ..caja(14, 12, 8, 2, rojoA)
-          ..ventana(7, 23)
-          ..ventana(25, 23)
-          ..puerta(15, 22, 7, 10, const Color(0xFF2F8C86));
-      case Edificio.escuela:
-        return Lienzo(38, 42)
-          ..pared(14, 10, 10, 12, cal, lisa: true)
-          ..caja(16, 12, 6, 6, tintaA)
-          ..pon(const ['.yy.', 'yYYy', 'yyyy'], 17, 14)
-          ..tejado(12, 2, 14, 9, .75, const Color(0xFF3E5FA0))
-          ..pared(4, 27, 30, 13, const Color(0xFFE0B25A), lisa: true)
-          ..tejado(1, 16, 36, 13, .5, const Color(0xFF3E5FA0), nevado: .35)
-          ..ventana(7, 32, 5, 4)
-          ..ventana(26, 32, 5, 4)
-          ..puerta(15, 30, 8, 10, const Color(0xFF3E5FA0));
-      case Edificio.torre:
-        return Lienzo(24, 50)
-          ..caja(5, 24, 3, 25, const Color(0xFF94623F))
-          ..caja(16, 24, 3, 25, const Color(0xFF6B4632))
-          ..pared(8, 26, 8, 23, const Color(0xFF8A5C3A))
-          ..pon(const ['l......l', '.l....l.', '..l..l..', '...ll...', '..l..l..', '.l....l.', 'l......l'], 8, 30)
-          ..pon(const ['l......l', '.l....l.', '..l..l..', '...ll...', '..l..l..', '.l....l.', 'l......l'], 8, 39)
-          ..pared(2, 19, 20, 7, tronco)
-          ..caja(4, 12, 16, 7, const Color(0xFF3A2A28))
-          ..caja(3, 12, 2, 8, const Color(0xFFC08A57))
-          ..caja(19, 12, 2, 8, const Color(0xFF94623F))
-          ..caja(10, 14, 4, 4, const Color(0xFFFFD27A))
-          ..tejado(1, 4, 22, 9, .9, const Color(0xFF34477F))
-          ..pon(const ['Mrrrr', 'Mrrr.', 'M....'], 12, 1);
-      case Edificio.huerto:
-        final l = Lienzo(38, 30);
-        for (var j = 0; j < 26; j++) {
-          final a = (sqrt(max(0, 1 - pow((26 - j) / 26, 2))) * 17).floor();
-          for (var i = -a; i <= a; i++) {
-            l.punto(18 + i, 3 + j, i == 0 || i % 7 == 0 || j % 8 == 7 ? Colors.white : i < -a * .45 && j < 16 ? const Color(0xFFE8FAFA) : const Color(0xFFA9DBDD));
-          }
-        }
-        l.caja(2, 26, 33, 3, const Color(0xFF6B4632));
-        for (final (x, y) in const [(4, 22), (10, 22), (22, 22), (28, 22), (7, 17), (25, 17)]) {
-          l.pon(_dibujos['mata']!, x, y);
-        }
-        return l
-          ..pon(const ['r.r', '.v.', '.V.'], 13, 23)
-          ..puerta(15, 18, 7, 11, const Color(0xFF58A06B));
-      case Edificio.calabozo:
-        final l = Lienzo(30, 32)..pared(3, 9, 24, 21, const Color(0xFF737B90), piedra: true);
-        for (var x = 2; x < 27; x += 6) {
-          l
-            ..caja(x, 4, 4, 6, const Color(0xFF8D94A6))
-            ..caja(x, 4, 4, 2, Colors.white);
-        }
-        return l
-          ..caja(6, 14, 6, 5, tintaA)
-          ..caja(18, 14, 6, 5, tintaA)
-          ..pon(const ['g.g.g.', 'g.g.g.', 'g.g.g.', 'g.g.g.', 'g.g.g.'], 6, 14)
-          ..pon(const ['g.g.g.', 'g.g.g.', 'g.g.g.', 'g.g.g.', 'g.g.g.'], 18, 14)
-          ..puerta(11, 20, 8, 10, const Color(0xFF454A5C));
-      case Edificio.hoguera:
-        return Lienzo(14, 12)..pon(_dibujos['fuego0']!, 1, 1);
-    }
-  }
-
-  /// Por dentro, sin tejado: paredes, suelo de tablas y muebles. Se ve al acercarse.
-  static ui.Image interior(Edificio e) => _hechos['i${e.name}'] ??= () {
-        final (int w, int h, List<(String, int, int)> cosas) = switch (e) {
-          Edificio.cabana => (32, 23, [('catre', 3, 4), ('catre', 3, 10), ('catre', 21, 4), ('catre', 21, 10), ('mesa', 13, 7)]),
-          Edificio.almacen => (28, 20, [('saco', 3, 4), ('saco', 7, 4), ('barril', 13, 4), ('barril', 18, 4), ('pescado', 3, 11), ('saco', 21, 11)]),
-          Edificio.taller => (30, 21, [('horno', 3, 4), ('yunque', 10, 6), ('mesa', 20, 4), ('mesa', 20, 11)]),
-          Edificio.enfermeria => (30, 21, [('catre', 3, 4), ('catre', 3, 11), ('cruz', 12, 4), ('catre', 20, 4), ('catre', 20, 11)]),
-          Edificio.escuela => (30, 21, [('libros', 4, 4), ('libros', 16, 4), ('pupitre', 4, 11), ('pupitre', 12, 11), ('pupitre', 20, 11)]),
-          Edificio.huerto => (28, 20, [('mata', 4, 4), ('mata', 12, 4), ('mata', 19, 4), ('mata', 4, 11), ('mata', 12, 11), ('mata', 19, 11)]),
-          Edificio.calabozo => (22, 18, [('reja', 7, 4)]),
-          Edificio.torre => (16, 22, [('piedra', 4, 12)]),
-          _ => (22, 16, const <(String, int, int)>[]),
-        };
-        final r = ui.PictureRecorder(), c = Canvas(r), q = Paint()..isAntiAlias = false;
-        void caja(double x, double y, double a, double b, Color k) => c.drawRect(Rect.fromLTWH(x, y, a, b), q..color = k);
-        final a = w.toDouble(), b = h.toDouble(), huerto = e == Edificio.huerto;
-        caja(0, 0, a, b, tintaA);
-        caja(1, 1, a - 2, 2, const Color(0xFFFFFFFF));
-        caja(1, 3, a - 2, b - 4, huerto ? const Color(0xFFCDE6E8) : const Color(0xFF5E3527));
-        caja(2, 3, a - 4, b - 5, huerto ? const Color(0xFF8A6A4C) : e == Edificio.calabozo ? pizarra : const Color(0xFFB9743F));
-        if (!huerto) {
-          for (var y = 6.0; y < b - 3; y += 3) {
-            caja(2, y, a - 4, 1, const Color(0x33401C0C));
-            for (var x = 4 + y * 7 % 9; x < a - 3; x += 9) {
-              caja(x, y - 2, 1, 2, const Color(0x33401C0C));
-            }
-          }
-        }
-        // La puerta.
-        caja(a / 2 - 2, b - 2, 5, 2, const Color(0xFFE2A868));
-        for (final (n, x, y) in cosas) {
-          c.drawImage(de(n), Offset(x.toDouble(), y.toDouble()), q);
-        }
-        if (e == Edificio.torre) {
-          caja(3, 4, 10, 7, const Color(0xFF94623F));
-          caja(5, 5, 6, 4, tintaA);
-        }
-        return r.endRecording().toImageSync(w, h);
-      }();
-
-  /// Lo que no cambia en toda la partida: nieve, lago, ruinas, caminos y bosque. Se pinta una vez.
-  static ui.Image terreno(int semilla, {bool verde = false}) => _hechos['terreno$semilla$verde'] ??= () {
-        // En primavera, el mismo sitio sin nieve.
-        final nieve = verde ? const Color(0xFF9DBB5C) : _nieve, nieve2 = verde ? const Color(0xFF86A84C) : _nieve2, sombraNieve = verde ? const Color(0xFF6F9142) : _sombra;
-        final z = Random(semilla), r = ui.PictureRecorder(), c = Canvas(r), q = Paint()..isAntiAlias = false;
-        void p(double x, double y, Color k, [double a = 1, double b = 1]) => c.drawRect(Rect.fromLTWH(x.floorToDouble(), y.floorToDouble(), a, b), q..color = k);
-        p(0, 0, nieve, ancho, ancho);
-        for (var k = 0; k < 900; k++) {
-          p(z.nextDouble() * ancho, z.nextDouble() * ancho, nieve2, z.nextBool() ? 2 : 1);
-        }
-        // El lago helado, con su agujero para pescar.
-        double borde(double a) => 78 + 9 * sin(a * 3 + 1) + 5 * sin(a * 7);
-        const lx = 50.0, ly = 392.0;
-        for (var y = -96.0; y < 56; y++) {
-          for (var x = -50.0; x < 98; x++) {
-            final d = sqrt(x * x * .8 + y * y * 1.5), n = borde(atan2(y, x));
-            if (d < n) p(lx + x, ly + y, d > n - 2 ? (verde ? const Color(0xFFD9C98F) : Colors.white) : d > n - 5 ? (verde ? const Color(0xFF8CC7C4) : const Color(0xFFCFE3EC)) : d > n - 11 ? const Color(0xFF6FA9BF) : (x + sin(y * .9) * 6).round() % 23 < 5 && y % 6 == 0 ? const Color(0xFF7DB8CC) : d < n * .55 ? const Color(0xFF3B7391) : const Color(0xFF4B88A5));
-          }
-        }
-        // Lo que quedó de la ciudad.
-        for (final (x, y, w, h) in const [(352.0, 44.0, 38.0, 26.0), (396.0, 70.0, 26.0, 22.0), (350.0, 84.0, 24.0, 20.0)]) {
-          p(x - 7, y + 5, sombraNieve, w, h);
-          p(x, y, tintaA, w, h);
-          p(x + 2, y + 2, const Color(0xFF8C93A5), w - 4, h - 4);
-          for (var k = 0; k < 26; k++) {
-            p(x + 2 + z.nextDouble() * (w - 6), y + 2 + z.nextDouble() * (h - 5), [pizarra, nieve, humo][z.nextInt(3)], 1.0 + z.nextInt(3), 1.0 + z.nextInt(2));
-          }
-          p(x + w * .3, y - 1, nieve, 7, 5);
-          p(x + w - 3, y + h * .5, nieve, 4, 6);
-        }
-        // Caminos de puntos, como en un mapa dibujado a mano.
-        for (final (a, b) in const [(Punto(28, 39), Punto(15, 45)), (Punto(39, 28), Punto(46, 12)), (Punto(28, 17), Punto(28, 7)), (Punto(17, 28), Punto(6, 24)), (Punto(28, 39), Punto(30, 55)), (Punto(39, 28), Punto(55, 31))]) {
-          for (var t = 0.0; t < a.a(b); t += .55) {
-            final s = a.hacia(b, t);
-            p(s.x * pz + sin(t * .8) * 4, s.y * pz + cos(t * .7) * 3, humo);
-          }
-        }
-        // El bosque, de arriba abajo para que los de delante tapen a los de detrás.
-        final arboles = <(double, double, int)>[];
-        for (var k = 0; k < 1500 && arboles.length < 330; k++) {
-          final x = z.nextDouble() * lado, y = z.nextDouble() * lado, s = Punto(x, y), d = s.a(centro);
-          if (x > muroA - 2.2 && x < muroB + 2.2 && y > muroA - 1.5 && y < muroB + 3.6) continue;
-          if (s.a(const Punto(7, 47)) < 14 || s.a(const Punto(47, 9)) < 7 || s.a(const Punto(45, 45)) < 6) continue;
-          if ((x - 28).abs() < 1.6 || (y - 27).abs() < 1.6) continue;
-          // Más espeso cuanto más lejos.
-          if (z.nextDouble() > (d - 12) / 20) continue;
-          arboles.add((x * pz, y * pz, 9 + z.nextInt(14)));
-        }
-        arboles.sort((a, b) => a.$2.compareTo(b.$2));
-        for (final (x, y, h) in arboles) {
-          for (var k = 0; k < h; k++) {
-            final w = ((h - k) * .32).floorToDouble();
-            p(x - k * .55 - w, y + k * .5 - 1, sombraNieve, w * 2 + 1);
-          }
-        }
-        for (final (x, y, h) in arboles) {
-          verde && h % 3 == 0 ? _roble(p, x, y, h) : _pino(p, z, x, y, h, verde);
-        }
-        for (var k = 0; k < 26; k++) {
-          final x = z.nextDouble() * (ancho - 10), y = z.nextDouble() * (ancho - 10), s = Punto(x / pz, y / pz);
-          if (s.a(centro) < 18 || s.a(const Punto(7, 47)) < 15) continue;
-          p(x - 3, y + 4, sombraNieve, 9, 3);
-          c.drawImage(de('piedra'), Offset(x.floorToDouble(), y.floorToDouble()), q);
-        }
-        c.drawImage(de('ciervo'), const Offset(150, 62), q);
-        c.drawImage(de('ciervo'), const Offset(404, 262), q);
-        return r.endRecording().toImageSync(ancho.toInt(), ancho.toInt());
-      }();
-
-  /// Un pino: ramas en dientes de sierra, con nieve en la mitad de los píxeles.
-  static void _pino(void Function(double, double, Color, [double, double]) p, Random z, double x, double y, int h, bool verde) {
-    for (var k = 0; k < h; k++) {
-      final base = k * .36, w = (base - (k % 4 == 0 ? 2 : k % 4 == 1 ? 1 : 0)).clamp(0, 9).floor() + (k > 2 ? z.nextInt(2) : 0);
-      for (var i = -w; i <= w; i++) {
-        p(x + i, y - h + k, (i + k) % 2 == 0 || i.abs() == w || z.nextInt(5) == 0 ? tintaA : verde ? (i < 0 ? const Color(0xFF4F8A4A) : const Color(0xFF2C5A3C)) : i < 0 ? Colors.white : pizarra);
-      }
-    }
-    p(x, y, tintaA, 1, 2);
-  }
-
-  /// Un árbol de copa redonda, para la primavera.
-  static void _roble(void Function(double, double, Color, [double, double]) p, double x, double y, int h) {
-    final r = h * .36;
-    p(x - 1, y - 3, const Color(0xFF6B4632), 2, 4);
-    for (var j = -r; j <= r; j++) {
-      for (var i = -r; i <= r; i++) {
-        final d = sqrt(i * i + j * j) + sin(i * 2 + j) * .5;
-        if (d <= r) p(x + i, y - r - 2 + j, d > r - 1.1 ? tintaA : i + j < -r * .5 ? const Color(0xFF9CCB5A) : i + j > r * .6 ? const Color(0xFF3F7F45) : const Color(0xFF66A34C));
-      }
-    }
-  }
 }

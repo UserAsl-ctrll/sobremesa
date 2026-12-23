@@ -8,7 +8,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en píxeles, y ninguna partida se repite. Comer es apuñalar; las pistolas, bazucas y cestas hay que ganárselas. Una tragaperras decide la ley de cada ronda, salen barreras del suelo y quien mata evoluciona: alma, forzudo y leyenda | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o un asalto de nueve tableros con jefes |
-| **Empalizada** | Simulador de gobierno. Dieciocho personas con memoria, un muro y zombis fuera. Democracia, dictadura o comunismo, facciones que se organizan solas y tres inviernos, hasta la primavera | 1 |
+| **Empalizada** | Simulador de gobierno. Dieciocho personas con memoria, un muro y zombis fuera. Democracia, dictadura o comunismo, facciones que se organizan solas, máquinas en las puertas, expediciones y otras tres aldeas con las que tratar, hasta la primavera | 1 |
 | **Póker** | Se aprende jugando: ocho clases y consejos en plena partida. Seis tipos con fichas de mentira, mesa de fieltro y tomates que volar. Quien queda en último lugar paga prenda | 1 contra hasta cinco rivales de la app, sin internet; de 2 a 6 en un solo móvil que se pasa; o cada cual con el suyo en la misma wifi |
 | **Un plato de más** | Una casa, seis cenas y seis asesinatos encadenados. Registra, coloca a cada persona y descubre qué dabas por hecho | 1, 6 casos con historia y 40 sueltos |
 | **Picante** | Sirve cartas boca abajo y di que llevan el plato pedido. A quien pillen mintiendo, se come un picante | Mano a mano contra la app o contra otra persona en el mismo móvil, o mesa de hasta 5 |
@@ -26,7 +26,10 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Oficios, leyes, edificios, inventos y armas de Empalizada | `lib/aldea_datos.dart`: listas de nombres, textos y números. Añadir una ley o un edificio es añadir una línea; su efecto especial, si lo tiene, va en `lib/aldea_reglas.dart` |
 | Cómo siente, recuerda y actúa la gente de Empalizada | `razonesApoyo` y `razonesAnimo` en `lib/aldea_reglas.dart`. La pantalla enseña esas mismas razones. Después, `dart run herramientas/aldea.dart` |
 | Facciones, consejo y plan de Empalizada | `lib/aldea_poder.dart`. Qué defiende cada facción, lo duro de cada invierno y las clases de zombi son números en `lib/aldea_datos.dart` |
-| Dibujos y mapa de Empalizada | Los dibujos, en `lib/aldea_dibujos.dart`: una letra, un píxel, y la gente se monta por capas. El mapa, en `lib/aldea_mapa.dart`. Pantallas, `lib/aldea.dart` y `lib/aldea_paneles.dart` |
+| Máquinas, expediciones y otras aldeas de Empalizada | `lib/aldea_mundo.dart`. Lo que cuesta y hace cada máquina, y lo que hay en cada sitio, son números en `lib/aldea_datos.dart` |
+| Edificios, isla y ruinas de Empalizada | `lib/aldea_maqueta.dart`, en isométrico. Un edificio nuevo es un caso más en `_levanta`, con tres piezas: `izq` (pared al sur), `der` (pared al este) y `manto` (tejados y suelos) |
+| Gente, iconos y mapa de Empalizada | Gente e iconos, en `lib/aldea_dibujos.dart`: una letra, un píxel. Lo que se ve y en qué orden, en `lib/aldea_mapa.dart` |
+| Pantallas de Empalizada | `lib/aldea.dart` y `lib/aldea_paneles.dart`; el mapa del mundo, `lib/aldea_fuera.dart`. Botones, barras, tarjetas y colores, una sola vez en `lib/aldea_piezas.dart` |
 | Reglas, ciegas y forma de jugar de la app en el póker | `lib/poquer_reglas.dart`, y después `dart run herramientas/poquer.dart 30 texas` (o el tipo que toque) |
 | Los tipos de póker | `enum Tipo` en `lib/poquer_reglas.dart`: nombre, texto, cartas y descartes. El menú, la sala y la red los leen de ahí |
 | Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. La mesa de póker, `lib/poquer_red.dart`; el duelo de Pólvora, `lib/polvora_red.dart` |

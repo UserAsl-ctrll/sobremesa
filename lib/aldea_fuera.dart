@@ -1,0 +1,238 @@
+part of 'aldea.dart';
+
+/// El color de cada forma de gobierno en las banderas del mapa.
+const _banderas = {Gobierno.democracia: Color(0xFF3E74A8), Gobierno.dictadura: Color(0xFF454A5C), Gobierno.comunismo: rojoA};
+
+String _trato(double t) => t > 45 ? 'Os aprecian' : t > 12 ? 'Os miran bien' : t > -12 ? 'Ni bien ni mal' : t > -30 ? 'Desconfían de vosotros' : 'Os la tienen jurada';
+String _peligro(double r) => r < .12 ? 'poco' : r < .25 ? 'algo' : r < .42 ? 'bastante' : 'muchísimo';
+
+/// El mapa grande: todo a tinta, y el color solo en las banderas y en quien viaja.
+class _MundoPintor extends CustomPainter {
+  _MundoPintor(this.a, this.lugar, this.aldea);
+  final Aldea a;
+  final int lugar, aldea;
+  @override
+  bool shouldRepaint(_MundoPintor o) => true;
+  @override
+  void paint(Canvas c, Size s) {
+    final e = s.width / mundoAncho, q = Paint()..filterQuality = FilterQuality.none..isAntiAlias = false, tinta = Paint()..color = tintaA;
+    c.save();
+    c.scale(e);
+    c.drawImage(Dibujos.mundo(), Offset.zero, q);
+    final (hx, hy) = casaMundo;
+    void senda(double x, double y, Color k, double grosor) {
+      final n = (Offset(x - hx, y - hy).distance / 3.4).floor();
+      for (var i = 3; i < n - 2; i++) {
+        final t = i / n, dy = sin(t * pi) * -5;
+        c.drawRect(Rect.fromLTWH((hx + (x - hx) * t).roundToDouble(), (hy + (y - hy) * t + dy).roundToDouble(), grosor, grosor), Paint()..color = k);
+      }
+    }
+
+    void pon(String n, double x, double y, {bool elegido = false}) {
+      final i = Dibujos.de(n);
+      if (elegido) c.drawOval(Rect.fromCenter(center: Offset(x, y + i.height / 2 - 1), width: i.width + 9, height: 8), Paint()..color = brasa);
+      c.drawImage(i, Offset((x - i.width / 2).roundToDouble(), (y - i.height / 2).roundToDouble()), q);
+    }
+
+    for (final (i, l) in a.lugares.indexed) {
+      senda(l.x, l.y, i == lugar ? brasa : humo, i == lugar ? 1.6 : 1);
+      pon('m_${l.sitio.name}', l.x, l.y, elegido: i == lugar);
+    }
+    for (final (i, v) in a.vecinas.indexed) {
+      senda(v.x, v.y, i == aldea ? brasa : humo, i == aldea ? 1.6 : 1);
+      pon(!v.conocida ? 'm_nose' : v.caida ? 'm_caida' : 'm_aldea', v.x, v.y, elegido: i == aldea);
+      if (!v.conocida || v.caida) continue;
+      c.drawRect(Rect.fromLTWH(v.x.roundToDouble() + 2, v.y.roundToDouble() - 15, 1, 9), tinta);
+      c.drawRect(Rect.fromLTWH(v.x.roundToDouble() + 3, v.y.roundToDouble() - 15, 7, 4), Paint()..color = _banderas[v.gobierno]!);
+      if (v.aliada) c.drawImage(Dibujos.de('amor'), Offset(v.x.roundToDouble() - 14, v.y.roundToDouble() - 13), q);
+    }
+    pon('m_casa', hx, hy);
+    for (final x in a.expediciones) {
+      final (dx, dy) = x.aldea >= 0 ? (a.vecinas[x.aldea].x, a.vecinas[x.aldea].y) : (a.lugares[x.lugar].x, a.lugares[x.lugar].y);
+      final ahora = a.dia + a.hora / 24, ida = x.llega + 8 / 24, vuelta = x.vuelve + 8 / 24, sale = x.sale + 8 / 24;
+      final t = (ahora < ida ? (ahora - sale) / max(.1, ida - sale) : 1 - (ahora - ida) / max(.1, vuelta - ida)).clamp(.12, .95), y = hy + (dy - hy) * t - sin(t * pi) * 5;
+      final i = Dibujos.de(x.viaje == Viaje.barco ? 'barco1' : x.viaje == Viaje.trineo ? 'trineo' : 'm_gente');
+      c.drawImageRect(i, Rect.fromLTWH(0, 0, i.width.toDouble(), i.height.toDouble()), Rect.fromCenter(center: Offset(hx + (dx - hx) * t, y - 3), width: i.width * .8, height: i.height * .8), q);
+    }
+    c.restore();
+    // Los nombres, a tamaño de letra normal.
+    void nombre(String t, double x, double y) {
+      final l = TextPainter(text: TextSpan(text: t, style: ax(13)), textDirection: TextDirection.ltr, textAlign: TextAlign.center)..layout(maxWidth: 110);
+      final o = Offset((x * e - l.width / 2).clamp(3, s.width - l.width - 3), y * e);
+      c.drawRect((o & l.size).inflate(2), Paint()..color = const Color(0xE6FFFFFF));
+      l.paint(c, o);
+    }
+
+    for (final v in a.vecinas) {
+      if (v.conocida) nombre(v.nombre, v.x, v.y + 9);
+    }
+    if (lugar >= 0) nombre(a.lugares[lugar].sitio.nombre, a.lugares[lugar].x, a.lugares[lugar].y + 9);
+  }
+}
+
+Future<void> _panelMundo(BuildContext context, Aldea a) {
+  var lugar = -1, aldea = -1, mision = Mision.buscar, viaje = Viaje.pie;
+  final van = <Persona>{}, ficha = GlobalKey();
+  String? dicho;
+  return _panel(context, 'Al otro lado del bosque', (x, pinta) {
+    void elige(int l, int v) {
+      toque();
+      lugar = l;
+      aldea = v;
+      dicho = null;
+      mision = v >= 0 ? Mision.comerciar : Mision.buscar;
+      final agua = l >= 0 && a.lugares[l].sitio.agua;
+      viaje = agua ? Viaje.barco : a.puedeViaje(Viaje.trineo) ? Viaje.trineo : Viaje.pie;
+      van.removeWhere((p) => !a.disponibles.contains(p));
+      pinta();
+      // Se elija donde se elija, la ficha queda a la vista.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (ficha.currentContext case final c? when c.mounted) unawaited(Scrollable.ensureVisible(c, alignment: .3, duration: const Duration(milliseconds: 250)));
+      });
+    }
+
+    final v = aldea >= 0 ? a.vecinas[aldea] : null, l = lugar >= 0 ? a.lugares[lugar] : null, gente = van.toList(), pega = a.pega(lugar, viaje, gente), dias = a.diasIda(lugar) * 2;
+    return [
+      if (dicho != null) _dicho(dicho!),
+      LayoutBuilder(
+        builder: (_, z) => GestureDetector(
+          key: const ValueKey('mundo'),
+          onTapUp: (d) {
+            final e = z.maxWidth / mundoAncho, p = Punto(d.localPosition.dx / e, d.localPosition.dy / e);
+            final todos = [for (final (i, l) in a.lugares.indexed) (Punto(l.x, l.y).a(p), i, -1), for (final (i, v) in a.vecinas.indexed) if (v.conocida && !v.caida) (Punto(v.x, v.y).a(p), -1, i)]..sort((a, b) => a.$1.compareTo(b.$1));
+            if (todos.first.$1 < 16) elige(todos.first.$2, todos.first.$3);
+          },
+          child: Container(
+            decoration: BoxDecoration(border: Border.all(color: tintaA, width: 2)),
+            child: AspectRatio(aspectRatio: mundoAncho / mundoAlto, child: CustomPaint(painter: _MundoPintor(a, lugar, aldea))),
+          ),
+        ),
+      ),
+      for (final e in a.expediciones)
+        _caja([
+          Text('${e.gente.isEmpty && e.caidos.isEmpty ? 'Nadie' : [...e.gente, ...e.caidos].map((p) => p.nombre).join(', ')}, ${e.viaje.nombre.toLowerCase()}', style: ax(18)),
+          Text('${e.aldea >= 0 ? 'A ${a.vecinas[e.aldea].nombre}' : a.lugares[e.lugar].sitio.nombre}. ${a.dia < e.vuelve ? 'Vuelven el día ${e.vuelve}.' : 'Tendrían que haber vuelto ya.'}', style: ax(16, color: a.dia < e.vuelve ? pizarra : rojoA)),
+        ], viva: true),
+      if (v == null && l == null) ...[
+        const SizedBox(height: 10),
+        Text('Elige un sitio en el mapa o aquí debajo. Quien sale no trabaja, no vota y puede no volver.', style: ax(17)),
+      ] else
+        _caja([
+          Row(key: ficha, children: [
+            Expanded(child: Text(v?.nombre ?? l!.sitio.nombre, key: const ValueKey('elegido'), style: ax(22, color: _naranja))),
+            if (v != null) Container(width: 22, height: 14, color: _banderas[v.gobierno]),
+          ]),
+          if (v != null) ...[
+            Text('${v.gobierno.o.nombre}. Unas ${v.gente.round()} personas. Habla por ellas ${v.lider}. ${v.riqueza > 60 ? 'Viven bien.' : v.riqueza < 28 ? 'Pasan hambre.' : 'Van tirando.'}', style: ax(16)),
+            Text('${_trato(v.trato)}.${v.aliada ? ' Tenéis una alianza.' : ''}', style: ax(17, color: v.trato < -12 ? rojoA : tintaA)),
+            _barra((v.trato + 100) / 200, color: _banderas[v.gobierno]!),
+            Text('Les sobra ${a.falta(v.vende)} y les falta ${a.falta(v.compra)}.', style: ax(16)),
+            const SizedBox(height: 8),
+            for (final m in Mision.values)
+              if (m != Mision.buscar && !(m == Mision.alianza && v.aliada))
+                Padding(padding: const EdgeInsets.only(bottom: 6), child: Boton(m.nombre, () {
+                  toque();
+                  mision = m;
+                  pinta();
+                }, key: ValueKey('mision_${m.name}'), fuerte: mision == m, sub: m.texto)),
+          ] else ...[
+            Text('${l!.sitio.texto}.', style: ax(16)),
+            Text(l.queda < .3 ? 'Ya casi no queda nada que llevarse.' : 'Puede haber: ${l.sitio.botin.keys.map((k) => a.falta(k)).join(' y ')}.', style: ax(16)),
+          ],
+          const SizedBox(height: 6),
+          Text('Cómo van', style: ax(18)),
+          const SizedBox(height: 4),
+          for (final t in Viaje.values)
+            if (l != null && l.sitio.agua ? t == Viaje.barco : t != Viaje.barco)
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: Boton(t.nombre, a.puedeViaje(t, agua: t == Viaje.barco) ? () {
+                toque();
+                viaje = t;
+                pinta();
+              } : null, key: ValueKey('viaje_${t.name}'), fuerte: viaje == t, sub: a.enViaje(t) != null ? 'Está fuera' : t == Viaje.barco && !a.puedeViaje(t, agua: true) ? 'Hace falta descubrir las redes, que traen un bote' : 'Cada persona carga ${t.carga.round()}')),
+          Text('Quién va: ${van.length} de 6', style: ax(18)),
+          for (final p in a.disponibles)
+            Semantics(
+              selected: van.contains(p),
+              button: true,
+              child: InkWell(
+                key: ValueKey('va${p.id}'),
+                onTap: () {
+                  toque();
+                  if (!van.remove(p) && van.length < 6) van.add(p);
+                  pinta();
+                },
+                child: Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  color: van.contains(p) ? const Color(0xFFFFE7B8) : null,
+                  child: Row(children: [
+                    _sello(p, 34, papel2),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('${p.nombre}. ${_oficio(p)}. ${p.rasgos.map((r) => r.nombre.toLowerCase()).join(' y ')}', style: ax(16))),
+                    Container(width: 26, height: 26, padding: const EdgeInsets.all(4), decoration: _hoja(van.contains(p) ? salvia : Colors.white), child: van.contains(p) ? const Icono('bien', 18) : null),
+                  ]),
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+          if (gente.isNotEmpty) Text('Son $dias días y ${a.provisiones(gente.length, lugar).round()} raciones. Peligro: ${mision == Mision.saquear ? 'depende de cuántos sean' : _peligro(a.riesgo(lugar, gente))}.', style: ax(17)),
+          const SizedBox(height: 6),
+          Boton('Que salgan', pega == null ? () {
+            a.manda(lugar, aldea, mision, viaje, gente);
+            dicho = a.cronica.last.$2;
+            van.clear();
+            lugar = aldea = -1;
+            toque();
+            pinta();
+          } : null, key: const ValueKey('sale'), sub: pega),
+        ], viva: true),
+      const SizedBox(height: 14),
+      Text('Otras aldeas', style: ax(21, color: _naranja)),
+      for (final (i, v) in a.vecinas.indexed)
+        InkWell(
+          key: ValueKey('vecina$i'),
+          onTap: v.conocida && !v.caida ? () => elige(-1, i) : null,
+          child: _fila(!v.conocida ? 'm_nose' : v.caida ? 'm_caida' : 'm_aldea', v.conocida ? v.nombre : 'Hay humo de chimeneas', !v.conocida ? 'Todavía no sabéis quiénes son' : v.caida ? 'Ya no queda nadie' : '${v.gobierno.o.nombre}. ${_trato(v.trato)}'),
+        ),
+      const SizedBox(height: 14),
+      Text('Sitios', style: ax(21, color: _naranja)),
+      for (final (i, l) in a.lugares.indexed)
+        InkWell(key: ValueKey('lugar$i'), onTap: () => elige(i, -1), child: _fila('m_${l.sitio.name}', l.sitio.nombre, l.queda < .3 ? 'Casi vacío' : '${l.sitio.texto}. ${l.sitio.dias == 1 ? 'Un día' : '${l.sitio.dias} días'} de ida')),
+    ];
+  }, icono: 'i_mundo', color: salvia);
+}
+
+Widget _fila(String dibujo, String t, String s) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(children: [
+        _lamina(_dibujo(dibujo), ancho: 58, alto: 50, fondo: papel2),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: ax(19)), Text(s, style: ax(16, color: pizarra))])),
+      ]),
+    );
+
+/// Las cuatro puertas, y qué máquina guarda cada una.
+List<Widget> _maquinas(Aldea a, VoidCallback pinta) => [
+      const SizedBox(height: 16),
+      Text('Máquinas en las puertas', style: ax(21, color: _naranja)),
+      Text('Cada máquina la maneja alguien de Guardia. ${a.artilleros == 0 ? 'Ahora no hay nadie que pueda.' : 'Ahora podéis manejar ${min(a.artilleros, puestos.length)}.'}', style: ax(16)),
+      if (!Maquina.values.any(a.conoce)) Text('Todavía no sabéis hacer ninguna. Investigad en Defensa: hachas, troncos dobles, ballestas o pólvora.', key: const ValueKey('sin_maquinas'), style: ax(16, color: pizarra)),
+      if (Maquina.values.any(a.conoce))
+        for (var k = 0; k < puestos.length; k++)
+          _caja([
+            Row(children: [
+              Expanded(child: Text('Puerta ${const ['norte', 'sur', 'oeste', 'este'][k]}: ${a.maquinas[k]?.nombre.toLowerCase() ?? 'nada'}', style: ax(18))),
+              if (a.maquinas[k] case final m?) RawImage(image: Dibujos.de('maquina${m.index}'), scale: .5, filterQuality: FilterQuality.none),
+            ]),
+            for (final m in Maquina.values)
+              if (a.conoce(m) && a.maquinas[k] != m)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Boton('Montar ${m.nombre.toLowerCase()}', a.puedeMontar(m, k) ? () {
+                    toque('martillo');
+                    a.monta(m, k);
+                    pinta();
+                  } : null, key: ValueKey('monta_${m.name}$k'), fuerte: false, sub: '${m.texto}. ${m.madera} de madera${m.hierro > 0 ? ' y ${m.hierro} de hierro' : ''}'),
+                ),
+          ]),
+    ];

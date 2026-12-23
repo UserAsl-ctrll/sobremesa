@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sobremesa/aldea_reglas.dart';
@@ -339,5 +340,152 @@ void main() {
         expect(t.contains('null') || t.contains('—') || t.contains('  ') || t.contains(' .'), isFalse, reason: t);
       }
     }
+  });
+
+  /// Una aldea con sitio y despensa para mandar gente fuera.
+  Aldea lista(int semilla, [Gobierno g = Gobierno.democracia]) => Aldea(semilla: semilla, gobierno: g)
+    ..reparte(guardias: 4)
+    ..comida = 300
+    ..madera = 300
+    ..hierro = 60;
+  void corre(Aldea a, bool Function() f) {
+    while (a.final_ == null && !f()) {
+      a.asuntos.isEmpty ? a.tic() : a.responde(a.asuntos.first.opciones.length - 1);
+    }
+  }
+
+  test('cada partida tiene su mapa, con siete sitios y tres aldeas de gobiernos distintos', () {
+    final a = Aldea(semilla: 1), b = Aldea(semilla: 2);
+    expect(a.lugares.length, Sitio.values.length);
+    expect({for (final v in a.vecinas) v.gobierno}, hasLength(3));
+    expect({for (final v in a.vecinas) v.nombre}, hasLength(3));
+    expect(a.vecinas.every((v) => v.vende != v.compra), isTrue);
+    expect([for (final v in a.vecinas) v.nombre], isNot([for (final v in b.vecinas) v.nombre]));
+  });
+
+  test('quien se va de expedición no come ni vota, y al volver trae lo que carga', () {
+    var vueltas = 0;
+    for (var s = 0; s < 12; s++) {
+      final a = lista(s), n = a.gente.length, van = a.disponibles.take(4).toList(), come = a.gastoComida, antes = a.comida;
+      expect(a.manda(0, -1, Mision.buscar, Viaje.trineo, van), isTrue);
+      expect(a.gente.length, n - 4);
+      expect(a.gastoComida, lessThan(come));
+      expect(a.comida, closeTo(antes - a.provisiones(4, 0), .01));
+      expect(a.todos.length, n);
+      expect(a.pega(0, Viaje.trineo, a.disponibles.take(1).toList()), isNotNull, reason: 'el trineo está fuera');
+      // Se guarda y se abre a mitad de camino.
+      final b = Aldea.deJson(jsonDecode(jsonEncode(a.aJson())) as Map<String, dynamic>);
+      corre(b, () => b.expediciones.isEmpty);
+      if (b.final_ != null) continue;
+      vueltas++;
+      expect(b.todos.length, b.gente.length);
+      expect(b.lugares[0].queda, lessThan(a.lugares[0].queda));
+      final ids = {for (final p in b.gente) p.id};
+      expect(ids.length, b.gente.length);
+      for (final p in b.gente) {
+        expect(p.pareja < 0 || ids.contains(p.pareja), isTrue);
+        expect(p.trato.keys.every(ids.contains), isTrue);
+      }
+    }
+    expect(vueltas, greaterThan(8));
+  });
+
+  test('no se puede vaciar la aldea, ni ir a la isla andando, ni salir sin comida', () {
+    final a = lista(3), l = a.disponibles;
+    expect(a.pega(0, Viaje.pie, l.take(7).toList()), contains('seis'));
+    expect(a.pega(5, Viaje.pie, l.take(2).toList()), isNotNull);
+    expect(a.pega(5, Viaje.barco, l.take(2).toList()), isNotNull);
+    a.inventos.add(Invento.redes);
+    expect(a.pega(5, Viaje.barco, l.take(2).toList()), isNull);
+    a.comida = 0;
+    expect(a.pega(5, Viaje.barco, l.take(2).toList()), contains('comida'));
+  });
+
+  test('las máquinas cuestan, disparan solas con guardia y matan antes de llegar al muro', () {
+    for (final m in Maquina.values) {
+      final a = lista(4)..paso = 100;
+      expect(a.puedeMontar(m, 1), isFalse);
+      a.inventos.add(m.tras.first);
+      final madera = a.madera;
+      a.monta(m, 1);
+      expect(a.maquinas[1], m);
+      expect(a.madera, madera - m.madera);
+      void horda(Aldea a) {
+        for (var k = 0; k < 6; k++) {
+          a.zombis.add(Zombi(9000 + k, Punto(27.0 + k * .4, 48), 3));
+        }
+      }
+
+      horda(a);
+      final sin = lista(4)
+        ..paso = 100
+        ..guerra = false;
+      horda(sin);
+      for (final x in [a, sin]) {
+        for (var k = 0; k < 14; k++) {
+          x.tic();
+        }
+      }
+      expect(a.tiros.isNotEmpty || a.bajas > 0, isTrue, reason: m.nombre);
+      expect(a.bajas, greaterThan(sin.bajas), reason: m.nombre);
+      // Sin guardia, no dispara nadie.
+      final solo = lista(4)
+        ..paso = 100
+        ..inventos.add(m.tras.first)
+        ..monta(m, 1);
+      for (final p in solo.gente) {
+        if (p.oficio == Oficio.guardia) p.oficio = null;
+      }
+      horda(solo);
+      for (var k = 0; k < 6; k++) {
+        solo.tic();
+      }
+      expect(solo.tiros, isEmpty);
+    }
+  });
+
+  test('comerciar cambia lo que les falta por lo que les sobra; saquear trae enemigos', () {
+    final a = lista(6)..medicina = 40, v = a.vecinas.first..conocida = true, otra = a.vecinas[1].trato;
+    a.manda(-1, 0, Mision.comerciar, Viaje.trineo, a.disponibles.take(2).toList());
+    expect(a.expediciones.single.carga[v.compra], greaterThan(0));
+    corre(a, () => a.expediciones.isEmpty || a.expediciones.first.llegado);
+    expect(a.expediciones.single.carga.keys, [v.vende]);
+    expect(a.expediciones.single.carga[v.vende], greaterThan(0));
+    corre(a, () => a.expediciones.isEmpty);
+    final antes = v.trato;
+    a.comida = 300;
+    expect(a.manda(-1, 0, Mision.saquear, Viaje.trineo, a.disponibles.take(5).toList()), isTrue);
+    corre(a, () => a.expediciones.isEmpty || a.expediciones.first.llegado);
+    expect(v.trato, lessThan(min(antes, -40)));
+    expect(a.vecinas[1].trato, lessThan(otra + 40));
+  });
+
+  test('quien viene a robar no convierte a nadie, y huye si pierde a la mitad', () {
+    var asaltos = 0;
+    for (var s = 0; s < 40 && asaltos < 5; s++) {
+      final a = lista(s);
+      a.vecinas.first
+        ..conocida = true
+        ..trato = -80;
+      a.marcas['asalto_de'] = 0;
+      corre(a, () => a.zombis.isNotEmpty);
+      if (a.zombis.isEmpty || a.zombis.first.tipo != Muerto.saqueador) continue;
+      asaltos++;
+      corre(a, () => a.zombis.isEmpty);
+      expect(a.gente.every((p) => p.mordida < 0), isTrue);
+    }
+    expect(asaltos, 5);
+  });
+
+  test('una partida de la 0.17 se abre y estrena mundo', () {
+    final j = jsonDecode(jsonEncode(lista(2).aJson())) as Map<String, dynamic>
+      ..['v'] = 2
+      ..remove('lu')
+      ..remove('ve')
+      ..remove('ep')
+      ..remove('mq');
+    final a = Aldea.deJson(j);
+    expect(a.vecinas, hasLength(3));
+    expect(a.expediciones, isEmpty);
   });
 }

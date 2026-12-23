@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/aldea.dart';
+import 'package:sobremesa/aldea_maqueta.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 
 import 'ayuda.dart';
@@ -34,7 +36,7 @@ Aldea vivida(int semilla, int dia, [Gobierno g = Gobierno.democracia]) {
 /// Una partida parada en cada tipo de asunto, como texto guardado.
 final Map<String, String> asuntos = () {
   final vistos = <String, String>{};
-  for (var s = 0; s < 60 && vistos.length < 17; s++) {
+  for (var s = 0; s < 60 && vistos.length < 27; s++) {
     final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3]);
     if (s % 3 == 1) a.leyes[Ley.informantes] = 1;
     while (a.final_ == null && a.dia < 42) {
@@ -43,7 +45,10 @@ final Map<String, String> asuntos = () {
         a.responde(s % a.asuntos.first.opciones.length);
         continue;
       }
-      if (a.paso % 144 == 0) a.reparte(guardias: 4);
+      if (a.paso % 144 == 0) {
+        a.reparte(guardias: 4);
+        a.manda(s % 5, -1, Mision.buscar, Viaje.pie, a.disponibles.take(3).toList());
+      }
       a.tic();
     }
   }
@@ -56,7 +61,7 @@ void main() {
   for (final (tam, letra) in tamanos) {
     testWidgets('todo cabe en ${tam.width.toInt()}×${tam.height.toInt()} con letra $letra', (t) async {
       final a = vivida(3, 12, Gobierno.comunismo), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
-      for (final p in ['cuentas', 'panel_trabajo', 'panel_leyes', 'panel_obras', 'panel_saber', 'panel_gente', 'panel_diario']) {
+      for (final p in ['cuentas', 'panel_trabajo', 'panel_leyes', 'panel_obras', 'panel_saber', 'panel_mundo', 'panel_gente', 'panel_diario']) {
         await t.tap(k(p));
         await t.pumpAndSettle();
         expect(k('cierra'), findsOneWidget, reason: p);
@@ -73,7 +78,7 @@ void main() {
     });
 
     testWidgets('cada asunto cabe en ${tam.width.toInt()} con letra $letra', (t) async {
-      expect(asuntos.length, greaterThanOrEqualTo(16), reason: '${asuntos.keys}');
+      expect(asuntos.length, greaterThanOrEqualTo(22), reason: '${asuntos.keys}');
       for (final s in asuntos.values) {
         final a = Aldea.deJson(jsonDecode(s) as Map<String, dynamic>);
         final tipo = a.asuntos.first.tipo, n = a.asuntos.length;
@@ -146,8 +151,8 @@ void main() {
       if (q != p) q.sitio = const Punto(20, 20);
     }
     // La vista empieza centrada en la hoguera.
-    final r = t.getRect(k('mapa')), e = r.size.shortestSide / (24.5 * 8);
-    await t.tapAt(r.center + Offset(0, 5 * 8 * e));
+    final r = t.getRect(k('mapa')), e = min(r.width, r.height * .8) / 232;
+    await t.tapAt(r.center + (iso(const Punto(28, 33), 9) - iso(centro)) * e);
     await t.pumpAndSettle();
     expect(find.text('${p.nombre}, ${p.edad.floor()} años'), findsOneWidget);
     expect(find.textContaining('No te lo va a decir'), findsOneWidget);
@@ -197,5 +202,47 @@ void main() {
     await pulsa(t, 'recuento');
     expect(find.textContaining('Faltan 50 raciones'), findsOneWidget);
     expect(a.mentira, isEmpty);
+  });
+
+  testWidgets('se manda una expedición persona a persona, desde el mapa del mundo', (t) async {
+    final a = vivida(3, 6)
+      ..comida = 200
+      ..madera = 200;
+    await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: const Size(320, 568));
+    await t.tap(k('panel_mundo'));
+    await t.pumpAndSettle();
+    await pulsa(t, 'lugar1');
+    expect(k('elegido'), findsOneWidget);
+    final van = a.disponibles.take(2).toList();
+    for (final p in van) {
+      await pulsa(t, 'va${p.id}');
+    }
+    await pulsa(t, 'sale');
+    expect(a.expediciones.single.gente, van);
+    expect(k('dicho'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('se monta una máquina en una puerta y el mapa la dibuja disparando', (t) async {
+    final a = vivida(3, 6)
+      ..madera = 200
+      ..hierro = 50
+      ..inventos.addAll([Invento.polvora, Invento.hachas, Invento.ballestas]);
+    await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
+    await t.tap(k('panel_obras'));
+    await t.pumpAndSettle();
+    await pulsa(t, 'monta_canon1');
+    await pulsa(t, 'monta_catapulta0');
+    expect(a.maquinas, {1: Maquina.canon, 0: Maquina.catapulta});
+    await t.tap(k('cierra'));
+    await t.pumpAndSettle();
+    for (final m in Maquina.values) {
+      a.tiros.add((puestos[1], const Punto(28, 46), m, a.paso - m.index));
+    }
+    await t.tap(k('lupa0'));
+    await t.pump();
+    await t.tap(k('lupa2'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
   });
 }

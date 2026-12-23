@@ -115,7 +115,10 @@ enum Invierno {
 enum Muerto {
   normal(3, .5, 1),
   corredor(2, 1, .8),
-  bruto(10, .35, 4);
+  bruto(10, .35, 4),
+
+  /// De otra aldea. No muerde: roba y huye.
+  saqueador(4, .6, 3);
 
   const Muerto(this.vida, this.paso, this.muro);
   final double vida, paso, muro;
@@ -210,3 +213,63 @@ const nombresAldea = [
   'Abril', 'Adrián', 'Alma', 'Amaia', 'Aitor', 'Bruno', 'Candela', 'Carmen', 'Darío', 'Diego', 'Elena', 'Elías', 'Emma', 'Gael', 'Gala', 'Greta', 'Hugo', 'Inés', 'Iker', 'Irene', 'Iván', 'Jana', 'Jorge', 'Julia', 'Lara', 'León', 'Lola', 'Lucas', //
   'Manuela', 'Marcos', 'Marta', 'Mateo', 'Mina', 'Nadia', 'Nico', 'Nora', 'Olivia', 'Omar', 'Óscar', 'Paula', 'Pilar', 'Ramón', 'Rita', 'Rocío', 'Samuel', 'Sara', 'Simón', 'Sofía', 'Teo', 'Tomás', 'Uxía', 'Valeria', 'Vera', 'Víctor', 'Yago', 'Zoe',
 ];
+
+/// Lo que se planta en las puertas y dispara. Vale con saber uno de los inventos de `tras`. `radio` es a cuánto alcanza el golpe y `cada`, los pasos entre disparos.
+enum Maquina {
+  catapulta('Catapulta', 'Lanza piedras a varios a la vez. No gasta nada', [Invento.hachas, Invento.murallas], 20, 0, 13, 1.6, 2.4, 6),
+  escorpion('Ballesta gigante', 'Un virote que tumba a los más grandes. Gasta madera', [Invento.ballestas], 24, 2, 15, 8, .6, 4),
+  canon('Cañón', 'Barre media horda. Gasta hierro, y alguna vez revienta', [Invento.polvora], 20, 5, 17, 6, 3.2, 6);
+
+  const Maquina(this.nombre, this.texto, this.tras, this.madera, this.hierro, this.alcance, this.dano, this.radio, this.cada);
+  final String nombre, texto;
+  final List<Invento> tras;
+  final int madera, hierro, cada;
+  final double alcance, dano, radio;
+}
+
+/// Sitios a los que ir a buscar cosas. `dias` es solo la ida; `peligro`, de 0 a 1.
+enum Sitio {
+  barrio('Barrio en ruinas', 'Casas vacías, o casi', 1, .2, {'madera': 34, 'hierro': 6}),
+  granja('Granja helada', 'Queda grano bajo la nieve', 1, .22, {'comida': 64}),
+  hospital('Hospital', 'Medicinas, y quienes no llegaron a salir', 2, .38, {'medicina': 14}),
+  biblioteca('Biblioteca', 'Alguien escribió cómo se hacían las cosas', 2, .28, {'saber': 22}),
+  cuartel('Cuartel', 'Hierro de sobra y mala gente cerca', 2, .45, {'hierro': 18}),
+  isla('Isla de las focas', 'Solo se llega en barco. Hay comida para semanas', 2, .16, {'comida': 95}, agua: true),
+  faro('Faro', 'De noche todavía se enciende. Solo se llega en barco', 2, .3, {'hierro': 9, 'medicina': 8}, agua: true);
+
+  const Sitio(this.nombre, this.texto, this.dias, this.peligro, this.botin, {this.agua = false});
+  final String nombre, texto;
+  final int dias;
+  String get conArticulo => '${const {granja, biblioteca, isla}.contains(this) ? 'la' : 'el'} ${nombre.toLowerCase()}';
+  final double peligro;
+  final Map<String, double> botin;
+  final bool agua;
+}
+
+/// En qué se viaja y cuánto carga cada persona. Solo hay uno de cada.
+enum Viaje {
+  pie('A pie', 10),
+  trineo('En trineo', 18),
+  barco('En barco', 26);
+
+  const Viaje(this.nombre, this.carga);
+  final String nombre;
+  final double carga;
+}
+
+/// A qué se va.
+enum Mision {
+  buscar('Buscar cosas', ''),
+  comerciar('Comerciar', 'Lleváis lo que les falta y traéis lo que les sobra'),
+  alianza('Proponer una alianza', 'Si aceptan, os ayudarán con las hordas. Y esperarán lo mismo'),
+  saquear('Saquear', 'Por la fuerza. Las demás aldeas se enterarán');
+
+  const Mision(this.nombre, this.texto);
+  final String nombre, texto;
+}
+
+const nombresVecinas = ['Puerto Ceniza', 'Valdehielo', 'La Cantera', 'Los Molinos', 'Santa Brasa', 'Tres Chimeneas', 'Aguanegra', 'Cerro Alto', 'Villa Escarcha', 'El Vado'];
+const nombresLideres = ['Brunilda', 'Ulises', 'Samira', 'Evaristo', 'Odile', 'Lisandro', 'Ingrid', 'Anselmo', 'Yara', 'Casimiro'];
+
+/// Cómo se nombra cada cosa al contarla.
+const cosas = {'comida': 'raciones', 'madera': 'de madera', 'hierro': 'de hierro', 'medicina': 'medicinas', 'saber': 'de saber'};

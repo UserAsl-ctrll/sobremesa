@@ -11,6 +11,7 @@ import 'aldea_datos.dart';
 
 export 'aldea_datos.dart';
 
+part 'aldea_mundo.dart';
 part 'aldea_poder.dart';
 
 /// Un paso son diez minutos.
@@ -205,6 +206,15 @@ class Aldea {
   final Invierno invierno;
   List<Faccion> facciones = [];
   Plan? plan;
+  List<Lugar> lugares = [];
+  List<Vecina> vecinas = [];
+  List<Expedicion> expediciones = [];
+
+  /// Qué máquina hay en cada puesto.
+  Map<int, Maquina> maquinas = {};
+
+  /// Disparos de máquina, para dibujarlos. No se guardan.
+  final List<(Punto, Punto, Maquina, int)> tiros = [];
 
   /// Lo que apuntan de más los encargados, y lo que se suele producir al día.
   Map<String, double> mentira = {}, media = {};
@@ -255,6 +265,8 @@ class Aldea {
   Opcion opcion(Ley l) => l.opciones[ley(l)];
   bool sabe(Invento i) => inventos.contains(i);
   Persona? persona(int id) => gente.where((p) => p.id == id).firstOrNull;
+  /// También quienes están de expedición.
+  Iterable<Persona> get todos => [...gente, for (final e in expediciones) ...e.gente];
   Iterable<Persona> get adultos => gente.where((p) => !p.menor);
   int cuantos(Oficio o) => gente.where((p) => p.oficio == o).length;
   bool hay(Edificio e) => casas.any((c) => c.que == e && c.hecha);
@@ -346,11 +358,12 @@ class Aldea {
         ..animo = 55
         ..apoyo = _llega(razonesApoyo(p)).toDouble();
     }
+    _creaMundo();
     cuenta('Quedáis ${gente.length} personas. Te han elegido para mandar. Empieza el invierno.', gordo: true);
   }
 
   Persona _nace(double edad, {Punto? donde}) {
-    final libres = [for (final n in nombresAldea) if (!gente.any((p) => p.nombre == n)) n];
+    final libres = [for (final n in nombresAldea) if (!todos.any((p) => p.nombre == n)) n];
     final p = Persona(_ids++, libres.isEmpty ? 'Nadie $_ids' : _uno(libres), edad, donde ?? _cerca(centro, 5));
     while (p.rasgos.length < 2) {
       final r = _uno(Rasgo.values), i = r.index;
@@ -801,7 +814,7 @@ class Aldea {
           }
         } else if (_reparable case final t? when madera > 0) {
           t.vida = min(1, t.vida + n * .32);
-          madera -= n * .12;
+          madera = max(0, madera - n * .12);
         }
       case Oficio.herrero:
         final a = mejorArma;
@@ -865,9 +878,16 @@ class Aldea {
     }
     if (h == 10 && !guerra) _facciones();
     if (h == 11 && !guerra && gobierno == Gobierno.comunismo) _plan();
+    if (h == 8 && !guerra) {
+      _viajes();
+      _vecindario();
+    }
     if (h == 20) _cena();
     if (h == 21 && !ataque && !guerra) _velada();
-    if (h == 22) _oleada();
+    if (h == 22) {
+      final k = marcas.remove('asalto_de');
+      k != null && !vecinas[k].caida && zombis.isEmpty ? _asalto(vecinas[k]) : _oleada();
+    }
     if (h == 9 && !guerra) _asunto();
     if (h == 12 && !guerra) _politica();
     // La primera vez, se pregunta cuando la gente ya ha llegado a la plaza.
@@ -1046,6 +1066,7 @@ class Aldea {
       zombis.add(Zombi(_ids++, Punto((28 + cos(b) * 30).clamp(0, lado - 1), (28 + sin(b) * 30).clamp(0, lado - 1)), t.vida, t));
     }
     cuenta(dia % 7 == 0 ? 'Una horda sale del bosque: son $n.' : n == 1 ? 'Un muerto ronda el muro.' : 'Se acercan $n muertos.', gordo: dia % 7 == 0);
+    if (dia % 7 == 0) _ayudan();
     for (final p in gente) {
       p.miedo = min(100, p.miedo + (p.es(Rasgo.miedoso) ? 9 : 5) * (dia % 7 == 0 ? 2 : 1));
     }
@@ -1053,6 +1074,7 @@ class Aldea {
 
   void _zombis() {
     disparos.removeWhere((d) => d.$4 < paso - 2);
+    _artilleria();
     if (zombis.isEmpty) return;
     final fuerza = [for (final p in gente) if (p.hace == Hace.pelea && !guerra) p]..sort((a, b) => (b.oficio == Oficio.guardia ? 1 : 0) - (a.oficio == Oficio.guardia ? 1 : 0));
     // Las mejores armas, para la guardia.
@@ -1062,35 +1084,30 @@ class Aldea {
       final l = [for (final x in zombis) if (x.sitio.a(p.sitio) < alcance) x];
       if (l.isEmpty || !_pasa(.3 * (aconseja(Bando.firmes) ? 1.2 : 1) * (.6 + .4 * p.sabe(Oficio.guardia)))) continue;
       final x = l.reduce((a, b) => a.sitio.a(p.sitio) < b.sitio.a(p.sitio) ? a : b);
-      x.vida -= a.dano;
+      _dana(x, a.dano);
       disparos.add((p.sitio, x.sitio, a, paso));
-      if (x.vida <= 0) {
-        zombis.remove(x);
-        bajas++;
-        if (zombis.isEmpty) {
-          cuenta('El muro ha aguantado.');
-          for (final q in fuerza) {
-            recuerda(q, 'Defendió el muro el día $dia', animo: 4, apoyo: 2);
-          }
-          for (final q in gente) {
-            q.destino = null;
-          }
-        }
-      }
     }
+    _huyen();
     for (final x in [...zombis]) {
+      if (x.tipo == Muerto.saqueador && x.sitio.dentro && x.sitio.a(const Punto(32, 27)) < 1.6) {
+        final n = min(comida, 9.0);
+        comida -= n;
+        zombis.remove(x);
+        cuenta('Alguien salta el muro con ${n.round()} raciones al hombro.');
+        continue;
+      }
       final cerca = [for (final p in gente) if (p.sitio.a(x.sitio) < (x.sitio.dentro ? 60 : 5) && p.sitio.dentro == x.sitio.dentro) p];
       if (cerca.isNotEmpty) {
         final p = cerca.reduce((a, b) => a.sitio.a(x.sitio) < b.sitio.a(x.sitio) ? a : b);
         if (p.sitio.a(x.sitio) < 1.1) {
-          if (_pasa(p.hace == Hace.huye ? .05 : .1)) _hiere(p, 13 + z.nextInt(14).toDouble(), p.hace == Hace.pelea ? 'defendiendo la aldea' : 'en el ataque', muerde: .13);
+          if (_pasa(p.hace == Hace.huye ? .05 : .1)) _hiere(p, 13 + z.nextInt(14).toDouble(), p.hace == Hace.pelea ? 'defendiendo la aldea' : 'en el ataque', muerde: x.tipo == Muerto.saqueador ? 0 : .13);
         } else {
           x.sitio = x.sitio.hacia(p.sitio, x.tipo.paso);
         }
         continue;
       }
       if (x.sitio.dentro) {
-        x.sitio = x.sitio.hacia(centro, .4);
+        x.sitio = x.sitio.hacia(x.tipo == Muerto.saqueador ? const Punto(32, 27) : centro, .4);
         continue;
       }
       // Hacia el trozo de muro más cercano; si está roto, por el agujero.
@@ -1106,6 +1123,30 @@ class Aldea {
     }
     // Al amanecer, los que quedan fuera se van.
     if (!noche) zombis.removeWhere((x) => !x.sitio.dentro && _pasa(.03));
+  }
+
+  void _dana(Zombi x, double n) {
+    x.vida -= n;
+    if (x.vida > 0 || !zombis.remove(x)) return;
+    bajas++;
+    if (zombis.isEmpty) _aguanta();
+  }
+
+  void _aguanta() {
+    cuenta('El muro ha aguantado.');
+    for (final q in gente) {
+      if (q.hace == Hace.pelea) recuerda(q, 'Defendió el muro el día $dia', animo: 4, apoyo: 2);
+      q.destino = null;
+    }
+  }
+
+  /// Quien viene a robar se va si caen demasiados.
+  void _huyen() {
+    final l = zombis.where((x) => x.tipo == Muerto.saqueador).length;
+    if (l == 0 || l * 2 > (marcas['asalto'] ?? 0)) return;
+    zombis.removeWhere((x) => x.tipo == Muerto.saqueador);
+    cuenta('Los que venían a robar huyen por la nieve.', gordo: true);
+    if (zombis.isEmpty) _aguanta();
   }
 
   /// Golpes y disparos de ahora, para dibujarlos: de dónde, a dónde, con qué y cuándo.
@@ -1141,7 +1182,7 @@ class Aldea {
     muertos++;
     tumbas.add(Punto(41.5 + (tumbas.length % 6) * 1.6, 41.5 + tumbas.length ~/ 6 * 1.8));
     if (!callado) cuenta('Muere ${p.nombre} $como. Tenía ${p.edad.floor()} años.', gordo: true);
-    for (final q in gente) {
+    for (final q in todos) {
       final t = q.con(p.id);
       if (q.pareja == p.id) q.pareja = -1;
       final cerca = t > 60;
@@ -1157,7 +1198,7 @@ class Aldea {
   }
 
   void _quedaAlguien() {
-    if (adultos.isNotEmpty || final_ != null) return;
+    if (final_ != null || todos.any((p) => !p.menor)) return;
     final_ = gente.isEmpty ? 'La aldea se ha quedado vacía el día $dia.' : 'El día $dia ya no queda nadie adulto en la aldea vacía.';
     cuenta(final_!, gordo: true);
   }
@@ -1191,7 +1232,7 @@ class Aldea {
       con.add(() {
         marcas['robo'] = dia + 5;
         final p = _uno(ladron), n = min(comida, 6.0).round(), h = _hijos(p).where((x) => x.menor).firstOrNull;
-        comida -= n;
+        comida = max(0, comida - n);
         return Asunto('robo', '${p.nombre} ha robado comida', 'Faltan $n raciones. ${h != null && p.hambre > 28 ? 'Dice que eran para ${h.nombre}, que lleva días con hambre.' : p.hambre > 28 ? 'Dice que tenía hambre, y se le nota.' : 'No tenía hambre. Tenía envidia.'} La justicia que has elegido es «${opcion(Ley.castigo).nombre.toLowerCase()}».', [
           ('Perdonar', p.hambre > 28 ? 'La mayoría lo entiende. Quien valora el orden, no' : 'Sin castigo, otros probarán suerte'),
           ('Encerrar tres días', 'Tres días sin sus manos'),
@@ -1387,7 +1428,7 @@ class Aldea {
 
   void _destierra(Persona p) {
     gente.remove(p);
-    for (final x in gente) {
+    for (final x in todos) {
       final t = x.con(p.id);
       if (x.pareja == p.id) x.pareja = -1;
       if (t > 30) {
@@ -1608,7 +1649,7 @@ class Aldea {
         }
         return 'La plaza queda vacía. Hay sangre en la nieve.';
     }
-    return _respondePoder(a, i, p, q);
+    return const {'visita', 'tributo', 'trueque', 'socorro'}.contains(a.tipo) || a.tipo.startsWith('camino_') ? _respondeFuera(a, i) : _respondePoder(a, i, p, q);
   }
 
   // ---------------------------------------------------------------- Guerra civil
@@ -1651,13 +1692,13 @@ class Aldea {
   // ---------------------------------------------------------------- Guardar
 
   Map<String, dynamic> aJson() => {
-        'v': 2, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name]], 'muro': [for (final t in muro) (t.vida * 1000).round()],
+        'v': 3, 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name]], 'muro': [for (final t in muro) (t.vida * 1000).round()],
         'casas': [for (final c in casas) [c.que.name, c.parcela, c.falta]], 'tumbas': tumbas.length, 'leyes': {for (final e in leyes.entries) e.key.name: e.value}, 'inv': [for (final i in inventos) i.name], 'mira': mira.name, 'armas': {for (final e in armas.entries) e.key.name: e.value},
         'r': [comida, madera, hierro, medicina, saber, caza, _forja], 'as': [for (final a in asuntos) a.aJson()], 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
       };
   factory Aldea.deJson(Map<String, dynamic> j) {
-    // La versión 1 no tenía facciones ni inviernos: se sigue con el suave.
-    if (j['v'] != 1 && j['v'] != 2) throw const FormatException('Otra versión');
+    // La versión 1 no tenía facciones ni inviernos: se sigue con el suave. La 2 no tenía mundo: se crea.
+    if (!const [1, 2, 3].contains(j['v'])) throw const FormatException('Otra versión');
     final a = Aldea._(Gobierno.values.byName(j['g'] as String), Invierno.values.asNameMap()[j['inv_']] ?? Invierno.suave, j['z'] as int), r = [for (final x in j['r'] as List) (x as num).toDouble()], n = (j['n'] as List).cast<int>();
     Map<String, double> d(Object? m) => {for (final e in (m as Map).entries) e.key as String: (e.value as num).toDouble()};
     var k = 0;
@@ -1700,6 +1741,15 @@ class Aldea {
       ..hoy = d(j['hoy'])
       ..ayer = d(j['ayer'])
       ..marcas.addAll((j['ma'] as Map).cast<String, int>());
+    if (j['lu'] == null) {
+      a._creaMundo();
+    } else {
+      a
+        ..lugares = [for (final l in (j['lu'] as List).cast<List<dynamic>>()) Lugar(Sitio.values.byName(l[0] as String), (l[1] as num).toDouble(), (l[2] as num).toDouble(), (l[3] as num).toDouble())]
+        ..vecinas = [for (final v in j['ve'] as List) Vecina.de(v as List)]
+        ..expediciones = [for (final e in j['ep'] as List) Expedicion.de(e as Map<String, dynamic>)]
+        ..maquinas = {for (final e in (j['mq'] as Map).entries) int.parse(e.key as String): Maquina.values.byName(e.value as String)};
+    }
     return a;
   }
 }
