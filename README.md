@@ -7,7 +7,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a tiros en píxeles, y ninguna partida se repite: una tragaperras decide la ley de cada ronda, caen manzanas que vuelven forzudo a un peón y cajas con armas. Quien dispara se queda con el alma de su víctima | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a cuchillo en píxeles, y ninguna partida se repite. Comer es apuñalar; las pistolas, bazucas y cestas hay que ganárselas. Una tragaperras decide la ley de cada ronda, salen barreras del suelo y quien mata evoluciona: alma, forzudo y leyenda | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o un asalto de nueve tableros con jefes |
 | **Póker** | Seis tipos con fichas de mentira: clásico (Texas Hold'em), cinco cartas con descartes, Omaha, baraja corta, piña loca y mixta. A solas no hace falta internet; con amigos, una persona abre la mesa y las demás la encuentran en la misma wifi | 2 a 6, cada cual en su móvil, o 1 contra hasta cinco rivales de la app |
 | **Un plato de más** | Una casa, seis cenas y seis asesinatos encadenados. Registra, coloca a cada persona y descubre qué dabas por hecho | 1, 6 casos con historia y 40 sueltos |
 | **Picante** | Sirve cartas boca abajo y di que llevan el plato pedido. A quien pillen mintiendo, se come un picante | Mano a mano contra la app o contra otra persona en el mismo móvil, o mesa de hasta 5 |
@@ -21,15 +21,15 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
 | La pantalla de un juego | `lib/polvora.dart`, `lib/poquer.dart`, `lib/picante.dart`, `lib/ultimo.dart`, `lib/menu.dart`, `lib/plato.dart`. Niveles sueltos: `lib/bocado.dart`, `lib/croqueta.dart` |
 | Colores, letras y piezas comunes | `lib/diseno.dart` |
-| Leyes (`Ley`), terrenos, armas (`Arma`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
+| Leyes (`Ley`), terrenos, armas (`Arma`, con lo que sale cada una), cada cuántas bajas se gana una pistola (`cadaPistola`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
 | Reglas, ciegas y forma de jugar de la app en el póker | `lib/poquer_reglas.dart`, y después `dart run herramientas/poquer.dart 30 texas` (o el tipo que toque) |
 | Los tipos de póker | `enum Tipo` en `lib/poquer_reglas.dart`: nombre, texto, cartas y descartes. El menú, la sala y la red los leen de ahí |
 | Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. La mesa de póker, `lib/poquer_red.dart`; el duelo de Pólvora, `lib/polvora_red.dart` |
 | Aspecto del póker | `lib/poquer.dart`. Caras en `assets/caras/` |
-| Lecciones de la escuela de tiro y pistas de la primera partida | `_lecciones` y `_pistas` en `lib/polvora.dart` |
-| Figuras e iconos de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo y 6 armas |
+| Lecciones de la escuela de cuchillo y pistas de la primera partida | `_lecciones` y `_pistas` en `lib/polvora.dart` |
+| Figuras e iconos de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
 | El salón, la luna y el público de Pólvora | `lib/polvora_salon.dart` |
-| Cómo anda cada pieza (`_camina`), cómo dispara cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` |
+| Cómo anda cada pieza (`_camina`), cómo apuñala (`_apunala` y `_punaladas`), cómo ataca cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` |
 | Reglas o baraja de Picante | Después, volver a entrenar la IA: `herramientas/entrena.dart` → `assets/picante_ia.json` |
 | Carácter de los rivales | `caracteres` en `lib/picante_reglas.dart`, y después `herramientas/equilibrio.dart` |
 | Historia de Eres lo que comiste | `assets/menu.json` (textos, a mano) |

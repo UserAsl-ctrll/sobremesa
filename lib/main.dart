@@ -91,7 +91,7 @@ class Portada extends StatelessWidget {
                               Text('Seis juegos para cuando nadie se levanta', textAlign: TextAlign.center, style: letra(17, color: tenue)),
                             ]),
                           ),
-                          _tablero(context, 'polvora', const Color(0xFFABA5E6), .02, 'Pólvora', 'Ajedrez a tiros, para dos o contra la app', _piePolvora(), _adornoPolvora(), () => PolvoraPantalla(memoria: memoria)),
+                          _tablero(context, 'polvora', const Color(0xFFABA5E6), .02, 'Pólvora', 'Ajedrez a cuchillo, para dos o contra la app', _piePolvora(), _adornoPolvora(), () => PolvoraPantalla(memoria: memoria)),
                           _tablero(context, 'poquer', const Color(0xFFF4F3F1), -.02, 'Póker', 'Seis tipos, a solas o con amigos', _piePoquer(), _adornoPoquer(), () => PoquerPantalla(memoria: memoria)),
                           _tablero(context, 'plato', amarillo, .02, 'Un plato de más', 'Seis asesinatos, una casa', '${memoria.resueltos('plato', plato.casos.length)} de ${plato.casos.length}', _adornoPlato(), () => Caja(plato: plato, memoria: memoria, sueltos: () => Niveles(titulo: 'La última croqueta', clave: 'croqueta', total: planos.length, color: amarillo, capitulos: const {0: 'Tres salas', 8: 'Cuatro salas', 18: 'Pistas en negativo', 28: 'Cinco salas'}, memoria: memoria, abre: (i) => Croqueta(planos, i, memoria)))),
                           _tablero(context, 'picante', rojo, -.025, 'Picante', 'Cartas y faroles para 2 a 5', memoria.jugadas == 0 ? 'Contra la app o con amigos' : '${memoria.ganadas} ganadas de ${memoria.jugadas}', _adornoCartas(), () => Mesas(memoria: memoria, cerebro: cerebro)),

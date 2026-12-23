@@ -107,3 +107,9 @@ guarda("llamas", cae(grave(ruido(.9), 4) * (1 + .5 * np.sin(2 * np.pi * 13 * t(.
 guarda("silba", grave(ruido(.5), 3) * np.abs(np.sin(2 * np.pi * 7 * t(.5))) * np.exp(-1.5 * t(.5)), .4)
 guarda("gordo", une(*[cae(tono(f, f, .07), 6) for f in (784, 988, 1175, 1568) * 3], cae(tono(1568, 1568, .5), 5)), .6)
 guarda("mala", une(*[cae(tono(f, f * .94, .16), 5) for f in (330, 311, 294)], cae(tono(277, 180, .6), 3)), .55)
+
+# Cuchillos, cestas y barreras.
+guarda("tajo", grave(ruido(.16), 2) * np.sin(np.pi * np.minimum(1, t(.16) / .16)) ** 2 * np.linspace(.4, 1, int(R * .16)), .5)
+guarda("clava", suma(cae(ruido(.05), 90), cae(tono(190, 60, .2), 18), cae(tono(2400, 1900, .12, False), 40) * .5), .75)
+guarda("cesta", une(*[suma(cae(grave(ruido(.09), 4), 45) * 1.5, cae(tono(f, f * .8, .09), 40) * .4) for f in (240, 180, 210)]), .6)
+guarda("madera", suma(*[np.concatenate([np.zeros(int(R * d)), cae(ruido(.12), 35), ]) for d in (0, .05, .11, .19)], cae(tono(160, 55, .35), 9)), .75)

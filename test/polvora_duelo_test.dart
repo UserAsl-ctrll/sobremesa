@@ -94,7 +94,7 @@ Future<void> actua(WidgetTester t, Falso d, Random z) async {
   int g(int i) => d.lado == 0 ? i : p.arena.tab.length - 1 - i;
   switch (p.fase) {
     case Fase.coloca:
-      final a = p.arena, l = [for (var i = 0; i < a.tab.length; i++) if (a.tab[i] != 0 && a.tab[i] != barril && bandoDe(a.tab[i]) == d.lado) i];
+      final a = p.arena, l = [for (var i = 0; i < a.tab.length; i++) if (esPieza(a.tab[i]) && bandoDe(a.tab[i]) == d.lado) i];
       await toca(t, 'c${g(l[0])}');
       await toca(t, 'c${g(l[1])}');
       expect(d.pedidas.last, ['cambia', l[0], l[1]]);
@@ -224,8 +224,8 @@ void main() {
     d.llega();
     await t.pumpAndSettle();
     final e = t.widget<TableroTactil>(find.byType(TableroTactil));
-    expect(e.arena.tab.where((c) => c != 0 && c != barril && bandoDe(c) == 0), isEmpty);
-    expect(e.arena.tab.where((c) => c != 0 && c != barril), isNotEmpty);
+    expect(e.arena.tab.where((c) => esPieza(c) && bandoDe(c) == 0), isEmpty);
+    expect(e.arena.tab.where((c) => esPieza(c)), isNotEmpty);
     await toca(t, 'c0');
     await toca(t, 'c1');
     expect(d.pedidas, isEmpty);

@@ -24,20 +24,23 @@ part 'polvora_duelo.dart';
 
 const _reglas = [
   'Ganas si dejas al otro sin piezas. Aquí el rey es una pieza más.',
-  'Las piezas se mueven como en el ajedrez. Comer es disparar: el tirador mata y ocupa la casilla.',
-  'Peón: avanza de frente y dispara en diagonal. Al llegar al fondo se convierte en dama.\nCaballo: salta en L.\nAlfil: en diagonal.\nTorre: en línea recta.\nDama: en todas direcciones.\nRey: una casilla, hacia donde quiera.',
+  'Las piezas se mueven como en el ajedrez. Todas llevan un cuchillo: comer es llegar, apuñalar y ocupar la casilla.',
+  'Peón: avanza de frente y ataca en diagonal. Al llegar al fondo se convierte en dama.\nCaballo: salta en L.\nAlfil: en diagonal.\nTorre: en línea recta.\nDama: en todas direcciones.\nRey: una casilla, hacia donde quiera.',
   'Antes de cada ronda, la máquina decide tres cosas: cómo amanece el tablero, qué refuerzo llega y la ley de esa ronda. Vale igual para los dos. Toca el dibujo de arriba para leerla.',
-  'Van cayendo cosas al tablero. Son de quien se pare encima: la manzana te pone forzudo, la caja trae un arma y la ficha tira de la máquina.',
+  'Van cayendo cosas al tablero. Son de quien se pare encima: la manzana te pone forzudo, la caja trae un arma sorpresa, la ficha tira de la máquina y las armas sueltas se ven antes de cogerlas.',
   'Quien está forzudo aguanta un golpe y, al moverse, empuja una casilla a los rivales de alrededor. Si los empuja a un agujero, caen.',
-  'Con un arma disparas sin moverte, y después se gasta. Hay seis: toca la pieza que la lleva para leer lo que hace.',
+  'Nadie empieza con pistola: las armas se ganan. Salen en las cajas, en la máquina y por el suelo, y cada ${Arena.cadaPistola} bajas quien remata se lleva una pistola.',
+  'Con un arma atacas sin moverte, y después se gasta. Hay ocho: toca la pieza que la lleva para leer lo que hace.',
+  'La cesta se lanza: quien queda debajo pierde su próximo turno, y tú repites. Si puedes apuñalar, apuñalas y la cesta se guarda.',
+  'A veces salen del suelo dos barreras. Cortan el paso a los dos y se rompen de un golpe, pero romperlas gasta el turno.',
   'La máquina: dos iguales dan un premio y tres iguales, uno muy gordo. La calavera es mala, y sale menos a quien va perdiendo. También puedes tirar pagando tres materiales: no gasta el turno.',
-  'Con la carga llena, toca la bala y elige a quién suelta su poder:\nPeón, dinamita. Caballo, estampida. Alfil, rayo. Torre, cañonazo. Dama, tiro a quemarropa. Rey, llama a la banda.\nCada baja carga un punto; perder una pieza, dos.',
-  'Quien dispara se queda con el alma de su víctima: suma sus movimientos a los suyos. La nueva sustituye a la anterior y, si ya llevaba una, además se pone forzudo.',
+  'Con la carga llena, toca la bala y elige a quién suelta su poder:\nPeón, dinamita. Caballo, estampida. Alfil, rayo. Torre, cañonazo. Dama, a quemarropa. Rey, llama a la banda.\nCada baja carga un punto; perder una pieza, dos.',
+  'Las piezas evolucionan al matar. Primera baja: se queda con el alma de su víctima y suma sus movimientos. Segunda: además se pone forzudo. Tercera: leyenda, de oro, y su cuchillo alcanza también a quien haya detrás. El alma es siempre la de la última víctima.',
   'Con un alma encima, el poder mejora y el alma se gasta. Seis poderes por seis almas: míralos tocando la bala.',
-  'Las bajas dejan materiales: hueso si matas de un tiro, pólvora con poderes, explosiones o rachas, hierro cuando te matan una pieza que no sea un peón. Con tres se forja una pieza nueva: toca los cuatro huecos.',
+  'Las bajas dejan materiales: hueso si matas de un golpe, pólvora con poderes, explosiones o rachas, hierro cuando te matan una pieza que no sea un peón. Con tres se forja una pieza nueva: toca los cuatro huecos.',
   'Turnos seguidos matando son una racha: con dos, una pólvora; con tres, la carga llena.',
   'En la jugada ${Arena.medianoche} dan las doce: desde entonces las bajas ya no apagan la mecha.',
-  'Un barril explota si le disparas y alcanza a las ocho casillas de alrededor, también a los tuyos.',
+  'Un barril explota si le lanzas el cuchillo o le disparas y alcanza a las ocho casillas de alrededor, también a los tuyos.',
   'Si pasan diez turnos sin bajas, el suelo empieza a caer. Las casillas agrietadas son las próximas: siempre lo verás venir. Una baja apaga la mecha.',
   'En la estación pasa un tren por las vías y arrolla a quien pille. Se ve cuántos turnos faltan.',
   'Los refuerzos que tengas en el banquillo entran en tus dos primeras filas. Gastan turno.',
@@ -47,7 +50,10 @@ const _reglas = [
 /// Lo que se explica la primera vez que pasa, y solo entonces.
 final _pistas = <(bool Function(Arena, int), String)>[
   (_llevo(esForzudo), 'Quien está forzudo aguanta un golpe. Al moverse, empuja a los rivales de al lado.'),
-  (_llevo((c) => armaDe(c) != null), 'Tienes un arma. Toca la pieza y mira a quién alcanza: dispara sin moverse.'),
+  (_llevo(esLeyenda), '¡Leyenda! Su cuchillo alcanza también a quien haya detrás.'),
+  (_llevo((c) => armaDe(c) == Arma.cesta), 'Tienes una cesta. Lánzala: el rival de debajo pierde un turno y tú repites.'),
+  ((a, b) => a.tab.contains(barrera), 'Las barreras cortan el paso. Se rompen de un golpe.'),
+  (_llevo((c) => armaDe(c) != null && armaDe(c) != Arma.cesta), 'Tienes un arma. Toca la pieza y mira a quién alcanza: ataca sin moverse.'),
   ((a, b) => a.lista(b), 'Carga llena. Toca la bala de abajo y elige quién suelta su poder.'),
   (_llevo((c) => almaDe(c) != null), 'Has robado un alma. Esa pieza se mueve ahora también como su víctima.'),
   ((a, b) => a.recetas(b).isNotEmpty, 'Con tres materiales puedes forjar una pieza o tirar de la máquina. Toca los cuatro huecos de abajo.'),
@@ -55,7 +61,7 @@ final _pistas = <(bool Function(Arena, int), String)>[
   ((a, b) => a.mecha <= 4, 'La mecha se acaba: las casillas agrietadas van a caer. Una baja la alarga.'),
   ((a, b) => a.hechas > 1, 'Toca una pieza rival para ver hasta dónde llega.'),
 ];
-bool Function(Arena, int) _llevo(bool Function(int) f) => (a, b) => a.tab.any((c) => c != 0 && c != barril && bandoDe(c) == b && f(c));
+bool Function(Arena, int) _llevo(bool Function(int) f) => (a, b) => a.tab.any((c) => esPieza(c) && bandoDe(c) == b && f(c));
 const _nombresDuo = ['Marfil', 'Medianoche'];
 
 /// Marco propio de Pólvora: fondo de noche y letra de píxeles que no crece hasta romper el tablero.
@@ -303,7 +309,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
           SizedBox(height: 118, child: Galeria(lugar: 0, quieta: PolvoraJuego.quieto)),
           const SizedBox(height: 6),
           const _Rotulo(),
-          Text('Ajedrez a tiros', textAlign: TextAlign.center, style: px(20, color: cian)),
+          Text('Ajedrez a cuchillo', textAlign: TextAlign.center, style: px(20, color: cian)),
           const SizedBox(height: 8),
           modo('red', 'Duelo en dos móviles', 'Cada cual con el suyo, en la misma wifi.', hueso, const [('torre', 0), ('torre', 1)], _red),
           modo('duo', 'Duelo en un móvil', 'Cara a cara, con el móvil en la mesa.', hueso, const [('caballo', 0), ('caballo', 1)], () => _abre('polvora_duo', () => Partida.duelo(personas: 2))),
@@ -331,7 +337,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
           const SizedBox(height: 8),
           Text(const ['Para aprender: se equivoca de vez en cuando.', 'Ve dos jugadas por delante.', 'Ve tres y perdona poco.', 'Ve hasta cinco. No regala nada.'][nivel], style: px(16, color: cian)),
           const SizedBox(height: 16),
-          BotonPixel('Escuela de tiro · dos minutos', _escuela, key: const ValueKey('escuela'), color: violeta),
+          BotonPixel('Escuela de cuchillo · dos minutos', _escuela, key: const ValueKey('escuela'), color: violeta),
           const SizedBox(height: 10),
           BotonPixel(rayas.value ? 'Rayas de televisor: sí' : 'Rayas de televisor: no', () {
             toque('paso');
@@ -404,7 +410,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     if (red != null && p.fase == Fase.coloca) {
       a = a.copia();
       for (var i = 0; i < a.tab.length; i++) {
-        if (a.tab[i] != 0 && a.tab[i] != barril && bandoDe(a.tab[i]) != yo) a.tab[i] = 0;
+        if (esPieza(a.tab[i]) && bandoDe(a.tab[i]) != yo) a.tab[i] = 0;
       }
     }
     return yo == 0 ? a : a.vuelta();
@@ -670,7 +676,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
             _guarda();
           }
           sel = null;
-        } else if (p.arena.tab[i] != 0 && p.arena.tab[i] != barril && bandoDe(p.arena.tab[i]) == p.quien) {
+        } else if (esPieza(p.arena.tab[i]) && bandoDe(p.arena.tab[i]) == p.quien) {
           toque('paso');
           sel = i;
         }
@@ -683,16 +689,16 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       return;
     }
     final c = p.arena.tab[i];
-    if (_palanca && c != 0 && c != barril && bandoDe(c) == p.arena.turno) {
+    if (_palanca && esPieza(c) && bandoDe(c) == p.arena.turno) {
       unawaited(_manda((tirada + i, i)));
       return;
     }
     if (sel != null && _destinos.containsKey(i)) {
       unawaited(_manda((_conPoder ? poder + sel! : sel!, i)));
     } else {
-      final antes = _mirada, suya = c != 0 && c != barril && bandoDe(c) != p.arena.turno;
+      final antes = _mirada, suya = esPieza(c) && bandoDe(c) != p.arena.turno;
       setState(() {
-        _elige(c != 0 && c != barril && !suya && sel != i ? i : null);
+        _elige(esPieza(c) && !suya && sel != i ? i : null);
         if (suya && antes != i) {
           final l = <Jugada>[];
           p.arena.deCasilla(i, l);
@@ -765,8 +771,8 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
 
   void _fuego() {
     if (red != null) _entra();
-    escena.letrero((p.arena.ancho - 1) / 2, (p.arena.alto - 1) / 2, '¡FUEGO!', oro);
-    golpe('disparo');
+    escena.letrero((p.arena.ancho - 1) / 2, (p.arena.alto - 1) / 2, '¡A POR ELLOS!', oro);
+    golpe('tajo');
   }
 
   Future<void> _seBusca() async {
@@ -813,12 +819,12 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     if (red != null && p.fase == Fase.coloca) return _espero ? 'Tu banda está lista' : (p.listos[1 - yo] ? '${red!.rival} ya está. Te espera' : 'Colócate: ${red!.rival} no lo ve');
     if (p.fase == Fase.coloca) return p.personas == 2 ? '${_nombre(p.quien)}: cambia de sitio lo que quieras' : 'Toca dos casillas para cambiarlas de sitio';
     if (a.ganador != null) return '';
-    if (!_mio(vista.turno)) return '${_nombre(1 - yo)} apunta…';
+    if (!_mio(vista.turno)) return '${_nombre(1 - yo)} afila el cuchillo…';
     if (ocupada) return '';
     if (sel case final s?) {
       final q = s < 0 ? a.reservas[a.turno][-1 - s] : a.tab[s], f = fichaDe(q), x = p.quienEs(q);
       final alma = almaDe(q), quien = x == null ? nombreDe(q) : '${x.nombre}, ${nombreDe(q).toLowerCase()}${x.bajas > 0 && alma == null ? ' · ${_cuantas(x.bajas)}' : ''}';
-      if (_conPoder) return _destinos.isEmpty ? '$quien: no tiene a nadie a tiro' : (alma == null ? '${nombrePoder(q)}: elige dónde' : '${nombrePoder(q)}. ${Mejora.de(f, alma)}');
+      if (_conPoder) return _destinos.isEmpty ? '$quien: no tiene a nadie a su alcance' : (alma == null ? '${nombrePoder(q)}: elige dónde' : '${nombrePoder(q)}. ${Mejora.de(f, alma)}');
       if (_destinos.isEmpty) return '$quien: no puede moverse';
       return s < 0 ? '$quien: elige dónde entra' : quien;
     }
@@ -826,7 +832,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     if (_mirada case final i? when a.tab[i] != 0) return '${nombreDe(a.tab[i])}: llega hasta lo rojo';
     if (_forja case final x?) return x.crea == null ? 'Elige dónde cae la bomba' : (_destinos.isEmpty ? 'No hay sitio en tus filas' : 'Forja: elige dónde ${x == Receta.pareja ? 'entran' : 'entra'}');
     if (_conPoder) return 'Elige quién suelta su poder';
-    if (_avisos.isNotEmpty) return '¡Ojo! Te ${_avisos.length == 1 ? 'apuntan a una pieza' : 'apuntan a ${_avisos.length} piezas'}';
+    if (_avisos.isNotEmpty) return '¡Ojo! Te ${_avisos.length == 1 ? 'amenazan una pieza' : 'amenazan ${_avisos.length} piezas'}';
     if (cara) return 'Turno: ${_nombre(a.turno)}';
     if (p.reto case final x? when p.marcas.vivo(x)) return x == Reto.rapido ? 'Te toca · turno ${p.marcas.turnos + 1} de 12' : 'Te toca';
     return 'Te toca';
@@ -935,7 +941,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
                 roba: p.fase == Fase.juega && !_conPoder && _forja == null && (sel ?? -1) >= 0,
                 zona: p.fase == Fase.coloca
                     ? {for (var i = 0; i < a.tab.length; i++) if (p.quien == 0 ? i ~/ a.ancho >= a.alto - 2 : i ~/ a.ancho < 2) _g(i)}
-                    : (_conPoder && sel == null ? {for (final m in _posibles) if (esPoder(m)) _g(m.$1 - poder)} : _palanca ? {for (var i = 0; i < a.tab.length; i++) if (a.tab[i] != 0 && a.tab[i] != barril && bandoDe(a.tab[i]) == a.turno) _g(i)} : const {}),
+                    : (_conPoder && sel == null ? {for (final m in _posibles) if (esPoder(m)) _g(m.$1 - poder)} : _palanca ? {for (var i = 0; i < a.tab.length; i++) if (esPieza(a.tab[i]) && bandoDe(a.tab[i]) == a.turno) _g(i)} : const {}),
               ),
               alTocar: (i) => _toca(_g(i)),
               voz: _voz,
@@ -982,7 +988,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   String _voz(int i) {
     final a = _ve(p.arena), c = a.tab[i], donde = 'fila ${a.alto - i ~/ a.ancho}, columna ${i % a.ancho + 1}';
     if (a.hueco(i)) return 'Hueco, $donde';
-    final que = c == 0 ? (a.cosa(i)?.nombre ?? 'Vacía') : (c == barril ? 'Barril' : '${nombreDe(c)}, de ${_nombre(bandoDe(c))}${conChaleco(c) ? ' con chaleco' : ''}');
+    final que = c == 0 ? (a.cosa(i)?.nombre ?? 'Vacía') : (!esPieza(c) ? _bulto(c) : '${nombreDe(c)}, de ${_nombre(bandoDe(c))}${conChaleco(c) ? ' con chaleco' : ''}');
     return '$que, $donde${_destinos.containsKey(_g(i)) ? ', puedes ir' : ''}';
   }
 
@@ -1057,7 +1063,7 @@ class _SorteoState extends State<_Sorteo> with SingleTickerProviderStateMixin {
   int _paradas = 0;
 
   static final _tiras = [
-    [for (final x in Terreno.values) Estampas.de(const ['llano', 'pozo', 'barril', 'caja'][x.index])],
+    [for (final x in Terreno.values) Estampas.de(const ['llano', 'pozo', 'barril', 'caja', 'trinchera'][x.index])],
     [for (final x in Ficha.values) Estampas.de(x.name)],
     [for (final x in Ley.values) Estampas.de(x.name)],
   ];
@@ -1399,18 +1405,24 @@ Future<({Receta? receta})?> _abreForja(BuildContext context, Arena a, int b, Str
   );
 }
 
+String _bulto(int c) => c == barrera ? 'Barrera' : 'Barril';
+
 /// «Torre con alma de caballo».
 String nombreDe(int c) {
   final f = fichaDe(c), lleva = [if (almaDe(c) case final x?) 'alma de ${x.nombre.toLowerCase()}', if (armaDe(c) case final x?) x.nombre.toLowerCase()];
-  return '${f.nombre}${esForzudo(c) ? (f == Ficha.torre || f == Ficha.dama ? ' forzuda' : ' forzudo') : ''}${lleva.isEmpty ? '' : ' con ${lleva.join(' y ')}'}';
+  return '${f.nombre}${esLeyenda(c) ? ' de leyenda' : esForzudo(c) ? (f == Ficha.torre || f == Ficha.dama ? ' forzuda' : ' forzudo') : ''}${lleva.isEmpty ? '' : ' con ${lleva.join(' y ')}'}';
 }
 
 /// Lo más importante de una pieza, en un renglón.
 String _queHace(int c) {
+  if (c == barrera) return 'Corta el paso. Se rompe de un golpe.';
+  if (c == barril) return 'Explota si le das y alcanza a todos los de alrededor.';
+  if (atrapada(c)) return 'Está debajo de una cesta: pierde su próximo turno.';
   if (armaDe(c) case final x?) return '${x.texto}.';
+  if (esLeyenda(c)) return 'Su cuchillo alcanza también a quien haya detrás.';
   if (esForzudo(c)) return 'Aguanta un golpe y, al moverse, empuja a los de al lado.';
-  if (conChaleco(c)) return 'Su chaleco para el primer tiro.';
-  return const ['Anda de frente y dispara en diagonal.', 'Salta en L, por encima de todos.', 'Se mueve en diagonal.', 'Se mueve en línea recta.', 'Se mueve en todas direcciones.', 'Se mueve una casilla.'][fichaDe(c).index];
+  if (conChaleco(c)) return 'Su chaleco para el primer golpe.';
+  return const ['Anda de frente y ataca en diagonal.', 'Salta en L, por encima de todos.', 'Se mueve en diagonal.', 'Se mueve en línea recta.', 'Se mueve en todas direcciones.', 'Se mueve una casilla.'][fichaDe(c).index];
 }
 
 class _LineaMejora extends StatelessWidget {
@@ -1941,14 +1953,15 @@ class _Leccion {
 }
 
 final _lecciones = [
-  const _Leccion('Comer es disparar. Toca la torre y después a quien tiene delante.', ['..p..', '.....', '.....', '..T..', '.....'], fin: 'Dispara y ocupa su sitio.'),
-  const _Leccion('El peón anda de frente, pero dispara en diagonal.', ['.....', '..tc.', '..P..', '.....', '.....'], fin: 'Por eso no podía con la torre.'),
+  const _Leccion('Comer es apuñalar. Toca la torre y después a quien tiene delante.', ['..p..', '.....', '.....', '..T..', '.....'], fin: 'Apuñala y ocupa su sitio. Nadie empieza con pistola.'),
+  const _Leccion('El peón anda de frente, pero ataca en diagonal.', ['.....', '..tc.', '..P..', '.....', '.....'], fin: 'Por eso no podía con la torre.'),
   const _Leccion('Son muchos. Busca algo que explote.', ['.....', '.ppp.', '.p*..', '.....', '..T..'], bajas: 4, fin: 'El barril alcanza a las ocho casillas de alrededor.'),
-  _Leccion('Si nadie dispara, el suelo agrietado se cae. ¡Saca al rey de ahí!', const ['R....', '.....', '.....', '....p', '.....'], mecha: 1, meta: (a) => a.cuantas(0) == 1, fin: 'Siempre lo verás venir.'),
+  _Leccion('Si no hay bajas, el suelo agrietado se cae. ¡Saca al rey de ahí!', const ['R....', '.....', '.....', '....p', '.....'], mecha: 1, meta: (a) => a.cuantas(0) == 1, fin: 'Siempre lo verás venir.'),
   _Leccion('Eso del suelo es de quien se pare encima. Cómete la manzana con el peón.', const ['..t..', '.....', '.....', '..P..', '.....'], cosas: const {12: Cosa.manzana}, meta: (a) => a.tab.any(esForzudo), fin: 'Forzudo: aguanta un golpe y, al moverse, empuja a los rivales de al lado.'),
   _Leccion('La ficha tira de la máquina. Cógela con el caballo, a ver qué te toca.', const ['.p.p.', '.....', '.....', '.....', '.C...'], cosas: const {12: Cosa.ficha}, meta: (a) => a.cosas.isEmpty, fin: 'Dos iguales, premio. Tres iguales, a lo grande.'),
-  const _Leccion('Tu torre tiene una escopeta: dispara sin moverse y alcanza también a los lados.', ['.....', '.ppp.', '..T..', '.....', '.....'], armas: {12: Arma.escopeta}, bajas: 3, fin: 'Hay seis armas. Se gastan al usarlas.'),
-  _Leccion('Quien dispara se queda con el alma de su víctima. Hazte con la del caballo.', const ['p....', '.....', '.....', '.....', 'T...c'], meta: (a) => a.tab.any((c) => c != 0 && almaDe(c) == Ficha.caballo), fin: 'Ahora se mueve como torre y como caballo.'),
+  const _Leccion('Tu torre se ha ganado una escopeta: ataca sin moverse y alcanza también a los lados.', ['.....', '.ppp.', '..T..', '.....', '.....'], armas: {12: Arma.escopeta}, bajas: 3, fin: 'Las armas se gastan al usarlas. Después, otra vez a cuchillo.'),
+  _Leccion('Tu peón lleva una cesta. Lánzasela a la dama.', const ['..d..', '.....', '..P..', '.....', '.....'], armas: const {12: Arma.cesta}, meta: (a) => a.tab.any(atrapada), fin: 'Quien está debajo pierde un turno, y tú repites.'),
+  _Leccion('Quien mata se queda con el alma de su víctima. Hazte con la del caballo.', const ['p....', '.....', '.....', '.....', 'T...c'], meta: (a) => a.tab.any((c) => c != 0 && almaDe(c) == Ficha.caballo), fin: 'Ahora se mueve como torre y como caballo.'),
   const _Leccion('Tienes el poder cargado. Toca la bala de abajo y suelta el cañonazo de la torre.', ['p....', 'p....', 'p....', '.....', 'T....'], carga: Arena.cargaLlena, bajas: 3, fin: 'Cada pieza tiene el suyo.'),
   const _Leccion('Llevan chaleco, pero tu torre tiene alma de alfil: su cañonazo los atraviesa.', ['p....', 'p....', 'p....', '.....', 'T....'], carga: Arena.cargaLlena, bajas: 3, almas: {20: Ficha.alfil}, chalecos: {0, 5, 10}, fin: 'Cada alma mejora el poder de una forma. Y se gasta.'),
   _Leccion('Las bajas dejan materiales. Con dos huesos y una pólvora sale un caballo: toca los cuatro huecos.', const ['....p', '.....', '.....', '.....', 'P....'], restos: const [Resto.hueso, Resto.polvora, Resto.hueso], meta: (a) => a.cuantas(0) == 2, fin: 'Hay diez recetas. Ya sabes jugar.'),
@@ -2004,7 +2017,7 @@ class _EscuelaState extends State<Escuela> with TickerProviderStateMixin {
   Future<void> _toca(int i) async {
     if (_ocupada || _hecho) return;
     if ((sel == null && _forja == null) || !_destinos.contains(i)) {
-      final c = a.tab[i], mia = c != 0 && c != barril && bandoDe(c) == 0;
+      final c = a.tab[i], mia = esPieza(c) && bandoDe(c) == 0;
       toque('paso');
       setState(() {
         _forja = null;
@@ -2053,7 +2066,7 @@ class _EscuelaState extends State<Escuela> with TickerProviderStateMixin {
                 galeria: (_) => Galeria(lugar: 0, escena: escena, quieta: PolvoraJuego.quieto),
                 pintor: TableroPintor(escena, roba: sel != null && !_poder, sel: sel, destinos: {for (final i in _destinos) i: false}, grietas: l.mecha == 1 && a.caidas == 0 ? a.agrietadas.toSet() : const {}, urgente: true, zona: _poder && sel == null ? {for (final m in a.jugadas) if (esPoder(m)) m.$1 - poder} : const {}),
                 alTocar: _toca,
-                voz: (i) => a.tab[i] == 0 ? 'Vacía' : (a.tab[i] == barril ? 'Barril' : '${fichaDe(a.tab[i]).nombre}${bandoDe(a.tab[i]) == 0 ? ' tuya' : ' rival'}'),
+                voz: (i) => a.tab[i] == 0 ? 'Vacía' : (!esPieza(a.tab[i]) ? _bulto(a.tab[i]) : '${fichaDe(a.tab[i]).nombre}${bandoDe(a.tab[i]) == 0 ? ' tuya' : ' rival'}'),
               ),
             ),
             if (l.restos.isNotEmpty)
@@ -2228,7 +2241,7 @@ class _Final extends StatelessWidget {
             if (p.retos > 0) Text('Retos cumplidos: ${p.retos}', textAlign: TextAlign.center, style: px(17, color: oro)),
             if (p.proeza case final x?) ...[titulo(x.autor.isEmpty ? 'La jugada de la partida' : 'La jugada de la partida, de ${x.autor}'), _Repeticion(x, (c) => _busca(c)?.nombre ?? '', vuelta: yo == 1)],
             if (mejor.bajas > 0) ...[
-              titulo('Quien más ha disparado'),
+              titulo('Quien más ha apuñalado'),
               _Caja(borde: oro, child: Row(children: [Estampa(mejor.f.name, 64, bando: lado), const SizedBox(width: 12), Expanded(child: Text('${mejor.nombre}, ${mejor.f.nombre.toLowerCase()}\n${_cuantas(mejor.bajas)}', style: px(21)))])),
             ],
             if (banda.isNotEmpty) ...[titulo(p.duelo ? 'La banda' : 'Quienes vuelven a casa'), Wrap(alignment: WrapAlignment.center, runSpacing: 6, children: [for (final x in banda) _Retrato(x, bando: lado)])],

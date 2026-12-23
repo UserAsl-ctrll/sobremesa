@@ -6,14 +6,14 @@ Seis juegos de mesa en el móvil, para jugar en solitario, contra la app o con q
 
 ## Descripción breve para la tienda (máximo 80 caracteres)
 
-Póker con amigos, ajedrez a tiros y misterios. Seis juegos sin anuncios.
+Póker con amigos, ajedrez a cuchillo y misterios. Seis juegos sin anuncios.
 
 ## Descripción completa
 
 La comida se ha acabado y nadie se levanta. Es el momento de Sobremesa.
 
 PÓLVORA
-Ajedrez a tiros. Las piezas se mueven como siempre, pero comer es disparar, los barriles explotan y por la estación pasa el tren. Quien dispara se queda con el alma de su víctima: tu torre puede acabar saltando como un caballo, y su poder cambia con ella. Antes de cada ronda, una tragaperras decide la ley que vale para los dos: mundo redondo, peones de gimnasio, nitroglicerina… Al tablero caen manzanas que convierten a un peón en un forzudo que empuja a los demás, cajas con escopetas y bumeranes, y fichas para tirar de la máquina a ver qué te toca. Todo el mundo empieza igual y ninguna partida se repite. Con lo que dejan las bajas forjas piezas nuevas, y a medianoche el suelo empieza a caer sin parar, con toda la corte mirando. Entre rondas pujas en secreto por el mejor cartucho y tiras de la palanca para conseguir piezas. En duelo con otra persona, cada una con su móvil en la misma wifi o las dos en uno, contra la app, o en un asalto de nueve tableros con jefes.
+Ajedrez a cuchillo. Las piezas se mueven como siempre, pero comer es apuñalar: el caballo cae encima, la torre embiste y la dama da tres tajos girando. Nadie empieza con pistola. Las armas se ganan con las bajas o se encuentran por el tablero: pistolas, bazucas, bumeranes y hasta cestas para atrapar a un rival y que pierda el turno. Quien mata evoluciona: primero roba el alma de su víctima, luego se pone forzudo y al final es una leyenda de oro. Los barriles explotan, del suelo salen barreras y por la estación pasa el tren. Antes de cada ronda, una tragaperras decide la ley que vale para los dos: mundo redondo, solo cuchillos, guerra de cestas, nitroglicerina… Al tablero caen manzanas que convierten a un peón en un forzudo que empuja a los demás, cajas con sorpresa y fichas para tirar de la máquina a ver qué te toca. Todo el mundo empieza igual y ninguna partida se repite. Con lo que dejan las bajas forjas piezas nuevas, y a medianoche el suelo empieza a caer sin parar, con toda la corte mirando. Entre rondas pujas en secreto por el mejor cartucho y tiras de la palanca para conseguir piezas. En duelo con otra persona, cada una con su móvil en la misma wifi o las dos en uno, contra la app, o en un asalto de nueve tableros con jefes.
 
 PÓKER
 Seis maneras de jugar: el clásico, cinco cartas con descartes, Omaha, baraja corta, piña loca y una mixta que va cambiando. A solas contra uno a cinco rivales de la app, en cualquier sitio y sin internet. O con amigos, hasta seis, cada persona con su móvil en la misma wifi; si falta gente, juega la app. Sin cuentas y con fichas de mentira. Desliza tus cartas para no ir, manda una cara de payaso a quien se tiró el farol y pide la revancha.

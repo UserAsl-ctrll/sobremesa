@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -7,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sobremesa/memoria.dart';
 import 'package:sobremesa/polvora.dart';
+import 'package:sobremesa/polvora_escena.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 
 import 'ayuda.dart';
@@ -353,7 +355,7 @@ void main() {
     }
 
     test('cada premio de la máquina hace lo que dice, en pequeño y a lo grande', () {
-      int cuenta(Arena a, bool Function(int) f) => a.tab.where((c) => c != 0 && c != barril && f(c)).length;
+      int cuenta(Arena a, bool Function(int) f) => a.tab.where((c) => esPieza(c) && f(c)).length;
       expect(cuenta(saca(Suerte.manzana, false).$1, esForzudo), 1);
       expect(cuenta(saca(Suerte.manzana, true).$1, esForzudo), 3);
       expect(cuenta(saca(Suerte.arma, false).$1, (c) => armaDe(c) != null), 1);
@@ -414,7 +416,7 @@ void main() {
       final f = e.juega((17, 12));
       expect([f.bajas[0], f.tab[2], f.tab[7]], [1, 0, 0]);
     });
-    test('cada arma dispara como dice, sin moverse, y se gasta', () {
+    test('cada arma ataca como dice, sin moverse, y se gasta', () {
       Arena con(Arma x, List<String> filas, Jugada m) {
         final a = dibuja(filas);
         a.tab[m.$1] = conArma(a.tab[m.$1], x);
@@ -423,7 +425,8 @@ void main() {
       }
 
       final a = con(Arma.escopeta, ['....r', '.....', '.ppp.', '..T..', '.....'], (17, 12));
-      expect([mira(a), armaDe(a.tab[17])], ['....r............T.......', null]);
+      // Se gasta, pero con tres bajas se gana una pistola.
+      expect([mira(a), armaDe(a.tab[17])], ['....r............T.......', Arma.pistola]);
       expect(con(Arma.rifle, ['...pr', '.....', '.....', '...P.', '.....'], (18, 3)).bajas[0], 1);
       final b = con(Arma.bazuca, ['.p..r', '.pT..', '.....', '.P...', '.....'], (16, 6));
       expect([b.bajas[0], b.bajas[1]], [2, 1]);
@@ -434,21 +437,111 @@ void main() {
       final e = con(Arma.lanzallamas, ['....r', '..p..', '..p..', '..p..', '..P..'], (22, 17));
       expect(e.bajas[0], 3);
       for (final x in Arma.values) {
-        if (x != Arma.bumeran) expect(armaDe({Arma.escopeta: a.tab[17], Arma.bazuca: b.tab[16], Arma.metralleta: d.tab[22], Arma.lanzallamas: e.tab[22]}[x] ?? 1), isNull);
+        if (x != Arma.bumeran) expect(armaDe({Arma.escopeta: a.tab[17], Arma.bazuca: b.tab[16], Arma.metralleta: d.tab[22], Arma.lanzallamas: e.tab[22]}[x] ?? 1), isNot(x));
+      }
+    });
+    test('la pistola: por el suelo se ve, y cada tres bajas se gana una', () {
+      final a = dibuja(['....r', '.....', '..P..', '.....', '.....'], cosas: [cosaEn(7, Cosa.pistola)]).juega((12, 7));
+      expect([armaDe(a.tab[7]), a.cosas.isEmpty], [Arma.pistola, true]);
+      for (final x in Arma.values) {
+        expect(armaDe(dibuja(['....r', '.....', '..P..', '.....', '.....'], cosas: [cosaEn(7, Cosa.values.firstWhere((c) => c.arma == x))]).juega((12, 7)).tab[7]), x);
+      }
+      // Alcanza a tres casillas, no a cuatro, y a cuchillo no se llega.
+      final b = dibuja(['p...r', '.....', '.....', 'P....', '.....']);
+      expect(b.jugadas, isNot(contains((15, 0))));
+      b.tab[15] = conArma(b.tab[15], Arma.pistola);
+      expect(b.jugadas, contains((15, 0)));
+      final c = b.juega((15, 0));
+      expect([c.bajas[0], tipoDe(c.tab[15]), armaDe(c.tab[15])], [1, 1, null]);
+      for (final (antes, sale) in [(0, null), (1, null), (2, Arma.pistola), (5, Arma.pistola)]) {
+        final d = dibuja(['....r', '..p..', '.....', '..T..', '.....'])..bajas[0] = antes;
+        expect(armaDe(d.juega((17, 7)).tab[7]), sale, reason: '$antes bajas antes');
+      }
+    });
+    test('la cesta: quita un turno, no se puede lanzar dos veces y se sale sola', () {
+      final a = dibuja(['r.d..', '.....', '..P..', '.....', '.....'])..tab[12] = codigo(0, Ficha.peon, arma: Arma.cesta);
+      expect(a.jugadas, contains((12, 2)));
+      final b = a.juega((12, 2));
+      expect([b.turno, atrapada(b.tab[2]), armaDe(b.tab[12]), b.bajas[0]], [0, true, null, 0]);
+      final c = b.juega((12, 7));
+      expect([c.turno, atrapada(c.tab[2])], [1, true]);
+      expect(c.jugadas.where((m) => m.$1 == 2), isEmpty);
+      expect(c.blancos(2).isNotEmpty && c.jugadas.any((m) => m.$1 == poder + 2), isFalse);
+      final d = c.juega(c.jugadas.first);
+      expect([d.turno, atrapada(d.tab[2])], [0, false]);
+      // Si se puede apuñalar, se apuñala y la cesta se guarda.
+      final e = dibuja(['r....', '.p...', '..P..', '.....', '.....'])..tab[12] = codigo(0, Ficha.peon, arma: Arma.cesta);
+      final f = e.juega((12, 6));
+      expect([f.bajas[0], armaDe(f.tab[6])], [1, Arma.cesta]);
+      // Si solo queda quien está debajo, pasa. No se cuelga ni se pierde.
+      final g = dibuja(['..d..', '.....', '..P..', '.....', '.....'])..tab[12] = codigo(0, Ficha.peon, arma: Arma.cesta);
+      final h = g.juega((12, 2)).juega((12, 11 - 4));
+      expect(h.jugadas, [pasar]);
+      expect(h.ganador, isNull);
+    });
+    test('las barreras cortan el paso, se rompen y salen en espejo', () {
+      final a = dibuja(['....r', '..p..', '.....', '..T..', '.....'])..tab[12] = barrera;
+      expect(van(a, 17), isNot(contains(7)));
+      expect(a.jugadas, contains((17, 12)));
+      final b = a.juega((17, 12));
+      expect([b.tab[12], tipoDe(b.tab[17]), b.turno, b.bajas[0], b.mecha], [0, 4, 1, 0, a.mecha - 1]);
+      expect([a.cuantas(0), a.cuantas(1)], [1, 2]);
+      var vistas = 0;
+      for (var z = 1; z < 90; z++) {
+        final p = Partida.duelo(personas: 2, semilla: z)..listo()..listo();
+        var x = p.arena;
+        for (var n = 0; n < 14 && x.ganador == null; n++) {
+          final ev = <Evento>[];
+          x = x.juega(piensa(x, cabezas[0], Random(n)), ev);
+          final l = [for (final e in ev) if (e.$1 == Suceso.barrera && e.$4 != 0) e.$2];
+          if (l.isEmpty) continue;
+          vistas++;
+          expect(l.length, 2);
+          expect(l[0] + l[1], x.tab.length - 1);
+        }
+      }
+      expect(vistas, greaterThan(5));
+    });
+    test('matar hace evolucionar: alma, forzudo y leyenda', () {
+      var a = dibuja(['p.p.r', '.....', 'p...p', '.....', 'T....']);
+      a = a.juega((20, 10));
+      expect([almaDe(a.tab[10]), esForzudo(a.tab[10]), esLeyenda(a.tab[10])], [Ficha.peon, false, false]);
+      a = (a..turno = 0).juega((10, 0));
+      expect([esForzudo(a.tab[0]), esLeyenda(a.tab[0])], [true, false]);
+      a.tab[0] = conArma(a.tab[0], null);
+      a = (a..turno = 0).juega((0, 2));
+      expect([esForzudo(a.tab[2]), esLeyenda(a.tab[2])], [true, true]);
+      // Su cuchillo alcanza a quien esté detrás. Un golpe la deja sin nada.
+      final b = dibuja(['....r', '..p..', '..p..', '..T..', '.....'])..tab[17] = comoLeyenda(codigo(0, Ficha.torre));
+      expect(b.juega((17, 12)).bajas[0], 2);
+      final c = dibuja(['....r', '..P..', '.....', '..t..', '.....'])..tab[7] = comoLeyenda(codigo(0, Ficha.peon));
+      final d = (c..turno = 1).juega((17, 7));
+      expect([d.bajas[1], esForzudo(d.tab[7]), esLeyenda(d.tab[7])], [0, false, false]);
+    });
+    test('a cuchillo no hay armas ni poderes, en ninguna partida', () {
+      for (var z = 1; z < 40; z++) {
+        var a = monta(5, 6, [for (final _ in [0, 1]) [for (final (i, f) in const [Ficha.torre, Ficha.peon, Ficha.peon, Ficha.caballo].indexed) Pistolero(i + 1, f, '')]], [const [], const []], [0, 0], 0, Random(z), destino: (terreno: Terreno.values[z % Terreno.values.length], refuerzo: Ficha.peon, ley: Ley.cuchillo));
+        for (var n = 0; n < 120 && a.ganador == null; n++) {
+          expect(a.tab.every((c) => !esPieza(c) || armaDe(c) == null), isTrue);
+          expect(a.jugadas.any(esPoder), isFalse);
+          a = a.juega((a.jugadas..shuffle(Random(z * 200 + n))).first);
+        }
       }
     });
     test('cada ley hace lo que dice', () {
       Arena con(Ley l, [int s = 4]) => monta(5, 6, [[for (final (i, f) in const [Ficha.torre, Ficha.peon, Ficha.peon, Ficha.caballo].indexed) Pistolero(i + 1, f, '')], [for (final (i, f) in const [Ficha.torre, Ficha.peon, Ficha.peon, Ficha.caballo].indexed) Pistolero(i + 9, f, '')]], const [[], []], [0, 0], 1, Random(s), destino: (terreno: Terreno.llano, refuerzo: Ficha.dama, ley: l));
-      List<int> de(Arena a, int b) => [for (final c in a.tab) if (c != 0 && c != barril && bandoDe(c) == b) c & 4087]..sort();
+      List<int> de(Arena a, int b) => [for (final c in a.tab) if (esPieza(c) && bandoDe(c) == b) c & 32759]..sort();
       for (final l in Ley.values) {
         final a = con(l);
         expect(de(a, 0), de(a, 1), reason: '${l.nombre}: los dos bandos empiezan igual');
         expect(a.cuantas(0), 5);
       }
       expect(con(Ley.armeria).tab.where((c) => c != barril && armaDe(c) != null).length, 2);
+      expect(con(Ley.pistolas).tab.where((c) => armaDe(c) == Arma.pistola).length, 10);
+      expect(con(Ley.cestas).tab.where((c) => armaDe(c) == Arma.cesta).length, con(Ley.cestas).tab.where((c) => tipoDe(c) == 1).length);
       expect(con(Ley.gimnasio).tab.where((c) => c != 0 && esForzudo(c)).length, 4);
       expect(con(Ley.gatillo).cargas, [Arena.cargaLlena, Arena.cargaLlena]);
-      expect(con(Ley.animas).tab.where((c) => c != 0 && c != barril && almaDe(c) != null).length, 10);
+      expect(con(Ley.animas).tab.where((c) => esPieza(c) && almaDe(c) != null).length, 10);
       expect(con(Ley.mercadillo).cadaCosa, lessThan(con(Ley.gimnasio).cadaCosa));
       // El mundo redondo: la torre da la vuelta, sin repetir ni quedarse dando vueltas.
       final r = dibuja(['....r', '.....', 'T....', '.....', '.....'], ley: Ley.redondo);
@@ -634,7 +727,7 @@ void main() {
         await pon(t, (m) => app(PolvoraPantalla(memoria: m)), tam: tam, letra: letra);
         await toca(t, 'asalto');
         // Primero mal, para ver que se repite; después, bien.
-        for (final l in [['c17', 'c16', 'c17', 'c2'], ['c12', 'c8'], ['c22', 'c12'], ['c0', 'c6'], ['c17', 'c12'], ['c21', 'c12'], ['c12', 'c7'], ['c20', 'c24'], ['poder0', 'c20', 'c10'], ['poder0', 'c20', 'c10'], ['forja0', 'receta_jinete', 'c22']]) {
+        for (final l in [['c17', 'c16', 'c17', 'c2'], ['c12', 'c8'], ['c22', 'c12'], ['c0', 'c6'], ['c17', 'c12'], ['c21', 'c12'], ['c12', 'c7'], ['c12', 'c2'], ['c20', 'c24'], ['poder0', 'c20', 'c10'], ['poder0', 'c20', 'c10'], ['forja0', 'receta_jinete', 'c22']]) {
           for (final k in l) {
             await toca(t, k);
           }
@@ -652,6 +745,40 @@ void main() {
         expect(clave('listo'), findsOneWidget);
       });
     }
+
+    testWidgets('las animaciones nuevas acaban con cada pieza en su casilla', (t) async {
+      Arena con(List<String> f, Map<int, int> c, [Ley l = Ley.mercadillo]) {
+        final a = dibuja(f, ley: l);
+        c.forEach((i, x) => a.tab[i] = x);
+        return a;
+      }
+
+      for (final (n, (a, m)) in [
+        // A cuchillo, con cada pieza; contra un chaleco, vuelve a su sitio.
+        (con(['....r', '.p...', '..P..', '.....', '.....'], {}), (12, 6)),
+        (con(['....r', '.p...', '.....', '..C..', '.....'], {}), (17, 6)),
+        (con(['....r', '.p...', '.....', '...A.', '.....'], {}), (18, 6)),
+        (con(['....r', '.....', '.....', '..R..', '.....'], {12: codigo(1, Ficha.peon, chaleco: true)}), (17, 12)),
+        (con(['....r', '.....', '.....', 'D..p.', '.....'], {15: comoLeyenda(codigo(0, Ficha.dama, alma: Ficha.torre))}), (15, 18)),
+        (con(['....r', '.....', 'T...p', '.....', '.....'], {}, Ley.redondo), (10, 14)),
+        (con(['....r', '.....', '..*..', '.....', '..T..'], {}), (22, 12)),
+        (con(['....r', '.....', '.....', '.....', '..T..'], {12: barrera}), (22, 12)),
+        (con(['....r', '..d..', '.....', '..P..', '.....'], {17: codigo(0, Ficha.peon, arma: Arma.cesta)}), (17, 7)),
+        (con(['....r', '..d..', '.....', '..P..', '.....'], {17: codigo(0, Ficha.peon, arma: Arma.pistola)}), (17, 7)),
+      ].indexed) {
+        expect(a.jugadas, contains(m), reason: 'caso $n');
+        final e = Escena(t), ev = <Evento>[], fin = a.juega(m, ev);
+        e.pon(a);
+        var ya = false;
+        unawaited(e.representa(ev, fin, 0).then((_) => ya = true));
+        for (var k = 0; k < 400 && !ya; k++) {
+          await t.pump(const Duration(milliseconds: 20));
+        }
+        expect(ya, isTrue, reason: 'caso $n');
+        await t.pumpAndSettle();
+        e.dispose();
+      }
+    });
 
     testWidgets('se tira de la palanca, se mira a un rival y se lee la ley', (t) async {
       final p = Partida.duelo(personas: 1, nivel: 0, semilla: 5)..listo();
