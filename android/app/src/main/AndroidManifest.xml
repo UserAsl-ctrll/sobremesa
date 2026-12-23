@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Para jugar al póker entre móviles por la wifi. La app no se conecta a ningún servidor. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Sobremesa"
         android:name="${applicationName}"

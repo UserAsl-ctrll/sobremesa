@@ -18,6 +18,7 @@ import 'plato.dart';
 import 'plato_piezas.dart' show Retrato;
 import 'plato_reglas.dart' show Plato;
 import 'polvora.dart';
+import 'poquer.dart';
 import 'polvora_escena.dart' show Estampa;
 import 'sonido.dart';
 import 'ultimo.dart';
@@ -87,14 +88,15 @@ class Portada extends StatelessWidget {
                             child: Column(children: [
                               FittedBox(child: Transform.rotate(angle: -.035, child: Text('Sobremesa', textScaler: TextScaler.noScaling, style: titular(60)))),
                               const SizedBox(height: 6),
-                              Text('Cinco juegos para cuando nadie se levanta', textAlign: TextAlign.center, style: letra(17, color: tenue)),
+                              Text('Seis juegos para cuando nadie se levanta', textAlign: TextAlign.center, style: letra(17, color: tenue)),
                             ]),
                           ),
                           _tablero(context, 'polvora', verde, .02, 'Pólvora', 'Ajedrez a tiros, para dos o contra la app', _piePolvora(), _adornoPolvora(), () => PolvoraPantalla(memoria: memoria)),
-                          _tablero(context, 'plato', amarillo, -.02, 'Un plato de más', 'Seis asesinatos, una casa', '${memoria.resueltos('plato', plato.casos.length)} de ${plato.casos.length}', _adornoPlato(), () => Caja(plato: plato, memoria: memoria, sueltos: () => Niveles(titulo: 'La última croqueta', clave: 'croqueta', total: planos.length, color: amarillo, capitulos: const {0: 'Tres salas', 8: 'Cuatro salas', 18: 'Pistas en negativo', 28: 'Cinco salas'}, memoria: memoria, abre: (i) => Croqueta(planos, i, memoria)))),
-                          _tablero(context, 'picante', rojo, .025, 'Picante', 'Cartas y faroles para 2 a 5', memoria.jugadas == 0 ? 'Contra la app o con amigos' : '${memoria.ganadas} ganadas de ${memoria.jugadas}', _adornoCartas(), () => Mesas(memoria: memoria, cerebro: cerebro)),
-                          _tablero(context, 'ultimo', morado, -.02, 'El último en entrar', 'Quien llega tarde, miente', '${memoria.resueltos('ultimo', casos.length)} de ${casos.length}', _adornoUltimo(), () => Niveles(titulo: 'El último en entrar', clave: 'ultimo', total: casos.length, color: morado, capitulos: const {0: 'Tres sospechosos', 3: 'Cuatro sospechosos', 8: 'Cinco sospechosos'}, memoria: memoria, abre: (i) => Ultimo(casos, i, memoria))),
-                          _tablero(context, 'bocado', azul, .02, 'Eres lo que comiste', 'Un peón con hambre busca al rey', '${memoria.resueltos('menu', menu.mesas.length)} de ${menu.mesas.length}', _adornoAjedrez(), () => MenuPantalla(menu: menu, memoria: memoria, sueltos: () => Niveles(titulo: 'Bocados sueltos', clave: 'bocado', total: retos.length, color: azul, capitulos: const {0: 'Torres y alfiles', 8: 'Llega el caballo', 16: 'Peones y agujeros', 24: 'La dama y el rey', 32: 'Banquete'}, memoria: memoria, abre: (i) => Bocado(retos, i, memoria)))),
+                          _tablero(context, 'poquer', const Color(0xFFF4F3F1), -.02, 'Póker', 'Con amigos, cada cual en su móvil', _piePoquer(), _adornoPoquer(), () => PoquerPantalla(memoria: memoria)),
+                          _tablero(context, 'plato', amarillo, .02, 'Un plato de más', 'Seis asesinatos, una casa', '${memoria.resueltos('plato', plato.casos.length)} de ${plato.casos.length}', _adornoPlato(), () => Caja(plato: plato, memoria: memoria, sueltos: () => Niveles(titulo: 'La última croqueta', clave: 'croqueta', total: planos.length, color: amarillo, capitulos: const {0: 'Tres salas', 8: 'Cuatro salas', 18: 'Pistas en negativo', 28: 'Cinco salas'}, memoria: memoria, abre: (i) => Croqueta(planos, i, memoria)))),
+                          _tablero(context, 'picante', rojo, -.025, 'Picante', 'Cartas y faroles para 2 a 5', memoria.jugadas == 0 ? 'Contra la app o con amigos' : '${memoria.ganadas} ganadas de ${memoria.jugadas}', _adornoCartas(), () => Mesas(memoria: memoria, cerebro: cerebro)),
+                          _tablero(context, 'ultimo', morado, .02, 'El último en entrar', 'Quien llega tarde, miente', '${memoria.resueltos('ultimo', casos.length)} de ${casos.length}', _adornoUltimo(), () => Niveles(titulo: 'El último en entrar', clave: 'ultimo', total: casos.length, color: morado, capitulos: const {0: 'Tres sospechosos', 3: 'Cuatro sospechosos', 8: 'Cinco sospechosos'}, memoria: memoria, abre: (i) => Ultimo(casos, i, memoria))),
+                          _tablero(context, 'bocado', azul, -.02, 'Eres lo que comiste', 'Un peón con hambre busca al rey', '${memoria.resueltos('menu', menu.mesas.length)} de ${menu.mesas.length}', _adornoAjedrez(), () => MenuPantalla(menu: menu, memoria: memoria, sueltos: () => Niveles(titulo: 'Bocados sueltos', clave: 'bocado', total: retos.length, color: azul, capitulos: const {0: 'Torres y alfiles', 8: 'Llega el caballo', 16: 'Peones y agujeros', 24: 'La dama y el rey', 32: 'Banquete'}, memoria: memoria, abre: (i) => Bocado(retos, i, memoria)))),
                           Padding(
                             padding: EdgeInsets.zero,
                             child: TextButton.icon(onPressed: memoria.cambiaSonido, icon: Icon(Sonido.activo ? Icons.volume_up_rounded : Icons.volume_off_rounded, color: tenue), label: Text(Sonido.activo ? 'Sonido activado' : 'Sonido apagado', style: letra(15, color: tenue))),
@@ -150,6 +152,15 @@ class Portada extends StatelessWidget {
     final r = [for (var i = 0; i < 4; i++) memoria.estrellas('polvora', i)].reduce((a, b) => a > b ? a : b);
     return r == 0 ? 'Duelos, asaltos y jefes' : 'Récord: $r de 9 tableros';
   }
+
+  String _piePoquer() {
+    final n = memoria.numero('poquer_jugadas', 0);
+    return n == 0 ? 'Hasta seis, o contra la app' : '${memoria.numero('poquer_ganadas', 0)} ganadas de $n';
+  }
+
+  Widget _adornoPoquer() => Stack(clipBehavior: Clip.none, children: [
+        for (final (i, c) in const [39, 36].indexed) Positioned(left: 8 + i * 40.0, top: i * 4.0, child: Transform.rotate(angle: i * .2 - .1, child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 10)]), child: Naipe(c, ancho: 58, alto: 80)))),
+      ]);
 
   Widget _adornoPolvora() => Stack(clipBehavior: Clip.none, children: [
         const Positioned(left: 0, bottom: 0, child: Estampa('dama', 62)),

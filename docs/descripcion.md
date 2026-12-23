@@ -2,11 +2,11 @@
 
 ## En una frase
 
-Cinco juegos de mesa originales en el móvil, para jugar en solitario, contra la app o con quien tengas al lado, sin anuncios, sin cuentas y sin conexión.
+Seis juegos de mesa en el móvil, para jugar en solitario, contra la app o con quien tengas al lado, sin anuncios, sin cuentas y sin internet.
 
 ## Descripción breve para la tienda (máximo 80 caracteres)
 
-Ajedrez a tiros, misterios y faroles. Cinco juegos sin anuncios ni internet.
+Póker con amigos, ajedrez a tiros y misterios. Seis juegos sin anuncios.
 
 ## Descripción completa
 
@@ -14,6 +14,9 @@ La comida se ha acabado y nadie se levanta. Es el momento de Sobremesa.
 
 PÓLVORA
 Ajedrez a tiros. Las piezas se mueven como siempre, pero comer es disparar, los barriles explotan y por la estación pasa el tren. Cada pieza tiene nombre, lleva la cuenta de sus bajas y guarda un poder para cuando más falta haga. Entre rondas pujas en secreto por el mejor cartucho y tiras de la palanca para conseguir piezas. En duelo con otra persona, contra la app, o en un asalto de nueve tableros con jefes.
+
+PÓKER
+El de siempre, cada persona con su móvil. Alguien abre la mesa, los demás la encuentran en la misma wifi y a jugar, hasta seis. Sin internet, sin cuentas y con fichas de mentira. Si falta gente, juega la app. Desliza tus cartas para no ir, manda una cara de payaso a quien se tiró el farol y pide la revancha.
 
 UN PLATO DE MÁS
 Una casa, seis cenas y seis asesinatos entre 1921 y 1953. Registra las habitaciones, escucha a los testigos y coloca a cada persona en su sitio. Cuando las cuentas no salgan, pregúntate qué estabas dando por hecho.
@@ -30,7 +33,11 @@ Todos dicen la verdad menos quien llegó en último lugar. Ordena la fila y desc
 - Dos historias completas, con giros y final a elegir
 - 80 niveles sueltos para ratos cortos
 - Pistas que ayudan a pensar antes de dar la respuesta
-- Sin anuncios, sin cuentas y sin conexión: tu progreso se queda en tu móvil
+- Sin anuncios, sin cuentas y sin internet: tu progreso se queda en tu móvil
+
+## Al publicarla
+
+El póker cuenta como «juego de azar simulado» en el cuestionario de edades de las tiendas, aunque las fichas no valgan nada. Hay que declararlo y sube la edad recomendada de toda la app.
 
 ## Para quién es
 

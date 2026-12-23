@@ -1,7 +1,7 @@
 name: sobremesa
-description: "Cinco juegos de mesa para la sobremesa."
+description: "Seis juegos de mesa para la sobremesa."
 publish_to: 'none'
-version: 0.8.0+8
+version: 0.9.0+9
 
 environment:
   sdk: ^3.14.4
@@ -13,6 +13,7 @@ dependencies:
   flutter_svg: ^2.6.0
   material_ui: ^1.1.0
   shared_preferences: ^2.5.6
+  wakelock_plus: ^1.8.2
 
 dev_dependencies:
   flutter_test:
@@ -30,6 +31,7 @@ flutter:
     - assets/picante_ia.json
     - assets/svg/
     - assets/sonidos/
+    - assets/caras/
   fonts:
     - family: Figtree
       fonts:
@@ -40,6 +42,9 @@ flutter:
     - family: MaquinaCoja
       fonts:
         - asset: assets/fuentes/MaquinaCoja.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fuentes/Inter.ttf
     - family: Jersey15
       fonts:
         - asset: assets/fuentes/Jersey15.ttf

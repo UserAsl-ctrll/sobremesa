@@ -1,6 +1,6 @@
 # Sobremesa
 
-Cinco juegos de mesa en una app Flutter para Android e iOS. Sin cuentas, sin anuncios y sin conexión.
+Seis juegos de mesa en una app Flutter para Android e iOS. Sin cuentas, sin anuncios y sin servidor: el póker entre móviles va por la wifi, de uno a otro.
 La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 ![Pantallas](docs/pantallas.png)
@@ -8,6 +8,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a tiros en píxeles. Comer es disparar, cada pieza tiene nombre y un poder, pasan trenes y los cartuchos se subastan | 2 en el mismo móvil o 1 contra la app, a duelo; o un asalto de nueve tableros con jefes |
+| **Póker** | Texas Hold'em con fichas de mentira. Una persona abre la mesa y las demás la encuentran en la misma wifi | 2 a 6, cada cual en su móvil, o 1 contra hasta cinco rivales de la app |
 | **Un plato de más** | Una casa, seis cenas y seis asesinatos encadenados. Registra, coloca a cada persona y descubre qué dabas por hecho | 1, 6 casos con historia y 40 sueltos |
 | **Picante** | Sirve cartas boca abajo y di que llevan el plato pedido. A quien pillen mintiendo, se come un picante | Mano a mano contra la app o contra otra persona en el mismo móvil, o mesa de hasta 5 |
 | **El último en entrar** | Ordena quién llegó. Todos dicen la verdad menos quien entró en último lugar | 1, 20 casos |
@@ -18,9 +19,12 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Quiero cambiar… | Archivo |
 |---|---|
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
-| La pantalla de un juego | `lib/polvora.dart`, `lib/picante.dart`, `lib/ultimo.dart`, `lib/menu.dart`, `lib/plato.dart`. Niveles sueltos: `lib/bocado.dart`, `lib/croqueta.dart` |
+| La pantalla de un juego | `lib/polvora.dart`, `lib/poquer.dart`, `lib/picante.dart`, `lib/ultimo.dart`, `lib/menu.dart`, `lib/plato.dart`. Niveles sueltos: `lib/bocado.dart`, `lib/croqueta.dart` |
 | Colores, letras y piezas comunes | `lib/diseno.dart` |
 | Cartuchos, poderes, retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `cartas`, `piezas`, `duelo`) para medir el equilibrio |
+| Reglas, ciegas y forma de jugar de la app en el póker | `lib/poquer_reglas.dart`, y después `dart run herramientas/poquer.dart` |
+| Cómo se encuentran y hablan los móviles | `lib/poquer_red.dart` |
+| Aspecto del póker | `lib/poquer.dart`. Caras en `assets/caras/` |
 | Lecciones de la escuela de tiro | `_lecciones` en `lib/polvora.dart` |
 | Figuras e iconos de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel |
 | Tiros, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` |
@@ -33,13 +37,19 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Historia, pistas y giros de Un plato de más | `assets/plato.json`, y después `python3 herramientas/verifica.py` |
 | Retratos y muebles | `herramientas/retratos.py` → `assets/svg/` |
 
-Para añadir un sexto juego: sus reglas, su pantalla y un tablero más en `Portada`.
+Para añadir otro juego: sus reglas, su pantalla y un tablero más en `Portada`.
 
 ### Escribir un caso de Un plato de más
 
 Cada caso es un bloque de `assets/plato.json`. Las casillas son «fila columna», de `00` a `55`. Cada pista lleva su texto y su dato (`p`):
 `en`, `junto`, `misma`, `distinta`, `oeste`, `norte`, `vacia`, `cuantos` o `solo`. Los giros son cuatro: `miente`, `misma`, `hueco` y `victima`.
 `verifica.py` avisa si el caso tiene más de una solución, si se resuelve sin el giro o si lo arregla otro giro.
+
+### Cómo va una mesa de póker
+
+El móvil que abre la mesa (`Anfitrion`) reparte, lleva las reglas y escucha en el puerto 47113. Los demás (`Invitado`) mandan lo que tocan y reciben
+solo lo que su asiento puede ver (`Mesa.vista`), un JSON por línea. Las pantallas no saben cuál de los dos tienen delante: usan `Silla`.
+Para jugar por internet haría falta una tercera `Silla` y un servidor que haga de anfitrión.
 
 ## Comprobar
 
@@ -49,7 +59,8 @@ dart run herramientas/generar.dart > assets/niveles.json  # niveles nuevos (borr
 dart run herramientas/mesas.dart                          # tableros nuevos de Eres lo que comiste (unos 8 minutos)
 python3 herramientas/verifica.py                          # comprueba los niveles con reglas escritas aparte
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora
+dart run herramientas/poquer.dart                         # cuánto gana la app al póker contra varias formas de jugar
 dart run herramientas/equilibrio.dart                     # rivales equilibrados y sin trucos fáciles para ganarles
 ```
 
-Dibujos propios. Letras Figtree, Bagel Fat One, Jersey 15 y MaquinaCoja (Courier Prime modificada), con licencia OFL (`assets/fuentes/`).
+Dibujos propios, salvo las caras y los palos del póker: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`). Letras Figtree, Inter, Bagel Fat One, Jersey 15 y MaquinaCoja (Courier Prime modificada), con licencia OFL (`assets/fuentes/`).
