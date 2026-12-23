@@ -173,7 +173,7 @@ void main() {
           // Ya se ha visto todo: el resto, sin tocar la pantalla.
           d.buena
             ..fase = Fase.fin
-            ..victorias = [Partida.rondasDuelo, 1]
+            ..victorias = [3, 1]
             ..ronda = 2;
           break;
         }

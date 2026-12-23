@@ -788,7 +788,7 @@ void main() {
       await toca(t, 'c0');
       expect(find.textContaining('Rey: llega hasta lo rojo'), findsOneWidget);
       await toca(t, 'ley');
-      expect(find.textContaining(p.destino.ley.texto), findsWidgets);
+      expect(find.textContaining(p.destino.ley!.texto), findsWidgets);
       await toca(t, 'entendido');
       await toca(t, 'forja0');
       await toca(t, 'receta_palanca');

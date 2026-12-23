@@ -96,7 +96,107 @@ class GaleriaPintor extends CustomPainter {
   final ValueNotifier<int> cuadro;
   final Escena? escena;
   final bool roja;
-  static const _gente = ['guardia', 'dama', 'monje', 'bufon', 'tendero', 'crio'];
+  /// Quién mira en cada sitio.
+  static const _todos = [
+    ['guardia', 'dama', 'monje', 'bufon', 'tendero', 'crio'],
+    ['monje', 'monje', 'crio', 'monje', 'guardia', 'monje'],
+    ['tendero', 'crio', 'dama', 'tendero', 'guardia', 'crio'],
+    ['crio', 'bufon', 'crio', 'tendero', 'bufon', 'crio'],
+  ];
+  List<String> get _gente => _todos[lugar];
+
+  /// La cripta: arcos, tumbas y velas, y alguien que ya no está del todo.
+  void _cripta(void Function(double, double, double, double, Color) caja, double w, double suelo, double medio, int n, Lugar l) {
+    final piedra = Color.lerp(l.muro, l.canto, .5)!, hondo = Color.lerp(l.cielo, Colors.black, .4)!;
+    for (var x = medio % 58 - 58; x < w; x += 58) {
+      caja(x, 3, 50, suelo, piedra);
+      caja(x + 4, 7, 42, suelo, hondo);
+      caja(x + 8, 4, 34, 3, hondo);
+      caja(x - 6, 0, 8, suelo + 2, Color.lerp(piedra, cian, .12)!);
+      // Una tumba con su vela.
+      caja(x + 14, suelo - 13, 14, 14, l.canto);
+      caja(x + 16, suelo - 15, 10, 2, l.canto);
+      caja(x + 20, suelo - 11, 2, 7, hondo);
+      caja(x + 18, suelo - 9, 6, 2, hondo);
+      final f = (n + x.round()) % 3;
+      caja(x + 34, suelo - 6, 3, 7, hueso);
+      caja(x + 34 + (f == 1 ? 1 : 0), suelo - 9, 2, 3, const Color(0xFFFFB65C));
+    }
+    final flota = sin(n * .35) * 2, x = (n * 1.3) % (w + 40) - 20;
+    for (final (a, b, c, d) in const [(3, 0, 8, 2), (1, 2, 12, 9), (1, 11, 3, 2), (5, 11, 3, 2), (10, 11, 3, 2)]) {
+      caja(x + a, 6 + flota + b, c.toDouble(), d.toDouble(), cian.withValues(alpha: .45));
+    }
+    caja(x + 4, 11 + flota, 2, 2, hondo);
+    caja(x + 9, 11 + flota, 2, 2, hondo);
+  }
+
+  /// La estación: bóveda de cristal, reloj a punto de dar las doce y un tren que pasa por el fondo.
+  void _estacion(void Function(double, double, double, double, Color) caja, double w, double suelo, double medio, int n, Lugar l) {
+    final hierro = Color.lerp(l.muro, l.canto, .7)!, hondo = Color.lerp(l.cielo, Colors.black, .3)!;
+    caja(0, 0, w, suelo, hondo);
+    for (var x = medio % 26 - 26; x < w; x += 26) {
+      caja(x, 0, 2, suelo, hierro);
+      caja(x + 5, 3, 16, 9, const Color(0xFF3B2A66));
+      caja(x + 5, 3, 16, 1, cian.withValues(alpha: .4));
+    }
+    caja(0, 14, w, 2, hierro);
+    final t = (n * 5.0) % (w * 2.4) - w * .6;
+    for (var v = 0; v < 4; v++) {
+      caja(t - v * 34, suelo - 13, 31, 11, v == 0 ? const Color(0xFFB3202B) : const Color(0xFF3D478F));
+      for (var k = 0; k < 4; k++) {
+        caja(t - v * 34 + 3 + k * 7, suelo - 11, 4, 4, oro);
+      }
+    }
+    caja(0, suelo - 2, w, 2, oro);
+    caja(medio - 9, 1, 18, 18, oro);
+    caja(medio - 8, 2, 16, 16, hueso);
+    caja(medio - 1, 4, 2, 7, hondo);
+    caja(medio - 3 + n % 2, 5, 1, 5, sangre);
+    for (final s in const [-1, 1]) {
+      caja(medio + s * 44 - 14, 2, 28, 10, hondo);
+      caja(medio + s * 44 - 13, 3, 26, 8, azul);
+      for (var k = 0; k < 5; k++) {
+        if ((n ~/ 3 + k * s) % 5 != 0) caja(medio + s * 44 - 11 + k * 5, 5, 3, 1, oro);
+        caja(medio + s * 44 - 11 + k * 5, 8, 3, 1, cian);
+      }
+    }
+  }
+
+  /// La Caja por dentro: tablas, una rendija de luz arriba y otros juegos olvidados.
+  void _caja(void Function(double, double, double, double, Color) caja, double w, double suelo, double medio, int n, Lugar l) {
+    final tabla = Color.lerp(l.muro, l.canto, .6)!, hondo = Color.lerp(l.cielo, Colors.black, .35)!;
+    for (var f = 0; f * 9 < suelo + 12; f++) {
+      caja(0, f * 9.0, w, 8, Color.lerp(tabla, l.losa2, f.isEven ? .05 : .14)!);
+      caja((f * 37 % 60).toDouble(), f * 9.0 + 3, 40, 1, hondo.withValues(alpha: .4));
+      caja(w * .6 + f * 11 % 50, f * 9.0 + 5, 30, 1, hondo.withValues(alpha: .4));
+    }
+    // La tapa, abierta un dedo.
+    caja(0, 0, w, 2, const Color(0xFFFFF1CF));
+    for (var k = 0; k < 6; k++) {
+      caja(medio - 50 + k * 20 + (n % 8) / 4, 2, 9, suelo - 4 - k % 3 * 5, const Color(0xFFFFE3A3).withValues(alpha: .13));
+    }
+    for (var k = 0; k < 9; k++) {
+      caja((k * 53 + n) % w, (k * 17 + n * .5) % suelo, 1, 1, hueso.withValues(alpha: .6));
+    }
+    // Un dado, una ficha de dominó y unas damas.
+    final y = suelo - 14;
+    for (var x = medio % 96 - 96; x < w; x += 96) {
+      caja(x + 6, y, 15, 15, hueso);
+      for (final (a, b) in const [(3, 3), (10, 3), (6, 6), (3, 10), (10, 10)]) {
+        caja(x + 6 + a, y + b, 2, 2, hondo);
+      }
+      caja(x + 34, y - 8, 12, 23, hondo);
+      caja(x + 35, y - 7, 10, 21, hueso);
+      caja(x + 35, y + 3, 10, 1, hondo);
+      for (final (a, b) in const [(2, 3), (6, 6), (4, 14)]) {
+        caja(x + 35 + a, y - 7 + b, 2, 2, hondo);
+      }
+      for (var k = 0; k < 3; k++) {
+        caja(x + 62, y + 10 - k * 5, 18, 4, k.isEven ? violeta : hueso);
+        caja(x + 62, y + 13 - k * 5, 18, 1, hondo);
+      }
+    }
+  }
 
   @override
   void paint(Canvas c, Size z) {
@@ -133,6 +233,10 @@ class GaleriaPintor extends CustomPainter {
       }
     }
 
+    if (lugar == 1) _cripta(caja, w, suelo + 2, medio, n, l);
+    if (lugar == 2) _estacion(caja, w, suelo + 2, medio, n, l);
+    if (lugar == 3) _caja(caja, w, suelo + 2, medio, n, l);
+    if (lugar == 0) {
     ventana(medio - 17, 34, const []);
     final luna = roja ? sangre : hueso;
     c.drawCircle(Offset(medio, 13), 9.5, q..color = luna.withValues(alpha: .22));
@@ -172,6 +276,8 @@ class GaleriaPintor extends CustomPainter {
       }
     }
 
+    }
+
     // La gente, en dos filas. Los de cada lado animan a los suyos.
     final susto = escena?.susto ?? 0, t = escena?.ahora ?? 0;
     void persona(String quien, double x, double y, int lado, int i, {double alfa = 1}) {
@@ -190,7 +296,7 @@ class GaleriaPintor extends CustomPainter {
       }
       c.restore();
     }
-    for (final (s, quien) in const [(0, 'reina'), (1, 'monarca')]) {
+    for (final (s, quien) in lugar != 0 ? const <(int, String)>[] : const [(0, 'reina'), (1, 'monarca')]) {
       final x = medio + (s == 0 ? -17 : 3);
       caja(x - 1, h - 23, 16, 20, const Color(0xFF4A3A6B));
       caja(x, h - 25, 14, 20, violeta);

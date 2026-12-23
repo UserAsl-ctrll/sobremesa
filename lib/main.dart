@@ -165,7 +165,7 @@ class Portada extends StatelessWidget {
 
   String _piePolvora() {
     final r = [for (var i = 0; i < 4; i++) memoria.estrellas('polvora', i)].reduce((a, b) => a > b ? a : b);
-    return r == 0 ? 'Duelos, asaltos y jefes' : 'Récord: $r de 9 tableros';
+    return r == 0 ? 'Aventura, duelos y jefes' : 'Récord: $r de 9 tableros';
   }
 
   String _piePoquer() {

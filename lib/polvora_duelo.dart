@@ -71,7 +71,7 @@ class _DueloEntradaState extends State<DueloEntrada> {
     }
     final r = await redes();
     if (r.isEmpty) return _falla('No estás en ninguna wifi. Conéctate a una o comparte la de tu móvil.');
-    final d = DueloAbierto(Yo.de(m, _nombre.text), sigue: p, alGuardar: (x) => m.guarda(DueloEntrada.clave, x));
+    final d = DueloAbierto(Yo.de(m, _nombre.text), sigue: p, partes: _partesDe(m), alGuardar: (x) => m.guarda(DueloEntrada.clave, x));
     try {
       await d.abre();
     } catch (_) {
@@ -103,7 +103,9 @@ class _DueloEntradaState extends State<DueloEntrada> {
             const SizedBox(height: 6),
             _Letras(clave: 'nombre', control: _nombre, largo: 12, alCambiar: (_) => _error == null ? null : _falla(null)),
             if (_error case final e?) Padding(padding: const EdgeInsets.only(top: 10), child: Text(e, textAlign: TextAlign.center, style: px(17, color: sangre))),
-            const SizedBox(height: 22),
+            const SizedBox(height: 18),
+            _Reglamento(m),
+            const SizedBox(height: 16),
             BotonPixel('Abrir duelo', _abre, key: const ValueKey('abrir'), alto: 58, letra: 23),
             const SizedBox(height: 10),
             BotonPixel('Unirme', _une, key: const ValueKey('unirme'), color: cian, alto: 58, letra: 23),

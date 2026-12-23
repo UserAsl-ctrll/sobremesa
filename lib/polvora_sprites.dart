@@ -627,6 +627,23 @@ const almas = {
 /// Fila en la que empieza la cabeza de cada pieza.
 const cimas = {'peon': 9, 'caballo': 6, 'alfil': 6, 'torre': 6, 'dama': 6, 'rey': 6};
 
+/// Lo que distingue a cada personaje de la aventura: columna, fila y dibujo encima de su pieza.
+const adornos = {
+  'Ramona': (6, 11, ['ffffffffffff.', 'fyffyffyffyfff', '............f.', '...........ff.']),
+  'Curro': (6, 6, ['...cccccc...', '..cccccccc..', '.cccccccccc.', 'occcccccccco']),
+  'Pipo': (8, 2, ['...yy...', '...ff...', '..ffvv..', '..vvff..', '.ffvvff.', '.vvffvv.', 'oooooooo']),
+  'Lola': (13, 4, ['.ff..', 'ffyff', '.ff..', '..c..']),
+  'Fermín': (7, 1, ['..yyyyyy..', '.y......y.', '..yyyyyy..']),
+  'Rosario': (5, 5, ['..hhhhhhhhhh..', '.hhhhhhhhhhhh.', '.hhhhhyyhhhhh.', 'oooooooooooooo']),
+  'Bala': (6, 11, ['.vvvvvvvvvv.v', '.vvwovvvwovvv', '.vvvvvvvvvv.v']),
+  'La Tuerta': (6, 10, ['.........yy.', '......yyy...', '.ooooy......', '.oooo.......', '..oo........']),
+  'La Viuda': (6, 10, ['oooooooooooo', 'o.o.o.o.o.o.', '.o.o.o.o.o.o', 'o.o.o.o.o.o.', '.o.o.o.o.o.o']),
+  'El Tren': (5, 1, ['.....hhhh.....', '.....hggh.....', '.....hhhh.....', '......gg......', '......gg......', '..............', '..............', '..............', '..............', '.....yyyy.....', '....yywwyy....', '.....yyyy.....']),
+  'Los Mellizos': (4, 9, ['.....f..', '....f...', '...f....', '..f.....']),
+  'Los Dos Reyes': (13, 17, ['wwww..', 'wrrwww', 'wrrwow', 'wwwwow', '..wwww']),
+  'Tuerca': (0, 0, <String>[]),
+};
+
 /// El público. Los dos últimos se sientan en los tronos.
 const publico = {
   'guardia': [

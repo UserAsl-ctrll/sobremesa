@@ -121,7 +121,7 @@ void main() {
     for (var n = 1; n <= 4; n++) {
       await hasta(() => x.vez >= n && y.vez >= n && x.p.fase == Fase.fin && y.p.fase == Fase.fin, 'final $n');
       expect(foto(x.p), foto(y.p));
-      expect(x.p.victorias, contains(Partida.rondasDuelo));
+      expect(x.p.victorias, contains(x.p.rondasDuelo));
       a.pide(['otra']);
       b.pide(['otra']);
       await hasta(() => a.vez > n && b.vez > n, 'revancha');
