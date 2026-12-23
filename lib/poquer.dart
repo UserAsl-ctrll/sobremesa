@@ -44,14 +44,16 @@ String _leeCarta(int c) => '${const {'J': 'Jota', 'Q': 'Reina', 'K': 'Rey', 'A':
 
 /// Una carta. `carta` negativa es el reverso. Las medidas salen del ancho.
 class Naipe extends StatelessWidget {
-  const Naipe(this.carta, {super.key, required this.ancho, required this.alto, this.sombra = false, this.apagada = false});
+  const Naipe(this.carta, {super.key, required this.ancho, required this.alto, this.sombra = false, this.apagada = false, this.abanico = false});
   final int carta;
   final double ancho, alto;
-  final bool sombra, apagada;
+
+  /// En abanico solo asoma el borde izquierdo: el valor y el palo se pegan a él.
+  final bool sombra, apagada, abanico;
 
   @override
   Widget build(BuildContext context) {
-    final mano = ancho > 90, mini = ancho < 40, r = mano ? 23.0 : ancho * .22, izq = mano ? 20.0 : ancho * .2, lado = mano ? 26.5 : ancho * .29;
+    final mano = ancho > 90, estrecha = abanico && !mano, mini = ancho < 40, r = mano ? 23.0 : ancho * .22, izq = mano ? 20.0 : ancho * (estrecha ? .09 : .2), lado = mano ? 26.5 : ancho * .29;
     return Semantics(
       label: carta < 0 ? 'Carta tapada' : _leeCarta(carta),
       excludeSemantics: true,
@@ -136,10 +138,11 @@ class _Numero extends StatelessWidget {
 
 /// La mesa tal y como la ve un asiento. Solo pinta lo que hay en la vista y avisa de lo que se toca.
 class Tapete extends StatefulWidget {
-  const Tapete({super.key, required this.v, required this.juega, required this.otraMano, required this.alVolver, required this.alMas, required this.alGesto, this.gestos = const {}, this.aviso, this.ayuda = false});
+  const Tapete({super.key, required this.v, required this.juega, required this.otraMano, required this.alVolver, required this.alMas, required this.alGesto, required this.cambia, required this.alTipo, this.gestos = const {}, this.aviso, this.ayuda = false});
   final Vista v;
   final void Function(String que, int n) juega;
-  final VoidCallback otraMano, alVolver, alMas, alGesto;
+  final void Function(List<int> cartas) cambia;
+  final VoidCallback otraMano, alVolver, alMas, alGesto, alTipo;
 
   /// Gesto que enseña ahora cada asiento.
   final Map<int, int> gestos;
@@ -153,6 +156,9 @@ class _TapeteState extends State<Tapete> {
   int? _sube;
   bool _abierto = false, _tirar = false;
   double _dy = 0;
+
+  /// Las cartas elegidas para tirar.
+  final _tira = <int>{};
   String? _nota;
 
   Vista get v => widget.v;
@@ -166,13 +172,22 @@ class _TapeteState extends State<Tapete> {
       _sube = null;
       _abierto = _tirar = false;
       _dy = 0;
+      _tira.clear();
       _nota = null;
     }
   }
 
   int get _hasta => v.subida.isEmpty ? 0 : (_sube ?? v.subida[0]).clamp(v.subida[0], v.subida[1]);
 
+  void _marca(int c) => setState(() {
+        if (_tira.remove(c)) return;
+        // Con una sola que tirar, tocar otra cambia de idea.
+        if (v.tipo.tira.$2 == 1) _tira.clear();
+        _tira.length < v.tipo.tira.$2 ? _tira.add(c) : _nota = 'Como mucho, ${v.tipo.tira.$2}';
+      });
+
   void _noVa() {
+    if (v.cambio) return setState(() => _dy = 0);
     if (!mio) return setState(() => _dy = 0);
     if (v.debe == 0) {
       return setState(() {
@@ -187,6 +202,7 @@ class _TapeteState extends State<Tapete> {
   String get _estado {
     if (widget.aviso != null) return widget.aviso!;
     if (_nota != null) return _nota!;
+    if (mio && v.cambio) return v.tipo.conMesa ? 'Toca la carta que tiras' : 'Toca las que quieras cambiar, hasta ${v.tipo.tira.$2}';
     final s = v.sitios, ganan = [for (final (i, x) in s.indexed) if (x.gana > 0) i];
     if (v.fin && ganan.isNotEmpty) {
       if (ganan.length > 1) return 'Se reparten ${v.bote}: ${ganan.map((i) => i == v.yo ? 'tú' : s[i].nombre).join(' y ')}';
@@ -196,8 +212,9 @@ class _TapeteState extends State<Tapete> {
     if (mio && widget.ayuda && v.debe > 0) return 'Desliza tus cartas hacia arriba para no ir';
     if (v.ultimo case (final i, final q, final n)? when i != v.yo) {
       final x = s[i].nombre;
-      return switch (q) { 'fuera' => '$x no va', 'pasa' => '$x pasa', 'sube' => '$x sube a $n', 'todo' => '$x va con todo', _ => '$x iguala $n' };
+      return switch (q) { 'fuera' => '$x no va', 'pasa' => '$x pasa', 'tira' => '$x tira una carta', 'cambia' => n == 0 ? '$x no cambia ninguna' : '$x cambia $n', 'sube' => '$x sube a $n', 'todo' => '$x va con todo', _ => '$x iguala $n' };
     }
+    if (v.mixta && v.ultimo == null && (v.mano - 1) % Mesa.manosPorNivel == 0) return 'Ahora, ${v.tipo.nombre}: ${v.tipo.lema.toLowerCase()}';
     return '';
   }
 
@@ -225,14 +242,18 @@ class _TapeteState extends State<Tapete> {
                           height: 60,
                           child: Row(children: [
                             Transform.translate(offset: const Offset(-13, 0), child: IconButton(key: const ValueKey('volver'), tooltip: 'Volver', onPressed: widget.alVolver, icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 23))),
-                            const Spacer(),
+                            Expanded(
+                              child: Center(
+                                child: TextButton(key: const ValueKey('tipo'), onPressed: widget.alTipo, child: Text(v.mixta ? 'Mixta · ${v.tipo.nombre}' : v.tipo.nombre, maxLines: 1, style: _l(13.5, c: _gris))),
+                              ),
+                            ),
                             Transform.translate(offset: const Offset(13, 0), child: IconButton(key: const ValueKey('mas'), tooltip: 'Más', onPressed: widget.alMas, icon: const Icon(Icons.more_horiz_rounded, color: Colors.white, size: 23))),
                           ]),
                         ),
                         SizedBox(height: alto > 700 ? 20 : 4),
                         SizedBox(height: 162, child: OverflowBox(maxWidth: 346, child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final i in otros) Expanded(child: _otro(i, s[i]))]))),
                         const Spacer(),
-                        _comunes(),
+                        v.tipo.conMesa ? _comunes() : SizedBox(height: 95, child: _yo(ancho: true)),
                         const SizedBox(height: 9),
                         SizedBox(
                           height: 34,
@@ -245,7 +266,7 @@ class _TapeteState extends State<Tapete> {
                         const Spacer(),
                         _teclas(),
                         const SizedBox(height: 19),
-                        SizedBox(height: 137, child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [_mano(), _yo()])),
+                        SizedBox(height: 137, child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [_mano(), if (v.tipo.conMesa) _yo()])),
                       ]),
                       Positioned(left: -10, right: -10, bottom: 137 + 19 + 46 + 6, child: _cuanto()),
                     ]),
@@ -292,7 +313,7 @@ class _TapeteState extends State<Tapete> {
                 transitionBuilder: (w, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .9), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOut)), child: w)),
                 child: x.ensena
                     ? Column(key: const ValueKey('cartas'), children: [
-                        SizedBox(width: 45, height: 34, child: Stack(children: [for (final (k, c) in x.cartas.indexed) Positioned(left: k * 21.0, child: Naipe(c, ancho: 24, alto: 34, sombra: k > 0, apagada: v.fin && v.brillan.isNotEmpty && !v.brillan.contains(c)))])),
+                        SizedBox(width: x.cartas.length > 2 ? 66 : 45, height: 34, child: Stack(children: [for (final (k, c) in x.cartas.indexed) Positioned(left: k * (x.cartas.length > 2 ? 42 / (x.cartas.length - 1) : 21.0), child: Naipe(c, ancho: 24, alto: 34, abanico: x.cartas.length > 2, sombra: k > 0, apagada: v.fin && v.brillan.isNotEmpty && !v.brillan.contains(c)))])),
                         const SizedBox(height: 3),
                         SizedBox(width: 62, height: 14, child: FittedBox(fit: BoxFit.scaleDown, child: Text(x.mano, style: _l(10.5, c: gana ? _limon : _gris)))),
                       ])
@@ -326,7 +347,11 @@ class _TapeteState extends State<Tapete> {
     if (v.fin) {
       return Row(children: [Expanded(child: _Tecla(v.listo ? 'Esperando a la mesa…' : 'Siguiente mano', v.listo ? null : widget.otraMano, key: const ValueKey('siguiente')))]);
     }
-    final hay = mio && v.subida.isNotEmpty, todo = hay && _hasta == v.subida[1];
+    if (mio && v.cambio) {
+      final n = _tira.length;
+      return Row(children: [Expanded(child: _Tecla(v.tipo.conMesa ? 'Tirar' : (n == 0 ? 'No cambiar' : 'Cambiar $n'), n < v.tipo.tira.$1 ? null : () => widget.cambia([..._tira]), key: const ValueKey('cambia')))]);
+    }
+    final hay = mio && v.subida.isNotEmpty, todo = hay && _hasta == yo.apuesta + yo.fichas;
     return Row(children: [
       Expanded(child: _Tecla(!mio ? 'Igualar' : v.debe == 0 ? 'Pasar' : v.debe >= yo.fichas ? 'Todo ${v.debe}' : 'Igualar ${v.debe}', mio ? () => widget.juega('sigue', 0) : null, key: const ValueKey('sigue'))),
       const SizedBox(width: 10),
@@ -338,7 +363,7 @@ class _TapeteState extends State<Tapete> {
 
   /// Lo que sale con la flecha: cuánto subir, y no ir.
   Widget _cuanto() {
-    if (!mio || !_abierto) return const SizedBox.shrink();
+    if (!mio || !_abierto || v.cambio) return const SizedBox.shrink();
     final l = v.subida, bolsa = v.bote + v.sitios.fold(0, (n, x) => n + x.apuesta) + v.debe;
     int redondea(num x) => (x / 5).round() * 5;
     Widget pastilla(String t, String k, VoidCallback f) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: _Tecla(t, f, key: ValueKey(k), alto: 40)));
@@ -358,7 +383,7 @@ class _TapeteState extends State<Tapete> {
             if (l.isNotEmpty) ...[
               pastilla('½ bote', 'medio', () => pon(v.maxima + bolsa / 2)),
               pastilla('Bote', 'bote', () => pon(v.maxima + bolsa)),
-              pastilla('Todo', 'todo', () => setState(() => _sube = l[1])),
+              pastilla(l[1] == yo.apuesta + yo.fichas ? 'Todo' : 'Máximo', 'todo', () => setState(() => _sube = l[1])),
             ],
           ]),
         ]),
@@ -366,27 +391,41 @@ class _TapeteState extends State<Tapete> {
     );
   }
 
+  /// Tus cartas. Cinco ocupan todo el ancho; tres o cuatro van en abanico, para que quepas tú al lado.
   Widget _mano() {
-    final c = yo.cartas;
+    final c = yo.cartas, n = c.length;
     if (c.isEmpty) return SizedBox(width: 176, child: Align(alignment: Alignment.centerLeft, child: Text('Te has quedado sin fichas. Puedes mirar.', style: _l(13.5, c: _gris))));
+    final (ancho, paso, alto) = switch (n) { <= 2 => (100.0, 76.0, 137.0), 3 => (88.0, 50.0, 126.0), 4 => (80.0, 36.0, 116.0), _ => (86.0, 61.0, 122.0) };
+    final elige = mio && v.cambio;
     return GestureDetector(
       key: const ValueKey('mano'),
       behavior: HitTestBehavior.opaque,
-      onTap: mio ? () => setState(() => _tirar = !_tirar) : null,
-      onVerticalDragUpdate: mio ? (d) => setState(() => _dy = min(0, _dy + d.delta.dy)) : null,
-      onVerticalDragEnd: mio ? (d) => _dy < -55 || (d.primaryVelocity ?? 0) < -700 ? _noVa() : setState(() => _dy = 0) : null,
+      onTap: mio && !elige ? () => setState(() => _tirar = !_tirar) : null,
+      onVerticalDragUpdate: mio && !elige ? (d) => setState(() => _dy = min(0, _dy + d.delta.dy)) : null,
+      onVerticalDragEnd: mio && !elige ? (d) => _dy < -55 || (d.primaryVelocity ?? 0) < -700 ? _noVa() : setState(() => _dy = 0) : null,
       child: AnimatedContainer(
         duration: Duration(milliseconds: _dy == 0 ? 220 : 0),
         transform: Matrix4.translationValues(0, _dy, 0),
-        width: 176,
+        width: ancho + paso * (n - 1),
         child: Stack(clipBehavior: Clip.none, children: [
           for (final (k, x) in c.indexed)
-            Positioned(
-              left: k * 76.0,
+            AnimatedPositioned(
+              key: ValueKey('hueco$k'),
+              duration: const Duration(milliseconds: 160),
+              left: k * paso,
+              top: 137 - alto - (_tira.contains(x) ? 14 : 0),
               child: _Reparto(
                 key: ValueKey('$x-${v.mano}'),
-                espera: k * 130,
-                child: Naipe(x, ancho: 100, alto: 137, sombra: k > 0, apagada: yo.fuera || v.fin && v.brillan.isNotEmpty && yo.ensena && !v.brillan.contains(x)),
+                espera: k * (n > 2 ? 70 : 130),
+                child: Semantics(
+                  button: elige,
+                  selected: elige && _tira.contains(x),
+                  child: GestureDetector(
+                    key: ValueKey('carta$k'),
+                    onTap: elige ? () => _marca(x) : null,
+                    child: Naipe(x, ancho: ancho, alto: alto, abanico: n > 2, sombra: k > 0, apagada: yo.fuera || _tira.contains(x) || v.fin && v.brillan.isNotEmpty && yo.ensena && !v.brillan.contains(x)),
+                  ),
+                ),
               ),
             ),
           if (_tirar) Positioned.fill(child: Center(child: SizedBox(width: 116, child: _Salta(child: _Tecla('No voy', _noVa, key: const ValueKey('tirar'))))))
@@ -395,34 +434,49 @@ class _TapeteState extends State<Tapete> {
     );
   }
 
-  Widget _yo() => Semantics(
-        button: true,
-        label: 'Tú, ${yo.fichas} fichas. ${nombreDeMano([...yo.cartas, ...v.comunes])}. Enviar un gesto',
-        excludeSemantics: true,
-        onTap: widget.alGesto,
-        child: Material(
-          color: _panel,
+  /// Tu sitio. Tumbado, ocupa el hueco de las cartas de la mesa cuando no las hay.
+  Widget _yo({bool ancho = false}) {
+    final mano = v.tipo.nombreDe(yo.cartas, v.comunes), cara = _cara(yo.cara, 46), plazo = mio && v.plazo > 0;
+    final fichas = _Numero(yo.fichas, _l(ancho ? 24 : 20, c: yo.gana > 0 ? _limon : Colors.white));
+    return Semantics(
+      button: true,
+      label: 'Tú, ${yo.fichas} fichas. $mano. Enviar un gesto',
+      excludeSemantics: true,
+      onTap: widget.alGesto,
+      child: Material(
+        color: _panel,
+        borderRadius: BorderRadius.circular(23),
+        child: InkWell(
+          key: const ValueKey('yo'),
           borderRadius: BorderRadius.circular(23),
-          child: InkWell(
-            key: const ValueKey('yo'),
-            borderRadius: BorderRadius.circular(23),
-            onTap: widget.alGesto,
-            child: SizedBox(
-              width: 132,
-              height: 137,
-              child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
-                Positioned(top: 15, left: 6, right: 6, child: SizedBox(height: 17, child: FittedBox(fit: BoxFit.scaleDown, child: Text(yo.fuera ? 'No vas' : nombreDeMano([...yo.cartas, ...v.comunes]), style: _l(12, c: _gris))))),
-                Positioned(top: 39, child: _cara(yo.cara, 46)),
-                if (mio && v.plazo > 0) Positioned(top: 34, child: SizedBox(width: 56, height: 56, child: _Plazo(v.plazo, key: ValueKey('plazo${v.paso}')))),
-                if (v.boton == v.yo) const Positioned(top: 69, left: 77, child: _Reparte()),
-                Positioned(bottom: 16, child: _Numero(yo.fichas, _l(20, c: yo.gana > 0 ? _limon : Colors.white))),
-                if (yo.apuesta > 0) Positioned(right: 9, bottom: 17, child: _Apuesta(yo.apuesta, fondo: Colors.black)),
-                if (widget.gestos[v.yo] case final g?) Positioned(top: -22, child: _Salta(key: ValueKey('yo$g'), child: _gesto(g, 60))),
-              ]),
-            ),
+          onTap: widget.alGesto,
+          child: SizedBox(
+            width: ancho ? 330 : 132,
+            height: ancho ? 95 : 137,
+            child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: ancho
+                ? [
+                    Positioned(left: 22, top: 24, child: cara),
+                    if (plazo) Positioned(left: 17, top: 19, child: SizedBox(width: 56, height: 56, child: _Plazo(v.plazo, key: ValueKey('plazo${v.paso}')))),
+                    if (v.boton == v.yo) const Positioned(left: 55, top: 54, child: _Reparte()),
+                    Positioned(left: 90, right: 70, top: 22, child: Text(yo.fuera ? 'No vas' : mano, maxLines: 1, style: _l(14, c: _gris))),
+                    Positioned(left: 90, top: 43, child: fichas),
+                    if (yo.apuesta > 0) Positioned(right: 20, top: 37, child: _Apuesta(yo.apuesta, fondo: Colors.black)),
+                    if (widget.gestos[v.yo] case final g?) Positioned(left: 15, top: -24, child: _Salta(key: ValueKey('yo$g'), child: _gesto(g, 60))),
+                  ]
+                : [
+                    Positioned(top: 15, left: 6, right: 6, child: SizedBox(height: 17, child: FittedBox(fit: BoxFit.scaleDown, child: Text(yo.fuera ? 'No vas' : mano, style: _l(12, c: _gris))))),
+                    Positioned(top: 39, child: cara),
+                    if (plazo) Positioned(top: 34, child: SizedBox(width: 56, height: 56, child: _Plazo(v.plazo, key: ValueKey('plazo${v.paso}')))),
+                    if (v.boton == v.yo) const Positioned(top: 69, left: 77, child: _Reparte()),
+                    Positioned(bottom: 16, child: fichas),
+                    if (yo.apuesta > 0) Positioned(right: 9, bottom: 17, child: _Apuesta(yo.apuesta, fondo: Colors.black)),
+                    if (widget.gestos[v.yo] case final g?) Positioned(top: -22, child: _Salta(key: ValueKey('yo$g'), child: _gesto(g, 60))),
+                  ]),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _Reparte extends StatelessWidget {
@@ -581,7 +635,7 @@ class _PartidaState extends State<Partida> {
       } else if (v.fin && !a.fin) {
         v.sitios[v.yo].gana > 0 ? golpe('premio8') : Sonido.toca('clinc');
       } else if (v.ultimo case (_, final q, _)?) {
-        Sonido.toca(switch (q) { 'fuera' => 'baja', 'pasa' => 'paso', _ => 'clinc' });
+        Sonido.toca(switch (q) { 'fuera' => 'baja', 'pasa' => 'paso', 'tira' || 'cambia' => 'carta', _ => 'clinc' });
       }
       if (v.turno == v.yo && !v.fin) unawaited(HapticFeedback.mediumImpact());
       if (v.acabada && !_puntuada) {
@@ -599,6 +653,11 @@ class _PartidaState extends State<Partida> {
     toque(que == 'fuera' ? 'baja' : 'clinc');
     if (que == 'fuera') widget.memoria.ponNumero('poquer_tiradas', widget.memoria.numero('poquer_tiradas', 0) + 1);
     s.juega(que, n);
+  }
+
+  void _cambiaCartas(List<int> l) {
+    toque('carta');
+    s.cambia(l);
   }
 
   Future<void> _volver() async {
@@ -621,9 +680,9 @@ class _PartidaState extends State<Partida> {
   }
 
   Future<void> _mas() => _hoja<void>(context, [
-        _Tecla('Qué gana a qué', () {
+        _Tecla('Cómo va y qué gana a qué', () {
           Navigator.pop(context);
-          ensenaManos(context);
+          ensenaManos(context, s.vista?.tipo ?? s.tipo);
         }, key: const ValueKey('manos'), alto: 52),
         const SizedBox(height: 10),
         _Tecla(Sonido.activo ? 'Apagar el sonido' : 'Encender el sonido', () {
@@ -665,7 +724,7 @@ class _PartidaState extends State<Partida> {
                 ? _sala()
                 : v.acabada
                     ? _final(v)
-                    : Tapete(v: v, juega: _juega, otraMano: s.otraMano, alVolver: _volver, alMas: _mas, alGesto: _elige, gestos: _g, aviso: s.reconecta ? 'Se ha cortado. Volviendo a entrar…' : null, ayuda: widget.memoria.numero('poquer_tiradas', 0) < 2),
+                    : Tapete(v: v, juega: _juega, otraMano: s.otraMano, cambia: _cambiaCartas, alTipo: () => ensenaManos(context, v.tipo), alVolver: _volver, alMas: _mas, alGesto: _elige, gestos: _g, aviso: s.reconecta ? 'Se ha cortado. Volviendo a entrar…' : null, ayuda: widget.memoria.numero('poquer_tiradas', 0) < 2),
       ),
     );
   }
@@ -681,6 +740,11 @@ class _PartidaState extends State<Partida> {
         Text('En los otros móviles: Póker, «Unirme». Tenéis que estar en la misma wifi o en la zona wifi de uno de vosotros.', textAlign: TextAlign.center, style: _l(14, c: _gris)),
         const SizedBox(height: 26),
       ],
+      if (a != null)
+        _Tipos(elegido: s.tipo, alElegir: a.elige)
+      else if (g.isNotEmpty)
+        TextButton(key: const ValueKey('tipo'), onPressed: () => ensenaManos(context, s.tipo), child: Text('Se juega a ${s.tipo.nombre}', style: _l(16))),
+      const SizedBox(height: 20),
       if (s.reconecta || g.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(g.isEmpty ? 'Entrando…' : 'Se ha cortado. Volviendo a entrar…', style: _l(15, c: _gris))),
       Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 16, children: [
         for (var i = 0; i < (a != null ? asientos : g.length); i++)
@@ -784,23 +848,84 @@ Future<T?> _hoja<T>(BuildContext context, List<Widget> hijos) => showModalBottom
       builder: (_) => SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(26, 28, 26, 24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: hijos))),
     );
 
-/// Las diez manos, de más a menos.
-Future<void> ensenaManos(BuildContext context) => _hoja<void>(context, [
-      Text('Qué gana a qué', style: _l(21, p: FontWeight.w600)),
+/// Los seis tipos, en dos columnas, y debajo de qué va el elegido.
+class _Tipos extends StatelessWidget {
+  const _Tipos({required this.elegido, required this.alElegir});
+  final Tipo elegido;
+  final void Function(Tipo) alElegir;
+  @override
+  Widget build(BuildContext context) {
+    Widget uno(Tipo t) {
+      final si = t == elegido;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: si,
+          label: '${t.nombre}. ${t.lema}',
+          excludeSemantics: true,
+          child: GestureDetector(
+            key: ValueKey('tipo_${t.name}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              toque();
+              alElegir(t);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 58,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              decoration: BoxDecoration(color: si ? _panel : const Color(0xFF131316), borderRadius: BorderRadius.circular(18), border: Border.all(color: si ? _limon : const Color(0xFF131316), width: 1.5)),
+              child: Row(children: [
+                SizedBox(width: 38, height: 30, child: _Muestra(t)),
+                const SizedBox(width: 7),
+                Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(t.nombre, maxLines: 1, style: _l(15, c: si ? Colors.white : _gris, p: si ? FontWeight.w600 : FontWeight.w400)))),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (var i = 0; i < Tipo.values.length; i += 2) Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [uno(Tipo.values[i]), const SizedBox(width: 8), uno(Tipo.values[i + 1])])),
+      TextButton(key: const ValueKey('como_va'), onPressed: () => ensenaManos(context, elegido), child: Column(children: [Text(elegido.lema, textAlign: TextAlign.center, style: _l(14)), const SizedBox(height: 2), Text('Ver cómo va', style: _l(13, c: _gris))])),
+    ]);
+  }
+}
+
+/// Tantas cartitas como te dan en cada tipo.
+class _Muestra extends StatelessWidget {
+  const _Muestra(this.t);
+  final Tipo t;
+  @override
+  Widget build(BuildContext context) {
+    final l = switch (t) { Tipo.texas => const [48, 45], Tipo.cinco => const [32, 37, 40, 47, 48], Tipo.omaha => const [48, 49, 44, 45], Tipo.corta => const [16, 21], Tipo.pina => const [36, 41, 44], Tipo.mixta => const [48, -1] };
+    return Stack(children: [for (final (k, c) in l.indexed) Positioned(left: k * 16 / (l.length - 1), child: Naipe(c, ancho: 21, alto: 30, abanico: true, sombra: k > 0))]);
+  }
+}
+
+/// De qué va un tipo y las diez manos, de más a menos.
+Future<void> ensenaManos(BuildContext context, [Tipo tipo = Tipo.texas]) => _hoja<void>(context, [
+      Text(tipo.nombre, style: _l(21, p: FontWeight.w600)),
       const SizedBox(height: 6),
-      Text('Tienes dos cartas y cinco son de todos. Cuenta la mejor mano de cinco. Arriba, la que gana a todas.', style: _l(14, c: _gris)),
-      const SizedBox(height: 14),
-      for (final (t, c) in const [
+      Text(tipo.texto, style: _l(15)),
+      const SizedBox(height: 18),
+      Text('Qué gana a qué', style: _l(17, p: FontWeight.w600)),
+      const SizedBox(height: 2),
+      Text('Arriba, la que gana a todas.', style: _l(14, c: _gris)),
+      const SizedBox(height: 10),
+      for (final (t, c) in [
         ('Escalera real', [49, 45, 41, 37, 33]),
-        ('Escalera de color', [28, 24, 20, 16, 12]),
-        ('Póker', [36, 37, 38, 39, 5]),
+        ('Escalera de color', [32, 28, 24, 20, 16]),
+        ('Póker', [36, 37, 38, 39, 21]),
+        if (tipo == Tipo.corta) ('Color', [50, 38, 26, 22, 18]),
         ('Full', [44, 45, 46, 20, 21]),
-        ('Color', [50, 38, 26, 14, 2]),
-        ('Escalera', [32, 29, 26, 23, 16]),
-        ('Trío', [24, 25, 26, 45, 7]),
-        ('Dobles parejas', [40, 41, 16, 17, 7]),
-        ('Pareja', [36, 39, 29, 22, 3]),
-        ('Carta alta', [48, 37, 26, 15, 4]),
+        if (tipo != Tipo.corta) ('Color', [50, 38, 26, 14, 2]),
+        ('Escalera', [32, 29, 26, 23, 17]),
+        ('Trío', [24, 25, 26, 45, 19]),
+        ('Dobles parejas', [40, 41, 16, 17, 27]),
+        ('Pareja', [36, 39, 29, 22, 19]),
+        ('Carta alta', [48, 37, 26, 23, 16]),
       ])
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
@@ -823,6 +948,7 @@ class PoquerPantalla extends StatefulWidget {
 class _PoquerPantallaState extends State<PoquerPantalla> {
   Memoria get m => widget.memoria;
   late final _nombre = TextEditingController(text: Yo.nombreEn(m));
+  late Tipo _tipo = Tipo.values[m.numero('poquer_tipo', 0).clamp(0, Tipo.values.length - 1)];
   late int _c = m.numero('poquer_cara', 0), _rivales = m.numero('poquer_rivales', 5).clamp(1, 5);
   String? _error;
 
@@ -841,7 +967,12 @@ class _PoquerPantallaState extends State<PoquerPantalla> {
   }
 
   void _guarda(String? x) => m.guarda('poquer', x);
-  void _solo() => _abre(Anfitrion(_yo, rivales: _rivales, azar: widget.azar, alGuardar: _guarda)..empieza());
+  void _elige(Tipo t) {
+    m.ponNumero('poquer_tipo', t.index);
+    setState(() => _tipo = t);
+  }
+
+  void _solo() => _abre(Anfitrion(_yo, rivales: _rivales, tipo: _tipo, azar: widget.azar, alGuardar: _guarda)..empieza());
   void _sigue() {
     try {
       _abre(Anfitrion.sigue(_yo, jsonDecode(m.aMedias('poquer')!) as Mensaje, alGuardar: _guarda));
@@ -862,7 +993,7 @@ class _PoquerPantallaState extends State<PoquerPantalla> {
     final r = await redes();
     if (!mounted) return;
     if (r.isEmpty) return setState(() => _error = 'No estás en ninguna wifi. Conéctate a una o comparte la de tu móvil.');
-    final a = Anfitrion(_yo);
+    final a = Anfitrion(_yo, tipo: _tipo);
     try {
       await a.abre();
     } catch (_) {
@@ -898,7 +1029,7 @@ class _PoquerPantallaState extends State<PoquerPantalla> {
       backgroundColor: Colors.black,
       body: _Hueco(titulo: 'Póker', alVolver: () => Navigator.pop(context), hijos: [
         const Spacer(),
-        Semantics(button: true, label: 'Cambiar de cara', child: InkResponse(key: const ValueKey('cara'), onTap: _eligeCara, child: _cara(_c, 112))),
+        Semantics(button: true, label: 'Cambiar de cara', child: InkResponse(key: const ValueKey('cara'), onTap: _eligeCara, child: _cara(_c, 76))),
         const SizedBox(height: 4),
         SizedBox(
           width: 220,
@@ -921,15 +1052,12 @@ class _PoquerPantallaState extends State<PoquerPantalla> {
         Text(van == 0 ? 'Toca la cara para cambiarla' : '${m.numero('poquer_ganadas', 0)} ganadas de $van · Mayor bote ${m.numero('poquer_bote', 0)}', textAlign: TextAlign.center, style: _l(13, c: _gris)),
         const Spacer(),
         if (_error case final e?) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(e, textAlign: TextAlign.center, style: _l(14, c: _limon))),
+        const SizedBox(height: 16),
+        _Tipos(elegido: _tipo, alElegir: _elige),
         const SizedBox(height: 14),
-        Align(alignment: Alignment.centerLeft, child: Text('Con amigos, cada persona con su móvil', style: _l(13, c: _gris))),
-        const SizedBox(height: 10),
-        Row(children: [Expanded(child: _Tecla('Abrir mesa', _mesa, key: const ValueKey('abrir'), alto: 58, clara: true)), const SizedBox(width: 10), Expanded(child: _Tecla('Unirme', _une, key: const ValueKey('unirme'), alto: 58, clara: true))]),
-        const SizedBox(height: 26),
+        Align(alignment: Alignment.centerLeft, child: Text('A solas, sin internet', style: _l(16, p: FontWeight.w600))),
         Row(children: [
-          Expanded(child: Text('Contra la app', style: _l(13, c: _gris))),
-          Text('Rivales', style: _l(13, c: _gris)),
-          const SizedBox(width: 6),
+          Expanded(child: Text('Rivales de la app', style: _l(13, c: _gris))),
           for (var i = 1; i <= 5; i++)
             Semantics(
               button: true,
@@ -948,10 +1076,13 @@ class _PoquerPantallaState extends State<PoquerPantalla> {
             ),
         ]),
         const SizedBox(height: 6),
-        if (m.aMedias('poquer') != null) ...[_Tecla('Seguir la partida', _sigue, key: const ValueKey('seguir'), alto: 58), const SizedBox(height: 10)],
-        _Tecla(m.aMedias('poquer') != null ? 'Partida nueva' : 'Jugar ahora', _solo, key: const ValueKey('solo'), alto: 58),
+        if (m.aMedias('poquer') != null) ...[_Tecla('Seguir la partida', _sigue, key: const ValueKey('seguir'), alto: 58, clara: true), const SizedBox(height: 10)],
+        _Tecla(m.aMedias('poquer') != null ? 'Partida nueva' : 'Jugar ahora', _solo, key: const ValueKey('solo'), alto: 58, clara: m.aMedias('poquer') == null),
+        const SizedBox(height: 24),
+        Align(alignment: Alignment.centerLeft, child: Text('Con amigos, cada persona con su móvil', style: _l(16, p: FontWeight.w600))),
         const SizedBox(height: 10),
-        TextButton(key: const ValueKey('manos'), onPressed: () => ensenaManos(context), child: Text('Qué gana a qué', style: _l(14, c: _gris))),
+        Row(children: [Expanded(child: _Tecla('Abrir mesa', _mesa, key: const ValueKey('abrir'), alto: 54)), const SizedBox(width: 10), Expanded(child: _Tecla('Unirme', _une, key: const ValueKey('unirme'), alto: 54))]),
+        const SizedBox(height: 18),
         Text('Las fichas son de mentira.', style: _l(12, c: const Color(0xFF85858C))),
       ]),
     );

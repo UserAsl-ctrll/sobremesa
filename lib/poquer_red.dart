@@ -19,6 +19,11 @@ const plantilla = [('Eli', 1), ('Jane', 2), ('Gina', 3), ('Steve', 4), ('Rose', 
 /// Lo que ve un asiento durante la partida. Lo prepara `Mesa.vista`.
 extension type Vista(Mensaje j) {
   int get yo => j['yo'] as int;
+
+  /// El tipo de esta mano, si va rotando y si ahora se tiran cartas en vez de apostar.
+  Tipo get tipo => Tipo.values[j['tipo'] as int? ?? 0];
+  bool get mixta => j['mixta'] as bool? ?? false;
+  bool get cambio => j['cambio'] as bool? ?? false;
   List<Sitio> get sitios => [for (final x in j['jugadores'] as List) Sitio(x as Mensaje)];
   List<int> get comunes => (j['comunes'] as List).cast<int>();
   List<int> get brillan => (j['brillan'] as List).cast<int>();
@@ -61,6 +66,9 @@ extension type Sitio(Mensaje j) {
 abstract class Silla extends ChangeNotifier {
   /// Quienes esperan antes de empezar: nombre, cara y si juega la app.
   List<Mensaje> sala = [];
+
+  /// A qué se juega. Lo elige quien abre la mesa.
+  Tipo tipo = Tipo.texas;
   Vista? vista;
 
   /// Por qué se ha acabado la conexión, si se ha acabado.
@@ -72,6 +80,7 @@ abstract class Silla extends ChangeNotifier {
 
   void manda(Mensaje m);
   void juega(String que, [int n = 0]) => manda({'t': 'juega', 'que': que, 'n': n, 'paso': vista?.paso ?? -1});
+  void cambia(List<int> cartas) => manda({'t': 'juega', 'que': 'cambia', 'n': cartas, 'paso': vista?.paso ?? -1});
   void gesto(int n) => manda({'t': 'gesto', 'n': n});
   void otraMano() => manda({'t': 'otra'});
 
@@ -96,7 +105,8 @@ class _Asiento {
 
 /// La mesa en el móvil de quien la abre. Sin `abre`, es una partida en solitario contra la app.
 class Anfitrion extends Silla {
-  Anfitrion(this.yo, {int rivales = 0, Random? azar, this.ritmo = 1, this.alGuardar}) : _z = azar ?? Random.secure() {
+  Anfitrion(this.yo, {int rivales = 0, Tipo tipo = Tipo.texas, Random? azar, this.ritmo = 1, this.alGuardar}) : _z = azar ?? Random.secure() {
+    this.tipo = tipo;
     _gente.add(_Asiento(yo.nombre, yo.cara, yo.id));
     for (var i = 0; i < rivales; i++) {
       ponApp();
@@ -106,6 +116,7 @@ class Anfitrion extends Silla {
   /// Sigue una partida en solitario guardada.
   Anfitrion.sigue(this.yo, Mensaje j, {Random? azar, this.ritmo = 1, this.alGuardar}) : _z = azar ?? Random.secure() {
     final m = _m = Mesa.deJson(j, _z);
+    tipo = m.elegido;
     _gente.addAll([for (final x in m.jugadores) _Asiento(x.nombre, x.cara, x.id)]);
     _reparte();
   }
@@ -196,9 +207,15 @@ class Anfitrion extends Silla {
     _emite();
   }
 
+  void elige(Tipo t) {
+    if (_m != null) return;
+    tipo = t;
+    _emite();
+  }
+
   void empieza() {
     if (_gente.length < 2) return;
-    _m = Mesa([for (final x in _gente) Jugador(x.nombre, x.cara, id: x.id)], _z);
+    _m = Mesa([for (final x in _gente) Jugador(x.nombre, x.cara, id: x.id)], _z, elegido: tipo);
     _reparte();
   }
 
@@ -254,6 +271,9 @@ class Anfitrion extends Silla {
       final i = m.turno;
       if (m.jugadores[i].app) {
         _espera(650 + _z.nextInt(750), () => _hace(i, () => juegaApp(m, _z)));
+      } else if (m.cambio && (!_persona(i) || _presentes.length > 1)) {
+        // A quien no contesta, la app le elige las cartas.
+        _espera(_persona(i) ? _plazo * 1000 : 7000, () => _hace(i, () => juegaApp(m, _z)));
       } else if (!_persona(i) || _presentes.length > 1) {
         _espera(_persona(i) ? _plazo * 1000 : 7000, () => _hace(i, m.debe(i) == 0 ? m.sigue : m.noVa));
       }
@@ -263,8 +283,12 @@ class Anfitrion extends Silla {
   static const _plazo = 45;
 
   void _hace(int i, void Function() f) {
-    final m = _m!, x = m.jugadores[i], antes = m.maxima, debia = m.debe(i), tenia = x.fichas, puesto = x.puesto;
+    final m = _m!, x = m.jugadores[i], antes = m.maxima, debia = m.debe(i), tenia = x.fichas, puesto = x.puesto, cambio = m.cambio, eran = x.cartas;
     f();
+    if (cambio) {
+      _ultimo = (i, m.tipo.conMesa ? 'tira' : 'cambia', eran.where((c) => !x.cartas.contains(c)).length);
+      return _cambia();
+    }
     final echa = x.puesto - puesto;
     _ultimo = (i, x.fuera ? 'fuera' : echa >= tenia && echa > 0 ? 'todo' : m.maxima > antes ? 'sube' : debia == 0 ? 'pasa' : 'iguala', m.maxima > antes ? m.maxima : echa);
     _cambia();
@@ -274,7 +298,7 @@ class Anfitrion extends Silla {
     final m = _m, n = o['n'];
     switch (o['t']) {
       case 'juega' when m != null && m.turno == i && o['paso'] == _paso:
-        final f = switch (o['que']) { 'sigue' => m.sigue, 'fuera' => m.noVa, 'sube' when n is int => () => m.sube(n), _ => null };
+        final f = switch (o['que']) { 'cambia' when n is List && m.valeCambio(n.whereType<int>().toList()) => () => m.cambia(n.whereType<int>().toList()), _ when m.cambio => null, 'sigue' => m.sigue, 'fuera' => m.noVa, 'sube' when n is int => () => m.sube(n), _ => null };
         if (f != null) _hace(i, f);
       case 'otra' when m != null && m.calle == Calle.fin && !_acabada:
         _listos.add(i);
@@ -326,7 +350,7 @@ class Anfitrion extends Silla {
     sala = [for (final x in _gente) {'nombre': x.nombre, 'cara': x.cara, 'app': x.id.isEmpty}];
     if (_m != null) vista = _para(0);
     for (final (i, x) in _gente.indexed) {
-      x.cable?.manda(_m == null ? {'t': 'sala', 'gente': sala} : {'t': 'vista', 'v': _para(i).j});
+      x.cable?.manda(_m == null ? {'t': 'sala', 'gente': sala, 'tipo': tipo.index} : {'t': 'vista', 'v': _para(i).j});
     }
     _avisa();
   }
@@ -354,6 +378,7 @@ class Invitado extends Silla {
     switch (m['t']) {
       case 'sala':
         sala = (m['gente'] as List).cast<Mensaje>();
+        tipo = Tipo.values[m['tipo'] as int];
         vista = null;
       case 'vista':
         vista = Vista(m['v'] as Mensaje);

@@ -16,7 +16,7 @@ PÓLVORA
 Ajedrez a tiros. Las piezas se mueven como siempre, pero comer es disparar, los barriles explotan y por la estación pasa el tren. Quien dispara se queda con el alma de su víctima: tu torre puede acabar saltando como un caballo, y su poder cambia con ella. Con lo que dejan las bajas forjas piezas nuevas, y a medianoche el suelo empieza a caer sin parar, con toda la corte mirando. Entre rondas pujas en secreto por el mejor cartucho y tiras de la palanca para conseguir piezas. En duelo con otra persona, cada una con su móvil en la misma wifi o las dos en uno, contra la app, o en un asalto de nueve tableros con jefes.
 
 PÓKER
-El de siempre, cada persona con su móvil. Alguien abre la mesa, los demás la encuentran en la misma wifi y a jugar, hasta seis. Sin internet, sin cuentas y con fichas de mentira. Si falta gente, juega la app. Desliza tus cartas para no ir, manda una cara de payaso a quien se tiró el farol y pide la revancha.
+Seis maneras de jugar: el clásico, cinco cartas con descartes, Omaha, baraja corta, piña loca y una mixta que va cambiando. A solas contra uno a cinco rivales de la app, en cualquier sitio y sin internet. O con amigos, hasta seis, cada persona con su móvil en la misma wifi; si falta gente, juega la app. Sin cuentas y con fichas de mentira. Desliza tus cartas para no ir, manda una cara de payaso a quien se tiró el farol y pide la revancha.
 
 UN PLATO DE MÁS
 Una casa, seis cenas y seis asesinatos entre 1921 y 1953. Registra las habitaciones, escucha a los testigos y coloca a cada persona en su sitio. Cuando las cuentas no salgan, pregúntate qué estabas dando por hecho.

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/poquer.dart';
 import 'package:sobremesa/poquer_red.dart';
+import 'package:sobremesa/poquer_reglas.dart' show Tipo;
 import 'package:sobremesa/red.dart';
 
 import 'ayuda.dart';
@@ -38,7 +40,7 @@ void main() {
     testWidgets('mesa, subir, no ir y gesto en $tam x$letra', (t) async {
       final hecho = <(String, int)>[];
       var gesto = 0;
-      await pon(t, (m) => app(Scaffold(body: Tapete(v: maqueta(), juega: (q, n) => hecho.add((q, n)), otraMano: () {}, alVolver: () {}, alMas: () {}, alGesto: () => gesto++))), tam: tam, letra: letra);
+      await pon(t, (m) => app(Scaffold(body: Tapete(v: maqueta(), juega: (q, n) => hecho.add((q, n)), otraMano: () {}, cambia: (_) {}, alTipo: () {}, alVolver: () {}, alMas: () {}, alGesto: () => gesto++))), tam: tam, letra: letra);
       for (final x in ['Igualar 10', 'Subir 20', 'Pareja', 'Gina', '235', '250']) {
         expect(find.text(x), findsWidgets, reason: x);
       }
@@ -62,7 +64,7 @@ void main() {
       final m = await pon(t, (m) => app(PoquerPantalla(memoria: m, azar: Random(7))), tam: tam, letra: letra);
       await toca(t, 'cara');
       await toca(t, 'cara4');
-      await toca(t, 'manos');
+      await toca(t, 'como_va');
       await toca(t, 'entendido');
       await toca(t, 'rivales2');
       await t.ensureVisible(clave('solo'));
@@ -108,10 +110,46 @@ void main() {
       await t.tap(clave('volver'));
       await espera(t);
     });
+    testWidgets('los otros tipos se juegan desde la pantalla en $tam x$letra', (t) async {
+      for (final tipo in Tipo.values.skip(1)) {
+        final m = await pon(t, (m) => app(PoquerPantalla(memoria: m, azar: Random(3))), tam: tam, letra: letra);
+        await toca(t, 'tipo_${tipo.name}');
+        await toca(t, 'como_va');
+        await toca(t, 'entendido');
+        await t.ensureVisible(clave('solo'));
+        await t.tap(clave('solo'));
+        await espera(t);
+        expect(jsonDecode(m.aMedias('poquer')!)['tipo'], tipo.name);
+        var cambios = 0, manos = 0;
+        for (var n = 0; n < 260 && manos < 3 && clave('revancha').evaluate().isEmpty; n++) {
+          await t.pump(const Duration(milliseconds: 300));
+          if (clave('siguiente').evaluate().isNotEmpty) {
+            manos++;
+            await t.tap(clave('siguiente'));
+          } else if (clave('cambia').evaluate().isNotEmpty) {
+            await espera(t, 600);
+            cambios++;
+            await t.tap(clave('carta0'));
+            await espera(t, 300);
+            await t.tapAt(t.getTopLeft(clave('carta1')) + const Offset(8, 30));
+            await espera(t, 300);
+            expect(find.text(tipo == Tipo.cinco ? 'Cambiar 2' : 'Tirar'), findsOneWidget);
+            await t.tap(clave('cambia'));
+          } else if (find.textContaining(RegExp(r'^(Igualar \d|Pasar|Todo)')).evaluate().isNotEmpty) {
+            await t.tap(clave('sigue'));
+          }
+        }
+        if (tipo.tras != null) expect(cambios, greaterThan(0), reason: tipo.nombre);
+        await t.tap(clave('volver'));
+        await espera(t);
+      }
+    });
     testWidgets('sala, sin red y código en $tam x$letra', (t) async {
       final a = Anfitrion(const Yo('identificador', 'Fer', 0))..ponApp();
       await pon(t, (m) => app(Partida(silla: a, memoria: m, codigo: 'BKTR')), tam: tam, letra: letra);
       expect(find.text('B K T R'), findsOneWidget);
+      await toca(t, 'tipo_omaha');
+      expect(a.tipo, Tipo.omaha);
       await toca(t, 'sitio3');
       expect(a.sala.length, 3);
       await toca(t, 'sitio1');

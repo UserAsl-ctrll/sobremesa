@@ -92,7 +92,7 @@ class Portada extends StatelessWidget {
                             ]),
                           ),
                           _tablero(context, 'polvora', const Color(0xFFABA5E6), .02, 'Pólvora', 'Ajedrez a tiros, para dos o contra la app', _piePolvora(), _adornoPolvora(), () => PolvoraPantalla(memoria: memoria)),
-                          _tablero(context, 'poquer', const Color(0xFFF4F3F1), -.02, 'Póker', 'Con amigos, cada cual en su móvil', _piePoquer(), _adornoPoquer(), () => PoquerPantalla(memoria: memoria)),
+                          _tablero(context, 'poquer', const Color(0xFFF4F3F1), -.02, 'Póker', 'Seis tipos, a solas o con amigos', _piePoquer(), _adornoPoquer(), () => PoquerPantalla(memoria: memoria)),
                           _tablero(context, 'plato', amarillo, .02, 'Un plato de más', 'Seis asesinatos, una casa', '${memoria.resueltos('plato', plato.casos.length)} de ${plato.casos.length}', _adornoPlato(), () => Caja(plato: plato, memoria: memoria, sueltos: () => Niveles(titulo: 'La última croqueta', clave: 'croqueta', total: planos.length, color: amarillo, capitulos: const {0: 'Tres salas', 8: 'Cuatro salas', 18: 'Pistas en negativo', 28: 'Cinco salas'}, memoria: memoria, abre: (i) => Croqueta(planos, i, memoria)))),
                           _tablero(context, 'picante', rojo, -.025, 'Picante', 'Cartas y faroles para 2 a 5', memoria.jugadas == 0 ? 'Contra la app o con amigos' : '${memoria.ganadas} ganadas de ${memoria.jugadas}', _adornoCartas(), () => Mesas(memoria: memoria, cerebro: cerebro)),
                           _tablero(context, 'ultimo', morado, .02, 'El último en entrar', 'Quien llega tarde, miente', '${memoria.resueltos('ultimo', casos.length)} de ${casos.length}', _adornoUltimo(), () => Niveles(titulo: 'El último en entrar', clave: 'ultimo', total: casos.length, color: morado, capitulos: const {0: 'Tres sospechosos', 3: 'Cuatro sospechosos', 8: 'Cinco sospechosos'}, memoria: memoria, abre: (i) => Ultimo(casos, i, memoria))),
@@ -155,7 +155,7 @@ class Portada extends StatelessWidget {
 
   String _piePoquer() {
     final n = memoria.numero('poquer_jugadas', 0);
-    return n == 0 ? 'Hasta seis, o contra la app' : '${memoria.numero('poquer_ganadas', 0)} ganadas de $n';
+    return n == 0 ? 'Sin internet, contra la app' : '${memoria.numero('poquer_ganadas', 0)} ganadas de $n';
   }
 
   Widget _adornoPoquer() => Stack(clipBehavior: Clip.none, children: [

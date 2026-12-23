@@ -1,4 +1,4 @@
-/// Póker sin límite (Texas Hold'em) para dos a seis. Sin interfaz ni red. Las fichas no valen dinero.
+/// Póker para dos a seis, en seis tipos con las mismas apuestas. Sin interfaz ni red. Las fichas no valen dinero.
 ///
 /// Una carta es un número de 0 a 51: `carta ~/ 4` es el valor (0 = dos, 12 = as) y `carta % 4` el palo.
 library;
@@ -10,9 +10,65 @@ const palos = ['corazon', 'pica', 'diamante', 'trebol'];
 const nombresPalo = ['corazones', 'picas', 'diamantes', 'tréboles'];
 const manos = ['Carta alta', 'Pareja', 'Dobles parejas', 'Trío', 'Escalera', 'Color', 'Full', 'Póker', 'Escalera de color', 'Escalera real'];
 
-int _escalera(int mascara) {
-  // El as también vale para empezar: A-2-3-4-5.
-  final m = mascara << 1 | mascara >> 12 & 1;
+/// Con la baraja corta el color es más raro que el full, y lo gana.
+final manosCorta = [...manos]..setRange(5, 7, ['Full', 'Color']);
+
+/// En qué se diferencia cada tipo de partida. Para añadir uno basta con otra línea, si cambia cartas o descartes.
+enum Tipo {
+  texas('Clásico', 'Dos cartas tuyas y cinco de todos', "El de siempre, Texas Hold'em. Tienes dos cartas y cinco son de todos. Cuenta la mejor mano de cinco."),
+  cinco('Cinco cartas', 'El de casa, con descartes', 'Cinco cartas para ti y ninguna de todos. Se apuesta, cambias hasta tres y se vuelve a apostar.', cartas: 5, tras: Calle.preflop, tira: (0, 3)),
+  omaha('Omaha', 'Cuatro cartas y manos enormes', 'Tienes cuatro cartas, pero cuentan justo dos tuyas y tres de la mesa. Como mucho se sube lo que hay en el bote.', cartas: 4),
+  corta('Baraja corta', 'Sin cartas bajas, pura acción', 'Se juega del 6 al as. El color gana al full, y el as también vale para empezar escalera: A-6-7-8-9.'),
+  pina('Piña loca', 'Tres cartas, y tiras una', 'Te dan tres cartas. Tras las apuestas de las tres primeras de la mesa, tiras una y sigues con dos.', cartas: 3, tras: Calle.flop, tira: (1, 1)),
+  mixta('Mixta', 'Cambia de tipo cada ocho manos', 'Los cinco tipos, uno detrás de otro. Cambia cada vez que suben las ciegas.');
+
+  const Tipo(this.nombre, this.lema, this.texto, {this.cartas = 2, this.tras, this.tira = (0, 0)});
+  final String nombre, lema, texto;
+
+  /// Cuántas cartas se dan a cada cual.
+  final int cartas;
+
+  /// Tras qué apuestas toca tirar cartas, y cuántas se pueden (mínimo, máximo).
+  final Calle? tras;
+  final (int, int) tira;
+  bool get conMesa => this != cinco;
+
+  /// La fuerza de lo que tiene un asiento con lo que hay en la mesa.
+  int fuerzaDe(List<int> mias, List<int> mesa) => this == omaha ? _omaha(mias, mesa).$1 : fuerza([...mias, ...mesa], corta: this == corta);
+  List<int> mejores(List<int> mias, List<int> mesa) => this == omaha ? _omaha(mias, mesa).$2 : mejorCinco([...mias, ...mesa], corta: this == corta);
+  String nombreDe(List<int> mias, List<int> mesa) => mias.isEmpty ? '' : (this == corta ? manosCorta : manos)[tipoDeMano(fuerzaDe(mias, mesa))];
+}
+
+/// En Omaha cuentan dos de las propias y tres de la mesa: se prueban todas.
+(int, List<int>) _omaha(List<int> mias, List<int> mesa) {
+  var f = -1, cinco = const <int>[];
+  final n = mesa.length;
+  for (var a = 0; a < mias.length; a++) {
+    for (var b = a + 1; b < mias.length; b++) {
+      void prueba(List<int> l) {
+        final x = fuerza(l);
+        if (x > f) {
+          f = x;
+          cinco = l;
+        }
+      }
+
+      if (n < 3) prueba([mias[a], mias[b], ...mesa]);
+      for (var i = 0; i < n; i++) {
+        for (var j = i + 1; j < n; j++) {
+          for (var k = j + 1; k < n; k++) {
+            prueba([mias[a], mias[b], mesa[i], mesa[j], mesa[k]]);
+          }
+        }
+      }
+    }
+  }
+  return (f, cinco);
+}
+
+int _escalera(int mascara, bool corta) {
+  // El as también vale para empezar: A-2-3-4-5, o A-6-7-8-9 con la baraja corta.
+  final m = corta ? (mascara | mascara >> 12 << 3) << 1 : mascara << 1 | mascara >> 12 & 1;
   for (var k = 9; k >= 0; k--) {
     if (m >> k & 31 == 31) return k + 3;
   }
@@ -20,7 +76,7 @@ int _escalera(int mascara) {
 }
 
 /// Fuerza de la mejor mano de cinco entre las cartas dadas (hasta siete). Más es mejor; igual es empate.
-int fuerza(List<int> cartas) {
+int fuerza(List<int> cartas, {bool corta = false}) {
   final n = List.filled(13, 0), color = List.filled(4, 0);
   var todas = 0;
   for (final c in cartas) {
@@ -47,7 +103,7 @@ int fuerza(List<int> cartas) {
 
   final deColor = color.indexWhere((m) => cuantos(m) >= 5);
   if (deColor >= 0) {
-    final e = _escalera(color[deColor]);
+    final e = _escalera(color[deColor], corta);
     if (e == 12) return junta(9, const []);
     if (e >= 0) return junta(8, [e]);
   }
@@ -62,9 +118,10 @@ int fuerza(List<int> cartas) {
     }
   }
   if (cuatro >= 0) return junta(7, [cuatro, ...altas(todas, 1, cuatro)]);
-  if (tres >= 0 && par >= 0) return junta(6, [tres, par]);
+  if (corta && deColor >= 0) return junta(6, altas(color[deColor], 5));
+  if (tres >= 0 && par >= 0) return junta(corta ? 5 : 6, [tres, par]);
   if (deColor >= 0) return junta(5, altas(color[deColor], 5));
-  final e = _escalera(todas);
+  final e = _escalera(todas, corta);
   if (e >= 0) return junta(4, [e]);
   if (tres >= 0) return junta(3, [tres, ...altas(todas, 2, tres)]);
   if (par2 >= 0) return junta(2, [par, par2, ...altas(todas, 1, par, par2)]);
@@ -76,12 +133,12 @@ int tipoDeMano(int f) => f >> 20;
 String nombreDeMano(List<int> cartas) => cartas.isEmpty ? '' : manos[tipoDeMano(fuerza(cartas))];
 
 /// Las cinco cartas que forman la mejor mano.
-List<int> mejorCinco(List<int> l) {
+List<int> mejorCinco(List<int> l, {bool corta = false}) {
   if (l.length <= 5) return l;
-  final f = fuerza(l);
+  final f = fuerza(l, corta: corta);
   for (var i = 0; i < l.length; i++) {
     final sin = [...l]..removeAt(i);
-    if (fuerza(sin) == f) return mejorCinco(sin);
+    if (fuerza(sin, corta: corta) == f) return mejorCinco(sin, corta: corta);
   }
   return l;
 }
@@ -108,9 +165,9 @@ class Jugador {
 enum Calle { preflop, flop, turn, river, fin }
 
 class Mesa {
-  Mesa(this.jugadores, Random z) : _z = z, boton = z.nextInt(jugadores.length);
+  Mesa(this.jugadores, Random z, {this.elegido = Tipo.texas}) : _z = z, boton = z.nextInt(jugadores.length);
   factory Mesa.deJson(Map<String, dynamic> j, Random z) {
-    final m = Mesa([for (final x in j['jugadores'] as List) Jugador.deJson(x as Map<String, dynamic>)], z)
+    final m = Mesa([for (final x in j['jugadores'] as List) Jugador.deJson(x as Map<String, dynamic>)], z, elegido: Tipo.values.asNameMap()[j['tipo']] ?? Tipo.texas)
       ..boton = j['boton'] as int
       ..mano = j['mano'] as int
       ..caidos.addAll((j['caidos'] as List).cast<int>())
@@ -124,6 +181,7 @@ class Mesa {
   /// Se guarda entre manos: al volver se reparte una nueva y nadie pierde lo apostado.
   Map<String, dynamic> aJson() => {
         'jugadores': [for (final x in jugadores) {'nombre': x.nombre, 'cara': x.cara, 'id': x.id, 'fichas': calle == Calle.fin ? x.fichas : x.fichas + x.puesto}],
+        'tipo': elegido.name,
         'boton': boton,
         'mano': mano,
         'caidos': caidos,
@@ -138,6 +196,11 @@ class Mesa {
 
   final Random _z;
   final List<Jugador> jugadores;
+
+  /// El tipo de la partida, y el de esta mano: solo son distintos en la mixta.
+  final Tipo elegido;
+  Tipo get tipo => elegido == Tipo.mixta ? Tipo.values[_nivel % (Tipo.values.length - 1)] : elegido;
+  int get _nivel => max(0, mano - 1) ~/ manosPorNivel;
   int boton, mano = 0, turno = -1, maxima = 0, subidaMinima = 0;
   Calle calle = Calle.fin;
   List<int> comunes = [], _baraja = [];
@@ -145,6 +208,10 @@ class Mesa {
 
   /// La ronda de apuestas ha acabado y toca llamar a `avanza`.
   bool cerrada = false;
+
+  /// Toca tirar cartas, no apostar. Van por turnos, también quien ya no tiene fichas.
+  bool cambio = false, _cambiado = false;
+  bool get _faltaCambio => tipo.tras != null && !_cambiado;
 
   /// Lo que gana cada asiento al final de la mano, y si hubo que enseñar.
   Map<int, int> ganan = {};
@@ -157,7 +224,7 @@ class Mesa {
   int mayorBote = 0, deQuien = -1;
   (int, int)? farol;
 
-  (int, int) get ciegas => ciegasPorNivel[min(ciegasPorNivel.length - 1, max(0, mano - 1) ~/ manosPorNivel)];
+  (int, int) get ciegas => ciegasPorNivel[min(ciegasPorNivel.length - 1, _nivel)];
   int get total => jugadores.fold(0, (s, x) => s + x.puesto);
 
   /// Lo recogido en el centro: no incluye lo que aún está delante de cada cual.
@@ -178,10 +245,10 @@ class Mesa {
     mano++;
     bool vivo(int i) => jugadores[i].fichas > 0;
     boton = _sigue(boton, vivo);
-    _baraja = baraja ?? ([for (var c = 0; c < 52; c++) c]..shuffle(_z));
+    _baraja = baraja ?? ([for (var c = tipo == Tipo.corta ? 16 : 0; c < 52; c++) c]..shuffle(_z));
     comunes = [];
     ganan = {};
-    descubierta = cerrada = false;
+    descubierta = cerrada = cambio = _cambiado = false;
     calle = Calle.preflop;
     final n = vivos.length;
     for (final (i, x) in jugadores.indexed) {
@@ -190,7 +257,7 @@ class Mesa {
         ..puesto = 0
         ..fuera = false
         ..ensena = false
-        ..cartas = vivo(i) ? [_baraja.removeLast(), _baraja.removeLast()] : [];
+        ..cartas = vivo(i) ? [for (var k = 0; k < tipo.cartas; k++) _baraja.removeLast()] : [];
     }
     // Mano a mano, el botón pone la ciega pequeña y habla primero.
     final pequena = n == 2 ? boton : _sigue(boton, (i) => jugadores[i].dentro), grande = _sigue(pequena, (i) => jugadores[i].dentro);
@@ -241,7 +308,9 @@ class Mesa {
   (int, int)? subida(int i) {
     final x = jugadores[i], tope = x.apuesta + x.fichas;
     if (!_puedenSubir.contains(i) || tope <= maxima || !_dentro.any((k) => k != i && jugadores[k].fichas > 0)) return null;
-    return (min(maxima + subidaMinima, tope), tope);
+    final minimo = min(maxima + subidaMinima, tope);
+    // En Omaha, lo más que se sube es el bote.
+    return (minimo, tipo == Tipo.omaha ? max(minimo, min(tope, maxima + total + debe(i))) : tope);
   }
 
   void noVa() {
@@ -304,12 +373,36 @@ class Mesa {
     cerrada = false;
     maxima = 0;
     subidaMinima = ciegas.$2;
+    if (_faltaCambio && calle == tipo.tras) {
+      cambio = true;
+      _pendientes.addAll(_dentro);
+      turno = _sigue(boton, _pendientes.contains);
+      return;
+    }
     // Con todo dentro, las cartas se ven ya: así se vive lo que falta.
-    if ([for (final i in _dentro) if (jugadores[i].fichas > 0) i].length <= 1) _ensenan();
+    if ([for (final i in _dentro) if (jugadores[i].fichas > 0) i].length <= 1 && !_faltaCambio) _ensenan();
     if (calle == Calle.river) return _acaba();
-    calle = Calle.values[calle.index + 1];
-    comunes = [...comunes, for (var k = calle == Calle.flop ? 3 : 1; k > 0; k--) _baraja.removeLast()];
+    calle = tipo.conMesa ? Calle.values[calle.index + 1] : Calle.river;
+    if (tipo.conMesa) comunes = [...comunes, for (var k = calle == Calle.flop ? 3 : 1; k > 0; k--) _baraja.removeLast()];
     _abre(boton);
+  }
+
+  /// Si estas cartas se pueden tirar ahora.
+  bool valeCambio(List<int> l) => cambio && l.length >= tipo.tira.$1 && l.length <= tipo.tira.$2 && l.toSet().length == l.length && l.every(jugadores[turno].cartas.contains);
+
+  /// Tira esas cartas. Con cinco cartas, llegan otras tantas al mismo hueco.
+  void cambia(List<int> l) {
+    if (!valeCambio(l)) return;
+    final i = turno, x = jugadores[i];
+    x.cartas = [for (final c in x.cartas) if (!l.contains(c)) c else if (!tipo.conMesa) _baraja.removeLast()];
+    _pendientes.remove(i);
+    if (_pendientes.isNotEmpty) {
+      turno = _sigue(i, _pendientes.contains);
+      return;
+    }
+    turno = -1;
+    cambio = false;
+    _cambiado = cerrada = true;
   }
 
   void _ensenan() {
@@ -327,10 +420,10 @@ class Mesa {
     if (quedan.length == 1) {
       final i = quedan.first;
       ganan = {i: bolsa};
-      if (comunes.isNotEmpty && tipoDeMano(fuerza([...jugadores[i].cartas, ...comunes])) == 0 && bolsa > (farol?.$2 ?? 0)) farol = (i, bolsa);
+      if (calle != Calle.preflop && tipoDeMano(tipo.fuerzaDe(jugadores[i].cartas, comunes)) == 0 && bolsa > (farol?.$2 ?? 0)) farol = (i, bolsa);
     } else {
       _ensenan();
-      final f = {for (final i in quedan) i: fuerza([...jugadores[i].cartas, ...comunes])};
+      final f = {for (final i in quedan) i: tipo.fuerzaDe(jugadores[i].cartas, comunes)};
       // Un bote por cada altura de apuesta: nadie gana más de lo que ha arriesgado.
       final alturas = {for (final x in jugadores) if (x.puesto > 0) x.puesto}.toList()..sort();
       var antes = 0;
@@ -368,12 +461,15 @@ class Mesa {
 
   /// Lo único que sale de la mesa hacia un asiento: nunca lleva las cartas tapadas de los demás.
   Map<String, dynamic> vista(int yo) {
-    final cinco = {for (final i in ganan.keys) if (descubierta && comunes.length == 5) ...mejorCinco([...jugadores[i].cartas, ...comunes])};
+    final cinco = {for (final i in ganan.keys) if (descubierta && (comunes.length == 5 || !tipo.conMesa)) ...tipo.mejores(jugadores[i].cartas, comunes)};
     return {
       'yo': yo,
+      'tipo': tipo.index,
+      'mixta': elegido == Tipo.mixta,
+      'cambio': cambio,
       'jugadores': [
         for (final (i, x) in jugadores.indexed)
-          {'nombre': x.nombre, 'cara': x.cara, 'app': x.app, 'fichas': x.fichas, 'apuesta': x.apuesta, 'fuera': x.fuera, 'juega': x.cartas.isNotEmpty, 'cartas': i == yo || x.ensena ? x.cartas : const <int>[], 'ensena': x.ensena, 'gana': ganan[i] ?? 0, 'mano': x.ensena && comunes.length >= 3 ? nombreDeMano([...x.cartas, ...comunes]) : ''}
+          {'nombre': x.nombre, 'cara': x.cara, 'app': x.app, 'fichas': x.fichas, 'apuesta': x.apuesta, 'fuera': x.fuera, 'juega': x.cartas.isNotEmpty, 'cartas': i == yo || x.ensena ? x.cartas : const <int>[], 'ensena': x.ensena, 'gana': ganan[i] ?? 0, 'mano': x.ensena && (comunes.length >= 3 || !tipo.conMesa) ? tipo.nombreDe(x.cartas, comunes) : ''}
       ],
       'comunes': comunes,
       'bote': calle == Calle.fin ? ganan.values.fold(0, (a, b) => a + b) : bote,
@@ -385,8 +481,8 @@ class Mesa {
       'acabada': acabada,
       'brillan': cinco.toList(),
       'maxima': maxima,
-      'debe': turno == yo ? debe(yo) : 0,
-      'subida': turno == yo ? [if (subida(yo) case (final a, final b)?) ...[a, b]] : const <int>[],
+      'debe': turno == yo && !cambio ? debe(yo) : 0,
+      'subida': turno == yo && !cambio ? [if (subida(yo) case (final a, final b)?) ...[a, b]] : const <int>[],
       'puestos': acabada ? clasificacion : const <int>[],
       'mayorBote': [deQuien, mayorBote],
       'farol': [if (farol case (final a, final b)?) ...[a, b]],
@@ -404,21 +500,65 @@ class Talante {
 
 const talantes = [Talante(.02, .55, .06), Talante(.06, .7, .1), Talante(-.03, .35, .03), Talante(.03, .85, .16), Talante(0, .5, .08)];
 
+/// Qué tira la app con cinco cartas: guarda lo que ya vale y lo que está a una carta de valer.
+List<int> _suelta(List<int> l) {
+  final t = tipoDeMano(fuerza(l)), n = List.filled(13, 0), color = List.filled(4, 0);
+  if (t >= 4) return const [];
+  for (final c in l) {
+    n[c >> 2]++;
+    color[c & 3]++;
+  }
+  final cuatro = color.indexOf(4);
+  if (t < 2 && cuatro >= 0) return [for (final c in l) if (c & 3 != cuatro) c];
+  if (t == 0) {
+    // Cuatro seguidas, abiertas por los dos lados.
+    for (var v = 8; v >= 0; v--) {
+      if (n[v] + n[v + 1] + n[v + 2] + n[v + 3] == 4 && v < 9) return [for (final c in l) if (c >> 2 < v || c >> 2 > v + 3) c];
+    }
+    return ([...l]..sort()).take(3).toList();
+  }
+  return [for (final c in l) if (n[c >> 2] == 1) c];
+}
+
+/// La carta que menos falta hace en la piña: la que deja la mejor mano ahora.
+int _sobra(List<int> tres, List<int> flop) {
+  var peor = 0, f = -1;
+  for (var i = 0; i < 3; i++) {
+    final x = fuerza([for (var k = 0; k < 3; k++) if (k != i) tres[k], ...flop]);
+    if (x > f) {
+      f = x;
+      peor = i;
+    }
+  }
+  return peor;
+}
+
 /// Probabilidad de ganar contra `rivales` manos al azar, repartiendo muchas veces lo que falta por ver.
-double opciones(List<int> mias, List<int> comunes, int rivales, Random z, {int veces = 220}) {
-  final resto = [for (var c = 0; c < 52; c++) if (!mias.contains(c) && !comunes.contains(c)) c];
+double opciones(List<int> mias, List<int> comunes, int rivales, Random z, {int veces = 220, Tipo tipo = Tipo.texas, bool cambiado = false}) {
+  final resto = [for (var c = tipo == Tipo.corta ? 16 : 0; c < 52; c++) if (!mias.contains(c) && !comunes.contains(c)) c];
+  final faltan = tipo.conMesa ? 5 - comunes.length : 0, n = tipo.cartas, k = faltan + n * rivales + (tipo == Tipo.cinco ? 3 * (rivales + 1) : 0);
   var s = 0.0;
-  for (var n = 0; n < veces; n++) {
-    final faltan = 5 - comunes.length, k = faltan + 2 * rivales;
+  for (var v = 0; v < veces; v++) {
     for (var i = 0; i < k; i++) {
       final j = i + z.nextInt(resto.length - i), t = resto[i];
       resto[i] = resto[j];
       resto[j] = t;
     }
-    final mesa = [...comunes, ...resto.take(faltan)], yo = fuerza([...mias, ...mesa]);
+    final mesa = [...comunes, for (var i = 0; i < faltan; i++) resto[i]];
+    var usadas = faltan + n * rivales;
+    int vale(List<int> l, bool tira) {
+      if (tira && tipo == Tipo.cinco) {
+        final fuera = _suelta(l);
+        l = [for (final c in l) if (!fuera.contains(c)) c, for (var i = 0; i < fuera.length; i++) resto[usadas++]];
+      }
+      if (tipo == Tipo.pina && l.length == 3) l = [...l]..removeAt(_sobra(l, mesa.sublist(0, 3)));
+      return tipo.fuerzaDe(l, mesa);
+    }
+
+    final yo = vale(mias, !cambiado);
     var empatan = 1, gano = true;
     for (var r = 0; r < rivales && gano; r++) {
-      final f = fuerza([resto[faltan + 2 * r], resto[faltan + 2 * r + 1], ...mesa]);
+      final f = vale(resto.sublist(faltan + n * r, faltan + n * (r + 1)), true);
       if (f > yo) gano = false;
       if (f == yo) empatan++;
     }
@@ -430,10 +570,16 @@ double opciones(List<int> mias, List<int> comunes, int rivales, Random z, {int v
 /// Juega el turno de la app. Solo mira sus cartas y lo que está a la vista.
 void juegaApp(Mesa m, Random z, {Talante? talante}) {
   final i = m.turno, x = m.jugadores[i], t = talante ?? talantes[i % talantes.length], rivales = m._dentro.length - 1;
+  if (m.cambio) {
+    if (m.tipo == Tipo.cinco) return m.cambia(_suelta(x.cartas));
+    // En la piña, se queda con las dos que más ganan.
+    final l = [for (final c in x.cartas) opciones([for (final d in x.cartas) if (d != c) d], m.comunes, rivales, z, veces: 90, tipo: m.tipo)];
+    return m.cambia([x.cartas[l.indexOf(l.reduce(max))]]);
+  }
   final pago = m.debe(i), bolsa = m.total, sub = m.subida(i), ciega = m.ciegas.$2;
-  final p = opciones(x.cartas, m.comunes, rivales, z), justo = 1 / (rivales + 1);
+  final p = opciones(x.cartas, m.comunes, rivales, z, tipo: m.tipo, cambiado: m._cambiado, veces: m.tipo == Tipo.omaha ? 70 : 220), justo = 1 / (rivales + 1);
   // Quien apuesta fuerte no suele llevar cualquier cosa: cuanto más pide, más se exige.
-  final presion = pago == 0 ? 0.0 : (pago / max(1, bolsa)).clamp(0.0, 1.0), real = p - presion * (pago > ciega ? .14 : .04);
+  final presion = pago == 0 ? 0.0 : (pago / max(1, bolsa)).clamp(0.0, 1.0), real = p - presion * (pago > ciega ? (m.tipo == Tipo.corta || m.tipo == Tipo.pina ? .06 : .12) : .04);
   final hace = pago / (bolsa + pago);
   int apuesta(double parte) => m.maxima + max(ciega, (bolsa * parte).round() ~/ 5 * 5);
   if (sub != null) {

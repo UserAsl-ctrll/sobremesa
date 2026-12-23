@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sobremesa/poquer_red.dart';
+import 'package:sobremesa/poquer_reglas.dart' show Tipo;
 import 'package:sobremesa/red.dart';
 
 final aqui = InternetAddress.loopbackIPv4;
@@ -25,6 +26,10 @@ void automatico(Silla s, Random z) {
     if (v == null || v.paso == hecho) return;
     if (v.fin && !v.acabada && !v.listo) {
       Future.microtask(s.otraMano);
+    } else if (v.turno == v.yo && v.cambio) {
+      hecho = v.paso;
+      final c = v.sitios[v.yo].cartas;
+      Future.microtask(() => s.cambia(c.take(max(v.tipo.tira.$1, z.nextInt(v.tipo.tira.$2 + 1))).toList()));
     } else if (v.turno == v.yo) {
       hecho = v.paso;
       final n = z.nextInt(10);
@@ -47,8 +52,9 @@ Invitado entra(Anfitrion a, int i, {bool cierra = true}) {
 }
 
 void main() {
-  test('cuatro móviles juegan una partida entera por la red y ven lo mismo', () async {
-    final a = await mesa(), l = [for (var i = 1; i < 4; i++) entra(a, i)];
+  for (final tipo in Tipo.values) {
+  test('cuatro móviles juegan una partida entera de ${tipo.nombre} por la red y ven lo mismo', () async {
+    final a = (await mesa())..elige(tipo), l = [for (var i = 1; i < 4; i++) entra(a, i)];
     await hasta(() => a.sala.length == 4, 'sala');
     expect({for (final x in a.sala) x['nombre']}, {'Ana', 'Leo', 'Sam', 'Noa'});
     for (final (i, s) in [a, ...l].indexed) {
@@ -70,11 +76,13 @@ void main() {
     }
     a.revancha();
     await hasta(() => l.every((s) => s.vista == null && s.sala.length == 4), 'revancha');
+    expect(l.map((s) => s.tipo), everyElement(tipo));
   });
+  }
   test('si se corta la wifi se vuelve al mismo sitio, y quien se va deja su sitio a la app', () async {
     final a = await mesa(ritmo: 1);
     final s = await Socket.connect(aqui, a.enPuerto!);
-    s.write('${jsonEncode({'t': 'hola', 'v': 2, 'id': gente(1).id, 'nombre': 'Leo', 'cara': 1})}\n');
+    s.write('${jsonEncode({'t': 'hola', 'v': 3, 'id': gente(1).id, 'nombre': 'Leo', 'cara': 1})}\n');
     await hasta(() => a.sala.length == 2);
     a.empieza();
     s.destroy();
