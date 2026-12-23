@@ -19,7 +19,7 @@ Future<void> _frases(BuildContext context, Duelo d) => showModalBottomSheet<void
                 child: BotonPixel(t, () {
                   Navigator.pop(x);
                   d.dice(i);
-                }, key: ValueKey('frase$i'), color: const Color(0xFF5B4FA0)),
+                }, key: ValueKey('frase$i'), color: violeta),
               ),
           ]),
         ),
@@ -99,7 +99,7 @@ class _DueloEntradaState extends State<DueloEntrada> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [const Estampa('dama', 92), const SizedBox(width: 30), Transform.flip(flipX: true, child: const Estampa('dama', 92, bando: 1))]),
             const SizedBox(height: 14),
-            Text('¿Cómo te llaman?', textAlign: TextAlign.center, style: px(18, color: const Color(0xFFC9C3E6))),
+            Text('¿Cómo te llaman?', textAlign: TextAlign.center, style: px(18, color: cian)),
             const SizedBox(height: 6),
             _Letras(clave: 'nombre', control: _nombre, largo: 12, alCambiar: (_) => _error == null ? null : _falla(null)),
             if (_error case final e?) Padding(padding: const EdgeInsets.only(top: 10), child: Text(e, textAlign: TextAlign.center, style: px(17, color: sangre))),
@@ -132,7 +132,7 @@ class _Letras extends StatelessWidget {
         textCapitalization: grandes ? TextCapitalization.characters : TextCapitalization.words,
         cursorColor: oro,
         style: grandes ? px(38, color: oro).copyWith(letterSpacing: 10) : px(28, color: oro),
-        decoration: const InputDecoration(counterText: '', filled: true, fillColor: noche2, border: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: Color(0xFF453F6E), width: 3)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: Color(0xFF453F6E), width: 3)), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: oro, width: 3))),
+        decoration: const InputDecoration(counterText: '', filled: true, fillColor: noche2, border: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: borde, width: 3)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: borde, width: 3)), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: oro, width: 3))),
         onChanged: alCambiar,
       );
 }
@@ -184,7 +184,7 @@ class _BuscaDueloState extends State<BuscaDuelo> {
               Text(_r.sinRed ? 'No estás en ninguna wifi. Conéctate a la de la otra persona, o a la que comparta su móvil.' : 'Buscando duelos en esta wifi…', textAlign: TextAlign.center, style: px(18)),
             ],
             const SizedBox(height: 34),
-            Text('¿No aparece? Escribe el código de su pantalla', textAlign: TextAlign.center, style: px(17, color: const Color(0xFFC9C3E6))),
+            Text('¿No aparece? Escribe el código de su pantalla', textAlign: TextAlign.center, style: px(17, color: cian)),
             const SizedBox(height: 8),
             _Letras(clave: 'escribe', largo: 4, grandes: true, alCambiar: _codigo),
             if (_r.error case final e?) Padding(padding: const EdgeInsets.only(top: 10), child: Text(e, textAlign: TextAlign.center, style: px(17, color: sangre))),
@@ -287,7 +287,7 @@ class _DueloPantallaState extends State<DueloPantalla> {
                 const SizedBox(height: 16),
                 BotonPixel('Seguir jugando', () => Navigator.pop(x, false)),
                 const SizedBox(height: 10),
-                BotonPixel('Salir', () => Navigator.pop(x, true), key: const ValueKey('irse'), color: const Color(0xFF5B4FA0)),
+                BotonPixel('Salir', () => Navigator.pop(x, true), key: const ValueKey('irse'), color: violeta),
               ]),
             ),
           ),
@@ -339,7 +339,7 @@ class _DueloPantallaState extends State<DueloPantalla> {
                     builder: (_, k, w) => Transform.scale(scale: k, child: w),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: b == 0 ? sangre : cian, width: 4)),
+                      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: b == 0 ? hueso : cian, width: 4)),
                       child: Text(frases[n], textScaler: TextScaler.noScaling, style: px(22, color: noche).copyWith(decoration: TextDecoration.none)),
                     ),
                   ),

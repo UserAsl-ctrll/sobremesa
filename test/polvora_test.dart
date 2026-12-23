@@ -32,7 +32,7 @@ void main() {
       expect(van(dibuja(['....', '....', 'C...']), 8), {1, 6});
       final ev = <Evento>[], a = dibuja(['t.p', '...', 'T..']).juega((6, 0), ev);
       expect(mira(a), 'T.p......');
-      expect(ev.map((e) => e.$1), [Suceso.dispara, Suceso.muere, Suceso.mueve]);
+      expect(ev.map((e) => e.$1), [Suceso.dispara, Suceso.muere, Suceso.alma, Suceso.mueve]);
       expect(a.ganador, isNull);
       expect(dibuja(['t..', '...', 'T..']).juega((6, 0)).ganador, 0);
     });
@@ -98,7 +98,137 @@ void main() {
       expect([mira(d), conChaleco(d.tab[6])], ['..p...D..', true]);
       final k = suelta(['p..', '...', 'R..'], 6, 7);
       expect([mira(k), conChaleco(k.tab[7]), k.turno], ['p.....RP.', true, 0]);
-      expect(dibuja(['p..', '...', 'T..']).jugadas.any((m) => m.$1 >= poder && m != pasar), isFalse);
+      expect(dibuja(['p..', '...', 'T..']).jugadas.any(esPoder), isFalse);
+    });
+    test('quien mata se queda con el alma de su última víctima y suma sus movimientos', () {
+      var a = dibuja(['c..p', '....', '....', 'T..t']).juega((12, 0));
+      expect([almaDe(a.tab[0]), fichaDe(a.tab[0])], [Ficha.caballo, Ficha.torre]);
+      a.turno = 0;
+      expect(van(a, 0), {1, 2, 3, 4, 8, 12, 6, 9}, reason: 'torre y caballo a la vez, sin repetir');
+      expect(a.jugadas.where((m) => m.$1 == 0).length, 8);
+      a = a.juega((0, 3));
+      expect(almaDe(a.tab[3]), Ficha.peon, reason: 'la nueva sustituye a la anterior');
+      // Las 42 formas: las casillas a las que llega son la unión de las dos piezas.
+      for (final f in Ficha.values) {
+        for (final alma in [null, ...Ficha.values]) {
+          Set<int> desde(int c) => van(dibuja(['.....', '.....', '.....', '.....', '....p'])..tab[12] = c, 12);
+          expect(desde(codigo(0, f, alma: alma)), {...desde(codigo(0, f)), if (alma != null) ...desde(codigo(0, alma))}, reason: '$f $alma');
+        }
+      }
+    });
+    test('el alma mejora el poder y se gasta: las 42 variantes', () {
+      Arena suelta(Ficha f, Ficha? alma) {
+        final a = dibuja(['p.p.p', 'pp.pp', '.....', 'P....', '...P.'], carga: Arena.cargaLlena)..tab[12] = codigo(0, f, alma: alma);
+        for (final i in [5, 6, 8, 9]) {
+          a.tab[i] |= 16;
+        }
+        final z = const [2, 7, 6, 7, 6, 7][f.index];
+        // Con la dinamita y el cañonazo hace falta alguien con chaleco en medio.
+        if (f == Ficha.torre || f == Ficha.peon) a.tab[7] = codigo(1, Ficha.peon, chaleco: true);
+        final m = (poder + 12, z);
+        expect(a.jugadas, contains(m), reason: '$f $alma');
+        final n = a.juega(m), en = f == Ficha.caballo ? 7 : 12;
+        expect(almaDe(n.tab[en]), isNull, reason: 'se gasta');
+        return n;
+      }
+
+      for (final f in Ficha.values) {
+        final base = suelta(f, null);
+        for (final alma in Ficha.values) {
+          final n = suelta(f, alma), en = f == Ficha.caballo ? 7 : 12;
+          switch (alma) {
+            case Ficha.peon:
+              expect(n.tab.where((c) => c != 0 && bandoDe(c) == 1).fold<int>(0, (s, c) => s + (conChaleco(c) ? 2 : 1)), lessThan(base.tab.where((c) => c != 0 && bandoDe(c) == 1).fold<int>(0, (s, c) => s + (conChaleco(c) ? 2 : 1))), reason: '$f');
+            case Ficha.caballo:
+              expect(n.turno, 0);
+              if (f == Ficha.rey) expect(fichaDe(n.tab[7]), Ficha.caballo);
+            case Ficha.alfil:
+              f == Ficha.rey ? expect(fichaDe(n.tab[7]), Ficha.alfil) : expect(n.bajas[0], greaterThan(base.bajas[0]), reason: '$f');
+            case Ficha.torre:
+              expect(conChaleco(n.tab[en]), isTrue, reason: "$f");
+            case Ficha.dama:
+              expect(n.cargas[0], 2);
+            case Ficha.rey:
+              expect(n.cuantas(0), base.cuantas(0) + 1);
+          }
+        }
+      }
+      expect(Mejora.de(Ficha.rey, Ficha.caballo), contains('caballo'));
+    });
+    test('hay una receta para cada tres materiales, y todas se pueden forjar', () {
+      final vistas = <Receta>{};
+      for (var x = 0; x < 3; x++) {
+        for (var y = x; y < 3; y++) {
+          for (var w = y; w < 3; w++) {
+            final m = [for (final k in [x, y, w]) Resto.values[k]], a = dibuja(['p...', '....', '....', '....', 'T...'], m0: m);
+            final r = a.recetas(0).toList();
+            expect(r, hasLength(1), reason: '$m');
+            vistas.add(r.first);
+            final l = a.jugadas.where(esForja).toList();
+            expect(l, isNotEmpty);
+            final n = a.juega(l.first);
+            expect(n.materiales[0], r.first.crea == null ? [Resto.polvora.index] : isEmpty, reason: 'se gastan; el bombardeo, al matar, devuelve una pólvora');
+            if (r.first.crea case final f?) {
+              final c = n.tab[l.first.$2];
+              expect([fichaDe(c), almaDe(c), conChaleco(c), bandoDe(c), l.first.$2 ~/ 4 >= 3], [f, r.first.alma, r.first.chaleco, 0, true]);
+              expect(n.cuantas(0), r.first == Receta.pareja ? 3 : 2);
+            } else {
+              expect(n.ganador, 0, reason: 'el bombardeo mata');
+            }
+            expect(n.ganador != null || (n.turno == 0) == (r.first.pide[2] > 1), isTrue, reason: 'con dos hierros no gasta turno');
+          }
+        }
+      }
+      expect(vistas, hasLength(Receta.values.length));
+    });
+    test('los materiales salen de cómo se juega, y caben cuatro', () {
+      final a = dibuja(['p.pc', '....', 'T..T'], m0: [Resto.polvora, Resto.polvora, Resto.hierro, Resto.hierro]);
+      final n = a.juega((8, 0));
+      expect(n.materiales, [[1, 2, 2, 0], []], reason: 'el tiro da hueso y echa lo más antiguo; un peón no deja hierro');
+      final o = (n..turno = 0).juega((11, 3));
+      expect([o.materiales[0], o.materiales[1], o.rachas[0]], [[2, 0, 0, 1], [2], 2], reason: 'hueso, y pólvora por la racha');
+      expect(dibuja(['pp.p', '.*..', '...T', '.T..']).juega((13, 5)).materiales[0], [1], reason: 'el barril da pólvora');
+      final tres = (dibuja(['p.pt', '....', 'T..T'])..rachas[0] = 2).juega((8, 0));
+      expect([tres.rachas[0], tres.cargas[0]], [3, Arena.cargaLlena]);
+      expect((dibuja(['p..', '...', 'T..'])..rachas[0] = 2).juega((6, 7)).rachas[0], 0);
+      final frio = (dibuja(['p..', '...', 'T..'], c0: [Cartucho.frio])..rachas[0] = 2).juega((6, 7));
+      expect(frio.rachas[0], 2);
+      expect((frio..turno = 0).juega((7, 6)).rachas[0], 0);
+    });
+    test('los cartuchos nuevos hacen lo que dicen', () {
+      final z = Random(1), con = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [Cartucho.coleccionista.bit, 0], 0, z);
+      expect(con.materiales, [[0, 2], []]);
+      final y = dibuja(['p...', '....', '....', '....', '....', 'T...'], c0: [Cartucho.yunque], m0: [Resto.hueso, Resto.hueso, Resto.hueso]);
+      expect({for (final m in y.jugadas) if (esForja(m)) m.$2 ~/ 4}, {2, 3, 4, 5});
+      final r = (dibuja(['t..', '...', 'C.P'], c0: [Cartucho.relicario])..tab[6] = codigo(0, Ficha.caballo, alma: Ficha.dama)..turno = 1).juega((0, 6));
+      expect([fichaDe(r.tab[6]), almaDe(r.tab[6]), bandoDe(r.tab[6]), r.bajas[1]], [Ficha.peon, null, 0, 1]);
+    });
+    test('pasada la medianoche nada enciende la mecha y ninguna ronda pasa de la cota', () {
+      expect((dibuja(['p.p', '...', 'T..'], mecha: 2)..hechas = Arena.medianoche).juega((6, 0)).mecha, 1);
+      final z = Random(4);
+      for (var s = 0; s < 300; s++) {
+        var a = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [z.nextInt(1 << 22), z.nextInt(1 << 22)], z.nextInt(3), z, tren: s.isEven);
+        var n = 0;
+        while (a.ganador == null) {
+          final l = a.jugadas;
+          a = a.juega(l[z.nextInt(l.length)]);
+          expect(a.tab.every((c) => c == 0 || c == barril || (c & 7) < 7), isTrue);
+          expect(++n, lessThanOrEqualTo(a.cota));
+        }
+      }
+    });
+    test('en el asalto, lo que se forja y sobrevive se queda en la banda con su nombre', () {
+      final p = Partida.asalto(semilla: 5)..listo();
+      p.arena = dibuja(['p....', '.....', '.....', '.....', 'T....'], m0: [Resto.hueso, Resto.hueso, Resto.polvora]);
+      p.aplica(p.arena.jugadas.firstWhere(esForja));
+      expect(p.forjados.single.f, Ficha.caballo);
+      final n = Partida.deJson(jsonDecode(jsonEncode(p.aJson())) as Map<String, dynamic>);
+      expect(jsonEncode(n.aJson()), jsonEncode(p.aJson()));
+      n
+        ..arena.turno = 0
+        ..aplica((20, 0))
+        ..cierra();
+      expect(n.ejercitos[0].map((x) => x.nombre), contains(p.forjados.single.nombre));
     });
     test('una baja carga un punto y perder una pieza, dos', () => expect(dibuja(['p.p', '...', 'T..']).juega((6, 0)).cargas, [1, 2]));
     test('el tren avisa, arrolla su fila entera y cambia de vía', () {
@@ -167,6 +297,10 @@ void main() {
       final a = Partida.asalto(nivel: 3, semilla: 4).arena;
       expect(a.jugadas, contains(await compute(enOtroHilo, (a, cabezas[3]))));
     });
+    test('una partida guardada con las reglas de antes se rechaza', () {
+      final j = Partida.asalto(semilla: 9).aJson();
+      expect(() => Partida.deJson({...j, 'version': 2}), throwsA(anything));
+    });
     test('la partida se guarda y se recupera igual, también a mitad de tienda', () {
       final p = Partida.asalto(semilla: 9), z = Random(2);
       p.listo();
@@ -218,11 +352,18 @@ void main() {
           await t.pumpAndSettle();
           continue;
         }
-        if (m.$1 >= poder) {
+        if (esPoder(m)) {
           await t.tap(clave('poder${p.arena.turno}'));
           await t.pump();
         }
-        await t.tap(clave(m.$1 < 0 ? 'refuerzo${p.arena.turno}${-1 - m.$1}' : 'c${m.$1 % poder}'));
+        if (esForja(m)) {
+          await t.tap(clave('forja${p.arena.turno}'));
+          await t.pumpAndSettle();
+          await t.tap(clave('receta_${Receta.values[m.$1 - forja].name}'));
+          await t.pumpAndSettle();
+        } else {
+          await t.tap(clave(m.$1 < 0 ? 'refuerzo${p.arena.turno}${-1 - m.$1}' : 'c${m.$1 % poder}'));
+        }
         await t.pump();
         await t.tap(clave('c${m.$2}'));
         await t.pumpAndSettle();
@@ -321,7 +462,7 @@ void main() {
         await pon(t, (m) => app(PolvoraPantalla(memoria: m)), tam: tam, letra: letra);
         await toca(t, 'asalto');
         // Primero mal, para ver que se repite; después, bien.
-        for (final l in [['c17', 'c16', 'c17', 'c2'], ['c12', 'c8'], ['c22', 'c12'], ['c0', 'c6'], ['poder0', 'c20', 'c10']]) {
+        for (final l in [['c17', 'c16', 'c17', 'c2'], ['c12', 'c8'], ['c22', 'c12'], ['c0', 'c6'], ['c20', 'c24'], ['poder0', 'c20', 'c10'], ['poder0', 'c20', 'c10'], ['forja0', 'receta_jinete', 'c22']]) {
           for (final k in l) {
             await toca(t, k);
           }

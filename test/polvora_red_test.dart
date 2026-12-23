@@ -129,6 +129,15 @@ void main() {
       expect(a.marcador[0] + a.marcador[1], n);
     }
   });
+  test('un móvil con la versión anterior no entra, y se le dice por qué', () async {
+    final (a, _) = await abre();
+    final s = await Socket.connect(aqui, a.enPuerto!), llega = StringBuffer();
+    addTearDown(s.destroy);
+    s.listen((t) => llega.write(utf8.decode(t)), onError: (_) {});
+    s.write('${jsonEncode({...gente(1).saludo, 'v': 1})}\n');
+    await hasta(() => '$llega'.contains('la misma versión'), 'aviso');
+    expect(a.estado, isNull);
+  });
   test('la puja del otro no viaja hasta que están las dos', () async {
     final (a, x) = await abre();
     x.sola = false;

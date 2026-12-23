@@ -107,11 +107,18 @@ Future<void> actua(WidgetTester t, Falso d, Random z) async {
     case Fase.juega:
       if (p.arena.turno != d.lado) break;
       final m = piensa(p.arena, cabezas[0], z);
-      if (m.$1 >= poder) {
+      if (esPoder(m)) {
         await t.tap(clave('poder${d.lado}'));
         await t.pump();
       }
-      await t.tap(clave(m.$1 < 0 ? 'refuerzo${d.lado}${-1 - m.$1}' : 'c${g(m.$1 % poder)}'));
+      if (esForja(m)) {
+        await t.tap(clave('forja${d.lado}'));
+        await t.pumpAndSettle();
+        await t.tap(clave('receta_${Receta.values[m.$1 - forja].name}'));
+        await t.pumpAndSettle();
+      } else {
+        await t.tap(clave(m.$1 < 0 ? 'refuerzo${d.lado}${-1 - m.$1}' : 'c${g(m.$1 % poder)}'));
+      }
       await t.pump();
       await t.tap(clave('c${g(m.$2)}'));
       await t.pumpAndSettle();

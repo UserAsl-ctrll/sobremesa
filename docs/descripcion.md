@@ -13,7 +13,7 @@ Póker con amigos, ajedrez a tiros y misterios. Seis juegos sin anuncios.
 La comida se ha acabado y nadie se levanta. Es el momento de Sobremesa.
 
 PÓLVORA
-Ajedrez a tiros. Las piezas se mueven como siempre, pero comer es disparar, los barriles explotan y por la estación pasa el tren. Cada pieza tiene nombre, lleva la cuenta de sus bajas y guarda un poder para cuando más falta haga. Entre rondas pujas en secreto por el mejor cartucho y tiras de la palanca para conseguir piezas. En duelo con otra persona, cada una con su móvil en la misma wifi o las dos en uno, contra la app, o en un asalto de nueve tableros con jefes.
+Ajedrez a tiros. Las piezas se mueven como siempre, pero comer es disparar, los barriles explotan y por la estación pasa el tren. Quien dispara se queda con el alma de su víctima: tu torre puede acabar saltando como un caballo, y su poder cambia con ella. Con lo que dejan las bajas forjas piezas nuevas, y a medianoche el suelo empieza a caer sin parar, con toda la corte mirando. Entre rondas pujas en secreto por el mejor cartucho y tiras de la palanca para conseguir piezas. En duelo con otra persona, cada una con su móvil en la misma wifi o las dos en uno, contra la app, o en un asalto de nueve tableros con jefes.
 
 PÓKER
 El de siempre, cada persona con su móvil. Alguien abre la mesa, los demás la encuentran en la misma wifi y a jugar, hasta seis. Sin internet, sin cuentas y con fichas de mentira. Si falta gente, juega la app. Desliza tus cartas para no ir, manda una cara de payaso a quien se tiró el farol y pide la revancha.

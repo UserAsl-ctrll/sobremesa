@@ -15,105 +15,85 @@ import 'polvora_reglas.dart';
 import 'polvora_sprites.dart';
 import 'sonido.dart';
 
-const noche = Color(0xFF1B1A2E), noche2 = Color(0xFF2A2744), arena1 = Color(0xFFF2C879), arena2 = Color(0xFFDB9450), tierra = Color(0xFF8C4B2F), cian = Color(0xFF4DE1C1), sangre = Color(0xFFFF4B3E), oro = Color(0xFFFFC93C), hueso = Color(0xFFFFF1CF);
+/// Los colores de todo el juego: noche, azul, lila y crema. El rojo solo avisa de un peligro.
+const noche = Color(0xFF0D1033), noche2 = Color(0xFF191E4C), azul = Color(0xFF2B3270), borde = Color(0xFF454D96), violeta = Color(0xFF6A5FB0), cian = Color(0xFFB9B2DE), oro = Color(0xFFFFE3A3), hueso = Color(0xFFFFF3D6), gris = Color(0xFF9A93CC), sangre = Color(0xFFFF2E55);
 TextStyle px(double t, {Color color = hueso}) => TextStyle(fontFamily: 'Jersey15', fontSize: t * 1.15, height: 1.12, color: color, fontWeight: FontWeight.w400);
 
 /// Convierte cada dibujo en una imagen una sola vez.
 class Estampas {
   static final _hechas = <String, ui.Image>{};
-  static ui.Image de(String nombre, [int bando = 0]) => _hechas['$nombre$bando'] ??= _pinta(sprites[nombre] ?? iconos[nombre]!, bando);
-  static ui.Image pieza(int c) => c == barril ? de('barril') : de(fichaDe(c).name, bandoDe(c));
-  static ui.Image _pinta(List<String> filas, int bando) {
+  static ui.Image de(String nombre, [int bando = 0]) => _hechas['$nombre$bando'] ??= _pinta((sprites[nombre] ?? iconos[nombre])!, (x) => colorDe(x, bando));
+  static ui.Image persona(String nombre) => _hechas['g$nombre'] ??= _pinta(publico[nombre]!, (x) => colorDe(x, 0, gente: true));
+  static ui.Image alma(Ficha f, [int bando = 0]) => _hechas['a${f.name}$bando'] ??= _pinta(almas[f.name]!, (x) => colorDe(x, bando));
+
+  /// La pieza entera: con lo que su alma le pone en la cabeza, los ojos encendidos y el escudo si lleva chaleco.
+  static ui.Image pieza(int c) {
+    if (c == barril) return de('barril');
+    final f = fichaDe(c).name, b = bandoDe(c), x = almaDe(c);
+    return _hechas['p${aspectoDe(c)}'] ??= () {
+      final filas = [for (final l in sprites[f]!) (x == null ? l : l.replaceAll('e', 'r')).split('')];
+      void encima(List<String> d, int col, int fila) {
+        for (final (y, l) in d.indexed) {
+          for (var k = 0; k < l.length; k++) {
+            if (l[k] != '.' && fila + y >= 0) filas[fila + y][col + k] = l[k];
+          }
+        }
+      }
+
+      if (x != null) encima(almas[x.name]!, 6, max(0, cimas[f]! - almas[x.name]!.length + 1));
+      if (conChaleco(c)) encima(sprites['puesto']!, 0, 0);
+      return _pinta([for (final l in filas) l.join()], (x) => colorDe(x, b));
+    }();
+  }
+
+  static ui.Image _pinta(List<String> filas, Color? Function(String) color) {
     final r = ui.PictureRecorder(), c = Canvas(r), q = Paint()..isAntiAlias = false;
     for (final (y, f) in filas.indexed) {
       for (var x = 0; x < f.length; x++) {
-        if (colorDe(f[x], bando) case final k?) c.drawRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1), q..color = k);
+        if (color(f[x]) case final k?) c.drawRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1), q..color = k);
       }
     }
     return r.endRecording().toImageSync(filas.first.length, filas.length);
+  }
+
+  /// Pinta un dibujo entero dentro de un rectángulo, sin deformarlo y apoyado abajo.
+  static void pon(Canvas c, ui.Image m, Rect z, [Paint? p]) {
+    final e = min(z.width / m.width, z.height / m.height), w = m.width * e, h = m.height * e;
+    c.drawImageRect(m, Rect.fromLTWH(0, 0, m.width.toDouble(), m.height.toDouble()), Rect.fromLTWH(z.left + (z.width - w) / 2, z.bottom - h, w, h), p ?? (Paint()..filterQuality = FilterQuality.none));
   }
 }
 
 /// Un dibujo suelto, del tamaño que haga falta.
 class Estampa extends StatelessWidget {
-  const Estampa(this.nombre, this.lado, {super.key, this.bando = 0});
+  const Estampa(this.nombre, this.lado, {super.key, this.bando = 0}) : codigo = null;
+
+  /// Una pieza con todo lo que lleva puesto.
+  const Estampa.pieza(int this.codigo, this.lado, {super.key})
+      : nombre = '',
+        bando = 0;
   final String nombre;
+  final int? codigo;
   final double lado;
   final int bando;
   @override
-  Widget build(BuildContext context) => RawImage(image: Estampas.de(nombre, bando), width: lado, height: lado, fit: BoxFit.fill, filterQuality: FilterQuality.none);
+  Widget build(BuildContext context) => RawImage(image: codigo == null ? Estampas.de(nombre, bando) : Estampas.pieza(codigo!), width: lado, height: lado, fit: BoxFit.contain, filterQuality: FilterQuality.none);
 }
 
 /// Los tres sitios donde se juega, cada uno con su luz.
 class Lugar {
-  const Lugar(this.nombre, this.cielo, this.suelo, this.losa1, this.losa2, this.canto, this.montes);
+  const Lugar(this.nombre, this.cielo, this.muro, this.losa1, this.losa2, this.canto);
   final String nombre;
-  final Color cielo, suelo, losa1, losa2, canto;
-  final List<Color> montes;
+  final Color cielo, muro, losa1, losa2, canto;
 }
 
 const lugares = [
-  Lugar('La cantina', noche, Color(0xFF241F3D), arena1, arena2, tierra, [Color(0xFF2B2145), Color(0xFF3A2447), Color(0xFF4A2A44)]),
-  Lugar('La mina', Color(0xFF14181F), Color(0xFF1D242E), Color(0xFFB9C3C9), Color(0xFF87959F), Color(0xFF45525E), [Color(0xFF1C232D), Color(0xFF242E3A), Color(0xFF2E3A47)]),
-  Lugar('La estación', Color(0xFF3B1830), Color(0xFF5A2233), Color(0xFFF3B79A), Color(0xFFD97F66), Color(0xFF7E3440), [Color(0xFF6A2738), Color(0xFF54203A), Color(0xFF3E1A33)]),
+  Lugar('La corte', noche, Color(0xFF1A1F50), Color(0xFFFFEBC4), Color(0xFF8E86C0), Color(0xFF3A3478)),
+  Lugar('La cripta', Color(0xFF0A1226), Color(0xFF16233F), Color(0xFFDCE6EE), Color(0xFF6F86AD), Color(0xFF2C3F66)),
+  Lugar('La estación', Color(0xFF1A0D33), Color(0xFF2C1950), Color(0xFFFADFC0), Color(0xFFA583B8), Color(0xFF4D2F70)),
 ];
 
-/// Lo que se ve detrás del tablero: cielo con mesetas, galería de mina o atardecer.
-class Desierto extends CustomPainter {
-  const Desierto([this.lugar = 0]);
-  final int lugar;
-  @override
-  void paint(Canvas c, Size z) {
-    final q = Paint()..isAntiAlias = false, r = Random(12);
-    void caja(double x, double y, double w, double h, Color k) => c.drawRect(Rect.fromLTWH(x, y, w, h), q..color = k);
-    const p = 4.0;
-    final l0 = lugares[lugar];
-    caja(0, 0, z.width, z.height, l0.cielo);
-    if (lugar == 2) {
-      // Franjas de atardecer y un sol a medio esconder.
-      for (var i = 0; i < 7; i++) {
-        caja(0, z.height * (.45 + i * .08), z.width, z.height, Color.lerp(l0.cielo, const Color(0xFFE8663C), i / 9)!);
-      }
-      for (var y = -10; y < 10; y++) {
-        final w = (sqrt(100 - y * y) * 2).roundToDouble() * p;
-        caja(((z.width * .72 - w / 2) / p).floor() * p, z.height * .72 + y * p, w, p, const Color(0xFFA5473A));
-      }
-    }
-    if (lugar == 1) {
-      // Vigas de madera con faroles.
-      for (final x in [0.0, z.width - 5 * p]) {
-        caja(x, 0, 5 * p, z.height, const Color(0xFF3A2C22));
-        caja(x + p, 0, p, z.height, const Color(0xFF503D2E));
-      }
-      for (final x in [8 * p, z.width - 11 * p]) {
-        for (var h = 6; h > 0; h--) {
-          caja(x - h * 3 * p, 104 - h * 3 * p, (3 + h * 6) * p, (4 + h * 6) * p, const Color(0xFFFFC46B).withValues(alpha: .025));
-        }
-        caja(x, 100, 3 * p, 4 * p, oro);
-      }
-    }
-    for (var i = 0; i < (lugar == 0 ? 70 : (lugar == 1 ? 26 : 18)); i++) {
-      final l = r.nextInt(5) == 0 ? p : p / 2;
-      caja((r.nextDouble() * z.width / p).floor() * p, (r.nextDouble() * z.height * .8 / p).floor() * p, l, l, Color.fromRGBO(201, 195, 230, .15 + r.nextDouble() * .4));
-    }
-    // Tres filas de mesetas, de la más lejana a la más cercana.
-    for (final (k, alto) in [(l0.montes[0], .30), (l0.montes[1], .20), (l0.montes[2], .10)]) {
-      var x = -r.nextDouble() * 80;
-      while (x < z.width) {
-        final w = (12 + r.nextInt(26)) * p, h = ((z.height * alto * (.45 + r.nextDouble() * .55)) / p).floor() * p;
-        for (var e = 0; e < 4; e++) {
-          caja(x + e * p, z.height - h + e * e * 2 * p, w - e * 2 * p, z.height, k);
-        }
-        caja(x - 2 * p, z.height - h * .5, w + 4 * p, z.height, k);
-        x += w * (.7 + r.nextDouble() * .7);
-      }
-      caja(0, z.height - z.height * alto * .3, z.width, z.height, k);
-    }
-  }
-
-  @override
-  bool shouldRepaint(Desierto o) => o.lugar != lugar;
-}
+/// Cómo se llama el poder de una pieza, con lo que le añade su alma.
+String nombrePoder(int c) => '${Super.values[fichaDe(c).index].nombre}${almaDe(c) == null ? '' : ' ${Mejora.values[almaDe(c)!.index].nombre}'}';
 
 class _Actor {
   _Actor(this.pieza, this.x, this.y);
@@ -156,6 +136,17 @@ class Escena extends ChangeNotifier {
   (double, double, double, double, double)? _haz;
   (double, double, double)? _lanzado;
   double? _tren;
+
+  /// Lo próximo que llegue acaba de salir de la forja: ya lleva su rótulo.
+  bool _forjada = false;
+
+  /// El alma que vuela de la víctima a quien dispara: de dónde a dónde, y cuánto lleva.
+  (double, double, double, double, double)? _alma;
+
+  /// El ánimo del público: cuánto celebra cada bando y cuánto susto llevan. Se pasa solo.
+  final vitores = [0.0, 0.0];
+  double susto = 0;
+  double get ahora => _ahora;
   int _trenFila = 0;
 
   /// Cómo se llama la pieza de un código. Vacío si no tiene nombre.
@@ -216,7 +207,11 @@ class Escena extends ChangeNotifier {
     if (_dicho case (final x, final y, final t, final k)?) _dicho = k >= 1 ? null : (x, y, t, k + dt * .75);
     _temblor = max(0, _temblor - dt * 2.4);
     _fogonazo = max(0, _fogonazo - dt * 6);
-    if (_tareas.isEmpty && _chispas.isEmpty && _letreros.isEmpty && _dicho == null && _temblor == 0 && _fogonazo == 0) _reloj.stop();
+    susto = max(0, susto - dt * 1.3);
+    for (final b in [0, 1]) {
+      vitores[b] = max(0, vitores[b] - dt * .9);
+    }
+    if (_tareas.isEmpty && _chispas.isEmpty && _letreros.isEmpty && _dicho == null && _temblor == 0 && _fogonazo == 0 && susto == 0 && vitores[0] == 0 && vitores[1] == 0) _reloj.stop();
     notifyListeners();
   }
 
@@ -295,7 +290,8 @@ class Escena extends ChangeNotifier {
           _suena('baja', true);
           _temblor = max(_temblor, .6);
           final p = bandos[bandoDe(c)];
-          _salpica(_x(a), _y(a), [p['l']!, p['m']!, p['d']!, p['p']!, const Color(0xFF1C1326)], 34, 3.6, lado: 1 / 10, vida: .8);
+          vitores[1 - bandoDe(c)] = min(1.6, vitores[1 - bandoDe(c)] + .8);
+          _salpica(_x(a), _y(a), [p['l']!, p['m']!, p['d']!, p['p']!, noche], 34, 3.6, lado: 1 / 10, vida: .8);
           if (_racha >= 2) {
             letrero(_x(a), _y(a), '¡x$_racha!', oro);
             _salpica(_x(a), _y(a), const [oro, Color(0xFFFF7A2F), sangre], 8 * min(_racha, 5), 3, vida: .6);
@@ -309,7 +305,7 @@ class Escena extends ChangeNotifier {
           await _anima(170, (k) => v?..salto = k * .9..ladeo = k * 2.4..alfa = 1 - k);
           _actores.remove(-1);
           _lento = 1;
-          if (nombra(c) case final t when t.isNotEmpty) letrero(_x(a), _y(a) + .3, 'Adiós, $t', const Color(0xFFC9C3E6));
+          if (nombra(c) case final t when t.isNotEmpty) letrero(_x(a), _y(a) + .3, 'Adiós, $t', cian);
         case Suceso.mueve:
           if (yo == null) break;
           _actores.remove(a);
@@ -320,7 +316,7 @@ class Escena extends ChangeNotifier {
             yo..x = x0 + (x1 - x0) * e..y = y0 + (y1 - y0) * e..salto = sin(k * pi) * .35..escala = 1..ladeo = 0;
           });
           _suena('paso');
-          _salpica(x1, y1 + .35, const [Color(0xFFE9C48E), Color(0xFFB98350)], 5, .9, vida: .3);
+          _salpica(x1, y1 + .35, const [hueso, gris], 5, .9, vida: .3);
           if (hayBaja && fin.ganador == null) _dice(b, _alMatar, muertas > 1 ? 1 : .35);
         case Suceso.chaleco:
           yo?.pieza = c & ~16;
@@ -335,12 +331,15 @@ class Escena extends ChangeNotifier {
           _suena('bum', true);
           _fogonazo = 1.6;
           _temblor = 1;
-          _salpica(_x(a), _y(a), const [oro, Color(0xFFFF7A2F), sangre, Color(0xFF5B6478), Colors.white], 60, 5.5, lado: 1 / 7, vida: .8);
+          susto = 1;
+          _salpica(_x(a), _y(a), const [oro, Color(0xFFFF7A2F), sangre, Color(0xFF6F68A8), Colors.white], 60, 5.5, lado: 1 / 7, vida: .8);
           await espera(150);
         case Suceso.poder:
-          final f = fichaDe(c), que = Super.values[f.index].nombre, quien = nombra(c);
+          final f = fichaDe(c), que = nombrePoder(c), quien = nombra(c);
           _suena('poder', true);
-          await _anima(620, (k) => _corte = k >= 1 ? null : (c, quien.isEmpty ? f.nombre : quien, que, k));
+          await _anima(almaDe(c) == null ? 620 : 900, (k) => _corte = k >= 1 ? null : (c, quien.isEmpty ? f.nombre : quien, que, k));
+          // El alma se gasta con el poder.
+          yo?.pieza = conAlma(c, null);
         case Suceso.lanza:
           _suena('paso');
           final x0 = _x(a), y0 = _y(a), x1 = _x(b), y1 = _y(b);
@@ -363,7 +362,7 @@ class Escena extends ChangeNotifier {
               if (_actores.remove(i) case final v?) {
                 final p = bandos[bandoDe(v.pieza)];
                 _suena('baja', true);
-                _salpica(_x(i), _y(i), [p['l']!, p['m']!, p['p']!, const Color(0xFF1C1326)], 26, 5, lado: 1 / 9);
+                _salpica(_x(i), _y(i), [p['l']!, p['m']!, p['p']!, noche], 26, 5, lado: 1 / 9);
               }
             }
           });
@@ -388,14 +387,43 @@ class Escena extends ChangeNotifier {
           await _anima(230, (k) => n2..salto = (1 - k * k) * 3..alfa = min(1, k * 3));
           _suena('paso', true);
           _temblor = max(_temblor, .25);
-          _salpica(_x(a), _y(a) + .3, const [Color(0xFFE9C48E), Color(0xFFB98350)], 12, 1.8, vida: .4);
-          _dice(a, _alLlegar, .5);
+          _salpica(_x(a), _y(a) + .3, const [hueso, gris], 12, 1.8, vida: .4);
+          if (!_forjada) _dice(a, _alLlegar, .5);
+          _forjada = false;
         case Suceso.asciende:
           _suena('premio8');
           yo?.pieza = c;
           letrero(_x(a), _y(a), '¡DAMA!', oro);
           _salpica(_x(a), _y(a), const [oro, Colors.white], 22, 3, vida: .7);
           await _anima(260, (k) => yo?.escala = 1 + .4 * sin(k * pi));
+        case Suceso.alma:
+          _suena('alma');
+          final x0 = _x(b), y0 = _y(b), x1 = _x(a), y1 = _y(a);
+          await _anima(300, (k) => _alma = k >= 1 ? null : (x0, y0, x1, y1, k));
+          yo?.pieza = c;
+          _salpica(x1, y1 - .2, const [cian, Colors.white, oro], 16, 1.8, vida: .5);
+          unawaited(_anima(220, (k) => yo?.escala = 1 + .25 * sin(k * pi)));
+        case Suceso.forja:
+          final x = Receta.values[c];
+          _forjada = x.crea != null;
+          for (var n = 0; n < 3; n++) {
+            _suena('yunque', n == 2);
+            _temblor = max(_temblor, .2 + n * .15);
+            _salpica(_x(a), _y(a) + .2, const [oro, Colors.white, cian], 10 + n * 8, 2.6, lado: 1 / 14, vida: .4);
+            await espera(n == 2 ? 60 : 130);
+          }
+          letrero(_x(a), _y(a), x.crea == null ? '¡BOMBARDEO!' : '¡FORJADO!', oro);
+        case Suceso.racha:
+          _suena('publico');
+          vitores[bando] = 1.6;
+          letrero((ancho - 1) / 2, (alto - 1) / 2, '¡RACHA DE $c!', oro);
+          await espera(260);
+        case Suceso.medianoche:
+          _suena('campana', true);
+          _temblor = .8;
+          susto = 1;
+          letrero((ancho - 1) / 2, (alto - 1) / 2, '¡MEDIANOCHE!', sangre);
+          await espera(700);
         case Suceso.otraVez:
           letrero((ancho - 1) / 2, (alto - 1) / 2, '¡OTRA VEZ!', cian);
           _suena('moneda8');
@@ -416,7 +444,7 @@ class Escena extends ChangeNotifier {
 }
 
 class TableroPintor extends CustomPainter {
-  TableroPintor(this.e, {this.sel, this.destinos = const {}, this.avisos = const {}, this.grietas = const {}, this.urgente = false, this.ultima, this.zona = const {}, this.lugar = 0, this.via = -1, this.faltan = 9}) : super(repaint: e);
+  TableroPintor(this.e, {this.sel, this.destinos = const {}, this.avisos = const {}, this.grietas = const {}, this.urgente = false, this.ultima, this.zona = const {}, this.lugar = 0, this.via = -1, this.faltan = 9, this.roba = false}) : super(repaint: e);
   final Escena e;
   final int? sel;
 
@@ -424,16 +452,20 @@ class TableroPintor extends CustomPainter {
   final Map<int, bool> destinos;
   final Set<int> avisos, grietas, zona;
   final bool urgente;
+
+  /// Enseña el alma de cada blanco.
+  final bool roba;
   final Jugada? ultima;
   final int lugar, via, faltan;
 
   @override
   void paint(Canvas c, Size z) {
-    final Lugar(losa1: arena1, losa2: arena2, canto: tierra) = lugares[lugar];
+    final Lugar(:losa1, :losa2, canto: tierra) = lugares[lugar];
     final u = z.width / e.ancho, q = Paint()..isAntiAlias = false, azar = Random((e._ahora * 60).round());
     c.save();
     if (e._temblor > 0) c.translate((azar.nextDouble() - .5) * e._temblor * u * .28, (azar.nextDouble() - .5) * e._temblor * u * .28);
-    final p = u / 16;
+    // Un píxel de losa y uno de pieza: todo encaja en la misma rejilla.
+    final p = u / 16, d = u / 24;
     void caja(double x, double y, double w, double h, Color k) => c.drawRect(Rect.fromLTWH(x, y, w, h), q..color = k);
     for (var i = 0; i < e.ancho * e.alto; i++) {
       if (e._huecos.contains(i)) continue;
@@ -441,31 +473,39 @@ class TableroPintor extends CustomPainter {
       c.save();
       c.translate(k * u + cae * u * .5, f * u + cae * u * 1.5 + cae * u * .5);
       c.scale(1 - cae);
-      final claro = (f + k).isEven, base = claro ? arena1 : arena2;
+      final base = (f + k).isEven ? losa1 : losa2, luz = Color.lerp(base, Colors.white, .5)!, sombra = Color.lerp(base, tierra, .35)!;
       caja(0, 0, u, u, base);
-      // Borde de luz arriba y de sombra abajo: parece una losa.
-      caja(0, 0, u, p, Color.lerp(base, Colors.white, .35)!);
-      caja(0, u - 2 * p, u, 2 * p, Color.lerp(base, tierra, .45)!);
-      // Motas fijas de arena.
+      caja(0, 0, u, d, luz);
+      caja(0, 0, d, u, luz);
+      caja(0, u - 2 * d, u, 2 * d, sombra);
+      caja(u - d, 0, d, u, sombra);
+      // Cada losa tiene sus desconchones, siempre los mismos.
       final m = Random(i * 31 + 7);
-      for (var n = 0; n < 4; n++) {
-        caja((2 + m.nextInt(12)) * p, (2 + m.nextInt(11)) * p, p, p, Color.lerp(base, tierra, .28)!);
+      caja(2 * d, 2 * d, 2 * d, d, luz);
+      for (var n = 0; n < 3; n++) {
+        final x = (3 + m.nextInt(16)) * d, y = (4 + m.nextInt(15)) * d;
+        caja(x, y, (1 + m.nextInt(3)) * d, d, Color.lerp(base, tierra, .16)!);
+      }
+      if (m.nextInt(4) == 0) {
+        for (final (x, y, w) in const [(3, 18, 5), (7, 17, 3), (9, 16, 2), (10, 15, 4)]) {
+          caja(x * d, y * d, w * d, d, Color.lerp(base, tierra, .3)!);
+        }
       }
       if (f == via) {
         // Las vías: se ponen rojas cuando el tren está al llegar.
         for (var n = 0; n < 4; n++) {
-          caja((1 + n * 4) * p, 2 * p, 2 * p, 12 * p, const Color(0xFF6B4630));
+          caja((1 + n * 4) * p, 2 * p, 2 * p, 12 * p, const Color(0xFF4D2F70));
         }
-        final hierro = faltan <= 2 ? sangre : const Color(0xFF5B6478);
+        final hierro = faltan <= 2 ? sangre : const Color(0xFF1A0D33);
         caja(0, 4 * p, u, p, hierro);
         caja(0, 11 * p, u, p, hierro);
         if (faltan <= 2) caja(0, 0, u, u, sangre.withValues(alpha: .22));
       }
-      if (ultima case (final a, final b) when a == i || b == i) caja(0, 0, u, u, oro.withValues(alpha: .28));
-      if (zona.contains(i)) caja(0, 0, u, u, cian.withValues(alpha: .22));
+      if (ultima case (final a, final b) when a == i || b == i) caja(0, 0, u, u, const Color(0xFFFFC95C).withValues(alpha: .38));
+      if (zona.contains(i)) caja(0, 0, u, u, const Color(0xFF4C5BD0).withValues(alpha: .28));
       if (grietas.contains(i)) {
-        if (urgente) caja(0, 0, u, u, sangre.withValues(alpha: .35));
-        final g = urgente ? const Color(0xFF7A1720) : tierra;
+        if (urgente) caja(0, 0, u, u, sangre.withValues(alpha: .4));
+        final g = urgente ? const Color(0xFF7A0F2C) : tierra;
         for (final (x, y, w, h) in const [(7, 0, 1, 3), (6, 3, 1, 2), (7, 5, 2, 1), (9, 6, 1, 3), (8, 9, 1, 2), (9, 11, 1, 5), (10, 7, 3, 1), (13, 8, 3, 1), (3, 5, 3, 1), (0, 6, 3, 1), (5, 10, 3, 1), (3, 11, 2, 1), (2, 12, 1, 4)]) {
           caja(x * p, y * p, w * p, h * p, g);
         }
@@ -477,36 +517,40 @@ class TableroPintor extends CustomPainter {
     }
     if (sel case final s?) {
       for (final r in [Rect.fromLTWH(s % e.ancho * u, s ~/ e.ancho * u, u, u)]) {
-        c.drawRect(r.deflate(p), Paint()..color = cian..style = PaintingStyle.stroke..strokeWidth = 2 * p..isAntiAlias = false);
+        c.drawRect(r.deflate(p), Paint()..color = noche..style = PaintingStyle.stroke..strokeWidth = 2 * p..isAntiAlias = false);
+        c.drawRect(r.deflate(p), Paint()..color = oro..style = PaintingStyle.stroke..strokeWidth = p..isAntiAlias = false);
       }
     }
     for (final MapEntry(key: i, value: riesgo) in destinos.entries) {
       final x = i % e.ancho * u, y = i ~/ e.ancho * u;
       if (e._actores[i] == null) {
-        caja(x + 5.5 * p, y + 5.5 * p, 5 * p, 5 * p, tierra);
-        caja(x + 6.5 * p, y + 6.5 * p, 3 * p, 3 * p, riesgo ? sangre : cian);
+        caja(x + 5 * p, y + 5 * p, 6 * p, 6 * p, noche);
+        caja(x + 6 * p, y + 6 * p, 4 * p, 4 * p, riesgo ? sangre : hueso);
       }
     }
     final orden = e._actores.entries.toList()..sort((a, b) => a.value.y.compareTo(b.value.y));
     for (final MapEntry(key: i, value: a) in orden) {
       final cae = e._cayendo[i] ?? 0, cx = (a.x + .5) * u, cy = (a.y + .5) * u + cae * u * 1.5;
-      if (cae == 0) c.drawOval(Rect.fromCenter(center: Offset(cx, cy + u * .4), width: u * .7 / (1 + a.salto), height: u * .16), Paint()..color = const Color(0x44301010));
+      if (cae == 0) c.drawOval(Rect.fromCenter(center: Offset(cx, cy + u * .4), width: u * .7 / (1 + a.salto), height: u * .16), Paint()..color = const Color(0x550B0D2A));
       c.save();
       c.translate(cx, cy - a.salto * u - u * .04);
       if (a.ladeo != 0) c.rotate(a.ladeo);
       final s = a.escala * (1 - cae);
       c.scale(s, s);
-      final l = Rect.fromCenter(center: Offset.zero, width: u * .94, height: u * .94), t = Paint()..filterQuality = FilterQuality.none..color = Color.fromRGBO(0, 0, 0, a.alfa.clamp(0, 1));
-      void pinta(ui.Image m) => c.drawImageRect(m, const Rect.fromLTWH(0, 0, 16, 16), l, t);
-      pinta(Estampas.pieza(a.pieza));
-      if (a.pieza != barril && conChaleco(a.pieza)) pinta(Estampas.de('puesto'));
+      Estampas.pon(c, Estampas.pieza(a.pieza), Rect.fromLTRB(-u / 2, -u * .72, u / 2, u * .46), Paint()..filterQuality = FilterQuality.none..color = Color.fromRGBO(0, 0, 0, a.alfa.clamp(0, 1)));
       c.restore();
       if (avisos.contains(i) && a.salto == 0) _letra(c, '!', Offset((a.x + .88) * u, (a.y + .14) * u), u * .42, sangre);
     }
     // Punto de mira sobre lo que puedes disparar.
     for (final MapEntry(key: i, value: riesgo) in destinos.entries) {
       if (e._actores[i] == null) continue;
-      final x = i % e.ancho * u, y = i ~/ e.ancho * u, k = riesgo ? sangre : cian;
+      final x = i % e.ancho * u, y = i ~/ e.ancho * u, k = riesgo ? sangre : hueso;
+      for (final (a, b) in const [(0, 0), (11, 0), (0, 13), (11, 13)]) {
+        caja(x + a * p, y + b * p, 5 * p, 3 * p, noche);
+      }
+      for (final (a, b) in const [(0, 0), (13, 0), (0, 11), (13, 11)]) {
+        caja(x + a * p, y + b * p, 3 * p, 5 * p, noche);
+      }
       for (final (a, b) in const [(0, 0), (12, 0), (0, 14), (12, 14)]) {
         caja(x + a * p, y + b * p, 4 * p, 2 * p, k);
       }
@@ -514,8 +558,25 @@ class TableroPintor extends CustomPainter {
         caja(x + a * p, y + b * p, 2 * p, 4 * p, k);
       }
     }
+    // El alma que te llevarías con ese tiro.
+    if (roba) {
+      for (final i in destinos.keys) {
+        final v = e._actores[i]?.pieza ?? 0;
+        if (v == 0 || v == barril || conChaleco(v)) continue;
+        final o = Offset((i % e.ancho + .79) * u, (i ~/ e.ancho + .78) * u);
+        c.drawCircle(o, u * .22, Paint()..color = violeta);
+        c.drawCircle(o, u * .22, Paint()..color = cian..style = PaintingStyle.stroke..strokeWidth = d);
+        Estampas.pon(c, Estampas.alma(fichaDe(v)), Rect.fromCenter(center: o, width: u * .36, height: u * .26));
+      }
+    }
+    if (e._alma case (final x0, final y0, final x1, final y1, final k)?) {
+      for (var n = 5; n >= 0; n--) {
+        final t = Curves.easeInOut.transform(max(0, k - n * .05)), l = (7 - n) * d, x = (x0 + (x1 - x0) * t + .5) * u, y = (y0 + (y1 - y0) * t + .5 - sin(t * pi) * .7) * u;
+        caja(x - l / 2, y - l / 2, l, l, (n == 0 ? Colors.white : cian).withValues(alpha: 1 - n * .15));
+      }
+    }
     if (e._haz case (final x0, final y0, final x1, final y1, final k)?) {
-      for (final (w, t) in [(.55, const Color(0xFF4DE1C1)), (.32, oro), (.14, Colors.white)]) {
+      for (final (w, t) in [(.55, violeta), (.32, cian), (.14, Colors.white)]) {
         c.drawLine(Offset((x0 + .5) * u, (y0 + .5) * u), Offset((x1 + .5) * u, (y1 + .5) * u), Paint()..color = t.withValues(alpha: min(1, k * 1.6))..strokeWidth = u * w * k..isAntiAlias = false);
       }
     }
@@ -552,30 +613,30 @@ class TableroPintor extends CustomPainter {
   static void _locomotora(Canvas c, double x, double y, double u) {
     final q = Paint()..isAntiAlias = false, p = u / 16;
     void caja(double a, double b, double w, double h, Color k) => c.drawRect(Rect.fromLTWH(x + a * p, y + b * p, w * p, h * p), q..color = k);
-    const o = Color(0xFF1C1326);
+    const o = noche;
     caja(-22, 1, 22, 13, o);
     caja(-21, 5, 20, 6, const Color(0xFFB3202B));
     caja(-21, 5, 20, 2, sangre);
     caja(-21, -3, 9, 9, o);
     caja(-20, -2, 7, 4, oro);
     caja(-7, -5, 5, 7, o);
-    caja(-6, -4, 3, 6, const Color(0xFF5B6478));
+    caja(-6, -4, 3, 6, const Color(0xFF6F68A8));
     caja(-2, 6, 3, 3, oro);
-    caja(-1, 11, 4, 3, const Color(0xFF9AA5B8));
+    caja(-1, 11, 4, 3, const Color(0xFFB9B2DE));
     for (final a in [-20.0, -13.0, -6.0]) {
       caja(a, 10, 5, 5, o);
-      caja(a + 1, 11, 3, 3, const Color(0xFF9AA5B8));
+      caja(a + 1, 11, 3, 3, const Color(0xFFB9B2DE));
     }
     for (final v in [-45.0, -68.0]) {
       caja(v, 0, 21, 13, o);
-      caja(v + 1, 1, 19, 9, const Color(0xFF6249B0));
-      caja(v + 1, 1, 19, 2, const Color(0xFF8F7BE0));
+      caja(v + 1, 1, 19, 9, const Color(0xFF3D478F));
+      caja(v + 1, 1, 19, 2, const Color(0xFF6F68A8));
       for (var n = 0; n < 3; n++) {
         caja(v + 3 + n * 6, 4, 4, 4, oro);
       }
       for (final a in [2.0, 14.0]) {
         caja(v + a, 10, 5, 5, o);
-        caja(v + a + 1, 11, 3, 3, const Color(0xFF9AA5B8));
+        caja(v + a + 1, 11, 3, 3, const Color(0xFFB9B2DE));
       }
     }
     for (var n = 0; n < 6; n++) {
@@ -611,7 +672,7 @@ class TableroPintor extends CustomPainter {
     for (var n = 0; n < 9; n++) {
       c.drawRect(Rect.fromLTWH(((n * 47 + k * 900) % (z.width + 80)) - 80, y + u * (.2 + (n * 5 % 13) / 10), 60, u * .04), q..color = tono['p']!.withValues(alpha: .5));
     }
-    c.drawImageRect(Estampas.pieza(pieza & 31), const Rect.fromLTWH(0, 0, 16, 16), Rect.fromLTWH(u * .15, y + u * .05, u * 1.6, u * 1.6), Paint()..filterQuality = FilterQuality.none);
+    Estampas.pon(c, Estampas.pieza(aspectoDe(pieza)), Rect.fromLTWH(u * .15, y - u * .1, u * 1.6, u * 1.7));
     final hueco = z.width - u * 2.1;
     for (final (t, dy, lado, color) in [(quien, .32, .36, hueso), (que.toUpperCase(), .68, .66, oro)]) {
       var x = TextPainter(textDirection: TextDirection.ltr, maxLines: 1, text: TextSpan(text: t, style: px(u * lado, color: color)))..layout();
@@ -623,7 +684,7 @@ class TableroPintor extends CustomPainter {
   }
 
   static void _letra(Canvas c, String s, Offset o, double t, Color color) {
-    for (final (borde, k) in [(true, const Color(0xFF1C1326)), (false, color)]) {
+    for (final (borde, k) in [(true, noche), (false, color)]) {
       final x = TextPainter(
         textDirection: TextDirection.ltr,
         text: TextSpan(text: s, style: TextStyle(fontFamily: 'Jersey15', fontSize: t * 1.15, fontWeight: FontWeight.w400, height: 1, foreground: Paint()..color = k.withValues(alpha: color.a)..style = borde ? PaintingStyle.stroke : PaintingStyle.fill..strokeWidth = t * .22)),

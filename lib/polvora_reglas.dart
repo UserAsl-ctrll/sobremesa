@@ -38,7 +38,11 @@ enum Cartucho {
   matrioska('Matrioska', 'Cuando matan a tu dama, en su sitio queda una torre tuya', [Ficha.dama]),
   botin('Botín', 'Ganas una moneda más por cada baja', []),
   bayoneta('Bayoneta', 'Tus peones disparan también de frente', [Ficha.peon]),
-  ultimo('Último cartucho', 'Si te queda una sola pieza, también salta y dispara como un caballo', []);
+  ultimo('Último cartucho', 'Si te queda una sola pieza, también salta y dispara como un caballo', []),
+  coleccionista('Coleccionista', 'Empiezas cada ronda con un hueso y un hierro', []),
+  yunque('Yunque', 'Lo que forjas cae donde quieras, menos en las dos filas del rival', []),
+  frio('Sangre fría', 'Tu racha aguanta un turno sin bajas', []),
+  relicario('Relicario', 'La primera pieza tuya con alma que muera deja un peón en su sitio', []);
 
   const Cartucho(this.nombre, this.texto, this.para);
   final String nombre, texto;
@@ -61,6 +65,62 @@ enum Super {
   final String nombre, texto;
 }
 
+/// Lo que añade al poder el alma que lleva la pieza. El alma se gasta al soltarlo.
+enum Mejora {
+  mecha('con mecha', 'Además alcanza a los rivales que rodean el blanco'),
+  galope('al galope', 'No gasta turno'),
+  fantasma('fantasma', 'Los chalecos no paran el tiro'),
+  blindado('blindado', 'La pieza acaba con chaleco'),
+  eco('con eco', 'Te quedas con dos de carga'),
+  escolta('con escolta', 'Un peón tuyo aparece a su lado');
+
+  const Mejora(this.nombre, this.texto);
+  final String nombre, texto;
+
+  /// Dónde una mejora no haría nada, hace otra cosa.
+  static String de(Ficha f, Ficha alma) => switch ((f, alma)) {
+        (Ficha.rey, Ficha.caballo || Ficha.alfil) => 'En vez de un peón, llama a un ${alma.nombre.toLowerCase()}',
+        (Ficha.dama, Ficha.torre) => 'También se ponen chaleco los tuyos de al lado',
+        _ => values[alma.index].texto,
+      };
+}
+
+/// Lo que dejan las bajas, según cómo hayan sido.
+enum Resto {
+  hueso('Hueso', 'Mata con un tiro'),
+  polvora('Pólvora', 'Mata con un poder o una explosión, o encadena bajas'),
+  hierro('Hierro', 'Te matan una pieza que no sea un peón');
+
+  const Resto(this.nombre, this.texto);
+  final String nombre, texto;
+}
+
+/// Con tres materiales se forja algo. De tres en tres solo hay diez combinaciones, y todas sirven.
+enum Receta {
+  pareja([3, 0, 0], 'Dos peones', Ficha.peon),
+  jinete([2, 1, 0], 'Caballo', Ficha.caballo),
+  fraile([2, 0, 1], 'Alfil', Ficha.alfil),
+  saltador([1, 2, 0], 'Peón con alma de caballo', Ficha.peon, alma: Ficha.caballo),
+  centauro([1, 1, 1], 'Alfil con alma de caballo', Ficha.alfil, alma: Ficha.caballo),
+  almena([1, 0, 2], 'Peón con alma de torre', Ficha.peon, alma: Ficha.torre),
+  bomba([0, 3, 0], 'Bombardeo: explota donde quieras', null),
+  coraza([0, 2, 1], 'Rey con chaleco', Ficha.rey, chaleco: true),
+  reina([0, 1, 2], 'Dama', Ficha.dama),
+  bastion([0, 0, 3], 'Torre con chaleco y alma de caballo', Ficha.torre, alma: Ficha.caballo, chaleco: true);
+
+  const Receta(this.pide, this.nombre, this.crea, {this.alma, this.chaleco = false});
+
+  /// Cuántos huesos, pólvoras y hierros.
+  final List<int> pide;
+  final String nombre;
+
+  /// Nada si es una explosión.
+  final Ficha? crea, alma;
+  final bool chaleco;
+  bool con(List<int> m) => [0, 1, 2].every((k) => m.where((x) => x == k).length >= pide[k]);
+  int codigoDe(int b) => codigo(b, crea!, chaleco: chaleco, alma: alma);
+}
+
 /// Una pieza con nombre propio. Las bajas la acompañan toda la partida.
 class Pistolero {
   Pistolero(this.id, this.f, this.nombre, [this.bajas = 0]);
@@ -75,18 +135,23 @@ class Pistolero {
 /// Piezas sin nombre, para rivales y pruebas.
 List<Pistolero> anonimos(List<Ficha> l) => [for (final f in l) Pistolero(0, f, '')];
 
-const maxCartuchos = 5, maxReserva = 3, barril = 7, _bitChaleco = 16;
+const maxCartuchos = 5, maxReserva = 3, barril = 7, _bitChaleco = 16, _bitsAlma = 7 << 5;
 
-/// Una casilla ocupada en un número: pieza, bando, chaleco y quién es.
-int codigo(int bando, Ficha f, {bool chaleco = false, int id = 0}) => f.index + 1 | bando << 3 | (chaleco ? _bitChaleco : 0) | id << 5;
-int idDe(int c) => c >> 5;
+/// Una casilla ocupada en un número: pieza, bando, chaleco, alma y quién es.
+int codigo(int bando, Ficha f, {bool chaleco = false, Ficha? alma, int id = 0}) => f.index + 1 | bando << 3 | (chaleco ? _bitChaleco : 0) | (alma == null ? 0 : alma.index + 1 << 5) | id << 8;
+int idDe(int c) => c >> 8;
+
+/// El código sin saber quién es: lo que se ve en el tablero.
+int aspectoDe(int c) => c & 255;
+Ficha? almaDe(int c) => c & _bitsAlma == 0 ? null : Ficha.values[(c >> 5 & 7) - 1];
+int conAlma(int c, Ficha? f) => c & ~_bitsAlma | (f == null ? 0 : f.index + 1 << 5);
 int tipoDe(int c) => c & 7;
 Ficha fichaDe(int c) => Ficha.values[(c & 7) - 1];
 int bandoDe(int c) => c >> 3 & 1;
 bool conChaleco(int c) => c & _bitChaleco != 0;
 
 /// Lo que pasa en una jugada, en orden, para dibujarlo.
-enum Suceso { dispara, muere, mueve, chaleco, explota, cae, llega, asciende, otraVez, poder, lanza, rayo, tren }
+enum Suceso { dispara, muere, mueve, chaleco, explota, cae, llega, asciende, otraVez, poder, lanza, rayo, tren, alma, forja, racha, medianoche }
 
 typedef Evento = (Suceso, int a, int b, int pieza);
 
@@ -94,22 +159,26 @@ typedef Evento = (Suceso, int a, int b, int pieza);
 typedef Jugada = (int desde, int hasta);
 const pasar = (99, 99);
 
-/// Los poderes se escriben sumando esto a la casilla de salida.
-const poder = 100;
+/// Los poderes se escriben sumando `poder` a la casilla de salida; lo que se forja, `forja` más el número de receta.
+const poder = 100, forja = 200;
+bool esPoder(Jugada m) => m.$1 >= poder && m.$1 < forja;
+bool esForja(Jugada m) => m.$1 >= forja;
 
 const _recto = [(0, 1), (0, -1), (1, 0), (-1, 0)], _diagonal = [(1, 1), (1, -1), (-1, 1), (-1, -1)], _todas = [..._recto, ..._diagonal];
 const _salto = [(1, 2), (2, 1), (-1, 2), (-2, 1), (1, -2), (2, -1), (-1, -2), (-2, -1)];
 
 class Arena {
-  Arena(this.ancho, this.alto, this.tab, this.orden, {this.caidas = 0, this.turno = 0, this.mecha = mechaLarga, List<int>? cartas, List<List<int>>? reservas, this.usados = 0, this.via = -1, this.faltan = cadaTren, List<int>? cargas, List<int>? bajas, this.ganador})
+  Arena(this.ancho, this.alto, this.tab, this.orden, {this.caidas = 0, this.turno = 0, this.mecha = mechaLarga, List<int>? cartas, List<List<int>>? reservas, this.usados = 0, this.via = -1, this.faltan = cadaTren, List<int>? cargas, List<int>? bajas, List<List<int>>? materiales, List<int>? rachas, this.hechas = 0, this.ganador})
       : cartas = cartas ?? [0, 0],
         reservas = reservas ?? [[], []],
         cargas = cargas ?? [0, 0],
-        bajas = bajas ?? [0, 0];
+        bajas = bajas ?? [0, 0],
+        materiales = materiales ?? [[], []],
+        rachas = rachas ?? [0, 0];
   Arena.deJson(Map<String, dynamic> j)
-      : this(j['w'] as int, j['h'] as int, Uint16List.fromList((j['t'] as List).cast<int>()), (j['o'] as List).cast<int>(),
-            caidas: j['k'] as int, turno: j['u'] as int, mecha: j['m'] as int, cartas: (j['c'] as List).cast<int>(), reservas: [for (final r in j['r'] as List) (r as List).cast<int>().toList()], usados: j['x'] as int, via: j['v'] as int, faltan: j['f'] as int, cargas: (j['e'] as List).cast<int>().toList(), bajas: (j['b'] as List).cast<int>().toList(), ganador: j['g'] as int?);
-  Map<String, dynamic> aJson() => {'w': ancho, 'h': alto, 't': tab, 'o': orden, 'k': caidas, 'u': turno, 'm': mecha, 'c': cartas, 'r': reservas, 'x': usados, 'v': via, 'f': faltan, 'e': cargas, 'b': bajas, 'g': ganador};
+      : this(j['w'] as int, j['h'] as int, Uint32List.fromList((j['t'] as List).cast<int>()), (j['o'] as List).cast<int>(),
+            caidas: j['k'] as int, turno: j['u'] as int, mecha: j['m'] as int, cartas: (j['c'] as List).cast<int>(), reservas: [for (final r in j['r'] as List) (r as List).cast<int>().toList()], usados: j['x'] as int, via: j['v'] as int, faltan: j['f'] as int, cargas: (j['e'] as List).cast<int>().toList(), bajas: (j['b'] as List).cast<int>().toList(), materiales: [for (final r in j['a'] as List) (r as List).cast<int>().toList()], rachas: (j['q'] as List).cast<int>().toList(), hechas: j['n'] as int, ganador: j['g'] as int?);
+  Map<String, dynamic> aJson() => {'w': ancho, 'h': alto, 't': tab, 'o': orden, 'k': caidas, 'u': turno, 'm': mecha, 'c': cartas, 'r': reservas, 'x': usados, 'v': via, 'f': faltan, 'e': cargas, 'b': bajas, 'a': materiales, 'q': rachas, 'n': hechas, 'g': ganador};
 
   /// Turnos sin bajas hasta que cae el primer trozo de suelo, y entre un trozo y el siguiente.
   static const mechaLarga = 10, mechaCorta = 6, trozo = 3;
@@ -117,14 +186,23 @@ class Arena {
   /// Turnos entre un tren y el siguiente, y puntos para soltar un poder: una baja da uno y perder una pieza, dos.
   static const cadaTren = 9, cargaLlena = 5;
 
+  /// Materiales que caben. El siguiente echa al más antiguo.
+  static const bolsillo = 4;
+
+  /// Desde esta jugada las bajas ya no encienden la mecha: el suelo cae sin parar y la ronda se acaba siempre.
+  static const medianoche = 50;
+
+  /// Ninguna ronda puede durar más jugadas que esto.
+  int get cota => medianoche + mechaLarga + mechaCorta * (tab.length / trozo).ceil();
+
   /// Un tablero a partir de un dibujo: mayúsculas abajo, minúsculas arriba, `*` barril. P C A T D R.
-  static Arena dibujada(List<String> filas, {int turno = 0, List<Cartucho> c0 = const [], List<Cartucho> c1 = const [], List<Ficha> r0 = const [], int mecha = mechaLarga, int carga = 0, int via = -1, int faltan = cadaTren}) {
-    final t = Uint16List.fromList([for (final x in filas.join().split('')) x == '.' ? 0 : (x == '*' ? barril : codigo(x == x.toUpperCase() ? 0 : 1, Ficha.values['pcatdr'.indexOf(x.toLowerCase())]))]);
-    return Arena(filas.first.length, filas.length, t, [for (var i = 0; i < t.length; i++) i], turno: turno, mecha: mecha, via: via, faltan: faltan, cargas: [carga, 0], cartas: [Partida.mascara(c0), Partida.mascara(c1)], reservas: [[for (final f in r0) codigo(0, f)], []]);
+  static Arena dibujada(List<String> filas, {int turno = 0, List<Cartucho> c0 = const [], List<Cartucho> c1 = const [], List<Ficha> r0 = const [], int mecha = mechaLarga, int carga = 0, List<Resto> m0 = const [], int via = -1, int faltan = cadaTren}) {
+    final t = Uint32List.fromList([for (final x in filas.join().split('')) x == '.' ? 0 : (x == '*' ? barril : codigo(x == x.toUpperCase() ? 0 : 1, Ficha.values['pcatdr'.indexOf(x.toLowerCase())]))]);
+    return Arena(filas.first.length, filas.length, t, [for (var i = 0; i < t.length; i++) i], turno: turno, mecha: mecha, via: via, faltan: faltan, cargas: [carga, 0], materiales: [[for (final m in m0) m.index], []], cartas: [Partida.mascara(c0), Partida.mascara(c1)], reservas: [[for (final f in r0) codigo(0, f)], []]);
   }
 
   final int ancho, alto;
-  final Uint16List tab;
+  final Uint32List tab;
 
   /// Orden en el que cae el suelo, fijado antes de empezar. Las próximas `trozo` casillas se ven agrietadas.
   final List<int> orden;
@@ -139,15 +217,17 @@ class Arena {
   /// Fila por la que pasará el tren, o -1. Siempre está a la vista, con los turnos que faltan.
   int via, faltan;
   final List<int> cargas;
+
+  /// Materiales de cada bando, del más antiguo al más nuevo, y turnos seguidos con baja.
+  final List<List<int>> materiales;
+  final List<int> rachas;
+  int hechas;
   int? ganador;
 
-  Arena copia() => Arena(ancho, alto, Uint16List.fromList(tab), orden, caidas: caidas, turno: turno, mecha: mecha, cartas: cartas, reservas: [
-        [...reservas[0]],
-        [...reservas[1]]
-      ], usados: usados, via: via, faltan: faltan, cargas: [...cargas], bajas: [...bajas], ganador: ganador);
+  Arena copia() => Arena(ancho, alto, Uint32List.fromList(tab), orden, caidas: caidas, turno: turno, mecha: mecha, cartas: cartas, reservas: [...reservas], usados: usados, via: via, faltan: faltan, cargas: [...cargas], bajas: [...bajas], materiales: [...materiales], rachas: [...rachas], hechas: hechas, ganador: ganador);
 
   /// El mismo tablero visto desde el otro lado. Solo sirve para dibujarlo: las reglas se calculan siempre del derecho.
-  Arena vuelta() => Arena(ancho, alto, Uint16List.fromList(tab.reversed.toList()), [for (final i in orden) tab.length - 1 - i], caidas: caidas, turno: turno, mecha: mecha, cartas: cartas, reservas: reservas, usados: usados, via: via < 0 ? -1 : alto - 1 - via, faltan: faltan, cargas: cargas, bajas: bajas, ganador: ganador);
+  Arena vuelta() => Arena(ancho, alto, Uint32List.fromList(tab.reversed.toList()), [for (final i in orden) tab.length - 1 - i], caidas: caidas, turno: turno, mecha: mecha, cartas: cartas, reservas: reservas, usados: usados, via: via < 0 ? -1 : alto - 1 - via, faltan: faltan, cargas: cargas, bajas: bajas, materiales: materiales, rachas: rachas, hechas: hechas, ganador: ganador);
 
   /// Lo mismo con lo que ha pasado en una jugada.
   List<Evento> sucesosVueltos(List<Evento> ev) {
@@ -161,7 +241,7 @@ class Arena {
   void _gasta(int b, int que) => usados |= 1 << (que * 2 + b);
   /// La dama llega a todas partes, pero no de lejos: así no manda sola.
   static const alcanceDama = 3;
-  static const _doble = 0, _granada = 1;
+  static const _doble = 0, _granada = 1, _relicario = 2, _frio = 3;
 
   late final List<bool> _hueco = _calculaHuecos();
   List<bool> _calculaHuecos() {
@@ -181,6 +261,15 @@ class Arena {
     var n = 0;
     for (final c in tab) {
       if (c != 0 && c != barril && bandoDe(c) == b) n++;
+    }
+    return n;
+  }
+
+  /// Piezas del tablero que no son peones.
+  int _figuras(int b) {
+    var n = 0;
+    for (final c in tab) {
+      if (c != 0 && c != barril && bandoDe(c) == b && tipoDe(c) != 1) n++;
     }
     return n;
   }
@@ -211,8 +300,9 @@ class Arena {
       }
     }
 
-    if (solo && fichaDe(c) != Ficha.caballo) mira(_salto, 1);
-    switch (fichaDe(c)) {
+    final desde = r.length, alma = almaDe(c);
+    void como(Ficha ficha) {
+    switch (ficha) {
       case Ficha.peon:
         mira([(dir, 0)], 1, dispara: tiene(b, Cartucho.bayoneta));
         // Solo un paso más, y sin saltar por encima de nadie.
@@ -239,11 +329,28 @@ class Arena {
           }
         }
     }
+    }
+
+    como(fichaDe(c));
+    // El alma suma sus movimientos, sin repetir los que ya tenía.
+    final suyas = r.length;
+    if (alma != null && alma != fichaDe(c)) como(alma);
+    if (solo && fichaDe(c) != Ficha.caballo && alma != Ficha.caballo) mira(_salto, 1);
+    if (r.length == suyas) return;
+    var fin = suyas;
+    for (var q = suyas; q < r.length; q++) {
+      var nueva = true;
+      for (var k = desde; k < fin && nueva; k++) {
+        nueva = r[k].$2 != r[q].$2;
+      }
+      if (nueva) r[fin++] = r[q];
+    }
+    r.length = fin;
   }
 
   /// Todas las jugadas de quien tiene el turno. Nunca está vacía: si no hay ninguna, se pasa.
   List<Jugada> get jugadas => _todasLas(true);
-  List<Jugada> _todasLas(bool conPoderes) {
+  List<Jugada> _todasLas(bool conPoderes, {bool breve = false}) {
     final r = <Jugada>[], solo = tiene(turno, Cartucho.ultimo) && cuantas(turno) == 1;
     for (var i = 0; i < tab.length; i++) {
       final c = tab[i];
@@ -251,7 +358,7 @@ class Arena {
     }
     final vistos = <int>{};
     for (final (k, p) in reservas[turno].indexed) {
-      if (vistos.add(p & 31)) r.addAll([for (final i in aterrizajes(turno)) (-1 - k, i)]);
+      if (vistos.add(aspectoDe(p))) r.addAll([for (final i in aterrizajes(turno)) (-1 - k, i)]);
     }
     if (conPoderes && lista(turno)) {
       for (var i = 0; i < tab.length; i++) {
@@ -259,7 +366,65 @@ class Arena {
         if (c != 0 && c != barril && bandoDe(c) == turno) r.addAll([for (final z in blancos(i)) (poder + i, z)]);
       }
     }
+    if (conPoderes && materiales[turno].length >= 3) {
+      final l = recetas(turno).toList();
+      // Para pensar por delante bastan las dos recetas que más valen, cada una en su mejor sitio.
+      if (breve && l.length > 2) l.sort((x, y) => (y.crea?.valor ?? 4) - (x.crea?.valor ?? 4));
+      for (final x in breve ? l.take(2) : l) {
+        final sitios = yunques(turno, x);
+        if (breve && sitios.isNotEmpty) {
+          r.add((forja + x.index, sitios.reduce((p, q) => _Busca._promesaForja(this, (forja + x.index, q)) > _Busca._promesaForja(this, (forja + x.index, p)) ? q : p)));
+        } else {
+          r.addAll([for (final z in sitios) (forja + x.index, z)]);
+        }
+      }
+    }
     return r.isEmpty ? [pasar] : r;
+  }
+
+  /// Lo que puede forjar un bando con lo que tiene.
+  Iterable<Receta> recetas(int b) => Receta.values.where((x) => x.con(materiales[b]));
+
+  /// Dónde puede caer lo que se forja: tus dos filas; con Yunque, todo menos las dos del rival. Una explosión, donde alcance a alguien.
+  List<int> yunques(int b, Receta x) => x.crea == null ? [
+        for (var i = 0; i < tab.length; i++)
+          if (!_hueco[i] && (_enemiga(i, b) || _todas.any((d) => _enemiga(_paso(i, d.$1, d.$2), b)))) i
+      ] : [
+        for (var i = 0; i < tab.length; i++)
+          if (tab[i] == 0 && !_hueco[i])
+            if (switch (b == 0 ? alto - 1 - i ~/ ancho : i ~/ ancho) { < 2 => true, final f => f < alto - 2 && tiene(b, Cartucho.yunque) }) i
+      ];
+
+  /// Gasta los materiales más antiguos y pone la pieza.
+  void _forja(Receta x, int z, List<Evento>? ev) {
+    final b = turno;
+    final l0 = [...materiales[b]];
+    for (var k = 0; k < 3; k++) {
+      for (var n = 0; n < x.pide[k]; n++) {
+        l0.remove(k);
+      }
+    }
+    materiales[b] = l0;
+    ev?.add((Suceso.forja, z, z, x.index));
+    if (x.crea == null) {
+      if (tab[z] != 0 && tab[z] != barril) _da(z, ev);
+      return _explota(z, ev, vacia: true);
+    }
+    tab[z] = x.codigoDe(b);
+    ev?.add((Suceso.llega, z, z, tab[z]));
+    if (x != Receta.pareja) return;
+    // El segundo peón, en el sitio libre más cercano.
+    int lejos(int i) => (i ~/ ancho - z ~/ ancho).abs() + (i % ancho - z % ancho).abs();
+    final l = yunques(b, x);
+    if (l.isEmpty) return;
+    final i = l.reduce((p, q) => lejos(q) < lejos(p) ? q : p);
+    tab[i] = x.codigoDe(b);
+    ev?.add((Suceso.llega, i, i, tab[i]));
+  }
+
+  void _guardaMaterial(int b, Resto m) {
+    final l = materiales[b];
+    materiales[b] = [...l.length < bolsillo ? l : l.skip(1), m.index];
   }
 
   int? _paso(int i, int df, int dk, [int n = 1]) {
@@ -268,6 +433,8 @@ class Arena {
   }
 
   bool _enemiga(int? i, int b) => i != null && tab[i] != 0 && tab[i] != barril && bandoDe(tab[i]) != b;
+
+  bool _mia(int i, int b) => tab[i] != 0 && tab[i] != barril && bandoDe(tab[i]) == b;
 
   /// Primer rival en una dirección. Con `tapa`, lo que haya en medio lo protege.
   int? _primera(int i, int df, int dk, int b, {required bool tapa}) {
@@ -300,13 +467,19 @@ class Arena {
 
   /// Suelta el poder. Devuelve si da otro turno.
   bool _suelta(int a, int z, List<Evento>? ev) {
-    final c = tab[a], b = bandoDe(c), f = fichaDe(c);
-    cargas[b] = 0;
-    ev?.add((Suceso.poder, a, z, c));
+    final b = bandoDe(tab[a]), f = fichaDe(tab[a]), alma = almaDe(tab[a]), c = conAlma(tab[a], null);
+    ev?.add((Suceso.poder, a, z, tab[a]));
+    tab[a] = c;
+    cargas[b] = alma == Ficha.dama ? 2 : 0;
+    void pega(int x) {
+      if (alma == Ficha.alfil) tab[x] &= ~(tab[x] == barril ? 0 : _bitChaleco);
+      _da(x, ev);
+    }
+
     void cruz() {
       for (final (df, dk) in _recto) {
         if (_paso(z, df, dk) case final x?) {
-          if (f == Ficha.caballo ? _enemiga(x, b) : (tab[x] != 0 && (tab[x] == barril || bandoDe(tab[x]) != b || !tiene(b, Cartucho.piromano)))) _da(x, ev);
+          if (f == Ficha.caballo ? _enemiga(x, b) : (tab[x] != 0 && (tab[x] == barril || bandoDe(tab[x]) != b || !tiene(b, Cartucho.piromano)))) pega(x);
         }
       }
     }
@@ -315,7 +488,7 @@ class Arena {
       case Ficha.peon:
         ev?.add((Suceso.lanza, a, z, c));
         ev?.add((Suceso.explota, z, z, 0));
-        _da(z, ev);
+        pega(z);
         cruz();
       case Ficha.caballo:
         tab[a] = 0;
@@ -332,19 +505,40 @@ class Arena {
         ev?.add((Suceso.rayo, a, fin, c));
         for (var n = 1; _paso(a, df, dk, n) != null; n++) {
           final x = _paso(a, df, dk, n)!;
-          if (_enemiga(x, b)) _da(x, ev);
+          if (_enemiga(x, b)) pega(x);
         }
       case Ficha.dama:
         ev?.add((Suceso.dispara, a, z, c));
-        _da(z, ev);
+        pega(z);
         if (tab[a] != 0) tab[a] |= _bitChaleco;
       case Ficha.rey:
-        tab[z] = codigo(b, Ficha.peon, chaleco: true);
+        tab[z] = codigo(b, alma == Ficha.caballo || alma == Ficha.alfil ? alma! : Ficha.peon, chaleco: true);
         ev?.add((Suceso.llega, z, z, tab[z]));
         _asciende(z, ev);
-        return true;
     }
-    return false;
+    final en = f == Ficha.caballo ? z : a;
+    if (alma == Ficha.peon) {
+      ev?.add((Suceso.explota, z, z, 0));
+      for (final (df, dk) in _todas) {
+        if (_paso(z, df, dk) case final x? when _enemiga(x, b)) pega(x);
+      }
+    }
+    if (alma == Ficha.torre) {
+      if (_mia(en, b)) tab[en] |= _bitChaleco;
+      for (final (df, dk) in f == Ficha.dama ? _todas : const <(int, int)>[]) {
+        if (_paso(a, df, dk) case final x? when _mia(x, b)) tab[x] |= _bitChaleco;
+      }
+    }
+    if (alma == Ficha.rey) {
+      for (final (df, dk) in _todas) {
+        if (_paso(en, df, dk) case final x? when tab[x] == 0 && !_hueco[x]) {
+          tab[x] = codigo(b, Ficha.peon);
+          ev?.add((Suceso.llega, x, x, tab[x]));
+          break;
+        }
+      }
+    }
+    return f == Ficha.rey || alma == Ficha.caballo;
   }
 
   /// Dónde puede entrar un refuerzo: tus dos filas, o cualquier sitio con Paracaídas.
@@ -370,14 +564,18 @@ class Arena {
     bajas[1 - bandoDe(c)]++;
     ev?.add((Suceso.muere, i, i, c));
     if (tipoDe(c) == 5 && tiene(bandoDe(c), Cartucho.matrioska)) {
-      tab[i] = c & ~7 | Ficha.torre.index + 1;
+      tab[i] = conAlma(c, null) & ~7 | Ficha.torre.index + 1;
+      ev?.add((Suceso.llega, i, i, tab[i]));
+    } else if (almaDe(c) != null && tiene(bandoDe(c), Cartucho.relicario) && !_gastado(bandoDe(c), _relicario)) {
+      _gasta(bandoDe(c), _relicario);
+      tab[i] = codigo(bandoDe(c), Ficha.peon);
       ev?.add((Suceso.llega, i, i, tab[i]));
     }
     return true;
   }
 
-  void _explota(int i, List<Evento>? ev) {
-    tab[i] = 0;
+  void _explota(int i, List<Evento>? ev, {bool vacia = false}) {
+    if (!vacia || tab[i] == barril) tab[i] = 0;
     ev?.add((Suceso.explota, i, i, barril));
     for (final (df, dk) in _todas) {
       final x = i ~/ ancho + df, y = i % ancho + dk;
@@ -401,11 +599,16 @@ class Arena {
   Arena juega(Jugada m, [List<Evento>? ev]) {
     final (a, z) = m;
     final n = copia(), yo = turno, antes = bajas[0] + bajas[1];
-    var otra = false;
-    if (a >= poder) {
+    var otra = false, tiro = 0;
+    n.hechas++;
+    if (esForja(m)) {
+      n._forja(Receta.values[a - forja], z, ev);
+      otra = Receta.values[a - forja].pide[2] > 1;
+    } else if (a >= poder) {
       otra = n._suelta(a - poder, z, ev);
     } else if (a < 0) {
-      final p = n.reservas[yo].removeAt(-1 - a);
+      final p = reservas[yo][-1 - a];
+      n.reservas[yo] = [...reservas[yo]]..removeAt(-1 - a);
       n.tab[z] = p;
       ev?.add((Suceso.llega, z, z, p));
       n._asciende(z, ev);
@@ -420,9 +623,14 @@ class Arena {
         ev?.add((Suceso.dispara, a, z, c));
         final baja = n._da(z, ev);
         if (baja) {
+          tiro = 1;
+          // Quien dispara se queda con el alma de su última víctima.
+          n.tab[a] = conAlma(n.tab[a], fichaDe(q));
+          ev?.add((Suceso.alma, a, z, n.tab[a]));
           if (tiene(yo, Cartucho.perforante) && (f == Ficha.torre || f == Ficha.dama)) {
-            final df = (z ~/ ancho - a ~/ ancho).sign, dk = (z % ancho - a % ancho).sign, x = z ~/ ancho + df, y = z % ancho + dk;
-            if (x >= 0 && y >= 0 && x < alto && y < ancho && _rival(n.tab[x * ancho + y], yo)) n._da(x * ancho + y, ev);
+            final lf = z ~/ ancho - a ~/ ancho, lk = z % ancho - a % ancho, df = lf.sign, dk = lk.sign, x = z ~/ ancho + df, y = z % ancho + dk;
+            // Un salto de caballo no tiene casilla de detrás.
+            if ((lf == 0 || lk == 0 || lf.abs() == lk.abs()) && x >= 0 && y >= 0 && x < alto && y < ancho && _rival(n.tab[x * ancho + y], yo)) n._da(x * ancho + y, ev);
           }
           if (tiene(yo, Cartucho.perdigones) && f == Ficha.caballo) {
             int? mejor;
@@ -441,7 +649,7 @@ class Arena {
             n.tab[z] = n.tab[a];
             n.tab[a] = 0;
             en = z;
-            ev?.add((Suceso.mueve, a, z, c));
+            ev?.add((Suceso.mueve, a, z, n.tab[z]));
           }
           if (tiene(1 - yo, Cartucho.granada) && !_gastado(1 - yo, _granada) && n.tab[en] != 0) {
             n._gasta(1 - yo, _granada);
@@ -458,13 +666,35 @@ class Arena {
         }
       }
     }
+    // Lo que se consigue con la jugada, antes de que caiga el suelo: hueso por el tiro y pólvora por lo demás.
+    var llena = false;
+    final hechas0 = n.bajas[yo] - bajas[yo];
+    if (tiro > 0) n._guardaMaterial(yo, Resto.hueso);
+    if (hechas0 > tiro) n._guardaMaterial(yo, Resto.polvora);
+    if (hechas0 > 0) {
+      n.usados &= ~(1 << (_frio * 2 + yo));
+      final v = ++n.rachas[yo];
+      if (v == 3) llena = true;
+      if (v == 2 || v > 3) n._guardaMaterial(yo, Resto.polvora);
+      if (v > 1) ev?.add((Suceso.racha, z, z, v));
+    } else if (n.rachas[yo] > 0 && !esForja(m)) {
+      if (tiene(yo, Cartucho.frio) && !_gastado(yo, _frio)) {
+        n._gasta(yo, _frio);
+      } else {
+        n.rachas[yo] = 0;
+      }
+    }
+    final soloPeones = [for (final b in [0, 1]) n._figuras(b) >= _figuras(b)];
     for (final b in [0, 1]) {
       final mias = n.bajas[b] - bajas[b], suyas = n.bajas[1 - b] - bajas[1 - b];
       // Lo que mata un poder no recarga a quien lo ha soltado.
-      n.cargas[b] = min(cargaLlena, n.cargas[b] + (a >= poder && b == yo ? 0 : mias) + 2 * suyas);
+      n.cargas[b] = min(cargaLlena, n.cargas[b] + (esPoder(m) && b == yo ? 0 : mias) + 2 * suyas);
+      if (suyas > 0 && !soloPeones[b]) n._guardaMaterial(b, Resto.hierro);
     }
-    // Una baja vuelve a encender la mecha desde el principio; sin bajas, se consume.
-    if (n.bajas[0] + n.bajas[1] > antes) {
+    if (llena) n.cargas[yo] = cargaLlena;
+    if (n.hechas == medianoche) ev?.add((Suceso.medianoche, 0, 0, 0));
+    // Una baja vuelve a encender la mecha desde el principio; sin bajas, se consume. Pasada la medianoche, se consume siempre.
+    if (n.bajas[0] + n.bajas[1] > antes && n.hechas < medianoche) {
       n.mecha = max(n.mecha, caidas == 0 ? mechaLarga : mechaCorta);
     } else if (--n.mecha <= 0) {
       for (final i in agrietadas) {
@@ -529,6 +759,7 @@ double _nota(Arena a) {
     var v = f.valor + (conChaleco(c) ? 2.2 : 0) + .8;
     if (f == Ficha.peon) v += fila * fila * .07;
     v -= (i % a.ancho - centro).abs() * .06 - fila * .03;
+    if (almaDe(c) case final x? when x != f) v += .3 + x.valor * .25;
     s += b == yo ? v : -v;
   }
   if (a.mecha <= 4) {
@@ -544,7 +775,7 @@ double _nota(Arena a) {
     }
   }
   for (final b in [0, 1]) {
-    var v = a.cargas[b] * .4;
+    var v = a.cargas[b] * .4 + a.materiales[b].length * .45 + min(3, a.rachas[b]) * .25;
     for (final p in a.reservas[b]) {
       v += fichaDe(p).valor * .75 + .4;
     }
@@ -570,7 +801,7 @@ class _Busca {
       if (mejor >= beta || hondo < -3 || vistos > tope) return mejor;
       if (mejor > alfa) alfa = mejor;
     }
-    final l = ordena(a, a._todasLas(!quieto));
+    final l = ordena(a, a._todasLas(!quieto, breve: true));
     for (final m in l) {
       if (quieto && !_tiro(a, m)) continue;
       final n = a.juega(m), v = n.turno == a.turno && n.ganador == null ? baja(n, hondo - 1, alfa, beta) : (n.ganador != null ? (n.ganador == a.turno ? 1000.0 + hondo : -1000.0 - hondo) : -baja(n, hondo - 1, -beta, -alfa));
@@ -596,24 +827,51 @@ class _Busca {
     return t;
   }
 
+  /// Lo que promete un sitio para lo que se forja: cerca del centro, y un barril, entre rivales.
+  static double _promesaForja(Arena a, Jugada m) {
+    final z = m.$2, x = Receta.values[m.$1 - forja];
+    if (x.crea != null) return x.crea!.valor - (z % a.ancho - (a.ancho - 1) / 2).abs() * .3;
+    var v = 0.0;
+    for (final (df, dk) in _todas) {
+      if (a._paso(z, df, dk) case final i? when a.tab[i] != 0 && a.tab[i] != barril) v += bandoDe(a.tab[i]) == a.turno ? -1 : 1;
+    }
+    return v;
+  }
+
   static bool _tiro(Arena a, Jugada m) => m.$1 >= 0 && m.$1 < 99 && a.tab[m.$2] != 0;
 
   /// Primero los tiros, del más valioso al menos.
   static List<Jugada> ordena(Arena a, List<Jugada> l) {
-    if (a.lista(a.turno)) {
-      final p = [for (final m in l) if (m.$1 >= poder) (_promesa(a, m), m)]..sort((x, y) => y.$1 - x.$1);
-      l = [for (final m in l) if (m.$1 < poder) m, for (final x in p.take(3)) x.$2];
+    if (a.lista(a.turno) || a.materiales[a.turno].length >= 3) {
+      final p = [for (final m in l) if (esPoder(m)) (_promesa(a, m), m)]..sort((x, y) => y.$1 - x.$1), f = [for (final m in l) if (esForja(m)) (_promesaForja(a, m), m)]..sort((x, y) => y.$1.compareTo(x.$1));
+      final vistas = <int, int>{};
+      l = [
+        for (final m in l) if (m.$1 < poder) m,
+        for (final x in p.take(3)) x.$2,
+        // De cada receta, sus dos mejores sitios.
+        for (final x in f) if (vistas.update(x.$2.$1, (n) => n + 1, ifAbsent: () => 1) <= 2) x.$2,
+      ];
     }
-    int peso(Jugada m) => m.$1 >= poder ? 45 : !_tiro(a, m) ? -1 : (a.tab[m.$2] == barril ? 0 : fichaDe(a.tab[m.$2]).valor * 10 - fichaDe(a.tab[m.$1]).valor);
+    int peso(Jugada m) => esForja(m) ? 30 : m.$1 >= poder ? 45 : !_tiro(a, m) ? -1 : (a.tab[m.$2] == barril ? 0 : fichaDe(a.tab[m.$2]).valor * 10 - fichaDe(a.tab[m.$1]).valor);
     final con = [for (final m in l) (peso(m), m)]..sort((x, y) => y.$1 - x.$1);
     return [for (final x in con) x.$2];
   }
 }
 
+/// Cómo va el tablero para quien tiene el turno, en puntos de pieza.
+double ventaja(Arena a) => _nota(a);
+
 /// La jugada que elige la app.
 Jugada piensa(Arena a, Cabeza c, Random z) {
+  final notas = valora(a, c, z);
+  final buenas = [for (final x in notas) if (x.$1 >= notas.first.$1 - c.descuido) x.$2];
+  return notas.first.$1 >= 900 ? notas.first.$2 : buenas[z.nextInt(buenas.length)];
+}
+
+/// Las jugadas con su nota, de mejor a peor.
+List<(double, Jugada)> valora(Arena a, Cabeza c, Random z) {
   final l = _Busca.ordena(a, a.jugadas..shuffle(z));
-  if (l.length == 1) return l.first;
+  if (l.length == 1) return [(0, l.first)];
   final b = _Busca(c.nodos);
   var notas = <(double, Jugada)>[for (final m in l) (0, m)];
   for (var h = 1; h <= c.hondo; h++) {
@@ -632,15 +890,14 @@ Jugada piensa(Arena a, Cabeza c, Random z) {
     notas = r;
     if (notas.first.$1 >= 900) break;
   }
-  final buenas = [for (final x in notas) if (x.$1 >= notas.first.$1 - c.descuido) x.$2];
-  return notas.first.$1 >= 900 ? notas.first.$2 : buenas[z.nextInt(buenas.length)];
+  return notas;
 }
 
 // ---------------------------------------------------------------- Montar un tablero
 
 /// Coloca los dos ejércitos: peones delante, el resto detrás. El bando 1, arriba.
 Arena monta(int ancho, int alto, List<List<Pistolero>> ejercitos, List<List<Pistolero>> reservas, List<int> cartas, int barriles, Random z, {int empieza = 0, bool tren = false}) {
-  final tab = Uint16List(ancho * alto), res = <List<int>>[[], []];
+  final tab = Uint32List(ancho * alto), res = <List<int>>[[], []];
   for (final b in [0, 1]) {
     int en(int fila, int k) => (b == 0 ? alto - 1 - fila : fila) * ancho + k;
     // Del centro hacia fuera.
@@ -679,7 +936,8 @@ Arena monta(int ancho, int alto, List<List<Pistolero>> ejercitos, List<List<Pist
   double lejos(int i) => max((i % ancho - (ancho - 1) / 2).abs() / ancho, (i ~/ ancho - (alto - 1) / 2).abs() / alto);
   final azar = [for (var i = 0; i < tab.length; i++) z.nextDouble() * .12];
   final orden = [for (var i = 0; i < tab.length; i++) i]..sort((x, y) => (lejos(y) + azar[y]).compareTo(lejos(x) + azar[x]));
-  return Arena(ancho, alto, tab, orden, cartas: [...cartas], reservas: res, turno: empieza, via: tren ? 2 + z.nextInt(alto - 4) : -1);
+  final materiales = [for (final c in cartas) c & Cartucho.coleccionista.bit == 0 ? <int>[] : [Resto.hueso.index, Resto.hierro.index]];
+  return Arena(ancho, alto, tab, orden, cartas: [...cartas], reservas: res, materiales: materiales, turno: empieza, via: tren ? 2 + z.nextInt(alto - 4) : -1);
 }
 
 // ---------------------------------------------------------------- Partida
@@ -749,11 +1007,11 @@ const jefes = [
   [Jefe('Mecha Corta', 'Me encanta el olor a pólvora.', [_p, _p, _p, _c, _a, _t], [Cartucho.piromano, Cartucho.granada], 2), Jefe('La Tuerta', 'No me hace falta moverme.', [_p, _p, _p, _a, _a, _t], [Cartucho.mira, Cartucho.chaleco], 1)],
   [Jefe('La Viuda', 'Me vestí de negro para tu entierro.', [_p, _p, _p, _p, _a, _t, _d], [Cartucho.matrioska, Cartucho.granada], 1), Jefe('El Tren', 'Próxima parada: el suelo.', [_p, _p, _p, _p, _c, _t, _t], [Cartucho.perforante, Cartucho.doble, Cartucho.chaleco], 0)],
 ];
-const zonas = ['La cantina', 'La mina', 'La estación'];
+const zonas = ['La corte', 'La cripta', 'La estación'];
 const dificultades = ['Suave', 'Normal', 'Dura', 'Leyenda'];
 
 /// Ancho, alto, puntos del rival y barriles de cada tablero. Los jefes traen lo suyo.
-const tableros = [(5, 5, 6, 0), (5, 6, 9, 1), (5, 6, 0, 0), (5, 6, 12, 2), (6, 6, 14, 2), (6, 6, 0, 0), (6, 6, 17, 2), (6, 7, 20, 2), (6, 7, 0, 0)];
+const tableros = [(5, 5, 6, 0), (5, 6, 9, 1), (5, 6, 0, 0), (5, 6, 12, 2), (6, 6, 14, 2), (6, 6, 0, 0), (6, 6, 15, 2), (6, 7, 17, 2), (6, 7, 0, 0)];
 const inicial = [_p, _p, _p, _c, _a, _t];
 const salidaDuelo = [_p, _p, _p, _c, _a, _t];
 
@@ -785,13 +1043,14 @@ class Partida {
   static Partida red({int? semilla}) => Partida.duelo(personas: 2, semilla: semilla)..aLaVez = true;
 
   factory Partida.deJson(Map<String, dynamic> j) {
-    if (j['version'] != 2) throw const FormatException('partida de una versión anterior');
+    if (j['version'] != 3) throw const FormatException('partida de una versión anterior');
     List<List<Pistolero>> f(String k) => [for (final l in j[k] as List) [for (final x in l as List) Pistolero.deJson(x as List)]];
     return Partida._(j['duelo'] as bool, j['personas'] as int, j['nivel'] as int, j['semilla'] as int)
       ..ejercitos = f('ejercitos')
       ..reservas = f('reservas')
       ..cartuchos = [for (final l in j['cartuchos'] as List) [for (final x in l as List) Cartucho.values[x as int]]]
       ..caidos = f('caidos')
+      ..forjados = [for (final x in j['forjados'] as List) Pistolero.deJson(x as List)]
       ..victorias = (j['victorias'] as List).cast<int>().toList()
       ..ronda = j['ronda'] as int
       ..tiradas = j['tiradas'] as int
@@ -828,7 +1087,7 @@ class Partida {
   Map<String, dynamic> aJson() {
     final b = 1 - quien;
     List<List<Object>> f(List<List<Pistolero>> l) => [for (final x in l) [for (final y in x) y.aJson()]];
-    return {'version': 2, 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proeza': proeza?.aJson(), 'lote': lote?.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
+    return {'version': 3, 'forjados': [for (final x in forjados) x.aJson()], 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proeza': proeza?.aJson(), 'lote': lote?.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
   }
 
   final bool duelo;
@@ -836,10 +1095,13 @@ class Partida {
   late List<List<Pistolero>> ejercitos;
   List<List<Pistolero>> reservas = [[], []], caidos = [[], []];
   List<List<Cartucho>> cartuchos = [[], []];
+
+  /// Piezas forjadas en esta ronda, de los dos bandos. En el asalto, las tuyas que sobreviven se quedan contigo.
+  List<Pistolero> forjados = [];
   List<int> victorias = [0, 0];
   int ronda = 0, tiradas = 0, _ids = 0, retos = 0;
 
-  /// Dónde se juega: 0 la cantina, 1 la mina y 2 la estación, por la que pasa el tren.
+  /// Dónde se juega: 0 la corte, 1 la cripta y 2 la estación, por la que pasa el tren.
   int lugar = 0;
   Reto? reto;
   Marcas marcas = Marcas();
@@ -858,7 +1120,7 @@ class Partida {
   Pistolero ficha(Ficha f) => Pistolero(++_ids, f, _nombres[(semilla + _ids * 7) % _nombres.length]);
   Pistolero? quienEs(int c) {
     if (idDe(c) == 0) return null;
-    for (final l in [...ejercitos, ...reservas]) {
+    for (final l in [...ejercitos, ...reservas, forjados]) {
       for (final p in l) {
         if (p.id == idDe(c)) return p;
       }
@@ -870,7 +1132,7 @@ class Partida {
   Arena aplica(Jugada m, [List<Evento>? eventos]) {
     final ev = eventos ?? <Evento>[], antes = arena, yo = antes.turno;
     arena = antes.juega(m, ev);
-    final c = m.$1 >= poder ? antes.tab[m.$1 - poder] : (m == pasar || m.$1 < 0 ? 0 : antes.tab[m.$1]), autor = quienEs(c);
+    final c = esForja(m) ? 0 : m.$1 >= poder ? antes.tab[m.$1 - poder] : (m == pasar || m.$1 < 0 ? 0 : antes.tab[m.$1]), autor = c == 0 ? null : quienEs(c);
     var n = 0, puntos = 0, boom = false;
     for (final (s, _, _, q) in ev) {
       if (s == Suceso.explota && q == barril) boom = true;
@@ -878,6 +1140,15 @@ class Partida {
       n++;
       puntos += fichaDe(q).valor + 3;
       if (boom && yo == 0) marcas.barril++;
+    }
+    if (esForja(m)) {
+      // Lo que se forja también tiene nombre. Las piezas son nuevas: este tablero aún no lo ha visto nadie.
+      for (final (s, z, _, q) in ev) {
+        if (s != Suceso.llega || arena.tab[z] != q) continue;
+        final f = ficha(fichaDe(q));
+        forjados.add(f);
+        arena.tab[z] = q | f.id << 8;
+      }
     }
     autor?.bajas += n;
     if (yo == 0) {
@@ -933,6 +1204,7 @@ class Partida {
   void prepara() {
     final z = _z;
     marcas = Marcas();
+    forjados = [];
     lugar = duelo ? (ronda + semilla) % 3 : ronda ~/ 3;
     if (duelo) {
       arena = monta(5, 6, ejercitos, reservas, [for (final l in cartuchos) mascara(l)], lugar == 1 ? 3 : 1, z, empieza: ronda == 0 ? z.nextInt(2) : 1 - _ultimo, tren: lugar == 2);
@@ -950,7 +1222,7 @@ class Partida {
     _colocados = 0;
   }
 
-  static const extraRival = [-2, 0, 0, -1];
+  static const extraRival = [-3, -4, -3, -3];
   int _ultimo = 0, _colocados = 0;
 
   /// Ejército al azar que suma unos puntos, siempre con al menos dos peones.
@@ -1019,7 +1291,7 @@ class Partida {
         dinero += Reto.premio;
         retos++;
       }
-      dinero += 5 + ronda ~/ 3 + (cartuchos[0].contains(Cartucho.botin) ? arena.bajas[0] : 0);
+      dinero += 6 + ronda ~/ 3 + (cartuchos[0].contains(Cartucho.botin) ? arena.bajas[0] : 0);
       final era = esJefe;
       _abre(0);
       // Cada jefe deja un cartucho gratis.
@@ -1067,9 +1339,12 @@ class Partida {
   void _bajas() {
     final vivas = {for (final c in [...arena.tab, ...arena.reservas[0]]) idDe(c)}, antes = [...ejercitos[0], ...reservas[0]];
     ejercitos[0] = [for (final p in antes) if (vivas.contains(p.id)) p];
+    final nuevas = [for (final c in arena.tab) if (c != 0 && c != barril && bandoDe(c) == 0) ?forjados.where((p) => p.id == idDe(c)).firstOrNull];
     caidos[0].addAll([for (final p in antes) if (!vivas.contains(p.id)) p]);
     reservas[0] = [];
     _reparte(0);
+    quien = 0;
+    recibe(nuevas);
   }
 
   static const maxTablero = 9;
@@ -1094,7 +1369,7 @@ class Partida {
   }
 
   static const precioTirada = 3, precioBaraja = 1;
-  static int precio(Cartucho c) => const {Cartucho.doble: 6, Cartucho.perforante: 6, Cartucho.granada: 6, Cartucho.mira: 4, Cartucho.canon: 5, Cartucho.ascenso: 4, Cartucho.ultimo: 4, Cartucho.botin: 4, Cartucho.pistolero: 4}[c] ?? 5;
+  static int precio(Cartucho c) => const {Cartucho.doble: 6, Cartucho.chaleco: 6, Cartucho.perforante: 6, Cartucho.granada: 6, Cartucho.mira: 4, Cartucho.canon: 5, Cartucho.ascenso: 4, Cartucho.ultimo: 4, Cartucho.botin: 4, Cartucho.pistolero: 4, Cartucho.frio: 4, Cartucho.relicario: 4}[c] ?? 5;
   static int cura(Ficha f) => f == _p ? 1 : (f == _d ? 3 : 2);
 
   bool get hayTirada => salida.isEmpty && (premios[0] > 0 || dinero >= precioTirada);

@@ -74,7 +74,7 @@ void main() {
   test('si se corta la wifi se vuelve al mismo sitio, y quien se va deja su sitio a la app', () async {
     final a = await mesa(ritmo: 1);
     final s = await Socket.connect(aqui, a.enPuerto!);
-    s.write('${jsonEncode({'t': 'hola', 'v': 1, 'id': gente(1).id, 'nombre': 'Leo', 'cara': 1})}\n');
+    s.write('${jsonEncode({'t': 'hola', 'v': 2, 'id': gente(1).id, 'nombre': 'Leo', 'cara': 1})}\n');
     await hasta(() => a.sala.length == 2);
     a.empieza();
     s.destroy();

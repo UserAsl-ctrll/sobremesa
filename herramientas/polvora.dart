@@ -1,5 +1,5 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|profundidad|tiempo [segundos] [semilla]
 library;
 
 import 'dart:io';
@@ -36,7 +36,7 @@ void main(List<String> x) {
             llega[p.ronda]++;
             while (p.arena.ganador == null) {
               final m = piensa(p.arena, p.arena.turno == 0 ? persona : p.cabeza, z);
-              if (m.$1 >= poder) poderes++;
+              if (esPoder(m)) poderes++;
               p.aplica(m);
               turnos++;
             }
@@ -53,6 +53,24 @@ void main(List<String> x) {
           }
         }
         if (n > 0) stdout.writeln('${dificultades[nivel]}: $n asaltos, completos ${(100 * gana[8] / n).round()} %, turnos por asalto ${turnos ~/ n}. Por tablero: ${[for (var i = 0; i < 9; i++) llega[i] == 0 ? '-' : '${(100 * gana[i] / llega[i]).round()}'].join(' ')}. Poderes por tablero ${(poderes / llega.reduce((a, b) => a + b)).toStringAsFixed(1)}. Retos: ${[for (final MapEntry(key: r, value: v) in retos.entries) '${r.name} ${v[0] == 0 ? '-' : (100 * v[1] / v[0]).round()}'].join(', ')}');
+      }
+    case 'tiempo':
+      // Lo que tarda cada nivel en pensar, en posiciones de mitad de ronda.
+      for (final (k, c) in cabezas.indexed) {
+        final t = <int>[];
+        while (queda((k + 1) / 4)) {
+          var a = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [0, 0], 1, z);
+          for (var i = 0; i < 16 && a.ganador == null; i++) {
+            a = a.juega(piensa(a, cabezas[0], z));
+          }
+          for (var i = 0; i < 6 && a.ganador == null; i++) {
+            final r = Stopwatch()..start(), m = piensa(a, c, z);
+            t.add(r.elapsedMicroseconds);
+            a = a.juega(m);
+          }
+        }
+        t.sort();
+        stdout.writeln('${c.nombre.padRight(10)} mediana ${(t[t.length ~/ 2] / 1000).toStringAsFixed(1)} ms, lo peor de cada 20 ${(t[t.length * 19 ~/ 20] / 1000).toStringAsFixed(1)} ms');
       }
     case 'cartas':
       // Mismo ejército para los dos; uno lleva el cartucho. 50 % sería inútil.
@@ -79,6 +97,60 @@ void main(List<String> x) {
           n++;
         }
         stdout.writeln('${x1.map((f) => f.nombre).join('+')} contra ${x2.map((f) => f.nombre).join('+')}: ${(100 * g / n).round()} % de $n');
+      }
+    case 'profundidad':
+      // Cuánto hay que decidir en una ronda de duelo, y cuánto pesa cada decisión.
+      var n = 0, turnos = 0, posibles = 0, dilemas = 0, primero = 0, lejos = 0, remonta = 0, vuelcos = 0, larga = 0, almas = 0, poderes = 0, mejorados = 0, rachas = 0, tardias = 0;
+      final hechas = [for (final _ in Receta.values) 0], ganan = [for (final _ in Receta.values) 0];
+      while (queda(1)) {
+        final e = n % 2;
+        var a = monta(5, 6, [anonimos(salidaDuelo), anonimos(salidaDuelo)], [[], []], [0, 0], 1, z, empieza: e, tren: n % 3 == 0);
+        final va = <double>[], forjas = <(int, int)>[];
+        while (a.ganador == null) {
+          final v = valora(a, const Cabeza('mide', 2, 2500, 1), z), buenas = [for (final x in v) if (x.$1 >= v.first.$1 - 1) x.$2];
+          turnos++;
+          posibles += a.jugadas.length;
+          // Un dilema: dos jugadas casi igual de buenas, con piezas distintas.
+          if ({for (final m in buenas) m.$1}.length > 1) dilemas++;
+          final s = ventaja(a);
+          va.add(a.turno == 0 ? s : -s);
+          final m = v.first.$1 >= 900 ? v.first.$2 : ([...buenas]..shuffle(z)).first, ev = <Evento>[];
+          if (esForja(m)) forjas.add((a.turno, m.$1 - forja));
+          if (esPoder(m)) {
+            poderes++;
+            if (almaDe(a.tab[m.$1 - poder]) != null) mejorados++;
+          }
+          a = a.juega(m, ev);
+          almas += ev.where((e) => e.$1 == Suceso.alma).length;
+          rachas += ev.where((e) => e.$1 == Suceso.racha && e.$4 == 3).length;
+        }
+        for (final (b, x) in forjas) {
+          hechas[x]++;
+          if (a.ganador == b) ganan[x]++;
+        }
+        if (va.length > a.cota) throw 'se pasa de la cota';
+        if (va.length > Arena.medianoche) tardias++;
+        n++;
+        larga = max(larga, va.length);
+        if (a.ganador == e) primero++;
+        final m = va[va.length ~/ 2];
+        if (m.abs() >= 3) {
+          lejos++;
+          if ((m > 0) != (a.ganador == 0)) remonta++;
+        }
+        var antes = 0;
+        for (final x in va) {
+          if (x.abs() < 1.5) continue;
+          if (antes != 0 && x.sign != antes) vuelcos++;
+          antes = x.sign.toInt();
+        }
+      }
+      stdout.writeln('$n rondas, ${(turnos / n).toStringAsFixed(1)} jugadas por ronda, la más larga $larga. Posibles por turno ${(posibles / turnos).toStringAsFixed(1)}; dilemas ${(100 * dilemas / turnos).round()} %; gana quien empieza ${(100 * primero / n).round()} %; remonta ${(100 * remonta / max(1, lejos)).round()} % de $lejos; vuelcos por ronda ${(vuelcos / n).toStringAsFixed(2)}');
+      String por(int x) => (x / n).toStringAsFixed(2);
+      final f = hechas.fold(0, (x, y) => x + y);
+      stdout.writeln('Por ronda: almas ${por(almas)}, poderes ${por(poderes)} (${(100 * mejorados / max(1, poderes)).round()} % con alma), rachas de tres ${por(rachas)}, forjas ${por(f)}. Pasan de medianoche ${(100 * tardias / n).round()} %');
+      for (final x in Receta.values) {
+        stdout.writeln('  ${x.nombre.padRight(34)} ${(100 * hechas[x.index] / max(1, f)).toStringAsFixed(1)} % de las forjas, gana ${(100 * ganan[x.index] / max(1, hechas[x.index])).round()} %');
       }
     case 'duelo':
       var n = 0, primero = 0, turnos = 0;

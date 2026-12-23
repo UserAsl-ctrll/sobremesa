@@ -85,3 +85,13 @@ def musica(nombre, negra, vueltas, fuerte):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((x * 32767).astype("<i2").tobytes())
 musica("musica", .50, 2, False)
 musica("lucha", .40, 2, True)
+
+# Van al final para que lo de arriba salga siempre idéntico.
+guarda("alma", suma(cae(tono(420, 1680, .5, False), 5), cae(tono(630, 2520, .5, False), 6) * .5, np.concatenate([np.zeros(int(R * .12)), cae(tono(840, 3360, .4, False), 7) * .35])), .5)
+guarda("yunque", suma(cae(tono(1480, 1460, .5, False), 9), cae(tono(2210, 2190, .4, False), 12) * .7, cae(tono(3730, 3700, .25, False), 20) * .4, cae(ruido(.03), 120)), .6)
+# Gente que jalea: ruido con cuerpo de voz que sube y se apaga, y unas palmas sueltas.
+gentio = grave(ruido(1.1), 7) * np.minimum(1, t(1.1) / .12) * np.exp(-2.4 * t(1.1)) * (1 + .5 * np.sin(2 * np.pi * 6 * t(1.1)))
+palmas = np.zeros(int(R * 1.1))
+for k in azar.uniform(.05, .95, 26):
+    x = cae(ruido(.03), 110); palmas[int(k * R):int(k * R) + len(x)] += x * .35
+guarda("publico", suma(gentio * 2.2, palmas), .5)
