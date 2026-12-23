@@ -1,13 +1,13 @@
 # Sobremesa
 
-Seis juegos de mesa en una app Flutter para Android e iOS. Sin cuentas, sin anuncios y sin servidor: el póker entre móviles va por la wifi, de uno a otro.
+Seis juegos de mesa en una app Flutter para Android e iOS. Sin cuentas, sin anuncios y sin servidor: el póker y los duelos de Pólvora entre móviles van por la wifi, de uno a otro.
 La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 ![Pantallas](docs/pantallas.png)
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a tiros en píxeles. Comer es disparar, cada pieza tiene nombre y un poder, pasan trenes y los cartuchos se subastan | 2 en el mismo móvil o 1 contra la app, a duelo; o un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a tiros en píxeles. Comer es disparar, cada pieza tiene nombre y un poder, pasan trenes y los cartuchos se subastan | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o un asalto de nueve tableros con jefes |
 | **Póker** | Texas Hold'em con fichas de mentira. Una persona abre la mesa y las demás la encuentran en la misma wifi | 2 a 6, cada cual en su móvil, o 1 contra hasta cinco rivales de la app |
 | **Un plato de más** | Una casa, seis cenas y seis asesinatos encadenados. Registra, coloca a cada persona y descubre qué dabas por hecho | 1, 6 casos con historia y 40 sueltos |
 | **Picante** | Sirve cartas boca abajo y di que llevan el plato pedido. A quien pillen mintiendo, se come un picante | Mano a mano contra la app o contra otra persona en el mismo móvil, o mesa de hasta 5 |
@@ -23,7 +23,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Colores, letras y piezas comunes | `lib/diseno.dart` |
 | Cartuchos, poderes, retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `cartas`, `piezas`, `duelo`) para medir el equilibrio |
 | Reglas, ciegas y forma de jugar de la app en el póker | `lib/poquer_reglas.dart`, y después `dart run herramientas/poquer.dart` |
-| Cómo se encuentran y hablan los móviles | `lib/poquer_red.dart` |
+| Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. La mesa de póker, `lib/poquer_red.dart`; el duelo de Pólvora, `lib/polvora_red.dart` |
 | Aspecto del póker | `lib/poquer.dart`. Caras en `assets/caras/` |
 | Lecciones de la escuela de tiro | `_lecciones` en `lib/polvora.dart` |
 | Figuras e iconos de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel |
@@ -50,6 +50,15 @@ Cada caso es un bloque de `assets/plato.json`. Las casillas son «fila columna»
 El móvil que abre la mesa (`Anfitrion`) reparte, lleva las reglas y escucha en el puerto 47113. Los demás (`Invitado`) mandan lo que tocan y reciben
 solo lo que su asiento puede ver (`Mesa.vista`), un JSON por línea. Las pantallas no saben cuál de los dos tienen delante: usan `Silla`.
 Para jugar por internet haría falta una tercera `Silla` y un servidor que haga de anfitrión.
+
+### Cómo va un duelo de Pólvora en dos móviles
+
+Quien abre (`DueloAbierto`, puerto 47114) guarda la partida buena. Cada toque es una orden (`['mueve', 12, 7]`, `['compra', 3]`): `Partida.vale` dice si se puede
+y `Partida.hace` la cumple. Los dos móviles cumplen las mismas órdenes en el mismo orden y, como el azar sale de la semilla, llegan a la misma partida.
+La puja de cada cual no se reparte hasta que están las dos. Si uno se corta, al volver recibe la partida entera.
+Quien entra juega arriba en las reglas y se ve abajo en la pantalla: `Arena.vuelta` gira solo lo que se dibuja.
+
+Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un `Enlace` para quien entra. `Rastreador` busca partidas y lee códigos.
 
 ## Comprobar
 

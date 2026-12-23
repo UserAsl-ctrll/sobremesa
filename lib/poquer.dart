@@ -15,6 +15,7 @@ import 'diseno.dart' show golpe, toque;
 import 'memoria.dart';
 import 'poquer_red.dart';
 import 'poquer_reglas.dart';
+import 'red.dart';
 import 'sonido.dart';
 
 // ---------------------------------------------------------------- Diseño
@@ -821,7 +822,7 @@ class PoquerPantalla extends StatefulWidget {
 
 class _PoquerPantallaState extends State<PoquerPantalla> {
   Memoria get m => widget.memoria;
-  late final _nombre = TextEditingController(text: m.aMedias('poquer_nombre') ?? '');
+  late final _nombre = TextEditingController(text: Yo.nombreEn(m));
   late int _c = m.numero('poquer_cara', 0), _rivales = m.numero('poquer_rivales', 5).clamp(1, 5);
   String? _error;
 
@@ -831,16 +832,7 @@ class _PoquerPantallaState extends State<PoquerPantalla> {
     super.dispose();
   }
 
-  Yo get _yo {
-    var id = m.aMedias('poquer_id');
-    if (id == null) {
-      final z = Random.secure();
-      m.guarda('poquer_id', id = List.generate(24, (_) => z.nextInt(16).toRadixString(16)).join());
-    }
-    final n = _nombre.text.trim();
-    m.guarda('poquer_nombre', n);
-    return Yo(id, n.isEmpty ? 'Tú' : n, _c);
-  }
+  Yo get _yo => Yo.de(m, _nombre.text);
 
   Future<void> _abre(Silla s, [String? codigo]) async {
     toque();
@@ -968,7 +960,8 @@ class _PoquerPantallaState extends State<PoquerPantalla> {
 
 /// Busca mesas abiertas en la wifi. Si no aparece, se entra con el código.
 class Buscar extends StatefulWidget {
-  const Buscar({super.key, this.con = busca, this.mias = redes});
+  const Buscar({super.key, this.con = _mesas, this.mias = redes});
+  static Future<List<Hallada>> _mesas() => busca(puerto);
   final Future<List<Hallada>> Function() con;
   final Future<List<InternetAddress>> Function() mias;
   @override
@@ -976,40 +969,17 @@ class Buscar extends StatefulWidget {
 }
 
 class _BuscarState extends State<Buscar> {
-  List<Hallada> _hay = [];
-  String? _error;
-  bool _sinRed = false;
-  Timer? _t;
-
-  @override
-  void initState() {
-    super.initState();
-    _mira();
-  }
+  late final _r = Rastreador(con: widget.con, mias: widget.mias)..addListener(() => setState(() {}));
 
   @override
   void dispose() {
-    _t?.cancel();
+    _r.dispose();
     super.dispose();
   }
 
-  Future<void> _mira() async {
-    final sin = (await widget.mias()).isEmpty, l = sin ? <Hallada>[] : await widget.con();
-    if (!mounted) return;
-    setState(() {
-      _sinRed = sin;
-      _hay = l;
-    });
-    _t = Timer(const Duration(seconds: 3), _mira);
-  }
-
   Future<void> _codigo(String c) async {
-    if (c.length < 4) return setState(() => _error = null);
-    final r = await widget.mias();
-    if (!mounted) return;
-    final a = r.isEmpty ? null : direccionDe(c, r.first);
-    if (a == null) return setState(() => _error = r.isEmpty ? 'No estás en ninguna wifi.' : 'Ese código no existe. Revísalo.');
-    Navigator.pop(context, a);
+    final a = await _r.codigo(c);
+    if (a != null && mounted) Navigator.pop(context, a);
   }
 
   @override
@@ -1017,7 +987,7 @@ class _BuscarState extends State<Buscar> {
         backgroundColor: Colors.black,
         body: _Hueco(titulo: 'Unirme', alVolver: () => Navigator.pop(context), hijos: [
           const SizedBox(height: 24),
-          for (final h in _hay)
+          for (final h in _r.hay)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Material(
@@ -1031,10 +1001,10 @@ class _BuscarState extends State<Buscar> {
                 ),
               ),
             ),
-          if (_hay.isEmpty) ...[
-            if (!_sinRed) const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5)),
+          if (_r.hay.isEmpty) ...[
+            if (!_r.sinRed) const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5)),
             const SizedBox(height: 18),
-            Text(_sinRed ? 'No estás en ninguna wifi. Conéctate a la misma que tus amigos, o a la que comparta uno de ellos desde su móvil.' : 'Buscando mesas en esta wifi…', textAlign: TextAlign.center, style: _l(15, c: _gris)),
+            Text(_r.sinRed ? 'No estás en ninguna wifi. Conéctate a la misma que tus amigos, o a la que comparta uno de ellos desde su móvil.' : 'Buscando mesas en esta wifi…', textAlign: TextAlign.center, style: _l(15, c: _gris)),
           ],
           const Spacer(),
           const SizedBox(height: 30),
@@ -1052,7 +1022,7 @@ class _BuscarState extends State<Buscar> {
             decoration: InputDecoration(counterText: '', filled: true, fillColor: _panel, border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none)),
             onChanged: _codigo,
           ),
-          if (_error case final e?) Padding(padding: const EdgeInsets.only(top: 12), child: Text(e, textAlign: TextAlign.center, style: _l(14, c: _limon))),
+          if (_r.error case final e?) Padding(padding: const EdgeInsets.only(top: 12), child: Text(e, textAlign: TextAlign.center, style: _l(14, c: _limon))),
           const SizedBox(height: 40),
         ]),
       );

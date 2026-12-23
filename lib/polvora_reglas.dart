@@ -146,6 +146,16 @@ class Arena {
         [...reservas[1]]
       ], usados: usados, via: via, faltan: faltan, cargas: [...cargas], bajas: [...bajas], ganador: ganador);
 
+  /// El mismo tablero visto desde el otro lado. Solo sirve para dibujarlo: las reglas se calculan siempre del derecho.
+  Arena vuelta() => Arena(ancho, alto, Uint16List.fromList(tab.reversed.toList()), [for (final i in orden) tab.length - 1 - i], caidas: caidas, turno: turno, mecha: mecha, cartas: cartas, reservas: reservas, usados: usados, via: via < 0 ? -1 : alto - 1 - via, faltan: faltan, cargas: cargas, bajas: bajas, ganador: ganador);
+
+  /// Lo mismo con lo que ha pasado en una jugada.
+  List<Evento> sucesosVueltos(List<Evento> ev) {
+    final u = tab.length - 1;
+    // El tren se anota en la primera casilla de su fila; del revés es la última.
+    return [for (final (s, a, b, c) in ev) s == Suceso.tren ? (s, u - a - ancho + 1, u - b - ancho + 1, c) : (s, u - a, u - b, c)];
+  }
+
   bool tiene(int b, Cartucho c) => cartas[b] & c.bit != 0;
   bool _gastado(int b, int que) => usados & 1 << (que * 2 + b) != 0;
   void _gasta(int b, int que) => usados |= 1 << (que * 2 + b);
@@ -771,6 +781,9 @@ class Partida {
     prepara();
   }
 
+  /// Dos personas, cada una con su móvil: se colocan, pujan y compran a la vez.
+  static Partida red({int? semilla}) => Partida.duelo(personas: 2, semilla: semilla)..aLaVez = true;
+
   factory Partida.deJson(Map<String, dynamic> j) {
     if (j['version'] != 2) throw const FormatException('partida de una versión anterior');
     List<List<Pistolero>> f(String k) => [for (final l in j[k] as List) [for (final x in l as List) Pistolero.deJson(x as List)]];
@@ -798,11 +811,24 @@ class Partida {
       ..premios = [for (final x in j['premios'] as List) x as int]
       ..salida = [for (final x in j['salida'] as List) Ficha.values[x as int]]
       ..oferta = [for (final x in j['oferta'] as List) Cartucho.values[x as int]]
-      ..arena = Arena.deJson(j['arena'] as Map<String, dynamic>);
+      ..arena = Arena.deJson(j['arena'] as Map<String, dynamic>)
+      .._deLaVez(j);
   }
+  void _deLaVez(Map<String, dynamic> j) {
+    if (j['aLaVez'] != true) return;
+    aLaVez = true;
+    listos = (j['listos'] as List).cast<bool>().toList();
+    final [q, s, o] = j['otro'] as List;
+    final b = 1 - quien;
+    _premios[b] = (q as List).cast<int>().toList();
+    _salida[b] = [for (final x in s as List) Ficha.values[x as int]];
+    _oferta[b] = [for (final x in o as List) Cartucho.values[x as int]];
+  }
+
   Map<String, dynamic> aJson() {
+    final b = 1 - quien;
     List<List<Object>> f(List<List<Pistolero>> l) => [for (final x in l) [for (final y in x) y.aJson()]];
-    return {'version': 2, 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proeza': proeza?.aJson(), 'lote': lote?.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson()};
+    return {'version': 2, 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proeza': proeza?.aJson(), 'lote': lote?.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
   }
 
   final bool duelo;
@@ -865,15 +891,25 @@ class Partida {
   }
   Fase fase = Fase.coloca;
 
-  /// A quién le toca colocar o comprar.
+  /// A quién le toca colocar o comprar. Con dos móviles, de quién es lo que se está mirando.
   int quien = 0;
 
+  /// Con dos móviles nadie espera su turno para colocar, pujar ni comprar. Se avanza cuando están los dos listos.
+  bool aLaVez = false;
+  List<bool> listos = [false, false];
+
   /// Lo que puede llevarse gratis quien está en la tienda: [tiradas de máquina, cartuchos].
-  List<int> premios = [0, 0];
-  List<Cartucho> oferta = [];
+  List<int> get premios => _premios[quien];
+  set premios(List<int> x) => _premios[quien] = x;
+  final _premios = [[0, 0], [0, 0]];
+  List<Cartucho> get oferta => _oferta[quien];
+  set oferta(List<Cartucho> x) => _oferta[quien] = x;
+  final _oferta = <List<Cartucho>>[[], []];
 
   /// Figuras que ha sacado la máquina y aún no se han recogido.
-  List<Ficha> salida = [];
+  List<Ficha> get salida => _salida[quien];
+  set salida(List<Ficha> x) => _salida[quien] = x;
+  final _salida = <List<Ficha>>[[], []];
   late Arena arena;
 
   /// El azar depende de la semilla y de cuántas veces se ha usado: al reanudar, sale lo mismo.
@@ -935,9 +971,9 @@ class Partida {
   static bool sirve(Cartucho c, List<Ficha> e) => c.para.isEmpty || c.para.any(e.contains);
 
   /// Cambia de sitio dos casillas de tus dos filas antes de empezar.
+  bool _mia(int i) => i >= 0 && i < arena.tab.length && (quien == 0 ? i ~/ arena.ancho >= arena.alto - 2 : i ~/ arena.ancho < 2) && arena.tab[i] != barril;
   bool intercambia(int a, int b) {
-    bool mia(int i) => (quien == 0 ? i ~/ arena.ancho >= arena.alto - 2 : i ~/ arena.ancho < 2) && arena.tab[i] != barril;
-    if (fase != Fase.coloca || !mia(a) || !mia(b)) return false;
+    if (fase != Fase.coloca || !_mia(a) || !_mia(b)) return false;
     final t = arena.tab[a];
     arena.tab[a] = arena.tab[b];
     arena.tab[b] = t;
@@ -1019,6 +1055,10 @@ class Partida {
   }
 
   void _trasSubasta() {
+    if (aLaVez) {
+      _abre(0);
+      return _abre(1);
+    }
     _abre(1 - _ultimo);
     _abreParaApp();
   }
@@ -1128,7 +1168,7 @@ class Partida {
 
   /// Sale de la tienda. En un duelo pasa a la otra persona; si es la app, compra sola.
   void sigue() {
-    if (duelo && quien != _ultimo) {
+    if (duelo && !aLaVez && quien != _ultimo) {
       _abre(_ultimo);
       if (!persona(quien)) {
         compraSola(_z);
@@ -1138,6 +1178,71 @@ class Partida {
     }
     ronda++;
     prepara();
+  }
+
+  // -------------------------------------------------------------- Órdenes
+
+  /// Si el bando `b` puede dar esa orden ahora. Una orden es una lista: qué, y sus números.
+  /// Sirve igual para un toque en la pantalla que para lo que llega de otro móvil.
+  bool vale(int b, List<Object?> o) {
+    quien = b;
+    final compra = fase == Fase.tienda && !listos[b];
+    return switch (o) {
+      ['mueve', final int d, final int h] => fase == Fase.juega && arena.ganador == null && arena.turno == b && arena.jugadas.contains((d, h)),
+      ['cambia', final int x, final int y] => fase == Fase.coloca && !listos[b] && _mia(x) && _mia(y),
+      ['listo'] => aLaVez && !listos[b] && switch (fase) { Fase.coloca => true, Fase.juega => arena.ganador != null, Fase.subasta => selladas, Fase.tienda => salida.isEmpty, Fase.fin => false },
+      ['tira'] => compra && hayTirada,
+      ['elige', final int i] => compra && salida.isNotEmpty && i >= 0 && i < 3,
+      ['compra', final int c] => compra && oferta.any((x) => x.index == c && hayCartucho(x)),
+      ['vende', final int c] => compra && cartuchos[b].any((x) => x.index == c),
+      ['baraja'] => compra && dinero >= precioBaraja,
+      ['cura', final int i] => compra && !duelo && i >= 0 && i < caidos[0].length && dinero >= cura(caidos[0][i].f) && !lleno,
+      ['banda', final int id] => compra && [...ejercitos[b], ...reservas[b]].any((x) => x.id == id),
+      _ => false,
+    };
+  }
+
+  /// Cumple una orden que ya vale. Con las mismas órdenes, dos móviles llegan a la misma partida.
+  void hace(int b, List<Object?> o) {
+    quien = b;
+    switch (o) {
+      case ['mueve', final int d, final int h]:
+        aplica((d, h));
+      case ['cambia', final int x, final int y]:
+        intercambia(x, y);
+      case ['pujas', final int x, final int y]:
+        pujas = [x, y];
+      case ['tira']:
+        tira();
+      case ['elige', final int i]:
+        elige(i);
+      case ['compra', final int c]:
+        compra(Cartucho.values[c]);
+      case ['vende', final int c]:
+        tiraCartucho(Cartucho.values[c]);
+      case ['baraja']:
+        rebaraja();
+      case ['cura', final int i]:
+        curar(i);
+      case ['banda', final int id]:
+        final f = [...ejercitos[b], ...reservas[b]].firstWhere((x) => x.id == id);
+        cambia(f, alBanquillo: ejercitos[b].contains(f));
+      case ['listo']:
+        listos[b] = true;
+        if (listos.contains(false)) return;
+        listos = [false, false];
+        switch (fase) {
+          case Fase.coloca:
+            fase = Fase.juega;
+          case Fase.juega:
+            cierra();
+          case Fase.subasta:
+            adjudica();
+          case Fase.tienda:
+            sigue();
+          case Fase.fin:
+        }
+    }
   }
 
   /// La compra de la app: lo gratis, lo mejor que salga y, en el asalto, mientras haya dinero.

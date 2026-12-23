@@ -1,5 +1,4 @@
 /// La mesa de póker entre móviles. Quien la abre reparte y manda a cada cual solo lo que puede ver.
-/// Todo va por la wifi, de móvil a móvil: un mensaje JSON por línea. No hay servidor.
 library;
 
 import 'dart:async';
@@ -10,20 +9,12 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'poquer_reglas.dart';
+import 'red.dart';
 
-typedef Mensaje = Map<String, dynamic>;
-
-const puerto = 47113, asientos = 6, cuantasCaras = 18, cuantosGestos = 8;
+const puerto = 47113, asientos = 6, cuantosGestos = 8;
 
 /// Quienes juegan cuando falta gente, con su cara.
 const plantilla = [('Eli', 1), ('Jane', 2), ('Gina', 3), ('Steve', 4), ('Rose', 5)];
-
-/// Quién eres. El identificador no se enseña a nadie: sirve para recuperar tu sitio si se corta la wifi.
-class Yo {
-  const Yo(this.id, this.nombre, this.cara);
-  final String id, nombre;
-  final int cara;
-}
 
 /// Lo que ve un asiento durante la partida. Lo prepara `Mesa.vista`.
 extension type Vista(Mensaje j) {
@@ -73,8 +64,9 @@ abstract class Silla extends ChangeNotifier {
   Vista? vista;
 
   /// Por qué se ha acabado la conexión, si se ha acabado.
-  String? cerrada;
-  bool reconecta = false, _muerta = false;
+  String? get cerrada => null;
+  bool get reconecta => false;
+  bool _muerta = false;
   final _gestos = StreamController<(int, int)>.broadcast();
   Stream<(int asiento, int gesto)> get gestos => _gestos.stream;
 
@@ -92,75 +84,6 @@ abstract class Silla extends ChangeNotifier {
     _muerta = true;
     _gestos.close();
     super.dispose();
-  }
-}
-
-/// Una conexión que habla en líneas de JSON y se da cuenta de que el otro lado ya no está.
-class Cable {
-  Cable(this._s, {required this.alLlegar, required this.alCortar}) {
-    try {
-      _s.setOption(SocketOption.tcpNoDelay, true);
-    } catch (_) {}
-    _s.done.catchError((Object _) {});
-    _s.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).listen(_lee, onError: (Object _) => corta(), onDone: corta, cancelOnError: true);
-    _pulso = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (_oido.elapsedMilliseconds > 13000) return corta();
-      manda({'t': 'pulso'});
-    });
-  }
-  final Socket _s;
-  final void Function(Cable, Mensaje) alLlegar;
-  final void Function(Cable) alCortar;
-  final _oido = Stopwatch()..start();
-  late final Timer _pulso;
-  String _resto = '';
-  bool vivo = true;
-
-  void _lee(String x) {
-    _oido.reset();
-    _resto += x;
-    final l = _resto.split('\n');
-    _resto = l.removeLast();
-    // Nadie de la mesa manda mensajes tan largos.
-    if (_resto.length > 20000) return corta();
-    for (final t in l) {
-      if (!vivo) return;
-      try {
-        final m = jsonDecode(t);
-        if (m is Mensaje && m['t'] != 'pulso') alLlegar(this, m);
-      } catch (_) {
-        // Un mensaje roto o de otra versión no debe parar la partida.
-      }
-    }
-  }
-
-  void manda(Mensaje m) {
-    if (!vivo) return;
-    try {
-      _s.write('${jsonEncode(m)}\n');
-    } catch (_) {
-      corta();
-    }
-  }
-
-  void corta() {
-    if (!vivo) return;
-    vivo = false;
-    _pulso.cancel();
-    _s.destroy();
-    alCortar(this);
-  }
-
-  /// Corta dejando salir lo último que se ha dicho.
-  Future<void> despide(Mensaje m) async {
-    manda(m);
-    if (!vivo) return;
-    vivo = false;
-    _pulso.cancel();
-    try {
-      await _s.flush().timeout(const Duration(seconds: 1));
-    } catch (_) {}
-    _s.destroy();
   }
 }
 
@@ -194,12 +117,11 @@ class Anfitrion extends Silla {
   final double ritmo;
   final void Function(String?)? alGuardar;
   final _gente = <_Asiento>[];
-  final _cables = <Cable>{};
   final _listos = <int>{};
   final _ultimoGesto = <int, DateTime>{};
   Mesa? _m;
   Timer? _t;
-  ServerSocket? _servidor;
+  late final _puerta = Puerta(alLlegar: _oye, alCortar: _corta, conocido: (c) => _gente.any((x) => x.cable == c));
   bool deRed = false;
   int _paso = 0;
   (int, String, int)? _ultimo;
@@ -208,30 +130,13 @@ class Anfitrion extends Silla {
 
   Future<void> abre({int enPuerto = puerto}) async {
     deRed = true;
-    final s = _servidor = await ServerSocket.bind(InternetAddress.anyIPv4, enPuerto);
-    if (_muerta) {
-      await s.close();
-      return;
-    }
-    s.listen(_llega, onError: (Object _) {}, onDone: () {
-      // El sistema puede cerrar la puerta si la app pasa un rato en segundo plano.
-      if (!_muerta && identical(_servidor, s)) Timer(const Duration(seconds: 1), () => _muerta ? null : abre(enPuerto: s.port).catchError((Object _) {}));
-    });
+    await _puerta.abre(enPuerto);
     _emite();
   }
 
-  int? get enPuerto => _servidor?.port;
-
-  void _llega(Socket s) {
-    if (_cables.length > 30) return s.destroy();
-    final c = Cable(s, alLlegar: _oye, alCortar: _corta);
-    _cables.add(c);
-    // Quien no se presenta, fuera.
-    Timer(const Duration(seconds: 6), () => _gente.any((x) => x.cable == c) ? null : c.corta());
-  }
+  int? get enPuerto => _puerta.numero;
 
   void _corta(Cable c) {
-    _cables.remove(c);
     if (_muerta) return;
     final i = _gente.indexWhere((x) => x.cable == c);
     if (i < 0) return;
@@ -250,10 +155,9 @@ class Anfitrion extends Silla {
   }
 
   void _sienta(Cable c, Mensaje m) {
-    final id = '${m['id']}', dice = '${m['nombre']}'.replaceAll(RegExp(r'[\x00-\x1f\x7f]'), '').trim();
-    final nombre = dice.isEmpty ? 'Alguien' : String.fromCharCodes(dice.runes.take(12)), cara = m['cara'] is int ? (m['cara'] as int).clamp(0, cuantasCaras - 1) : 0;
-    if (m['v'] != 1) return unawaited(c.despide({'t': 'no', 'por': 'Las dos apps tienen que tener la misma versión.'}));
-    if (id.length < 8 || id.length > 60 || id == yo.id) return c.corta();
+    final Llegada(:id, :nombre, :cara, :version, :vale) = Llegada(m);
+    if (!version) return unawaited(c.despide({'t': 'no', 'por': 'Las dos apps tienen que tener la misma versión.'}));
+    if (!vale || id == yo.id) return c.corta();
     var i = _gente.indexWhere((x) => x.id == id);
     if (i >= 0) {
       final viejo = _gente[i].cable;
@@ -430,167 +334,42 @@ class Anfitrion extends Silla {
   @override
   void dispose() {
     _t?.cancel();
-    final s = _servidor;
-    _servidor = null;
-    s?.close();
     super.dispose();
-    for (final c in [..._cables]) {
-      unawaited(c.despide({'t': 'cierra'}));
-    }
+    _puerta.cierra();
   }
 }
 
 /// Un sitio en la mesa de otro móvil.
 class Invitado extends Silla {
-  Invitado(this.yo, this.donde, {this.enPuerto = puerto, this.paciencia = const Duration(seconds: 60)}) {
-    _conecta();
+  Invitado(Yo yo, InternetAddress donde, {int enPuerto = puerto, Duration paciencia = const Duration(seconds: 60)}) {
+    _enlace = Enlace(donde, enPuerto, saluda: yo.saludo, alLlegar: _oye, alCambiar: _avisa, paciencia: paciencia);
   }
-  final Yo yo;
-  final InternetAddress donde;
-  final int enPuerto;
-  final Duration paciencia;
-  final _sin = Stopwatch()..start();
-  Cable? _c;
-  Timer? _t;
+  late final Enlace _enlace;
+  @override
+  String? get cerrada => _enlace.cerrada;
+  @override
+  bool get reconecta => _enlace.reconecta;
 
-  Future<void> _conecta() async {
-    try {
-      final s = await Socket.connect(donde, enPuerto, timeout: const Duration(seconds: 4));
-      if (_muerta || cerrada != null) return s.destroy();
-      _c = Cable(s, alLlegar: _oye, alCortar: (_) => _reintenta())..manda({'t': 'hola', 'v': 1, 'id': yo.id, 'nombre': yo.nombre, 'cara': yo.cara});
-    } catch (_) {
-      _reintenta();
-    }
-  }
-
-  void _reintenta() {
-    _c = null;
-    if (_muerta || cerrada != null) return;
-    if (!reconecta) _sin.reset();
-    // Si nunca se llegó a entrar, no hay nada que esperar.
-    if (_sin.elapsed > paciencia || sala.isEmpty && vista == null) return _cierra(sala.isEmpty && vista == null ? 'No se ha podido entrar en la mesa.' : 'Se ha perdido la mesa.');
-    reconecta = true;
-    _avisa();
-    _t = Timer(const Duration(seconds: 2), _conecta);
-  }
-
-  void _cierra(String por) {
-    cerrada = por;
-    reconecta = false;
-    _avisa();
-  }
-
-  void _oye(Cable c, Mensaje m) {
+  void _oye(Mensaje m) {
     switch (m['t']) {
       case 'sala':
         sala = (m['gente'] as List).cast<Mensaje>();
         vista = null;
-        reconecta = false;
       case 'vista':
         vista = Vista(m['v'] as Mensaje);
-        reconecta = false;
       case 'gesto':
         if (!_muerta) _gestos.add((m['i'] as int, m['n'] as int));
         return;
-      case 'no':
-        _cierra('${m['por']}');
-        return c.corta();
-      case 'cierra':
-        _cierra('Quien abrió la mesa la ha cerrado.');
-        return c.corta();
     }
     _avisa();
   }
 
   @override
-  void manda(Mensaje m) => _c?.manda(m);
+  void manda(Mensaje m) => _enlace.manda(m);
 
   @override
   void dispose() {
-    _t?.cancel();
-    final c = _c;
     super.dispose();
-    if (c != null) unawaited(c.despide({'t': 'adios'}));
+    _enlace.deja();
   }
-}
-
-// -------------------------------------------------------------- Encontrarse
-
-/// Direcciones de este móvil en redes de casa. Primero la wifi; los datos móviles no cuentan.
-Future<List<InternetAddress>> redes() async {
-  final l = <(int, InternetAddress)>[];
-  try {
-    for (final r in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
-      if (RegExp(r'^(rmnet|ccmni|pdp|tun|utun|ipsec|dummy|clat|v4-)').hasMatch(r.name)) continue;
-      for (final a in r.addresses) {
-        final [x, y, ...] = a.rawAddress;
-        if (x == 10 || x == 192 && y == 168 || x == 172 && y >= 16 && y < 32) l.add((RegExp(r'^(wlan|swlan|en|ap|bridge|eth)').hasMatch(r.name) ? 0 : 1, a));
-      }
-    }
-  } catch (_) {}
-  l.sort((a, b) => a.$1 - b.$1);
-  return [for (final (_, a) in l) a];
-}
-
-const _letras = 'BCDFGHJKLMNPQRSTVWXZ';
-
-/// El final de la dirección, en cuatro letras fáciles de dictar.
-String codigoDe(InternetAddress a) {
-  var n = a.rawAddress[2] << 8 | a.rawAddress[3];
-  var s = '';
-  for (var i = 0; i < 4; i++) {
-    s = _letras[n % 20] + s;
-    n ~/= 20;
-  }
-  return s;
-}
-
-/// La dirección de un código, vista desde una de las redes propias. Nada si el código no puede ser.
-InternetAddress? direccionDe(String codigo, InternetAddress mia) {
-  final c = codigo.trim().toUpperCase();
-  if (c.length != 4) return null;
-  var n = 0;
-  for (final x in c.split('')) {
-    final k = _letras.indexOf(x);
-    if (k < 0) return null;
-    n = n * 20 + k;
-  }
-  if (n > 0xffff) return null;
-  return InternetAddress('${mia.rawAddress[0]}.${mia.rawAddress[1]}.${n >> 8}.${n & 255}');
-}
-
-class Hallada {
-  const Hallada(this.donde, this.nombre, this.cara, this.cuantos, this.empezada);
-  final InternetAddress donde;
-  final String nombre;
-  final int cara, cuantos;
-  final bool empezada;
-}
-
-Future<Hallada?> pregunta(InternetAddress a, {int enPuerto = puerto, Duration espera = const Duration(milliseconds: 700)}) async {
-  try {
-    final s = await Socket.connect(a, enPuerto, timeout: espera), r = Completer<Hallada?>();
-    final c = Cable(s, alCortar: (_) => r.isCompleted ? null : r.complete(), alLlegar: (_, m) {
-      if (m['t'] == 'soy' && !r.isCompleted) r.complete(Hallada(a, '${m['nombre']}', (m['cara'] as int).clamp(0, cuantasCaras - 1), m['cuantos'] as int, m['empezada'] as bool));
-    })
-      ..manda({'t': 'quien'});
-    final h = await r.future.timeout(const Duration(seconds: 2), onTimeout: () => null);
-    c.corta();
-    return h;
-  } catch (_) {
-    return null;
-  }
-}
-
-/// Pregunta casa por casa en la wifi quién tiene una mesa abierta. Así no hacen falta permisos especiales.
-Future<List<Hallada>> busca() async {
-  final hay = <Hallada>[];
-  for (final yo in (await redes()).take(2)) {
-    final [a, b, c, d] = yo.rawAddress;
-    for (var k = 1; k < 255; k += 64) {
-      final l = await Future.wait([for (var x = k; x < min(255, k + 64); x++) if (x != d) pregunta(InternetAddress('$a.$b.$c.$x'))]);
-      hay.addAll(l.nonNulls);
-    }
-  }
-  return hay;
 }

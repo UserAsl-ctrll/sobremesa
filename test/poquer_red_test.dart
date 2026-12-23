@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sobremesa/poquer_red.dart';
+import 'package:sobremesa/red.dart';
 
 final aqui = InternetAddress.loopbackIPv4;
 Yo gente(int i) => Yo('identificador-$i', ['Ana', 'Leo', 'Sam', 'Noa', 'Pau', 'Iris', 'Teo'][i], i);
@@ -128,7 +129,7 @@ void main() {
   test('las caras viajan: un gesto llega a todos y preguntar por la mesa no ocupa sitio', () async {
     final a = await mesa(rivales: 1), x = entra(a, 1);
     await hasta(() => x.sala.length == 3);
-    final h = await pregunta(aqui, enPuerto: a.enPuerto!);
+    final h = await pregunta(aqui, a.enPuerto!);
     expect([h!.nombre, h.cuantos, h.empezada], ['Ana', 3, false]);
     final llega = x.gestos.first;
     a.gesto(4);
