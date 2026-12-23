@@ -1,7 +1,7 @@
 name: sobremesa
-description: "Cuatro juegos de mesa para la sobremesa."
+description: "Cinco juegos de mesa para la sobremesa."
 publish_to: 'none'
-version: 0.6.0+6
+version: 0.7.0+7
 
 environment:
   sdk: ^3.14.4
@@ -40,3 +40,6 @@ flutter:
     - family: MaquinaCoja
       fonts:
         - asset: assets/fuentes/MaquinaCoja.ttf
+    - family: Jersey15
+      fonts:
+        - asset: assets/fuentes/Jersey15.ttf

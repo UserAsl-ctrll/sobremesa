@@ -52,7 +52,7 @@ Future<void> arrastra(WidgetTester t, String a, String b) async {
 }
 
 Future<void> cargaLetras() async {
-  for (final f in ['Figtree', 'BagelFatOne', 'MaquinaCoja']) {
-    await (FontLoader(f)..addFont(Future.value(File('assets/fuentes/$f.ttf').readAsBytesSync().buffer.asByteData()))).load();
+  for (final (f, a) in [('Figtree', 'Figtree'), ('BagelFatOne', 'BagelFatOne'), ('MaquinaCoja', 'MaquinaCoja'), ('Jersey15', 'Jersey15')]) {
+    await (FontLoader(f)..addFont(Future.value(File('assets/fuentes/$a.ttf').readAsBytesSync().buffer.asByteData()))).load();
   }
 }

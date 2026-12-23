@@ -34,6 +34,10 @@ class Memoria extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ajustes y marcadores sueltos de un juego.
+  int numero(String k, int si) => _p.getInt(k) ?? si;
+  void ponNumero(String k, int v) => _p.setInt(k, v);
+
   /// Partida a medias, para seguir donde se dejó.
   String? aMedias(String k) => _p.getString('$k:a_medias');
   void guarda(String k, String? v) => v == null ? _p.remove('$k:a_medias') : _p.setString('$k:a_medias', v);

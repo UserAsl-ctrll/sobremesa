@@ -2,15 +2,18 @@
 
 ## En una frase
 
-Cuatro juegos de mesa originales en el móvil: dos historias de misterio para jugar en solitario y dos juegos rápidos, sin anuncios, sin cuentas y sin conexión.
+Cinco juegos de mesa originales en el móvil, para jugar en solitario, contra la app o con quien tengas al lado, sin anuncios, sin cuentas y sin conexión.
 
 ## Descripción breve para la tienda (máximo 80 caracteres)
 
-Misterios, faroles y ajedrez con hambre. Cuatro juegos sin anuncios ni internet.
+Ajedrez a tiros, misterios y faroles. Cinco juegos sin anuncios ni internet.
 
 ## Descripción completa
 
 La comida se ha acabado y nadie se levanta. Es el momento de Sobremesa.
+
+PÓLVORA
+Ajedrez a tiros. Las piezas se mueven como siempre, pero comer es disparar, los barriles explotan y el suelo se cae si nadie se atreve. Entre rondas tiras de la palanca para conseguir piezas y compras cartuchos que cambian las reglas. En duelo con otra persona, contra la app, o en un asalto de nueve tableros con jefes.
 
 UN PLATO DE MÁS
 Una casa, seis cenas y seis asesinatos entre 1921 y 1953. Registra las habitaciones, escucha a los testigos y coloca a cada persona en su sitio. Cuando las cuentas no salgan, pregúntate qué estabas dando por hecho.
