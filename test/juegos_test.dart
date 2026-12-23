@@ -157,7 +157,7 @@ void main() {
         Navigator.of(t.element(find.byType(Scaffold).last)).pop();
         await t.pumpAndSettle();
       }
-      for (final (j, dentro) in [('migas', 'mitad0a'), ('ultimo', 'persona0')]) {
+      for (final (j, dentro) in [('ultimo', 'persona0')]) {
         await toca(t, j);
         await toca(t, 'nivel2');
         expect(clave(dentro), findsOneWidget);

@@ -2,11 +2,11 @@
 
 ## En una frase
 
-Cinco juegos de mesa originales en el móvil: dos historias de misterio para jugar en solitario y tres juegos rápidos, sin anuncios, sin cuentas y sin conexión.
+Cuatro juegos de mesa originales en el móvil: dos historias de misterio para jugar en solitario y dos juegos rápidos, sin anuncios, sin cuentas y sin conexión.
 
 ## Descripción breve para la tienda (máximo 80 caracteres)
 
-Misterios, faroles y ajedrez con hambre. Cinco juegos sin anuncios ni internet.
+Misterios, faroles y ajedrez con hambre. Cuatro juegos sin anuncios ni internet.
 
 ## Descripción completa
 
@@ -20,9 +20,6 @@ El rey blanco ha desaparecido en mitad de la partida. Tú eres un peón con hamb
 
 PICANTE
 Cartas, faroles y un plato que nadie quiere. Juega contra la app, contra otra persona en el mismo móvil o en una mesa de hasta cinco.
-
-GUERRA DE MIGAS
-Hormigas contra merienda. Los dados son tu fuerza y las fichas de dominó, tus órdenes.
 
 EL ÚLTIMO EN ENTRAR
 Todos dicen la verdad menos quien llegó en último lugar. Ordena la fila y descubre quién es.
