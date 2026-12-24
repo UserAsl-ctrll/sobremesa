@@ -41,6 +41,17 @@ class Terreno {
     return r;
   }
 
+  /// Lo dentro que se está de un cerro, en casillas. Mayor que cero donde `relieve` lo es, pero sin escalones: para pintarlo.
+  double cerro(double x, double y) {
+    final p = vuelve(Punto(x, y));
+    var r = -9.0;
+    for (final (cx, cy, radio, _) in cerros) {
+      final a = p.x - cx, b = p.y - cy, g = atan2(b, a);
+      r = max(r, radio - sqrt(a * a + b * b) - .55 * sin(g * 3 + cx) - .3 * sin(g * 7 + cy));
+    }
+    return r;
+  }
+
   Punto tumba(int n) => vuelve(Punto(44.2 + (n % 5) * 1.6, 44.2 + n ~/ 5 * 1.8));
 
   /// Dónde hay árboles (talla 0 a 4) y piedras (talla 9). Con talla -1 no hay nada: es un claro, y solo guarda el número.

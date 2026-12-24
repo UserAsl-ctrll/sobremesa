@@ -98,10 +98,7 @@ class Mundo extends ChangeNotifier {
   // ---- El suelo, a trozos.
   Tiempo? _tiempo;
   int _diaSuelo = -1;
-  late final Losas _losas = Losas((c, z, fino) {
-    valle.pinta(c, z, _tiempo!, fino: fino);
-    _pisado(c, z, a, _tiempo!, fino);
-  });
+  late final Losas _losas = Losas((c, z, nivel) => valle.pinta(c, z, _tiempo!, nivel: nivel, pisa: z.overlaps(cercaDeCasa) ? _pisado(a) : null, piedra_: (.30 + a.casas.where((h) => h.hecha).length * .03).clamp(.3, .75)));
 
   void _repinta() {
     _losas.olvida();
@@ -261,28 +258,15 @@ class Mundo extends ChangeNotifier {
 }
 
 /// Los senderos que hace la gente de tanto pasar, y el corro pelado de la hoguera.
-void _pisado(Canvas c, Rect z, Aldea a, Tiempo e, bool fino) {
-  if (!z.overlaps(cercaDeCasa) || !fino) return;
+double Function(double x, double y) _pisado(Aldea a) {
   double en(int i, int j) => i < 0 || j < 0 || i >= lado * 2 || j >= lado * 2 ? 0 : a.pisadas[j * lado * 2 + i].toDouble();
   final hay = a.casas.any((h) => h.que == Edificio.hoguera) || a.dia > 1;
-  double pisa(double x, double y) {
+  return (x, y) {
     final u = x * 2 - .5, v = y * 2 - .5, i = u.floor(), j = v.floor(), s = u - i, t = v - j;
     final p = (en(i, j) * (1 - s) + en(i + 1, j) * s) * (1 - t) + (en(i, j + 1) * (1 - s) + en(i + 1, j + 1) * s) * t;
-    var r = min(1.4, p / 70) - .42 - .75 * mancha(x * 1.5, y * 1.5);
-    if (hay) r = max(r, (2.6 + .9 * mancha(x * .8, y * .8 + 4) - Offset(x - 28, y - 28).distance) * .6);
-    return r;
-  }
-
-  final m = z.inflate(1).intersect(cercaDeCasa), p = contorno(pisa, m, .3), n = e.nevado;
-  if (p.getBounds().isEmpty) return;
-  c
-    ..drawPath(p, raya((n ? const Color(0xFF93ABC4) : const Color(0xFF47702C)).withValues(alpha: .45), .24))
-    ..drawPath(p, Texturas.de('tierra'))
-    ..drawPath(p, Paint()..color = n ? const Color(0x59E4EDF5) : const Color(0x00000000))
-    ..drawPath(p, raya(const Color(0xFF7D5A3C).withValues(alpha: .5), .045));
-  // Cuanto más crece la aldea, más piedra hay en sus calles.
-  final hechas = a.casas.where((h) => h.hecha).length;
-  empedrado(c, m, pisa, (.3 + hechas * .045).clamp(.3, 1.1));
+    final r = min(1.1, p / 80) - .45;
+    return hay ? max(r, 2.3 + .8 * mancha(x * .8, y * .8 + 4) - Offset(x - 28, y - 28).distance) : r;
+  };
 }
 
 class MapaPintor extends CustomPainter {

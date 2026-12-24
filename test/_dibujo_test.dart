@@ -52,7 +52,7 @@ void main() {
   });
   for (final (n, sem, giro, z, px, e) in [
     ('valle0', 1, 0, valleTodo, 7.0, Tiempo.primavera), ('valle1', 5, 3, valleTodo, 7.0, Tiempo.invierno), //
-    ('cerca0', 1, 0, const Rect.fromLTWH(0, 10, 40, 40), 32.0, Tiempo.otono), ('cerca1', 1, 0, const Rect.fromLTWH(-14, -34, 40, 40), 32.0, Tiempo.primeras), ('cerca2', 1, 0, const Rect.fromLTWH(-6, 32, 40, 40), 32.0, Tiempo.invierno),
+    ('cerca0', 1, 0, const Rect.fromLTWH(0, 10, 40, 40), 32.0, Tiempo.otono), ('cerca1', 1, 0, const Rect.fromLTWH(-14, -34, 40, 40), 32.0, Tiempo.primeras), ('cerca2', 1, 0, const Rect.fromLTWH(-6, 32, 40, 40), 32.0, Tiempo.invierno), ('cerca3', 1, 0, const Rect.fromLTWH(-2, -4, 22, 22), 60.0, Tiempo.primavera), ('cerca4', 1, 0, const Rect.fromLTWH(4, 36, 22, 22), 60.0, Tiempo.primavera),
   ]) {
     testWidgets('suelo $n', (t) async {
       await t.runAsync(() async {
@@ -62,7 +62,7 @@ void main() {
           c
             ..scale(px)
             ..translate(-z.left, -z.top);
-          v.pinta(c, z, e, fino: px > 10);
+          v.pinta(c, z, e, nivel: px > 40 ? 2 : px > 10 ? 1 : 0);
         });
         print('$n ${r.elapsedMilliseconds} ms');
       });

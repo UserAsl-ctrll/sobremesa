@@ -43,9 +43,9 @@ double mancha(double x, double y) {
 
 // ---------------------------------------------------------------- Texturas
 
-/// Las texturas del suelo. Mientras no están cargadas, se pinta con su color liso.
+/// Las imágenes que se cargan de los archivos: las dos texturas de las que sale el suelo y los iconos de los bocadillos.
 class Texturas {
-  static const _lisos = {'hierba': Color(0xFF74B33F), 'otono': Color(0xFF9AA640), 'nieve': Color(0xFFE9F1F7), 'tierra': Color(0xFFBA8F62), 'agua': Color(0xFF2E7382), 'hielo': Color(0xFFB2D7E4), 'roca': Color(0xFF7D798F)};
+  static const _lisos = {'hierba': Color(0xFF6A9A46), 'otono': Color(0xFF8D9546), 'nieve': Color(0xFFE4ECF3), 'tierra': Color(0xFF8D7A5C), 'agua': Color(0xFF1C5A78), 'hielo': Color(0xFFB2CEDB), 'roca': Color(0xFF6A667A)};
   static final _hojas = <String, ui.Image>{};
 
   /// Los iconos que salen en los bocadillos del mapa.
@@ -56,20 +56,59 @@ class Texturas {
   static final listas = ValueNotifier(false);
   static Future<void>? _carga;
   static Future<void> carga() => _carga ??= () async {
-        for (final (n, donde) in [for (final n in _lisos.keys) (n, 'valle'), for (final n in _iconos) (n, 'aldea')]) {
+        for (final (n, donde) in [for (final n in ['ruido', 'piedras']) (n, 'valle'), for (final n in _iconos) (n, 'aldea')]) {
           final d = await rootBundle.load('assets/$donde/$n.webp'), c = await ui.instantiateImageCodec(d.buffer.asUint8List());
           _hojas[n] = (await c.getNextFrame()).image;
+        }
+        // De lejos hacen falta más pequeñas: si no, el dibujo hierve.
+        for (final n in ['ruido', 'piedras']) {
+          for (final l in _tallas.skip(1)) {
+            _hojas['$n$l'] = _encoge(_hojas[n]!, l);
+          }
+        }
+        // Un móvil que no pueda con el sombreador se queda con los colores lisos y los contornos.
+        try {
+          _suelo = (await ui.FragmentProgram.fromAsset('shaders/valle.frag')).fragmentShader();
+        } on Object catch (e) {
+          debugPrint('Sin sombreador: $e');
         }
         Estampa.olvida();
         listas.value = true;
       }();
 
-  static Paint de(String n, {double escala = 1}) {
-    final h = _hojas[n], p = Paint();
-    if (h == null) return p..color = _lisos[n]!;
-    final k = 8 * escala / h.width;
-    return p..shader = ui.ImageShader(h, TileMode.repeated, TileMode.repeated, (Matrix4.diagonal3Values(k, k, 1)).storage, filterQuality: FilterQuality.medium);
+  static const _tallas = [1024, 384, 96];
+  static ui.FragmentShader? _suelo;
+
+  /// La misma textura a otro tamaño, con su borde de un píxel que da la vuelta.
+  static ui.Image _encoge(ui.Image h, int l) {
+    final g = ui.PictureRecorder(), c = Canvas(g), r = Rect.fromLTWH(1, 1, h.width - 2, h.height - 2), q = Paint()..filterQuality = FilterQuality.medium;
+    for (var j = -1; j <= 1; j++) {
+      for (var i = -1; i <= 1; i++) {
+        c.drawImageRect(h, r, Rect.fromLTWH(1.0 + i * l, 1.0 + j * l, l.toDouble(), l.toDouble()), q);
+      }
+    }
+    final f = g.endRecording(), s = f.toImageSync(l + 2, l + 2);
+    f.dispose();
+    return s;
   }
+
+  /// El pincel del suelo, o nada si no se puede. `campo` son las distancias de `zona`; `nivel`, de 0 (el valle entero) a 2 (de cerca).
+  static Paint? suelo(ui.Image campo, Rect zona, int nivel, {required double nieve, required double otono, required double adoquin, required (Offset, double, double) pueblo}) {
+    final s = _suelo, l = _tallas[2 - nivel];
+    if (s == null) return null;
+    final (centro, radio, piedra) = pueblo;
+    for (final (k, v) in [zona.left, zona.top, zona.width, zona.height, nieve, otono, adoquin, nivel > 0 ? 1.0 : 0.0, centro.dx, centro.dy, radio, piedra, l.toDouble(), l.toDouble()].indexed) {
+      s.setFloat(k, v);
+    }
+    s
+      ..setImageSampler(0, campo, filterQuality: FilterQuality.low)
+      ..setImageSampler(1, _hojas[l == 1024 ? 'ruido' : 'ruido$l']!, filterQuality: FilterQuality.low)
+      ..setImageSampler(2, _hojas[l == 1024 ? 'piedras' : 'piedras$l']!, filterQuality: FilterQuality.low);
+    return Paint()..shader = s;
+  }
+
+  /// El color liso de un suelo.
+  static Paint de(String n) => Paint()..color = _lisos[n]!;
 }
 
 // ---------------------------------------------------------------- Formas

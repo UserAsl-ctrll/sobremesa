@@ -6,6 +6,7 @@
 library;
 
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -132,17 +133,15 @@ class Valle {
 
   /// Mayor que cero, roca: los cortados que parten el valle en tres, los cerros de las reglas y la sierra que lo cierra.
   double roca(double x, double y) {
-    if (cercaDeCasa.contains(Offset(x, y))) {
-      if (t.relieve(x, y) case final h when h > 0) return .5 + h / 9;
-      return max(t.relieve(x + .7, y), max(t.relieve(x - .7, y), max(t.relieve(x, y + .7), t.relieve(x, y - .7)))) > 0 ? -.2 : -1;
-    }
+    final cerro = t.cerro(x, y), fuera = max(max(cercaDeCasa.left - x, x - cercaDeCasa.right), max(cercaDeCasa.top - y, y - cercaDeCasa.bottom));
+    if (fuera < 0) return cerro;
     final p = t.vuelve(Punto(x, y)), n = mancha(p.x * .16, p.y * .16), m = mancha(p.x * .45 + 9, p.y * .45);
     final norte = 1.7 + 2.2 * n - (p.y - (-21 + 5 * sin(p.x * .07) + 2.4 * sin(p.x * .19))).abs(), sur = 1.5 + 2.2 * n - (p.y - (75 + 5 * sin(p.x * .06 + 1) + 2 * sin(p.x * .21))).abs();
     final sierra = max((p.x - 28).abs() - 69, (p.y - 28).abs() - 95) + n * 7 + m * 2 - 1, suelta = (n - .86) * 9 + m - .4;
     var r = max(max(norte, sur), max(sierra, suelta)) + (m - .5) * 1.4;
     r = min(r, lejosDeCamino(x, y) - 2.6);
     r = min(r, _libre(x, y));
-    return min(r, -agua(x, y) * 9 - .3);
+    return max(cerro, min(min(r, fuera - 1.2), -agua(x, y) * 9 - .3));
   }
 
   /// Mayor que cero, nieve cuajada, según lo que haya caído.
@@ -185,70 +184,80 @@ class Valle {
 
   // ---------------------------------------------------------------- Pintar
 
-  /// Un trozo del suelo. `fino` es para verlo de cerca: matas, piedrecillas y orillas con detalle.
-  void pinta(Canvas c, Rect z, Tiempo e, {bool fino = true}) {
-    final paso = fino ? .3 : .6, m = z.inflate(1.5), hierba = Texturas.de(e == Tiempo.primeras ? 'otono' : 'hierba');
-    c.drawRect(m, hierba);
-    // Aguadas de verde, claras y oscuras, para que ningún prado sea igual que otro.
-    for (final (sal, tope, color) in [(3.0, .55, const Color(0x3D14522A)), (31.0, .62, const Color(0x420E4A2C)), (60.0, .6, const Color(0x38D3EE74)), (90.0, .68, const Color(0x30E8F58E))]) {
-      c.drawPath(contorno((x, y) => mancha(x * .16 + sal, y * .16) * .7 + mancha(x * .55 + sal, y * .55) * .3 - tope, m, paso * 1.6), Paint()..color = color);
-    }
-    if (e.nieve > 0) {
-      final n = contorno((x, y) => cuaja(x, y, e.nieve), m, paso);
-      c
-        ..drawPath(n.shift(const Offset(-.1, .12)), Paint()..color = const Color(0xFF3E5A3A).withValues(alpha: .35))
-        ..drawPath(n, Texturas.de('nieve'))
-        ..drawPath(n, raya(const Color(0xFF9DB6CE), .07));
-    }
-    // ---- Caminos
-    if (sendas.any((l) => l.any(m.inflate(2).contains))) {
-      final t = contorno(camino, m, paso);
-      c
-        ..drawPath(t, raya((e.nevado ? const Color(0xFF93ABC4) : const Color(0xFF47702C)).withValues(alpha: .5), .3))
-        ..drawPath(t, Texturas.de('tierra'))
-        ..drawPath(t, Paint()..color = e.nevado ? const Color(0x4DE4EDF5) : const Color(0x00000000))
-        ..drawPath(t, raya(const Color(0xFF7D5A3C).withValues(alpha: .55), .05));
-      if (fino) empedrado(c, m, camino, .5);
-    }
-    // ---- Agua
-    final w = contorno(agua, m, paso);
-    if (w.getBounds().overlaps(m)) {
-      final helado = e.nevado, orilla = contorno((x, y) => agua(x, y) + .045 + .03 * mancha(x, y), m, paso);
-      c
-        ..drawPath(orilla, helado ? (Paint()..color = const Color(0xFFD3E1EC)) : Texturas.de('tierra'))
-        ..drawPath(orilla, raya(tinta.withValues(alpha: .25), .05))
-        ..drawPath(w, Texturas.de(helado ? 'hielo' : 'agua'))
-        ..save()
-        ..clipPath(w)
-        ..drawPath(w, raya(oscuro(helado ? const Color(0xFF7FA9C2) : const Color(0xFF14404E), .1).withValues(alpha: .55), .7))
-        ..restore()
-        ..drawPath(w, raya(helado ? const Color(0xFFF4FAFD) : const Color(0xFFBFE4E2), .09));
-      if (!helado) _olas(c, m);
-      if (fino) c.drawPath(contorno((x, y) => agua(x, y) - .06 - .03 * mancha(x * .7, y * .7), m, paso), raya(Colors.white.withValues(alpha: .35), .05));
-      if (helado) {
-        final n = contorno((x, y) => min(agua(x, y) - .02, mancha(x * .2, y * .2) * .7 + mancha(x * .8, y * .8) * .3 - .62), m, paso);
-        c.drawPath(n, Texturas.de('nieve')..color = const Color(0xDDFFFFFF));
+  /// Las distancias de una zona, en casillas y de -4 a 8, como colores: rojo, el agua; verde, la tierra pisada; azul, la roca.
+  /// Se pintan como una malla, y la tarjeta gráfica pone lo de en medio.
+  ui.Image _campo(Rect m, double paso, double Function(double x, double y)? pisa) {
+    final w = (m.width / paso).round() + 1, h = (m.height / paso).round() + 1, ag = Float64List(w * h), sitio = Float32List(w * h * 2), color = Int32List(w * h);
+    for (var j = 0, k = 0; j < h; j++) {
+      for (var i = 0; i < w; i++, k++) {
+        ag[k] = agua(m.left + i * paso, m.top + j * paso);
       }
     }
-    // ---- Roca: primero el macizo oscuro, luego las piedras.
-    final r = contorno((x, y) => roca(x, y) - .15, m, paso * 1.3), rocas = <(Offset, double, double, int)>[];
-    final hayRoca = r.getBounds().overlaps(m);
-    if (hayRoca) {
-      c
-        ..drawPath(r.shift(const Offset(-.75, .7)), Paint()
-          ..color = sombra
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .12))
-        ..drawPath(r, Paint()..color = const Color(0xFF45415A))
-        ..drawPath(r, raya(tinta, .12));
-      // De dentro a fuera: peñas grandes en medio y cascajo en el borde.
-      for (final (paso, sal, desde, hasta, r0) in [(4.6, 5, 3.6, 99.0, 3.5), (3.0, 6, 1.7, 5.2, 2.25), (1.9, 10, .55, 2.3, 1.35), (1.1, 7, -.05, .9, .72)]) {
-        _rejilla(z.inflate(4.5), paso, sal, (x, y, a, k) {
-          final v = roca(x, y);
-          if (v < desde || v > hasta) return;
-          rocas.add((Offset(x, y), r0 * (.72 + .5 * a), azarDe(k, 2) * 6.3, k));
-        });
+    int byte(double v) => ((v + 4) * 21.25).clamp(0, 255).round();
+    for (var j = 0, k = 0; j < h; j++) {
+      for (var i = 0; i < w; i++, k++) {
+        final x = m.left + i * paso, y = m.top + j * paso;
+        // El agua no se mide en casillas: con lo que cambia al lado se sabe a cuántas queda la orilla.
+        final gx = i == 0 ? ag[k + 1] - ag[k] : ag[k] - ag[k - 1], gy = j == 0 ? ag[k + w] - ag[k] : ag[k] - ag[k - w], a = ag[k] * paso / max(1e-4, sqrt(gx * gx + gy * gy));
+        final d = lejosDeCamino(x, y);
+        var t = d > 5 ? -4.0 : .75 + .8 * mancha(x * .45, y * .45) - d;
+        if (pisa != null) t = max(t, pisa(x, y));
+        sitio
+          ..[k * 2] = i.toDouble()
+          ..[k * 2 + 1] = j.toDouble();
+        color[k] = 0xFF000000 | byte(a) << 16 | byte(t) << 8 | byte(roca(x, y));
       }
     }
+    final n = Uint16List((w - 1) * (h - 1) * 6);
+    for (var j = 0, k = 0; j < h - 1; j++) {
+      for (var i = 0; i < w - 1; i++) {
+        final a = j * w + i;
+        n
+          ..[k++] = a
+          ..[k++] = a + 1
+          ..[k++] = a + w
+          ..[k++] = a + 1
+          ..[k++] = a + w + 1
+          ..[k++] = a + w;
+      }
+    }
+    const fino = 2.0;
+    final g = ui.PictureRecorder(), c = Canvas(g)..scale(fino), v = ui.Vertices.raw(VertexMode.triangles, sitio, colors: color, indices: n);
+    c.drawVertices(v, BlendMode.dst, Paint());
+    final f = g.endRecording(), i = f.toImageSync(((w - 1) * fino).round(), ((h - 1) * fino).round());
+    f.dispose();
+    v.dispose();
+    return i;
+  }
+
+  /// Un trozo del suelo. `nivel`, de 0 (el valle entero) a 2 (de cerca). `pisa` es lo que ha pisado la gente, en casillas, y `piedra`
+  /// cuánta tienen ya las calles de la aldea.
+  void pinta(Canvas c, Rect z, Tiempo e, {int nivel = 2, double Function(double x, double y)? pisa, double piedra_ = 0}) {
+    final fino = nivel > 0, paso = fino ? .4 : 1.0, margen = fino ? 2.0 : 3.0, m = z.inflate(margen);
+    final campo = _campo(m, paso, pisa), q = Texturas.suelo(campo, m, nivel, nieve: e.nieve, otono: e == Tiempo.primavera ? 0 : .8, adoquin: .42, pueblo: (const Offset(28, 28), 14, piedra_));
+    if (q != null) {
+      c.drawRect(z.inflate(.1), q);
+    } else {
+      _liso(c, m, e, paso);
+    }
+    _crece(c, z, e, fino);
+  }
+
+  /// Sin sombreador: cada suelo con su color y su contorno.
+  void _liso(Canvas c, Rect m, Tiempo e, double paso) {
+    c.drawRect(m, Texturas.de(e == Tiempo.primeras ? 'otono' : 'hierba'));
+    if (e.nieve > 0) c.drawPath(contorno((x, y) => cuaja(x, y, e.nieve), m, paso), Texturas.de('nieve'));
+    for (final (f, k) in [(camino, 'tierra'), (agua, e.nevado ? 'hielo' : 'agua'), (roca, 'roca')]) {
+      final p = contorno(f, m, paso);
+      c
+        ..drawPath(p, Texturas.de(k))
+        ..drawPath(p, raya(tinta.withValues(alpha: .5), .06));
+    }
+  }
+
+  /// Lo que crece y lo que hay suelto: matas, piedras y el bosque de lejos.
+  void _crece(Canvas c, Rect z, Tiempo e, bool fino) {
+    final m = z.inflate(1.5), rocas = <(Offset, double, double, int)>[];
     // Piedras sueltas por el campo.
     _rejilla(m, 3.7, 8, (x, y, a, k) {
       if (a > .16 || agua(x, y) > -.05 || lejosDeCamino(x, y) < 1.5 || roca(x, y) > -.5 || enAldea(x, y)) return;
@@ -260,7 +269,7 @@ class Valle {
       ..color = const Color(0xFF10142A)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .07);
     for (final (o, s, _, _) in rocas) {
-      if (!hayRoca || roca(o.dx, o.dy) < .3) c.drawOval(Rect.fromCenter(center: o + Offset(-s * .28, s * .26), width: s * 2.05, height: s * 1.75), negro);
+      c.drawOval(Rect.fromCenter(center: o + Offset(-s * .28, s * .26), width: s * 2.05, height: s * 1.75), negro);
     }
     for (final (o, s, v) in copas) {
       sombraDeArbol(c, o, v, e, s);
@@ -280,25 +289,6 @@ class Valle {
     }
   }
 
-  /// Espuma: rizos largos que el viento lleva hacia la orilla.
-  void _olas(Canvas c, Rect m) => _rejilla(m.inflate(4), 5.5, 14, (x, y, a, k) {
-        final h = agua(x, y);
-        if (h < .1 || a > .55) return;
-        final l = 1.6 + 2.2 * azarDe(k, 5), g = .5 + azarDe(k, 6) * .7;
-        c.en(Offset(x, y), () {
-          final p = Path()
-            ..moveTo(-l, l * .22)
-            ..quadraticBezierTo(-l * .2, -l * .3, l, l * .1)
-            ..quadraticBezierTo(-l * .1, -l * .16, -l, l * .22);
-          c
-            ..drawPath(p, Paint()..color = const Color(0x80DDF3F2))
-            ..drawPath(p, raya(const Color(0x99F2FBFB), .05));
-          for (var i = 0; i < 5; i++) {
-            c.drawCircle(Offset(l * (.5 + azarDe(i, k) * .6), l * (.02 + .16 * azarDe(k, i))), .05 + .07 * azarDe(i + 2, k), Paint()..color = const Color(0xA6F2FBFB));
-          }
-        }, giro: g);
-      });
-
   /// Donde se vive: ahí no crece nada solo.
   bool enAldea(double x, double y) => (x - 28).abs() < 13.5 && (y - 28).abs() < 13.5;
 }
@@ -311,7 +301,7 @@ class Losas {
   Losas(this.pinta);
 
   /// Lo que se pinta en un trozo. El lienzo ya está en casillas.
-  final void Function(Canvas c, Rect z, bool fino) pinta;
+  final void Function(Canvas c, Rect z, int nivel) pinta;
   static const _niveles = [(6.0, 50.0, 14), (24.0, 14.0, 96), (72.0, 9.0, 34)];
   final _hechas = <(int, int, int), ui.Image>{};
 
@@ -349,7 +339,7 @@ class Losas {
             ..scale(px)
             ..translate(-z.left, -z.top)
             ..clipRect(z.inflate(1 / px));
-          pinta(d, z, n > 0);
+          pinta(d, z, n);
           final f = g.endRecording();
           h = f.toImageSync((l * px).round(), (l * px).round());
           f.dispose();
@@ -364,21 +354,5 @@ class Losas {
       _hechas.remove(suyas[k])!.dispose();
     }
     return falta;
-  }
-}
-
-/// Piedras planas hundidas en la tierra de un sendero. `cuantas`, de 0 a 1; con 1, casi una calzada.
-void empedrado(Canvas c, Rect z, double Function(double x, double y) camino, double cuantas) {
-  for (var j = (z.top / .55).floor(); j * .55 < z.bottom; j++) {
-    for (var i = (z.left / .62).floor(); i * .62 < z.right; i++) {
-      final a = azarDe(i * 3, j * 7), o = Offset(i * .62 + (j.isEven ? .31 : 0) + a * .16, j * .55 + azarDe(j, i) * .14);
-      // Van a corros: aquí un trozo empedrado, allí tierra.
-      if (mancha(o.dx * .34 + 9, o.dy * .34) * .8 + a * .2 > cuantas || camino(o.dx, o.dy) < .32) continue;
-      final p = canto(o, .29 + .05 * a, .25 + .05 * a, i * 31 + j, n: 7, raro: .2, roma: .34), k = mezcla(const Color(0xFFA89A86), const Color(0xFFC3B7A2), a);
-      c
-        ..drawPath(p.shift(const Offset(-.03, .04)), Paint()..color = const Color(0x665A4330))
-        ..drawPath(p, Paint()..color = k)
-        ..drawPath(p, raya(const Color(0xFF6B5A4B).withValues(alpha: .7), .035));
-    }
   }
 }
