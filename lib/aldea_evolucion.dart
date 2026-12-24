@@ -7,11 +7,11 @@ part of 'aldea_reglas.dart';
 const catres = [Punto(-.87, -1.05), Punto(-.87, -.35), Punto(-.87, .35), Punto(.82, -1.05), Punto(.82, -.35), Punto(.82, .35)];
 const _catresTienda = [Punto(-.5, -.5), Punto(-.5, .2), Punto(.5, -.5), Punto(.5, .2)];
 
-/// Lo que se compensa por el tiempo que se va en llevar la carga al almacén.
-const viajes = 1.3;
+/// Lo que se compensa por el tiempo que se va en llevar la carga al almacén. Es la perilla de cuánto da cada trabajo.
+double viajes(Oficio o) => switch (o) { Oficio.lenador => 1.15, Oficio.cantero => .75, _ => .8 };
 
 /// Cuánto carga cada cual antes de volver.
-double cupo(Oficio o) => switch (o) { Oficio.lenador => 6, Oficio.cazador => 5, Oficio.pescador || Oficio.cantero => 4, _ => 1e9 };
+double cupo(Oficio o) => switch (o) { Oficio.lenador => 9, Oficio.cazador => 7.5, Oficio.pescador || Oficio.cantero => 6, _ => 1e9 };
 
 /// Algo que la aldea quiere hacer: una casa nueva, que una crezca o ensanchar el muro.
 class Proyecto {
@@ -566,7 +566,7 @@ extension Evolucion on Aldea {
     final n = p.id;
     switch (p.oficio!) {
       case Oficio.cazador:
-        return _claro(_monte(n * 1.7 + dia + p.faena ~/ 14 * .31));
+        return _claro(_monte(n * 1.7 + dia + p.faena ~/ 24 * .31));
       case Oficio.lenador:
         p.arbol = _arbolPara(p);
         if (p.arbol < 0) return _monte(n * .9 + dia ~/ 3, radio + 5);

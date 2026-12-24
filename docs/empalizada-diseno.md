@@ -197,13 +197,13 @@ Un gesto se compone de tres cosas: la postura (`Pose`), lo que salta (astillas, 
 ### Movimiento
 
 - Nada se mueve porque sí: si algo se mueve, alguien está haciendo algo.
-- Un golpe dura entre 0,7 y 1,3 segundos. Lo que salta se apaga antes del siguiente.
+- Un golpe dura entre 1,1 y 2,1 segundos. Las piernas se mueven según lo que se ha andado (`zancada`), así que nadie corre en el sitio. Lo que salta se apaga antes del siguiente.
 - Lo que cambia se nota: una casa terminada levanta polvo y dice su nombre; un hinchado que revienta sacude la vista.
 - Si el móvil pide menos movimiento, se quitan nieve, humo y zetas.
 
 ## Cómo va una partida
 
-1. **Fundar** (`aldea_fundacion`): tú, cuatro minions y un claro. Cinco pasos: fuego, encontrar al resto, almacén, techo y muro. Con el botón se tarda de 4 a 6 días.
+1. **Fundar** (`aldea_fundacion`): tú, cuatro minions y un claro. Cinco pasos: fuego, encontrar al resto, almacén, techo y muro. Con el botón se tarda de 3 a 6 días.
 2. **Cartas** (`aldea_ventajas`): una de tres al empezar y otra tras cada horda. Hay 31.
 3. **Hordas** (`aldea_hordas`): cada siete días, con una plaga distinta por partida (muertos, setas o bichos), cada una con su manía y su jefe.
 4. **Historia** (`aldea_trama`): una de cuatro por partida, con encargos y decisiones que vuelven.
@@ -217,12 +217,32 @@ Medido con `herramientas/aldea.dart`, de 40 a 86 partidas por casilla:
 
 La perilla es `oleada`, en `aldea_hordas`.
 
+### El tiempo
+
+Un paso son diez minutos de los suyos. Cuántos pasos caben en un segundo lo dice `ritmos`, en `aldea_jornada`, y no toca la dificultad.
+
+| Velocidad | Lo que dura un día entero |
+|---|---|
+| ×1 | 2 min 20 s |
+| ×2 | 1 min |
+| ×3 | 25 s |
+| Dejar pasar el rato | 15 s, y se para si hace falta alguien |
+
+- De noche, si no pasa nada, el tiempo corre el triple. Con un ataque baja solo a ×1.
+- Si vas andando, nunca va más lento que ×2: no se hace esperar a quien juega.
+- Cada persona lleva su reloj, con hasta media hora de diferencia. Hay quien madruga y a quien se le pegan las sábanas.
+- A la una se para a comer. Quien está cerca va al fuego; el resto come donde trabaja. Las guardias no paran.
+- Con la carga llena se anda más despacio. Un rato libre dura al menos media hora.
+- Al tocar a alguien se lee qué hace y cuánto lleva (`tarea`). En el mapa, el anillo se va llenando.
+
+Si cambia lo que carga cada oficio (`cupo`), lo que produce se vuelve a igualar con `viajes`.
+
 ## Salir de casa
 
 Al irte cambian tres cosas, y conviene no mezclarlas:
 
 1. **El camino** (`_EnCamino`): el mapa grande a pantalla completa y, encima, tu grupo. De noche, la fogata (`NochePintor`). En casa pasa el tiempo, pero no se enseña nada de lo que ocurre allí. Quien se queda al mando decide según su carácter y lo cuenta a la vuelta.
-2. **Las ruinas** (`_EnSitio`): un segundo son siete minutos. Se toca un rincón y se elige cómo mirarlo. Arriba siempre está lo que obliga a decidir: luz, ruido, carga y salud.
+2. **Las ruinas** (`_EnSitio`): un segundo son cinco minutos. Se toca un rincón y se elige cómo mirarlo. Arriba siempre está lo que obliga a decidir: luz, ruido, carga y salud.
 3. **Otra aldea** (`_EnSitio`): la misma pantalla, con el trato donde iba el ruido. Una lupa es «se puede rebuscar» y un ojo es «se puede mirar». El suelo sale del mismo sombreador que el valle (`_pisoDe`).
 
 El motor de las visitas (`Visita`) no sabe nada de la pantalla: `ticSitio` avanza un minuto y `herramientas/aldea.dart` lo usa igual que el móvil.

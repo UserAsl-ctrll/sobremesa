@@ -22,6 +22,7 @@ part 'aldea_charla.dart';
 part 'aldea_evolucion.dart';
 part 'aldea_fundacion.dart';
 part 'aldea_hechos.dart';
+part 'aldea_jornada.dart';
 part 'aldea_mente.dart';
 part 'aldea_mundo.dart';
 part 'aldea_poder.dart';
@@ -104,7 +105,7 @@ class Recuerdo {
   }
 }
 
-enum Hace { duerme, trabaja, entrega, fuego, casa, escuela, protesta, encierro, pelea, huye, cama, busca, charla, pasea, duelo, boda, corrillo, afan, pica, ronda, cuida, rescate }
+enum Hace { duerme, trabaja, entrega, fuego, casa, escuela, protesta, encierro, pelea, huye, cama, busca, charla, pasea, duelo, boda, corrillo, afan, pica, ronda, cuida, rescate, almuerzo }
 
 class Persona {
   Persona(this.id, this.nombre, this.edad, this.sitio);
@@ -197,6 +198,9 @@ class Persona {
   Hace hace = Hace.duerme;
   Punto? destino;
   int arbol = -1, faena = 0;
+
+  /// Desde qué paso hace lo que hace.
+  int cambio = 0;
   bool get techo => hogar >= 0;
   String globo = '';
   int globoHasta = 0;
@@ -211,7 +215,7 @@ class Persona {
   Map<String, dynamic> aJson() => {
         'id': id, 'n': nombre, 'e': edad, 'x': sitio.x, 'y': sitio.y, 'o': oficio?.name, 'p': prefiere?.name, 'r': [for (final r in rasgos) r.name],
         'v': [libertad, igualdad, orden, carisma, salud, hambre, animo, apoyo, miedo, enfermedad], 'i': [mordida, preso, inmune, pareja], 'pa': padres,
-        't': {for (final e in trato.entries) '${e.key}': e.value.roundToDouble()}, 'm': {for (final e in mana.entries) e.key.name: _corta(e.value)}, 're': [for (final r in recuerdos) r.aJson()], 'rb': rebelde, 'bd': bando?.name, 'hg': huelga, 'ho': [hogar, plaza], 'fj': fijo, 'll': lleva, 'cg': carga, //
+        't': {for (final e in trato.entries) '${e.key}': e.value.roundToDouble()}, 'm': {for (final e in mana.entries) e.key.name: _corta(e.value)}, 're': [for (final r in recuerdos) r.aJson()], 'rb': rebelde, 'bd': bando?.name, 'hg': huelga, 'ho': [hogar, plaza], 'fj': fijo, 'll': lleva, 'cg': carga, 'hc': [hace.name, cambio, faena], //
         'tu': [(carino * 10).round() / 10, ...palabra.aJson(), manera, truco, fase, desde, vigilado, regalo, sabes ? 1 : 0], 'mn': {for (final e in maneras.entries) '${e.key}': e.value.aJson()}, 'vi': [for (final (d, t) in vida) [d, t]], 'ch': charlado, //
         if (yugo > 0 || acepta > 0 || ideas.isNotEmpty) 'co': [yugo.round(), sabe_, acepta, [for (final e in ideas.entries) ...[e.key.index, (e.value * 100).round()]], [for (final c in firmes) c.index]],
         if (regresa > 0 || pieza >= 0 || arbol >= 0) 'mo': [regresa, pieza, arbol],
@@ -249,6 +253,12 @@ class Persona {
       p
         ..hogar = h
         ..plaza = c;
+    }
+    if (j['hc'] case [final String h, final int c, final int f]) {
+      p
+        ..hace = Hace.values.asNameMap()[h] ?? Hace.duerme
+        ..cambio = c
+        ..faena = f;
     }
     if (j['tu'] case final List<dynamic> t) {
       p
@@ -961,7 +971,8 @@ class Aldea {
   double get _iniJornada => tiene(Ventaja.madrugon) ? 6 : 8;
   double get _finJornada => 8 + const [8.0, 10.0, 13.0][ley(Ley.jornada)];
 
-  void _decide(Persona p, double h) {
+  void _decide(Persona p, double hora) {
+    final h = _suHora(p, hora);
     final turnoNoche = p.oficio == Oficio.guardia && _guardias.indexOf(p).isOdd;
     final hace = p.preso > 0
         ? Hace.encierro
@@ -981,6 +992,8 @@ class Aldea {
                         ? Hace.charla
                         : p.rebelde || p.huelga >= dia && !p.menor
                             ? (h >= 8 && h < 22 ? Hace.protesta : Hace.duerme)
+                            : _almuerza(p)
+                                ? Hace.almuerzo
                             : p.oficio != null && (turnoNoche ? h >= 20 || h < 7 : h >= _iniJornada && h < _finJornada)
                                 ? (turnoNoche || p.oficio == Oficio.guardia ? null : _haceIdea(p, h)) ?? (_disimula(p) ? Hace.fuego : Hace.trabaja)
                                 : p.carga > 0 && h >= 8 && h < 23
@@ -991,9 +1004,14 @@ class Aldea {
                                         ? _ocio(p, h)
                                         : Hace.duerme;
     if (hace == Hace.busca) _espera(p);
+    if (hace != p.hace && paso - p.cambio < 3 && _ratos.contains(hace) && _ratos.contains(p.hace)) return;
     if (hace == p.hace && p.destino != null && hace != Hace.pelea && hace != Hace.pasea && hace != Hace.ronda && hace != Hace.afan && hace != Hace.rescate) return;
     if (hace == Hace.afan) p.afan!.hoy = true;
-    if (hace != p.hace) p.faena = 0;
+    if (hace != p.hace) {
+      p
+        ..faena = 0
+        ..cambio = paso;
+    }
     p.hace = hace;
     p.destino = _donde(p);
   }
@@ -1027,6 +1045,7 @@ class Aldea {
         Hace.busca => yo.sitio,
         Hace.rescate => _buscaA(p)?.sitio ?? plaza,
         Hace.charla => p.sitio,
+        Hace.almuerzo => _mantel(p),
         Hace.pasea => _paseo(p),
         Hace.pica => _cerca(despensa, .9),
         Hace.ronda => _ronda(p.id * .17 + paso * .004, radio, 1.8),
@@ -1052,7 +1071,7 @@ class Aldea {
     final d = p.destino;
     if (d == null) return;
     final antes = p.sitio;
-    p.sitio = _camina(antes, d, (p.salud < 40 ? .7 : 1.3) * (p.hace == Hace.rescate && tiene(Ventaja.mapa) ? 2 : 1));
+    p.sitio = _camina(antes, d, (p.salud < 40 ? .7 : p.carga > 2 ? 1.05 : 1.3) * (p.hace == Hace.rescate && tiene(Ventaja.mapa) ? 2 : 1));
     if (p.regresa > 0 && p.sitio.a(plaza) < 5) p.regresa = 0;
     if (p.sitio.a(antes) > .5) _pisa(p.sitio);
   }
@@ -1065,23 +1084,23 @@ class Aldea {
 
   void _trabaja(Persona p) {
     if (p.destino == null || p.sitio.a(p.destino!) > 1.5 || p.carga >= cupo(p.oficio!)) return;
-    final o = p.oficio!, n = rinde(p) * o.rinde / (10 * pasosPorHora) * 1.2 * (ventisca && const {Oficio.cazador, Oficio.pescador, Oficio.lenador, Oficio.explorador, Oficio.cantero}.contains(o) ? .3 : 1) * _tino(p) * (yo.ayuda && yo.con == p.id ? 1.5 : 1), taller = .55 + .45 * _poder(Edificio.taller);
+    final o = p.oficio!, n = rinde(p) * o.rinde / (10 * pasosPorHora) * 1.2 * _repuesto * (ventisca && const {Oficio.cazador, Oficio.pescador, Oficio.lenador, Oficio.explorador, Oficio.cantero}.contains(o) ? .3 : 1) * _tino(p) * (yo.ayuda && yo.con == p.id ? 1.5 : 1), taller = .55 + .45 * _poder(Edificio.taller);
     _practica(p);
     p.faena++;
     switch (o) {
       case Oficio.cazador:
-        final x = n * viajes * (.35 + .65 * caza) * (prueba == Prueba.hambre ? .55 : 1) * (1 + .15 * min(2, cuantos(Oficio.carnicero))) * (sabe(Invento.trampas) ? 1.25 : 1) * (sabe(Invento.arcos) ? 1.2 : 1) * (tiene(Ventaja.cebo) ? 2 : 1);
+        final x = n * viajes(o) * (.35 + .65 * caza) * (prueba == Prueba.hambre ? .55 : 1) * (1 + .15 * min(2, cuantos(Oficio.carnicero))) * (sabe(Invento.trampas) ? 1.25 : 1) * (sabe(Invento.arcos) ? 1.2 : 1) * (tiene(Ventaja.cebo) ? 2 : 1);
         caza = max(0, caza - x * .0045);
         _carga(p, 'comida', x);
-        if (p.faena % 14 == 0) p.destino = null;
+        if (p.faena % 24 == 0) p.destino = null;
       case Oficio.pescador:
-        _carga(p, 'comida', n * viajes * (prueba == Prueba.hambre ? .7 : 1) * (sabe(Invento.redes) ? 1.25 : 1) * (sabe(Invento.barca) ? 1.35 : 1) * (pistas.containsKey('seco') ? .5 : pistas.containsKey('lleno') ? 1.7 : 1));
+        _carga(p, 'comida', n * viajes(o) * (prueba == Prueba.hambre ? .7 : 1) * (sabe(Invento.redes) ? 1.25 : 1) * (sabe(Invento.barca) ? 1.35 : 1) * (pistas.containsKey('seco') ? .5 : pistas.containsKey('lleno') ? 1.7 : 1));
       case Oficio.lenador:
-        final x = n * viajes * 1.3 * (sabe(Invento.hachas) ? 1.3 : 1) * (tiene(Ventaja.rebrote) ? 1.5 : 1);
+        final x = n * viajes(o) * 1.3 * (sabe(Invento.hachas) ? 1.3 : 1) * (tiene(Ventaja.rebrote) ? 1.5 : 1);
         _carga(p, 'madera', x);
         _hachazo(p, x);
       case Oficio.cantero:
-        _carga(p, 'piedra', n * viajes);
+        _carga(p, 'piedra', n * viajes(o));
         if (_pasa(n * .045)) hierro += 1;
       case Oficio.constructor:
         _construye(p, n * 1.7 * (fundando ? 2 : 1) * (tiene(Ventaja.herramientas) ? 1.6 : 1));

@@ -34,7 +34,7 @@ String _lleva(Aldea a) {
   return c.length < 2 ? c.join() : '${c.sublist(0, c.length - 1).join(', ')} y ${c.last}';
 }
 
-/// El sitio, con su propio reloj: un segundo son siete minutos.
+/// El sitio, con su propio reloj: un segundo son cinco minutos.
 class _EnSitio extends StatefulWidget {
   const _EnSitio(this.a, {super.key, required this.alSalir, required this.alGuardar});
   final Aldea a;
@@ -84,7 +84,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
     final v = a.visita;
     if (v == null) return;
     if (!_parado && !_abierto && a.asuntos.isEmpty) {
-      _debe += dt * (_deprisa ? 18 : 7);
+      _debe += dt * (_deprisa ? 15 : 5);
       while (_debe >= 1 && a.visita != null) {
         _debe -= 1;
         m.avanza();

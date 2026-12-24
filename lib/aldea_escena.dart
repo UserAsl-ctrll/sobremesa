@@ -78,11 +78,13 @@ void _humo(Canvas c, Offset o, double reloj) {
 }
 
 /// El aro que llevas tú, de oro, y quien tienes elegido, blanco.
-void _anillo(Canvas c, Offset o, double reloj, {Color k = const Color(0xFFFFC94A), double r = .56}) {
+void _anillo(Canvas c, Offset o, double reloj, {Color k = const Color(0xFFFFC94A), double r = .56, double? lleva}) {
   final z = r + sin(reloj * 4) * .03;
   c
     ..drawCircle(o + const Offset(0, .05), z, raya(tinta, .14))
     ..drawCircle(o + const Offset(0, .05), z, raya(k, .08));
+  // Lo que lleva hecho de su tarea, en naranja.
+  if (lleva != null) c.drawArc(Rect.fromCircle(center: o + const Offset(0, .05), radius: z), -pi / 2, 2 * pi * lleva, false, raya(brasa, .1));
 }
 
 /// Una pancarta, o una antorcha si la cosa ha ido a más.
@@ -130,6 +132,16 @@ extension _Escena on MapaPintor {
         final f = hacia(centro);
         if (p.globo == 'fiesta' && p.globoHasta > a.paso || f.distance > 5.5) return Gesto(Pose.pie, mira: f);
         return Gesto(Pose.sentada, mira: f, detras: (c, o) => c.en(o - f / max(.1, f.distance) * .1, () => c.pieza('banco', Offset.zero), giro: f.direction));
+      case Hace.almuerzo:
+        // Un cuenco que humea. En la barca, sin salir de ella.
+        final f = hacia(centro), cerca = f.distance < 5.5, barca = !cerca && p.oficio == Oficio.pescador && a.sabe(Invento.barca), d = cerca ? f / max(.1, f.distance) : const Offset(0, 1);
+        return Gesto(Pose.sentada, mira: d, detras: (c, o) => barca ? c.cosa('barco1', o) : c.en(o - d * .1, () => c.pieza('banco', Offset.zero), giro: d.direction), delante: (c, o) {
+          final q = o + d * .36, t = (reloj * .4 + p.id * .3) % 1;
+          c
+            ..bulto(redondo(q, .13), maderaClara, grueso: .02, borde: .035)
+            ..drawCircle(q, .08, Paint()..color = const Color(0xFFD98A3D));
+          _soplo.pon(c, q + Offset(t * .15, -t * .45), esc: .1 + t * .14, alfa: .7 * (1 - t));
+        });
       case Hace.charla || Hace.busca:
         return Gesto(Pose.pie, mira: hacia(a.yo.sitio));
       case Hace.boda:
@@ -148,25 +160,25 @@ extension _Escena on MapaPintor {
     }
     switch (p.oficio!) {
       case Oficio.lenador:
-        final (g, t) = _golpe(p.id, 1.1);
+        final (g, t) = _golpe(p.id, 1.5);
         final (x, y, _) = p.arbol >= 0 ? a.terreno.bosque[p.arbol] : (p.sitio.x + 1, p.sitio.y, 0);
         final d = Offset(x, y) - o;
         if (p.arbol >= 0) golpeados.add(p.arbol);
         return Gesto(Pose.golpea, golpe: g, util: true, mira: d, delante: (c, o) => _saltan(c, o + d / max(.1, d.distance) * .75, t, const [Color(0xFFF0C98A), Color(0xFFC08A57)]));
       case Oficio.cantero:
-        final (g, t) = _golpe(p.id, 1.3);
+        final (g, t) = _golpe(p.id, 1.7);
         final d = hacia(a.terreno.cantera);
         return Gesto(Pose.golpea, golpe: g, util: true, mira: d, delante: (c, o) => _saltan(c, o + d / max(.1, d.distance) * .8, t, const [Colors.white, Color(0xFFFFD27A), humo], fuerza: 1));
       case Oficio.constructor when p.lleva.isEmpty:
-        final (g, t) = _golpe(p.id, .7);
+        final (g, t) = _golpe(p.id, 1.1);
         final casa = a.casas.where((h) => h.enObra && h.sitio.a(p.sitio) < 3.2).firstOrNull?.sitio, d = casa == null ? o - const Offset(28, 28) : hacia(casa);
         return Gesto(Pose.golpea, golpe: g, util: true, mira: d, delante: (c, o) => _saltan(c, o + d / max(.1, d.distance) * .7, t, const [Color(0xFFFFD27A), Color(0xFFF0C98A)], n: 4, fuerza: .5));
       case Oficio.herrero:
-        final (g, t) = _golpe(p.id, .9);
+        final (g, t) = _golpe(p.id, 1.3);
         return Gesto(Pose.golpea, golpe: g, util: true, mira: const Offset(1, 0), detras: a.hay(Edificio.taller) ? null : (c, o) => c.cosa('yunque', o + const Offset(.8, .05)), delante: (c, o) => _saltan(c, o + const Offset(.75, 0), t, const [Colors.white, Color(0xFFFFD27A), brasa], n: 8));
       case Oficio.pescador:
         // Lanza, espera, y a veces pica.
-        final t = (reloj * .11 + p.id * .29) % 1, d0 = a.sabe(Invento.barca) ? Offset(dir ? 2 : -2, 1) : hacia(a.terreno.vuelve(const Punto(6.25, 49))), d = d0 / max(.1, d0.distance) * 2.6, pica = t > .82, sube = t > .9 ? (t - .9) / .1 : 0.0;
+        final t = (reloj * .07 + p.id * .29) % 1, d0 = a.sabe(Invento.barca) ? Offset(dir ? 2 : -2, 1) : hacia(a.terreno.vuelve(const Punto(6.25, 49))), d = d0 / max(.1, d0.distance) * 2.6, pica = t > .82, sube = t > .9 ? (t - .9) / .1 : 0.0;
         return Gesto(Pose.pie, util: true, mira: d, detras: a.sabe(Invento.barca) ? (c, o) => c.cosa('barco1', o, giro: d.direction) : null, delante: (c, o) {
           final f = o + d + Offset(0, sin(reloj * (pica ? 14 : 2) + p.id) * (pica ? .08 : .03)), punta = o + d / 2.6 * .95, cae = Offset.lerp(f, punta, sube)!, onda = (reloj * (pica ? 3 : .5) + p.id * .2) % 1;
           c.drawLine(punta, cae, raya(const Color(0xCCF1F3F5), .025));
@@ -180,7 +192,7 @@ extension _Escena on MapaPintor {
         });
       case Oficio.cazador:
         // Acecha, apunta y suelta. El ciervo a veces se entera.
-        final t = (reloj * .16 + p.id * .23) % 1, d = Offset(dir ? 2.9 : -2.9, dir ? -.4 : .6), pone = t > .35;
+        final t = (reloj * .09 + p.id * .23) % 1, d = Offset(dir ? 2.9 : -2.9, dir ? -.4 : .6), pone = t > .35;
         return Gesto(pone ? Pose.pie : Pose.agachada, util: pone, mira: d, detras: (c, o) {
           final huye = t > .8 ? (t - .8) * 5 : 0.0;
           if (huye < .95) bicho(c, o + d * (1 + huye * 1.6), Especie.ciervo, 0, giro: d.direction + (huye > 0 ? 0 : .8), anda: huye > 0 ? reloj * 20 : null);
@@ -194,10 +206,10 @@ extension _Escena on MapaPintor {
       case Oficio.explorador:
         return Gesto(Pose.agachada, mira: lado_, delante: (c, o) => _saltan(c, o + lado_ * .5, (reloj * 1.4 + p.id * .3) % 1, const [humo, Color(0xFFC9C4BC)], n: 5, fuerza: .5));
       case Oficio.carnicero:
-        final (g, t) = _golpe(p.id, 1);
+        final (g, t) = _golpe(p.id, 1.5);
         return Gesto(Pose.golpea, golpe: g, util: true, mira: const Offset(1, 0), detras: (c, o) => c.cosa('tajo', o + const Offset(.85, 0)), delante: (c, o) => _saltan(c, o + const Offset(.8, 0), t, const [rojoA, Color(0xFFE38BA5)], n: 4, fuerza: .4));
       case Oficio.inventor:
-        final (g, t) = _golpe(p.id, 1.6);
+        final (g, t) = _golpe(p.id, 2.1);
         return Gesto(Pose.golpea, golpe: g, util: true, mira: const Offset(1, 0), detras: a.hay(Edificio.taller) ? null : (c, o) => c.cosa('mesa', o + const Offset(.95, 0)), delante: (c, o) => _saltan(c, o + const Offset(.9, 0), t, const [Color(0xFF8FC0DE), Colors.white, Color(0xFFFFD27A)], n: 8, fuerza: 1));
       case Oficio.sanador:
         return Gesto(Pose.agachada, mira: const Offset(-1, 0));
@@ -221,7 +233,8 @@ extension _Escena on MapaPintor {
       return;
     }
     final ayuda = y.ayuda && !va ? con?.oficio : null, golpea = const {Oficio.lenador, Oficio.cantero, Oficio.constructor, Oficio.herrero, Oficio.carnicero}.contains(ayuda);
-    final (g, _) = _golpe(1, 1.1);
+    final (g, _) = _golpe(1, 1.4);
+    final pie = m.zancada(Mundo.tu, o, dt);
     final mira = va ? d : con != null ? deP(m.donde(con.id, con.sitio)) - o : const Offset(.2, 1), giro = m._gira(Mundo.tu, mira.direction, dt);
     if (y.destino case final p? when con == null) {
       final t = m.reloj % 1;
@@ -231,7 +244,7 @@ extension _Escena on MapaPintor {
     }
     suma(o.dy + .01, () {
       _anillo(c, o, m.reloj, r: .56 * talla);
-      minion(c, o, pinta, giro: giro, anda: va ? m.reloj * 11 : null, pose: golpea ? Pose.golpea : ayuda != null ? Pose.agachada : Pose.pie, golpe: g, util: ayuda, esc: talla);
+      minion(c, o, pinta, giro: giro, anda: va ? pie : null, pose: golpea ? Pose.golpea : ayuda != null ? Pose.agachada : Pose.pie, golpe: g, util: ayuda, esc: talla);
     });
   }
 

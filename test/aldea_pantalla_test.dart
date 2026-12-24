@@ -128,14 +128,19 @@ void main() {
 
   testWidgets('el tiempo corre, se para al abrir un panel y sigue al cerrarlo', (t) async {
     final a = vivida(3, 5);
+    // De mañana y sin ataque, que con uno baja solo a velocidad 1.
+    while (a.ataque || a.hora < 8 || a.hora > 12 || a.asuntos.isNotEmpty) {
+      a.asuntos.isEmpty ? a.tic() : a.responde(0);
+    }
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
     final p0 = a.paso;
     await t.tap(k('prisa'));
     await t.tap(k('corre'));
-    for (var i = 0; i < 20; i++) {
+    var i = 0;
+    for (; i < 80 && a.paso < p0 + 4; i++) {
       await t.pump(const Duration(milliseconds: 50));
     }
-    expect(a.paso, greaterThan(p0 + 5));
+    expect(i, inInclusiveRange(25, 60), reason: 'el tiempo corre, pero con calma: cuatro pasos a velocidad 2 son dos segundos');
     await manda(t, 'panel_economia');
     await t.pumpAndSettle();
     final p1 = a.paso;

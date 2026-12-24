@@ -165,6 +165,15 @@ class Mundo extends ChangeNotifier {
     return _giros[id] = ya + d * (1 - exp(-dt * 11));
   }
 
+  /// Por dónde va cada pie: la zancada sale de lo que se ha andado, así nadie patina ni corre en el sitio.
+  final _zancadas = <int, (Offset, double)>{};
+  double zancada(int id, Offset o, double dt) {
+    final (antes, fase) = _zancadas[id] ?? (o, id * 1.7);
+    final d = (o - antes).distance, r = fase + (d > 3 ? 0 : min(d * 6, dt * 15));
+    _zancadas[id] = (o, r);
+    return r;
+  }
+
   void anade(String que, Punto s, {String texto = '', String icono = '', Color color = Colors.white}) {
     efectos
       ..removeWhere((e) => reloj - e.nace > 3)
@@ -424,7 +433,7 @@ class MapaPintor extends CustomPainter {
       final o = deP(m.donde(b.id, b.sitio));
       if (!ve(o) || lejos && !b.vive && b.especie != Especie.lobo) continue;
       final viene = m.antes[b.id], d = viene == null ? Offset.zero : deP(b.sitio) - deP(viene), va = d.distance > .04;
-      final g = m._gira(b.id, va ? d.direction : m._giros[b.id] ?? b.id * 2.4, dt), mueve = va ? reloj * 11 + b.id : null;
+      final g = m._gira(b.id, va ? d.direction : m._giros[b.id] ?? b.id * 2.4, dt), pie = m.zancada(b.id, o, dt), mueve = va ? pie : null;
       cosas.add((o.dy, () => bicho(c, o, b.especie, b.id, giro: g + (va ? 0 : sin(reloj * .4 + b.id) * .25), anda: mueve, esc: talla)));
     }
     final conocidas = {for (final f in a.conocidas) f.bando};
@@ -432,7 +441,7 @@ class MapaPintor extends CustomPainter {
       final o = deP(m.donde(p.id, p.sitio));
       if (!ve(o)) continue;
       final va = p.destino != null && p.sitio.a(p.destino!) > .2, cama = !va && (p.hace == Hace.duerme || p.hace == Hace.cama), casa = a.casas.where((h) => h.hecha && h.que != Edificio.hoguera && bajo(h, p.sitio)).firstOrNull;
-      final pinta = Pinta.de(p);
+      final pinta = Pinta.de(p), pie = m.zancada(p.id, o, dt);
       if (cama) {
         final vuelta = casa == null ? p.id.isOdd : p.sitio.x > casa.sitio.x, z = casa == null ? o : o + Offset(vuelta ? .25 : -.25, 0);
         if (p.hace == Hace.duerme && (casa == null || p.plaza % 3 == 0)) duermen.add((z + const Offset(.1, -.45), p.id));
@@ -449,13 +458,13 @@ class MapaPintor extends CustomPainter {
       final cercaTuyo = !va && g?.pose != Pose.golpea && p.hace != Hace.trabaja && p.sitio.a(a.yo.sitio) < 3.2 && a.enPie && !a.fuera;
       final rumbo = va ? deP(p.destino!) - deP(p.sitio) : cercaTuyo ? (p.fase > 0 ? o - tu : tu - o) : g?.mira ?? Offset(sin(reloj * .13 + p.id * 2.1), 1.2);
       final giro = m._gira(p.id, rumbo.distance < .01 ? pi / 2 : rumbo.direction, dt), fiesta = p.globo == 'fiesta' && p.globoHasta > a.paso;
-      final lleva = p.lleva == 'tabla' ? 'tabla' : p.carga < 1 || !va && p.hace == Hace.trabaja ? '' : p.lleva == 'comida' && p.oficio == Oficio.pescador ? 'pescado' : p.lleva;
+      final lleva = p.lleva == 'tabla' ? 'tabla' : p.carga < 1 || !va && (p.hace == Hace.trabaja || p.hace == Hace.almuerzo) ? '' : p.lleva == 'comida' && p.oficio == Oficio.pescador ? 'pescado' : p.lleva;
       cosas.add((o.dy, () {
-        if (p.id == m.elegida) _anillo(c, o, reloj, k: Colors.white, r: .56 * talla);
+        if (p.id == m.elegida) _anillo(c, o, reloj, k: Colors.white, r: .56 * talla, lleva: a.tarea(p).$2);
         g?.detras?.call(c, o);
         minion(c, o, pinta,
             giro: giro,
-            anda: va ? reloj * 11 + p.id : null,
+            anda: va ? pie : null,
             pose: g?.pose ?? Pose.pie,
             golpe: g?.golpe ?? 0,
             arma: protesta ? null : g?.arma ?? (va && p.oficio == Oficio.guardia ? a.mejorArma : null),
@@ -473,9 +482,9 @@ class MapaPintor extends CustomPainter {
     for (final x in a.zombis) {
       final o = deP(m.donde(x.id, x.sitio));
       if (!ve(o)) continue;
-      final viene = m.antes[x.id], d = viene == null ? const Offset(28, 28) - o : deP(x.sitio) - deP(viene), va = d.distance > .03, corre = x.tipo == Muerto.corredor;
+      final viene = m.antes[x.id], d = viene == null ? const Offset(28, 28) - o : deP(x.sitio) - deP(viene), va = d.distance > .03, pie = m.zancada(x.id, o, dt);
       final g = m._gira(x.id, va ? d.direction : (const Offset(28, 28) - o).direction, dt);
-      cosas.add((o.dy, () => criatura(c, o, x.tipo, a.plaga.index, x.id.abs(), giro: g, anda: reloj * (corre ? 13 : 6) + x.id, golpe: va ? 0 : (sin(reloj * 7 + x.id) + 1) / 2, esc: talla)));
+      cosas.add((o.dy, () => criatura(c, o, x.tipo, a.plaga.index, x.id.abs(), giro: g, anda: pie, golpe: va ? 0 : (sin(reloj * 7 + x.id) + 1) / 2, esc: talla)));
     }
     cosas.sort((x, y) => x.$1.compareTo(y.$1));
     for (final (_, f) in cosas) {
@@ -496,7 +505,7 @@ class MapaPintor extends CustomPainter {
     }
     // ---- Las copas, por encima de quien pasa por debajo.
     for (final (o, r, v, k) in copas) {
-      final hacha = golpeados.contains(k), mueve = quieto ? 0.0 : hacha ? sin(reloj * 26) * .05 * ((reloj / 1.1) % 1 < .6 ? 0 : 1) : sin(reloj * .8 + o.dx) * .012;
+      final hacha = golpeados.contains(k), mueve = quieto ? 0.0 : hacha ? sin(reloj * 26) * .05 * ((reloj / 1.5) % 1 < .6 ? 0 : 1) : sin(reloj * .8 + o.dx) * .012;
       final tapa = !lejos && ((tu - o).distance < r * 1.4 || buscada != null && (deP(m.donde(buscada.id, buscada.sitio)) - o).distance < r * 1.4);
       c.pieza(arbol(v, t), o + Offset(mueve, 0), esc: r, alfa: tapa ? .5 : 1);
     }

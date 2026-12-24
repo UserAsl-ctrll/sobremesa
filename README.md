@@ -34,6 +34,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | El botón «Ahora» de Empalizada: qué toca hacer | `lib/aldea_guia.dart`: una lista de pasos, de más a menos urgentes. Se mide con un robot que solo pulsa ese botón: `dart run herramientas/aldea.dart 40 "solo el botón" suave` |
 | La memoria de cada persona de Empalizada, y si sabe que le obligas | `lib/aldea_conciencia.dart`. Se mide con `dart run herramientas/aldea.dart conciencia` |
 | Menús, letra, iconos y caras de Empalizada | `lib/aldea_materiales.dart` (madera, pergamino y troncos), `lib/aldea_piezas.dart` (todas las piezas), `lib/aldea_retrato.dart` (las caras) y `assets/aldea` (los iconos) |
+| Cuánto dura el día de Empalizada, a qué hora hace cada cual lo suyo y qué se lee al tocar a alguien | `lib/aldea_jornada.dart` |
 | El cerebro de cada persona de Empalizada | `lib/aldea_cerebro.dart`. Se mide con `dart run herramientas/aldea.dart cerebro` |
 | Por dónde vienen las hordas y las barricadas | `lib/aldea_hordas.dart` |
 | El valle de Empalizada | Dónde cae cada cosa, en `lib/aldea_terreno.dart`; el suelo, en `lib/aldea_suelo.dart` y `shaders/valle.frag`; los árboles, en `lib/aldea_bosque.dart` |

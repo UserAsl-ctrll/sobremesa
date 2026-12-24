@@ -179,7 +179,7 @@ class SitioPintor extends CustomPainter {
       final giro = m._gira(id, (va ? d : mira ?? Offset(sin(reloj * .2 + id * 2.1), 1.1)).direction, dt);
       cosas.add((o.dy, () {
         if (tu || id == m.elegido - 1000) _anillo(c, o, reloj, k: tu ? const Color(0xFFFFC94A) : Colors.white);
-        minion(c, o, pinta, giro: giro, anda: va ? reloj * 11 + id : null, pose: trabaja ? (busca && !pega ? Pose.agachada : Pose.golpea) : Pose.pie, golpe: t < .4 ? 0 : t < .5 ? (t - .4) * 10 : 1, arma: pega ? a.mejorArma : null, util: busca && !pega ? util : null);
+        minion(c, o, pinta, giro: giro, anda: va ? reloj * 8 + id : null, pose: trabaja ? (busca && !pega ? Pose.agachada : Pose.golpea) : Pose.pie, golpe: t < .4 ? 0 : t < .5 ? (t - .4) * 10 : 1, arma: pega ? a.mejorArma : null, util: busca && !pega ? util : null);
         if (busca && !va) _saltan(c, o + Offset.fromDirection(giro, .5), t, const [humo, Color(0xFFC9C4BC)], n: 5, fuerza: .5);
       }));
     }

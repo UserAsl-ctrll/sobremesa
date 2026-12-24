@@ -184,7 +184,7 @@ extension Cerebro on Aldea {
       final m = sesoDe(p), i = m.hasta > paso - pasosPorHora ? m.idea : null;
       m
         ..cansa = (m.cansa + switch (p.hace) { Hace.trabaja || Hace.entrega || Hace.pelea => 3.4, Hace.duerme || Hace.cama => -7.0, Hace.casa => -14.0, _ => -1.0 }).clamp(0, 100)
-        ..sola = (m.sola + switch (p.hace) { Hace.fuego || Hace.boda || Hace.charla || Hace.pasea => -10.0, Hace.cuida || Hace.corrillo => -6.0, _ => 1.2 }).clamp(0, 100);
+        ..sola = (m.sola + switch (p.hace) { Hace.fuego || Hace.almuerzo || Hace.boda || Hace.charla || Hace.pasea => -10.0, Hace.cuida || Hace.corrillo => -6.0, _ => 1.2 }).clamp(0, 100);
       switch (i) {
         case Idea.pica when p.hace == Hace.pica && comida > 2:
           comida -= 1;

@@ -236,9 +236,6 @@ class AldeaJuego extends StatefulWidget {
   State<AldeaJuego> createState() => _AldeaJuegoState();
 }
 
-/// Pasos por segundo. Un día son 144. El último, para pasar el rato hasta que haga falta alguien.
-const _ritmos = [0.0, 3.0, 9.0, 24.0, 48.0];
-
 class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   late final Mundo mundo = Mundo(widget.aldea, widget.semilla);
   late final Ticker _reloj = createTicker(_late);
@@ -380,8 +377,10 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     final dt = min(.1, (t - _ultimo).inMicroseconds / 1e6);
     _ultimo = t;
     mundo.reloj += dt;
-    // De noche, sin nada que ver, el tiempo corre el doble.
-    _debe += dt * _ritmos[ritmo] * (a.fuera || !a.ataque && !a.guerra && (a.hora < 6 || a.hora > 22.2) ? 2 : 1);
+    // De día, con calma. De noche, si no pasa nada, corre.
+    // Si vas andando, no se te hace esperar.
+    final paso = a.yo.destino != null && !a.ataque && !a.guerra ? max(ritmos[ritmo], ritmos[2]) : ritmos[ritmo];
+    _debe += dt * paso * (a.fuera ? prisaDeViaje : !a.ataque && !a.guerra && (a.hora < 6 || a.hora > 22.6) ? prisaDeNoche : 1);
     var cambia = false;
     while (_debe >= 1) {
       _debe -= 1;
@@ -402,10 +401,9 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         Sonido.toca('campana');
         return;
       }
-      if (a.paso % 3 == 0) {
-        cambia = true;
-        _miraConsejos();
-      }
+      // Despacio, el reloj va de diez en diez minutos.
+      if (ritmo < 3 || a.paso % 3 == 0) cambia = true;
+      if (a.paso % 3 == 0) _miraConsejos();
       if (a.oferta.isNotEmpty && !a.fuera && a.asuntos.isEmpty) {
         _debe = 0;
         _pon(0);

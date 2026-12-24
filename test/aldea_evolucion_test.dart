@@ -41,7 +41,8 @@ void main() {
     final antes = a.casas.length;
     a.ajusta(Sector.obras, 0);
     a.madera = 400;
-    hasta(a, 4, reparte: false);
+    // Se dice que no a todo: si alguien pide pasar a construir y se le deja, sí que habría quien construya.
+    hasta(a, 4, r: 1, reparte: false);
     expect(a.casas.length, antes);
     a.ajusta(Sector.obras, 3);
     hasta(a, 6, reparte: false);

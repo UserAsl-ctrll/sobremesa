@@ -70,6 +70,11 @@ void main() {
     testWidgets('sales en persona, rebuscas y vuelves ($n)', (t) async {
       final a = Aldea(semilla: 7, gobierno: Gobierno.democracia, fundada: true, invierno: Invierno.suave);
       hasta(a, 5);
+      // Con un ataque no se sale: se espera a la mañana.
+      while (a.ataque || a.hora < 8) {
+        a.asuntos.clear();
+        a.tic();
+      }
       a.asuntos.clear();
       a.expediciones.clear();
       a

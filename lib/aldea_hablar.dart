@@ -17,6 +17,15 @@ Widget _lazo(Aldea a, Persona p, {bool barra = true}) {
 
 String _fe(Persona p) => p.palabra.n < 1 ? 'Todavía no sabe si cumples lo que dices' : p.palabra.media > .7 ? 'Se fía de tu palabra' : p.palabra.media > .45 ? 'Tiene dudas de tu palabra' : 'No se cree lo que prometes';
 
+/// Qué tiene entre manos y cuánto lleva.
+Widget _loQueHace(Aldea a, Persona p) {
+  final (t, x) = a.tarea(p);
+  return Row(key: const ValueKey('lo_que_hace'), children: [
+    Expanded(flex: 3, child: Text(t, maxLines: 2, style: ax(Letra.texto))),
+    if (x != null) ...[const SizedBox(width: 10), Expanded(flex: 2, child: _barra(x, color: Tono.comida))],
+  ]);
+}
+
 /// Sale abajo al tocar a alguien. El mapa sigue vivo detrás.
 class _BarraPersona extends StatelessWidget {
   const _BarraPersona(this.a, this.p, {required this.alHacer, required this.alVer, required this.alCerrar, required this.alDecir});
@@ -78,6 +87,8 @@ class _BarraPersona extends StatelessWidget {
           const SizedBox(width: 8),
           _redonda('i_cierra', 'Cerrar', alCerrar, key: const ValueKey('cierra_barra')),
         ]),
+        const SizedBox(height: 8),
+        _loQueHace(a, p),
         if (a.puedeEducar(p)) ...[const SizedBox(height: 8), _educa(a, p, alDecir)],
         const SizedBox(height: 10),
         Row(children: [

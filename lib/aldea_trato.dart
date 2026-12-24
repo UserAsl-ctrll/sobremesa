@@ -294,7 +294,7 @@ extension Trato on Aldea {
       }
     }
     if (yo.destino case final d? when !quieto) {
-      yo.sitio = _seco(_camina(yo.sitio, d, yo.salud < 40 ? 1 : 1.7));
+      yo.sitio = _seco(_camina(yo.sitio, d, yo.salud < 40 ? 1.2 : 2.2));
       if (yo.sitio.a(d) < .3) yo.destino = null;
     }
     if (yo.ayuda) {
