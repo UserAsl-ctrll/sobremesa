@@ -187,6 +187,8 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             const SizedBox(height: 12),
             _tarjetaAventura(),
             const SizedBox(height: 12),
+            _Modo('mazmorra', 'La mazmorra', MazmorraPantalla.resumen(m), const [('rey', 0)], () => _va(MazmorraPantalla(memoria: m))),
+            const SizedBox(height: 12),
             _Modo('mas', 'Más', _hayHoy ? 'El combate de hoy, partidas cortas y escuela' : 'Partidas cortas, escuela y hallazgos', const [('peon', 0)], () => _va(MasPantalla(memoria: m))),
           ]),
         ),

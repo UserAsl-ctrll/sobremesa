@@ -18,6 +18,7 @@ import 'polvora_cuaderno.dart';
 import 'polvora_escena.dart';
 import 'polvora_traje.dart';
 import 'polvora_hazanas.dart';
+import 'polvora_mazmorra_reglas.dart';
 import 'polvora_red.dart';
 import 'polvora_reglas.dart';
 import 'polvora_salon.dart';
@@ -28,6 +29,7 @@ import 'sonido.dart';
 part 'polvora_album.dart';
 part 'polvora_aventura.dart';
 part 'polvora_duelo.dart';
+part 'polvora_mazmorra.dart';
 part 'polvora_menu.dart';
 
 /// Lo que solo vale en el tablero de 8 × 8.
@@ -164,12 +166,15 @@ const _nombresDuo = ['Marfil', 'Medianoche'];
 
 /// Marco propio de Pólvora: fondo de noche y letra que no crece hasta romper el tablero.
 class _Marco extends StatelessWidget {
-  const _Marco({required this.titulo, required this.child, this.extra, this.lugar = 0, this.partes});
+  const _Marco({required this.titulo, required this.child, this.extra, this.lugar = 0, this.partes, this.ayuda});
   final String titulo;
   final int lugar;
 
   /// Las partes que hay en juego, para explicar solo esas. Sin nada, las del tablero grande.
   final int? partes;
+
+  /// Lo que se explica en vez de las reglas del tablero.
+  final List<Widget>? ayuda;
   final Widget child;
   final Widget? extra;
   @override
@@ -188,7 +193,7 @@ class _Marco extends StatelessWidget {
                     IconButton(tooltip: 'Volver', onPressed: () => Navigator.maybePop(context), icon: const Dibujo('atras', 26)),
                     Expanded(child: Text(titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(20))),
                     ?extra,
-                    IconButton(tooltip: 'Cómo se juega', onPressed: () => _hoja(context, 'Cómo se juega', _lasReglas(partes ?? Parte.grande(99))), icon: const Dibujo('ayuda', 24)),
+                    IconButton(tooltip: 'Cómo se juega', onPressed: () => _hoja(context, 'Cómo se juega', ayuda ?? _lasReglas(partes ?? Parte.grande(99))), icon: const Dibujo('ayuda', 24)),
                   ]),
                   Expanded(child: child),
                 ]),

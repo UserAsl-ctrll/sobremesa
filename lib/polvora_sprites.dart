@@ -814,6 +814,9 @@ const iconos = {
   'trinchera': ['.b..b..b', 'bb.bb.bb', 'bn.bn.bn', 'hhhhhhhh', 'bn.bn.bn', 'bn.bn.bn', 'hhhhhhhh', 'bn.bn.bn'],
   'llano': ['........', '........', '........', 'gggggggg', 'ghghghgh', 'hghghghg', 'uuuuuuuu', '........'],
   'pozo': ['........', '.gggggg.', 'gooooooh', 'gooooooh', 'gooooooh', '.hhhhhh.', '........', '........'],
+  // Los de la mazmorra.
+  'llave': ['..tyyyt....', '.tyoooyt...', '.yo...oy...', '.yo...oy...', '.tyoooyt...', '..tyyyt....', '....y......', '....yyy....', '....y......', '....yyyy...', '....t......'],
+  'corazon': ['...........', '.rrr...rrr.', 'rwwrr.rrrrr', 'rwrrrrrrrrr', 'rrrrrrrrrrr', 'rrrrrrrrrrq', '.rrrrrrrrq.', '..rrrrrrq..', '...rrrrq...', '....rrq....', '.....q.....'],
   // Los de los menús: once por once.
   'atras': ['...........', '....yy.....', '...yyy.....', '..yyy......', '.yyyyyyyyy.', 'yyyyyyyyyyt', '.yyyyyyyyyt', '..yyy.ttttt', '...yyy.....', '....yy.....', '.....t.....'],
   'adelante': ['...........', '.....yy....', '.....yyy...', '......yyy..', '.yyyyyyyyy.', '.yyyyyyyyyy', '.yyyyyyyyyt', '.ttttyyyt..', '.....yyyt..', '.....yyt...', '......t....'],

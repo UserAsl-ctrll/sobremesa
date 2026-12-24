@@ -1003,6 +1003,13 @@ class Escena extends ChangeNotifier {
           if (v != null) await _remata(v, false);
           _actores.remove(a);
           await _suelta();
+        case Suceso.herida:
+          // Solo pasa en la mazmorra: el rey pierde una vida. Sin nadie que le dé, es que cae el techo.
+          _suena(b < 0 ? 'derrumbe' : 'baja', true);
+          _temblor = b < 0 ? 1 : .7;
+          letrero(_x(a), _y(a), '−1', sangre);
+          _salpica(_x(a), _y(a) - (b < 0 ? 1 : 0), b < 0 ? const [gris, Color(0xFF6F68A8), hueso] : const [sangre, hueso, Color(0xFFB5173F)], 26, 3, lado: 1 / 9, vida: .6);
+          await _anima(320, (k) => yo?..golpe = (k * 6).floor().isEven && k < 1 ? .8 : 0..ladeo = .12 * sin(k * pi * 4) * (1 - k));
         case Suceso.otraVez:
           letrero((ancho - 1) / 2, (alto - 1) / 2, '¡OTRA VEZ!', cian);
           _suena('moneda8');
@@ -1181,6 +1188,9 @@ class TableroPintor extends CustomPainter {
   final Jugada? ultima;
   final int lugar, via, faltan;
 
+  /// Lo que hay entre el suelo y las piezas, para quien añada algo suyo al tablero.
+  void bajo(Canvas c, double u) {}
+
   @override
   void paint(Canvas c, Size z) {
     final Lugar(:losa1, :losa2, canto: tierra) = lugares[lugar];
@@ -1258,6 +1268,7 @@ class TableroPintor extends CustomPainter {
       c.restore();
     }
     _luces(c, z, u);
+    bajo(c, u);
     if (sel case final s?) {
       for (final r in [Rect.fromLTWH(s % e.ancho * u, s ~/ e.ancho * u, u, u)]) {
         c.drawRect(r.deflate(p), Paint()..color = noche..style = PaintingStyle.stroke..strokeWidth = 2 * p..isAntiAlias = false);

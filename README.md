@@ -7,7 +7,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda y partidas cortas en tableros pequeños | 1 contra el móvil, o 2, cada cual en el suyo o los dos en uno; a solas, también la aventura, el combate de hoy y un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas y partidas cortas en tableros pequeños | 1 contra el móvil, o 2, cada cual en el suyo o los dos en uno; a solas, también la aventura, la mazmorra, el combate de hoy y un asalto de nueve tableros con jefes |
 | **Empalizada** | Simulador de gobierno. Un valle entero en invierno, dieciocho personas con memoria, un muro y zombis fuera. Siempre hay una frase que dice qué pasa y un botón que lo hace. Vives entre ellas con tu propio personaje: hablas, prometes, regalas y te ganas a cada una, o te haces enemigos. Aprenden solas y hay animales. Tú llevas la economía y las decisiones gordas; la aldea crece sola, de cuatro tiendas a una villa de piedra. Democracia, dictadura o comunismo, facciones que se organizan solas, máquinas en las puertas, expediciones a las que puedes ir en persona y otras tres aldeas que puedes visitar, hasta la primavera. Lo que viven les cambia el carácter, cada cual entiende las noticias a su manera y tiene sus propios planes, y hasta cinco inviernos separados por años | 1 |
 | **Póker** | Se aprende jugando: ocho clases y consejos en plena partida. Seis tipos con fichas de mentira, mesa de fieltro y tomates que volar. Quien queda en último lugar paga prenda | 1 contra hasta cinco rivales de la app, sin internet; de 2 a 6 en un solo móvil que se pasa; o cada cual con el suyo en la misma wifi |
 
@@ -61,7 +61,8 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Qué entra en un duelo «Sencillo» y qué en uno «Con todo», y en qué orden se estrenan las cosas en el 8 × 8 (`estrenos`) | `Parte` en `lib/polvora_reglas.dart` |
 | Tablero de 8 × 8: cuántas barreras (`cuantosMuros`), cuándo dan las doce (`doce`) y cuánto sube o baja el nivel (`Partida.ajusta`) | `lib/polvora_reglas.dart`; después, `dart run herramientas/polvora.dart grande 40` |
 | Menús de Pólvora | `lib/polvora_menu.dart` |
-| Letra, botones, piezas con cara y decorados de todo lo que no es el tablero | `lib/polvora_traje.dart`. Un icono nuevo es un `.webp` blanco de 128 × 128 en `assets/polvora/` |
+| Letra, botones, cajas y decorados de todo lo que no es el tablero, a píxel como él | `lib/polvora_traje.dart`. Un icono nuevo son unas filas de letras más en `iconos`, en `lib/polvora_sprites.dart` |
+| La mazmorra: cartas (`Truco`), mazo de empezar (`inicial`), sótanos, vidas y dureza (`niveles`) | `lib/polvora_mazmorra_reglas.dart`, y después `dart run herramientas/mazmorra.dart`. La pantalla, `lib/polvora_mazmorra.dart` |
 | Cuánto se despista la app en cada nivel de Pólvora | `cabezas` y `Cabeza.para` en `lib/polvora_reglas.dart` |
 | Pantallas de la aventura | `lib/polvora_aventura.dart` |
 | Quién vuelve a ayudar o a vengarse (`Cuenta`), las apuestas (`encargo`), la crónica y las siguientes vueltas (`Viaje.otra`) | `lib/polvora_viaje.dart` |
@@ -98,6 +99,12 @@ En la aventura es parecido:
 `Viaje.tino` va de 0 a 12: sube al ganar sin perder a nadie y baja con cada derrota. De él salen cuántas jugadas ve la app y cuánta gente trae, y desde 4, también lo que sabe hacer.
 Antes de cada combate se dice cómo van a jugar. La medida que hay que cuidar es cuántas veces gana a la primera quien empieza: ningún combate debería bajar de la mitad.
 
+### Cómo está medida La mazmorra
+
+Un rey solo baja nueve sótanos con un mazo de cartas que mueven como las piezas. Todo está a la vista, así que lo que se mide es cuánto piensa quien juega.
+Con 160 bajadas simuladas en el primer nivel: a lo loco no sale nadie, mirando una carta sale el 3 %, y mirando dos, el 73 %. Los sótanos donde más se cae son el 6 y el 9, los de jefe.
+Cada vez que se sale, la siguiente bajada es más dura: en el último nivel, mirando dos cartas sale el 22 %. Son jugadores simulados, no personas.
+
 ### Probar Pólvora con alguien
 
 Deja el móvil, no expliques nada y mira. En el menú está el cuaderno de pruebas: cuánto tardó en mover la primera pieza, dónde perdió más, dónde dejó de jugar y si volvió otro día.
@@ -132,10 +139,11 @@ dart run herramientas/polvora.dart grande 40              # 8 × 8: cuánto gana
 dart run herramientas/polvora.dart profundidad             # opciones por turno, remontadas y recetas que se usan
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
 dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la primera, combate a combate, quien empieza (o normal, experto)
+dart run herramientas/mazmorra.dart 160 0                # La mazmorra: hasta dónde llega cada tipo de jugador, por nivel (0 a 3)
 dart run herramientas/aldea.dart                          # cuánto dura la aldea con nueve formas de gobernar. Al final se puede poner suave, duro o cruel
 dart run herramientas/aldea.dart cronica 3                # la historia entera de una partida
 dart run herramientas/poquer.dart                         # cuánto gana la app al póker contra varias formas de jugar
 dart run herramientas/poquer.dart consejos 65 texas        # cuánto gana quien hace siempre caso a los consejos
 ```
 
-Dibujos propios, salvo las caras y los palos del póker y los iconos de los menús de Empalizada: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`, `assets/aldea/`). Los iconos de los menús de Pólvora son de [game-icons.net](https://game-icons.net), de Lorc, Delapouite y otras personas, licencia CC BY 3.0 (`assets/polvora/`). Letras Inter, Jersey 15, Rakkas, Alegreya Sans, Fraunces y Nunito, con licencia OFL (`assets/fuentes/`).
+Dibujos propios, salvo las caras y los palos del póker y los iconos de los menús de Empalizada: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`, `assets/aldea/`). Letras Inter, Jersey 15, Fraunces y Nunito, con licencia OFL (`assets/fuentes/`).

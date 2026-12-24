@@ -308,6 +308,7 @@ int comoLeyenda(int c) => c | _bitForzudo | _bitLeyenda;
 
 /// Debajo de una cesta: su próximo turno no cuenta con ella.
 bool atrapada(int c) => c & _bitAtrapada != 0;
+int enjaulada(int c, bool si) => si ? c | _bitAtrapada : c & ~_bitAtrapada;
 Arma? armaDe(int c) => c & _bitsArma == 0 ? null : Arma.values[(c >> 9 & 15) - 1];
 int conArma(int c, Arma? a) => c & ~_bitsArma | (a == null ? 0 : a.index + 1 << 9);
 
@@ -315,7 +316,7 @@ int conArma(int c, Arma? a) => c & ~_bitsArma | (a == null ? 0 : a.index + 1 << 
 int cosaEn(int i, Cosa c) => i * 16 + c.index;
 
 /// Lo que pasa en una jugada, en orden, para dibujarlo.
-enum Suceso { dispara, muere, mueve, chaleco, explota, cae, llega, asciende, otraVez, poder, lanza, rayo, tren, alma, forja, racha, medianoche, barrera, enjaula, crece, encoge, empuja, armado, aparece, maquina, peonza, gracia }
+enum Suceso { dispara, muere, mueve, chaleco, explota, cae, llega, asciende, otraVez, poder, lanza, rayo, tren, alma, forja, racha, medianoche, barrera, enjaula, crece, encoge, empuja, armado, aparece, maquina, peonza, gracia, herida }
 
 typedef Evento = (Suceso, int a, int b, int pieza);
 

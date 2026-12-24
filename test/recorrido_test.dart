@@ -14,6 +14,7 @@ import 'package:sobremesa/aldea.dart';
 import 'package:sobremesa/aldea_mapa.dart';
 import 'package:sobremesa/aldea_reglas.dart' hide Viaje;
 import 'package:sobremesa/polvora.dart';
+import 'package:sobremesa/polvora_mazmorra_reglas.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 import 'package:sobremesa/polvora_viaje.dart';
 import 'package:sobremesa/poquer.dart' hide Partida;
@@ -24,6 +25,17 @@ import 'ayuda_aldea.dart';
 import 'medidas.dart';
 
 Widget _app(Widget w) => MaterialApp(key: UniqueKey(), debugShowCheckedModeBanner: false, theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Inter'), home: w);
+
+/// Una bajada que ya va por ese sótano.
+Mazmorra _enSotano(int semilla, int piso) {
+  final m = Mazmorra(semilla);
+  while (m.piso < piso) {
+    m
+      ..momento = Momento.premio
+      ..elige(null);
+  }
+  return m;
+}
 
 void main() {
   setUpAll(() async {
@@ -124,6 +136,25 @@ void main() {
         await foto(t, 'p_mas');
         await toca(t, 'duelos');
         await foto(t, 'p_duelos');
+        // La mazmorra: al entrar, con una carta en la mano, con un jefe, el mazo, el premio y los dos finales.
+        for (final (k, x) in [('', Mazmorra(7)), ('_jefe', _enSotano(3, 2))]) {
+          SharedPreferences.setMockInitialValues({'polvora_mazmorra:a_medias': jsonEncode(x.aJson())});
+          await pon(t, (m) => _app(MazmorraPantalla(key: UniqueKey(), memoria: m)), tam: tam, letra: letra);
+          await foto(t, 'p_mazmorra$k');
+          await toca(t, 'carta${[for (var i = 0; i < x.mano.length; i++) i].firstWhere(x.puede)}');
+          await foto(t, 'p_mazmorra_carta$k');
+        }
+        await toca(t, 'mazo');
+        await foto(t, 'p_mazmorra_mazo');
+        for (final (k, x) in [(Momento.premio, 0), (Momento.muerto, 5), (Momento.libre, 8)]) {
+          final n = _enSotano(3, x)..momento = k;
+          if (k == Momento.premio) n.oferta = [Truco.reina, Truco.disparo, Truco.trago];
+          SharedPreferences.setMockInitialValues({'polvora_mazmorra:a_medias': jsonEncode(n.aJson())});
+          await pon(t, (m) => _app(MazmorraPantalla(key: UniqueKey(), memoria: m)), tam: tam, letra: letra);
+          await foto(t, 'p_mazmorra_${k.name}');
+        }
+        await t.pumpWidget(const SizedBox());
+        SharedPreferences.setMockInitialValues({});
         // El tablero de 8 × 8: al empezar, con todo, poniendo una barrera, en jaque y al acabar.
         final g = Partida.grande(personas: 1, semilla: 4, partes: Parte.grande(0));
         await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: g, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
