@@ -192,27 +192,45 @@ def azulejo(L,x,y,w,h,s=1):
             if x-.5<cx<x+w+.5 and y-.5<cy<y+h+.5:
                 k=(224,216,196) if (i+j)%2 else (178,138,96);k=tono(k,rr.uniform(.9,1.06));L.mancha(poli([(cx,cy-t*.7),(cx+t*.7,cy),(cx,cy+t*.7),(cx-t*.7,cy)]),k);L.tinta(poli([(cx,cy-t*.7),(cx+t*.7,cy),(cx,cy+t*.7),(cx-t*.7,cy)]),.016,130,tiembla=0)
     [q.restore() for q in (L.C,L.Z)]
-def poste(L,x,y,l=.36,k=VIGA,h=1.75): L.pieza(rect(x-l/2,y-l/2,l,l,.03),tono(k,1.12),h,.05,.09)
-def muro(L,x0,y0,x1,y1,puertas=(),ventanas=(),yeso=True,g=.24,h=1.6,cada=2.2,k=VIGA):
-    """Una pared de viga con yeso entre medias. `puertas` y `ventanas` van en casillas desde el principio."""
-    T=hypot(x1-x0,y1-y0)
+POSTE=(206,160,112);TRONCO=(170,120,76)
+def poste(L,x,y,l=.36,k=VIGA,h=1.75):
+    L.pieza(rect(x-l/2,y-l/2,l,l,.03),tono(k,1.12),h,.05,.09)
+    if l>.25: L.tinta(rect(x-l*.3,y-l*.3,l*.6,l*.6,.02),.018,120);L.tinta(linea((x-l*.24,y+l*.1),(x+l*.2,y-l*.02)),.016,120)
+def muro(L,x0,y0,x1,y1,puertas=(),ventanas=(),yeso=True,g=.3,h=1.6,cada=1.75,k=VIGA):
+    """Una pared vista por arriba: de troncos partidos, o de yeso con el ladrillo asomando, entre postes claros. `puertas` y `ventanas` van en casillas desde el principio."""
+    T=hypot(x1-x0,y1-y0);r=L.r
     with L.en(x0,y0,atan2(y1-y0,x1-x0)):
         cortes=sorted([(p,p+.95) for p in puertas]);u=0;tr=[]
         for a,b in cortes+[(T,T)]:
             if a>u: tr.append((u,a))
             u=b
-        for a,b in cortes: L.pieza(rect(a,-g/2,b-a,g),tono(MADC,.9),.10,.03,.05)
+        for a,b in cortes: L.pieza(rect(a,-g/2,b-a,g),tono(MADC,.9),.10,.03,.05);[L.tinta(linea((a,y),(b,y)),.016,120) for y in (-.05,.06)]
         for a,b in tr:
-            L.pieza(rect(a,-g/2,b-a,g),k,h,.045,.07)
+            L.pieza(rect(a,-g/2-.03,b-a,g+.06),tono(k,.72),h-.1,.05,.05)
             if yeso:
-                n=max(1,round((b-a)/cada));w=(b-a)/n
-                for i in range(n):
-                    if w>.5:
-                        q=rect(a+i*w+.16,-g/2+.045,w-.32,g-.09);L.pieza(q,YESO,h+.02,.026,.05,.2,.35)
-                        u=a+i*w+L.r.uniform(.3,.7)*w;L.tinta(linea((u,-g*.4),(u+.05,-.02),(u-.03,g*.35)),.018,130)
-            L.tinta(linea((a,0),(b,0)),.012,70) if not yeso else None
-        for v in ventanas: L.pieza(rect(v,-g/2-.02,.8,g+.04),(120,170,190),h*.6,.035,.05);L.tinta(linea((v+.4,-g/2),(v+.4,g/2)),.03)
-        for a,b in tr: poste(L,a,0,g+.10,k,h+.1);poste(L,b,0,g+.10,k,h+.1)
+                L.pieza(rect(a,-g/2+.035,b-a,g-.07),YESO,h,.024,.05,.25,.4)
+                # Donde se ha caído el yeso, ladrillo.
+                u=a+r.uniform(.1,.6)
+                while u<b-.3:
+                    w=r.uniform(.22,.62);w=min(w,b-u-.05);q=u
+                    while q<u+w: e=min(.17,u+w-q);[L.pieza(rect(q+.01+(.05 if f else 0),-g/2+.045+f*(g-.09)/2,max(.04,e-.02),(g-.09)/2-.015),tono((176,104,76),r.uniform(.82,1.15)),h+.02,.014,.02,.3,.2) for f in (0,1)];q+=.18
+                    u+=w+r.uniform(.5,1.5)
+                for _ in range(int((b-a)/.8)): u=r.uniform(a+.1,max(a+.11,b-.1));L.tinta(linea((u,-g*.36),(u+r.uniform(-.06,.08),-.02),(u+r.uniform(-.05,.05),g*.34)),.016,150)
+            else:
+                for f in (0,1):
+                    y=-g/2+f*g/2;u=a-(.2 if a<.01 else 0);fin=b+(.2 if b>T-.01 else 0)
+                    while u<fin-.02:
+                        w=min(fin-u,r.uniform(1.6,3.2));w=fin-u if fin-u-w<.5 else w;kk=tono(TRONCO,r.uniform(.84,1.1));L.pieza(rect(u,y+.004,w,g/2-.008,.05),kk,h,.034,.05,.4,.5)
+                        for _ in range(int(w*2.2) if g>.2 else 0): c=u+r.uniform(.05,max(.06,w-.1));L.tinta(linea((c,y+r.uniform(.04,g/2-.04)),(min(u+w-.03,c+r.uniform(.12,.4)),y+r.uniform(.04,g/2-.04))),.013,120,tiembla=0)
+                        u+=w
+        for v in ventanas:
+            L.pieza(rect(v,-g/2-.05,.85,g+.1),(150,196,206),h*.62,.04,.05);L.mancha(poli([(v+.1,-g/2),(v+.26,-g/2),(v+.16,g/2),(v,g/2)]),(236,250,250),150);L.tinta(linea((v+.425,-g/2),(v+.425,g/2)),.04,240,(96,66,48))
+            for u in (v-.1,v+.85): L.pieza(rect(u,-g/2-.09,.1,g+.18,.02),tono(POSTE,.84),h+.06,.034,.03)
+        for a,b in tr:
+            n=max(1,round((b-a)/cada))
+            for i in range(n+1):
+                u=a+(b-a)*i/n;fin=i in (0,n)
+                if (yeso or fin) and not any(v-.2<u<v+1.05 for v in ventanas): poste(L,u,0,g+(.14 if fin else .06),POSTE if yeso else tono(POSTE,.92),h+(.16 if fin else .1))
 
 # ---------------------------------------------------------------- Muebles
 def alfombra(L,x,y,w,h,k,s=1):

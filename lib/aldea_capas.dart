@@ -144,12 +144,11 @@ extension _Capas on MapaPintor {
   /// La hierba y las piedras que se arriman a las paredes. Por delante de la puerta no crece nada.
   void _alrededor(Canvas c, Casa h, Tiempo t) {
     if (h.que == Edificio.hoguera) return;
-    final o = deP(h.sitio);
     final (a, b) = planta(h.que, max(1, h.nivel));
-    for (var k = 0; k < 12; k++) {
-      final z = h.parcela * 31 + k, u = azarDe(z, 1) * 2 - 1, d = .05 + azarDe(z, 2) * .22;
+    for (var k = 0; k < 24; k++) {
+      final z = h.parcela * 31 + k, u = azarDe(z, 1) * 2 - 1, d = azarDe(z, 2) * .3;
       final p = switch (k % 4) { 0 => Offset(-a - d, u * b), 1 => Offset(u * a, -b - d), 2 => Offset(a + d, u * b), _ => Offset((.55 + .45 * u.abs()) * (u < 0 ? -a : a), b + d) };
-      k % 5 == 4 ? c.pieza(piedra(z, t.nevado), o + p, esc: .16 + .1 * azarDe(z, 3), giro: z * 1.0) : c.pieza(mata(z, t), o + p, esc: .42 + .3 * azarDe(z, 4));
+      k % 6 == 4 ? c.pieza(piedra(z, t.nevado), p, esc: .16 + .12 * azarDe(z, 3), giro: z * 1.0) : c.pieza(mata(z, t), p, esc: .4 + .36 * azarDe(z, 4));
     }
   }
 

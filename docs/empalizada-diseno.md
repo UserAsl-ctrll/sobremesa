@@ -137,7 +137,8 @@ El suelo se guarda en trozos ya hechos (`Losas`): solo se calcula lo que aparece
 ### Cambiar o añadir una pieza
 
 1. En `herramientas/pintor`, una función que la dibuja: `edificios.py`, `trastos.py`, `lugares.py` o `fichas.py`.
-2. Una línea en `hornea.py`.
+   Un cuarto con la planta que se quiera es `recinto`: se le dan las esquinas, las puertas, las ventanas y los suelos.
+2. Una línea en `hornea.py`. Si algo no cabe en su lienzo, lo avisa.
 3. `python3 hornea.py nombre` la pinta sola. Hacen falta `skia-python`, `numpy`, `scipy` y `pillow`.
 
 ### El valle
@@ -160,7 +161,7 @@ Cosas sin sentido, una por día los primeros doce días: un pingüino con maleta
 
 ### Edificios
 
-Cada uno se reconoce por su planta y por lo que tiene dentro: la cruz y las camillas de la enfermería, los sacos del almacén, el banco del taller, los pupitres de la escuela. Con cada nivel gana cuartos y cambia de material: tablas, troncos y piedra. La cabaña tiene tres variantes. Donde no caben los cuartos nuevos se usa la planta estrecha (`_estrecha`). Una obra pasa por cuatro fases.
+Cada uno se reconoce por su planta y por lo que tiene dentro: la cruz y las camillas de la enfermería, los sacos del almacén, el banco del taller, los pupitres de la escuela. Con cada nivel gana cuartos y cambia de material: troncos, yeso con el ladrillo asomando y piedra, siempre con postes claros. Ninguna es una caja: tienen porche, chimenea por fuera, tarimas y enredadera, y cada una está un poco torcida (`giroDe`). La cabaña tiene tres variantes. Donde no caben los cuartos nuevos se usa la planta estrecha (`_estrecha`). Una obra pasa por cuatro fases.
 
 ### Muro
 
@@ -168,7 +169,12 @@ Empalizada, troncos dobles y piedra. Mejora tramo a tramo, así que durante día
 
 ### Gente
 
-Fichas vistas desde arriba: pelo o gorro, hombros del color del oficio y la herramienta en la mano. El pañuelo dice la facción. Quien es menor es más pequeño. Tú llevas aro dorado y corona, y nadie más. La cara, en grande, sale en la ficha y al hablar.
+Personas vistas desde arriba, con piernas, brazos que se doblan, manos y el traje de su oficio: piel de lobo quien caza, sueste quien pesca, yelmo con penacho quien hace guardia. La sombra va cortada, como en un tebeo; nada de brillos de juguete. Quien duerme enseña la cara. El pañuelo dice la facción. Quien es menor es más pequeño. Tú llevas aro dorado y corona, y nadie más. La cara, en grande, sale en la ficha y al hablar.
+
+| Para | Dónde |
+|---|---|
+| Cambiar el gorro, el traje o la herramienta de un oficio | `gorro`, `traje` y `util`, en `fichas.py` |
+| Cambiar cómo se mueve | `minion`, en `lib/aldea_minions.dart`. Se dice dónde va cada mano y el codo se dobla solo |
 
 Un gesto se compone de tres cosas: la postura (`Pose`), lo que salta (astillas, chispas, agua) y lo que cambia alrededor (el árbol tiembla y cae). Están en `_gestoDe`, en `lib/aldea_escena.dart`.
 
@@ -253,7 +259,7 @@ Cómo se enseña:
 | Un edificio | Una línea en `Edificio` (`aldea_datos`), su dibujo en `herramientas/pintor` y su nombre en `casa` (`aldea_casas`). Por qué lo querría la gente, en `proyectos` (`aldea_evolucion`) |
 | Una ventaja | Una línea en `Ventaja` (`aldea_ventajas`), su efecto con `tiene(…)` donde toque y su icono, `assets/aldea/v_….webp` |
 | Un consejo | Una línea al final de `_consejos` (`aldea_mando`): cuándo sale y qué dice |
-| Una clase de criatura | Una línea en `Muerto`, cuánto sale en cada `Plaga` (`aldea_datos`), lo que hace en `_mueve1` (`aldea_hordas`) y su ficha en `fichas.py` |
+| Una clase de criatura | Una línea en `Muerto`, cuánto sale en cada `Plaga` (`aldea_datos`), lo que hace en `_mueve1` (`aldea_hordas`) y su dibujo en `fichas.py` |
 | Una historia | Un valor en `Trama` y su lista de capítulos en `aldea_trama` |
 | Un oficio | Una línea en `Oficio`, su sector en `_de` y su puesto en `_tajo` (`aldea_evolucion`), su color y su gorro en el mapa (`aldea_minions`), su gorro en `_gorro` (`aldea_retrato`) y su gesto en `_gestoDe` (`aldea_escena`) |
 | Un sector de la economía | Una línea en `Sector`. El mando sale solo |
