@@ -25,6 +25,7 @@ part 'aldea_mente.dart';
 part 'aldea_mundo.dart';
 part 'aldea_poder.dart';
 part 'aldea_salida.dart';
+part 'aldea_terreno.dart';
 part 'aldea_trato.dart';
 part 'aldea_cerebro.dart';
 part 'aldea_conciencia.dart';
@@ -348,15 +349,18 @@ class Asunto {
 }
 
 class Aldea {
-  Aldea({required this.semilla, this.gobierno = Gobierno.democracia, this.invierno = Invierno.duro}) : z = Azar(semilla) {
+  Aldea({required this.semilla, this.gobierno = Gobierno.democracia, this.invierno = Invierno.duro}) : terreno = Terreno(semilla, semilla * 2654435761 >> 11 & 3), z = Azar(semilla) {
     _funda();
   }
-  Aldea._(this.semilla, this.gobierno, this.invierno, int estado) : z = (Azar(1)..estado = estado);
+  Aldea._(this.semilla, this.gobierno, this.invierno, int giro, int estado) : terreno = Terreno(semilla, giro), z = (Azar(1)..estado = estado);
 
   final Azar z;
 
   /// De aquí salen el bosque, el terreno y los gustos de cada aldea.
   final int semilla;
+
+  /// El valle de esta partida.
+  final Terreno terreno;
 
   /// Lo que manda quien gobierna: cuánto esfuerzo se lleva cada sector y cuánta leña no se toca.
   Map<Sector, int> esfuerzo = {for (final s in Sector.values) s: 2};
@@ -1457,7 +1461,7 @@ class Aldea {
   void _muere(Persona p, String como, {bool callado = false, bool culpa = false}) {
     if (!gente.remove(p)) return;
     muertos++;
-    tumbas.add(_tumba(tumbas.length));
+    tumbas.add(terreno.tumba(tumbas.length));
     _entierran(p);
     if (!callado) cuenta('Muere ${p.nombre} $como. Tenía ${p.edad.floor()} años.', gordo: true);
     for (final q in todos) {
@@ -1993,14 +1997,14 @@ class Aldea {
 
   Map<String, dynamic> aJson() => {
         'v': 7, 'hc': [for (final h in hechos) h.aJson()], 'ar': {for (final e in arraigos.entries) e.key.name: (e.value * 10).round()}, 'ic': inicios, 'epoca': epoca.name, 'an': [for (final (c, t) in anales) [c, t]], 'lg': logros, 'rt': retirada, //
-        'yo': yo.aJson(), 'au': ausencia?.aJson(), 'vt': visita?.aJson(), 'pm': [for (final x in promesas) x.aJson()], 'bi': [for (final b in bichos) b.aJson()], 'se': semilla, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
+        'yo': yo.aJson(), 'au': ausencia?.aJson(), 'vt': visita?.aJson(), 'pm': [for (final x in promesas) x.aJson()], 'bi': [for (final b in bichos) b.aJson()], 'se': semilla, 'gi': terreno.giro, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
         'casas': [for (final c in casas) [c.que.name, c.parcela, c.falta, c.nivel, c.total, c.futuro?.name]], 'tumbas': tumbas.length, 'leyes': {for (final e in leyes.entries) e.key.name: e.value}, 'inv': [for (final i in inventos) i.name], 'mira': mira.name, 'armas': {for (final e in armas.entries) e.key.name: e.value},
         'r': [comida, madera, hierro, medicina, saber, caza, _forja, piedra], 'as': [for (final a in asuntos) a.aJson()], 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
       };
   factory Aldea.deJson(Map<String, dynamic> j) {
     // La versión 1 no tenía facciones ni inviernos: se sigue con el suave. La 2 no tenía mundo: se crea. En la 3 mandabas tú las obras.
     if (!const [1, 2, 3, 4, 5, 6, 7].contains(j['v'])) throw const FormatException('Otra versión');
-    final a = Aldea._(j['se'] as int? ?? j['mapa'] as int? ?? 1, Gobierno.values.byName(j['g'] as String), Invierno.values.asNameMap()[j['inv_']] ?? Invierno.suave, j['z'] as int), r = [for (final x in j['r'] as List) (x as num).toDouble()], n = (j['n'] as List).cast<int>();
+    final a = Aldea._(j['se'] as int? ?? j['mapa'] as int? ?? 1, Gobierno.values.byName(j['g'] as String), Invierno.values.asNameMap()[j['inv_']] ?? Invierno.suave, j['gi'] as int? ?? -1, j['z'] as int), r = [for (final x in j['r'] as List) (x as num).toDouble()], n = (j['n'] as List).cast<int>();
     Map<String, double> d(Object? m) => {for (final e in (m as Map).entries) e.key as String: (e.value as num).toDouble()};
     a.radio = j['rd'] as int? ?? 11;
     a.muro = a._anillo(a.radio);
@@ -2035,7 +2039,7 @@ class Aldea {
       ..ensanche = (j['en'] as num? ?? 0).toDouble()
       ..talados = {for (final e in (j['ta'] as Map? ?? const {}).entries) int.parse(e.key as String): e.value as int}
       ..historia = [for (final x in (j['hi'] as List? ?? const []).cast<List<dynamic>>()) (x[0] as int, x[1] as int, x[2] as int)]
-      ..tumbas = [for (var t = 0; t < (j['tumbas'] as int); t++) _tumba(t)]
+      ..tumbas = [for (var t = 0; t < (j['tumbas'] as int); t++) a.terreno.tumba(t)]
       ..leyes = {for (final l in Ley.values) l: (j['leyes'] as Map)[l.name] as int? ?? l.alEmpezar}
       ..inventos = {for (final i in j['inv'] as List) Invento.values.byName(i as String)}
       ..mira = Rama.values.byName(j['mira'] as String)

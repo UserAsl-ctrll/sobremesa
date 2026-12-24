@@ -346,7 +346,7 @@ extension Anos on Aldea {
   /// Muere en su cama, hace años. No hay entierro que ver, pero sí tumba.
   void _seVa(Persona p) {
     gente.remove(p);
-    tumbas.add(_tumba(tumbas.length));
+    tumbas.add(terreno.tumba(tumbas.length));
     for (final q in gente) {
       if (q.con(p.id) > 55) _alVivir(q, 'Perdió a ${p.nombre}, con muchos años');
       if (q.pareja == p.id) q.pareja = -1;

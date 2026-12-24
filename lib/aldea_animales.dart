@@ -114,7 +114,7 @@ extension Animales on Aldea {
       }
       if (b.destino case final d?) {
         final n = s.hacia(d, e.paso * (b.asustado ? .9 : .3));
-        dentro(n) || lago(n.x, n.y) < 1 && e != Especie.cuervo ? b.destino = null : b.sitio = n;
+        dentro(n) || terreno.lago(n.x, n.y) < 1 && e != Especie.cuervo ? b.destino = null : b.sitio = n;
       }
       if (e == Especie.lobo && paso % 3 == 0) _acecha(b);
     }

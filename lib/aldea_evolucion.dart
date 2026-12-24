@@ -3,55 +3,12 @@ part of 'aldea_reglas.dart';
 /// Lo que la aldea hace por su cuenta: quién trabaja en qué, qué se levanta, cómo crece el muro, quién vive dónde y qué bosque queda.
 /// Quien gobierna solo reparte esfuerzo entre sectores y dice cuánta leña no se toca.
 
-// ---------------------------------------------------------------- El terreno
-
-/// Menos de 1, dentro del lago.
-double lago(double x, double y) {
-  final a = x * 8 - 50, b = y * 8 - 392, g = atan2(b, a);
-  return sqrt(a * a * .8 + b * b * 1.5) / (78 + 9 * sin(g * 3 + 1) + 5 * sin(g * 7));
-}
-
-/// Los cerros: centro, radio y altura de cada escalón, en píxeles.
-const cerros = [(7.0, 4.5, 9.0, [11.0, 24.0, 38.0]), (21.0, 2.0, 3.8, [8.0, 15.0]), (3.0, 17.0, 3.6, [8.0, 14.0]), (54.0, 19.5, 3.4, [9.0])];
-
-/// Lo alto que está el suelo.
-double relieve(double x, double y) {
-  var r = 0.0;
-  for (final (cx, cy, radio, pasos) in cerros) {
-    final a = x - cx, b = y - cy, d = sqrt(a * a + b * b);
-    if (d > radio + 1.2) continue;
-    final g = atan2(b, a), t = d + .55 * sin(g * 3 + cx) + .3 * sin(g * 7 + cy);
-    for (final (k, h) in pasos.indexed) {
-      if (t < radio * (1 - k * .32)) r = max(r, h);
-    }
-  }
-  return r;
-}
-
-final _bosques = <int, List<(double, double, int)>>{};
-
-/// Dónde hay árboles (talla 0 a 4) y piedras (talla 9). Con talla -1 no hay nada: es un claro, y solo guarda el número.
-/// El número de cada uno es su sitio en la lista, y va en las partidas guardadas: la lista no puede encoger.
-List<(double, double, int)> bosqueDe(int semilla) => _bosques[semilla] ??= () {
-      final z = Random(semilla), l = <(double, double, int)>[];
-      for (var k = 0; k < 2800 && l.length < 330; k++) {
-        final x = .6 + z.nextDouble() * (lado - 1.2), y = .6 + z.nextDouble() * (lado - 1.2), s = Punto(x, y), d = s.a(centro);
-        if (x > 14.8 && x < 41.4 && y > 14.8 && y < 42.6) continue;
-        if (lago(x, y) < 1.12 || s.a(const Punto(47, 8)) < 9 || s.a(const Punto(47, 47)) < 5.4 || s.a(cantera) < 3.6) continue;
-        // Nunca justo delante de un cortado, que lo taparía.
-        if (relieve(x, y) != relieve(x + .8, y + .8)) continue;
-        if ((x - 28).abs() < 1.6 || (y - 27).abs() < 1.6 || l.any((o) => (o.$1 - x).abs() + (o.$2 - y).abs() < 1.1)) continue;
-        // Más espeso cuanto más lejos.
-        if (z.nextDouble() > (d - 11) / 15) continue;
-        final t = z.nextInt(5);
-        // Los árboles van a corros, con mucha nieve vacía entre medias.
-        final corro = sin(x * .43 + semilla) + sin(y * .47 + semilla * 1.7) + sin((x + y) * .29 + semilla * .6);
-        // A un lado del camino del sur, nada: por ahí se ve llegar a quien viene.
-        final abierto = y > 38 && x > 28 && x < 37;
-        l.add((x, y, abierto ? -1 : k % 17 == 0 ? (k % 3 == 0 ? 9 : -1) : corro > .25 || k % 9 == 0 ? t : -1));
-      }
-      return l;
-    }();
+/// El valle de las partidas antiguas, para los dibujos que todavía no miran el terreno de cada una.
+final _viejo = Terreno(1, -1);
+double lago(double x, double y) => _viejo.lago(x, y);
+double relieve(double x, double y) => _viejo.relieve(x, y);
+const cerros = Terreno.cerros;
+List<(double, double, int)> bosqueDe(int semilla) => Terreno(semilla, -1).bosque;
 
 /// El centro de cada cama, respecto al de la casa. De la séptima en adelante son literas de arriba.
 const catres = [Punto(-.87, -1.05), Punto(-.87, -.35), Punto(-.87, .35), Punto(.82, -1.05), Punto(.82, -.35), Punto(.82, .35)];
@@ -62,8 +19,6 @@ const viajes = 1.3;
 
 /// Cuánto carga cada cual antes de volver.
 double cupo(Oficio o) => switch (o) { Oficio.lenador => 6, Oficio.cazador => 5, Oficio.pescador || Oficio.cantero => 4, _ => 1e9 };
-
-Punto _tumba(int n) => Punto(44.2 + (n % 5) * 1.6, 44.2 + n ~/ 5 * 1.8);
 
 /// Algo que la aldea quiere hacer: una casa nueva, que una crezca o ensanchar el muro.
 class Proyecto {
@@ -116,7 +71,7 @@ extension Evolucion on Aldea {
   void _ensancha() {
     radio = 14;
     muro = _anillo(radio);
-    for (final (k, (x, y, _)) in bosqueDe(semilla).indexed) {
+    for (final (k, (x, y, _)) in terreno.bosque.indexed) {
       if ((x - 28).abs() < radio + 2.6 && (y - 28).abs() < radio + 2.6) talados[k] = 99999;
     }
     cuenta('La aldea ya no cabía: el muro nuevo está en pie y hay sitio para catorce casas más.', gordo: true);
@@ -533,17 +488,17 @@ extension Evolucion on Aldea {
       case Oficio.lenador:
         p.arbol = _arbolPara(p);
         if (p.arbol < 0) return _monte(n * .9 + dia ~/ 3, radio + 5);
-        final (x, y, _) = bosqueDe(semilla)[p.arbol];
+        final (x, y, _) = terreno.bosque[p.arbol];
         return Punto(x - .8, y + .5);
       case Oficio.pescador:
         final k = [for (final q in gente) if (q.oficio == Oficio.pescador) q].indexOf(p);
-        return sabe(Invento.barca) ? Punto(5.4 + k % 3 * 2.6, 45.6 + k ~/ 3 * 2.4 + k % 3 * .8) : _orilla(k);
+        return sabe(Invento.barca) ? terreno.vuelve(Punto(5.4 + k % 3 * 2.6, 45.6 + k ~/ 3 * 2.4 + k % 3 * .8)) : _orilla(k);
       case Oficio.explorador:
         // Rebusca por delante de la ruina, un rato en cada sitio.
-        return _claro(const [Punto(44.6, 16.3), Punto(48.2, 15.2), Punto(51.2, 14.9), Punto(41.4, 5.6), Punto(53.6, 14.8)][(n + paso ~/ 20) % 5]);
+        return _claro(terreno.vuelve(const [Punto(44.6, 16.3), Punto(48.2, 15.2), Punto(51.2, 14.9), Punto(41.4, 5.6), Punto(53.6, 14.8)][(n + paso ~/ 20) % 5]));
       case Oficio.cantero:
         final g = .16 + n % 5 * .16;
-        return Punto(7 + cos(g) * 10, 4.5 + sin(g) * 10);
+        return terreno.vuelve(Punto(7 + cos(g) * 10, 4.5 + sin(g) * 10));
       case Oficio.constructor:
         return p.lleva == 'va' ? _cerca(despensa, .6) : _sitioObra(p);
       case Oficio.guardia:
@@ -573,45 +528,46 @@ extension Evolucion on Aldea {
   Punto _monte(double giro, [double r = 19]) {
     // Un arco que evita el lago.
     final a = -2.5 + giro * 2.4 % 3.6;
-    return Punto((28 + cos(a) * r).clamp(3, 53), (28 + sin(a) * r).clamp(3, 53));
+    return terreno.vuelve(Punto((28 + cos(a) * r).clamp(3, 53), (28 + sin(a) * r).clamp(3, 53)));
   }
 
   /// La orilla del lago, a sitio por persona.
   Punto _orilla(int k) {
     final g = -1.35 + k % 6 * .36;
     var d = 3.0 + k ~/ 6;
-    while (lago(6.25 + cos(g) * d, 49 + sin(g) * d) < 1.1) {
+    Punto en() => terreno.vuelve(Punto(6.25 + cos(g) * d, 49 + sin(g) * d));
+    while (terreno.lago(en().x, en().y) < 1.1) {
       d += .25;
     }
-    return Punto(6.25 + cos(g) * d, 49 + sin(g) * d);
+    return en();
   }
 
-  static final _claros = <(int, int, int), Punto>{};
+  static final _claros = <(int, int, int, int), Punto>{};
 
   /// El hueco más cercano desde el que se ve bien a alguien, sin un árbol delante.
-  Punto _claro(Punto p) => _claros[(semilla, (p.x * 4).round(), (p.y * 4).round())] ??= () {
-        bool tapa(Punto q) => bosqueDe(semilla).any((t) {
+  Punto _claro(Punto p) => _claros[(semilla, terreno.giro, (p.x * 4).round(), (p.y * 4).round())] ??= () {
+        bool tapa(Punto q) => terreno.bosque.any((t) {
               final (x, y, talla) = t;
               if (talla < 0) return false;
               return (x - q.x).abs() < 1.1 && y - q.y > -.5 && y - q.y < 1.6;
             });
         for (var k = 0; k < 40; k++) {
           final g = k * 2.4, q = Punto((p.x + cos(g) * k * .13).clamp(2, 54), (p.y + sin(g) * k * .13).clamp(2, 54));
-          if (!tapa(q) && lago(q.x, q.y) > 1.1 && relieve(q.x, q.y) == 0) return q;
+          if (!tapa(q) && terreno.lago(q.x, q.y) > 1.1 && terreno.relieve(q.x, q.y) == 0) return q;
         }
         return p;
       }();
 
   /// El árbol en pie más a mano que no esté cortando nadie.
   int _arbolPara(Persona p) {
-    final l = bosqueDe(semilla), otros = {for (final q in gente) if (q != p && q.oficio == Oficio.lenador) q.arbol};
+    final l = terreno.bosque, otros = {for (final q in gente) if (q != p && q.oficio == Oficio.lenador) q.arbol};
     if (p.arbol >= 0 && !talados.containsKey(p.arbol)) return p.arbol;
     // Cada cual tira hacia su lado del bosque.
     final g = p.id * 2.4, suyo = Punto(28 + cos(g) * 17, 28 + sin(g) * 17);
     var r = -1;
     var mejor = 1e9;
     for (final (k, (x, y, t)) in l.indexed) {
-      if (t < 0 || t == 9 || talados.containsKey(k) || otros.contains(k) || relieve(x, y) > 0) continue;
+      if (t < 0 || t == 9 || talados.containsKey(k) || otros.contains(k) || terreno.relieve(x, y) > 0) continue;
       final s = Punto(x, y), d = s.a(centro) + .45 * s.a(suyo) - (hachazos[k] ?? 0);
       if (d < mejor) {
         mejor = d;
@@ -625,7 +581,7 @@ extension Evolucion on Aldea {
     final k = p.arbol;
     if (k < 0) return;
     final x = hachazos.update(k, (v) => v + n, ifAbsent: () => n);
-    if (x < 9 + 3 * bosqueDe(semilla)[k].$3) return;
+    if (x < 9 + 3 * terreno.bosque[k].$3) return;
     hachazos.remove(k);
     talados[k] = dia;
     caidas
@@ -674,7 +630,7 @@ extension Evolucion on Aldea {
     final r = List.filled(_ancho * _ancho, 0);
     for (var y = 0; y < _ancho; y++) {
       for (var x = 0; x < _ancho; x++) {
-        r[y * _ancho + x] = lago(x.toDouble(), y.toDouble()) < 1 ? 2 : relieve(x.toDouble(), y.toDouble()) > 0 ? 3 : 0;
+        r[y * _ancho + x] = terreno.lago(x.toDouble(), y.toDouble()) < 1 ? 2 : terreno.relieve(x.toDouble(), y.toDouble()) > 0 ? 3 : 0;
       }
     }
     for (final t in muro) {
