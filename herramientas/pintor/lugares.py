@@ -114,6 +114,10 @@ def plaza_comunismo(L):
     L.mancha(circ(0,0,2.9),(58,46,46),150,.2);[viga(L,cos(g)*2.7,sin(g)*2.7,cos(g)*1.7,sin(g)*1.7,.3,MADO,.3) for g in np.arange(9)*.698];L.pieza(circ(0,0,2.2),(84,88,106),1.3,.07,.22);L.pieza(circ(0,0,1.8),(204,122,54),1.0,.05,.2);[L.pieza(circ(cos(i*2.4)*.32*sqrt(i+.5),sin(i*2.4)*.32*sqrt(i+.5),.17),[(222,96,58),(134,180,72),(238,206,130),(206,166,110)][i%4],1.06,.028,.05) for i in range(16)]
     viga(L,.3,.1,2.9,-1.7,.18,MADC,1.7);[(L.pieza(circ(x,y,.3),(226,216,198),.3,.036,.05),L.pieza(circ(x,y,.19),(204,122,54) if i%2 else (180,170,156),.26,.02,.04)) for i,(x,y) in enumerate(((-2.9,1.5),(-2.2,2.5),(2.5,2.2),(3.2,.9),(-3.3,-.5),(.4,3.2)))];[tronco(L,cos(g)*3.9,sin(g)*3.9,1.6,.22,g+pi/2,int(g*5)) for g in (.9,2.2,3.7,5.3)]
 def arcos(L): [None for x in (-2.2,0,2.2) if [L.C.save(),L.Z.save(),L.C.translate(x,-1.3),L.Z.translate(x,-1.3),diana(L),L.C.restore(),L.Z.restore()] is None];barril(L,-1.3,1.6,.34);[L.pieza(rect(-1.45+i*.08,.9,.04,.7),MADC,.9,.012,.01) for i in range(5)];lenera(L,1.4,1.6,0,3,1.4);cerca(L,[(-3.2,2.3),(3.2,2.3)])
+def tiendas(L):
+    for x,y,g,z in ((-2.7,-1.7,-.15,0),(2.7,-1.3,.2,1),(-2.2,3.1,.1,2)):
+        with L.en(x,y,g): tienda_de(L,z)
+    fuego(L,1.0,2.6,.5);corro(L,1.0,2.6,.8);[tronco(L,1.0+cos(g)*1.6,2.6+sin(g)*1.6,1.1,.18,g+pi/2,i) for i,g in enumerate((.1,1.5,-1.4))];cajon(L,3.3,2.4,.7,.2,None,3);barril(L,3.2,3.4,.3)
 def puesto(L,k,q):
     mesa(L,0,-.1,3.4,1.0,cosas=False,s=3);[cajon(L,-1.3+i*.85,-.1,.72,.05*i,t,i) for i,t in enumerate(q)];[poste(L,x,y,.2,h=1.9) for x in (-1.9,1.9) for y in (-1.6,.5)];toldo(L,0,-1.15,4.1,k);[cajon(L,-1.2+i*1.2,1.4,.8,.1*(i-1),q[i],i+5) for i in range(3)];saco(L,2.2,1.4,s=2)
 # ---- Las curiosidades

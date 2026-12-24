@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 const tinta = Color(0xFF22222E), sombra = Color(0x5514182E);
+const madera = Color(0xFF9A6A41), maderaClara = Color(0xFFC79A64), hierroK = Color(0xFF6E7486);
 
 /// De dónde cae la sombra de algo que mide una casilla de alto.
 const caida = Offset(-.34, .3);
@@ -244,10 +245,29 @@ Paint raya(Color c, double w) => Paint()
   ..strokeCap = StrokeCap.round
   ..strokeJoin = StrokeJoin.round;
 
+const _enSombra = ColorFilter.mode(Color(0xFF0C0F1E), BlendMode.srcIn);
+
+/// Tiñe lo que en la hoja viene en blanco; la tinta sigue siendo tinta.
+ColorFilter tinte(Color k) => ColorFilter.mode(k, BlendMode.modulate);
+
 extension Pincel on Canvas {
   /// Una pieza pintada, y su sombra. Las sombras van todas juntas en una capa (`capaDeSombras`), para que no se sumen.
   void pieza(String n, Offset o, {double esc = 1, double giro = 0, bool vuelta = false, double alfa = 1, ColorFilter? filtro}) => Estampa.pieza(n)?.pon(this, o, esc: esc, giro: giro, vuelta: vuelta, alfa: alfa, filtro: filtro);
-  void sombraDe(String n, Offset o, {double esc = 1}) => Estampa.sombraDe(n)?.pon(this, o, esc: esc);
+  void sombraDe(String n, Offset o, {double esc = 1, double alfa = 1}) => Estampa.sombraDe(n)?.pon(this, o, esc: esc, alfa: alfa);
+
+  /// Una pieza suelta, con su sombra debajo. La sombra cae siempre hacia el mismo lado, aunque la pieza esté girada.
+  void cosa(String n, Offset o, {double esc = 1, double giro = 0, bool vuelta = false, double alto = .5, bool nevada = false}) {
+    if (giro == 0 && !vuelta) {
+      sombraDe(n, o, esc: esc, alfa: .62);
+    } else {
+      for (final k in const [.5, 1.0]) {
+        pieza(n, o + caida * (alto * esc * k), esc: esc, giro: giro, vuelta: vuelta, alfa: .34, filtro: _enSombra);
+      }
+    }
+    pieza(n, o, esc: esc, giro: giro, vuelta: vuelta);
+    if (nevada) pieza('${n}_n', o, esc: esc, giro: giro, vuelta: vuelta);
+  }
+
   void capaDeSombras(Rect z, void Function() f) {
     saveLayer(z, Paint()..color = const Color(0x9E000000));
     f();

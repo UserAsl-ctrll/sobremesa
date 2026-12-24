@@ -123,12 +123,14 @@ class Valle {
     return max(.35 + .9 * mancha(x * .45, y * .45) + .55 * mancha(x * 1.7 + 5, y * 1.7) + .3 * mancha(x * 4.1, y * 4.1) - .3 - d, d > 3.6 ? -1 : (mancha(x * 1.1 + 40, y * 1.1) * .7 + mancha(x * 3, y * 3) * .3 - .62 - d * .06) * 1.5);
   }
 
+  late final _claros = [for (final s in _deTierra) sitio(s), for (var k = 0; k < 3; k++) vecina(k), sitio(Sitio.faro), sitio(Sitio.isla)];
   double _libre(double x, double y) {
-    var r = 99.0;
-    for (final o in [for (final s in _deTierra) sitio(s), for (var k = 0; k < 3; k++) vecina(k), sitio(Sitio.faro), sitio(Sitio.isla)]) {
-      r = min(r, (o - Offset(x, y)).distance - 9);
+    var r = 11664.0;
+    for (final o in _claros) {
+      final a = o.dx - x, b = o.dy - y;
+      r = min(r, a * a + b * b);
     }
-    return r;
+    return sqrt(r) - 9;
   }
 
   /// Mayor que cero, roca: los cortados que parten el valle en tres, los cerros de las reglas y la sierra que lo cierra.
@@ -233,7 +235,9 @@ class Valle {
   /// Un trozo del suelo. `nivel`, de 0 (el valle entero) a 2 (de cerca). `pisa` es lo que ha pisado la gente, en casillas, y `piedra`
   /// cuánta tienen ya las calles de la aldea.
   void pinta(Canvas c, Rect z, Tiempo e, {int nivel = 2, double Function(double x, double y)? pisa, double piedra_ = 0}) {
-    final fino = nivel > 0, paso = fino ? .4 : 1.0, margen = fino ? 2.0 : 3.0, m = z.inflate(margen);
+    final fino = nivel > 0, paso = fino ? .4 : 1.0, margen = fino ? 2.0 : 3.0;
+    // A casillas enteras de la malla: así dos trozos vecinos miden en los mismos sitios y no se ve la junta.
+    final m = Rect.fromLTRB(((z.left - margen) / paso).floor() * paso, ((z.top - margen) / paso).floor() * paso, ((z.right + margen) / paso).ceil() * paso, ((z.bottom + margen) / paso).ceil() * paso);
     final campo = _campo(m, paso, pisa), q = Texturas.suelo(campo, m, nivel, nieve: e.nieve, otono: e == Tiempo.primavera ? 0 : .8, adoquin: .42, pueblo: (const Offset(28, 28), 14, piedra_));
     if (q != null) {
       c.drawRect(z.inflate(.1), q);

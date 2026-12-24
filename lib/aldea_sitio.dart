@@ -132,7 +132,7 @@ class SitioPintor extends CustomPainter {
     c
       ..save()
       ..clipRect(Offset.zero & s)
-      ..drawRect(Offset.zero & s, Paint()..color = isla ? (nevado ? const Color(0xFFB2D7E4) : const Color(0xFF2E7382)) : nevado ? const Color(0xFFEEF4FA) : const Color(0xFF7DBB43))
+      ..drawRect(Offset.zero & s, Texturas.de(isla ? (nevado ? 'hielo' : 'agua') : nevado ? 'nieve' : t == Tiempo.otono ? 'otono' : 'hierba'))
       ..translate(s.width / 2, s.height / 2)
       ..scale(e)
       ..translate(-m.vista.dx, -m.vista.dy);
@@ -158,12 +158,12 @@ class SitioPintor extends CustomPainter {
           ..drawPath(p, raya(tinta, .16))
           ..drawPath(p, raya(const Color(0xFFFFC94A), .09));
       }
-      pieza(r.que, nevado).pon(c, o, esc: esc);
+      ponLugar(c, r.que, o, nevado, esc: esc);
       if (!quieto && (r.que == 'casa1' || r.que == 'casa2')) _humo(c, o + const Offset(.5, -.7), reloj + k);
     }
-    _cosaS(c, a.tuya!.viaje == Viaje.barco ? 'barco1' : 'trineo', const Offset(21.8, 22), (c) => a.tuya!.viaje == Viaje.barco ? barca(c) : trineo(c));
+    c.cosa(a.tuya!.viaje == Viaje.barco ? 'barco1' : nevado ? 'trineo' : 'carro0', const Offset(21.8, 22));
     if (v.esAldea) {
-      _cosaS(c, 'fogon$nevado', deP(fuegoSitio), (c) => fogon(c, nevado: nevado));
+      c.cosa('hoguera1', deP(fuegoSitio), nevada: nevado, esc: .9);
       llamas(c, deP(fuegoSitio), 1, reloj);
     }
 
@@ -174,31 +174,31 @@ class SitioPintor extends CustomPainter {
       return l.isEmpty ? null : deP(l.first) - deP(p);
     }
 
-    void figura(Punto real, int id, Pinta pinta, {Cara cara = Cara.normal, bool busca = false, bool pega = false, Offset? mira, Oficio? util, bool tu = false}) {
+    void figura(Punto real, int id, Pinta pinta, {bool busca = false, bool pega = false, Offset? mira, Oficio? util, bool tu = false}) {
       final o = deP(m.donde(id, real)), viene = m.antes[id], d = viene == null ? Offset.zero : deP(real) - deP(viene), va = d.distance > .02, trabaja = !va && (busca || pega), t = (reloj * 1.6 + id * .3) % 1;
       final giro = m._gira(id, (va ? d : mira ?? Offset(sin(reloj * .2 + id * 2.1), 1.1)).direction, dt);
       cosas.add((o.dy, () {
-        if (tu || id == m.elegido - 1000) _anillo(c, o, reloj, k: tu ? pinta.abrigo : const Color(0xFFFFC94A), r: .46);
-        minion(c, o, pinta, giro: giro, anda: va ? reloj * 11 + id : null, pose: trabaja ? (busca && !pega ? Pose.agachada : Pose.golpea) : Pose.pie, golpe: t < .4 ? 0 : t < .5 ? (t - .4) * 10 : 1, cara: cara, cierra: (reloj * .31 + id * .377) % 1 > .97, arma: pega ? a.mejorArma : null, util: busca && !pega ? util : null);
+        if (tu || id == m.elegido - 1000) _anillo(c, o, reloj, k: tu ? const Color(0xFFFFC94A) : Colors.white);
+        minion(c, o, pinta, giro: giro, anda: va ? reloj * 11 + id : null, pose: trabaja ? (busca && !pega ? Pose.agachada : Pose.golpea) : Pose.pie, golpe: t < .4 ? 0 : t < .5 ? (t - .4) * 10 : 1, arma: pega ? a.mejorArma : null, util: busca && !pega ? util : null);
         if (busca && !va) _saltan(c, o + Offset.fromDirection(giro, .5), t, const [humo, Color(0xFFC9C4BC)], n: 5, fuerza: .5);
       }));
     }
 
     for (final p in m.gente) {
       final r = v.tareas[p.id], mia = a.tuya!.gente.contains(p), cerca_ = malo && mia ? haciaMuerto(p.sitio) : null, tuya = v.tu.a(p.sitio) < 2.6 ? deP(v.tu) - deP(p.sitio) : null;
-      figura(p.sitio, p.id, Pinta.de(p), cara: !mia && v.esAldea && a.vecinas[v.aldea].trato < -12 ? Cara.enfado : caraDe(p), busca: r != null, pega: cerca_ != null && cerca_.distance < 2, mira: cerca_ ?? (r != null && r < v.rincones.length ? deP(v.rincones[r].sitio) - deP(p.sitio) : tuya), util: Oficio.explorador);
+      figura(p.sitio, p.id, Pinta.de(p), busca: r != null, pega: cerca_ != null && cerca_.distance < 2, mira: cerca_ ?? (r != null && r < v.rincones.length ? deP(v.rincones[r].sitio) - deP(p.sitio) : tuya), util: Oficio.explorador);
     }
     final r = v.tareas[Visita.tuNumero], cercaTuyo = haciaMuerto(v.tu);
-    figura(v.tu, Mundo.tu, Pinta.tuya(a.yo.color), cara: malo ? Cara.enfado : Cara.alegre, busca: r != null, pega: cercaTuyo != null && cercaTuyo.distance < 2, mira: cercaTuyo ?? (r != null && r < v.rincones.length ? deP(v.rincones[r].sitio) - deP(v.tu) : const Offset(.2, 1)), util: Oficio.explorador, tu: true);
+    figura(v.tu, Mundo.tu, Pinta.tuya(a.yo.color), busca: r != null, pega: cercaTuyo != null && cercaTuyo.distance < 2, mira: cercaTuyo ?? (r != null && r < v.rincones.length ? deP(v.rincones[r].sitio) - deP(v.tu) : const Offset(.2, 1)), util: Oficio.explorador, tu: true);
     for (final x in v.zombis) {
       final o = deP(m.donde(x.id, x.sitio)), vivo = v.despiertos.contains(x.id);
       cosas.add((o.dy, () {
         if (vivo) {
-          criatura(c, o, x.tipo.name, 0, x.id.abs(), giro: m._gira(x.id, (deP(v.tu) - o).direction, dt), anda: reloj * (x.tipo == Muerto.corredor ? 13 : 6) + x.id);
+          criatura(c, o, x.tipo, a.plaga.index, x.id.abs(), giro: m._gira(x.id, (deP(v.tu) - o).direction, dt), anda: reloj * (x.tipo == Muerto.corredor ? 13 : 6) + x.id);
           return;
         }
         // Dormidos asoman de la nieve o de las hojas: si no haces ruido, ahí se quedan.
-        criatura(c, o, x.tipo.name, 0, x.id.abs(), giro: pi / 2, esc: .9);
+        criatura(c, o, x.tipo, a.plaga.index, x.id.abs(), giro: pi / 2, esc: .9);
         final p = matojo(o + const Offset(0, .3), .42, x.id.abs() % 9, n: 9), k = nevado ? const Color(0xFFF1F7FB) : const Color(0xFF8DB04A);
         c
           ..drawPath(p, Paint()..color = k)
@@ -223,21 +223,16 @@ class SitioPintor extends CustomPainter {
     for (final (x, y, n) in _bordeDe(v, clase)) {
       final o = Offset(x, y);
       if (n < 0) {
-        Estampa('bordeMuro$nevado', const Rect.fromLTRB(-1.2, -1, 1.2, 1), 56, (c) => trozoDeMuro(c, const Offset(-.52, 0), const Offset(.52, 0), 1, 1, 4, nevado)).pon(c, o, giro: switch (n) { -1 => 0, -2 => -pi / 2, -3 => pi / 2, _ => pi });
+        final giro = switch (n) { -1 => 0.0, -2 => -pi / 2, -3 => pi / 2, _ => pi }, d = Offset.fromDirection(giro) * .52;
+        trozoDeMuro(c, o - d, o + d, 1, 1, (x * 3 + y).round(), nevado);
       } else {
-        c.drawOval(Rect.fromCenter(center: o + const Offset(-.45, .45), width: 2.1, height: 2), Paint()..color = const Color(0x4414182E));
-        c.pieza(arbol((x * 7 + n).floor() % 9, t), o, esc: .62 + n * .1);
+        c.cosa(arbol((x * 7 + n).floor() % 9, t), o, esc: .62 + n * .1);
       }
     }
     _oscurece(c, v, a);
     for (final x in v.zombis) {
       if (!v.despiertos.contains(x.id)) continue;
-      final o = deP(m.donde(x.id, x.sitio)) - const Offset(0, .12);
-      for (final s in const [-.1, .1]) {
-        c
-          ..drawCircle(o + Offset(s, 0), .13, Paint()..color = const Color(0x55FF4B4B))
-          ..drawCircle(o + Offset(s, 0), .055, Paint()..color = const Color(0xFFFF6B5B));
-      }
+      ojosDe(c, deP(m.donde(x.id, x.sitio)), m._giros[x.id] ?? 0, tallaDe(x.tipo));
     }
     c.restore();
     _marcas(c, s, v);
@@ -249,8 +244,6 @@ class SitioPintor extends CustomPainter {
       }
     }
   }
-
-  void _cosaS(Canvas c, String id, Offset o, void Function(Canvas c) f) => _cosa(c, id, o, f);
 
   /// El suelo de un sitio: hierba o nieve, los senderos a cada rincón y, si es una isla, el agua alrededor.
   void _piso(Canvas c, Visita v, Tiempo t, bool isla) {
@@ -425,16 +418,16 @@ class NochePintor extends CustomPainter {
       ..scale(e)
       ..drawRect(marco, Texturas.de(t.nevado ? 'nieve' : 'hierba'))
       ..drawPath(canto(Offset.zero, 2.5, 2.1, 5, n: 11), Texturas.de('tierra'));
-    fogon(c, nevado: t.nevado);
-    final l = [(Pinta.tuya(a.yo.color), Cara.alegre), for (final p in [...?a.tuya?.gente]) (Pinta.de(p), caraDe(p))];
-    for (final (k, (p, cara)) in l.take(6).indexed) {
+    c.cosa('hoguera1', Offset.zero, nevada: t.nevado, esc: .8);
+    final l = [Pinta.tuya(a.yo.color), for (final p in [...?a.tuya?.gente]) Pinta.de(p)];
+    for (final (k, p) in l.take(6).indexed) {
       final g = pi / 2 + (k.isEven ? -1 : 1) * (.55 + k ~/ 2 * .9), o = Offset(cos(g) * 1.65, sin(g) * 1.35);
-      c.en(o * 1.12, () => tronco(c, const Offset(0, -.45), const Offset(0, .45), .15), giro: g);
-      minion(c, o, p, giro: g + pi, pose: Pose.sentada, cara: cara);
+      c.cosa('banco', o * 1.12, giro: g);
+      minion(c, o, p, giro: g + pi, pose: Pose.sentada);
     }
     for (var k = 0; k < 26; k++) {
       final g = k * .77, r = 3.3 + azarDe(k, a.semilla % 50) * 2.6;
-      c.pieza(arbol(k % 9, t), Offset(cos(g) * r * 1.15, sin(g) * r * .95), esc: .75 + .2 * azarDe(k, 3));
+      c.cosa(arbol(k % 9, t), Offset(cos(g) * r * 1.15, sin(g) * r * .95), esc: .75 + .2 * azarDe(k, 3));
     }
     final arde = 4.4 + .15 * sin(m.reloj * 7);
     c

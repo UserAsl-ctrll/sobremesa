@@ -1,7 +1,7 @@
 /// El mapa de Empalizada: el valle entero y la aldea, desde arriba, en un solo dibujo que va de lejos a cerca sin cambiar de lienzo.
 ///
 /// Todo se mide en casillas, las mismas que usan las reglas. `Mundo` guarda desde dónde se mira y `MapaPintor` lo pinta por capas:
-/// suelo, sombras, trastos, interiores, gente, muro, tejados, copas, efectos, niebla, noche y letreros.
+/// suelo, sombras, trastos, edificios, gente, muro, copas, efectos, niebla, noche y letreros.
 /// Lo que hace cada cual con las manos está en `aldea_escena`; los sitios a los que se va, en `aldea_sitio`.
 library;
 
@@ -20,7 +20,6 @@ import 'aldea_minions.dart';
 import 'aldea_pincel.dart';
 import 'aldea_reglas.dart';
 import 'aldea_suelo.dart';
-import 'aldea_trastos.dart';
 
 export 'aldea_gracias.dart' show gracias, graciasValle;
 export 'aldea_suelo.dart' show Valle, deP, valleTodo;
@@ -300,7 +299,7 @@ class MapaPintor extends CustomPainter {
     c
       ..save()
       ..clipRect(Offset.zero & s)
-      ..drawRect(Offset.zero & s, Paint()..color = nevado ? const Color(0xFFEEF4FA) : const Color(0xFF7DBB43))
+      ..drawRect(Offset.zero & s, Texturas.de(nevado ? 'nieve' : t == Tiempo.otono ? 'otono' : 'hierba'))
       ..translate(s.width / 2, s.height / 2)
       ..scale(e)
       ..translate(-vista.center.dx, -vista.center.dy);
@@ -319,11 +318,12 @@ class MapaPintor extends CustomPainter {
         piedras.add((o, k));
       } else {
         // Donde se ha levantado algo, el árbol estorba: no se pinta.
-        if (mios && (a.casas.any((h) => (h.sitio.x - x).abs() < 2.7 && (h.sitio.y - y).abs() < 2.7) || a.muro.isNotEmpty && a.muro.any((q) => (q.sitio.x - x).abs() < 1.1 && (q.sitio.y - y).abs() < 1.1))) continue;
+        if (mios && (a.casas.any((h) => (h.sitio.x - x).abs() < 2.7 && (h.sitio.y - y).abs() < 2.7) || a.muro.isNotEmpty && a.muro.any((q) => (q.sitio.x - x).abs() < 1.6 && (q.sitio.y - y).abs() < 1.6) || a.enCasa(Especie.gallina) + a.enCasa(Especie.cabra) > 0 && (Animales.corral.x - x).abs() < 1.9 && (Animales.corral.y - y).abs() < 2.7)) continue;
         copas.add((o, .56 + .12 * talla, m.valle.variante(x, y, k), k));
       }
     }
     c.capaDeSombras(amplia, () {
+      _muro(c, a, nevado, ve, sombra: true);
       for (final (o, k) in piedras) {
         c.sombraDe(piedra(k, nevado), o, esc: .55);
       }
@@ -340,7 +340,7 @@ class MapaPintor extends CustomPainter {
     for (final (o, k) in tocones) {
       final dia = a.talados[k]!;
       c.pieza(a.dia - dia > 20 ? mata(k, t) : tocon(nevado), o);
-      if (a.dia == dia && a.caidas.every((z) => z.$1 != k)) c.en(o + const Offset(.9, .3), () => lenos(c, filas: 2, largo: .8), giro: .4);
+      if (a.dia == dia && a.caidas.every((z) => z.$1 != k)) c.cosa(caido(nevado), o + const Offset(.9, .3), giro: .4, esc: .8);
     }
 
     // ---- Los sitios del valle.
@@ -382,7 +382,7 @@ class MapaPintor extends CustomPainter {
       if (!ve(o) || lejos && !b.vive && b.especie != Especie.lobo) continue;
       final viene = m.antes[b.id], d = viene == null ? Offset.zero : deP(b.sitio) - deP(viene), va = d.distance > .04;
       final g = m._gira(b.id, va ? d.direction : m._giros[b.id] ?? b.id * 2.4, dt), mueve = va ? reloj * 11 + b.id : null;
-      cosas.add((o.dy, () => animal(c, o, b.especie, b.id, giro: g + (va ? 0 : sin(reloj * .4 + b.id) * .25), anda: mueve, esc: talla)));
+      cosas.add((o.dy, () => bicho(c, o, b.especie, b.id, giro: g + (va ? 0 : sin(reloj * .4 + b.id) * .25), anda: mueve, esc: talla)));
     }
     final conocidas = {for (final f in a.conocidas) f.bando};
     for (final p in a.gente) {
@@ -394,8 +394,8 @@ class MapaPintor extends CustomPainter {
         final vuelta = casa == null ? p.id.isOdd : p.sitio.x > casa.sitio.x, z = casa == null ? o : o + Offset(vuelta ? .25 : -.25, 0);
         if (p.hace == Hace.duerme && (casa == null || p.plaza % 3 == 0)) duermen.add((z + const Offset(.1, -.45), p.id));
         cosas.add((o.dy - 1, () {
-          if (p.id == m.elegida) _anillo(c, o, reloj);
-          durmiente(c, z, pinta, saco: casa == null, vuelta: vuelta, respira: (sin(reloj * 1.5 + p.id) + 1) / 2, manta: casa == null ? null : mantas[(p.plaza + casa.parcela) % 6]);
+          if (p.id == m.elegida) _anillo(c, o, reloj, k: Colors.white, r: .56 * talla);
+          durmiente(c, z, pinta, saco: casa == null, vuelta: vuelta, respira: (sin(reloj * 1.5 + p.id) + 1) / 2);
         }));
         continue;
       }
@@ -407,15 +407,13 @@ class MapaPintor extends CustomPainter {
       final giro = m._gira(p.id, rumbo.distance < .01 ? pi / 2 : rumbo.direction, dt), fiesta = p.globo == 'fiesta' && p.globoHasta > a.paso;
       final lleva = p.lleva == 'tabla' ? 'tabla' : p.carga < 1 || !va && p.hace == Hace.trabaja ? '' : p.lleva == 'comida' && p.oficio == Oficio.pescador ? 'pescado' : p.lleva;
       cosas.add((o.dy, () {
-        if (p.id == m.elegida) _anillo(c, o, reloj);
+        if (p.id == m.elegida) _anillo(c, o, reloj, k: Colors.white, r: .56 * talla);
         g?.detras?.call(c, o);
         minion(c, o, pinta,
             giro: giro,
             anda: va ? reloj * 11 + p.id : null,
             pose: g?.pose ?? Pose.pie,
             golpe: g?.golpe ?? 0,
-            cara: caraDe(p),
-            cierra: (reloj * .31 + p.id * .377) % 1 > .97,
             arma: protesta ? null : g?.arma ?? (va && p.oficio == Oficio.guardia ? a.mejorArma : null),
             util: (g?.util ?? va && p.hace == Hace.trabaja && lleva.isEmpty) ? p.oficio : null,
             lleva: g?.pose == Pose.golpea ? '' : lleva,
@@ -433,7 +431,7 @@ class MapaPintor extends CustomPainter {
       if (!ve(o)) continue;
       final viene = m.antes[x.id], d = viene == null ? const Offset(28, 28) - o : deP(x.sitio) - deP(viene), va = d.distance > .03, corre = x.tipo == Muerto.corredor;
       final g = m._gira(x.id, va ? d.direction : (const Offset(28, 28) - o).direction, dt);
-      cosas.add((o.dy, () => criatura(c, o, x.tipo.name, 0, x.id.abs(), giro: g, anda: reloj * (corre ? 13 : 6) + x.id, golpe: va ? 0 : (sin(reloj * 7 + x.id) + 1) / 2, esc: talla)));
+      cosas.add((o.dy, () => criatura(c, o, x.tipo, a.plaga.index, x.id.abs(), giro: g, anda: reloj * (corre ? 13 : 6) + x.id, golpe: va ? 0 : (sin(reloj * 7 + x.id) + 1) / 2, esc: talla)));
     }
     cosas.sort((x, y) => x.$1.compareTo(y.$1));
     for (final (_, f) in cosas) {

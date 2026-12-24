@@ -5,13 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sobremesa/aldea_bosque.dart';
-import 'package:sobremesa/aldea_casas.dart';
 import 'package:sobremesa/aldea_colores.dart' hide nieve;
 import 'package:sobremesa/aldea_lugares.dart';
 import 'package:sobremesa/aldea_mapa.dart' hide Valle;
 import 'package:sobremesa/aldea_minions.dart';
 import 'package:sobremesa/aldea_pincel.dart';
-import 'package:sobremesa/aldea_trastos.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 import 'package:sobremesa/aldea_suelo.dart';
 
@@ -45,56 +43,33 @@ void main() {
       });
     });
   }
-  testWidgets('casas', (t) async {
-    await t.runAsync(() async {
-      await Texturas.carga();
-      await foto('casas', 1900, 1500, (c) {
-        c.scale(42);
-        c.drawRect(const Rect.fromLTWH(0, 0, 46, 24), Texturas.de('hierba'));
-        c.drawRect(const Rect.fromLTWH(0, 24, 46, 24), Texturas.de('nieve'));
-        final l = [(Edificio.tienda, 1), (Edificio.cabana, 1), (Edificio.cabana, 2), (Edificio.cabana, 3), (Edificio.almacen, 1), (Edificio.almacen, 2), (Edificio.almacen, 3), (Edificio.taller, 1), (Edificio.taller, 2), (Edificio.taller, 3), (Edificio.enfermeria, 1), (Edificio.enfermeria, 2), (Edificio.escuela, 1), (Edificio.escuela, 2), (Edificio.torre, 1), (Edificio.torre, 3), (Edificio.huerto, 1), (Edificio.huerto, 2), (Edificio.huerto, 3), (Edificio.calabozo, 1)];
-        for (final (i, (e, n)) in l.indexed) {
-          porFuera(e, n, false, i).pon(c, Offset(2.6 + i % 10 * 4.4, 2.6 + i ~/ 10 * 4.4));
-          porDentro(e, n, i).pon(c, Offset(2.6 + i % 10 * 4.4, 11.8 + i ~/ 10 * 4.4));
-          if (i < 10) porFuera(e, n, true, i + 1).pon(c, Offset(2.6 + i % 10 * 4.4, 26.6));
-        }
-        for (final (i, a) in [.1, .4, .7, .95].indexed) c.en(Offset(2.6 + i * 4.4, 31), () => obra(c, Edificio.cabana, a, i));
-        for (final (i, m) in Maquina.values.indexed) c.en(Offset(20 + i * 3, 31), () => maquina(c, m, 0));
-        c.en(const Offset(30, 31), () => puerta(c, 0, false));
-        c.en(const Offset(36, 31), () => puerta(c, .9, true));
-        for (var n = 1; n < 4; n++) {
-          for (var i = 0; i < 9; i++) trozoDeMuro(c, Offset(1.0 + i + (n - 1) * 14, 34), Offset(2.0 + i + (n - 1) * 14, 34), n, i < 5 ? 1 : i < 7 ? .5 : .1, i, n == 2);
-        }
-      });
-    });
-  });
   testWidgets('gente', (t) async {
     await t.runAsync(() async {
       await Texturas.carga();
       await foto('gente', 1700, 1500, (c) {
         c.scale(100);
         c.drawRect(const Rect.fromLTWH(0, 0, 17, 15), Texturas.de('hierba'));
-        final l = [for (final o in Oficio.values) Pinta(pieles[o.index % 4], pelos[o.index % 6], [const Color(0xFF8A6238), const Color(0xFF3E74A8), const Color(0xFFA34B4B), const Color(0xFFC2512F), const Color(0xFFD9A441), const Color(0xFF565C72), const Color(0xFF34477F), const Color(0xFFE9EDF2), const Color(0xFF7D62A8), const Color(0xFF2F8C86), const Color(0xFF6C8A3A), const Color(0xFFD98CA4), const Color(0xFF8C8470)][o.index % 13], oficio: o, barba: o.index % 3 == 0), Pinta.tuya(0), Pinta.tuya(1), Pinta(pieles[0], pelos[3], const Color(0xFFE0B04C), menor: true, gorro: const Color(0xFFD8434E))];
+        final l = [for (final o in Oficio.values) Pinta(pieles[o.index % 4], pelos[o.index % 6], [const Color(0xFF8A6238), const Color(0xFF3E74A8), const Color(0xFFA34B4B), const Color(0xFFC2512F), const Color(0xFFD9A441), const Color(0xFF565C72), const Color(0xFF34477F), const Color(0xFFE9EDF2), const Color(0xFF7D62A8), const Color(0xFF2F8C86), const Color(0xFF6C8A3A), const Color(0xFFD98CA4), const Color(0xFF8C8470)][o.index % 13], oficio: o), Pinta.tuya(0), Pinta.tuya(1), Pinta(pieles[0], pelos[3], const Color(0xFFE0B04C), gorro: const Color(0xFFD8434E))];
         for (final (i, p) in l.indexed) {
           minion(c, Offset(.9 + i, .9), p, util: p.oficio);
-          minion(c, Offset(.9 + i, 2.1), p, giro: i * pi / 4, anda: i * .8, cara: Cara.values[i % 5]);
+          minion(c, Offset(.9 + i, 2.1), p, giro: i * pi / 4, anda: i * .8);
           minion(c, Offset(.9 + i, 3.3), p, giro: i.isEven ? 0 : pi, pose: Pose.golpea, golpe: (i % 4) / 3, util: p.oficio);
           durmiente(c, Offset(.9 + i, 4.4), p, saco: true, vuelta: i.isOdd);
         }
         for (var i = 0; i < 8; i++) {
-          minion(c, Offset(.9 + i, 5.6), Pinta(pieles[i % 4], pelos[i % 6], const Color(0xFF7D869B), corte: i % 4), giro: i * pi / 4, cara: Cara.values[i % 5]);
+          minion(c, Offset(.9 + i, 5.6), Pinta(pieles[i % 4], pelos[i % 6], const Color(0xFF7D869B), corte: i % 4), giro: i * pi / 4);
           minion(c, Offset(8.9 + i, 5.6), l[3], giro: i * pi / 4, lleva: const ['madera', 'tabla', 'pescado', 'piedra', 'hierro', 'medicina', 'comida', ''][i], arma: Arma.values[i % 7]);
         }
         for (var g = 0; g < 3; g++) {
           var x = .9;
-          for (final (i, n) in ['andante', 'corredor', 'andante', 'chillon', 'topo', 'hinchado', 'bruto', 'jefe', 'saqueador'].indexed) {
+          for (final (i, n) in [...Muerto.values].indexed) {
             criatura(c, Offset(x, 7.2 + g * 1.9), n, g, i, giro: const [pi / 2, 0.0, pi, pi / 4, -pi / 2, pi / 2, pi / 2, pi / 2, 0.0][i], anda: i * .9);
-            x += n == 'bruto' || n == 'hinchado' ? 2.0 : n == 'jefe' ? 2.2 : 1.35;
+            x += n == Muerto.bruto || n == Muerto.hinchado ? 2.0 : n == Muerto.jefe ? 2.2 : 1.35;
           }
         }
         for (final (i, e) in Especie.values.indexed) {
-          animal(c, Offset(1.0 + i * 2.2, 12.8), e, i, anda: null);
-          animal(c, Offset(2.0 + i * 2.2, 14.0), e, i + 1, giro: 2.4, anda: 1.2);
+          bicho(c, Offset(1.0 + i * 2.2, 12.8), e, i, anda: null);
+          bicho(c, Offset(2.0 + i * 2.2, 14.0), e, i + 1, giro: 2.4, anda: 1.2);
         }
       });
     });
@@ -107,43 +82,41 @@ void main() {
         c.drawRect(const Rect.fromLTWH(0, 0, 48, 25.6), Texturas.de('hierba'));
         c.drawRect(const Rect.fromLTWH(0, 25.6, 48, 24), Texturas.de('nieve'));
         for (final (i, n) in ['piso','casa','coche','garaje','caravana','granero','silo','casita','tractor','pozo','gallinas','hospital','farmacia','tiendita','ambulancia','contenedor','tiendas','biblioteca','quiosco','autobus','estatua','barracon','torreta','camion','iglu','focas','cueva','varada','secadero','faro','plaza_democracia','plaza_dictadura','plaza_comunismo','arcos'].indexed) {
-          pieza(n, i >= 32).pon(c, Offset(3.2 + i % 8 * 5.9, 3.1 + i ~/ 8 * 6.2));
-          if (i % 2 == 1 && i < 32) pieza(n, true).pon(c, Offset(14.5 + (i ~/ 2) % 6 * 5.9, 28.5 + (i ~/ 2) ~/ 6 * 4));
+          ponLugar(c, n, Offset(3.2 + i % 8 * 5.9, 3.1 + i ~/ 8 * 6.2), i >= 32);
+          if (i % 2 == 1 && i < 32) ponLugar(c, n, Offset(14.5 + (i ~/ 2) % 6 * 5.9, 28.5 + (i ~/ 2) ~/ 6 * 4), true);
         }
       });
     });
   });
-  testWidgets('mapa', (t) async {
-    await t.runAsync(() async {
-      await cargaLetras();
-      await Texturas.carga();
-      Aldea hasta(int semilla, int dia, double hora) {
-        final a = Aldea(semilla: semilla);
+  for (final (nombre, dia, hora, e, o) in [('m_lejos', 2, 11.0, 0.0, const Offset(28, 28)), ('m_aldea', 2, 11.0, 1.0, const Offset(28, 28)), ('m_cerca', 2, 11.0, 40.0, const Offset(27, 25)), ('m_nieve', 16, 11.0, 1.0, const Offset(28, 28)), ('m_nevlejos', 16, 11.0, 0.0, const Offset(28, 28)), ('m_noche', 16, 22.0, 1.0, const Offset(28, 28))]) {
+    testWidgets('mapa $nombre', (t) async {
+      await t.runAsync(() async {
+        await cargaLetras();
+        await Texturas.carga();
+        final w = Stopwatch()..start(), a = Aldea(semilla: 3);
         while (a.dia < dia || a.hora < hora) {
           a.asuntos.isNotEmpty ? a.responde(0) : a.tic();
           if (a.final_ != null) break;
         }
-        return a;
-      }
-      final a = hasta(3, 2, 11), b = hasta(3, 16, 11), n = hasta(3, 16, 22);
-      for (final (nombre, x, e, o) in [('m_lejos', a, 0.0, const Offset(28, 28)), ('m_aldea', a, 1.0, const Offset(28, 28)), ('m_cerca', a, 40.0, const Offset(27, 25)), ('m_nieve', b, 1.0, const Offset(28, 28)), ('m_nevlejos', b, 0.0, const Offset(28, 28)), ('m_noche', n, 1.0, const Offset(28, 28))]) {
+        debugPrint('$nombre simula ${w.elapsedMilliseconds}');
         const s = Size(390, 844);
-        final m = Mundo(x, 3)..vista = o..finura = 2;
+        final m = Mundo(a, 3)..vista = o..finura = 2;
         m.escala = e == 0 ? m.delValle(s) : e == 1 ? m.justa(s) : e;
-        final w = Stopwatch()..start();
+        for (var k = 0; k < 40; k++) {
+          final g = ui.PictureRecorder();
+          MapaPintor(m, quieto: true).paint(Canvas(g), s);
+          g.endRecording().dispose();
+        }
+        debugPrint('$nombre losas ${w.elapsedMilliseconds}');
         await foto(nombre, 780, 1688, (c) {
-          for (var k = 0; k < 12; k++) {
-            final g = ui.PictureRecorder();
-            MapaPintor(m, quieto: true).paint(Canvas(g), s);
-            g.endRecording().dispose();
-          }
           c.scale(2);
+          MapaPintor(m, quieto: true).paint(Canvas(ui.PictureRecorder()), s);
           final v = Stopwatch()..start();
           MapaPintor(m, quieto: true).paint(c, s);
           debugPrint('$nombre pinta ${v.elapsedMicroseconds / 1000} ms');
         });
         debugPrint('$nombre ${w.elapsedMilliseconds}');
-      }
+      });
     });
-  });
+  }
 }

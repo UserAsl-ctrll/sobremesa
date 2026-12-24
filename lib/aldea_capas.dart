@@ -2,9 +2,6 @@ part of 'aldea_mapa.dart';
 
 /// Las capas del mapa que no son gente: sitios, trastos, muro, disparos, niebla, noche y letreros.
 
-/// Un trasto que no cambia: se dibuja una vez.
-void _cosa(Canvas c, String id, Offset o, void Function(Canvas c) f, {double giro = 0, double esc = 1, double alfa = 1}) => Estampa('cosa$id', const Rect.fromLTRB(-2, -2, 2, 2), 64, f).pon(c, o, giro: giro, esc: esc, alfa: alfa);
-
 /// Lo que hay en cada sitio del valle: pieza, y dónde, desde su centro.
 const _piezas = <Sitio, List<(String, double, double)>>{
   Sitio.barrio: [('piso', -4.6, -3.6), ('casa', 4.4, -4.2), ('piso', 4.8, 3.2), ('tiendita', -4.8, 3.8), ('coche', .3, 1.5), ('garaje', 0, -5.6)],
@@ -72,10 +69,20 @@ Punto _claro(Valle v, int k) => (_claros[v.t] ??= () {
 /// Dónde está la horda que viene. Sale del borde del valle a mediodía y llega al muro de noche.
 Offset hordaEn(Aldea a, double x) => const Offset(28, 28) + Offset.fromDirection(a.hordaRumbo) * (58 - (54 - a.radio) * x);
 
+/// Dos brasas donde tiene los ojos.
+void ojosDe(Canvas c, Offset o, double giro, double e) {
+  for (final s in const [-1.0, 1.0]) {
+    final p = o + (Offset.fromDirection(giro) * .15 + Offset.fromDirection(giro + pi / 2) * (.085 * s)) * e;
+    c
+      ..drawCircle(p, .12 * e, Paint()..color = const Color(0x55FF4B4B))
+      ..drawCircle(p, .05 * e, Paint()..color = const Color(0xFFFF6B5B));
+  }
+}
+
 extension _Capas on MapaPintor {
   void _lugares(Canvas c, Rect vista, bool nevado) {
     final a = m.a, v = m.valle;
-    void pon(String que, Offset o) => pieza(que, nevado).pon(c, o);
+    void pon(String que, Offset o) => ponLugar(c, que, o, nevado);
     for (final (k, l) in a.lugares.indexed) {
       final o = m.lugarEn(k);
       if (!vista.inflate(12).contains(o)) continue;
@@ -92,14 +99,18 @@ extension _Capas on MapaPintor {
         }
         continue;
       }
-      _cosa8(c, 'valla$nevado', o, (c) {
+      void valla(Canvas c, {required bool sombra}) {
         for (var i = 0; i < 40; i++) {
           final g = i * pi / 20, h = (i + 1) * pi / 20;
           // Una entrada abajo.
           if ((g - pi / 2).abs() < .28) continue;
-          trozoDeMuro(c, Offset(cos(g), sin(g)) * 8, Offset(cos(h), sin(h)) * 8, 1, 1, i, nevado);
+          trozoDeMuro(c, Offset(cos(g), sin(g)) * 8, Offset(cos(h), sin(h)) * 8, 1, 1, i, nevado, sombra: sombra);
         }
-      });
+      }
+
+      const marco = Rect.fromLTRB(-9.5, -9.5, 9.5, 9.5);
+      Estampa('vallaS', marco, 12, (c) => valla(c, sombra: true)).pon(c, o, alfa: .62);
+      Estampa('valla$nevado', marco, 40, (c) => valla(c, sombra: false)).pon(c, o);
       pon('plaza_${x.gobierno.name}', o);
       for (final (que, dx, dy) in _barrioVecino) {
         pon(que, o + Offset(dx, dy));
@@ -115,8 +126,6 @@ extension _Capas on MapaPintor {
       if (vista.inflate(4).contains(o)) pon(que, o);
     }
   }
-
-  void _cosa8(Canvas c, String id, Offset o, void Function(Canvas c) f) => Estampa('cosa$id', const Rect.fromLTRB(-9.5, -9.5, 9.5, 9.5), 44, f).pon(c, o);
 
   void _bandera(Canvas c, Offset o, Color k, double t) {
     c.sombrea(redondo(o, .1), 1.4);
@@ -161,65 +170,42 @@ extension _Capas on MapaPintor {
           }
         }
         final d = Offset.fromDirection(g), l = Offset(-d.dy, d.dx);
-        c.en(o - d * .6, () => Estampa('cosamuelle', const Rect.fromLTRB(-1.6, -.6, 1.6, 4.6), 64, (c) => muelle(c, 3.8)).pon(c, Offset.zero), giro: g - pi / 2);
+        c.cosa('muelle', o - d * .6, giro: g - pi / 2, nevada: nevado);
         // La flota crece con lo que sabéis: balsa, bote y velero.
         final barco = a.sabe(Invento.barca) ? 2 : a.sabe(Invento.redes) ? 1 : 0, mece = Offset(sin(reloj * .7), cos(reloj * .9)) * .05;
         if (a.enViaje(Viaje.barco) == null && (barco == 2 || a.cuantos(Oficio.pescador) > 0)) {
-          _cosa(c, 'barco$barco', o + d * 2.2 + l * 1.7 + mece, (c) {
-            if (barco == 0) return tablas(c, const Rect.fromLTWH(-.8, -.6, 1.6, 1.2), maderaVieja, ancho: .24);
-            barca(c, esc: barco == 2 ? 1.35 : 1);
-            if (barco == 2) {
-              c
-                ..sombrea(redondo(Offset.zero, .1), 1.2)
-                ..bulto(blanda(const [Offset(-.5, -.75), Offset(.3, -.5), Offset(.45, 0), Offset(.3, .5), Offset(-.5, .75), Offset(-.1, 0)]), const Color(0xFFF7F0DF), grueso: .07, borde: .055);
-            }
-          }, giro: g);
+          c.cosa('barco$barco', o + d * (barco == 2 ? 2.6 : 2.2) + l * (barco == 2 ? 2.6 : 1.8) + mece, giro: g, esc: barco == 2 ? .8 : 1);
         }
       }
     }
     for (final (k, t) in a.tumbas.indexed) {
-      if (ve(deP(t))) _cosa(c, 'tumba${k % 5}$nevado', deP(t), (c) => tumba(c, k % 5, nevado: nevado));
+      if (ve(deP(t))) c.cosa('tumba${k % 5}', deP(t), nevada: nevado);
     }
     for (final (k, p) in a.estacas.indexed) {
-      _cosa(c, 'estacas${k % 4}', deP(p), (c) => estacas(c, z: k % 4), giro: (deP(p) - const Offset(28, 28)).direction);
+      c.cosa('estacas${k % 4}', deP(p), giro: (deP(p) - const Offset(28, 28)).direction, nevada: nevado);
     }
     // Lo que hay guardado, a la vista de todo el mundo.
-    for (final (n, cuanto, p) in [('madera', a.madera / 22, const Offset(34.1, 24.7)), ('piedra', a.piedra / 16, const Offset(34.1, 26.8)), ('comida', a.comida / 26, const Offset(30.2, 25.4))]) {
+    for (final (n, cuanto, p) in [('madera', a.madera / 22, const Offset(30.1, 23.9)), ('piedra', a.piedra / 16, const Offset(26, 23.9)), ('comida', a.comida / 26, const Offset(34, 28.6))]) {
       if (cuanto < .15) continue;
       final k = cuanto.ceil().clamp(1, 5);
-      _cosa(c, 'pila$n$k', p, (c) => _pila(c, n, k));
+      c.cosa('pila_$n$k', p, nevada: nevado);
     }
     if (a.enCasa(Especie.gallina) + a.enCasa(Especie.cabra) > 0) {
-      _cosa(c, 'corral', const Offset(29.75, 36), (c) {
-        c.drawPath(canto(Offset.zero, 1.1, 1.7, 3, n: 10), Paint()..color = const Color(0x99A5825A));
-        for (final x in const [-1.0, 1.0]) {
-          tronco(c, Offset(x * .95, -1.65), Offset(x * .95, 1.65), .055, maderaClara);
-          for (var y = -1.65; y <= 1.66; y += .66) {
-            poste(c, Offset(x * .95, y), .1);
-          }
-        }
-        for (final y in const [-1.65, 1.65]) {
-          tronco(c, Offset(-.95, y), Offset(y > 0 ? .2 : .95, y), .055, maderaClara);
-        }
-        dosAguas(c, const Rect.fromLTRB(-.8, -1.55, .1, -.85), const Color(0xFFC98A44), Techo.paja, nevado: nevado, alto: .5);
-      });
+      c.cosa('corral', const Offset(29.75, 36), nevada: nevado);
     }
     if (a.gente.any((p) => p.edad > 3 && p.edad < 14)) {
       final va = !quieto && a.gente.any((p) => p.menor && p.hace == Hace.fuego) ? sin(reloj * 2.4) * .4 : 0.0;
       c.en(const Offset(26.2, 35.7), () {
-        tronco(c, const Offset(-.75, 0), const Offset(.75, 0), .09, maderaClara);
-        for (final x in const [-.75, .75]) {
-          poste(c, Offset(x, 0), .12);
-        }
         c
+          ..cosa('columpio', Offset.zero, nevada: nevado)
           ..linea(-.28, 0, -.28, va, const Color(0xFFF1E8D2), .035)
           ..linea(.28, 0, .28, va, const Color(0xFFF1E8D2), .035)
-          ..bulto(cuadro(-.36, va - .09, .72, .2, .04), rojoA, grueso: .03, borde: .04);
+          ..cosa('asiento', Offset(0, va));
       });
     }
     if (a.cuantos(Oficio.hogar) > 0) {
-      if (!a.ventisca) _cosa(c, 'tendedero', const Offset(22, 30.4), (c) => tendedero(c, 2));
-      _cosa(c, 'caldero', const Offset(28, 30.4), (c) => caldero(c));
+      if (!a.ventisca) c.cosa('tendedero', const Offset(22, 30.4));
+      c.cosa('caldero', const Offset(28, 30.4));
       if (!quieto && !lejos && a.hora > 7 && a.hora < 21) {
         for (var n = 0; n < 3; n++) {
           final t = (reloj * .4 + n / 3) % 1;
@@ -227,40 +213,22 @@ extension _Capas on MapaPintor {
         }
       }
     }
-    if (!a.verde && a.diaInv > 5) _cosa(c, 'muneco', const Offset(31.9, 34.3), muneco);
-    if (a.enViaje(Viaje.trineo) == null && a.muro.isNotEmpty) _cosa(c, nevado ? 'trineo' : 'carro', Offset(31.8, a.muroB + 2.3), (c) => nevado ? trineo(c) : carro(c, lleno: false), giro: .3);
-  }
-
-  void _pila(Canvas c, String n, int k) {
-    for (var i = 0; i < k; i++) {
-      final o = const [Offset(-.45, -.35), Offset(.45, -.3), Offset(-.4, .4), Offset(.45, .4), Offset(0, .02)][i];
-      c.en(o, () {
-        if (n == 'madera') {
-          lenos(c, filas: 3, largo: .85);
-        } else if (n == 'piedra') {
-          for (var j = 0; j < 3; j++) {
-            roca(c, Offset(j * .22 - .22, j.isEven ? .1 : -.12), .24, .21, i * 3 + j, false);
-          }
-        } else if (i.isEven) {
-          saco(c, z: i + 1);
-        } else {
-          caja(c, l: .56, abierta: true, dentro: const [Color(0xFFD9743A), Color(0xFF7FA23F)][i ~/ 2 % 2]);
-        }
-      }, giro: (i % 3 - 1) * .12);
-    }
+    if (!a.verde && a.diaInv > 5) c.cosa('muneco', const Offset(31.9, 34.3));
+    if (a.enViaje(Viaje.trineo) == null && a.muro.isNotEmpty) c.cosa(nevado ? 'trineo' : 'carro0', Offset(31.8, a.muroB + 2.3), giro: .3);
   }
 
   // ---------------------------------------------------------------- El muro
 
-  void _muro(Canvas c, Aldea a, bool nevado, bool Function(Offset) ve) {
+  /// El muro se pinta en dos veces: primero lo que echa en el suelo, con las demás sombras, y luego los troncos.
+  void _muro(Canvas c, Aldea a, bool nevado, bool Function(Offset) ve, {bool sombra = false}) {
     if (a.muro.isEmpty && a.ensanche <= 0) return;
     final mA = a.muroA * 1.0, mB = a.muroB * 1.0, r = a.radio;
     void trozo(Punto p, int nivel, double vida, int r, String quien) {
-      final dentro_ = deP(p), lo = 28.0 - r, hi = 28.0 + r;
+      final o = ondula(p, r), lo = 28.0 - r, hi = 28.0 + r;
       final v = (vida * 5).ceil().clamp(0, 5);
-      Estampa('muro$quien$r.${p.x}.${p.y}.$nivel.$v.$nevado', const Rect.fromLTRB(-1.7, -1.7, 1.7, 1.7), 60, (c) {
+      Estampa('muro$quien$r.${p.x}.${p.y}.$nivel.$v.$nevado$sombra', sombra ? const Rect.fromLTRB(-1.9, -1, 1.1, 1.9) : const Rect.fromLTRB(-1.15, -1.15, 1.15, 1.15), sombra ? 20 : 64, (c) {
         final z = (p.x * 7 + p.y * 13).round();
-        void tramo(Punto de, Punto al) => trozoDeMuro(c, ondula(de, r) - dentro_, ondula(al, r) - dentro_, nivel, v / 5, z, nevado);
+        void tramo(Punto de, Punto al) => trozoDeMuro(c, ondula(de, r) - o, ondula(al, r) - o, nivel, v / 5, z, nevado, sombra: sombra);
         // Siempre en el sentido del reloj: así se sabe cuál es el lado de fuera.
         final arriba = p.y == lo, abajo = p.y == hi, izq = p.x == lo, der = p.x == hi;
         if (arriba) {
@@ -279,16 +247,16 @@ extension _Capas on MapaPintor {
           if (!abajo) tramo(Punto(p.x, p.y + .5), p);
           if (!arriba) tramo(p, Punto(p.x, p.y - .5));
         }
-      }).pon(c, dentro_);
+      }).pon(c, o);
     }
 
-    final h = a.hora, abierta = a.ataque || a.noche ? 0.0 : min(1.0, min((h - 6) * 2, (20 - h) * 2)).clamp(0.0, 1.0), abre = (abierta * 5).round();
+    final h = a.hora, abierta = a.ataque || a.noche ? 0.0 : min(1.0, min((h - 6) * 2, (20 - h) * 2)).clamp(0.0, 1.0);
     for (final t in a.muro) {
       final x = t.sitio.x, y = t.sitio.y, medio = x == 28 || y == 28;
       if (!ve(deP(t.sitio))) continue;
       if (medio && !t.roto) {
         final giro = y == mA ? 0.0 : y == mB ? pi : x == mB ? pi / 2 : -pi / 2;
-        Estampa('puerta$abre$nevado', const Rect.fromLTRB(-2.2, -2.2, 2.2, 2.2), 60, (c) => puerta(c, abre / 5, nevado)).pon(c, ondula(t.sitio, r), giro: giro);
+        if (!sombra) puerta(c, ondula(t.sitio, r), giro, abierta, nevado);
         continue;
       }
       // Al lado de la puerta queda el hueco.
@@ -305,10 +273,11 @@ extension _Capas on MapaPintor {
         }
       }
     }
+    if (sombra) return;
     // La máquina que guarda cada puerta.
     for (final h in a.maquinas.entries) {
       final p = a.puestos[h.key], o = deP(p), tiro = a.tiros.where((t) => t.$1 == p).lastOrNull, t = tiro == null ? 9.0 : a.paso + m.parte - tiro.$4, al = tiro != null && t < 6 ? deP(tiro.$2) - o : o - const Offset(28, 28);
-      c.en(o, () => maquina(c, h.value, t < 1 ? t : 0), giro: m._gira(-100 - h.key, al.direction, .05));
+      maquina(c, h.value, o, m._gira(-100 - h.key, al.direction, .05), t < 1 ? t : 0);
     }
   }
 
@@ -412,16 +381,16 @@ extension _Capas on MapaPintor {
     for (final x in a.expediciones) {
       final (o, d) = viajeEn(m, x);
       final u = d / max(.01, d.distance), agua = m.valle.agua(o.dx, o.dy) > 0;
-      if (x.viaje == Viaje.barco && agua) c.en(o, () => barca(c, esc: 1.3 * talla), giro: d.direction);
+      if (x.viaje == Viaje.barco && agua) c.cosa('barco${a.sabe(Invento.barca) ? 2 : 1}', o, giro: d.direction, esc: talla * (a.sabe(Invento.barca) ? .7 : 1.3));
       for (final (k, p) in x.gente.indexed) {
-        minion(c, agua ? o + u * ((.5 - k * .6) * talla) : o - u * (k * 1.1 * talla) + Offset(-u.dy, u.dx) * (k.isEven ? .3 : -.3), Pinta.de(p), giro: d.direction, anda: agua ? null : reloj * 9 + k, cara: caraDe(p), esc: talla, sombra: !agua);
+        minion(c, agua ? o + u * ((.5 - k * .6) * talla) : o - u * (k * 1.1 * talla) + Offset(-u.dy, u.dx) * (k.isEven ? .3 : -.3), Pinta.de(p), giro: d.direction, anda: agua ? null : reloj * 9 + k, esc: talla, sombra: !agua);
       }
     }
     if (a.hordaCerca case final x?) {
       final o = hordaEn(a, x), n = min(18, 5 + a.oleada);
       for (var k = 0; k < n; k++) {
         final p = o + Offset.fromDirection(k * 2.4, .9 * sqrt(k)) * talla * .8;
-        criatura(c, p, k % 7 == 3 ? 'bruto' : 'andante', 0, k, giro: a.hordaRumbo + pi, anda: reloj * 6 + k, esc: talla);
+        criatura(c, p, k % 7 == 3 ? Muerto.bruto : Muerto.normal, a.plaga.index, k, giro: a.hordaRumbo + pi, anda: reloj * 6 + k, esc: talla);
       }
     }
   }
@@ -450,7 +419,7 @@ extension _Capas on MapaPintor {
       for (var i = (z.left / paso).floor(); i * paso < z.right; i++) {
         final k = azarDe(i, j), o = Offset(i * paso + k * 9 + sin(deriva + k * 9) * 1.6, j * paso + azarDe(j, i) * 9 + cos(deriva * .8 + k * 7) * 1.1), ver = _oculto(a, o);
         if (ver <= .02) continue;
-        _nube(((i + j * 3) % 4).abs()).pon(c, o, esc: 1.1 + k * .5, alfa: ver * (.2 + .5 * k));
+        _nube(((i + j * 3) % 4).abs()).pon(c, o, esc: 1.1 + k * .5, alfa: ver * (.12 + .3 * k));
       }
     }
   }
@@ -460,7 +429,7 @@ extension _Capas on MapaPintor {
         for (var i = 0; i < 16; i++) {
           final x = (azarDe(i, k) - .5) * 15, y = (azarDe(k + 5, i) - .5) * 8 + sin(x * .5 + k) * 1.6, r = 1.6 + azarDe(i * 3, k + 5) * 2.6;
           c.drawCircle(Offset(x, y), r, Paint()
-            ..color = Colors.white.withValues(alpha: .3 + .3 * azarDe(k, i + 9))
+            ..color = const Color(0xFFE8EFF4).withValues(alpha: .3 + .3 * azarDe(k, i + 9))
             ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .42));
         }
       });
@@ -534,14 +503,9 @@ extension _Capas on MapaPintor {
   void _ojos(Canvas c, Aldea a, bool Function(Offset) ve, double talla) {
     for (final x in a.zombis) {
       if (x.tipo == Muerto.saqueador) continue;
-      final o = deP(m.donde(x.id, x.sitio)) - Offset(0, .12 * talla), k = x.tipo == Muerto.bruto ? .16 : .1;
+      final o = deP(m.donde(x.id, x.sitio)), e = tallaDe(x.tipo) * talla;
       if (!ve(o)) continue;
-      for (final s in const [-1.0, 1.0]) {
-        final p = o + Offset(s * k * talla, 0);
-        c
-          ..drawCircle(p, .13 * talla, Paint()..color = const Color(0x55FF4B4B))
-          ..drawCircle(p, .055 * talla, Paint()..color = const Color(0xFFFF6B5B));
-      }
+      ojosDe(c, o, m._giros[x.id] ?? 0, e);
     }
   }
 

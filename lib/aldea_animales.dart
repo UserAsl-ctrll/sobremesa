@@ -114,7 +114,13 @@ extension Animales on Aldea {
       }
       if (b.destino case final d?) {
         final n = s.hacia(d, e.paso * (b.asustado ? .9 : .3));
-        dentro(n) || terreno.lago(n.x, n.y) < 1 && e != Especie.cuervo ? b.destino = null : b.sitio = n;
+        if (e != Especie.cuervo && dentro(n)) {
+          // Con el muro delante, rodea por la esquina más cercana a donde va.
+          final x = s.x - 28, y = s.y - 28, otra = (x * (d.y - 28) - y * (d.x - 28)).sign * .9, g = atan2(y, x) + (otra == 0 ? .9 : otra);
+          b.destino = _enBosque(Punto(28 + cos(g) * radio * 1.6, 28 + sin(g) * radio * 1.6));
+        } else {
+          terreno.lago(n.x, n.y) < 1 && e != Especie.cuervo ? b.destino = null : b.sitio = n;
+        }
       }
       if (e == Especie.lobo && paso % 3 == 0) _acecha(b);
     }
@@ -123,8 +129,9 @@ extension Animales on Aldea {
   /// La manada se mueve a otro claro cada día.
   Punto get _manada => _claro(_monte(dia * 1.31 + semilla, 20));
   Punto _enBosque(Punto p) {
-    final q = Punto(p.x.clamp(2, 54), p.y.clamp(2, 54)), d = q.a(centro);
-    return d > radio + 4 ? q : centro.hacia(q == centro ? const Punto(29, 50) : q, radio + 5.5);
+    // El muro es un cuadrado: lo que cuenta es lo lejos que se está del lado más cercano.
+    final q = Punto(p.x.clamp(2, 54), p.y.clamp(2, 54)), x = q.x - 28, y = q.y - 28, d = max(x.abs(), y.abs()), f = (radio + 4.5) / max(d, .5);
+    return d > radio + 3 ? q : Punto(28 + x * f, 28 + (d < .5 ? radio + 4.5 : y * f));
   }
 
   void _acecha(Bicho b) {
