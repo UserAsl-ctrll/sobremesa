@@ -3,16 +3,13 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/aldea.dart';
 import 'package:sobremesa/aldea_mapa.dart';
-import 'package:sobremesa/aldea_pincel.dart' show Texturas;
 import 'package:sobremesa/aldea_reglas.dart' hide Viaje;
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_cadena_reglas.dart';
@@ -44,13 +41,7 @@ Mazmorra _enSotano(int semilla, int piso) {
 }
 
 void main() {
-  setUpAll(() async {
-    await cargaLetras();
-    TestWidgetsFlutterBinding.ensureInitialized();
-    if (Platform.environment['FOTOS'] != null) await Texturas.carga();
-    final f = File('/opt/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
-    if (f.existsSync()) await (FontLoader('MaterialIcons')..addFont(Future.value(f.readAsBytesSync().buffer.asByteData()))).load();
-  });
+  setUpAll(cargaLetras);
   setUp(() {
     PolvoraJuego.enHilo = false;
     PolvoraJuego.quieto = true;
@@ -68,9 +59,15 @@ void main() {
     group('$tam x$letra', () {
       testWidgets('portada', (t) async {
         await pon(t, (m) => _app(Portada(m)), tam: tam, letra: letra);
+        await espera(t, 1200);
         await foto(t, 'portada');
+        // El del centro se toca y se entra. Los otros se traen al centro, tocándolos o girando la rueda, y se entra con el botón.
         for (final (juego, pantalla) in const [('poquer', PoquerPantalla), ('polvora', PolvoraPantalla), ('aldea', AldeaPantalla)]) {
-          await t.tap(clave(juego));
+          if (juego == 'polvora') await t.tap(clave(juego));
+          if (juego == 'aldea') await t.fling(clave('rueda'), Offset(0, -tam.height * .14), 300);
+          await espera(t, 1200);
+          await foto(t, 'portada_$juego');
+          await t.tap(clave(juego == 'poquer' ? juego : 'jugar'));
           await espera(t, 600);
           expect(find.byType(pantalla), findsOneWidget);
           Navigator.of(t.element(find.byType(pantalla))).pop();

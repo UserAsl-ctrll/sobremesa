@@ -107,6 +107,7 @@ class Mundo extends ChangeNotifier {
 
   /// Al volver a la app, lo guardado en la tarjeta gráfica puede haberse perdido.
   void despierta() {
+    NochePintor.olvida();
     Estampa.olvida();
     _repinta();
   }

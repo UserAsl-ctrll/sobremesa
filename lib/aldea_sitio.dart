@@ -245,29 +245,11 @@ class SitioPintor extends CustomPainter {
     }
   }
 
-  /// El suelo de un sitio: hierba o nieve, los senderos a cada rincón y, si es una isla, el agua alrededor.
+  /// El suelo de un sitio, a pincel como el del valle: los senderos a cada rincón y, si es una isla, el agua alrededor.
   void _piso(Canvas c, Visita v, Tiempo t, bool isla) {
     final z = v.semilla % 97 * 1.0, nevado = t.nevado, medio = const Offset(ladoSitio / 2, ladoSitio / 2);
-    final base = nevado ? 'nieve' : t == Tiempo.otono ? 'otono' : 'hierba';
-    if (isla) {
-      c.drawRect(_marco, Texturas.de(nevado ? 'hielo' : 'agua'));
-      final tierra = contorno((x, y) {
-        final p = Offset(x, y) - medio, n = 4 * mancha(x * .16 + z, y * .16) + 1.4 * mancha(x * .5, y * .5 + z);
-        return 13.6 - (pow(pow(p.dx.abs(), 3) + pow(p.dy.abs(), 3), 1 / 3)) + n - 2.4;
-      }, _marco, .4);
-      c
-        ..drawPath(tierra, raya(Colors.white.withValues(alpha: .35), 1.5))
-        ..drawPath(tierra, raya(const Color(0xFFD9BE8E), .9))
-        ..drawPath(tierra, raya(tinta.withValues(alpha: .3), .1))
-        ..drawPath(tierra, Texturas.de(base));
-    } else {
-      c.drawRect(_marco, Texturas.de(base));
-    }
-    for (final (n, k, f) in [(3.0, nevado ? const Color(0xFFB9CDE0) : const Color(0xFF3F7D2C), .22), (11.0, nevado ? Colors.white : const Color(0xFFB9D65A), .25)]) {
-      c.drawPath(contorno((x, y) => mancha(x * .13 + z + n, y * .13) * .7 + mancha(x * .4, y * .4 + n) * .3 - .57, _marco, .5), Paint()..color = k.withValues(alpha: isla ? f * .5 : f));
-    }
     // De la entrada al centro, y de ahí a cada puerta.
-    final va = <(Offset, Offset)>[(deP(entrada) + const Offset(1, 6), deP(entrada)), (deP(entrada), medio), for (final r in v.rincones) if (r.nombre.isNotEmpty) (medio, deP(r.sitio))];
+    final va = <(Offset, Offset)>[(deP(entrada) + const Offset(1, 12), deP(entrada)), (deP(entrada), medio), for (final r in v.rincones) if (r.nombre.isNotEmpty) (medio, deP(r.sitio))];
     double lejos(double x, double y) {
       var d = 99.0;
       final p = Offset(x, y);
@@ -278,13 +260,19 @@ class SitioPintor extends CustomPainter {
       return d;
     }
 
-    final p = contorno((x, y) => .35 + .75 * mancha(x * .5 + z, y * .5) + .5 * mancha(x * 1.7, y * 1.7 + z) - lejos(x, y), _marco, .3);
-    c
-      ..drawPath(p, raya((nevado ? const Color(0xFF93ABC4) : const Color(0xFF47702C)).withValues(alpha: .5), .28))
-      ..drawPath(p, Texturas.de('tierra'))
-      ..drawPath(p, Paint()..color = nevado ? const Color(0x4DE4EDF5) : const Color(0x00000000))
-      ..drawPath(p, raya(const Color(0xFF7D5A3C).withValues(alpha: .55), .05));
-    if (v.esAldea) c.drawPath(canto(deP(fuegoSitio), 2.6, 2.3, 7, n: 11), Texturas.de('tierra'));
+    double agua(double x, double y) {
+      if (!isla) return -1;
+      final p = Offset(x, y) - medio, n = 4 * mancha(x * .16 + z, y * .16) + 1.4 * mancha(x * .5, y * .5 + z);
+      return pow(pow(p.dx.abs(), 3) + pow(p.dy.abs(), 3), 1 / 3) - 11.2 - n;
+    }
+
+    double tierra(double x, double y) {
+      final d = .45 + .75 * mancha(x * .5 + z, y * .5) - lejos(x, y);
+      // Alrededor del fuego de una aldea se pisa mucho.
+      return v.esAldea ? max(d, 2.3 + mancha(x * .6, y * .6 + z) - (Offset(x, y) - deP(fuegoSitio)).distance) : d;
+    }
+
+    _pisoDe(c, _marco, t, agua: agua, tierra: tierra, cuadro: medio);
     for (var k = 0; k < 34; k++) {
       final o = Offset(azarDe(k, z) * ladoSitio, azarDe(z, k + 3) * ladoSitio);
       if (lejos(o.dx, o.dy) < 1.5 || v.rincones.any((r) => (deP(r.sitio) - o).distance < r.radio + .9)) continue;
@@ -401,23 +389,56 @@ class SitioPintor extends CustomPainter {
   }
 }
 
-/// Una noche en el camino: el fuego, quienes van contigo alrededor y el bosque a oscuras.
+/// El suelo de un cuadro pequeño, con el sombreador del valle. Si el móvil no puede con él, a colores lisos.
+void _pisoDe(Canvas c, Rect z, Tiempo t, {required double Function(double x, double y) agua, required double Function(double x, double y) tierra, required Offset cuadro}) {
+  final m = z.inflate(2), q = Texturas.suelo(Valle.campo(m, .4, agua: agua, tierra: tierra), m, 2, nieve: t.nieve, otono: t == Tiempo.primavera ? 0 : .8, adoquin: .42, pueblo: (cuadro, 1, 0));
+  if (q != null) {
+    c.drawRect(z, q);
+    return;
+  }
+  c.drawRect(z, Texturas.de(t.nevado ? 'nieve' : t == Tiempo.otono ? 'otono' : 'hierba'));
+  for (final (f, k) in [(tierra, 'tierra'), (agua, t.nevado ? 'hielo' : 'agua')]) {
+    c.drawPath(contorno(f, z, .4), Texturas.de(k));
+  }
+}
+
+/// Una noche en el camino: el fuego, quienes van contigo alrededor y el bosque a oscuras. Llena la pantalla, y el fuego queda arriba,
+/// que abajo va la tarjeta.
 class NochePintor extends CustomPainter {
   NochePintor(this.a, this.m) : super(repaint: m);
   final Aldea a;
   final Mundo m;
+  static const _claro = Rect.fromLTRB(-14, -10, 14, 24);
+  static ui.Image? _suelo;
+  static Object? _de;
+
+  /// El suelo se pinta una vez por noche.
+  ui.Image _claroDe(Tiempo t) {
+    final de = (a.semilla, a.dia, t, Texturas.listas.value);
+    if (_suelo case final i? when _de == de) return i;
+    _suelo?.dispose();
+    _de = de;
+    final g = ui.PictureRecorder(), d = Canvas(g)
+      ..scale(34)
+      ..translate(-_claro.left, -_claro.top);
+    _pisoDe(d, _claro, t, agua: (_, _) => -1, tierra: (x, y) => 1.9 + 1.2 * mancha(x * .7 + a.dia, y * .7) - Offset(x, y).distance, cuadro: Offset.zero);
+    final f = g.endRecording(), i = _suelo = f.toImageSync((_claro.width * 34).round(), (_claro.height * 34).round());
+    f.dispose();
+    return i;
+  }
+
+  static void olvida() => _de = null;
   @override
   bool shouldRepaint(NochePintor o) => false;
   @override
   void paint(Canvas c, Size s) {
-    final t = tiempoDe(a), e = max(26.0, min(s.width / 9.5, s.height / 6.5)), marco = Rect.fromCenter(center: Offset.zero, width: s.width / e + 2, height: s.height / e + 2);
+    final t = tiempoDe(a), e = max(26.0, min(s.width / 9.5, s.height * .33 / 6)), marco = _claro.inflate(12), suelo = _claroDe(t);
     c
       ..save()
       ..clipRect(Offset.zero & s)
-      ..translate(s.width / 2, s.height / 2)
+      ..translate(s.width / 2, s.height * .235)
       ..scale(e)
-      ..drawRect(marco, Texturas.de(t.nevado ? 'nieve' : 'hierba'))
-      ..drawPath(canto(Offset.zero, 2.5, 2.1, 5, n: 11), Texturas.de('tierra'));
+      ..drawImageRect(suelo, Offset.zero & Size(suelo.width * 1.0, suelo.height * 1.0), _claro, Paint()..filterQuality = FilterQuality.medium);
     c.cosa('hoguera1', Offset.zero, nevada: t.nevado, esc: .8);
     final l = [Pinta.tuya(a.yo.color), for (final p in [...?a.tuya?.gente]) Pinta.de(p)];
     for (final (k, p) in l.take(6).indexed) {
@@ -425,8 +446,8 @@ class NochePintor extends CustomPainter {
       c.cosa('banco', o * 1.12, giro: g);
       minion(c, o, p, giro: g + pi, pose: Pose.sentada);
     }
-    for (var k = 0; k < 26; k++) {
-      final g = k * .77, r = 3.3 + azarDe(k, a.semilla % 50) * 2.6;
+    for (var k = 0; k < 44; k++) {
+      final g = k * .77, r = 3.4 + azarDe(k, a.semilla % 50) * (k < 26 ? 2.6 : 7);
       c.cosa(arbol(k % 9, t), Offset(cos(g) * r * 1.15, sin(g) * r * .95), esc: .75 + .2 * azarDe(k, 3));
     }
     final arde = 4.4 + .15 * sin(m.reloj * 7);

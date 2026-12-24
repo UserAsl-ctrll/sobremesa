@@ -33,7 +33,7 @@ class _Consejo extends StatelessWidget {
         key: const ValueKey('consejo'),
         constraints: const BoxConstraints(maxWidth: 420),
         padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-        decoration: _hoja(Colors.white, sombra: 3, curva: 22),
+        decoration: _hoja(papel, sombra: 3, curva: 22),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(padding: const EdgeInsets.only(top: 4), child: Icono(i, 34)),
           const SizedBox(width: 10),
@@ -59,18 +59,19 @@ class _Meta extends StatelessWidget {
     return Tecla(
       key: const ValueKey('objetivo'),
       dice: '${o.titulo}. ${o.texto}',
-      relleno: const EdgeInsets.fromLTRB(14, 5, 14, 5),
+      relleno: const EdgeInsets.fromLTRB(16, 5, 14, 6),
+        color: Tono.tablero,
       alTocar: alTocar,
       child: ExcludeSemantics(
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(o.titulo, style: ax(Letra.boton))),
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(o.titulo, style: ax(Letra.boton, color: Tono.crema))),
               if (o.avance case final x?) Padding(padding: const EdgeInsets.only(top: 3), child: _barra(x.clamp(0, 1), color: a.hordaCerca != null && !a.fundando ? rojoA : brasa, alto: 8)),
             ]),
           ),
           const SizedBox(width: 10),
-          const Icono('i_mas', 20),
+          const Icono('i_mas', 20, Tono.crema),
         ]),
       ),
     );
@@ -150,7 +151,7 @@ class _Cartas extends StatelessWidget {
               Text('Una de tres, para toda la partida.', style: ax(Letra.texto, color: pizarra)),
               for (final v in a.oferta) ...[const SizedBox(height: 10), Boton(v.nombre, () => alCoger(v), key: ValueKey('carta_${v.name}'), sub: v.texto, fuerte: false, dibujo: Icono('v_${v.icono}', 48))],
               const SizedBox(height: 8),
-              Center(child: Tecla(key: const ValueKey('sin_carta'), color: papel, alTocar: () => alCoger(null), child: Text('Ninguna', style: ax(Letra.texto, color: pizarra)))),
+              Center(child: Tecla(key: const ValueKey('sin_carta'), alTocar: () => alCoger(null), child: Center(widthFactor: 1, heightFactor: 1, child: Text('Ninguna', style: ax(Letra.texto))))),
             ]),
           ),
         ),
@@ -172,7 +173,7 @@ Widget _tresOrdenes(Aldea a, Orden? puesta, void Function(Orden) alMandar) => Pa
                 dice: '${o.nombre}. ${a.pegaOrden(o) ?? o.texto}',
                 minimo: 60,
                 elegida: puesta == o,
-                color: puesta == o ? salvia : Colors.white,
+                color: puesta == o ? salvia : Tono.tabla,
                 relleno: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                 alTocar: a.pegaOrden(o) == null ? () => alMandar(o) : null,
                 child: ExcludeSemantics(
@@ -220,7 +221,7 @@ class _BarraDe extends StatelessWidget {
 Widget _granTecla(String clave, String t, VoidCallback? f, {bool fuerte = true}) => Tecla(
       key: ValueKey(clave),
       minimo: 56,
-      color: fuerte ? naranjaA : Colors.white,
+      color: fuerte ? naranjaA : Tono.tabla,
       alTocar: f,
       child: Center(heightFactor: 1, child: Text(t, textAlign: TextAlign.center, style: ax(Letra.boton, color: f == null ? Tono.letraApagada : tintaA))),
     );
@@ -256,7 +257,7 @@ Widget _barraCasa(Aldea a, Casa h, {required void Function(Proyecto) alPedir, re
         Text(t, style: ax(Letra.nota, color: pizarra)),
         const SizedBox(height: 4),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final p in l.take(6)) Semantics(button: true, label: p.nombre, child: GestureDetector(key: ValueKey('vive${p.id}'), onTap: () => alVer(p), child: _sello(p, 42, papel2))),
+          for (final p in l.take(6)) Semantics(button: true, label: p.nombre, child: GestureDetector(key: ValueKey('vive${p.id}'), onTap: () => alVer(p), child: _sello(p, 42, fondo: papel2))),
         ]),
       ],
     if (p != null && !h.enObra) ...[
@@ -314,7 +315,7 @@ List<Widget> _loPrimero(Aldea a, VoidCallback pinta) => [
               child: Tecla(
                 key: ValueKey('primero_${s.name}'),
                 elegida: a.prioridades.contains(s),
-                color: a.prioridades.contains(s) ? salvia : Colors.white,
+                color: a.prioridades.contains(s) ? salvia : Tono.tabla,
                 alTocar: () {
                   toque();
                   a.prioriza(s);
@@ -334,7 +335,10 @@ List<Widget> _loPrimero(Aldea a, VoidCallback pinta) => [
 
 /// El valle en pequeño, para elegir adónde ir. Es el mismo mapa del juego, visto de lejos.
 class _ValleChico extends StatefulWidget {
-  const _ValleChico(this.a, this.lugar, this.aldea, {this.alTocar});
+  const _ValleChico(this.a, this.lugar, this.aldea, {this.alTocar, this.lleno = false});
+
+  /// Llena la pantalla en vez de ir en un marco, y deja el sitio elegido arriba, que abajo va una hoja.
+  final bool lleno;
   final Aldea a;
   final int lugar, aldea;
   final void Function(int lugar, int aldea)? alTocar;
@@ -351,31 +355,32 @@ class _ValleChicoState extends State<_ValleChico> {
   }
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: AspectRatio(
-          aspectRatio: .92,
-          child: LayoutBuilder(builder: (context, z) {
-            final s = z.biggest, w = widget, donde = w.lugar >= 0 ? m.lugarEn(w.lugar) : w.aldea >= 0 ? m.valle.vecina(w.aldea) : null;
-            m
-              ..finura = MediaQuery.devicePixelRatioOf(context)
-              ..escala = m.delValle(s)
-              ..vista = donde == null ? deP(centro) : Offset.lerp(deP(centro), donde, .8)!
-              ..encuadra(s);
-            return GestureDetector(
-              key: const ValueKey('mundo'),
-              onTapUp: w.alTocar == null
-                  ? null
-                  : (d) {
-                      final t = m.enElValle(m.alDibujo(d.localPosition, s));
-                      if (t?.$1 == 'lugar') w.alTocar!(t!.$2, -1);
-                      if (t?.$1 == 'vecina' && w.a.vecinas[t!.$2].conocida && !w.a.vecinas[t.$2].caida) w.alTocar!(-1, t.$2);
-                    },
-              child: CustomPaint(painter: MapaPintor(m, quieto: true), foregroundPainter: donde == null ? null : _Aro(m.enPantalla(donde, s), 9 * m.escala), size: Size.infinite),
-            );
-          }),
-        ),
-      );
+  Widget build(BuildContext context) => widget.lleno
+      ? _mapa()
+      : Container(
+          foregroundDecoration: BoxDecoration(border: Border.all(color: tintaA, width: 3), borderRadius: BorderRadius.circular(10)),
+          child: ClipRRect(borderRadius: BorderRadius.circular(10), child: AspectRatio(aspectRatio: .92, child: _mapa())),
+        );
+
+  Widget _mapa() => LayoutBuilder(builder: (context, z) {
+        final s = z.biggest, w = widget, donde = w.lugar >= 0 ? m.lugarEn(w.lugar) : w.aldea >= 0 ? m.valle.vecina(w.aldea) : null;
+        m
+          ..finura = MediaQuery.devicePixelRatioOf(context)
+          ..escala = m.delValle(s) * (w.lleno ? 1.25 : 1)
+          ..vista = donde == null ? deP(centro) : Offset.lerp(deP(centro), donde, w.lleno ? .55 : .8)! + Offset(0, w.lleno ? s.height * .2 / m.escala : 0)
+          ..encuadra(s);
+        return GestureDetector(
+          key: const ValueKey('mundo'),
+          onTapUp: w.alTocar == null
+              ? null
+              : (d) {
+                  final t = m.enElValle(m.alDibujo(d.localPosition, s));
+                  if (t?.$1 == 'lugar') w.alTocar!(t!.$2, -1);
+                  if (t?.$1 == 'vecina' && w.a.vecinas[t!.$2].conocida && !w.a.vecinas[t.$2].caida) w.alTocar!(-1, t.$2);
+                },
+          child: CustomPaint(painter: MapaPintor(m, quieto: true), foregroundPainter: donde == null ? null : _Aro(m.enPantalla(donde, s), 6.4 * m.escala), size: Size.infinite),
+        );
+      });
 }
 
 /// Un aro alrededor del sitio elegido.

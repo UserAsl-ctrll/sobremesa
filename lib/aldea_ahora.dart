@@ -44,7 +44,7 @@ class _TarjetaAhora extends StatelessWidget {
               child: Tecla(
                 key: const ValueKey('ahora_boton'),
                 minimo: 56,
-                color: fuerte ? naranjaA : Colors.white,
+                color: fuerte ? naranjaA : Tono.tabla,
                 alTocar: alPulsar,
                 child: Center(heightFactor: 1, child: Text(boton, textAlign: TextAlign.center, style: ax(Letra.titulo))),
               ),

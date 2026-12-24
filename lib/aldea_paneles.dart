@@ -217,7 +217,7 @@ Future<void> _panelAldea(BuildContext context, Aldea a) => _panel(context, 'La a
               if (meta.que ?? meta.casa?.que case final q?) ...[_planoDe(q == Edificio.tienda && meta.casa != null ? Edificio.cabana : q, meta.casa == null || q == Edificio.tienda ? 1 : meta.casa!.nivel + 1), const SizedBox(width: 12)],
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Quieren levantar', style: ax(Letra.texto, color: pizarra)), Text(meta.nombre, key: const ValueKey('meta'), style: ax(Letra.titulo)), Text('${meta.por}.', style: ax(Letra.texto))])),
             ]),
-            if (quien != null) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [_sello(quien, 34, papel2), const SizedBox(width: 10), Expanded(child: Text('Lo pide ${quien.nombre}${quien.oficio == null ? '' : ', de ${_oficio(quien)}'}.', style: ax(Letra.texto)))])),
+            if (quien != null) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [_sello(quien, 34, fondo: papel2), const SizedBox(width: 10), Expanded(child: Text('Lo pide ${quien.nombre}${quien.oficio == null ? '' : ', de ${_oficio(quien)}'}.', style: ax(Letra.texto)))])),
             const SizedBox(height: 8),
             Text(manos == 0 ? 'Nadie construye. Sube Obras en Economía.' : a.loQueFalta(meta), key: const ValueKey('falta'), style: ax(Letra.texto, color: _naranja)),
           ], viva: true),
@@ -262,7 +262,7 @@ class _Etapas extends StatelessWidget {
               margin: EdgeInsets.only(left: k == 0 ? 0 : 6),
               padding: const EdgeInsets.all(4),
               decoration: _hoja(k == a.etapa.index ? naranjaA : k < a.etapa.index ? salvia : papel2),
-              child: Center(child: Opacity(opacity: k > a.etapa.index ? .35 : 1, child: Icono(_iconoDe(e, n), 52))),
+              child: Center(child: Opacity(opacity: k > a.etapa.index ? .35 : 1, child: Icono(_iconoDe(e, n), 76))),
             ),
           ),
       ]);
@@ -348,7 +348,7 @@ _Pagina _gente(BuildContext context, Aldea a) => _Pagina('Gente', (x, pinta) {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
-                _sello(p, 44, p.menor ? Tono.aviso : papel2),
+                _sello(p, 44, fondo: p.menor ? Tono.aviso : papel2),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${p.nombre}, ${p.edad.floor()}', style: ax(Letra.boton)), Text('${_oficio(p)} · ${_estado(a, p)}', style: ax(Letra.nota, color: pizarra))])),
                 if (a.conocidas.any((f) => f.bando == p.bando)) Container(width: 12, height: 12, margin: const EdgeInsets.only(left: 8), decoration: BoxDecoration(color: Color(p.bando!.color), shape: BoxShape.circle)),
@@ -491,7 +491,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
         if (pareja == null && hijos.isEmpty && padres.isEmpty && amigos.isEmpty && malos.isEmpty) Text('Nadie en especial.', style: ax(Letra.texto)),
       ]),
     ];
-  }, icono: 'i_gente', color: p.bando != null && a.conocidas.any((f) => f.bando == p.bando) ? Color.lerp(Color(p.bando!.color), Colors.white, .45)! : salvia);
+  }, icono: 'i_gente', color: p.bando != null && a.conocidas.any((f) => f.bando == p.bando) ? Color(p.bando!.color) : salvia);
 }
 
 // ---------------------------------------------------------------- Cuentas y diario

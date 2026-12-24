@@ -56,11 +56,14 @@ class Texturas {
 
   /// Cambia al acabar de cargar, para repintar lo que ya se hubiera pintado sin ellas.
   static final listas = ValueNotifier(false);
+  /// La madera, el pergamino y el tronco de los menús, que se cargan antes que nada.
+  static final materiales = ValueNotifier(false);
   static Future<void>? _carga;
   static Future<void> carga() => _carga ??= () async {
-        for (final (n, donde) in [for (final n in ['ruido', 'piedras']) (n, 'valle'), for (final n in _iconos) (n, 'aldea')]) {
+        for (final (n, donde) in [for (final n in ['madera', 'pergamino', 'tronco', 'ruido', 'piedras']) (n, 'valle'), for (final n in _iconos) (n, 'aldea')]) {
           final d = await rootBundle.load('assets/$donde/$n.webp'), c = await ui.instantiateImageCodec(d.buffer.asUint8List());
           _hojas[n] = (await c.getNextFrame()).image;
+          if (n == 'tronco') materiales.value = true;
         }
         await Estampa._carga();
         // De lejos hacen falta más pequeñas: si no, el dibujo hierve.

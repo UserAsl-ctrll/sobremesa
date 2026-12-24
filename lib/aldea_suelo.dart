@@ -188,7 +188,7 @@ class Valle {
 
   /// Las distancias de una zona, en casillas y de -4 a 8, como colores: rojo, el agua; verde, la tierra pisada; azul, la roca.
   /// Se pintan como una malla, y la tarjeta gráfica pone lo de en medio.
-  ui.Image _campo(Rect m, double paso, double Function(double x, double y)? pisa) {
+  static ui.Image campo(Rect m, double paso, {required double Function(double x, double y) agua, required double Function(double x, double y) tierra, double Function(double x, double y)? roca}) {
     final w = (m.width / paso).round() + 1, h = (m.height / paso).round() + 1, ag = Float64List(w * h), sitio = Float32List(w * h * 2), color = Int32List(w * h);
     for (var j = 0, k = 0; j < h; j++) {
       for (var i = 0; i < w; i++, k++) {
@@ -201,13 +201,10 @@ class Valle {
         final x = m.left + i * paso, y = m.top + j * paso;
         // El agua no se mide en casillas: con lo que cambia al lado se sabe a cuántas queda la orilla.
         final gx = i == 0 ? ag[k + 1] - ag[k] : ag[k] - ag[k - 1], gy = j == 0 ? ag[k + w] - ag[k] : ag[k] - ag[k - w], a = ag[k] * paso / max(1e-4, sqrt(gx * gx + gy * gy));
-        final d = lejosDeCamino(x, y);
-        var t = d > 5 ? -4.0 : .75 + .8 * mancha(x * .45, y * .45) - d;
-        if (pisa != null) t = max(t, pisa(x, y));
         sitio
           ..[k * 2] = i.toDouble()
           ..[k * 2 + 1] = j.toDouble();
-        color[k] = 0xFF000000 | byte(a) << 16 | byte(t) << 8 | byte(roca(x, y));
+        color[k] = 0xFF000000 | byte(a) << 16 | byte(tierra(x, y)) << 8 | (roca == null ? 0 : byte(roca(x, y)));
       }
     }
     final n = Uint16List((w - 1) * (h - 1) * 6);
@@ -238,7 +235,12 @@ class Valle {
     final fino = nivel > 0, paso = fino ? .4 : 1.0, margen = fino ? 2.0 : 3.0;
     // A casillas enteras de la malla: así dos trozos vecinos miden en los mismos sitios y no se ve la junta.
     final m = Rect.fromLTRB(((z.left - margen) / paso).floor() * paso, ((z.top - margen) / paso).floor() * paso, ((z.right + margen) / paso).ceil() * paso, ((z.bottom + margen) / paso).ceil() * paso);
-    final campo = _campo(m, paso, pisa), q = Texturas.suelo(campo, m, nivel, nieve: e.nieve, otono: e == Tiempo.primavera ? 0 : .8, adoquin: .42, pueblo: (const Offset(28, 28), 14, piedra_));
+    double tierra(double x, double y) {
+      final d = lejosDeCamino(x, y), t = d > 5 ? -4.0 : .75 + .8 * mancha(x * .45, y * .45) - d;
+      return pisa == null ? t : max(t, pisa(x, y));
+    }
+
+    final q = Texturas.suelo(campo(m, paso, agua: agua, tierra: tierra, roca: roca), m, nivel, nieve: e.nieve, otono: e == Tiempo.primavera ? 0 : .8, adoquin: .42, pueblo: (const Offset(28, 28), 14, piedra_));
     if (q != null) {
       c.drawRect(z.inflate(.1), q);
     } else {

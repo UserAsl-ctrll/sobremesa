@@ -12,6 +12,8 @@ import 'aldea_colores.dart';
 import 'aldea_guardado.dart';
 import 'aldea_guia.dart';
 import 'aldea_mapa.dart';
+import 'aldea_pincel.dart' show Texturas, tinta;
+import 'aldea_bosque.dart' show Tiempo;
 import 'aldea_reglas.dart';
 import 'aldea_retrato.dart';
 import 'memoria.dart';
@@ -23,6 +25,7 @@ part 'aldea_camino.dart';
 part 'aldea_fuera.dart';
 part 'aldea_hablar.dart';
 part 'aldea_mando.dart';
+part 'aldea_materiales.dart';
 part 'aldea_paneles.dart';
 part 'aldea_piezas.dart';
 
@@ -69,7 +72,7 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
                     key: ValueKey('abrigo$k'),
                     dice: 'Abrigo ${const ['rojo', 'azul', 'amarillo', 'morado', 'verde', 'negro'][k]}',
                     elegida: abrigo == k,
-                    color: abrigo == k ? salvia : Colors.white,
+                    color: abrigo == k ? salvia : Tono.tabla,
                     relleno: const EdgeInsets.all(3),
                     alTocar: () {
                       toque();
@@ -104,6 +107,7 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
 
   @override
   Widget build(BuildContext context) {
+    _Materia.nevado = 0;
     final antes = _guardada(), record = m.numero('aldea_dias', 0), veces = m.numero('aldea_primaveras', 0);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
@@ -160,20 +164,30 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
   }
 }
 
-/// El nombre del juego, en letras blancas con canto de noche.
+/// El nombre del juego, en letras de madera con su canto de tinta.
 class _Rotulo extends StatelessWidget {
   const _Rotulo(this.t);
   final String t;
   @override
   Widget build(BuildContext context) {
-    final l = ax(74).copyWith(height: 1.1, letterSpacing: -1);
+    final l = ax(74).copyWith(height: 1.1, letterSpacing: 1, color: null);
+    Widget capa(Paint p, [Offset de = Offset.zero]) => Transform.translate(offset: de, child: Text(t, textScaler: TextScaler.noScaling, style: l.copyWith(foreground: p)));
     return Semantics(
       label: t,
       excludeSemantics: true,
-      child: Stack(children: [
-        Text(t, textScaler: TextScaler.noScaling, style: l.copyWith(color: null, foreground: Paint()..style = PaintingStyle.stroke..strokeWidth = 11..strokeJoin = StrokeJoin.round..color = Tono.noche, shadows: const [Shadow(color: Color(0x5916203A), blurRadius: 14, offset: Offset(0, 8))])),
-        Text(t, textScaler: TextScaler.noScaling, style: l.copyWith(color: Colors.white)),
-      ]),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: ValueListenableBuilder(
+          valueListenable: Texturas.materiales,
+          builder: (_, _, _) => Stack(children: [
+            capa(_linea(15), const Offset(-4, 7)),
+            capa(_linea(15)),
+            capa(Paint()..color = const Color(0xFF8A4A22), const Offset(-2, 3.5)),
+            capa(_tenida('madera', const Color(0xFFFFC98A), talla: .5)),
+            capa(_linea(1.6, const Color(0x8CFFF6E0)), const Offset(.8, -.8)),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -684,11 +698,12 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    _Materia.nevado = switch (tiempoDe(a)) { Tiempo.invierno => 1, Tiempo.primeras => .6, _ => 0 };
     final quieto = MediaQuery.disableAnimationsOf(context), asunto = a.asuntos.firstOrNull;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
       child: Scaffold(
-        backgroundColor: a.fuera && a.visita == null ? _cieloCamino(a.hora) : tintaA,
+        backgroundColor: tintaA,
         body: a.visita != null ? _EnSitio(a, key: ValueKey(a.visita), alSalir: _salesDelSitio, alGuardar: _guarda) : a.fuera ? _camino(asunto) : LayoutBuilder(builder: (context, z) {
           final s = z.biggest;
           _alto = s.height;
@@ -764,32 +779,33 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     a.asuntos.isNotEmpty ? _para() : _pon(3);
   }
 
-  static Color _cieloCamino(double h) => h > 20 || h < 6 ? const Color(0xFF31405F) : h > 17 || h < 8 ? const Color(0xFFE0A48A) : const Color(0xFFA9C4C9);
-
-  /// De viaje: el mapa grande y nada más. Lo de casa ya no depende de ti.
-  Widget _camino(Asunto? asunto) => SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(children: [
-                _cabecera(),
-                const SizedBox(height: 8),
-                if (asunto == null)
-                  Expanded(child: Center(child: SingleChildScrollView(child: _EnCamino(a))))
-                else ...[
-                  if (asunto.tipo == 'fogata') Expanded(child: RepaintBoundary(child: CustomPaint(painter: NochePintor(a, mundo), size: Size.infinite))),
-                  asunto.tipo == 'fogata'
-                      ? ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .67), child: _Tarjeta(a, asunto, _responde))
-                      : Expanded(child: Align(alignment: Alignment.bottomCenter, child: _Tarjeta(a, asunto, _responde))),
-                ],
-              ]),
+  /// De viaje: el mapa grande, o la fogata, y encima una hoja. Lo de casa ya no depende de ti.
+  Widget _camino(Asunto? asunto) => Stack(children: [
+        Positioned.fill(
+          child: asunto?.tipo == 'fogata' ? RepaintBoundary(child: CustomPaint(painter: NochePintor(a, mundo), size: Size.infinite)) : _ValleChico(a, a.tuya!.lugar, a.tuya!.aldea, lleno: true),
+        ),
+        SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: LayoutBuilder(
+                  builder: (_, z) => Column(children: [
+                    _cabecera(),
+                    const Spacer(),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: z.maxHeight * (asunto?.tipo == 'fogata' ? .64 : .78)),
+                      child: asunto == null ? SingleChildScrollView(child: _EnCamino(a)) : _Tarjeta(a, asunto, _responde),
+                    ),
+                  ]),
+                ),
+              ),
             ),
           ),
         ),
-      );
+      ]);
 
   /// La barra de quien has tocado, o los mandos de siempre.
   Widget _abajo() {
@@ -840,13 +856,13 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         child: Container(
           height: 52,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: _hoja(sol ? Colors.white : Tono.noche, sombra: 1.5, curva: 26),
+          decoration: _tablero(sol ? Tono.tablero : Tono.noche),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Flexible(child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text('${a.ciclo > 1 ? 'Invierno ${a.ciclo}, día' : 'Día'} ${a.diaInv}, ${h.floor()}:${((h % 1) * 60).round().toString().padLeft(2, '0')}', style: ax(Letra.boton, color: sol ? tintaA : Colors.white)))),
+            Flexible(child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text('${a.ciclo > 1 ? 'Invierno ${a.ciclo}, día' : 'Día'} ${a.diaInv}, ${h.floor()}:${((h % 1) * 60).round().toString().padLeft(2, '0')}', style: ax(Letra.boton, color: Tono.crema)))),
             SizedBox(
               height: 14,
               child: Stack(children: [
-                Align(child: Container(height: 4, decoration: BoxDecoration(color: sol ? papel2 : Tono.nocheClara, borderRadius: BorderRadius.circular(2)))),
+                Align(child: Container(height: 4, decoration: BoxDecoration(color: sol ? Tono.surco : Tono.nocheClara, borderRadius: BorderRadius.circular(2)))),
                 Align(alignment: Alignment(t.clamp(0, 1) * 2 - 1, 0), child: Icono(sol ? 'i_sol' : 'i_luna', 14)),
               ]),
             ),
@@ -854,7 +870,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         ),
       ),
       const SizedBox(width: 6),
-      Tecla(key: ValueKey(ritmo == 0 ? 'corre' : 'pausa'), dice: ritmo == 0 ? 'Seguir' : 'Parar', minimo: 52, redonda: true, color: ritmo == 0 ? naranjaA : Colors.white, relleno: const EdgeInsets.all(12), alTocar: () => _pon(ritmo == 0 ? _antes : 0), child: Icono(ritmo == 0 ? 'i_ritmo1' : 'i_ritmo0', 28)),
+      Tecla(key: ValueKey(ritmo == 0 ? 'corre' : 'pausa'), dice: ritmo == 0 ? 'Seguir' : 'Parar', minimo: 52, redonda: true, color: ritmo == 0 ? naranjaA : Tono.tabla, relleno: const EdgeInsets.all(12), alTocar: () => _pon(ritmo == 0 ? _antes : 0), child: Icono(ritmo == 0 ? 'i_ritmo1' : 'i_ritmo0', 28)),
       const SizedBox(width: 6),
       Tecla(
         key: const ValueKey('prisa'),
@@ -895,13 +911,14 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     final d = a.comidaVista / max(1, a.gastoComida), m = a.maderaVista / max(1, a.gastoMadera);
     Widget c(String i, String t, String v, bool mal) => Expanded(
           child: Column(children: [
-            FittedBox(child: Row(children: [const SizedBox(width: 4), Icono(i, 24), const SizedBox(width: 5), Text(v, style: ax(Letra.titulo, color: mal ? rojoA : tintaA)), const SizedBox(width: 4)])),
-            FittedBox(child: Text(t, style: ax(Letra.nota, color: mal ? rojoA : pizarra))),
+            FittedBox(child: Row(children: [const SizedBox(width: 4), Icono(i, 24), const SizedBox(width: 5), Text(v, style: ax(Letra.titulo, color: mal ? Tono.alerta : Tono.crema)), const SizedBox(width: 4)])),
+            FittedBox(child: Text(t, style: ax(Letra.nota, color: mal ? Tono.alerta : Tono.claraSuave))),
           ]),
         );
     return Tecla(
       key: const ValueKey('cuentas'),
       dice: 'Ver las cuentas',
+      color: Tono.tablero,
       relleno: const EdgeInsets.fromLTRB(6, 7, 6, 5),
       alTocar: a.asuntos.isEmpty ? () => _abre(() => _panelCuentas(context, a)) : () {},
       child: Row(children: [
@@ -1038,15 +1055,15 @@ class _Tarjeta extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Container(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(banda, Colors.white, banda.computeLuminance() < .45 ? .5 : 0)!, papel])),
+            decoration: _tablero(banda, sombra: 0),
             child: Row(children: [
-              p != null ? _sello(p, 66, papel) : Icono(dibujo, 60),
+              p != null ? _sello(p, 66, fondo: papel) : Icono(dibujo, 60),
               const SizedBox(width: 12),
-              Expanded(child: Text(s.titulo, style: ax(Letra.cabecera))),
+              Expanded(child: Text(s.titulo, style: _tallada(Letra.cabecera))),
             ]),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(s.texto, style: ax(Letra.texto).copyWith(height: 1.4)),
               const SizedBox(height: 6),
@@ -1066,7 +1083,7 @@ class _Papel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: _hoja(Colors.white, sombra: 2),
+        decoration: _hoja(Tono.clara, sombra: 2),
         child: Row(mainAxisSize: MainAxisSize.min, children: [const Icono('i_libro', 22), const SizedBox(width: 8), Flexible(child: Text(t, style: ax(Letra.texto)))]),
       );
 }

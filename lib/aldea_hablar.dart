@@ -53,7 +53,7 @@ class _BarraPersona extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: Tecla(
               key: ValueKey('trato_$k'),
-              color: k == 'hablar' ? naranjaA : Colors.white,
+              color: k == 'hablar' ? naranjaA : Tono.tabla,
               relleno: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
               alTocar: f,
               child: Column(mainAxisSize: MainAxisSize.min, children: [Opacity(opacity: f == null ? .4 : 1, child: Icono(i, 28)), const SizedBox(height: 2), SizedBox(height: 20, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.nota, color: f == null ? Tono.letraApagada : tintaA))))]),
@@ -66,7 +66,7 @@ class _BarraPersona extends StatelessWidget {
       decoration: _hoja(papel, sombra: 3, curva: 26),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          _sello(p, 66, p.fase > 0 ? Tono.peligro : salvia),
+          _sello(p, 66, fondo: p.fase > 0 ? Tono.peligro : salvia),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -134,7 +134,7 @@ Future<void> _panelHabla(BuildContext context, Aldea a, Persona p) {
     final cambio = p.carino - antes;
     return [
       Row(children: [
-        Container(width: 132, height: 132, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: p.fase > 0 ? Tono.peligro : salvia, shape: BoxShape.circle), child: Retrato(p, 132, cara: cara, vivo: true)),
+        _sello(p, 126, fondo: p.fase > 0 ? Tono.peligro : salvia, cara: cara, vivo: true),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(a.anfitriona?.paisanos.firstOrNull == p ? 'Manda aquí' : _oficio(p), style: ax(Letra.titulo)), Text(p.rasgos.map((r) => r.nombre).join(', '), style: ax(Letra.nota, color: pizarra)), const SizedBox(height: 6), _lazo(a, p), const SizedBox(height: 4), Text(_fe(p), style: ax(Letra.nota, color: pizarra))])),
       ]),
@@ -229,7 +229,7 @@ List<Widget> _pendientes(BuildContext context, Aldea a, void Function(Persona) v
             InkWell(
               key: ValueKey('enemigo_${p.id}'),
               onTap: () => ver(p),
-              child: Padding(padding: const EdgeInsets.only(top: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [_sello(p, 38, Tono.peligro), const SizedBox(width: 8), Expanded(child: Text('${p.nombre}. ${_fases[p.fase]}', style: ax(Letra.texto)))])),
+              child: Padding(padding: const EdgeInsets.only(top: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [_sello(p, 38, fondo: Tono.peligro), const SizedBox(width: 8), Expanded(child: Text('${p.nombre}. ${_fases[p.fase]}', style: ax(Letra.texto)))])),
             ),
         ]),
     ];

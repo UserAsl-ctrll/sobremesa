@@ -10,14 +10,7 @@ class _EnCamino extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = a.tuya!, ida = a.dia < e.llega, s = a.alMando;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.end, children: [
-      Container(
-        decoration: _hoja(papel, sombra: 4, curva: 24),
-        padding: const EdgeInsets.all(8),
-        child: _ValleChico(a, e.lugar, e.aldea),
-      ),
-      const SizedBox(height: 10),
-      Container(
+    return Container(
         key: const ValueKey('en_camino'),
         decoration: _hoja(papel, sombra: 4, curva: 24),
         padding: const EdgeInsets.all(14),
@@ -26,14 +19,13 @@ class _EnCamino extends StatelessWidget {
           Text('${e.gente.isEmpty ? 'Llegas' : 'Llegáis'} ${ida ? 'el día ${a.cuando(e.llega)}' : 'a casa el día ${a.cuando(e.vuelve)}'}.', style: ax(Letra.texto)),
           if (e.gente.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final p in e.gente) _sello(p, 40, p.salud < 40 ? Tono.peligro : papel2)]),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final p in e.gente) _sello(p, 40, fondo: p.salud < 40 ? Tono.peligro : papel2)]),
           ],
           if (_lleva(a).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('En ${e.viaje == Viaje.barco ? 'el bote' : e.viaje == Viaje.pie ? 'las mochilas' : 'el trineo'}: ${_lleva(a)}.', style: ax(Letra.texto))),
           const SizedBox(height: 8),
           Text(s == null ? 'Nadie manda ahora en casa.' : 'En casa decide ${s.nombre}. Hasta que vuelvas no sabrás cómo va.', style: ax(Letra.texto, color: pizarra)),
         ]),
-      ),
-    ]);
+      );
   }
 }
 
@@ -245,13 +237,13 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
         child: Container(
           height: 52,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: _hoja(noche ? Tono.noche : Colors.white, sombra: 1.5, curva: 26),
+          decoration: _tablero(noche ? Tono.noche : Tono.tablero),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Flexible(
               child: FittedBox(
                 alignment: Alignment.centerLeft,
                 fit: BoxFit.scaleDown,
-                child: Text('$h:${(v.minuto % 60).toString().padLeft(2, '0')} · ${noche ? 'Es de noche' : '${falta > 60 ? '${falta ~/ 60} h' : '$falta min'} ${v.esAldea ? 'para cerrar' : 'de luz'}'}', style: ax(Letra.boton, color: noche ? Colors.white : tintaA)),
+                child: Text('$h:${(v.minuto % 60).toString().padLeft(2, '0')} · ${noche ? 'Es de noche' : '${falta > 60 ? '${falta ~/ 60} h' : '$falta min'} ${v.esAldea ? 'para cerrar' : 'de luz'}'}', style: ax(Letra.boton, color: Tono.crema)),
               ),
             ),
             _barra(1 - falta / (fin - amanece), color: falta < 60 ? rojoA : naranjaA, alto: 8),
@@ -265,7 +257,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
           child: _redonda(i, dice, () {
             toque();
             setState(f);
-          }, key: ValueKey('sitio_$k'), tam: 52, color: elegida ? naranjaA : Colors.white),
+          }, key: ValueKey('sitio_$k'), tam: 52, color: elegida ? naranjaA : Tono.tabla),
         ),
     ]);
   }
@@ -276,17 +268,17 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Column(children: [
-              SizedBox(height: 24, child: FittedBox(child: Row(children: [Icono(i, 20), const SizedBox(width: 4), Text(x, style: ax(Letra.titulo, color: mal ? rojoA : tintaA))]))),
+              SizedBox(height: 24, child: FittedBox(child: Row(children: [Icono(i, 20), const SizedBox(width: 4), Text(x, style: ax(Letra.titulo, color: mal ? Tono.alerta : Tono.crema))]))),
               const SizedBox(height: 3),
               _barra(lleno, color: mal ? rojoA : verdeA, alto: 8),
               const SizedBox(height: 2),
-              SizedBox(height: 20, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.nota, color: pizarra)))),
+              SizedBox(height: 20, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.nota, color: Tono.claraSuave)))),
             ]),
           ),
         );
     return Container(
       padding: const EdgeInsets.fromLTRB(5, 6, 5, 4),
-      decoration: _hoja(Colors.white, sombra: 1.5),
+      decoration: _tablero(Tono.tablero),
       child: Row(children: [
         if (v.esAldea) c('amor', 'Trato', _corto(a.anfitriona!.trato), (a.anfitriona!.trato + 100) / 200, a.anfitriona!.trato < -12) else c('i_aviso', 'Ruido', v.ruido < 20 ? 'Poco' : v.ruido < 55 ? 'Bastante' : 'Mucho', v.ruido / 100, v.ruido >= 55),
         c('trineo', 'Carga', '${lleva.round()} de ${e.cabe.round()}', lleva / max(1, e.cabe), false),
@@ -377,7 +369,7 @@ Future<void> _panelLider(BuildContext context, Aldea a, Persona p) {
     return [
       if (dicho != null) _dicho(dicho!),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        _sello(p, 104, o.trato < -12 ? Tono.peligro : salvia),
+        _sello(p, 104, fondo: o.trato < -12 ? Tono.peligro : salvia),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

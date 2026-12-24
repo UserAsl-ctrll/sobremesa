@@ -97,7 +97,14 @@ class _RetratoPintor extends CustomPainter {
   @override
   bool shouldRepaint(_RetratoPintor o) => o.r != r || o.cara != cara || o.cierra != cierra;
 
-  static const _tinta = Color(0xFF2A2233);
+  static const _tinta = Color(0xFF22161A);
+
+  /// La línea de fuera, como la de las piezas del mapa.
+  static final _canto = Paint()
+    ..color = _tinta
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.6
+    ..strokeJoin = StrokeJoin.round;
 
   @override
   void paint(Canvas c, Size s) {
@@ -106,8 +113,17 @@ class _RetratoPintor extends CustomPainter {
       ..scale(s.width / 100, s.height / 100)
       ..clipRect(const Rect.fromLTWH(0, 0, 100, 100));
     final cy = r.menor ? 55.0 : 50.0, rx = r.menor ? 22.0 : 23.0, ry = r.menor ? 22.0 : 26.0, cabeza = Rect.fromCenter(center: Offset(50, cy), width: rx * 2, height: ry * 2);
-    void forma(Path p, Color k) => c.drawPath(p, Paint()..color = k);
-    void ovalo(double x, double y, double w, double h, Color k) => c.drawOval(Rect.fromCenter(center: Offset(x, y), width: w, height: h), Paint()..color = k);
+    void forma(Path p, Color k, [bool linea = true]) {
+      c.drawPath(p, Paint()..color = k);
+      if (linea) c.drawPath(p, _canto);
+    }
+
+    void ovalo(double x, double y, double w, double h, Color k, [bool linea = false]) {
+      final q = Rect.fromCenter(center: Offset(x, y), width: w, height: h);
+      c.drawOval(q, Paint()..color = k);
+      if (linea) c.drawOval(q, _canto);
+    }
+
     void trazo(Path p, Color k, double g) => c.drawPath(p, Paint()
       ..color = k
       ..style = PaintingStyle.stroke
@@ -127,9 +143,10 @@ class _RetratoPintor extends CustomPainter {
     if (r.capucha) {
       forma(Path()..addOval(Rect.fromCenter(center: Offset(50, cy - 1), width: 76, height: 80)), _mas(r.ropa, -.22));
       ovalo(50, cy, 66, 70, r.ropa);
-      ovalo(50, cy + 2, 54, 60, _mas(r.ropa, -.45));
+      ovalo(50, cy + 2, 54, 60, _mas(r.ropa, -.45), true);
     } else if (r.rizo > 2 || r.menor && r.rizo.isEven) {
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(50, cy + 6), width: rx * 2 + 12, height: ry * 2 + 4), const Radius.circular(24)), Paint()..color = _mas(r.pelo, -.14));
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(50, cy + 6), width: rx * 2 + 12, height: ry * 2 + 4), const Radius.circular(24)), Paint()..color = _mas(r.pelo, -.2));
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(50, cy + 6), width: rx * 2 + 12, height: ry * 2 + 4), const Radius.circular(24)), _canto);
     }
 
     // El cuerpo: hombros, cuello y bufanda.
@@ -148,23 +165,24 @@ class _RetratoPintor extends CustomPainter {
           ..cubicTo(50 - ancho, h + 2, 50 - ancho * .6, h - 2, 42, h - 3)
           ..quadraticBezierTo(30, h + 6, 32, 101)
           ..close(),
-        _mas(r.ropa, -.16));
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(50, h - 4), width: 18, height: 16), const Radius.circular(6)), Paint()..color = _mas(r.piel, -.2));
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(50, h + 2), width: 32, height: 9), const Radius.circular(5)), Paint()..color = _mas(r.ropa, r.oficio == Oficio.sanador ? -.12 : .3));
+        _mas(r.ropa, -.24), false);
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(50, h - 4), width: 18, height: 16), const Radius.circular(6)), Paint()..color = _mas(r.piel, -.26));
+    final bufanda = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(50, h + 2), width: 34, height: 10), const Radius.circular(5));
+    c
+      ..drawRRect(bufanda, Paint()..color = _mas(r.ropa, r.oficio == Oficio.sanador ? -.12 : .3))
+      ..drawRRect(bufanda, _canto);
 
     // La cabeza.
     if (!r.capucha) {
-      ovalo(50 - rx, cy + 3, 8, 11, _mas(r.piel, -.14));
-      ovalo(50 + rx, cy + 3, 8, 11, _mas(r.piel, -.05));
+      ovalo(50 - rx, cy + 3, 9, 12, _mas(r.piel, -.2), true);
+      ovalo(50 + rx, cy + 3, 9, 12, _mas(r.piel, -.05), true);
     }
     forma(craneo, r.piel);
     c
       ..save()
       ..clipPath(craneo);
-    // La luz viene de la derecha.
-    c.drawOval(Rect.fromCenter(center: Offset(30, cy + 6), width: 26, height: 70), Paint()
-      ..color = _mas(r.piel, -.12)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+    // La luz viene de la derecha, y la sombra acaba de golpe.
+    c.drawPath(Path.combine(PathOperation.difference, craneo, craneo.shift(const Offset(5.5, -4))), Paint()..color = _mas(Color.lerp(r.piel, const Color(0xFFB0503C), .3)!, -.12));
     if (r.barba) {
       forma(
           Path()
@@ -182,11 +200,12 @@ class _RetratoPintor extends CustomPainter {
     if (!r.barba) {
       for (final x in [36.0, 64.0]) {
         c.drawOval(Rect.fromCenter(center: Offset(x, cy + 8), width: 11, height: 7), Paint()
-          ..color = rubor.withValues(alpha: .6)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+          ..color = rubor.withValues(alpha: .55));
       }
     }
-    c.restore();
+    c
+      ..restore()
+      ..drawPath(craneo, _canto);
     _pelo(c, cy, rx, ry, cabeza, craneo);
     _cara(c, cy, trazo, ovalo);
     if (!r.capucha) _gorro(c, cy, rx, ry, forma, ovalo, trazo);
@@ -204,6 +223,13 @@ class _RetratoPintor extends CustomPainter {
   /// Cinco cortes. El flequillo sigue la forma del cráneo.
   void _pelo(Canvas c, double cy, double rx, double ry, Rect cabeza, Path craneo) {
     final q = Paint()..color = r.pelo, alto = cy - ry - 1.5;
+    void mata(Path p) => c
+      ..drawPath(p, q)
+      ..save()
+      ..clipPath(p)
+      ..drawPath(Path.combine(PathOperation.difference, p, p.shift(const Offset(5, -3))), Paint()..color = _mas(r.pelo, -.3))
+      ..restore()
+      ..drawPath(p, _canto);
     Path casco(double baja, double izq, double der) => Path()
       ..moveTo(50 - rx - 2, cy + baja)
       ..cubicTo(50 - rx - 4, alto - 7, 50 + rx + 4, alto - 7, 50 + rx + 2, cy + baja)
@@ -213,43 +239,41 @@ class _RetratoPintor extends CustomPainter {
       ..close();
     switch (r.rizo) {
       case 0:
-        c.drawPath(
-            Path()
+        mata(Path()
               ..moveTo(50 - rx - 2, cy + 1)
               ..cubicTo(50 - rx - 5, alto - 8, 50 + rx + 5, alto - 8, 50 + rx + 2, cy + 1)
               ..quadraticBezierTo(50 + rx - 2, cy - 9, 50 + 12, cy - 13)
               ..quadraticBezierTo(44, cy - 9, 50 - rx + 3, cy - 12)
               ..quadraticBezierTo(50 - rx, cy - 5, 50 - rx - 2, cy + 1)
-              ..close(),
-            q);
+              ..close());
       case 1:
-        for (var i = 0; i < 7; i++) {
-          final g = pi + pi * i / 6;
-          c.drawCircle(Offset(50 + cos(g) * (rx - 1), cy - 5 + sin(g) * (ry - 6)), 8.5, q);
+        // Primero la línea de todos los rizos y luego su color: queda una sola mata.
+        for (final k in [_canto, q]) {
+          for (var i = 0; i < 7; i++) {
+            final g = pi + pi * i / 6;
+            c.drawCircle(Offset(50 + cos(g) * (rx - 1), cy - 5 + sin(g) * (ry - 6)), 8.5, k);
+          }
         }
         c.drawPath(casco(-4, 13, 13), q);
       case 2:
         c
           ..drawCircle(Offset(50, alto - 3), 9, q)
-          ..drawPath(casco(0, 14, 14), q);
+          ..drawCircle(Offset(50, alto - 3), 9, _canto);
+        mata(casco(0, 14, 14));
       case 3:
-        c.drawPath(
-            Path()
+        mata(Path()
               ..moveTo(50 - rx - 3, cy + 12)
               ..cubicTo(50 - rx - 7, alto - 8, 50 + rx + 7, alto - 8, 50 + rx + 3, cy + 12)
               ..quadraticBezierTo(50 + rx - 2, cy - 6, 52, cy - 15)
               ..quadraticBezierTo(50 - rx + 2, cy - 6, 50 - rx - 3, cy + 12)
-              ..close(),
-            q);
+              ..close());
       default:
-        c.drawPath(
-            Path()
+        mata(Path()
               ..moveTo(50 - rx - 3, cy + 10)
               ..cubicTo(50 - rx - 7, alto - 8, 50 + rx + 7, alto - 8, 50 + rx + 3, cy + 10)
               ..lineTo(50 + rx - 2, cy - 8)
               ..quadraticBezierTo(50, cy - 11, 50 - rx + 2, cy - 8)
-              ..close(),
-            q);
+              ..close());
     }
   }
 
@@ -343,7 +367,7 @@ class _RetratoPintor extends CustomPainter {
   }
 
   /// Lo que lleva en la cabeza según el oficio.
-  void _gorro(Canvas c, double cy, double rx, double ry, void Function(Path, Color) forma, void Function(double, double, double, double, Color) ovalo, void Function(Path, Color, double) trazo) {
+  void _gorro(Canvas c, double cy, double rx, double ry, void Function(Path, Color, [bool]) forma, void Function(double, double, double, double, Color, [bool]) ovalo, void Function(Path, Color, double) trazo) {
     final borde = cy - 11, alto = cy - ry - 4;
     void casquete(Color k, {double sube = 6, double aire = 3, double baja = 0}) {
       final p = Path()
@@ -355,14 +379,19 @@ class _RetratoPintor extends CustomPainter {
       c
         ..save()
         ..clipPath(p)
-        ..drawOval(Rect.fromCenter(center: Offset(30, borde), width: 30, height: 70), Paint()
-          ..color = _mas(k, -.14)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5))
-        ..restore();
+        ..drawPath(Path.combine(PathOperation.difference, p, p.shift(const Offset(6, -3))), Paint()..color = _mas(k, -.24))
+        ..restore()
+        ..drawPath(p, _canto);
     }
 
-    void vuelta(Color k, {double ancho = 4, double alto = 9}) => c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(50 - rx - ancho, borde - 5, 50 + rx + ancho, borde - 5 + alto), Radius.circular(alto / 2)), Paint()..color = k);
-    void ala(Color k, double ancho, [double grosor = 9]) => ovalo(50, borde - 1, ancho * 2, grosor, k);
+    void vuelta(Color k, {double ancho = 4, double alto = 9}) {
+      final q = RRect.fromRectAndRadius(Rect.fromLTRB(50 - rx - ancho, borde - 5, 50 + rx + ancho, borde - 5 + alto), Radius.circular(alto / 2));
+      c
+        ..drawRRect(q, Paint()..color = k)
+        ..drawRRect(q, _canto);
+    }
+
+    void ala(Color k, double ancho, [double grosor = 9]) => ovalo(50, borde - 1, ancho * 2, grosor, k, true);
 
     if (r.rebelde) {
       casquete(rojoA, sube: 4);
@@ -378,7 +407,7 @@ class _RetratoPintor extends CustomPainter {
     if (r.gorro case final k?) {
       casquete(k, sube: 8);
       vuelta(_mas(k, .32));
-      ovalo(50, alto - 5, 13, 13, Colors.white);
+      ovalo(50, alto - 5, 13, 13, Colors.white, true);
       return;
     }
     switch (r.oficio) {
@@ -400,7 +429,7 @@ class _RetratoPintor extends CustomPainter {
       case Oficio.lenador:
         casquete(const Color(0xFFC2512F), sube: 9);
         vuelta(const Color(0xFF8E3A22));
-        ovalo(50, alto - 6, 12, 12, const Color(0xFFFFF4E4));
+        ovalo(50, alto - 6, 12, 12, const Color(0xFFFFF4E4), true);
       case Oficio.constructor:
         casquete(const Color(0xFFF0B63F), sube: 7);
         c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(46, alto - 1, 54, borde - 2), const Radius.circular(4)), Paint()..color = const Color(0xFFFFD98A));
@@ -408,12 +437,12 @@ class _RetratoPintor extends CustomPainter {
       case Oficio.herrero:
         vuelta(const Color(0xFF3D4259), ancho: 1, alto: 6);
         for (final x in const [40.0, 60.0]) {
-          ovalo(x, borde - 4, 16, 14, const Color(0xFF9AA3B5));
+          ovalo(x, borde - 4, 16, 14, const Color(0xFF9AA3B5), true);
           ovalo(x, borde - 4, 11, 9.5, const Color(0xFF26304F));
           ovalo(x + 2, borde - 6, 3.4, 2.6, const Color(0x99FFFFFF));
         }
       case Oficio.guardia:
-        ovalo(50, alto - 6, 8, 16, rojoA);
+        ovalo(50, alto - 6, 8, 16, rojoA, true);
         casquete(const Color(0xFFAEB8C8), sube: 6, aire: 4);
         for (final x in [50 - rx - 5, 50 + rx - 2]) {
           c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, borde - 2, 7, 24), const Radius.circular(3.5)), Paint()..color = const Color(0xFF8F9AAE));
@@ -468,7 +497,7 @@ class _RetratoPintor extends CustomPainter {
       case Oficio.cantero:
         casquete(const Color(0xFF9A917B), sube: 5);
         ala(const Color(0xFF7A725F), 32, 8);
-        ovalo(50, borde - 9, 11, 11, const Color(0xFFFFE6A6));
+        ovalo(50, borde - 9, 11, 11, const Color(0xFFFFE6A6), true);
         ovalo(50, borde - 9, 6, 6, Colors.white);
       case null:
         break;

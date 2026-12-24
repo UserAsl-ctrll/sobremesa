@@ -14,7 +14,7 @@ El código manda: si este documento y el código no dicen lo mismo, se corrige e
 
 6. **Siempre hay un botón.** Quien no sabe qué hacer lee una frase y pulsa. Lo demás está detrás de «Más», para cuando apetezca.
 
-7. **El detalle es del mapa.** El mundo está pintado y lleno de cosas; lo que se lee y se pulsa, no. Menús, fichas, caras y conversaciones van en hojas lisas, con letra limpia y esquinas redondas.
+7. **Los menús son del mismo mundo que el mapa.** Nada parece una app encima de un dibujo: lo que se pulsa es una tabla, lo que se lee es pergamino y lo redondo es un tronco cortado, con la misma línea de tinta y la misma sombra al suroeste. La textura va siempre muy suave: si estorba a la letra, manda la letra.
 
 ## Auditoría
 
@@ -36,22 +36,25 @@ Están en `lib/aldea_piezas.dart` (`Tono` y las constantes de arriba) y en `lib/
 
 | Nombre | Para qué | Contraste con su letra |
 |---|---|---|
-| `papel` | Fondo de paneles y tarjetas: blanco de nieve | 16,0 |
+| `papel` | Pergamino: paneles, tarjetas y todo lo que se lee | 12,5 |
 | `papel2`, `Tono.linea` | Huecos de las barras y bordes finos | – |
-| `Tono.apagado` | Lo que no se puede usar ahora, con `letraApagada` | 4,7 |
-| `tintaA` | Letra | – |
-| `pizarra` | Letra secundaria | 7,5 |
-| `naranjaA` | El botón principal y lo elegido. Es la lumbre: solo uno por pantalla | 7,8 |
-| `salvia` | Lo que está en vigor y el fondo de las caras | 12,2 |
-| `_naranja` | Títulos dentro de una tarjeta y avisos escritos | 5,5 |
-| `rojoA` | Peligro, y botones que no tienen vuelta atrás | 5,4 |
-| `Tono.noche` | La cabecera de noche | 11,2 |
+| `Tono.tabla` | La madera de un botón normal | 8,3 |
+| `naranjaA` | El botón principal y lo elegido. Es la lumbre: solo uno por pantalla | 8,1 |
+| `salvia` | Lo que está en vigor y el fondo de las caras | 9,5 |
+| `Tono.tablero` | La madera oscura de arriba: hora, cifras y objetivo, con letra `crema` | 7,5 |
+| `Tono.alerta` | Una cifra que va mal, sobre `tablero` | 4,7 |
+| `Tono.noche` | Ese mismo tablero, de noche | 7,7 |
+| `Tono.apagado` | Lo que no se puede usar ahora, con `letraApagada` | 4,8 |
+| `tintaA` | Letra, y la línea que rodea cada cosa | – |
+| `pizarra`, `Tono.letraSuave` | Letra secundaria, sobre pergamino y sobre tabla | 7,6 y 6,2 |
+| `_naranja` | Títulos dentro de una tarjeta y avisos escritos | 5,4 |
+| `rojoA` | Peligro, y botones que no tienen vuelta atrás | 6,6 |
 | `Tono.comida`, `Tono.madera` | Las dos líneas de la gráfica. Siempre con su nombre al lado | gráfico, más de 3 |
-| `Tono.economia`, `leyes`, `aldea`, `inventos`, `gente`, `diario` | La cabecera de cada panel, que se deshace en blanco | más de 10 |
+| `Tono.economia`, `leyes`, `aldea`, `inventos`, `gente`, `diario` | La cabecera pintada de cada panel, con el título en crema y contorno de tinta | por el contorno |
 
 ### Letra
 
-Dos familias: **Fraunces**, con su remate blando, para lo que se nombra (`titulo` y `cabecera`), y **Nunito** para lo que se lee y se pulsa. La función `ax` elige sola. Cinco tamaños en `Letra`:
+Dos familias: **Galindo**, que parece tajada a cuchillo, para lo que se nombra (`titulo` y `cabecera`), y **Nunito** para lo que se lee y se pulsa. La función `ax` elige sola. Cinco tamaños en `Letra`:
 
 | Nombre | Para qué |
 |---|---|
@@ -64,13 +67,26 @@ Dos familias: **Fraunces**, con su remate blando, para lo que se nombra (`titulo
 ### Espacio y forma
 
 - Entre líneas de lo mismo, 4 o 6. Entre bloques de una tarjeta, 8. Entre tarjetas, 10. Dentro de una tarjeta, 14.
-- Todo sale de `_hoja`: esquinas de 18, 20 en las tarjetas y 26 en lo que flota sobre el mapa. La sombra es suave y solo la lleva lo que se puede pulsar o lo que flota.
-- Lo que se toca mide al menos 48 de alto, y los botones del mapa, 52. Cerrar, volver y acercar son círculos (`_redonda`). La letra más pequeña es de 13,5.
+- Lo que se toca mide al menos 48 de alto, y los botones del mapa, 52. Cerrar, volver y acercar son troncos cortados (`_redonda`). La letra más pequeña es de 13,5.
+
+### Materiales
+
+Están en `lib/aldea_materiales.dart`. Las texturas (`madera`, `pergamino` y `tronco`, en `assets/valle`) las hace `herramientas/pintor/materiales.py` casi blancas, y el color se da al pintar.
+
+| Función | Qué sale | Para qué |
+|---|---|---|
+| `_tablero(color)` | Una tabla con veta y clavos, o varias juntas si es alta | Lo que se pulsa. En oscuro, los mandos de arriba |
+| `_hoja(color)` | Pergamino con el borde cortado a mano | Lo que se lee |
+| `_hoja(color, sombra: 3)` o más | El mismo pergamino, montado en cuatro palos atados | Lo que flota sobre el mapa |
+| `_Filo` | Una fila de troncos en punta | El borde de arriba de un panel |
+| `_tallada(tamaño)` | Letra crema con contorno de tinta | Títulos sobre madera pintada |
+
+Cuando nieva fuera, la nieve cuaja también sobre los marcos y los tableros oscuros (`_Materia.nevado`).
 
 ### Dibujos
 
-- `Icono` reparte: lo que manda (cerrar, más, parar) es un trazo; las cosas (comida, leña, leyes) son dibujos de `assets/aldea`, de Fluent Emoji (Microsoft, licencia MIT). Uno nuevo es un archivo `.webp` de 112 × 112 con el nombre que se le pida.
-- `Retrato` (`lib/aldea_retrato.dart`) dibuja a cada persona con trazos: piel, pelo, edad, gorro del oficio y lo que siente. En el mapa esa persona es una ficha con su mismo pelo y el color de su oficio. En las conversaciones, parpadea.
+- `Icono` reparte: lo que manda (cerrar, más, parar) es un trazo; las cosas (comida, leña, leyes) son dibujos de `assets/aldea`. Salen de Fluent Emoji (Microsoft, licencia MIT) y `herramientas/pintor/iconos.py` les pone pocos colores, luz dura y línea de tinta, como a las piezas del mapa. Con `valle/` delante, `Icono` enseña una pieza del mapa: así un edificio es el mismo en el menú y en la aldea.
+- `Retrato` (`lib/aldea_retrato.dart`) dibuja a cada persona con línea de tinta y sombras duras: piel, pelo, edad, gorro del oficio y lo que siente. En el mapa esa persona es una ficha con su mismo pelo y el color de su oficio. En las conversaciones, parpadea.
 
 ### Movimiento en los menús
 
@@ -81,7 +97,7 @@ Dos familias: **Fraunces**, con su remate blando, para lo que se nombra (`titulo
 
 | Pieza | Cuándo | Estados |
 |---|---|---|
-| `Tecla` | La base de todo lo que se pulsa | normal, pulsada (encoge), elegida (con borde), apagada |
+| `Tecla` | La base de todo lo que se pulsa | normal, pulsada (encoge), elegida (con filo claro), apagada. Va en tabla; las redondas, en tronco |
 | `Boton` | Una acción. Debajo dice qué pasará | fuerte, normal, peligro, apagado |
 | `_palanca` | Subir o bajar un grado con dos botones: un sector, la leña que se guarda | la nota dice cuánto y a cuánta gente ocupa; los cuadros, el grado |
 | `_Pliego` | Todo lo que no hace falta ver de entrada. Cerrado dice lo importante en una línea; al tocarlo se abre | cerrado, abierto; `abierto: true` si es lo primero que se busca |
@@ -205,9 +221,9 @@ La perilla es `oleada`, en `aldea_hordas`.
 
 Al irte cambian tres cosas, y conviene no mezclarlas:
 
-1. **El camino** (`_EnCamino`): el mapa grande y tu grupo. En casa pasa el tiempo, pero no se enseña nada de lo que ocurre allí. Quien se queda al mando decide según su carácter y lo cuenta a la vuelta.
+1. **El camino** (`_EnCamino`): el mapa grande a pantalla completa y, encima, tu grupo. De noche, la fogata (`NochePintor`). En casa pasa el tiempo, pero no se enseña nada de lo que ocurre allí. Quien se queda al mando decide según su carácter y lo cuenta a la vuelta.
 2. **Las ruinas** (`_EnSitio`): un segundo son siete minutos. Se toca un rincón y se elige cómo mirarlo. Arriba siempre está lo que obliga a decidir: luz, ruido, carga y salud.
-3. **Otra aldea** (`_EnSitio`): la misma pantalla, con el trato donde iba el ruido. Una lupa es «se puede rebuscar» y un ojo es «se puede mirar».
+3. **Otra aldea** (`_EnSitio`): la misma pantalla, con el trato donde iba el ruido. Una lupa es «se puede rebuscar» y un ojo es «se puede mirar». El suelo sale del mismo sombreador que el valle (`_pisoDe`).
 
 El motor de las visitas (`Visita`) no sabe nada de la pantalla: `ticSitio` avanza un minuto y `herramientas/aldea.dart` lo usa igual que el móvil.
 
@@ -273,7 +289,7 @@ Cómo se enseña:
 | Una clase de promesa | Un caso en `diceDe` y otro donde se comprueba si se ha cumplido (`aldea_trato`) |
 | Algo que cuente como obligar | Cómo empieza el recuerdo, en `_aLaFuerza`, o una línea en `ataduras` (`aldea_conciencia`) |
 | Una conclusión que puedan sacar | Una línea en `Cree`: qué piensa, qué recuerdos la prueban y cuáles la desmienten |
-| Un icono | Un `.webp` de 112 × 112 en `assets/aldea` y su nombre en `Icono('…')` |
+| Un icono | El dibujo original en una carpeta, `python3 iconos.py carpeta` y su nombre en `Icono('…')` |
 | Una curiosidad | Otra `Gracia` al final de `gracias` (`lib/aldea_gracias.dart`): su frase, sus dibujos y, si quiere, sus marcas en la nieve. El sitio se busca solo. Siempre al final: el orden guarda cuáles se han visto |
 | Un sitio al que ir | Una línea en `Sitio` (`aldea_datos`) y sus seis rincones en `_parajes` (`aldea_visita`): nombre, dónde está y cuánto se tarda. El dibujo de cada rincón, en `herramientas/pintor/lugares.py` |
 | Algo que pasa al rebuscar | Un caso en `_caso`, con su asunto `sitio_…`, y su respuesta en `_respondeSitio` (`aldea_visita`) |

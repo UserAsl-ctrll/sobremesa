@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'aldea_reglas.dart';
 
-const nieve = Color(0xFFF1F3F5), tintaA = Color(0xFF1A1C29), pizarra = Color(0xFF4B5268), humo = Color(0xFF7D869B), brasa = Color(0xFFE8823A), rojoA = Color(0xFFC62F3B), verdeA = Color(0xFF3F7F58);
+const nieve = Color(0xFFF1F3F5), tintaA = Color(0xFF261A1C), pizarra = Color(0xFF503C31), humo = Color(0xFF7D869B), brasa = Color(0xFFE8823A), rojoA = Color(0xFFB3202E), verdeA = Color(0xFF3F7F58);
 
 /// Lo que hay que mirar ya. Y el color de cada forma de gobierno en sus banderas.
 const alarma = Color(0xFFFF5B4F), banderas = {Gobierno.democracia: Color(0xFF3E74A8), Gobierno.dictadura: Color(0xFF454A5C), Gobierno.comunismo: rojoA};

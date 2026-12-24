@@ -1,23 +1,25 @@
 part of 'aldea.dart';
 
-/// Las piezas de la interfaz de Empalizada. Encima de un mapa lleno de detalle, calma: hojas blancas y redondas, como nieve recién caída, y un solo color de lumbre para lo que hay que pulsar.
+/// Las piezas de la interfaz de Empalizada, hechas con los materiales de `aldea_materiales.dart`: tablas para lo que se pulsa, pergamino para lo que se lee y un solo color de lumbre para lo que toca hacer ahora.
 ///
 /// Todos los paneles se montan con lo de aquí. Cambiar una pieza cambia el juego entero.
 
-/// Nieve, tinta y lumbre.
-const papel = Color(0xFFF7FAFC), papel2 = Color(0xFFE4EBF1), naranjaA = Color(0xFFFFA25E), salvia = Color(0xFFBFE4D2), _naranja = Color(0xFFB04A16);
+/// Pergamino, tinta y lumbre.
+const papel = Color(0xFFEEDCB4), papel2 = Color(0xFFCDB488), naranjaA = Color(0xFFFF9C48), salvia = Color(0xFFB4CB86), _naranja = Color(0xFF943A0E);
 
 /// Los demás tonos, con nombre de lo que significan. Ningún panel escribe un color a mano: se elige de aquí.
 /// Cómo se usa cada uno está en `docs/empalizada-diseno.md`.
 abstract final class Tono {
   // Fondos y líneas.
-  static const crema = Color(0xFFFFEBD6), aviso = Color(0xFFFFE7C2), linea = Color(0xFFDCE5EC), apagado = Color(0xFFEBF0F4), letraApagada = Color(0xFF5F6B7C), letraSuave = Color(0xFF55607A);
+  static const clara = Color(0xFFFAEFD2), aviso = Color(0xFFFFD98C), linea = Color(0xFFB99C6C), apagado = Color(0xFFBDB3A4), letraApagada = Color(0xFF4B4037), letraSuave = Color(0xFF452F24);
+  // Las maderas: la tabla de un botón, los palos de los marcos y los tableros de arriba, con su letra.
+  static const tabla = Color(0xFFDDAE74), palo = Color(0xFF9A6A44), tablero = Color(0xFF6A4731), surco = Color(0xFF3B241B), crema = Color(0xFFFFF3D9), claraSuave = Color(0xFFEBD3A8), alerta = Color(0xFFFFB199);
   // La noche: mandos, telón y final triste.
-  static const noche = Color(0xFF2B3A5C), nocheClara = Color(0xFF5A6A8C), telon = Color(0x8C16203A), punto = Color(0xFFF2473C);
+  static const noche = Color(0xFF3F4A78), nocheClara = Color(0xFF232A4C), telon = Color(0x8C16203A), punto = Color(0xFFF2473C);
   // Lo que se cuenta.
-  static const comida = Color(0xFFB85C16), madera = Color(0xFF2F6F8C), saber = Color(0xFF2F8C86), plan = rojoA, peligro = Color(0xFFFFC4B8);
+  static const comida = Color(0xFFB04E10), madera = Color(0xFF2A6480), saber = Color(0xFF2F8C86), plan = rojoA, peligro = Color(0xFFE8876F);
   // La cabecera de cada panel.
-  static const economia = Color(0xFFFFDC8A), leyes = Color(0xFFBCD3F5), aldea = Color(0xFFFFC2AE), inventos = Color(0xFFB2E3DC), gente = Color(0xFFDCCBF3), diario = Color(0xFFF0D3B2);
+  static const economia = Color(0xFFE0A83E), leyes = Color(0xFF6E8FBE), aldea = Color(0xFFCB6B48), inventos = Color(0xFF55A096), gente = Color(0xFF9A78B4), diario = Color(0xFFB07C4C);
 }
 
 /// Los cinco tamaños de letra. No hay más.
@@ -25,27 +27,23 @@ abstract final class Letra {
   static const nota = 13.5, texto = 15.0, boton = 16.0, titulo = 19.0, cabecera = 24.0;
 }
 
-/// La letra: Fraunces para lo que se nombra y Nunito para lo que se lee.
+/// La letra: Galindo, que parece tajada a cuchillo, para lo que se nombra, y Nunito para lo que se lee.
 TextStyle ax(double t, {Color color = tintaA}) => t >= Letra.titulo
-    ? TextStyle(fontFamily: 'Fraunces', fontSize: t, height: 1.18, color: color, fontWeight: FontWeight.w700)
+    ? TextStyle(fontFamily: 'Galindo', fontSize: t, height: 1.18, color: color)
     : TextStyle(fontFamily: 'Nunito', fontSize: t, height: 1.3, color: color, fontWeight: t >= Letra.boton ? FontWeight.w800 : FontWeight.w600, fontVariations: [FontVariation.weight(t >= Letra.boton ? 780 : 650)]);
 
 const _curva = 18.0;
 
-/// Una hoja: esquinas redondas y sombra suave. `sombra` es lo que se levanta del mapa.
-Decoration _hoja(Color c, {Color? borde, double sombra = 0, double curva = _curva}) => BoxDecoration(
-      color: c,
-      gradient: c == naranjaA ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFB676), Color(0xFFFF9148)]) : null,
-      borderRadius: BorderRadius.circular(curva),
-      border: borde == null ? null : Border.all(color: borde, width: 1.5),
-      boxShadow: sombra > 0 ? [BoxShadow(color: const Color(0x3316264A), blurRadius: 6 + sombra * 5, offset: Offset(0, sombra + 1)), const BoxShadow(color: Color(0x1A16264A), blurRadius: 2, offset: Offset(0, 1))] : null,
-    );
-
 /// Un icono. Los de mandar (cerrar, volver, más…) son trazos; los de las cosas, dibujos de `assets/aldea`.
 class Icono extends StatelessWidget {
-  const Icono(this.n, [this.tam = 24, Key? key]) : super(key: key);
+  const Icono(this.n, [this.tam = 24, this.color = tintaA, Key? key]) : super(key: key);
+
+  /// El nombre, sin más, es de `assets/aldea`. Con `valle/` delante, una pieza del mapa.
   final String n;
   final double tam;
+
+  /// El de los trazos.
+  final Color color;
   static const _trazos = {
     'i_cierra': Icons.close_rounded, 'i_atras': Icons.arrow_back_rounded, 'i_abre': Icons.expand_more_rounded, 'i_mas': Icons.add_rounded, 'i_menos': Icons.remove_rounded, //
     'i_centro': Icons.my_location_rounded, 'i_ayuda': Icons.question_mark_rounded, 'i_ritmo0': Icons.pause_rounded, 'i_ritmo1': Icons.play_arrow_rounded, 'i_ritmo2': Icons.fast_forward_rounded, 'i_hecho': Icons.check_rounded,
@@ -53,8 +51,8 @@ class Icono extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
         child: _trazos[n] != null
-            ? Icon(_trazos[n], size: tam, color: tintaA)
-            : Image.asset('assets/aldea/$n.webp', width: tam, height: tam, fit: BoxFit.contain, filterQuality: FilterQuality.medium, cacheWidth: (tam * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1, 112)),
+            ? Icon(_trazos[n], size: tam, color: color, shadows: [for (final d in const [Offset(.5, 0), Offset(-.5, 0), Offset(0, .5), Offset(0, -.5)]) Shadow(color: color, offset: d)])
+            : Image.asset('assets/${n.contains('/') ? n : 'aldea/$n'}.webp', width: tam, height: tam, fit: BoxFit.contain, filterQuality: FilterQuality.medium, cacheWidth: (tam * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1, 256)),
       );
 }
 
@@ -76,7 +74,7 @@ class _Entra extends StatelessWidget {
 
 /// Algo que cede al pulsarlo.
 class Tecla extends StatefulWidget {
-  const Tecla({super.key, required this.child, required this.alTocar, this.color = Colors.white, this.dice, this.elegida = false, this.relleno = const EdgeInsets.symmetric(horizontal: 12, vertical: 8), this.minimo = 48, this.redonda = false});
+  const Tecla({super.key, required this.child, required this.alTocar, this.color = Tono.tabla, this.dice, this.elegida = false, this.relleno = const EdgeInsets.symmetric(horizontal: 12, vertical: 8), this.minimo = 48, this.redonda = false});
   final Widget child;
   final VoidCallback? alTocar;
   final Color color;
@@ -95,7 +93,7 @@ class _TeclaState extends State<Tecla> {
   bool _baja = false;
   @override
   Widget build(BuildContext context) {
-    final w = widget, vale = w.alTocar != null, curva = w.redonda ? w.minimo / 2 : _curva;
+    final w = widget, vale = w.alTocar != null, curva = w.redonda ? w.minimo / 2 : 8.0;
     return Semantics(
       button: true,
       enabled: vale,
@@ -104,9 +102,8 @@ class _TeclaState extends State<Tecla> {
       child: AnimatedScale(
         scale: _baja ? .965 : 1,
         duration: const Duration(milliseconds: 90),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          decoration: _hoja(vale ? w.color : Tono.apagado, borde: w.elegida ? tintaA : w.color == Colors.white && vale ? Tono.linea : null, sombra: !vale || _baja || w.elegida ? 0 : 1.5, curva: curva),
+        child: DecoratedBox(
+          decoration: w.redonda ? _Materia(_De.tronco, vale ? w.color : Tono.apagado, sombra: _baja ? 0 : 1) : _tablero(vale ? w.color : Tono.apagado, sombra: _baja ? 0 : 1, elegida: w.elegida, veta: '${w.key}'.codeUnits.fold(7, (n, x) => (n * 31 + x) % 9973)),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -123,7 +120,7 @@ class _TeclaState extends State<Tecla> {
 }
 
 /// Un círculo con un trazo dentro: cerrar, volver, acercar.
-Widget _redonda(String icono, String dice, VoidCallback? f, {Key? key, double tam = 48, Color color = Colors.white}) =>
+Widget _redonda(String icono, String dice, VoidCallback? f, {Key? key, double tam = 48, Color color = Tono.tabla}) =>
     Tecla(key: key, dice: dice, minimo: tam, color: color, redonda: true, relleno: EdgeInsets.all((tam - 24) / 2), alTocar: f, child: Icono(icono));
 
 /// El botón de siempre: una frase y, debajo, qué pasará.
@@ -146,18 +143,18 @@ class Boton extends StatelessWidget {
     return Tecla(
       alTocar: alTocar,
       minimo: 52,
-      color: peligro ? rojoA : fuerte ? naranjaA : Colors.white,
+      color: peligro ? rojoA : fuerte ? naranjaA : Tono.tabla,
       relleno: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: dibujo == null ? texto : Row(children: [dibujo!, const SizedBox(width: 14), Expanded(child: texto)]),
     );
   }
 }
 
-/// Una tarjeta blanca. `viva` es la que hay que mirar primero.
+/// Una hoja clara encima del pergamino. `viva` es la que hay que mirar primero.
 Widget _caja(List<Widget> l, {bool viva = false}) => Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(16),
-      decoration: _hoja(Colors.white, borde: viva ? naranjaA : Tono.linea, curva: 20),
+      decoration: _hoja(Tono.clara, borde: viva ? naranjaA : null, curva: 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: l),
     );
 
@@ -182,7 +179,7 @@ class _PliegoState extends State<_Pliego> {
     final w = widget;
     return Container(
       margin: const EdgeInsets.only(top: 10),
-      decoration: _hoja(Colors.white, borde: w.viva ? naranjaA : Tono.linea, curva: 20),
+      decoration: _hoja(Tono.clara, borde: w.viva ? naranjaA : null, curva: 20),
       child: AnimatedSize(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
@@ -246,9 +243,21 @@ class _BarraPintor extends CustomPainter {
   bool shouldRepaint(_BarraPintor o) => o.x != x || o.k != k;
   @override
   void paint(Canvas c, Size s) {
-    final r = Radius.circular(s.height / 2);
-    c.drawRRect(RRect.fromRectAndRadius(Offset.zero & s, r), Paint()..color = papel2);
-    if (x > 0) c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, max(s.height, s.width * x), s.height), r), Paint()..color = k);
+    final h = s.height, r = Radius.circular(h / 2), caja = RRect.fromRectAndRadius(Offset.zero & s, r);
+    c
+      ..drawRRect(caja, Paint()..color = Tono.surco.withValues(alpha: .5))
+      ..save()
+      ..clipRRect(caja);
+    if (x > 0) {
+      final w = max(h, s.width * x);
+      c
+        ..drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = k)
+        ..drawRect(Rect.fromLTWH(0, 0, w, h * .36), Paint()..color = const Color(0x59FFF4DA))
+        ..drawRect(Rect.fromLTWH(w - .8, 0, 1.6, h), Paint()..color = tinta);
+    }
+    c
+      ..restore()
+      ..drawRRect(caja.deflate(.7), _linea(1.5));
   }
 }
 
@@ -260,7 +269,7 @@ Widget _elige<T extends Enum>(List<(T, String)> l, T ahora, void Function(T) f) 
           child: Tecla(
             key: ValueKey('elige_${r.name}'),
             elegida: ahora == r,
-            color: ahora == r ? salvia : Colors.white,
+            color: ahora == r ? salvia : Tono.tabla,
             relleno: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
             alTocar: () {
               toque();
@@ -273,10 +282,32 @@ Widget _elige<T extends Enum>(List<(T, String)> l, T ahora, void Function(T) f) 
     ]);
 
 /// Alguien en su marco redondo.
-Widget _sello(Persona p, double tam, [Color fondo = salvia]) => Container(width: tam + 6, height: tam + 6, decoration: BoxDecoration(color: fondo, shape: BoxShape.circle), child: ClipOval(child: Retrato(p, tam + 6)));
+Widget _sello(Persona p, double tam, {Color fondo = salvia, Cara? cara, bool vivo = false}) => _anilla(tam + 6, fondo, Retrato(p, tam + 6, cara: cara, vivo: vivo));
+
+/// Un aro de madera con algo dentro.
+Widget _anilla(double lado, Color fondo, Widget w) => CustomPaint(
+      foregroundPainter: _AnillaPintor(lado),
+      child: Container(width: lado, height: lado, decoration: BoxDecoration(color: fondo, shape: BoxShape.circle), child: ClipOval(child: w)),
+    );
+
+class _AnillaPintor extends CustomPainter {
+  const _AnillaPintor(this.lado);
+  final double lado;
+  @override
+  bool shouldRepaint(_AnillaPintor o) => o.lado != lado;
+  @override
+  void paint(Canvas c, Size s) {
+    final o = s.center(Offset.zero), g = 1.5 + lado * .03, r = lado / 2 - g / 2 - .7, caja = Rect.fromCircle(center: o, radius: r);
+    c
+      ..drawCircle(o, r, _linea(g + 2.6))
+      ..drawCircle(o, r, _linea(g, Tono.palo))
+      ..drawArc(caja, -pi * .55, pi * .6, false, _linea(g, Tono.tabla)..strokeCap = StrokeCap.butt)
+      ..drawArc(caja, pi * .45, pi * .6, false, _linea(g, Tono.tablero)..strokeCap = StrokeCap.butt);
+  }
+}
 
 /// Un dibujo sobre un trozo de color.
-Widget _lamina(Widget dibujo, {double lado = 72, Color fondo = salvia}) => Container(width: lado, height: lado, padding: EdgeInsets.all(lado * .14), decoration: _hoja(fondo), child: FittedBox(child: dibujo));
+Widget _lamina(Widget dibujo, {double lado = 72, Color fondo = salvia, double aire = .14}) => Container(width: lado, height: lado, padding: EdgeInsets.all(lado * aire), decoration: _hoja(fondo), child: FittedBox(child: dibujo));
 
 /// Algo que se sube o se baja: qué es, cómo está y dos botones. Las claves acaban en `_menos` y `_mas`.
 Widget _palanca(String clave, Widget dibujo, String titulo, String nota, int ahora, int tope, void Function(int) f, {Color tono = pizarra}) => Padding(
@@ -291,7 +322,7 @@ Widget _palanca(String clave, Widget dibujo, String titulo, String nota, int aho
             const SizedBox(height: 5),
             ExcludeSemantics(
               child: Wrap(runSpacing: 3, children: [
-                for (var i = 0; i < tope; i++) AnimatedContainer(duration: const Duration(milliseconds: 200), width: 20, height: 6, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: i < ahora ? naranjaA : papel2, borderRadius: BorderRadius.circular(3))),
+                for (var i = 0; i < tope; i++) AnimatedContainer(duration: const Duration(milliseconds: 200), width: 20, height: 8, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: i < ahora ? naranjaA : papel2, borderRadius: BorderRadius.circular(3), border: Border.all(color: tinta, width: 1.3))),
               ]),
             ),
           ]),
@@ -307,28 +338,23 @@ Widget _palanca(String clave, Widget dibujo, String titulo, String nota, int aho
       ]),
     );
 
-/// El dibujo de cada edificio. Las casas cambian al crecer; lo demás lleva sus puntos de nivel.
+/// El dibujo de cada edificio: el mismo que se ve en el mapa, desde arriba.
 String _iconoDe(Edificio e, int nivel) => switch (e) {
-      Edificio.hoguera => 'e_hoguera',
-      Edificio.almacen => 'e_almacen',
-      Edificio.tienda => 'e_tienda',
-      Edificio.cabana => const ['e_cabana', 'm_casa', 'm_aldea'][(nivel - 1).clamp(0, 2)],
-      Edificio.taller => 'i_oficio',
-      Edificio.enfermeria => 'e_enfermeria',
-      Edificio.escuela => 'e_escuela',
-      Edificio.torre => 'e_torre',
-      Edificio.huerto => 'e_huerto',
-      Edificio.calabozo => 'cadena',
+      Edificio.hoguera => 'valle/hoguera1',
+      Edificio.tienda => 'valle/tienda0',
+      Edificio.cabana => 'valle/cabana${nivel.clamp(1, 3)}0',
+      Edificio.calabozo => 'valle/calabozo1',
+      _ => 'valle/${e.name}${nivel.clamp(1, 3)}',
     };
 
 /// Un edificio en su lámina, con un punto por nivel.
 Widget _planoDe(Edificio e, [int nivel = 1, double lado = 80]) => Stack(alignment: Alignment.bottomCenter, children: [
-      _lamina(Icono(_iconoDe(e, nivel), 56), lado: lado, fondo: Tono.inventos),
+      _lamina(Icono(_iconoDe(e, nivel), 72), lado: lado, aire: .06),
       if (nivel > 1) Positioned(bottom: 5, child: Row(children: [for (var i = 0; i < nivel; i++) Container(width: 6, height: 6, margin: const EdgeInsets.symmetric(horizontal: 1.5), decoration: const BoxDecoration(color: _naranja, shape: BoxShape.circle))])),
     ]);
 
 /// Un aviso redondo encima de algo.
-Widget _punto([double tam = 12]) => Container(width: tam, height: tam, decoration: BoxDecoration(color: Tono.punto, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)));
+Widget _punto([double tam = 12]) => Container(width: tam, height: tam, decoration: BoxDecoration(color: Tono.punto, shape: BoxShape.circle, border: Border.all(color: tinta, width: 2)));
 
 typedef _Pinta = List<Widget> Function(BuildContext, VoidCallback);
 
@@ -340,8 +366,8 @@ class _Pagina {
   final _Pinta pinta;
 }
 
-/// Una hoja desde abajo, con su cabecera de color. `pinta` recibe cómo volver a dibujarla cuando algo cambia dentro.
-Future<T?> _panel<T>(BuildContext context, String titulo, _Pinta pinta, {String icono = 'i_libro', Color color = Tono.crema}) => _paneles(context, [_Pagina(titulo, pinta, icono: icono, color: color)]);
+/// Un panel desde abajo: el filo de troncos, su nombre en una tabla pintada y el pergamino. `pinta` recibe cómo volver a dibujarla cuando algo cambia dentro.
+Future<T?> _panel<T>(BuildContext context, String titulo, _Pinta pinta, {String icono = 'i_libro', Color color = Tono.diario}) => _paneles(context, [_Pagina(titulo, pinta, icono: icono, color: color)]);
 
 /// Lo mismo con varias páginas, y sus pestañas arriba.
 Future<T?> _paneles<T>(BuildContext context, List<_Pagina> l) {
@@ -350,10 +376,9 @@ Future<T?> _paneles<T>(BuildContext context, List<_Pagina> l) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: papel,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
     barrierColor: Tono.telon,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
-    clipBehavior: Clip.antiAlias,
     constraints: const BoxConstraints(maxWidth: 700),
     builder: (_) => MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
@@ -361,50 +386,46 @@ Future<T?> _paneles<T>(BuildContext context, List<_Pagina> l) {
         final p = l[cual];
         return ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(x).height * .88),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
-              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [p.color, Color.lerp(p.color, papel, .75)!])),
+          child: Stack(children: [
+            Positioned.fill(top: _Filo.alto, child: DecoratedBox(decoration: _hoja(papel, curva: 0))),
+            Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SizedBox(height: _Filo.alto - 7),
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
+              decoration: _tablero(p.color, sombra: 1, veta: p.titulo.length),
               child: Row(children: [
-                Icono(p.icono, 38),
+                Icono(p.icono, 42),
                 const SizedBox(width: 12),
-                Expanded(child: Text(p.titulo, style: ax(Letra.cabecera))),
+                Expanded(child: Text(p.titulo, style: _tallada(Letra.cabecera))),
                 const SizedBox(width: 8),
                 _redonda('i_cierra', 'Cerrar', () => Navigator.pop(x), key: const ValueKey('cierra')),
               ]),
             ),
             if (l.length > 1)
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                padding: const EdgeInsets.all(4),
-                decoration: _hoja(papel2, curva: 20),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 child: Row(children: [
                   for (final (i, q) in l.indexed)
                     Expanded(
-                      child: Semantics(
-                        button: true,
-                        selected: i == cual,
-                        child: GestureDetector(
+                      child: Padding(
+                        padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
+                        child: Tecla(
                           key: ValueKey('pagina$i'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
+                          elegida: i == cual,
+                          color: i == cual ? salvia : Tono.tabla,
+                          alTocar: () {
                             toque();
                             pon(() => cual = i);
                           },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            constraints: const BoxConstraints(minHeight: 46),
-                            alignment: Alignment.center,
-                            decoration: _hoja(i == cual ? Colors.white : papel2, sombra: i == cual ? 1 : 0, curva: 16),
-                            child: Text(q.titulo, style: ax(Letra.boton, color: i == cual ? tintaA : Tono.letraSuave)),
-                          ),
+                          child: Center(heightFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: Text(q.titulo, style: ax(Letra.boton)))),
                         ),
                       ),
                     ),
                 ]),
               ),
             Flexible(child: SingleChildScrollView(key: ValueKey(cual), padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: p.pinta(x, () => pon(() {}))))),
+            ]),
+            const Positioned(left: 0, right: 0, top: 0, child: IgnorePointer(child: _Filo())),
           ]),
         );
       }),
@@ -413,7 +434,7 @@ Future<T?> _paneles<T>(BuildContext context, List<_Pagina> l) {
 }
 
 /// Un aviso corto, encima de todo.
-Widget _dicho(String t) => _Entra(key: ValueKey(t), child: Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(14), decoration: _hoja(Tono.crema), child: Text(t, key: const ValueKey('dicho'), style: ax(Letra.boton))));
+Widget _dicho(String t) => _Entra(key: ValueKey(t), child: Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(14), decoration: _hoja(Tono.aviso), child: Text(t, key: const ValueKey('dicho'), style: ax(Letra.boton))));
 
 /// Lo que dice alguien: un bocadillo con su rabillo, y las letras que van saliendo. Se toca para verlo entero.
 class _Bocadillo extends StatefulWidget {
@@ -451,7 +472,7 @@ class _BocadilloState extends State<_Bocadillo> with SingleTickerProviderStateMi
         child: Container(
           margin: const EdgeInsets.only(top: 14),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          decoration: ShapeDecoration(color: Colors.white, shape: _Globo(w.rabo), shadows: const [BoxShadow(color: Color(0x2616264A), blurRadius: 12, offset: Offset(0, 3))]),
+          decoration: ShapeDecoration(color: Tono.clara, shape: _Globo(w.rabo), shadows: const [BoxShadow(color: Color(0x73160E1A), offset: Offset(-2, 4))]),
           child: AnimatedBuilder(
             animation: _sale,
             builder: (_, _) {
@@ -476,16 +497,18 @@ class _Globo extends ShapeBorder {
   @override
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
     final x = rect.left + rabo;
-    return Path()
-      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(20)))
-      ..moveTo(x - 12, rect.top + 1)
-      ..quadraticBezierTo(x - 4, rect.top - 4, x - 3, rect.top - 13)
-      ..quadraticBezierTo(x + 5, rect.top - 4, x + 12, rect.top + 1)
-      ..close();
+    return Path.combine(
+        PathOperation.union,
+        Path()..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(16))),
+        Path()
+          ..moveTo(x - 12, rect.top + 2)
+          ..quadraticBezierTo(x - 4, rect.top - 4, x - 3, rect.top - 13)
+          ..quadraticBezierTo(x + 5, rect.top - 4, x + 12, rect.top + 2)
+          ..close());
   }
 
   @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) => canvas.drawPath(getOuterPath(rect), _linea(2.2));
   @override
   ShapeBorder scale(double t) => this;
 }

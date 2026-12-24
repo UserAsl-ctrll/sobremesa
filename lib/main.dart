@@ -19,6 +19,8 @@ class App extends StatelessWidget {
         title: 'Sobremesa',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Inter', scaffoldBackgroundColor: const Color(0xFF141414)),
+        // La hora y la batería, en claro. La portada, que es clara, pone las suyas.
+        builder: (_, w) => AnnotatedRegion(value: SystemUiOverlayStyle.light, child: w!),
         home: Portada(memoria),
       );
 }

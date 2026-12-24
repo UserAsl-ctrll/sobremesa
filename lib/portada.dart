@@ -1,165 +1,360 @@
-/// La portada: tres mundos a pantalla completa, sin deslizar. Cada uno se pinta con lo suyo.
+/// La portada: una rueda con los juegos. Se gira con el dedo, el del centro se enciende y debajo está el botón para entrar.
+///
+/// Para añadir un juego basta una línea en `_mundos`: su nombre, su letra, su color, su escena y lo que se cuenta de él.
 library;
 
+import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
+import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'aldea.dart';
 import 'memoria.dart';
 import 'polvora.dart';
-import 'polvora_traje.dart' show Escalon, Dibujo, Telon, tx;
+import 'polvora_traje.dart' show Dibujo, Telon, tx;
 import 'poquer.dart';
 import 'sonido.dart';
 
-class Portada extends StatelessWidget {
+/// Un juego en la rueda. `color` es el de su aro y su botón; `letra`, el de lo que va escrito encima.
+typedef _Mundo = ({String clave, String nombre, TextStyle rotulo, Color color, Color letra, Widget escena, Widget Function(Memoria) abre, String Function(Memoria) cuenta});
+
+const _negro = Color(0xFF1B1B1F), _gris = Color(0xFF66666E), _fondo = Color(0xFFF4F3F1);
+
+final _mundos = <_Mundo>[
+  (
+    clave: 'poquer',
+    nombre: 'Póker',
+    rotulo: const TextStyle(fontSize: 27, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -.5, color: _negro),
+    color: const Color(0xFFD93A45),
+    letra: Colors.white,
+    escena: const _Cartas(),
+    abre: (m) => PoquerPantalla(memoria: m),
+    cuenta: (m) {
+      final n = m.numero('poquer_jugadas', 0);
+      return m.aMedias('poquer') != null ? 'Tienes una partida a medias' : n > 0 ? '${m.numero('poquer_ganadas', 0)} ganadas de $n' : 'A solas o con gente';
+    },
+  ),
+  (
+    clave: 'polvora',
+    nombre: 'Pólvora',
+    rotulo: tx(32, color: _negro),
+    color: const Color(0xFF4B45B8),
+    letra: Colors.white,
+    escena: const _Duelo(),
+    abre: (m) => PolvoraPantalla(memoria: m),
+    cuenta: (m) => m.numero('polvora_grandes', 0) == 0 ? 'Ajedrez a cuchillo' : 'Vas por el nivel ${nivelDe(tinoDe(m))}',
+  ),
+  (
+    clave: 'aldea',
+    nombre: 'Empalizada',
+    rotulo: ax(24).copyWith(color: _negro),
+    color: const Color(0xFFE07A1F),
+    letra: _negro,
+    escena: Image.asset('assets/portada/aldea.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+    abre: (m) => AldeaPantalla(memoria: m),
+    cuenta: (m) {
+      final n = m.numero('aldea_dias', 0);
+      return m.aMedias('aldea') != null ? 'Tu aldea te espera' : n > 0 ? 'Tu mandato más largo: $n días' : 'Una aldea y tú al mando';
+    },
+  ),
+];
+
+class Portada extends StatefulWidget {
   const Portada(this.memoria, {super.key});
   final Memoria memoria;
+  @override
+  State<Portada> createState() => _PortadaState();
+}
+
+class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
+  Memoria get m => widget.memoria;
+
+  /// Por dónde va la rueda: en cada número entero hay un juego en el centro. No tiene tope por ningún lado.
+  late final AnimationController _giro = AnimationController.unbounded(vsync: this, value: m.numero('portada', 0).toDouble());
+  late int _aqui = _giro.value.round();
+  bool _puesta = false;
 
   @override
-  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+  void initState() {
+    super.initState();
+    _giro.addListener(() {
+      final k = _giro.value.round();
+      if (k == _aqui) return;
+      setState(() => _aqui = k);
+      HapticFeedback.selectionClick();
+      Sonido.toca('paso');
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_puesta) return;
+    _puesta = true;
+    // Entra girando un poco: así se ve que es una rueda.
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      final v = _giro.value;
+      _aqui = v.round();
+      _giro.value = v - .42;
+      _va(v);
+    }
+  }
+
+  @override
+  void dispose() {
+    _giro.dispose();
+    super.dispose();
+  }
+
+  _Mundo _en(int k) => _mundos[k % _mundos.length];
+
+  void _va(double a, [double impulso = 0]) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _giro.value = a;
+      return;
+    }
+    unawaited(_giro.animateWith(SpringSimulation(const SpringDescription(mass: 1, stiffness: 130, damping: 19), _giro.value, a, impulso, snapToEnd: true)));
+  }
+
+  Future<void> _entra(int k) async {
+    toque();
+    _va(k.toDouble());
+    m.ponNumero('portada', k % _mundos.length);
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _en(k).abre(m)));
+    // Al volver cambia lo que se cuenta de él.
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = _en(_aqui);
+    return AnnotatedRegion(
+      value: SystemUiOverlayStyle.dark,
+      child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.25,
         child: Scaffold(
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 700),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                  // Al volver de un juego cambia lo que se cuenta de él.
-                  child: StatefulBuilder(builder: (context, pinta) {
-                    Future<void> va(Widget w) async {
-                      toque();
-                      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => w));
-                      if (context.mounted) pinta(() {});
-                    }
-
-                    return Column(children: [
-                      Row(children: [
-                        const SizedBox(width: 8),
-                        const Expanded(child: Text('Sobremesa', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700))),
+          backgroundColor: _fondo,
+          body: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            color: Color.alphaBlend(w.color.withValues(alpha: .07), _fondo),
+            child: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Column(children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 6, 8, 0),
+                      child: Row(children: [
+                        const Expanded(child: Text('Sobremesa', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: _negro))),
                         IconButton(
                           key: const ValueKey('sonido'),
                           tooltip: Sonido.activo ? 'Apagar el sonido' : 'Encender el sonido',
-                          onPressed: () => pinta(memoria.cambiaSonido),
-                          icon: Icon(Sonido.activo ? Icons.volume_up_rounded : Icons.volume_off_rounded, size: 26),
+                          onPressed: () => setState(m.cambiaSonido),
+                          icon: Icon(Sonido.activo ? Icons.volume_up_rounded : Icons.volume_off_rounded, size: 26, color: _negro),
                         ),
                       ]),
-                      const SizedBox(height: 4),
-                      Expanded(child: _Poquer(memoria, () => va(PoquerPantalla(memoria: memoria)))),
-                      const SizedBox(height: 10),
-                      Expanded(child: _Polvora(memoria, () => va(PolvoraPantalla(memoria: memoria)))),
-                      const SizedBox(height: 10),
-                      Expanded(child: _Aldea(memoria, () => va(AldeaPantalla(memoria: memoria)))),
-                    ]);
-                  }),
+                    ),
+                    Expanded(child: LayoutBuilder(builder: (_, z) => _rueda(z.biggest))),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text(w.cuenta(m), key: const ValueKey('cuenta'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, height: 1.3, color: _gris, fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 12),
+                        _boton(w),
+                      ]),
+                    ),
+                  ]),
                 ),
               ),
             ),
           ),
         ),
-      );
-}
+      ),
+    );
+  }
 
-/// Un mundo que se toca entero.
-class _Puerta extends StatelessWidget {
-  const _Puerta(this.clave, this.dice, this.forma, this.fondo, this.alTocar, this.child);
-  final String clave, dice;
-  final ShapeBorder forma;
-  final Color fondo;
-  final VoidCallback alTocar;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => Semantics(
+  Widget _boton(_Mundo w) => Semantics(
         button: true,
-        label: dice,
+        label: '${m.aMedias(w.clave) != null ? 'Seguir' : 'Jugar'} a ${w.nombre}',
         excludeSemantics: true,
-        onTap: alTocar,
-        child: Material(
-          color: fondo,
-          shape: forma,
-          clipBehavior: Clip.antiAlias,
-          child: Stack(fit: StackFit.expand, children: [child, Material(type: MaterialType.transparency, child: InkWell(key: ValueKey(clave), onTap: alTocar))]),
+        onTap: () => _entra(_aqui),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 260),
+          height: 60,
+          decoration: BoxDecoration(color: w.color, borderRadius: BorderRadius.circular(30)),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: const ValueKey('jugar'),
+              borderRadius: BorderRadius.circular(30),
+              onTap: () => _entra(_aqui),
+              child: Center(child: Text(m.aMedias(w.clave) != null ? 'Seguir' : 'Jugar', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: w.letra))),
+            ),
+          ),
         ),
       );
-}
 
-class _Poquer extends StatelessWidget {
-  const _Poquer(this.m, this.va);
-  final Memoria m;
-  final VoidCallback va;
-  @override
-  Widget build(BuildContext context) {
-    final n = m.numero('poquer_jugadas', 0);
-    final t = m.aMedias('poquer') != null ? 'Tienes una partida a medias' : n > 0 ? '${m.numero('poquer_ganadas', 0)} ganadas de $n' : 'A solas o con gente';
-    return _Puerta(
-      'poquer', 'Póker. $t', RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)), Colors.black, va, //
-      LayoutBuilder(builder: (_, k) {
-        final alto = min(k.maxHeight * .72, k.maxWidth * .37), ancho = alto * .72;
-        return Stack(children: [
-          for (final (i, c) in const [38, 41, 48].indexed)
-            Positioned(right: 22 + (2 - i) * ancho * .44, top: (k.maxHeight - alto) / 2 + (i == 1 ? 0 : 7), child: Transform.rotate(angle: (i - 1) * .13, child: Naipe(c, ancho: ancho, alto: alto, sombra: true))),
-          Positioned(
-            left: 22,
-            top: 0,
-            bottom: 0,
-            width: k.maxWidth * .36,
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const FittedBox(child: Text('Póker', style: TextStyle(fontSize: 32, height: 1.1, fontWeight: FontWeight.w600))),
-              const SizedBox(height: 8),
-              Text(t, style: const TextStyle(fontSize: 15, height: 1.3, color: Color(0xC4FFFFFF))),
-            ]),
-          ),
-        ]);
-      }),
+  /// El eje queda fuera, a la derecha. Cada juego es un radio: su escena y su nombre giran con él y se apagan al alejarse.
+  Widget _rueda(Size s) {
+    final paso = min(s.height * .33, 190.0), alto = paso * .64, ancho = min(alto * 1.24, s.width * .325), radio = s.width * 1.3, llanta = Offset(s.width * .875 + radio, s.height / 2), brazo = radio + s.width * .235, giro = paso / brazo;
+    return GestureDetector(
+      key: const ValueKey('rueda'),
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: (_) => _giro.stop(),
+      onVerticalDragUpdate: (d) => _giro.value -= d.delta.dy / paso,
+      onVerticalDragEnd: (d) {
+        final v = -d.velocity.pixelsPerSecond.dy / paso;
+        _va((_giro.value + v * .16).roundToDouble().clamp(_giro.value.round() - 3, _giro.value.round() + 3), v);
+      },
+      onVerticalDragCancel: () => _va(_giro.value.roundToDouble()),
+      child: ClipRect(
+        child: AnimatedBuilder(
+          animation: _giro,
+          builder: (_, _) {
+            final v = _giro.value;
+            return Stack(clipBehavior: Clip.none, children: [
+              Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _LlantaPintor(llanta, radio, giro, v, _en(_aqui).color)))),
+              for (var k = _aqui - 2; k <= _aqui + 2; k++) _radio(k, (v - k) * giro, 1 - min(1, (v - k).abs()), (v - k).abs(), llanta, brazo, Size(ancho, alto), s),
+            ]);
+          },
+        ),
+      ),
     );
   }
-}
 
-class _Polvora extends StatelessWidget {
-  const _Polvora(this.m, this.va);
-  final Memoria m;
-  final VoidCallback va;
-  @override
-  Widget build(BuildContext context) {
-    final t = m.numero('polvora_grandes', 0) == 0 ? 'Ajedrez a cuchillo' : 'Vas por el nivel ${nivelDe(tinoDe(m))}';
-    return _Puerta(
-      'polvora', 'Pólvora. $t', const Escalon(side: BorderSide(color: Color(0xFFFFE09A), width: 4)), const Color(0xFF14163A), va, //
-      LayoutBuilder(
-        builder: (_, k) => Stack(children: [
-          const Positioned.fill(child: CustomPaint(painter: Telon(0, velas: false))),
-          Positioned(right: 16, bottom: 12, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Dibujo('dama', k.maxWidth * .2), Dibujo('rey', k.maxWidth * .23, bando: 1)])),
-          Positioned(
-            left: 19,
-            bottom: 14,
-            width: k.maxWidth * .5,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FittedBox(child: Text('Pólvora', style: tx(38, color: const Color(0xFFFFE09A)))),
-              Text(t, style: tx(17)),
-            ]),
+  Widget _radio(int k, double g, double luz, double lejos, Offset eje, double brazo, Size t, Size s) {
+    final w = _en(k), o = eje - Offset.fromDirection(g, brazo), cerca = (k - _aqui).abs() < 2, talla = .84 + .26 * Curves.easeOut.transform(luz), hueco = eje.dx - brazo - t.width * .56 - 22;
+    final fila = Opacity(
+      opacity: lejos <= 1 ? 1 - .42 * lejos : max(0, .58 * (1.9 - lejos) / .9),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(
+          width: hueco,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: luz * .85), borderRadius: BorderRadius.circular(24), border: Border.all(color: _negro.withValues(alpha: luz * .16), width: 1.5)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(w.nombre, maxLines: 1, style: w.rotulo)),
+            ),
           ),
-        ]),
+        ),
+        const SizedBox(width: 14),
+        SizedBox(
+          width: t.width * 1.12,
+          child: Transform.scale(
+            scale: talla,
+            child: Container(
+              width: t.width,
+              height: t.height,
+              padding: EdgeInsets.all(3 + 2 * luz),
+              decoration: BoxDecoration(
+                color: Color.lerp(const Color(0xFFE4E3E1), w.color, luz),
+                borderRadius: BorderRadius.circular(t.height * .42),
+                boxShadow: [BoxShadow(color: w.color.withValues(alpha: .34 * luz), blurRadius: 24, offset: const Offset(0, 8))],
+              ),
+              child: ClipRRect(borderRadius: BorderRadius.circular(t.height * .42 - 4), child: RepaintBoundary(child: w.escena)),
+            ),
+          ),
+        ),
+      ]),
+    );
+    final largo = hueco + 14 + t.width * 1.12;
+    return Positioned(
+      left: o.dx + t.width * .56 - largo,
+      top: o.dy - t.height * .6,
+      width: largo,
+      height: t.height * 1.2,
+      child: IgnorePointer(
+        ignoring: !cerca,
+        child: Transform.rotate(
+          angle: g,
+          alignment: Alignment(1 - t.width * 1.12 / largo, 0),
+          child: cerca
+              ? Semantics(
+                  button: true,
+                  label: '${w.nombre}. ${w.cuenta(m)}',
+                  excludeSemantics: true,
+                  onTap: () => _entra(k),
+                  child: GestureDetector(key: ValueKey(w.clave), behavior: HitTestBehavior.opaque, onTap: () => k == _aqui ? _entra(k) : _va(k.toDouble()), child: fila),
+                )
+              : ExcludeSemantics(child: fila),
+        ),
       ),
     );
   }
 }
 
-class _Aldea extends StatelessWidget {
-  const _Aldea(this.m, this.va);
-  final Memoria m;
-  final VoidCallback va;
+/// La llanta de la rueda, con sus marcas, y la aguja que señala el juego del centro.
+class _LlantaPintor extends CustomPainter {
+  const _LlantaPintor(this.eje, this.radio, this.giro, this.v, this.color);
+  final Offset eje;
+  final double radio, giro, v;
+  final Color color;
   @override
-  Widget build(BuildContext context) {
-    final n = m.numero('aldea_dias', 0), t = m.aMedias('aldea') != null ? 'Tu aldea te espera' : n > 0 ? 'Tu mandato más largo: $n días' : 'Una aldea y tú al mando';
-    return _Puerta(
-      'aldea', 'Empalizada. $t', RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)), const Color(0xFFDCE7EE), va, //
-      LayoutBuilder(
-        builder: (_, k) => Stack(clipBehavior: Clip.hardEdge, children: [
-          Positioned(left: 0, right: 0, top: -k.maxHeight * .1, height: k.maxHeight * 1.5, child: const PaisajeAldea()),
-          Positioned(left: 16, top: 16, width: k.maxWidth * .5, child: const RotuloAldea()),
-          Positioned(left: 14, bottom: 14, child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7), decoration: BoxDecoration(color: papel, borderRadius: BorderRadius.circular(16)), child: Text(t, style: ax(Letra.texto)))),
-        ]),
-      ),
-    );
+  bool shouldRepaint(_LlantaPintor o) => o.v != v || o.color != color || o.eje != eje || o.radio != radio;
+  @override
+  void paint(Canvas c, Size s) {
+    final raya = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    double viso(double y) => (1 - ((y - s.height / 2).abs() / (s.height * .56))).clamp(0, 1).toDouble();
+    // A trozos, para que se desvanezca hacia los bordes y deje sitio a la aguja.
+    final q = Rect.fromCircle(center: eje, radius: radio), medio = 17 / radio;
+    for (final lado in const [-1.0, 1.0]) {
+      for (var k = 0; k < 26; k++) {
+        final a = medio + k * .022, y = eje.dy + lado * sin(a + .011) * radio;
+        c.drawArc(q, pi - lado * a, -lado * .0225, false, raya..color = _negro.withValues(alpha: .34 * viso(y)));
+      }
+    }
+    // Ocho marcas de juego a juego: al girar se ven pasar.
+    for (var k = ((v - 2) * 8).floor(); k <= (v + 2) * 8; k++) {
+      final a = (v - k / 8) * giro, gorda = k % 8 == 0;
+      if (a.abs() < medio * 1.15) continue;
+      final d = Offset.fromDirection(a, -1), y = (eje + d * radio).dy;
+      c.drawLine(eje + d * (radio - 7), eje + d * (radio - (gorda ? 20 : 13)), raya..color = _negro.withValues(alpha: (gorda ? .4 : .18) * viso(y)));
+    }
+    final x = eje.dx - radio, y = eje.dy;
+    c.drawPath(
+        Path()
+          ..moveTo(x - 13, y)
+          ..lineTo(x - 3, y - 9)
+          ..arcToPoint(Offset(x + 1, y - 10), radius: const Radius.circular(4))
+          ..lineTo(x + 26, y - 10)
+          ..arcToPoint(Offset(x + 26, y + 10), radius: const Radius.circular(10))
+          ..lineTo(x + 1, y + 10)
+          ..arcToPoint(Offset(x - 3, y + 9), radius: const Radius.circular(4))
+          ..close(),
+        Paint()..color = const Color(0xFF3A3B42));
   }
+}
+
+/// Dos cartas sobre negro, como la mesa.
+class _Cartas extends StatelessWidget {
+  const _Cartas();
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: const Color(0xFF111114),
+        child: LayoutBuilder(builder: (_, z) {
+          final alto = z.maxHeight * .72, ancho = alto * .7;
+          return Stack(alignment: Alignment.center, children: [
+            for (final (i, c) in const [51, 46].indexed) Transform.translate(offset: Offset((i - .5) * ancho * .86, 0), child: Transform.rotate(angle: (i - .5) * .24, child: Naipe(c, ancho: ancho, alto: alto, sombra: true))),
+          ]);
+        }),
+      );
+}
+
+/// La dama y el rey, cara a cara en la noche.
+class _Duelo extends StatelessWidget {
+  const _Duelo();
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (_, z) => CustomPaint(
+          painter: const Telon(0, velas: false),
+          child: Stack(alignment: Alignment.bottomCenter, children: [
+            Positioned(bottom: z.maxHeight * .1, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Dibujo('dama', z.maxHeight * .62), Dibujo('rey', z.maxHeight * .7, bando: 1)])),
+          ]),
+        ),
+      );
 }

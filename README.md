@@ -17,7 +17,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 |---|---|
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
 | La pantalla de un juego | `lib/poquer.dart`, `lib/polvora.dart`, `lib/aldea.dart` |
-| La portada | `lib/portada.dart`: tres escenas, cada una con el aspecto de su juego |
+| La portada | `lib/portada.dart`: una rueda que se gira con el dedo. Cada juego es una línea de `_mundos`: nombre, letra, color, escena y lo que se cuenta de él |
 | Lo mínimo que puede medir una letra o un botón | `letraMinima` y `dedo` en `test/medidas.dart`. `test/recorrido_test.dart` abre las pantallas en tres tamaños y falla si algo es más pequeño o no cabe |
 | Leyes (`Ley`), terrenos, armas (`Arma`, con lo que sale cada una), cada cuántas bajas se gana una pistola (`cadaPistola`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
 | Oficios, leyes, edificios, inventos y armas de Empalizada | `lib/aldea_datos.dart`: listas de nombres, textos y números. Añadir una ley o un edificio es añadir una línea; su efecto especial, si lo tiene, va en `lib/aldea_reglas.dart` |
@@ -33,7 +33,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Empezar de cero, las cartas de ventaja, las hordas y las historias de Empalizada | `lib/aldea_fundacion.dart`, `lib/aldea_ventajas.dart`, `lib/aldea_hordas.dart` y `lib/aldea_trama.dart`. La dificultad se mide con `dart run herramientas/aldea.dart 50 "solo el botón"` |
 | El botón «Ahora» de Empalizada: qué toca hacer | `lib/aldea_guia.dart`: una lista de pasos, de más a menos urgentes. Se mide con un robot que solo pulsa ese botón: `dart run herramientas/aldea.dart 40 "solo el botón" suave` |
 | La memoria de cada persona de Empalizada, y si sabe que le obligas | `lib/aldea_conciencia.dart`. Se mide con `dart run herramientas/aldea.dart conciencia` |
-| Menús, letra, iconos y caras de Empalizada | `lib/aldea_piezas.dart` (todas las piezas), `lib/aldea_retrato.dart` (las caras) y `assets/aldea` (los iconos). El mapa va aparte: está pintado |
+| Menús, letra, iconos y caras de Empalizada | `lib/aldea_materiales.dart` (madera, pergamino y troncos), `lib/aldea_piezas.dart` (todas las piezas), `lib/aldea_retrato.dart` (las caras) y `assets/aldea` (los iconos) |
 | El cerebro de cada persona de Empalizada | `lib/aldea_cerebro.dart`. Se mide con `dart run herramientas/aldea.dart cerebro` |
 | Por dónde vienen las hordas y las barricadas | `lib/aldea_hordas.dart` |
 | El valle de Empalizada | Dónde cae cada cosa, en `lib/aldea_terreno.dart`; el suelo, en `lib/aldea_suelo.dart` y `shaders/valle.frag`; los árboles, en `lib/aldea_bosque.dart` |
@@ -172,4 +172,4 @@ dart run herramientas/poquer.dart                         # cuánto gana la app 
 dart run herramientas/poquer.dart consejos 65 texas        # cuánto gana quien hace siempre caso a los consejos
 ```
 
-Dibujos propios, salvo las caras y los palos del póker y los iconos de los menús de Empalizada: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`, `assets/aldea/`). Letras Inter, Jersey 15, Fraunces y Nunito, con licencia OFL (`assets/fuentes/`).
+Dibujos propios, salvo las caras y los palos del póker y los iconos de los menús de Empalizada: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`, `assets/aldea/`; los de Empalizada, repintados con `herramientas/pintor/iconos.py`). Letras Inter, Jersey 15, Galindo y Nunito, con licencia OFL (`assets/fuentes/`).

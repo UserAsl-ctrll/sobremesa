@@ -97,9 +97,9 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
                 child: Container(
                   margin: const EdgeInsets.only(top: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: van.contains(p) ? _hoja(Tono.crema) : null,
+                  decoration: van.contains(p) ? _hoja(Tono.aviso) : null,
                   child: Row(children: [
-                    _sello(p, 38, papel2),
+                    _sello(p, 38, fondo: papel2),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -107,7 +107,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
                         if (a.quiereIr(p)) Text(p.rasgos.map((r) => r.nombre).join(', '), style: ax(Letra.nota, color: pizarra)) else Text('No quiere ir', style: ax(Letra.nota, color: rojoA)),
                       ]),
                     ),
-                    Container(width: 28, height: 28, alignment: Alignment.center, decoration: _hoja(van.contains(p) ? salvia : Colors.white, borde: van.contains(p) ? null : Tono.linea), child: van.contains(p) ? const Icono('i_hecho', 20) : null),
+                    Container(width: 28, height: 28, alignment: Alignment.center, decoration: _hoja(van.contains(p) ? salvia : Tono.clara), child: van.contains(p) ? const Icono('i_hecho', 20) : null),
                   ]),
                 ),
               ),
@@ -166,7 +166,7 @@ Widget _voy(bool voy, bool puedes, void Function(bool) f) => Padding(
               child: Tecla(
                 key: ValueKey(k),
                 elegida: voy == x,
-                color: voy == x ? salvia : Colors.white,
+                color: voy == x ? salvia : Tono.tabla,
                 relleno: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
                 alTocar: x && !puedes
                     ? null
