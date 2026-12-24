@@ -1,9 +1,19 @@
-part of 'aldea_dibujos.dart';
-
-/// El retrato de cada persona: dibujo limpio, sin píxeles, para fichas y conversaciones.
+/// El retrato de cada persona de Empalizada: dibujo limpio, para fichas y conversaciones.
 ///
 /// La cara sale de la persona (piel, pelo, edad, oficio) y de lo que siente. Es la misma gente que se ve menuda en el mapa.
 /// Todo está en una hoja de 100 × 100. Para un oficio nuevo basta un caso más en `_gorro`.
+library;
+
+import 'dart:async';
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'aldea_colores.dart';
+import 'aldea_reglas.dart';
+
+Color _mas(Color c, double n) => Color.lerp(c, n > 0 ? Colors.white : tintaA, n.abs())!;
+
 class Retrato extends StatefulWidget {
   const Retrato(this.p, this.tam, {super.key, this.cara, this.vivo = false});
   final Persona p;
@@ -57,16 +67,15 @@ class TuRetrato extends StatelessWidget {
 class _Rasgos {
   const _Rasgos(this.piel, this.pelo, this.ropa, this.rizo, this.oficio, {this.gorro, this.barba = false, this.menor = false, this.mayor = false, this.enferma = false, this.rebelde = false, this.capucha = false});
   factory _Rasgos.de(Persona p) {
-    final t = Gente.tonos(p);
-    return _Rasgos(t['s']!, t['h']!, t['c']!, p.id * 7 % 5, p.menor ? null : p.oficio, //
+    return _Rasgos(p.enferma || p.mordida >= 0 ? const Color(0xFFA9C98A) : pieles[p.id * 3 % 4], p.mayor ? const Color(0xFFDADDE3) : pelos[p.id * 5 % 7 % 6], p.menor ? const Color(0xFFE0B04C) : colorDe(p.oficio), p.id * 7 % 5, p.menor ? null : p.oficio, //
         gorro: p.menor ? const [Color(0xFFD8434E), Color(0xFF4E8CC4), Color(0xFF58A878), Color(0xFFE48FAB)][p.id % 4] : null,
-        barba: Gente._conBarba(p),
+        barba: conBarba(p),
         menor: p.menor,
         mayor: p.mayor,
         enferma: p.enferma || p.mordida >= 0,
         rebelde: p.rebelde);
   }
-  factory _Rasgos.tuyos(int color) => _Rasgos(_pieles[1], _pelos[1], abrigos[color % abrigos.length], 0, null, capucha: true);
+  factory _Rasgos.tuyos(int color) => _Rasgos(pieles[1], pelos[1], abrigos[color % abrigos.length], 0, null, capucha: true);
   final Color piel, pelo, ropa;
   final int rizo;
   final Oficio? oficio;

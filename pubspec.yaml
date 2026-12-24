@@ -26,6 +26,7 @@ flutter:
     - assets/sonidos/
     - assets/caras/
     - assets/aldea/
+    - assets/valle/
     - assets/polvora/
   fonts:
     - family: Inter

@@ -2,225 +2,338 @@ part of 'aldea_mapa.dart';
 
 /// Lo que hace cada cual, gesto a gesto. Para un oficio nuevo basta un caso en `_gestoDe`.
 
-/// El sol, siempre bajo: hacia dónde cae la sombra de un píxel de altura y cuánto se nota. Cae abajo y a la izquierda.
-(double, double, double) sol(double h) {
-  if (h < 5.5 || h > 20.5) return (-.5, .6, .5);
-  final t = (h - 5.5) / 15, alto = sin(pi * t);
-  return (-.5 - .55 * (1 - alto), .8 - .15 * t, .95);
-}
-
 /// Un momento de alguien: la postura y lo que pasa alrededor.
 class Gesto {
-  Gesto(this.pose, this.fase, {this.mira, this.util = false, this.arma, this.detras, this.delante, this.sube = 0});
+  Gesto(this.pose, {this.golpe = 0, this.mira, this.util, this.arma, this.detras, this.delante});
   final Pose pose;
-  final int fase;
 
-  /// Hacia dónde mira, en casillas.
-  final Punto? mira;
-  final bool util;
+  /// De 0, con el brazo en alto, a 1, ha caído.
+  final double golpe;
 
-  /// Lo que salta del suelo.
-  final double sube;
+  /// Hacia dónde mira, desde donde está.
+  final Offset? mira;
+  final bool? util;
   final Arma? arma;
 
-  /// Lo que se pinta antes y después de la persona. Recibe dónde tiene los pies.
-  final void Function(Offset)? detras, delante;
+  /// Lo que se pinta antes y después de la persona. Recibe dónde está.
+  final void Function(Canvas c, Offset o)? detras, delante;
+}
+
+/// Astillas, chispas o esquirlas que saltan desde un punto. `t` va de 0 a 1.
+void _saltan(Canvas c, Offset o, double t, List<Color> k, {int n = 6, double fuerza = .8}) {
+  if (t < 0) return;
+  for (var i = 0; i < n; i++) {
+    final p = o + Offset.fromDirection(i * 6.28 / n + i % 3 * .4, t * fuerza * (.6 + i % 3 * .25));
+    c.punto(p, .06 * (1 - t * .6), k[i % k.length].withValues(alpha: 1 - t));
+  }
+}
+
+/// Una nube de polvo.
+void _polvareda(Canvas c, Offset o, double reloj, {double r = .7, double alfa = 1}) {
+  for (var k = 0; k < 7; k++) {
+    final t = (reloj * 1.5 + k / 7) % 1;
+    c.drawCircle(o + Offset.fromDirection(k * .9, r * (.3 + t * .8)), r * (.38 - t * .2), Paint()..color = (k.isEven ? Colors.white : const Color(0xFFD8CBB8)).withValues(alpha: (.85 * (1 - t) * alfa).clamp(0, 1)));
+  }
+}
+
+/// El fuego, desde arriba: lenguas que se mueven, chispas que se van con el viento y el resplandor. Con `fuerza` 0, brasas.
+void llamas(Canvas c, Offset o, double fuerza, double reloj) {
+  if (fuerza <= 0) {
+    for (var k = 0; k < 5; k++) {
+      c.punto(o + Offset.fromDirection(k * 1.3, .22), .05, const Color(0xFFB4532E).withValues(alpha: .5 + .4 * sin(reloj * 2 + k)));
+    }
+    return;
+  }
+  c.drawCircle(o, 1.5, Paint()..blendMode = BlendMode.plus..shader = ui.Gradient.radial(o, 1.5, [brasa.withValues(alpha: .38), const Color(0x00E8823A)]));
+  for (final (n, (r, k)) in const [(.52, Color(0xFFD8402B)), (.42, Color(0xFFF07F2E)), (.3, Color(0xFFFFC94A)), (.16, Color(0xFFFFF3C4))].indexed) {
+    final p = blanda([
+      for (var i = 0; i < 12; i++) o + Offset(.03, -.05) * n.toDouble() + Offset.fromDirection(i * pi / 6 + sin(reloj * 1.3 + n) * .25, r * fuerza * (i.isEven ? 1.2 + .28 * sin(reloj * 9 + i * 2.3 + n) : .72 + .1 * sin(reloj * 7 + i))),
+    ]);
+    if (n == 0) c.drawPath(p, raya(const Color(0xFF6E1F1C), .07));
+    c.drawPath(p, Paint()..color = k);
+  }
+  for (var k = 0; k < 6; k++) {
+    final t = (reloj * .6 + k * .19) % 1;
+    c.punto(o + Offset(sin(k * 9.0) * .3 + t * 1.1 + sin(t * 7 + k) * .1, cos(k * 5.0) * .3 - t * 1.3), .045 * (1 - t * .5), const Color(0xFFFFC94A).withValues(alpha: 1 - t));
+  }
+}
+
+/// Humo de una chimenea, que se va hacia el nordeste.
+void _humo(Canvas c, Offset o, double reloj) {
+  for (var n = 0; n < 5; n++) {
+    final t = (reloj * .16 + n / 5) % 1;
+    c.drawCircle(o + Offset(t * 1.7 + sin(t * 6 + n) * .12, -t * 1.5), .16 + t * .42, Paint()..color = const Color(0xFFF2F0F4).withValues(alpha: .62 * (1 - t) * min(1, t * 6)));
+  }
+}
+
+/// Bajo quien tienes elegido, y donde has mandado ir.
+void _anillo(Canvas c, Offset o, double reloj, {Color k = const Color(0xFFFFC94A), double r = .52}) {
+  final z = r + sin(reloj * 4) * .03;
+  c
+    ..drawCircle(o + const Offset(0, .05), z, raya(tinta, .14))
+    ..drawCircle(o + const Offset(0, .05), z, raya(k, .08));
+}
+
+/// Una pancarta, o una antorcha si la cosa ha ido a más.
+void _pancarta(Canvas c, Offset o, bool antorcha, double reloj) {
+  final a = o + const Offset(.28, .02), b = o + Offset(.42 + sin(reloj * 5) * .05, -.62);
+  c
+    ..drawLine(a, b, raya(tinta, .11))
+    ..drawLine(a, b, raya(maderaClara, .06));
+  if (antorcha) {
+    c
+      ..drawCircle(b, .2 + .03 * sin(reloj * 11), Paint()..color = const Color(0xFFF07F2E))
+      ..drawCircle(b, .11, Paint()..color = const Color(0xFFFFE58A));
+    return;
+  }
+  c.en(b, () {
+    c
+      ..bulto(cuadro(-.34, -.24, .68, .4, .03), Colors.white, grueso: .03, borde: .045)
+      ..linea(-.2, -.11, .2, -.11, rojoA, .06)
+      ..linea(-.2, .03, .08, .03, rojoA, .06);
+  }, giro: sin(reloj * 5) * .12);
 }
 
 extension _Escena on MapaPintor {
-  /// Un golpe cada `cada` segundos: la fase del cuerpo y cuánto hace que ha caído, de 0 a 1 (o -1 si está subiendo).
-  (int, double) _golpe(Persona p, double cada) {
-    final t = (m.reloj / cada + p.id * .37) % 1;
-    return t < .42 ? (0, -1) : t < .52 ? (1, -1) : t < .74 ? (2, (t - .52) / .48) : (3, (t - .52) / .48);
+  /// Un golpe cada `cada` segundos: dónde está el brazo y cuánto hace que ha caído, de 0 a 1 (o -1 si aún no).
+  (double, double) _golpe(int id, double cada) {
+    final t = (m.reloj / cada + id * .37) % 1;
+    return t < .42 ? (0, -1) : t < .52 ? ((t - .42) * 10, -1) : (max(0.0, 1 - max(0.0, t - .74) * 4), (t - .52) / .48);
   }
 
-  /// Astillas, chispas o esquirlas que saltan desde un punto.
-  void _saltan(Canvas c, Offset o, double t, List<Color> k, {int n = 5, double fuerza = 9}) {
-    if (t < 0) return;
-    for (var i = 0; i < n; i++) {
-      final g = -2.6 + i * 2.1 / n + (i % 2) * .3, d = t * fuerza * (.7 + i % 3 * .3);
-      c.drawRect(Rect.fromLTWH((o.dx + cos(g) * d).roundToDouble(), (o.dy + sin(g) * d + t * t * 13).roundToDouble(), i.isEven ? 2 : 1, 1), Paint()..color = k[i % k.length].withValues(alpha: 1 - t));
-    }
-  }
-
-  void _chapoteo(Canvas c, Offset o, double t) => c.drawOval(
-    Rect.fromCenter(center: o, width: 3 + t * 9, height: 2 + t * 7),
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..color = Colors.white.withValues(alpha: .7 * (1 - t)),
-  );
-
-  Gesto _gestoDe(Canvas c, Persona p, Punto s, bool fuera, void Function(ui.Image, Offset) pon) {
-    final a = m.a, dir = p.id.isEven;
+  Gesto _gestoDe(Persona p, Offset o, bool fuera, Set<int> golpeados) {
+    final a = m.a, reloj = m.reloj, dir = p.id.isEven, lado_ = Offset(dir ? 1 : -1, .15);
+    Offset hacia(Punto x) => deP(x) - o;
     switch (p.hace) {
       case Hace.pelea:
-        final (f, _) = _golpe(p, .8);
         final lejos = a.mejorArma == Arma.mosquete || a.mejorArma == Arma.ballesta || a.mejorArma == Arma.arco;
-        return Gesto(lejos ? Pose.pie : Pose.golpea, lejos ? 0 : f, arma: a.mejorArma, mira: a.zombis.isEmpty ? null : a.zombis.reduce((x, y) => x.sitio.a(s) < y.sitio.a(s) ? x : y).sitio);
+        final (g, _) = _golpe(p.id, .8);
+        return Gesto(lejos ? Pose.pie : Pose.golpea, golpe: lejos ? 0 : g, arma: a.mejorArma, mira: a.zombis.isEmpty ? o - const Offset(28, 28) : hacia(a.zombis.reduce((x, y) => x.sitio.a(p.sitio) < y.sitio.a(p.sitio) ? x : y).sitio));
       case Hace.fuego when p.menor && a.hora < 20:
-        // Bolas de nieve por la plaza.
-        final t = (m.reloj * .55 + p.id * .31) % 1, d = dir ? 1.0 : -1.0;
-        return Gesto(Pose.pie, 0, mira: Punto(s.x + d, s.y), delante: (o) {
-          if (t < .4 && !a.verde) pon(Dibujos.de('nieve'), o + Offset(d * (4 + t * 50), -5 - sin(t / .4 * pi) * 12));
+        // Bolas de nieve por la plaza. En verde, una pelota.
+        final t = (reloj * .55 + p.id * .31) % 1;
+        return Gesto(Pose.pie, mira: lado_, delante: (c, o) {
+          if (t < .4) c.bulto(redondo(o + lado_ * (.3 + t * 5), .09 + sin(t / .4 * pi) * .05), a.verde ? rojoA : Colors.white, grueso: .02, borde: .03);
         });
       case Hace.fuego:
-        if (p.globo == 'fiesta' && p.globoHasta > a.paso) return Gesto(Pose.pie, 0, mira: centro);
-        if (s.a(centro) > 5.5) return Gesto(Pose.pie, 0, mira: centro);
-        return Gesto(Pose.sentada, (m.reloj * .8 + p.id * .4).floor() % 2, mira: centro, detras: (o) => pon(Dibujos.de('asiento'), o + const Offset(0, 2)));
+        final f = hacia(centro);
+        if (p.globo == 'fiesta' && p.globoHasta > a.paso || f.distance > 5.5) return Gesto(Pose.pie, mira: f);
+        return Gesto(Pose.sentada, mira: f, detras: (c, o) => c.en(o - f / max(.1, f.distance) * .1, () => tronco(c, const Offset(0, -.42), const Offset(0, .42), .14), giro: f.direction));
       case Hace.charla || Hace.busca:
-        return Gesto(Pose.pie, 0, mira: a.yo.sitio);
+        return Gesto(Pose.pie, mira: hacia(a.yo.sitio));
       case Hace.boda:
-        // Bailan, cada cual a su ritmo.
-        return Gesto(Pose.pie, 0, mira: plaza, sube: sin(m.reloj * 7 + p.id).abs() * 2);
+        return Gesto(Pose.pie, mira: Offset.fromDirection(reloj * 1.5 + p.id));
       case Hace.duelo:
-        return Gesto(Pose.pie, 0, mira: a.tumbas.isEmpty ? null : a.tumbas.last);
+        return Gesto(Pose.pie, mira: a.tumbas.isEmpty ? null : hacia(a.tumbas.last));
       case Hace.corrillo:
         final otra = a.gente.where((q) => q != p && q.hace == Hace.corrillo).firstOrNull;
-        return Gesto(Pose.pie, 0, mira: otra?.sitio);
+        return Gesto(Pose.pie, mira: otra == null ? null : hacia(otra.sitio));
       case Hace.escuela:
-        return Gesto(Pose.sentada, (m.reloj * .4 + p.id * .3).floor() % 2, mira: Punto(s.x, s.y - 2));
+        return Gesto(Pose.sentada, mira: const Offset(0, -1));
       case Hace.trabaja:
         break;
       default:
-        return Gesto(Pose.pie, 0);
+        return Gesto(Pose.pie);
     }
     switch (p.oficio!) {
       case Oficio.lenador:
-        final (f, t) = _golpe(p, 1.1);
-        return Gesto(Pose.golpea, f, util: true, mira: Punto(s.x + .5, s.y), delante: (o) => _saltan(c, o + const Offset(8, -5), t, const [Color(0xFFF0C98A), Color(0xFFC08A57)]));
+        final (g, t) = _golpe(p.id, 1.1);
+        final (x, y, _) = p.arbol >= 0 ? a.terreno.bosque[p.arbol] : (p.sitio.x + 1, p.sitio.y, 0);
+        final d = Offset(x, y) - o;
+        if (p.arbol >= 0) golpeados.add(p.arbol);
+        return Gesto(Pose.golpea, golpe: g, util: true, mira: d, delante: (c, o) => _saltan(c, o + d / max(.1, d.distance) * .75, t, const [Color(0xFFF0C98A), Color(0xFFC08A57)]));
       case Oficio.cantero:
-        final (f, t) = _golpe(p, 1.3);
-        return Gesto(Pose.golpea, f, util: true, mira: const Punto(7, 4.5), delante: (o) => _saltan(c, o + Offset(iso(s).dx > iso(const Punto(7, 4.5)).dx ? -8 : 8, -3), t, const [Colors.white, Color(0xFFFFD27A), humo], fuerza: 11));
+        final (g, t) = _golpe(p.id, 1.3);
+        final d = hacia(a.terreno.cantera);
+        return Gesto(Pose.golpea, golpe: g, util: true, mira: d, delante: (c, o) => _saltan(c, o + d / max(.1, d.distance) * .8, t, const [Colors.white, Color(0xFFFFD27A), humo], fuerza: 1));
       case Oficio.constructor when p.lleva.isEmpty:
-        final (f, t) = _golpe(p, .7);
-        final casa = a.casas.where((h) => h.enObra && h.sitio.a(s) < 3.2).firstOrNull?.sitio, al = casa ?? s.hacia(Punto(2 * s.x - 28, 2 * s.y - 28), 1);
-        return Gesto(Pose.golpea, f, util: true, mira: al, delante: (o) => _saltan(c, o + Offset(iso(al).dx < iso(s).dx ? -7 : 7, -5), t, const [Color(0xFFFFD27A), Color(0xFFF0C98A)], n: 3, fuerza: 6));
+        final (g, t) = _golpe(p.id, .7);
+        final casa = a.casas.where((h) => h.enObra && h.sitio.a(p.sitio) < 3.2).firstOrNull?.sitio, d = casa == null ? o - const Offset(28, 28) : hacia(casa);
+        return Gesto(Pose.golpea, golpe: g, util: true, mira: d, delante: (c, o) => _saltan(c, o + d / max(.1, d.distance) * .7, t, const [Color(0xFFFFD27A), Color(0xFFF0C98A)], n: 4, fuerza: .5));
       case Oficio.herrero:
-        final (f, t) = _golpe(p, .9);
-        final junto = a.hay(Edificio.taller);
-        return Gesto(Pose.golpea, f, util: true, mira: Punto(s.x + .5, s.y), detras: junto ? null : (o) => pon(Dibujos.de('yunque'), o + const Offset(8, 3)), delante: (o) => _saltan(c, o + const Offset(7, -4), t, const [Colors.white, Color(0xFFFFD27A), brasa], n: 7, fuerza: 12));
+        final (g, t) = _golpe(p.id, .9);
+        return Gesto(Pose.golpea, golpe: g, util: true, mira: const Offset(1, 0), detras: a.hay(Edificio.taller) ? null : (c, o) => c.en(o + const Offset(.8, .05), () => yunque(c)), delante: (c, o) => _saltan(c, o + const Offset(.75, 0), t, const [Colors.white, Color(0xFFFFD27A), brasa], n: 8));
       case Oficio.pescador:
         // Lanza, espera, y a veces pica.
-        final t = (m.reloj * .11 + p.id * .29) % 1, barca = a.sabe(Invento.barca), al = barca ? Punto(s.x - 1.5, s.y + .5) : s.hacia(const Punto(6.25, 49), 2.6), pica = t > .82, sube = t > .9 ? (t - .9) / .1 : 0.0;
-        return Gesto(Pose.pie, 0, util: true, mira: al, detras: barca ? (o) => pon(Dibujos.de('barco1'), o + const Offset(0, 6)) : null, delante: (o) {
-          final izq = iso(al).dx - iso(s).dx < 0 ? -1.0 : 1.0, f = o + (iso(al) - iso(s)) + Offset(0, sin(m.reloj * (pica ? 14 : 2) + p.id) * (pica ? 1.6 : .7)), punta = o + Offset(izq * 7, -12), cae = Offset.lerp(f, punta + const Offset(0, 8), sube)!;
-          c.drawPath(Path()..moveTo(punta.dx, punta.dy)..quadraticBezierTo((punta.dx + cae.dx) / 2, max(punta.dy, cae.dy - 4), cae.dx, cae.dy), Paint()..style = PaintingStyle.stroke..strokeWidth = .6..color = const Color(0xCCF1F3F5));
+        final t = (reloj * .11 + p.id * .29) % 1, d0 = a.sabe(Invento.barca) ? Offset(dir ? 2 : -2, 1) : hacia(a.terreno.vuelve(const Punto(6.25, 49))), d = d0 / max(.1, d0.distance) * 2.6, pica = t > .82, sube = t > .9 ? (t - .9) / .1 : 0.0;
+        return Gesto(Pose.pie, util: true, mira: d, detras: a.sabe(Invento.barca) ? (c, o) => c.en(o, () => barca(c, esc: 1.1), giro: d.direction) : null, delante: (c, o) {
+          final f = o + d + Offset(0, sin(reloj * (pica ? 14 : 2) + p.id) * (pica ? .08 : .03)), punta = o + d / 2.6 * .95, cae = Offset.lerp(f, punta, sube)!, onda = (reloj * (pica ? 3 : .5) + p.id * .2) % 1;
+          c.drawLine(punta, cae, raya(const Color(0xCCF1F3F5), .025));
           if (sube > 0) {
-            pon(Dibujos.de('pez'), cae + const Offset(0, 5));
+            c.bulto(redondo(cae, .24, .1), const Color(0xFF8FB9CC), grueso: .04, borde: .035);
           } else {
-            pon(Dibujos.de('boya'), cae + const Offset(0, 1));
-            _chapoteo(c, f, pica ? m.reloj * 3 % 1 : (m.reloj * .5 + p.id * .2) % 1);
+            c
+              ..drawCircle(f, .1 + onda * .45, raya(Colors.white.withValues(alpha: .7 * (1 - onda)), .04))
+              ..bulto(redondo(cae, .09), rojoA, grueso: .02, borde: .03);
           }
         });
       case Oficio.cazador:
         // Acecha, apunta y suelta. El ciervo a veces se entera.
-        final t = (m.reloj * .16 + p.id * .23) % 1, al = Punto(s.x + (dir ? 2.8 : -2.8), s.y + (dir ? -.2 : .3)), pone = t > .35;
-        return Gesto(pone ? Pose.pie : Pose.agachada, 0, util: pone, mira: al, detras: (_) {
-          final huye = t > .8 ? (t - .8) * 5 : 0.0, o = iso(al) + Offset((dir ? 1 : -1) * huye * 46, -(sin(huye * pi * 5)).abs() * 4);
-          if (huye < .9) pon(Gente.animal(Especie.ciervo, 0, paso: huye > 0 && (huye * 9).floor().isOdd ? 1 : 0, izquierda: !dir), o);
-        }, delante: (o) {
+        final t = (reloj * .16 + p.id * .23) % 1, d = Offset(dir ? 2.9 : -2.9, dir ? -.4 : .6), pone = t > .35;
+        return Gesto(pone ? Pose.pie : Pose.agachada, util: pone, mira: d, detras: (c, o) {
+          final huye = t > .8 ? (t - .8) * 5 : 0.0;
+          if (huye < .95) animal(c, o + d * (1 + huye * 1.6), Especie.ciervo, 0, giro: d.direction + (huye > 0 ? 0 : .8), anda: huye > 0 ? reloj * 20 : null);
+        }, delante: (c, o) {
           if (t < .72 || t > .8) return;
-          final f = Offset.lerp(o + const Offset(0, -6), iso(al) - const Offset(0, 5), (t - .72) / .08)!;
-          c.drawLine(f, f + Offset(dir ? -5 : 5, 0), Paint()..strokeWidth = 1..color = tintaA);
+          final f = Offset.lerp(o, o + d, (t - .72) / .08)!, u = d / d.distance * .4;
+          c
+            ..drawLine(f, f + u, raya(tinta, .08))
+            ..drawLine(f, f + u, raya(maderaClara, .04));
         });
       case Oficio.explorador:
-        final t = (m.reloj * .2 + p.id * .3) % 1;
-        return Gesto(Pose.agachada, (m.reloj * 3 + p.id).floor() % 2, mira: Punto(s.x + (dir ? 1 : -1), s.y), delante: (o) {
-          _saltan(c, o + Offset(dir ? 6 : -6, -2), (m.reloj * 1.4 + p.id * .3) % 1, const [humo, Color(0xFFC9C4BC)], n: 4, fuerza: 7);
-          if (t > .8) pon(Dibujos.de(const ['i_hierro', 'i_medicina', 'i_comida'][p.id % 3]), o + Offset(0, -14 - (t - .8) * 18));
-        });
+        return Gesto(Pose.agachada, mira: lado_, delante: (c, o) => _saltan(c, o + lado_ * .5, (reloj * 1.4 + p.id * .3) % 1, const [humo, Color(0xFFC9C4BC)], n: 5, fuerza: .5));
       case Oficio.carnicero:
-        final (f, t) = _golpe(p, 1);
-        return Gesto(Pose.golpea, f, util: true, mira: Punto(s.x + .5, s.y), detras: null, delante: (o) {
-          pon(Dibujos.de('tajo'), o + const Offset(10, 4));
-          _saltan(c, o + const Offset(9, -2), t, const [rojoA, Color(0xFFE38BA5)], n: 3, fuerza: 5);
-        });
+        final (g, t) = _golpe(p.id, 1);
+        return Gesto(Pose.golpea, golpe: g, util: true, mira: const Offset(1, 0), detras: (c, o) => c.en(o + const Offset(.85, 0), () {
+          c.sombrea(redondo(Offset.zero, .34), .4);
+          poste(c, Offset.zero, .36, z: 3);
+          c.bulto(redondo(Offset.zero, .2, .12), const Color(0xFFC2524E), grueso: .03, borde: .035);
+        }), delante: (c, o) => _saltan(c, o + const Offset(.8, 0), t, const [rojoA, Color(0xFFE38BA5)], n: 4, fuerza: .4));
       case Oficio.inventor:
-        final (f, t) = _golpe(p, 1.6);
-        return Gesto(f == 2 ? Pose.golpea : Pose.pie, f, util: true, mira: Punto(s.x + .5, s.y), delante: (o) {
-          pon(Dibujos.de('banco'), o + const Offset(10, 4));
-          _saltan(c, o + const Offset(10, -4), t, const [Color(0xFF8FC0DE), Colors.white, Color(0xFFFFD27A)], n: 6, fuerza: 10);
-        });
+        final (g, t) = _golpe(p.id, 1.6);
+        return Gesto(Pose.golpea, golpe: g, util: true, mira: const Offset(1, 0), detras: a.hay(Edificio.taller) ? null : (c, o) => c.en(o + const Offset(.95, 0), () => mesa(c, w: .7, h: 1), giro: 0), delante: (c, o) => _saltan(c, o + const Offset(.9, 0), t, const [Color(0xFF8FC0DE), Colors.white, Color(0xFFFFD27A)], n: 8, fuerza: 1));
       case Oficio.sanador:
-        return Gesto(Pose.agachada, (m.reloj * 1.2 + p.id).floor() % 2, mira: Punto(s.x - 1, s.y));
+        return Gesto(Pose.agachada, mira: const Offset(-1, 0));
       case Oficio.educador:
-        return Gesto(Pose.golpea, (m.reloj * .7).floor() % 2 == 0 ? 1 : 3, util: true, mira: Punto(s.x + .5, s.y), detras: a.hay(Edificio.escuela) ? null : (o) => pon(Dibujos.de('pizarra'), o + const Offset(12, 0)));
+        return Gesto(Pose.golpea, golpe: (reloj * .7).floor().isEven ? 1 : .3, util: true, mira: const Offset(1, 0), detras: a.hay(Edificio.escuela) ? null : (c, o) => c.en(o + const Offset(.9, 0), () => c
+          ..sombrea(cuadro(-.1, -.55, .2, 1.1), .6)
+          ..bulto(cuadro(-.1, -.55, .2, 1.1, .03), const Color(0xFF2F6B4A), grueso: .03, borde: .05)));
       case Oficio.hogar:
-        return Gesto(Pose.agachada, (m.reloj * 1.6 + p.id * .5).floor() % 2, mira: const Punto(28, 30.4));
+        return Gesto(Pose.agachada, mira: hacia(const Punto(28, 30.4)));
       default:
-        return Gesto(Pose.pie, 0, util: p.oficio != Oficio.guardia, arma: p.oficio == Oficio.guardia ? a.mejorArma : null, mira: Punto(2 * s.x - 28, 2 * s.y - 28));
+        // De guardia: de espaldas a casa.
+        return Gesto(Pose.pie, util: p.oficio != Oficio.guardia, arma: p.oficio == Oficio.guardia ? a.mejorArma : null, mira: o - const Offset(28, 28));
     }
   }
 
-  /// Tu figura, con una flecha encima, y el sitio al que vas.
-  void _tu(Canvas c, Aldea a, {required void Function(double, void Function()) suma, required void Function(ui.Image, Offset, Offset) img, required void Function(ui.Image, Offset) sombra}) {
-    if (m.semilla != a.semilla) return;
-    final y = a.yo, s = m.donde(Mundo.tu, y.sitio), o = iso(s), viene = m.antes[Mundo.tu], d = viene == null ? Offset.zero : iso(y.sitio) - iso(viene), va = d.distance > .8, con = y.con < 0 ? null : a.persona(y.con);
+  /// Tu figura, y el sitio al que vas.
+  void _tu(Canvas c, Aldea a, {required Offset o, required void Function(double, void Function()) suma, required double dt, required double talla}) {
+    final y = a.yo, viene = m.antes[Mundo.tu], d = viene == null ? Offset.zero : deP(y.sitio) - deP(viene), va = d.distance > .03, con = y.con < 0 ? null : a.persona(y.con), pinta = Pinta.tuya(y.color);
+    if (a.fuera) return;
     if (!a.enPie) {
-      // Fuera de combate: en el suelo, tapado, hasta que se despierta.
-      suma(s.y, () => img(Maquetas.tuSaco(y.color, sin(m.reloj * 1.5) > 0 ? 1 : 0), o, const Offset(14, 13)));
+      // Fuera de combate: en el suelo, con una manta, hasta que te despiertas.
+      suma(o.dy, () => durmiente(c, o, pinta, saco: true, respira: (sin(m.reloj * 1.5) + 1) / 2));
       return;
     }
-    final (f, _) = _golpeTuyo();
-    final ayuda = y.ayuda && !va ? con?.oficio : null, golpea = const {Oficio.lenador, Oficio.cantero, Oficio.constructor, Oficio.herrero, Oficio.carnicero}.contains(ayuda), mira = va ? d : con == null ? const Offset(1, 0) : iso(m.donde(con.id, con.sitio)) - o;
-    final i = Gente.yo(y.color, paso: va ? 1 + (m.reloj * 8).floor() % 4 : 0, izquierda: mira.dx < 0, espaldas: va && mira.dy < -mira.dx.abs() * .3 - .3, pose: golpea ? Pose.golpea : ayuda != null ? Pose.agachada : Pose.pie, fase: ayuda == null ? 0 : golpea ? f : f % 2, ayuda: ayuda);
-    sombra(i, o);
-    suma(s.y + .01, () {
-      img(i, o + const Offset(0, 1), Gente.pie);
-      final n = Dibujos.de('flecha'), b = (sin(m.reloj * 4) * 1.4).roundToDouble();
-      c
-        ..drawRect(Rect.fromLTWH(o.dx.roundToDouble() - 5, o.dy.roundToDouble() - 20 + b, 9, 3), Paint()..color = tintaA)
-        ..drawRect(Rect.fromLTWH(o.dx.roundToDouble() - 3, o.dy.roundToDouble() - 18 + b, 5, 3), Paint()..color = tintaA);
-      img(n, o + Offset(-1, -19 + b), const Offset(3, 0));
-    });
+    final ayuda = y.ayuda && !va ? con?.oficio : null, golpea = const {Oficio.lenador, Oficio.cantero, Oficio.constructor, Oficio.herrero, Oficio.carnicero}.contains(ayuda);
+    final (g, _) = _golpe(1, 1.1);
+    final mira = va ? d : con != null ? deP(m.donde(con.id, con.sitio)) - o : const Offset(.2, 1), giro = m._gira(Mundo.tu, mira.direction, dt);
     if (y.destino case final p? when con == null) {
-      final z = iso(p), t = m.reloj % 1;
-      suma(-1, () => c.drawOval(Rect.fromCenter(center: z, width: 8 + t * 8, height: 6 + t * 6), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = brasa.withValues(alpha: 1 - t * .7)));
+      final t = m.reloj % 1;
+      suma(-1, () => c
+        ..drawCircle(deP(p), .2 + t * .4, raya(tinta.withValues(alpha: .6 * (1 - t)), .13))
+        ..drawCircle(deP(p), .2 + t * .4, raya(const Color(0xFFFFC94A).withValues(alpha: 1 - t), .07)));
     }
+    suma(o.dy + .01, () {
+      _anillo(c, o, m.reloj, k: abrigos[y.color % abrigos.length], r: .46 * talla);
+      minion(c, o, pinta, giro: giro, anda: va ? m.reloj * 11 : null, pose: golpea ? Pose.golpea : ayuda != null ? Pose.agachada : Pose.pie, golpe: g, cara: Cara.alegre, cierra: (m.reloj * .27) % 1 > .97, util: ayuda, esc: talla);
+    });
   }
 
-  (int, double) _golpeTuyo() {
-    final t = (m.reloj / 1.1 + .5) % 1;
-    return t < .42 ? (0, -1) : t < .52 ? (1, -1) : t < .74 ? (2, 0) : (3, 0);
+  /// La corona que flota sobre ti: se ve de noche y por encima de los tejados.
+  void _corona(Canvas c, Offset o, double talla) {
+    c.en(o + Offset(0, (-.82 + sin(m.reloj * 3.4) * .05) * talla), () => c.bulto(Path()..addPolygon(const [Offset(-.26, .14), Offset(-.31, -.17), Offset(-.13, -.02), Offset(0, -.24), Offset(.13, -.02), Offset(.31, -.17), Offset(.26, .14)], true), const Color(0xFFFFC94A), grueso: .04, borde: .06), sx: talla);
   }
 
-  /// Los lazos de quien tienes elegido: rosa y corazón, su pareja; naranja, su familia; verde, a quien quiere; roja y rota, a quien no soporta.
-  void _lazos(Canvas c, Aldea a, Paint q) {
+  /// Los lazos de quien tienes elegido: rosa, su pareja; naranja, su familia; verde, a quien quiere; roja y a trozos, a quien no soporta.
+  void _lazos(Canvas c, Aldea a) {
     final p = a.persona(m.elegida);
-    if (p == null) return;
-    final o = iso(m.donde(p.id, p.sitio), 6), l = [for (final x in a.gente) if (x != p) (x, p.con(x.id))]..sort((x, y) => y.$2.abs().compareTo(x.$2.abs()));
+    if (p == null || m.escala < cortaValle) return;
+    final o = deP(m.donde(p.id, p.sitio)), l = [for (final x in a.gente) if (x != p) (x, p.con(x.id))]..sort((x, y) => y.$2.abs().compareTo(x.$2.abs()));
     var n = 0;
     for (final (x, t) in l) {
       final pareja = p.pareja == x.id, familia = p.padres.contains(x.id) || x.padres.contains(p.id);
       if (!pareja && !familia && (t.abs() < 28 || n++ > 5)) continue;
-      final (k, icono) = pareja ? (const Color(0xFFE38BA5), 'amor') : t < -28 ? (rojoA, 'roto') : familia ? (brasa, 'i_gente') : (const Color(0xFF58A06B), 'bien');
-      final z = iso(m.donde(x.id, x.sitio), 6), v = Offset.lerp(o, z, .5)! - Offset(0, 6 + (z - o).distance * .12), largo = max(2, ((z - o).distance / 5).round());
-      // Una cuerda de puntos, para que se distinga también sin color: seguida si se quieren, a trozos si no.
+      final (k, icono) = pareja ? (const Color(0xFFF08FB4), 'amor') : t < -28 ? (alarma, 'roto') : familia ? (const Color(0xFFFFB04A), 'i_gente') : (const Color(0xFF7FD08F), 'bien');
+      final z = deP(m.donde(x.id, x.sitio)), d = z - o, v = (o + z) / 2 + Offset(d.dy, -d.dx) * .16;
       Offset en(double u) => Offset.lerp(Offset.lerp(o, v, u), Offset.lerp(v, z, u), u)!;
+      final largo = max(3, (d.distance / .3).round());
       for (var j = 1; j < largo; j++) {
+        // A trozos si no se soportan: se distingue también sin color.
         if (t < -28 && !pareja && j % 3 == 0) continue;
-        final r = Rect.fromCenter(center: en(j / largo).roundedToPixel, width: 2, height: 2);
         c
-          ..drawRect(r.inflate(1), Paint()..color = tintaA.withValues(alpha: .75))
-          ..drawRect(r, Paint()..color = k);
+          ..drawCircle(en(j / largo), .1, Paint()..color = tinta.withValues(alpha: .8))
+          ..drawCircle(en(j / largo), .06, Paint()..color = k);
       }
-      final i = Dibujos.de(icono), w = en(.5).roundedToPixel;
-      c
-        ..drawRect(Rect.fromCenter(center: w, width: i.width + 5, height: i.height + 5), Paint()..color = tintaA)
-        ..drawRect(Rect.fromCenter(center: w, width: i.width + 3, height: i.height + 3), Paint()..color = Colors.white)
-        ..drawImage(i, w - Offset((i.width / 2).floorToDouble(), (i.height / 2).floorToDouble()), q);
+      _chapa(c, en(.5), icono, max(.3, 11 / m.escala));
     }
+  }
+
+  /// Un icono en su chapa redonda.
+  void _chapa(Canvas c, Offset o, String icono, double r, {Color fondo = Colors.white}) {
+    c
+      ..drawCircle(o + Offset(-r * .08, r * .14), r * 1.05, Paint()..color = const Color(0x4014182E))
+      ..drawCircle(o, r, Paint()..color = fondo)
+      ..drawCircle(o, r, raya(tinta, r * .16));
+    _icono(c, o, icono, r * 1.3);
+  }
+
+  void _icono(Canvas c, Offset o, String n, double l) {
+    final r = Rect.fromCenter(center: o, width: l, height: l);
+    if (Texturas.icono(const {'idea': 'i_idea', 'hambre': 'i_comida', 'musica': 'fiesta', 'i_madera': 'i_lena', 'i_piedra': 'piedra', 'mazo': 'i_oficio', 'escudo': 'corazon', 'pluma': 'i_libro', 'hatillo': 'i_puerta'}[n] ?? n) case final h?) {
+      c.drawImageRect(h, Offset.zero & Size(h.width.toDouble(), h.height.toDouble()), r, Paint()..filterQuality = FilterQuality.medium);
+      return;
+    }
+    c.en(o, () {
+      switch (n) {
+        case 'rayo':
+          c.bulto(Path()..addPolygon(const [Offset(.1, -.5), Offset(-.32, .08), Offset(-.02, .08), Offset(-.12, .5), Offset(.34, -.12), Offset(.04, -.12)], true), const Color(0xFFFFC94A), grueso: 0, borde: .08);
+        case 'llanto' || 'sangre':
+          c.bulto(blanda(const [Offset(0, -.75), Offset(.12, -.1), Offset(.42, .3), Offset(0, .52), Offset(-.42, .3), Offset(-.12, -.1)]), n == 'llanto' ? const Color(0xFF6FB7E8) : rojoA, grueso: .08, borde: .08);
+      }
+    }, sx: l);
   }
 
   /// Zetas que suben. Se pintan por encima de la noche.
-  void _zetas(Canvas c, Offset o, int id, Paint q) {
+  void _zetas(Canvas c, Offset o, int id, double reloj) {
     for (var k = 0; k < 3; k++) {
-      final t = (m.reloj * .32 + k / 3 + id * .17) % 1;
-      c.drawImage(Dibujos.de(t > .5 ? 'zeta' : 'zetita'), (o + Offset(sin(t * 5 + id) * 2 + t * 7, -t * 17)).roundedToPixel, Paint()..filterQuality = q.filterQuality..color = Colors.white.withValues(alpha: sin(t * pi)));
+      final t = (reloj * .3 + k / 3 + id * .17) % 1, l = .11 + t * .13, p = o + Offset(t * .7 + sin(t * 5 + id) * .1, -t * 1.1), z = Path()
+        ..moveTo(p.dx - l, p.dy - l)
+        ..lineTo(p.dx + l, p.dy - l)
+        ..lineTo(p.dx - l, p.dy + l)
+        ..lineTo(p.dx + l, p.dy + l);
+      c
+        ..drawPath(z, raya(tinta.withValues(alpha: sin(t * pi) * .8), .13))
+        ..drawPath(z, raya(Colors.white.withValues(alpha: sin(t * pi)), .065));
     }
   }
-}
 
-extension on Offset {
-  Offset get roundedToPixel => Offset(dx.roundToDouble(), dy.roundToDouble());
+  /// Los bocadillos, por encima de la noche. Donde hay mucha gente junta, solo algunos; quien te busca, siempre.
+  void _globos(Canvas c, Aldea a, double e, bool Function(Offset) ve) {
+    if (m.lejos) return;
+    final r = max(.3, 12 / e), puestos = <Offset>[];
+    for (final p in [...a.gente.where((p) => p.busca > 0), if (e > 15) ...a.gente.where((p) => p.busca == 0)]) {
+      final g = p.busca > 0
+          ? 'aviso'
+          : p.enferma
+              ? 'fiebre'
+              : p.globoHasta > a.paso
+                  ? p.globo
+                  : p.mordida >= 0
+                      ? 'sangre'
+                      : p.hace == Hace.afan && p.afan != null && p.id % 2 == a.paso ~/ 40 % 2
+                          ? p.afan!.que.icono
+                          : p.hace == Hace.corrillo
+                              ? 'chisme'
+                              : p.hace == Hace.duelo && p.id % 3 == 0
+                                  ? 'llanto'
+                                  : p.hace == Hace.pasea && p.id < p.pareja
+                                      ? 'amor'
+                                      : p.hace == Hace.boda && p.id % 4 == 0
+                                          ? 'musica'
+                                          : '';
+      if (g.isEmpty) continue;
+      final o = deP(m.donde(p.id, p.sitio)) + Offset(r * .9, -.35 - r * 1.25);
+      if (!ve(o) || puestos.any((x) => (x - o).distance < r * 3.2)) continue;
+      puestos.add(o);
+      // El pico, hacia quien lo dice.
+      final pico = Path()..addPolygon([o + Offset(-r * .85, r * .35), o + Offset(-r * .2, r * .9), o + Offset(-r * 1.05, r * 1.3)], true);
+      c
+        ..drawPath(pico, raya(tinta, r * .32))
+        ..drawCircle(o, r, raya(tinta, r * .32))
+        ..drawPath(pico, Paint()..color = Colors.white)
+        ..drawCircle(o, r, Paint()..color = p.busca > 0 ? const Color(0xFFFFE58A) : Colors.white);
+      _icono(c, o, g, r * 1.35);
+    }
+  }
 }
