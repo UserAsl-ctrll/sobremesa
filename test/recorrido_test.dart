@@ -459,6 +459,41 @@ void main() {
         await foto(t, 'e_quiere');
         await t.pumpWidget(const SizedBox());
       });
+
+      testWidgets('película', (t) async {
+        SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023});
+        await pon(t, (m) => _app(AldeaPantalla(memoria: m)), tam: tam, letra: letra);
+        await toca(t, 'aldea_codigo');
+        await foto(t, 'e_codigo');
+        await t.enterText(clave('escribe_codigo'), codigoDe(424242, Invierno.duro));
+        await t.pumpAndSettle();
+        await foto(t, 'e_codigo2');
+        await toca(t, 'juega_codigo');
+        await foto(t, 'e_codigo3');
+        // La de la semana, con el botón de «Ahora», y la del invierno.
+        final a = invierno(7932, 40, 'semana');
+        expect(a.ahora?.id, 'semana');
+        await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'e_semana');
+        await t.tap(find.text('Ver la semana'));
+        for (final (k, s) in const [(0, 4), (1, 24)]) {
+          await espera(t, s * 100);
+          await t.tap(clave('cine'));
+          await t.pump(const Duration(milliseconds: 400));
+          await foto(t, 'e_cine$k');
+          await t.tap(clave('cine'));
+        }
+        await t.tap(clave('cine_salta'));
+        await t.pumpAndSettle();
+        await foto(t, 'e_cartel');
+        await t.drag(find.byType(Scrollable).last, const Offset(0, -1200));
+        await t.pumpAndSettle();
+        await foto(t, 'e_cartel_b');
+        await t.tap(clave('cine_sigue'));
+        await t.pumpAndSettle();
+        expect(find.byType(AldeaCine), findsNothing);
+        await t.pumpWidget(const SizedBox());
+      });
     });
   }
 }

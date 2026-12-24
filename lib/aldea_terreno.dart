@@ -9,6 +9,9 @@ class Terreno {
   factory Terreno(int semilla, int giro) => _hechos[(semilla, giro)] ??= Terreno._(semilla, giro);
   static final _hechos = <(int, int), Terreno>{};
 
+  /// El espejo que le toca a una semilla.
+  static int giroDe(int semilla) => semilla * 2654435761 >> 11 & 3;
+
   /// De 0 a 3, los cuatro espejos. Con -1, el valle de las partidas antiguas: sin espejo y sin árboles en medio.
   final int semilla, giro;
   bool get espejoX => giro > 0 && giro & 1 == 1;

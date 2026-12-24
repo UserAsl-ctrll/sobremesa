@@ -251,6 +251,18 @@ La regla es una: **solo miente quien abrió**. Hay cinco clases de pista: huella
 
 El motivo sale de lo vivido: lo que más le duele de ti, su facción, el miedo o la compasión.
 
+### La película del invierno
+
+Al llegar la primavera, o al acabar la partida, la aldea crece otra vez desde el claro vacío en veinte segundos. Se para en los seis momentos que mejor la cuentan. Después sale un cartel con la historia, quién se acuerda de ti y el código del valle. Una vez por semana hay otra de ocho segundos, y la larga se puede ver cuando se quiera en «La aldea».
+
+- **No se graba vídeo.** `Rollo` apunta cada hora solo lo que cambia: casas, muro y quién está. `_rueda` guarda cada momento gordo. Un invierno entero ocupa menos de 1 KB en la partida.
+- **Se representa con un doble.** `Plato` es una copia de la aldea y `pon(t)` la deja como estaba en ese segundo. El mapa la pinta como a cualquier otra. Mirarla no cambia nada de la partida.
+- **El montaje se elige solo** (`mejores`): cada clase de toma tiene un `peso`, y repetir clase resta.
+- **Todo lo que se lee pasó de verdad.** Lo que recuerdan sale de sus recuerdos (`deTi`), no de frases inventadas.
+- **El código** (`codigoDe` y `valleDe`) lleva la semilla, el invierno y una comprobación en siete letras. Da el mismo valle, la misma gente al empezar y la misma dificultad. A partir de ahí, el tiempo y las hordas cambian según lo que se decida. No pasa por internet.
+
+Las partidas de antes de la 0.36 empiezan a apuntar el día que se abren.
+
 ## Salir de casa
 
 Al irte cambian tres cosas, y conviene no mezclarlas:
@@ -319,6 +331,7 @@ Cómo se enseña:
 | Una noticia | Una entrada en `sucesos` (`aldea_hechos`) con dos lecturas o más, y una llamada a `sucede` donde pase. Al menos una tiene que dejarte bien |
 | Un propósito | Una línea en `Afan`, cuándo nace en `_posibles`, dónde se pone en `_lugarAfan`, cómo acaba en `_logra` (`aldea_afan`) y cómo lo confiesa en `_confiesa` (`aldea_charla`) |
 | Una clase de pista | Su texto y su `cabe` en `_urde` o `_declara`, y cómo se explica en `_explica` (`aldea_caso`). La prueba «todos los casos tienen una sola respuesta» lo comprueba sola |
+| Una toma de la película | Un valor en `Toma` con su peso y su sitio en `_donde` (`aldea_rollo`), una llamada a `_rueda` donde pase y su icono en `_iconoToma` (`aldea_cine`) |
 | Un motivo para abrir la puerta | Un valor en `Motivo`, cuándo empuja en `_ganas` y cómo lo confiesa en `_confesion` (`aldea_caso`) |
 | Una prueba de invierno | Una línea en `Prueba` (`aldea_anos`) y su número donde toque en `aldea_reglas` |
 | Una época | Una línea en `Epoca` y lo que pide, en `pide` (`aldea_anos`) |

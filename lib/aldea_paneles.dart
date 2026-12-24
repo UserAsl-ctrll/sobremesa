@@ -245,6 +245,7 @@ Future<void> _panelAldea(BuildContext context, Aldea a) => _panel(context, 'La a
         ?_costumbres(a),
         ?_libro(a),
         const SizedBox(height: 12),
+        if (a.hayPelicula) ...[Boton('Vuestra película', () => unawaited(_proyecta(context, a)), key: const ValueKey('aldea_pelicula'), fuerte: false, sub: 'Lo que lleváis, en veinte segundos', dibujo: const Icono('i_ritmo1', 30)), const SizedBox(height: 12)],
         Text('Qué se levanta, dónde y para quién lo deciden ellos. De ti dependen la leña, la piedra y las manos.', style: ax(Letra.nota, color: pizarra)),
       ];
     }, icono: 'i_obra', color: Tono.aldea);

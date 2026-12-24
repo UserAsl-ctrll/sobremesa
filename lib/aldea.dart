@@ -3,9 +3,13 @@ library;
 
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' show ImageByteFormat;
 
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'aldea_colores.dart';
@@ -22,6 +26,7 @@ import 'sonido.dart';
 part 'aldea_ahora.dart';
 part 'aldea_alma.dart';
 part 'aldea_camino.dart';
+part 'aldea_cine.dart';
 part 'aldea_fuera.dart';
 part 'aldea_hablar.dart';
 part 'aldea_juicio.dart';
@@ -51,15 +56,22 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _nueva() async {
+  /// Alguien te ha mandado su valle.
+  Future<void> _conCodigo() async {
+    toque();
+    final v = await _panelCodigo(context, pierde: _guardada() != null);
+    if (v != null && mounted) await _nueva(v);
+  }
+
+  Future<void> _nueva([(int, Invierno)? valle]) async {
     toque();
     // La primera vez no se pregunta nada: se juega, y ya se elegirá en la siguiente.
     if (m.numero('aldea_guia', 0) == 0) {
       m.ponNumero('aldea_guia', 1);
-      final s = Random().nextInt(1 << 30);
-      return _juega(Aldea(semilla: s, invierno: Invierno.suave), s);
+      final s = valle?.$1 ?? Random().nextInt(1 << 30);
+      return _juega(Aldea(semilla: s, invierno: valle?.$2 ?? Invierno.suave), s);
     }
-    var v = m.numero('aldea_primaveras', 0) == 0 ? Invierno.suave : Invierno.duro;
+    var v = valle?.$2 ?? (m.numero('aldea_primaveras', 0) == 0 ? Invierno.suave : Invierno.duro);
     var abrigo = m.numero('aldea_abrigo', 0);
     final g = await _panel<Gobierno>(context, 'Cómo vas a mandar', (x, pinta) => [
           Text('Tu abrigo', style: ax(Letra.titulo, color: _naranja)),
@@ -87,12 +99,14 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
               ),
           ]),
           const SizedBox(height: 12),
-          Text('El invierno', style: ax(Letra.titulo, color: _naranja)),
-          const SizedBox(height: 6),
-          _elige([for (final i in Invierno.values) (i, i.nombre)], v, (i) {
-            v = i;
-            pinta();
-          }),
+          Text(valle == null ? 'El invierno' : 'El invierno del código: ${v.nombre.toLowerCase()}', style: ax(Letra.titulo, color: _naranja)),
+          if (valle == null) ...[
+            const SizedBox(height: 6),
+            _elige([for (final i in Invierno.values) (i, i.nombre)], v, (i) {
+              v = i;
+              pinta();
+            }),
+          ],
           Padding(padding: const EdgeInsets.only(top: 6, bottom: 14), child: Text('${v.texto}.', style: ax(Letra.texto))),
           Text('El gobierno', style: ax(Letra.titulo, color: _naranja)),
           Text('Se puede cambiar a mitad de partida, pero la gente lo recordará.', style: ax(Letra.texto)),
@@ -102,7 +116,7 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
           ],
         ], icono: 'i_ley');
     if (g == null || !mounted) return;
-    final s = Random().nextInt(1 << 30);
+    final s = valle?.$1 ?? Random().nextInt(1 << 30);
     await _juega(Aldea(semilla: s, gobierno: g, invierno: v)..yo.color = abrigo, s);
   }
 
@@ -147,6 +161,8 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
                                     const SizedBox(height: 10),
                                   ],
                                   Boton('Nueva aldea', _nueva, key: const ValueKey('aldea_nueva'), fuerte: antes == null, sub: antes == null ? null : 'La de ahora se pierde'),
+                                  const SizedBox(height: 10),
+                                  Boton('Tengo un código', () => unawaited(_conCodigo()), key: const ValueKey('aldea_codigo'), fuerte: false),
                                 ]),
                               ),
                             ]),
@@ -597,9 +613,13 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     mundo.parte = 1;
     _pon(0);
     _guarda();
-    if (a.final_ != null) return _acaba();
+    if (a.final_ != null) return unawaited(_acaba());
     final s = a.asuntos.first;
-    if (s.tipo == 'primavera') widget.memoria.ponNumero('aldea_primaveras', widget.memoria.numero('aldea_primaveras', 0) + 1);
+    if (s.tipo == 'primavera') {
+      widget.memoria.ponNumero('aldea_primaveras', widget.memoria.numero('aldea_primaveras', 0) + 1);
+      // Primero se ve lo que habéis hecho; luego se decide qué viene.
+      unawaited(_estreno());
+    }
     _enfoca(s);
     Sonido.toca(const {'mordida', 'protesta', 'plaga', 'huelga', 'choque', 'tributo'}.contains(s.tipo) ? 'peligro' : 'campana');
   }
@@ -617,8 +637,18 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     mundo.avisa();
   }
 
-  void _acaba() {
+  /// La película, una sola vez por final. Si no hay nada que contar, no sale.
+  Future<void> _estreno() async {
+    if (!a.hayPelicula || a.marcas['cine'] == a.dia) return;
+    a.marcas['cine'] = a.dia;
+    _guarda();
+    await _proyecta(context, a, todo: a.final_ != null);
+  }
+
+  Future<void> _acaba() async {
     if (a.dia > widget.memoria.numero('aldea_dias', 0)) widget.memoria.ponNumero('aldea_dias', a.dia);
+    await _estreno();
+    if (!mounted) return;
     unawaited(Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => AldeaFinal(a: a))));
   }
 
@@ -653,7 +683,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       _noticiaHasta = mundo.reloj + 6;
     }
     _guarda();
-    if (a.final_ != null) return _acaba();
+    if (a.final_ != null) return unawaited(_acaba());
     if (a.ciclo != _ciclo) {
       unawaited(_otroInvierno());
     } else if (a.asuntos.isNotEmpty) {
@@ -1013,7 +1043,9 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     } else if (q != null) {
       _acerca(q.sitio);
     }
-    if (p.id == 'caso_mirar') {
+    if (p.id == 'semana') {
+      unawaited(_abre(() => _proyecta(context, a, corta: true)));
+    } else if (p.id == 'caso_mirar') {
       unawaited(_abre(() => _panelCaso(context, a)));
     } else if (ritmo == 0) {
       _pon(_antes);
@@ -1129,6 +1161,7 @@ class AldeaFinal extends StatelessWidget {
                         Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [Icono(i, 24), const SizedBox(width: 10), Expanded(child: Text(t, style: ax(Letra.boton, color: pizarra))), Flexible(child: Text(v, textAlign: TextAlign.end, style: ax(Letra.titulo)))])),
                       const SizedBox(height: 12),
                       Boton('Volver al menú', () => Navigator.pop(context), key: const ValueKey('aldea_menu')),
+                      if (a.hayPelicula) ...[const SizedBox(height: 10), Boton('Vuestra película', () => unawaited(_proyecta(context, a, todo: true)), key: const ValueKey('aldea_pelicula'), fuerte: false, sub: 'Veinte segundos, y un cartel para compartir')],
                     ]),
                   ),
                   _caja([

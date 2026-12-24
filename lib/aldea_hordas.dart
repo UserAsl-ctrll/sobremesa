@@ -112,7 +112,10 @@ extension Hordas on Aldea {
       ..['eran'] = n
       // Por donde vienen, se refuerza.
       ..['flanco'] = (a * 100).round();
-    if (gorda) marcas['tras'] = dia;
+    if (gorda) {
+      marcas['tras'] = dia;
+      _rueda(Toma.horda, 'Vienen $n de noche.', dato: n);
+    }
     cuenta(gorda ? 'Una horda sale del bosque: son $n.' : n == 1 ? '${_alInicio(plaga.uno)} ronda por aquí.' : 'Se acercan $n ${plaga.varios}.', gordo: gorda);
     if (zombis.any((x) => x.tipo == Muerto.jefe)) cuenta('Con ellos viene ${_min(plaga.jefe)}. ${plaga.jefeHace}.', gordo: true);
     if (gorda) _ayudan();
@@ -400,6 +403,7 @@ extension Hordas on Aldea {
   }
 
   void _caeJefe() {
+    _rueda(Toma.jefe, 'Cae ${_min(plaga.jefe)}.');
     hierro += 6;
     cuenta('Cae ${_min(plaga.jefe)}. Llevaba hierro para seis armas encima.', gordo: true);
     for (final p in gente) {

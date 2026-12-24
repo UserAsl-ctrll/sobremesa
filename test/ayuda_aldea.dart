@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sobremesa/aldea_guia.dart';
 import 'package:sobremesa/aldea_mapa.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 
@@ -27,6 +28,24 @@ void hasta(Aldea a, int dia, {int r = 0, bool reparte = true}) {
     }
     if (a.oferta.isNotEmpty) a.ningunaVentaja();
   }
+}
+
+/// Un invierno entero, jugado con el botón de «Ahora» y la respuesta prudente. Con `para`, hasta que toque ese paso.
+Aldea invierno(int semilla, [int dias = 41, String? para]) {
+  final a = Aldea(semilla: semilla, invierno: Invierno.suave);
+  while (a.final_ == null && a.dia < dias) {
+    if (a.asuntos.isNotEmpty) {
+      a.responde(a.prudente(a.asuntos.first));
+    } else if (a.oferta.isNotEmpty) {
+      a.coge(a.oferta.first);
+    } else {
+      final p = a.ahora;
+      if (para != null && p?.id == para && a.dia > 20) break;
+      if (p?.haz != null) a.hazPaso(p!);
+      a.tic();
+    }
+  }
+  return a;
 }
 
 String foto(Aldea a) => jsonEncode(a.aJson());

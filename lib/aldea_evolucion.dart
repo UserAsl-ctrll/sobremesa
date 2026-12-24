@@ -92,6 +92,7 @@ extension Evolucion on Aldea {
     for (final (k, (x, y, _)) in terreno.bosque.indexed) {
       if ((x - 28).abs() < radio + 2.6 && (y - 28).abs() < radio + 2.6) talados[k] = 99999;
     }
+    _rueda(Toma.muro, 'La aldea ya no cabe. Muro nuevo, y más grande.');
     cuenta('La aldea ya no cabía: el muro nuevo está en pie y hay sitio para catorce casas más.', gordo: true);
     for (final p in gente) {
       recuerda(p, 'Ensanchasteis el muro', animo: 6, apoyo: 3);
@@ -384,6 +385,7 @@ extension Evolucion on Aldea {
       c.nivel++;
     }
     cuenta('Terminada: ${c.nombre.toLowerCase()}.', gordo: true);
+    if (c.que != Edificio.hoguera && !rollo.tiene(Toma.casa) && rollo.desde < 48) _rueda(Toma.casa, 'El primer techo: ${c.nombre.toLowerCase()}.', dato: c.parcela);
     if (persona(marcas['autor'] ?? -1) case final p?) recuerda(p, 'Se levantó lo que pidió: ${c.nombre.toLowerCase()}', animo: 8, apoyo: 4);
     _reparteCamas();
   }
@@ -469,6 +471,7 @@ extension Evolucion on Aldea {
   void _crece() {
     if (etapa.index > (marcas['etapa'] ?? 0)) {
       marcas['etapa'] = etapa.index;
+      _rueda(Toma.villa, switch (etapa) { Etapa.aldea => 'Esto ya es una aldea.', Etapa.pueblo => 'Esto ya es un pueblo.', _ => 'Esto ya es una villa.' });
       cuenta(switch (etapa) {
         Etapa.aldea => 'Ya no es un campamento. Esto es una aldea.',
         Etapa.pueblo => 'Hay calles, humo en las chimeneas y vecinos que se quejan. Ya es un pueblo.',

@@ -228,4 +228,8 @@ final List<Paso? Function(Aldea)> _pasos = [
     }
     return null;
   },
+  // Una vez por semana, para quien no llegue al final: ver lo que se ha hecho.
+  (a) => a.diaInv > 7 && a.diaInv < finInvierno && a.diaInv % 7 == 1 && a.hora >= 8 && a.hora < 12 && a.hayPelicula
+      ? Paso('semana', 'i_libro', 'Una semana más en pie. ¿La recordamos?', 'Ver la semana', (_) => 'Así ha ido la semana.')
+      : null,
 ];

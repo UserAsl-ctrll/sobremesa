@@ -327,6 +327,7 @@ extension Anos on Aldea {
     for (final t in libro) {
       anales.add((ciclo, t));
     }
+    _rueda(Toma.anos, 'Pasan seis años. Erais $antes y sois ${gente.length}.');
     cuenta('Empieza el invierno $ciclo. ${libro.join(' ')}', gordo: true);
     if (prueba case final x?) cuenta('Será un invierno de los que se recuerdan. ${x.nombre}: ${_min(x.texto)}.', gordo: true);
   }
@@ -355,6 +356,9 @@ extension Anos on Aldea {
   void _seVa(Persona p) {
     gente.remove(p);
     tumbas.add(terreno.tumba(tumbas.length));
+    rollo.vecino(p.id)
+      ?..hasta = horas
+      ..muerto = true;
     for (final q in gente) {
       if (q.con(p.id) > 55) _alVivir(q, 'Perdió a ${p.nombre}, con muchos años');
       if (q.pareja == p.id) q.pareja = -1;

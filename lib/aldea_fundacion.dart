@@ -149,7 +149,10 @@ extension Fundacion on Aldea {
     _reparteCamas();
     organiza();
     cuenta(_presenta(g, solos), gordo: true);
-    if (perdidos.isEmpty) cuenta('Ya estáis todos: ${gente.length} minions, y tú.', gordo: true);
+    if (perdidos.isEmpty) {
+      cuenta('Ya estáis todos: ${gente.length} minions, y tú.', gordo: true);
+      _rueda(Toma.juntos, 'Aparece quien faltaba. Sois ${gente.length}, y tú.', quien: g.gente.take(3).toList());
+    }
   }
 
   /// Quiénes son, qué se le da bien a alguien y cómo es.

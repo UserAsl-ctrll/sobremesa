@@ -117,7 +117,18 @@ void main() {
       a.inicios.last = a.dia - finInvierno - 1;
       await manda(t, 'panel_aldea');
       await foto(t, 'panel$n');
-      await toca(t, 'retirate');
+      await t.ensureVisible(clave('retirate'));
+      await t.pumpAndSettle();
+      await t.tap(clave('retirate'));
+      for (var k = 0; k < 12; k++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      // Primero, la película de todo lo vivido.
+      expect(find.byType(AldeaCine), findsOneWidget);
+      await t.tap(clave('cine_salta'));
+      await t.pumpAndSettle();
+      await foto(t, 'cartel$n');
+      await toca(t, 'cine_sigue');
       expect(find.text('Dejas la silla'), findsOneWidget);
       await t.scrollUntilVisible(clave('legado0'), 200);
       await t.pumpAndSettle();

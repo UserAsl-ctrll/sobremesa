@@ -182,6 +182,7 @@ extension Tramas on Aldea {
   /// Se va por su propio pie, y sin rencor.
   void _marcha(Persona p, String t) {
     gente.remove(p);
+    _rueda(Toma.marcha, '${p.nombre} se va por su propio pie.', quien: [p]);
     _quedaSolo(p);
     for (final q in todos) {
       if (q.pareja == p.id) q.pareja = -1;

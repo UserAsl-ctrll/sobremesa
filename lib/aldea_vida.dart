@@ -81,6 +81,7 @@ extension Vida on Aldea {
     if (marcas['boda'] != dia || novios.length != 2) return;
     final [a, b] = novios;
     cuenta('Se casan ${a.nombre} y ${b.nombre}. Hay música en la plaza.', gordo: true);
+    _rueda(Toma.boda, 'Se casan ${a.nombre} y ${b.nombre}.', quien: [a, b]);
     for (final p in gente) {
       recuerda(p, p == a || p == b ? 'Se casó en la plaza' : 'La boda de ${a.nombre} y ${b.nombre}', animo: p == a || p == b ? 14 : 5);
       _globo(p, p == a || p == b ? 'amor' : 'fiesta', 4);

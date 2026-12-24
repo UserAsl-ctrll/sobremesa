@@ -386,7 +386,8 @@ extension Casos on Aldea {
   String senala(int id, {bool aldea = false}) {
     final c = caso!, p = _de(id);
     if (id == c.culpa) {
-      final t = _confesion(p!);
+      _rueda(Toma.caso, aldea ? '${p!.nombre} abrió la puerta. Lo dijo la aldea, no tú.' : '${p!.nombre} abrió la puerta, y lo averiguaste.', quien: [p]);
+      final t = _confesion(p);
       if (!aldea) _todos('Averiguaste quién abrió la puerta', apoyo: 6, animo: 3, miedo: -8, salvo: (x) => x.id == id);
       asuntos.add(Asunto('puerta_culpa', '${p.nombre} abrió la puerta', '$t ¿Qué hacemos?', const [
         ('Perdonar', 'Lo recordará siempre. Habrá quien no lo entienda'),
@@ -446,6 +447,7 @@ extension Casos on Aldea {
   void _laVerdad() {
     final c = caso!, p = _de(c.culpa), q = _de(c.inocente);
     if (p == null) return _cierraCaso();
+    _rueda(Toma.caso, q == null ? '${p.nombre} abrió la puerta. Se supo tarde.' : 'Se señaló a ${q.nombre}. La puerta la abrió ${p.nombre}.', quien: [?q, p]);
     asuntos.add(Asunto('puerta_verdad', '${p.nombre} no aguanta más', '${_confesion(p)}${q == null ? ' Ya es tarde para pedir perdón.' : ' ${q.nombre} no había hecho nada.${_loQueFallaba()}'}', [
       ('Pedir perdón y perdonar', q == null ? 'Una culpa menos en la aldea' : '${q.nombre} necesita oírlo de ti'),
       ('Pedir perdón y encerrar', 'Tres días para ${p.nombre}'),

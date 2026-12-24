@@ -54,7 +54,7 @@ class Efecto {
 
 /// Lo que se ve: la aldea y desde dónde se mira.
 class Mundo extends ChangeNotifier {
-  Mundo(this.a, this.semilla, {this.lejos = false}) {
+  Mundo(this.a, this.semilla, {this.lejos = false, this.cine = false}) {
     Texturas.listas.addListener(_repinta);
     unawaited(Texturas.carga());
   }
@@ -63,6 +63,9 @@ class Mundo extends ChangeNotifier {
 
   /// Para la portada: el valle, sin nadie a quien seguir.
   final bool lejos;
+
+  /// Para la película: sin letreros, y con el suelo siempre entero.
+  final bool cine;
   late final Valle valle = Valle(a.terreno);
 
   /// Dónde estaba cada cual antes del último paso, para que ande sin saltos.
@@ -98,7 +101,11 @@ class Mundo extends ChangeNotifier {
   // ---- El suelo, a trozos.
   Tiempo? _tiempo;
   int _diaSuelo = -1;
-  late final Losas _losas = Losas((c, z, nivel) => valle.pinta(c, z, _tiempo!, nivel: nivel, pisa: z.overlaps(cercaDeCasa) ? _pisado(a) : null, piedra_: (.30 + a.casas.where((h) => h.hecha).length * .03).clamp(.3, .75)));
+  late Losas _losas = _tendido(null);
+
+  /// En la película, el suelo de antes. Se queda encima hasta que el nuevo está listo: así el invierno llega de una vez.
+  Losas? _saliente;
+  Losas _tendido(Tiempo? t) => Losas((c, z, nivel) => valle.pinta(c, z, t ?? _tiempo!, nivel: nivel, pisa: z.overlaps(cercaDeCasa) ? _pisado(a) : null, piedra_: (.30 + a.casas.where((h) => h.hecha).length * .03).clamp(.3, .75)));
 
   void _repinta() {
     _losas.olvida();
@@ -116,6 +123,7 @@ class Mundo extends ChangeNotifier {
   void dispose() {
     Texturas.listas.removeListener(_repinta);
     _losas.olvida();
+    _saliente?.olvida();
     super.dispose();
   }
 
@@ -329,15 +337,22 @@ class MapaPintor extends CustomPainter {
   void paint(Canvas c, Size s) {
     m.encuadra(s);
     final a = m.a, e = m.escala, t = tiempoDe(a), nevado = t.nevado, reloj = m.reloj, mios = m.semilla == a.semilla;
-    if (m._tiempo != t) {
+    // En la película, los senderos cambian según crece la aldea.
+    final suelo = m.cine ? a.casas.length ~/ 6 : a.dia;
+    if (m.cine && (m._tiempo != t || m._diaSuelo != suelo)) {
+      if (m._tiempo != null) m._saliente == null ? m._saliente = m._losas : m._losas.olvida();
       m
-        .._tiempo = t
-        .._losas.olvida();
+        .._losas = m._tendido(t)
+        .._diaSuelo = suelo;
     }
-    if (m._diaSuelo != a.dia) {
+    if (m._tiempo != t) {
+      if (!m.cine) m._losas.olvida();
+      m._tiempo = t;
+    }
+    if (m._diaSuelo != suelo) {
       // Los senderos cambian de un día para otro.
       if (m._diaSuelo >= 0) m._losas.rehaz(Rect.fromCircle(center: const Offset(28, 28), radius: 18));
-      m._diaSuelo = a.dia;
+      m._diaSuelo = suelo;
     }
     final tiembla = quieto || m.temblor < .02 ? Offset.zero : Offset(sin(reloj * 61), cos(reloj * 47)) * m.temblor * .16;
     final vista = Rect.fromCenter(center: m.vista + tiembla, width: s.width / e, height: s.height / e), amplia = vista.inflate(3), lejos = m.enValle;
@@ -352,7 +367,14 @@ class MapaPintor extends CustomPainter {
       ..translate(s.width / 2, s.height / 2)
       ..scale(e)
       ..translate(-vista.center.dx, -vista.center.dy);
-    if (m._losas.pon(c, vista, e * m.finura)) WidgetsBinding.instance.addPostFrameCallback((_) => m.avisa());
+    final falta = m._losas.pon(c, vista, e * m.finura, base: m.cine);
+    if (falta) {
+      m._saliente?.pon(c, vista, e * m.finura, base: true, cuantas: 1);
+      WidgetsBinding.instance.addPostFrameCallback((_) => m.avisa());
+    } else {
+      m._saliente?.olvida();
+      m._saliente = null;
+    }
     bool ve(Offset o) => amplia.contains(o);
 
     // ---- Los árboles de cerca. Se apuntan ya: su sombra va debajo de todo y su copa, encima.
@@ -368,7 +390,7 @@ class MapaPintor extends CustomPainter {
         piedras.add((o, k));
       } else {
         // Donde se ha levantado algo, el árbol estorba: no se pinta.
-        if (mios && (a.casas.any((h) => (h.sitio.x - x).abs() < 2.7 && (h.sitio.y - y).abs() < 2.7) || muro.any((q) => (q - o).distanceSquared < 4.6) || a.enCasa(Especie.gallina) + a.enCasa(Especie.cabra) > 0 && (Animales.corral.x - x).abs() < 1.9 && (Animales.corral.y - y).abs() < 2.7)) continue;
+        if (mios && (a.casas.any((h) => (h.sitio.x - x).abs() < 2.7 && (h.sitio.y - y).abs() < 2.7) || muro.any((q) => (q - o).distanceSquared < 4.6) || a.tumbas.any((q) => (deP(q) - o).distanceSquared < 10) || a.enCasa(Especie.gallina) + a.enCasa(Especie.cabra) > 0 && (Animales.corral.x - x).abs() < 1.9 && (Animales.corral.y - y).abs() < 2.7)) continue;
         copas.add((o, .56 + .12 * talla, m.valle.variante(x, y, k), k));
       }
     }
@@ -534,12 +556,12 @@ class MapaPintor extends CustomPainter {
         _zetas(c, o, id, reloj);
       }
     }
-    _lazos(c, a);
+    if (!m.cine) _lazos(c, a);
     _globos(c, a, e, ve);
-    if (mios && !m.lejos) _gritos(c, a, e, ve);
+    if (mios && !m.lejos && !m.cine) _gritos(c, a, e, ve);
     c.restore();
     _vineta(c, s);
-    _letreros(c, s);
+    if (!m.cine) _letreros(c, s);
     _cae(c, s, a, t);
   }
 

@@ -313,6 +313,7 @@ class Losas {
   /// Lo que se pinta en un trozo. El lienzo ya está en casillas.
   final void Function(Canvas c, Rect z, int nivel) pinta;
   static const _niveles = [(6.0, 50.0, 14), (24.0, 14.0, 96), (72.0, 9.0, 34)];
+  static const _todas = 999;
   final _hechas = <(int, int, int), ui.Image>{};
 
   void olvida() {
@@ -330,8 +331,10 @@ class Losas {
       });
 
   /// Pinta lo que se ve. `finura` son los píxeles de pantalla por casilla. Devuelve si falta algo por hacer: se hacen pocas por imagen, para no dar tirones.
-  bool pon(Canvas c, Rect vista, double finura, {int cuantas = 3}) {
+  /// Con `base`, lo que falta se ve de momento con poco detalle: en la película, la cámara no espera.
+  bool pon(Canvas c, Rect vista, double finura, {int cuantas = 3, bool base = false}) {
     final n = finura > 34 ? 2 : finura > 9 ? 1 : 0;
+    if (base && n > 0) pon(c, vista, 0, cuantas: _todas);
     final (px, l, tope) = _niveles[n];
     final reloj = Stopwatch()..start();
     var falta = false, quedan = cuantas;
@@ -341,7 +344,7 @@ class Losas {
         var h = _hechas.remove(k);
         if (h == null) {
           // Uno por imagen siempre; más, solo si sobra tiempo.
-          if (quedan <= 0 || quedan < cuantas && reloj.elapsedMilliseconds > 5) {
+          if (cuantas != _todas && (quedan <= 0 || quedan < cuantas && reloj.elapsedMilliseconds > 5)) {
             falta = true;
             continue;
           }
