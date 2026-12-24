@@ -262,6 +262,7 @@ extension Fuera on Aldea {
           continue;
         }
         e.llegado = true;
+        if (e.lugar >= 0) marcas['visto${e.lugar}'] = dia;
         if (e.vas) {
           _llegas(e);
           continue;

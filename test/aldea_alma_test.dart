@@ -37,7 +37,7 @@ Aldea _primavera() {
 
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023}));
 
   for (final (n, (tam, letra)) in tamanos.indexed) {
     testWidgets('lo que piensan, lo que quieren y lo que se dice caben ($n)', (t) async {

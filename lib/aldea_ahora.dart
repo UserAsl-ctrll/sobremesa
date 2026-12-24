@@ -4,19 +4,22 @@ part of 'aldea.dart';
 
 /// Las tres primeras tarjetas de quien nunca ha jugado. Nada de manual: se aprende tocando.
 const _bienvenida = [
-  ('i_puerta', 'Es invierno. Lleva a esta gente hasta la primavera', 'Verla de cerca'),
-  ('i_gente', 'Quien lleva la flecha encima eres tú. Toca a cualquiera y sabrás qué piensa', 'Vale'),
-  ('i_idea', 'Aquí verás siempre lo más urgente, y un botón para hacerlo', 'Empezar'),
+  ('v_fuego', 'Habéis huido con lo puesto. Este claro es todo lo que tenéis', 'Ver quiénes quedáis'),
+  ('i_gente', 'Quien lleva la corona eres tú. El resto son tus minions: toca a cualquiera y sabrás qué piensa', 'Vale'),
+  ('i_idea', 'Aquí sale siempre lo más urgente, con un botón para hacerlo. Llega a la primavera', 'Empezar'),
 ];
 
 /// Una frase y un botón. Al lado, todo lo demás.
 class _TarjetaAhora extends StatelessWidget {
-  const _TarjetaAhora({required this.icono, required this.texto, required this.boton, required this.alPulsar, this.alDejar, this.alMandar, this.avisa = false, this.urge = false, this.fuerte = true});
+  const _TarjetaAhora({required this.icono, required this.texto, required this.boton, required this.alPulsar, this.alDejar, this.alMandar, this.avisa = false, this.urge = false, this.fuerte = true, this.ordenes});
   final String icono, texto, boton;
   final VoidCallback? alPulsar, alDejar, alMandar;
 
   /// `avisa` pone un punto en «Más». `urge` pinta la tarjeta de aviso.
   final bool avisa, urge, fuerte;
+
+  /// Las órdenes de una noche de horda, entre la frase y el botón.
+  final Widget? ordenes;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -35,6 +38,7 @@ class _TarjetaAhora extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 10),
+          ?ordenes,
           Row(children: [
             Expanded(
               child: Tecla(
@@ -109,7 +113,7 @@ class _BarraSitio extends StatelessWidget {
             minimo: 56,
             color: naranjaA,
             alTocar: fuera == null && pega == null && gente.isNotEmpty && (l == null || l.queda >= .1) ? () => alMandar(lugar, v == null ? -1 : k, mision, viaje, gente) : null,
-            child: Center(heightFactor: 1, child: Text(v == null ? 'Mandar a ${gente.length} personas' : mision == Mision.alianza ? 'Proponer alianza' : 'Mandar a comerciar', textAlign: TextAlign.center, style: ax(Letra.boton))),
+            child: Center(heightFactor: 1, child: Text(v == null ? 'Mandar a ${gente.length} minions' : mision == Mision.alianza ? 'Proponer alianza' : 'Mandar a comerciar', textAlign: TextAlign.center, style: ax(Letra.boton))),
           ),
         ),
         const SizedBox(width: 8),

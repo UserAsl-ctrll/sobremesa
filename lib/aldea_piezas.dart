@@ -1,6 +1,6 @@
 part of 'aldea.dart';
 
-/// Las piezas de la interfaz de Empalizada. El mapa es de píxel; esto no: hojas blancas y redondas, como nieve recién caída, y un solo color de lumbre para lo que hay que pulsar.
+/// Las piezas de la interfaz de Empalizada. Encima de un mapa lleno de detalle, calma: hojas blancas y redondas, como nieve recién caída, y un solo color de lumbre para lo que hay que pulsar.
 ///
 /// Todos los paneles se montan con lo de aquí. Cambiar una pieza cambia el juego entero.
 
@@ -290,7 +290,7 @@ Widget _palanca(String clave, Widget dibujo, String titulo, String nota, int aho
             Text(nota, key: ValueKey('n_$clave'), style: ax(Letra.nota, color: tono)),
             const SizedBox(height: 5),
             ExcludeSemantics(
-              child: Row(children: [
+              child: Wrap(runSpacing: 3, children: [
                 for (var i = 0; i < tope; i++) AnimatedContainer(duration: const Duration(milliseconds: 200), width: 20, height: 6, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: i < ahora ? naranjaA : papel2, borderRadius: BorderRadius.circular(3))),
               ]),
             ),

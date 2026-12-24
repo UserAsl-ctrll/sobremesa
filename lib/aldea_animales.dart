@@ -38,10 +38,11 @@ class Bicho {
   Punto? destino;
   bool asustado = false;
   bool get vive => manso >= 60;
-  List<Object> aJson() => [id, especie.index, (sitio.x * 10).round() / 10, (sitio.y * 10).round() / 10, manso.round(), dueno, nombre, guarda, tumba];
+  List<Object> aJson() => [id, especie.index, sitio.x, sitio.y, manso, dueno, nombre, guarda, tumba, if (destino case final d?) ...[d.x, d.y]];
   static Bicho de(List<dynamic> j) => Bicho(j[0] as int, Especie.values[j[1] as int], Punto((j[2] as num).toDouble(), (j[3] as num).toDouble()), manso: (j[4] as num).toDouble(), dueno: j[5] as int, nombre: j[6] as String)
     ..guarda = j[7] as int
-    ..tumba = j[8] as int;
+    ..tumba = j[8] as int
+    ..destino = j.length > 10 ? Punto((j[9] as num).toDouble(), (j[10] as num).toDouble()) : null;
 }
 
 extension Animales on Aldea {

@@ -63,12 +63,13 @@ extension Tramas on Aldea {
       final h = hitos.firstWhere((h) => !h.hecho, orElse: () => hitos.last);
       return (titulo: h.nombre, texto: h.texto, avance: h.avance);
     }
-    if (hordaCerca case final x?) return (titulo: 'Aguantar esta noche', texto: 'La horda llega por el $hordaLado', avance: x);
+    if (ataque && !guerra) return (titulo: 'Aguantar hasta que caiga el último', texto: 'Junta a la guardia con la bandera y corta el paso con fuego', avance: null);
+    if (hordaCerca case final x?) return (titulo: 'Horda esta noche, por el $hordaLado', texto: 'Refuerza ese lado y clava allí la bandera', avance: x);
     if (encargo case final e?) return (titulo: _cuento(e.titulo), texto: _cuento(e.texto), avance: e.avance(this).clamp(0, 1));
     if (verde) return null;
     final cada = prueba == Prueba.hordas ? 5 : 7, n = cada - diaInv % cada;
-    if (diaInv + n > finInvierno) return (titulo: 'Llegar a la primavera', texto: 'Quedan ${finInvierno + 1 - diaInv} días', avance: diaInv / (finInvierno + 1));
-    return (titulo: 'Preparar la próxima horda', texto: n == cada ? 'Hoy es el día' : n == 1 ? 'Viene mañana' : 'Faltan $n días', avance: 1 - n / cada);
+    if (diaInv + n > finInvierno) return (titulo: 'La primavera, en ${finInvierno + 1 - diaInv} días', texto: 'No vienen más hordas. Solo queda llegar', avance: diaInv / (finInvierno + 1));
+    return (titulo: n == cada ? 'La horda llega hoy' : n == 1 ? 'La horda llega mañana' : 'La horda llega en $n días', texto: 'Hasta entonces: muro sin huecos, gente en la guardia y leña', avance: 1 - n / cada);
   }
 
   /// La respuesta tranquila a un capítulo o a un suelto. Nada, si el asunto no es de estos.

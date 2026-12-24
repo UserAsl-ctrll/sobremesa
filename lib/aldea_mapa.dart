@@ -37,7 +37,7 @@ const cortaValle = 9.0;
 String _piezaDe(Casa h) => h.hecha || h.que == Edificio.hoguera ? casa(h.que, h.nivel, h.parcela) : obraDe(h.avance);
 double _talla(Casa h) => h.hecha ? 1 : switch (h.que) { Edificio.hoguera => .55 + .45 * h.avance, Edificio.tienda || Edificio.torre => .78, _ => 1 };
 
-/// Lo que hay en un punto del valle: 'casa', 'lugar', 'vecina' o 'gracia', y su número.
+/// Lo que hay en un punto: de lejos, 'casa', 'lugar', 'vecina' o 'gracia'; de cerca, 'casa', 'muro' o 'perdidos'. Y su número.
 typedef Toque = (String, int);
 
 /// Cómo está el campo ese día.
@@ -120,7 +120,34 @@ class Mundo extends ChangeNotifier {
 
   void avanza() {
     antes = {for (final p in a.gente) p.id: p.sitio, for (final x in a.zombis) x.id: x.sitio, for (final b in a.bichos) b.id: b.sitio, tu: a.yo.sitio};
+    final obras = {for (final h in a.casas) h.parcela: h.nivel}, faltaban = [...a.perdidos];
     a.tic();
+    // Lo que ha cambiado se nota: una casa que se termina, un grupo que aparece, un golpe en el muro.
+    for (final h in a.casas) {
+      if (h.nivel <= (obras[h.parcela] ?? 0)) continue;
+      anade('obra', h.sitio, texto: h.nombre, color: const Color(0xFFFFE2A0));
+      temblor = max(temblor, .5);
+    }
+    for (final g in faltaban) {
+      if (!a.perdidos.contains(g)) anade('onda', g.sitio, texto: '+${g.gente.length}', icono: 'i_gente', color: const Color(0xFFBFE4D2));
+    }
+    for (final (s, que, cuando) in a.sucesos) {
+      if (cuando != a.paso) continue;
+      switch (que) {
+        case 'muere':
+          anade('golpe', s, color: const Color(0xFF7FA23F));
+        case 'revienta':
+          anade('bum', s, color: const Color(0xFFFF9148));
+          temblor = 1;
+        case 'grita':
+          anade('onda', s, color: const Color(0xFFFF6B5B));
+        case 'sale':
+          anade('polvo', s);
+        case 'golpe':
+          anade('golpe', s, color: const Color(0xFFE8D9B8));
+          temblor = max(temblor, .3);
+      }
+    }
   }
 
   Punto donde(int id, Punto s) {
@@ -253,6 +280,16 @@ class Mundo extends ChangeNotifier {
     return null;
   }
 
+  /// Lo que se puede mirar de cerca: un grupo perdido, un edificio o el muro.
+  Toque? enAldea(Offset toque) {
+    final r = max(1.3, 30 / max(escala, 1));
+    for (final g in a.perdidos) {
+      if ((deP(g.sitio) - toque).distance < r || (deP(g.sitio) + Offset(0, -34 / max(escala, 1)) - toque).distance < r) return ('perdidos', g.id);
+    }
+    if (casaEn(toque) case final h?) return ('casa', h.parcela);
+    return a.muro.isNotEmpty && muroEn(toque) ? ('muro', 0) : null;
+  }
+
   /// ¿Se ha tocado el muro?
   bool muroEn(Offset toque) => a.muro.any((t) => (ondula(t.sitio, a.radio) - toque).distance < max(.7, 16 / max(escala, 1)));
 }
@@ -295,7 +332,9 @@ class MapaPintor extends CustomPainter {
     final tiembla = quieto || m.temblor < .02 ? Offset.zero : Offset(sin(reloj * 61), cos(reloj * 47)) * m.temblor * .16;
     final vista = Rect.fromCenter(center: m.vista + tiembla, width: s.width / e, height: s.height / e), amplia = vista.inflate(3), lejos = m.enValle;
     final dt = (reloj - m._girado).clamp(0.0, 1.0);
-    m._girado = reloj;
+    m
+      .._girado = reloj
+      ..temblor *= exp(-dt * 4);
     c
       ..save()
       ..clipRect(Offset.zero & s)
@@ -466,6 +505,7 @@ class MapaPintor extends CustomPainter {
       if (va > .8) _polvareda(c, o + const Offset(1.3, .3), reloj, r: 1.1, alfa: 1.8 - va);
     }
 
+    if (mios) _mando(c, a, reloj, talla);
     _efectos(c, a, reloj);
     if (lejos) _viajes(c, a, reloj, talla);
     _niebla(c, a, vista);
@@ -483,6 +523,7 @@ class MapaPintor extends CustomPainter {
     }
     _lazos(c, a);
     _globos(c, a, e, ve);
+    if (mios && !m.lejos) _gritos(c, a, e, ve);
     c.restore();
     _vineta(c, s);
     _letreros(c, s);

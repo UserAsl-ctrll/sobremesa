@@ -283,6 +283,42 @@ extension _Capas on MapaPintor {
 
   // ---------------------------------------------------------------- Lo que vuela y lo que estalla
 
+  /// Lo que has mandado: la bandera donde acude quien pelea, la brea ardiendo y las estacas.
+  void _mando(Canvas c, Aldea a, double reloj, double talla) {
+    for (final (s, hasta) in a.fuegos) {
+      final o = deP(s), r = a.radioFuego, queda = ((hasta - a.paso - m.parte) / 3).clamp(0.0, 1.0);
+      c.drawCircle(o, r, Paint()..shader = ui.Gradient.radial(o, r, const [Color(0xAA1A1412), Color(0x881A1412), Color(0x001A1412)], const [0, .7, 1]));
+      for (var k = 0; k < (r * 5).round(); k++) {
+        llamas(c, o + Offset.fromDirection(k * 2.4, r * .82 * sqrt((k + .5) / (r * 5))), (.7 + .3 * azarDe(k, 3)) * queda, reloj + k * .37);
+      }
+    }
+    for (final (k, b) in [a.bandera, a.bandera2].indexed) {
+      if (b == null) continue;
+      _bandera(c, deP(b), k == 0 ? const Color(0xFFE5484D) : const Color(0xFF4E8CC4), reloj);
+      c.drawCircle(deP(b), .9 + .12 * sin(reloj * 4), raya(Colors.white.withValues(alpha: .7), .06));
+    }
+  }
+
+  /// Quien se ha perdido grita desde el bosque, y se ve por encima de los árboles.
+  void _gritos(Canvas c, Aldea a, double e, bool Function(Offset) ve) {
+    for (final g in a.perdidos) {
+      final o = deP(g.sitio), l = 1 / e, sube = quieto ? 0.0 : sin(m.reloj * 3 + g.id) * 2 * l, va = g.quien >= 0;
+      if (!ve(o)) continue;
+      for (final q in g.gente) {
+        minion(c, deP(q.sitio), Pinta.de(q), giro: q.id * 1.7, esc: (13 / (e * .75)).clamp(1.0, 2.1));
+      }
+      final p = o + Offset(0, -34 * l + sube), w = 19 * l;
+      final f = Path()
+        ..addOval(Rect.fromCircle(center: p, radius: w))
+        ..addPolygon([p + Offset(-7 * l, 14 * l), o + Offset(0, -4 * l), p + Offset(7 * l, 14 * l)], true);
+      c
+        ..drawPath(f, raya(tinta, 5 * l))
+        ..drawPath(f, Paint()..color = va ? const Color(0xFFBFE4D2) : const Color(0xFFFFD98A));
+      _icono(c, p, va ? 'i_puerta' : 'chisme', 24 * l);
+      if (e > cortaValle) _texto(c, '${g.gente.length}', p + Offset(15 * l, -14 * l), l, talla: 14);
+    }
+  }
+
   void _efectos(Canvas c, Aldea a, double reloj) {
     for (final (de, al, arma, cuando) in a.disparos) {
       final t = a.paso + m.parte - cuando;
@@ -338,6 +374,11 @@ extension _Capas on MapaPintor {
           }
         case 'golpe':
           _saltan(c, o, t, [e.color, Colors.white], n: 10, fuerza: 1.3);
+        case 'bum':
+          for (final (k, r) in const [(Color(0xFFFF7A2E), 2.6), (Color(0xFFFFC94A), 1.8), (Colors.white, .9)]) {
+            c.drawCircle(o, r * sale, Paint()..shader = ui.Gradient.radial(o, max(.01, r * sale), [k.withValues(alpha: 1 - t), k.withValues(alpha: 0)], const [.4, 1]));
+          }
+          _saltan(c, o, t, const [Color(0xFF7FA23F), Color(0xFFFFC94A)], n: 16, fuerza: 2.6);
         case 'onda':
           c.drawCircle(o, .3 + sale * 3, raya(e.color.withValues(alpha: 1 - t), .22 * (1 - t)));
       }

@@ -188,7 +188,7 @@ class Persona {
   /// Lo que piensa y lo que ha aprendido. Se crea la primera vez que hace falta.
   Seso? seso;
 
-  // Lo de este momento. No se guarda.
+  // Lo de este momento. De esto solo se guarda en qué andaba: si volvía a casa, su tramo de muro y su árbol.
   /// Hasta qué paso te anda buscando, y de quién está aprendiendo.
   int busca = 0, maestro = -1, junto = -1;
 
@@ -214,6 +214,7 @@ class Persona {
         't': {for (final e in trato.entries) '${e.key}': e.value.roundToDouble()}, 'm': {for (final e in mana.entries) e.key.name: _corta(e.value)}, 're': [for (final r in recuerdos) r.aJson()], 'rb': rebelde, 'bd': bando?.name, 'hg': huelga, 'ho': [hogar, plaza], 'fj': fijo, 'll': lleva, 'cg': carga, //
         'tu': [(carino * 10).round() / 10, ...palabra.aJson(), manera, truco, fase, desde, vigilado, regalo, sabes ? 1 : 0], 'mn': {for (final e in maneras.entries) '${e.key}': e.value.aJson()}, 'vi': [for (final (d, t) in vida) [d, t]], 'ch': charlado, //
         if (yugo > 0 || acepta > 0 || ideas.isNotEmpty) 'co': [yugo.round(), sabe_, acepta, [for (final e in ideas.entries) ...[e.key.index, (e.value * 100).round()]], [for (final c in firmes) c.index]],
+        if (regresa > 0 || pieza >= 0 || arbol >= 0) 'mo': [regresa, pieza, arbol],
         'ce': seso?.aJson(), 'me': [[for (final x in [...origen, ...poso]) (x * 1000).round()], porque, {for (final e in nervio.entries) e.key.name: [(e.value.$1 * 100).round(), e.value.$2]}, [for (final (d, a, b, t) in giros) [d, a.name, b.name, t]], afan?.aJson(), descansa, giro, nacida],
       };
   static Persona de(Map<String, dynamic> j) {
@@ -263,6 +264,12 @@ class Persona {
         ..maneras = {for (final e in (j['mn'] as Map).entries) int.parse(e.key as String): Creencia.de(e.value as List)}
         ..vida = [for (final x in (j['vi'] as List).cast<List<dynamic>>()) (x[0] as int, x[1] as String)]
         ..charlado = (j['ch'] as Map).cast<String, int>();
+    }
+    if (j['mo'] case [final int r, final int m, final int t]) {
+      p
+        ..regresa = r
+        ..pieza = m
+        ..arbol = t;
     }
     p.seso = Seso.de(j['ce']);
     if (j['co'] case final List<dynamic> c) {

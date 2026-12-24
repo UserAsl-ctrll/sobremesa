@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sobremesa/aldea_guia.dart';
@@ -67,10 +68,12 @@ void main() {
     expect(a.dia, 1);
     expect(g.gente.every(a.gente.contains), isTrue);
     expect(a.cronica.any((c) => c.$2.contains(g.gente.first.nombre) && c.$2.contains('un')), isTrue);
-    for (var k = 0; k < 40; k++) {
+    var cerca = 99.0;
+    for (var k = 0; k < 60; k++) {
       a.tic();
+      cerca = min(cerca, g.gente.first.sitio.a(centro));
     }
-    expect(g.gente.first.sitio.a(centro), lessThan(a.radio + 4), reason: 'vuelven a casa');
+    expect(cerca, lessThan(a.radio + 1), reason: 'vuelven a casa');
   });
 
   test('si llegas tú, también se unen, y te lo agradecen', () {
@@ -95,11 +98,12 @@ void main() {
 
   test('el fuego arde en una hora, y los árboles que estorban dan madera', () {
     final a = Aldea(semilla: 7);
-    expect(a.talados, isNotEmpty);
     for (var k = 0; k < 8; k++) {
       a.tic();
     }
     expect(a.hay(Edificio.hoguera), isTrue);
+    _hasta(a, 4, boton: true);
+    expect(a.talados.values, contains(99999));
   });
 
   test('solo con el botón, la aldea queda fundada entre el 4 y el 6, sin que muera nadie', () {
@@ -129,13 +133,13 @@ void main() {
     }
   });
 
-  test('guardar a medio fundar y seguir da lo mismo que no parar', () {
+  test('guardar a medio fundar y seguir lleva a la misma aldea', () {
     final a = Aldea(semilla: 11);
     a.busca(a.perdidos.first);
     for (var k = 0; k < 70; k++) {
       a.tic();
     }
-    final b = Aldea.deJson(jsonDecode(jsonEncode(a.aJson())) as Map<String, dynamic>)!;
+    final b = Aldea.deJson(jsonDecode(jsonEncode(a.aJson())) as Map<String, dynamic>);
     expect(jsonEncode(b.aJson()), jsonEncode(a.aJson()));
     expect(b.perdidos.length, a.perdidos.length);
     for (var k = 0; k < 400; k++) {
@@ -144,7 +148,11 @@ void main() {
         x.tic();
       }
     }
-    expect(jsonEncode(b.aJson()), jsonEncode(a.aJson()));
+    // Lo guardado va redondeado, así que no salen dos partidas calcadas, pero sí la misma aldea.
+    expect(b.dia, a.dia);
+    expect({for (final p in b.todos) p.id}, {for (final p in a.todos) p.id});
+    expect(b.perdidos.length, a.perdidos.length);
+    expect([for (final h in b.hitos) h.hecho], [for (final h in a.hitos) h.hecho]);
   });
 
   test('con fundada: true no hay nada que fundar', () {

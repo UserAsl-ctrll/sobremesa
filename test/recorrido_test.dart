@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/aldea.dart';
 import 'package:sobremesa/aldea_mapa.dart';
+import 'package:sobremesa/aldea_pincel.dart' show Texturas;
 import 'package:sobremesa/aldea_reglas.dart' hide Viaje;
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_reglas.dart';
@@ -28,6 +29,8 @@ Widget _app(Widget w) => MaterialApp(key: UniqueKey(), debugShowCheckedModeBanne
 void main() {
   setUpAll(() async {
     await cargaLetras();
+    TestWidgetsFlutterBinding.ensureInitialized();
+    if (Platform.environment['FOTOS'] != null) await Texturas.carga();
     final f = File('/opt/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
     if (f.existsSync()) await (FontLoader('MaterialIcons')..addFont(Future.value(f.readAsBytesSync().buffer.asByteData()))).load();
   });
@@ -197,8 +200,65 @@ void main() {
         for (var i = 0; i < 3; i++) {
           await toca(t, 'ahora_boton');
         }
+        // La primera carta, quien se ha perdido, el objetivo y el primer consejo.
+        await foto(t, 'e_cartas');
+        final n = mundoDe(t).a;
+        await t.tap(clave('carta_${n.oferta.first.name}'));
+        await t.pump();
         if (clave('pausa').evaluate().isNotEmpty) await t.tap(clave('pausa'));
-        final a = Aldea(semilla: 3);
+        await t.pumpAndSettle();
+        await foto(t, 'e_claro');
+        await toca(t, 'objetivo');
+        await foto(t, 'e_meta_funda');
+        await toca(t, 'cierra');
+        final m0 = mundoDe(t), s0 = t.getSize(clave('mapa')), g = n.perdidos.first;
+        m0
+          ..vista = deP(g.sitio)
+          ..encuadra(s0)
+          ..avisa();
+        await t.pump();
+        await t.tapAt(m0.enPantalla(deP(g.sitio), s0));
+        await t.pumpAndSettle();
+        await foto(t, 'e_perdidos');
+        await toca(t, 'cierra_perdidos');
+        await t.tap(clave('corre'));
+        for (var i = 0; i < 80 && clave('consejo').evaluate().isEmpty; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        if (clave('pausa').evaluate().isNotEmpty) await t.tap(clave('pausa'));
+        await t.pumpAndSettle();
+        await foto(t, 'e_consejo');
+        await toca(t, 'consejo_cierra');
+        await t.pumpWidget(const SizedBox());
+        SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023});
+        // Una noche de horda, con las tres órdenes.
+        final h = Aldea(semilla: 3, fundada: true)..marcas['mella2'] = 90;
+        while (!h.ataque && h.final_ == null) {
+          h.oferta.isNotEmpty ? h.ningunaVentaja() : h.asuntos.isEmpty ? h.tic() : h.responde(0);
+        }
+        for (var i = 0; i < 4; i++) {
+          h.tic();
+        }
+        h.asuntos.clear();
+        await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: h, semilla: 3, memoria: m)), tam: tam, letra: letra);
+        await toca(t, 'lupa0');
+        await foto(t, 'e_batalla');
+        await toca(t, 'orden_bandera');
+        await foto(t, 'e_orden');
+        await t.tapAt(t.getCenter(clave('mapa')));
+        await t.pump();
+        expect(h.bandera, isNotNull);
+        await t.tap(clave('orden_fuego'));
+        await t.pump();
+        await t.tapAt(t.getCenter(clave('mapa')) + const Offset(20, 10));
+        await t.pump();
+        if (clave('pausa').evaluate().isNotEmpty) await t.tap(clave('pausa'));
+        await t.pumpAndSettle();
+        await foto(t, 'e_batalla2');
+        await toca(t, 'objetivo');
+        await foto(t, 'e_meta');
+        await toca(t, 'cierra');
+        final a = Aldea(semilla: 3, fundada: true);
         hasta(a, 12);
         while (a.hora < 14 || a.asuntos.isNotEmpty) {
           a.asuntos.isEmpty ? a.tic() : a.responde(0);
@@ -207,27 +267,47 @@ void main() {
         await foto(t, 'e_mapa');
         final m = mundoDe(t), s = t.getSize(clave('mapa')), sitio = a.lugares.indexWhere((l) => l.sitio == Sitio.barrio);
         m
-          ..vista = deValle(subeValle(sitiosValle[Sitio.barrio]!))
+          ..escala = m.delValle(s)
+          ..vista = m.lugarEn(sitio)
           ..encuadra(s);
-        await t.tapAt((deValle(subeValle(sitiosValle[a.lugares[sitio].sitio]!)) - m.vista) * m.escala + s.center(Offset.zero));
+        await t.tapAt((m.lugarEn(sitio) - m.vista) * m.escala + s.center(Offset.zero));
         await t.pumpAndSettle();
         await foto(t, 'e_sitio');
         await toca(t, 'cierra_sitio');
         await toca(t, 'lupa0');
         await foto(t, 'e_cerca');
+        // Un edificio, el muro y qué se levanta.
+        final casa = a.casas.where((h) => h.camas > 0).first;
+        for (final (o, k) in [(casa.sitio, 'casa'), (Punto(centro.x + 5, centro.y - a.radio), 'muro')]) {
+          m
+            ..vista = deP(o)
+            ..encuadra(s)
+            ..avisa();
+          for (final p in a.gente) {
+            p.sitio = const Punto(20, 20);
+          }
+          await t.pump();
+          await t.tapAt(m.enPantalla(deP(o), s));
+          await t.pumpAndSettle();
+          await foto(t, 'e_$k');
+          await toca(t, 'cierra_$k');
+        }
+        m
+          ..vista = deP(centro)
+          ..encuadra(s);
         final quien = a.adultos.firstWhere((p) => p.hace != Hace.casa && a.persona(p.id) != null);
         for (final p in a.gente) {
           p.sitio = p == quien ? const Punto(28, 33) : const Punto(20, 20);
         }
         m.avisa();
-        await t.tapAt((iso(const Punto(28, 33), 6) - m.vista) * m.escala + s.center(Offset.zero));
+        await t.tapAt((deP(const Punto(28, 33)) - m.vista) * m.escala + s.center(Offset.zero));
         await t.pumpAndSettle();
         await foto(t, 'e_persona');
         await toca(t, 'cierra_barra');
         await toca(t, 'mandar');
         await foto(t, 'e_mandar');
         await toca(t, 'cierra');
-        for (final x in ['cuentas', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_mundo', 'panel_gente']) {
+        for (final x in ['cuentas', 'panel_obras', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_mundo', 'panel_gente']) {
           x == 'cuentas' ? await toca(t, x) : await manda(t, x);
           await foto(t, 'e_$x');
           if (clave('pagina1').evaluate().isNotEmpty) {

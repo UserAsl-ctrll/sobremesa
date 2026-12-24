@@ -3,70 +3,6 @@ part of 'aldea.dart';
 String _trato(double t) => t > 45 ? 'Os aprecian' : t > 12 ? 'Os miran bien' : t > -12 ? 'Ni bien ni mal' : t > -30 ? 'Desconfían de vosotros' : 'Os la tienen jurada';
 String _peligro(double r) => r < .12 ? 'poco' : r < .25 ? 'algo' : r < .42 ? 'bastante' : 'muchísimo';
 
-/// El mapa grande: todo a tinta, y el color solo en las banderas y en quien viaja.
-class _MundoPintor extends CustomPainter {
-  _MundoPintor(this.a, this.lugar, this.aldea);
-  final Aldea a;
-  final int lugar, aldea;
-  @override
-  bool shouldRepaint(_MundoPintor o) => true;
-  @override
-  void paint(Canvas c, Size s) {
-    final e = s.width / mundoAncho, q = Paint()..filterQuality = FilterQuality.none..isAntiAlias = false, tinta = Paint()..color = tintaA;
-    c.save();
-    c.scale(e);
-    c.drawImage(Dibujos.mundo(), Offset.zero, q);
-    final (hx, hy) = casaMundo;
-    void senda(double x, double y, Color k, double grosor) {
-      final n = (Offset(x - hx, y - hy).distance / 3.4).floor();
-      for (var i = 3; i < n - 2; i++) {
-        final t = i / n, dy = sin(t * pi) * -5;
-        c.drawRect(Rect.fromLTWH((hx + (x - hx) * t).roundToDouble(), (hy + (y - hy) * t + dy).roundToDouble(), grosor, grosor), Paint()..color = k);
-      }
-    }
-
-    void pon(String n, double x, double y, {bool elegido = false}) {
-      final i = Dibujos.de(n);
-      if (elegido) c.drawOval(Rect.fromCenter(center: Offset(x, y + i.height / 2 - 1), width: i.width + 9, height: 8), Paint()..color = brasa);
-      c.drawImage(i, Offset((x - i.width / 2).roundToDouble(), (y - i.height / 2).roundToDouble()), q);
-    }
-
-    for (final (i, l) in a.lugares.indexed) {
-      senda(l.x, l.y, i == lugar ? brasa : humo, i == lugar ? 1.6 : 1);
-      pon('m_${l.sitio.name}', l.x, l.y, elegido: i == lugar);
-    }
-    for (final (i, v) in a.vecinas.indexed) {
-      senda(v.x, v.y, i == aldea ? brasa : humo, i == aldea ? 1.6 : 1);
-      pon(!v.conocida ? 'm_nose' : v.caida ? 'm_caida' : 'm_aldea', v.x, v.y, elegido: i == aldea);
-      if (!v.conocida || v.caida) continue;
-      c.drawRect(Rect.fromLTWH(v.x.roundToDouble() + 2, v.y.roundToDouble() - 15, 1, 9), tinta);
-      c.drawRect(Rect.fromLTWH(v.x.roundToDouble() + 3, v.y.roundToDouble() - 15, 7, 4), Paint()..color = banderas[v.gobierno]!);
-      if (v.aliada) c.drawImage(Dibujos.de('amor'), Offset(v.x.roundToDouble() - 14, v.y.roundToDouble() - 13), q);
-    }
-    pon('m_casa', hx, hy);
-    for (final x in a.expediciones) {
-      final (dx, dy) = x.aldea >= 0 ? (a.vecinas[x.aldea].x, a.vecinas[x.aldea].y) : (a.lugares[x.lugar].x, a.lugares[x.lugar].y);
-      final ahora = a.dia + a.hora / 24, ida = x.llega + 8 / 24, vuelta = x.vuelve + 8 / 24, sale = x.sale + 8 / 24;
-      final t = (ahora < ida ? (ahora - sale) / max(.1, ida - sale) : 1 - (ahora - ida) / max(.1, vuelta - ida)).clamp(.12, .95), y = hy + (dy - hy) * t - sin(t * pi) * 5;
-      final i = Dibujos.de(x.viaje == Viaje.barco ? 'barco1' : x.viaje == Viaje.trineo ? 'trineo' : 'm_gente');
-      c.drawImageRect(i, Rect.fromLTWH(0, 0, i.width.toDouble(), i.height.toDouble()), Rect.fromCenter(center: Offset(hx + (dx - hx) * t, y - 3), width: i.width * .8, height: i.height * .8), q);
-    }
-    c.restore();
-    // Los nombres, a tamaño de letra normal.
-    void nombre(String t, double x, double y) {
-      final l = TextPainter(text: TextSpan(text: t, style: ax(Letra.nota)), textDirection: TextDirection.ltr, textAlign: TextAlign.center)..layout(maxWidth: 110);
-      final o = Offset((x * e - l.width / 2).clamp(3, s.width - l.width - 3), y * e);
-      c.drawRRect(RRect.fromRectAndRadius((o & l.size).inflate(3), const Radius.circular(8)), Paint()..color = const Color(0xE6FFFFFF));
-      l.paint(c, o);
-    }
-
-    for (final v in a.vecinas) {
-      if (v.conocida) nombre(v.nombre, v.x, v.y + 9);
-    }
-    if (lugar >= 0) nombre(a.lugares[lugar].sitio.nombre, a.lugares[lugar].x, a.lugares[lugar].y + 9);
-  }
-}
-
 Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int enAldea = -1}) {
   var lugar = enLugar, aldea = enAldea, mision = enAldea >= 0 ? Mision.comerciar : Mision.buscar, viaje = enLugar >= 0 && a.lugares[enLugar].sitio.agua ? Viaje.barco : a.puedeViaje(Viaje.trineo) ? Viaje.trineo : Viaje.pie, voy = false, manda = -1;
   final van = <Persona>{}, ficha = GlobalKey();
@@ -92,20 +28,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
     if (!quedan.any((p) => p.id == manda)) manda = quedan.firstOrNull?.id ?? -1;
     return [
       if (dicho != null) _dicho(dicho!),
-      LayoutBuilder(
-        builder: (_, z) => GestureDetector(
-          key: const ValueKey('mundo'),
-          onTapUp: (d) {
-            final e = z.maxWidth / mundoAncho, p = Punto(d.localPosition.dx / e, d.localPosition.dy / e);
-            final todos = [for (final (i, l) in a.lugares.indexed) (Punto(l.x, l.y).a(p), i, -1), for (final (i, v) in a.vecinas.indexed) if (v.conocida && !v.caida) (Punto(v.x, v.y).a(p), -1, i)]..sort((a, b) => a.$1.compareTo(b.$1));
-            if (todos.first.$1 < 16) elige(todos.first.$2, todos.first.$3);
-          },
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: AspectRatio(aspectRatio: mundoAncho / mundoAlto, child: CustomPaint(painter: _MundoPintor(a, lugar, aldea))),
-          ),
-        ),
-      ),
+      _ValleChico(a, lugar, aldea, alTocar: elige),
       for (final e in a.expediciones)
         _caja([
           Text('${e.gente.isEmpty && e.caidos.isEmpty ? 'Nadie' : [...e.gente, ...e.caidos].map((p) => p.nombre).join(', ')}, ${e.viaje.nombre.toLowerCase()}', style: ax(Letra.boton)),

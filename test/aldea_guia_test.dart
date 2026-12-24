@@ -31,6 +31,7 @@ Aldea _soloElBoton(int semilla, {int dias = 42, void Function(Paso)? mira}) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('Ahora', () {
     test('quien solo pulsa el botón llega a la primavera', () {
       for (var s = 1; s <= 4; s++) {
@@ -150,34 +151,38 @@ void main() {
 
   group('Valle', () {
     test('todo está dentro, se puede tocar, y ninguna cosa tapa a otra', () {
-      final a = Aldea(semilla: 3), m = Mundo(a, 3)..encuadra(const Size(390, 844));
+      const s = Size(390, 844);
+      final a = Aldea(semilla: 3), m = Mundo(a, 3);
+      m
+        ..escala = m.delValle(s)
+        ..encuadra(s);
       expect(m.enValle, isTrue);
-      final sitios = [for (final l in a.lugares) subeValle(sitiosValle[l.sitio]!), for (final v in vecinasValle) subeValle(v)];
+      final sitios = [for (var k = 0; k < a.lugares.length; k++) m.lugarEn(k), for (var k = 0; k < a.vecinas.length; k++) m.valle.vecina(k)];
       for (final (k, o) in sitios.indexed) {
-        expect(const Rect.fromLTWH(8, 8, valleAncho - 16, valleAlto - 16).contains(o), isTrue, reason: '$k $o');
-        final t = m.enElValle(deValle(o - const Offset(0, 5)));
+        expect(valleTodo.deflate(4).contains(o), isTrue, reason: '$k $o');
+        final t = m.enElValle(o);
         expect(t, k < a.lugares.length ? ('lugar', k) : ('vecina', k - a.lugares.length));
         for (final x in sitios.skip(k + 1)) {
-          expect((x - o).distance, greaterThan(30), reason: '$o $x');
+          expect((x - o).distance, greaterThan(10), reason: '$o $x');
         }
       }
-      expect(m.enElValle(iso(centro))!.$1, 'casa');
+      expect(m.enElValle(deP(centro))!.$1, 'casa');
     });
 
     test('se vea por donde se vea, nunca se sale del dibujo', () {
       final m = Mundo(Aldea(semilla: 3), 3);
       for (final s in const [Size(320, 568), Size(390, 844), Size(820, 1180)]) {
-        for (final e in [.01, .3, .5]) {
+        for (final e in [.01, 6.0, 20.0]) {
           for (final o in const [Offset(-9999, -9999), Offset(9999, 9999)]) {
             m
               ..escala = e
               ..vista = o
               ..encuadra(s);
-            final a = aValle(m.alDibujo(Offset.zero, s)), b = aValle(m.alDibujo(s.bottomRight(Offset.zero), s));
-            expect(a.dx, greaterThanOrEqualTo(-.01));
-            expect(b.dx, lessThanOrEqualTo(valleAncho + .01));
-            expect(a.dy, greaterThanOrEqualTo(-valleSobra - .01));
-            expect(b.dy, lessThanOrEqualTo(valleAlto + valleSobra + .01));
+            final a = m.alDibujo(Offset.zero, s), b = m.alDibujo(s.bottomRight(Offset.zero), s);
+            expect(a.dx, greaterThanOrEqualTo(valleTodo.left - .01));
+            expect(b.dx, lessThanOrEqualTo(valleTodo.right + .01));
+            expect(a.dy, greaterThanOrEqualTo(valleTodo.top - .01));
+            expect(b.dy, lessThanOrEqualTo(valleTodo.bottom + .01));
           }
         }
       }

@@ -14,7 +14,7 @@ class _EnCamino extends StatelessWidget {
       Container(
         decoration: _hoja(papel, sombra: 4, curva: 24),
         padding: const EdgeInsets.all(8),
-        child: ClipRRect(borderRadius: BorderRadius.circular(18), child: AspectRatio(aspectRatio: mundoAncho / mundoAlto, child: CustomPaint(painter: _MundoPintor(a, e.lugar, e.aldea)))),
+        child: _ValleChico(a, e.lugar, e.aldea),
       ),
       const SizedBox(height: 10),
       Container(

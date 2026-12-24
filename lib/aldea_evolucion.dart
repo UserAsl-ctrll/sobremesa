@@ -38,7 +38,7 @@ class Proyecto {
 
   /// Lo que da, con números.
   String get efecto {
-    if (muro) return madera > 0 ? 'Cada tramo reforzado aguanta el doble de golpes' : 'Sin un hueco, tardan media noche en entrar. Ahora, nada';
+    if (muro) return madera > 0 ? 'Cada tramo reforzado aguanta el doble de golpes' : 'Sin huecos, tardan media noche en entrar';
     final n = casa == null || casa!.que == Edificio.tienda ? 1 : casa!.nivel + 1;
     return switch (que ?? (casa?.que == Edificio.tienda ? Edificio.cabana : casa?.que)) {
       Edificio.hoguera => 'Calor para todo el mundo',

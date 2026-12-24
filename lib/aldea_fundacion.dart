@@ -42,7 +42,7 @@ extension Fundacion on Aldea {
       Hito('reunirse', 'Encontrar al resto', perdidos.isEmpty ? 'Ya estáis todos' : 'Quedan ${perdidos.length == 1 ? 'un grupo perdido' : '${perdidos.length} grupos perdidos'}. Manda a alguien, o ve tú', va(1 - perdidos.length / grupos)),
       Hito('almacen', 'Levantar el almacén', 'Para que la comida no se estropee', va(obra(Edificio.almacen))),
       Hito('techo', 'Dormir bajo techo', 'Cuatro tiendas: dieciséis camas', va(min(1, bajoTecho / tiendasFundacion))),
-      Hito('muro', 'Cerrar la empalizada', 'Tronco a tronco, hasta que no quede un hueco', va(_muroEnPie)),
+      Hito('muro', 'Cerrar la empalizada', 'Tronco a tronco, sin dejar huecos', va(_muroEnPie)),
     ];
   }
 
@@ -185,7 +185,7 @@ extension Fundacion on Aldea {
     return [
       if (hueco >= 0 && !casas.any((c) => c.que == Edificio.almacen)) casa(Edificio.almacen, 9, 'La comida se está mojando'),
       if (hueco >= 0 && tiendas < tiendasFundacion) casa(Edificio.tienda, 8, alRaso.isEmpty ? 'Faltan camas para quienes vienen' : 'Hay ${alRaso.length == 1 ? 'alguien' : '${alRaso.length} minions'} al raso'),
-      if (_muroEnPie < 1) Proyecto('Empalizada', 7, 'Por ahora, aquí entra cualquiera', 0, 0, 0, muro: true),
+      if (_muroEnPie < 1) Proyecto('Empalizada', 7, 'Aquí entra cualquiera', 0, 0, 0, muro: true),
       if (hueco >= 0 && tiendas >= tiendasFundacion && !casas.any((c) => c.que == Edificio.taller)) casa(Edificio.taller, 3, 'Sin taller, inventar y forjar cuesta el doble'),
     ];
   }
