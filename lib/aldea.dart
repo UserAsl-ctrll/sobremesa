@@ -8,10 +8,13 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'aldea_colores.dart';
 import 'aldea_guardado.dart';
 import 'aldea_guia.dart';
 import 'aldea_mapa.dart';
+import 'aldea_pincel.dart' show Texturas;
 import 'aldea_reglas.dart';
+import 'aldea_retrato.dart';
 import 'memoria.dart';
 import 'sonido.dart';
 
@@ -27,7 +30,7 @@ String _dias(double x) => x > 60 ? '+60 d' : x >= 10 ? '${x.floor()} d' : '${x.t
 
 const _guia = [
   ('Gobiernas a dieciocho personas', 'Es invierno y fuera del muro andan los muertos. Tu meta: llegar a la primavera, el día ${finInvierno + 1}, con la aldea viva y contigo al mando.'),
-  ('Eres uno más', 'Tu figura lleva capucha y una flecha encima. Toca el suelo para andar y toca a alguien para hablar, echar una mano o hacerle un regalo. El día no da para todo el mundo: elegir con quién estás también es gobernar.'),
+  ('Eres uno más', 'Tu figura lleva capa roja y corona. Toca el suelo para andar y toca a alguien para hablar, echar una mano o hacerle un regalo. El día no da para todo el mundo: elegir con quién estás también es gobernar.'),
   ('Gánate a la gente', 'Cada persona te aprecia más o menos, y se fía o no de tu palabra. Lo que prometes queda apuntado. Quien te quiere te avisa y te defiende. Quien no, primero deja de saludarte, luego habla mal de ti y al final actúa: siempre hay tiempo de arreglarlo.'),
   ('Das órdenes, no empujones', 'Llevas la economía, las leyes y las decisiones gordas. Las casas, el muro, los amores y las peleas son cosa suya: la aldea crece sola con lo que haya.'),
   ('Todo el mundo recuerda', 'Si alguien pasa hambre, pierde a un ser querido o le quitas la razón, no se le olvida. Y lo que vive le cambia: quien era alegre puede acabar con rencor, y al revés. En su ficha verás cómo era, cómo es y por qué.'),
@@ -297,8 +300,8 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     unawaited(_vuelo.forward(from: 0));
   }
 
-  void _acerca([Punto? p]) => _vuelaA(iso(p ?? a.yo.sitio), mundo.justa(_marco));
-  void _aleja([Offset? o]) => _vuelaA(o ?? iso(centro), mundo.delValle(_marco));
+  void _acerca([Punto? p]) => _vuelaA(deP(p ?? a.yo.sitio), mundo.justa(_marco));
+  void _aleja([Offset? o]) => _vuelaA(o ?? deP(centro), mundo.delValle(_marco));
 
   @override
   void initState() {
@@ -403,7 +406,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     }
     mundo.parte = _debe.clamp(0, 1);
     if (_sigue) {
-      final o = iso(mundo.donde(Mundo.tu, a.yo.sitio));
+      final o = deP(mundo.donde(Mundo.tu, a.yo.sitio));
       mundo.vista = Offset.lerp(mundo.vista, o, min(1, dt * 3))!;
       if (a.yo.destino == null) _sigue = false;
     }
@@ -448,7 +451,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     final g = mundo.graciaEn(o);
     if (g >= 0) return _curiosea(g);
     if (!a.enPie) return setState(() => _di('Todavía no te tienes en pie.'));
-    a.ve(desdeIso(o));
+    a.ve(aP(o));
     _anda();
   }
 
@@ -468,7 +471,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       _sitio = t;
     });
     // Que la tarjeta no lo tape.
-    _vuelaA(deValle(subeValle(t.$1 == 'lugar' ? sitiosValle[a.lugares[t.$2].sitio]! : vecinasValle[t.$2])) + Offset(0, _alto * .08 / mundo.escala), mundo.escala);
+    _vuelaA((t.$1 == 'lugar' ? mundo.lugarEn(t.$2) : mundo.valle.vecina(t.$2)) + Offset(0, _alto * .08 / mundo.escala), mundo.escala);
   }
 
   /// Manda ya al mejor equipo. El resto de opciones está en el panel del mundo.
@@ -546,7 +549,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     if (s != null && mundo.escala > 0) {
       mundo.margen = _alto * .5;
       final e = mundo.enValle ? mundo.justa(_marco) : mundo.escala;
-      _vuelaA(iso(s) + Offset(0, _alto * .24 / e), e);
+      _vuelaA(deP(s) + Offset(0, _alto * .24 / e), e);
     }
     mundo.avisa();
   }

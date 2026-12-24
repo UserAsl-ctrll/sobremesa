@@ -175,7 +175,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
       _elige(k);
     } else {
       _suelta();
-      a.vaSitio(desdeIso(o));
+      a.vaSitio(aP(o));
       m.suelta = false;
     }
   }
