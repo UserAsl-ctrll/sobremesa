@@ -52,7 +52,8 @@ class _PaseoState extends State<Paseo> with SingleTickerProviderStateMixin {
   }
 
   void _empieza() {
-    final a = Aldea(semilla: _semilla), (_, dia, hora) = _dias[_cual];
+    final a = Aldea(semilla: _semilla);
+    final (_, dia, hora) = _dias[_cual];
     while (a.dia < dia || a.hora < hora) {
       a.asuntos.isNotEmpty ? a.responde(0) : a.tic();
       if (a.final_ != null) break;
