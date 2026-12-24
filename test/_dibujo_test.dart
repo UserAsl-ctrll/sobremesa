@@ -1,0 +1,86 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sobremesa/aldea_bosque.dart';
+import 'package:sobremesa/aldea_casas.dart';
+import 'package:sobremesa/aldea_pincel.dart';
+import 'package:sobremesa/aldea_trastos.dart';
+import 'package:sobremesa/aldea_reglas.dart';
+import 'package:sobremesa/aldea_suelo.dart';
+
+const T = '/tmp/claude-0/s/219635311933/scratchpad/a/';
+Future<void> foto(String n, int w, int h, void Function(Canvas) f) async {
+  final g = ui.PictureRecorder();
+  f(Canvas(g));
+  final i = await g.endRecording().toImage(w, h), d = await i.toByteData(format: ui.ImageByteFormat.png);
+  File('$T$n.png').writeAsBytesSync(d!.buffer.asUint8List());
+}
+
+void main() {
+  testWidgets('bosque', (t) async {
+    await t.runAsync(() async {
+      await Texturas.carga();
+      await foto('bosque', 1500, 1300, (c) {
+        c.scale(48);
+        for (final (j, e) in [Tiempo.primavera, Tiempo.otono, Tiempo.primeras, Tiempo.invierno].indexed) {
+          c.drawRect(Rect.fromLTWH(0, j * 6.8, 32, 6.8), Texturas.de(const ['hierba', 'hierba', 'hierba', 'nieve'][j]));
+          for (var v = 0; v < 9; v++) {
+            final o = Offset(1.8 + v * 3.4, 2.0 + j * 6.8);
+            c.sombrea(redondo(o, 1.3), 2);
+            arbol(v, e).pon(c, o);
+          }
+          for (var v = 0; v < 7; v++) {
+            final o = Offset(1.5 + v * 2.6, 5.2 + j * 6.8);
+            c.sombrea(redondo(o, .85), .6);
+            piedra(v, e.nevado).pon(c, o);
+          }
+          for (var v = 0; v < 4; v++) mata(v, e).pon(c, Offset(20.5 + v * 1.6, 5.2 + j * 6.8));
+          tocon(e.nevado).pon(c, Offset(27, 5.2 + j * 6.8));
+        }
+      });
+    });
+  });
+  for (final (n, sem, giro, z, px, e) in [
+    ('valle0', 1, 0, valleTodo, 7.0, Tiempo.primavera), ('valle1', 5, 3, valleTodo, 7.0, Tiempo.invierno), //
+    ('cerca0', 1, 0, const Rect.fromLTWH(0, 10, 40, 40), 32.0, Tiempo.otono), ('cerca1', 1, 0, const Rect.fromLTWH(-14, -34, 40, 40), 32.0, Tiempo.primeras), ('cerca2', 1, 0, const Rect.fromLTWH(-6, 32, 40, 40), 32.0, Tiempo.invierno),
+  ]) {
+    testWidgets('suelo $n', (t) async {
+      await t.runAsync(() async {
+        await Texturas.carga();
+        final v = Valle(Terreno(sem, giro)), r = Stopwatch()..start();
+        await foto(n, (z.width * px).round(), (z.height * px).round(), (c) {
+          c
+            ..scale(px)
+            ..translate(-z.left, -z.top);
+          v.pinta(c, z, e, fino: px > 10);
+        });
+        print('$n ${r.elapsedMilliseconds} ms');
+      });
+    });
+  }
+  testWidgets('casas', (t) async {
+    await t.runAsync(() async {
+      await Texturas.carga();
+      await foto('casas', 1900, 1500, (c) {
+        c.scale(42);
+        c.drawRect(const Rect.fromLTWH(0, 0, 46, 24), Texturas.de('hierba'));
+        c.drawRect(const Rect.fromLTWH(0, 24, 46, 24), Texturas.de('nieve'));
+        final l = [(Edificio.tienda, 1), (Edificio.cabana, 1), (Edificio.cabana, 2), (Edificio.cabana, 3), (Edificio.almacen, 1), (Edificio.almacen, 2), (Edificio.almacen, 3), (Edificio.taller, 1), (Edificio.taller, 2), (Edificio.taller, 3), (Edificio.enfermeria, 1), (Edificio.enfermeria, 2), (Edificio.escuela, 1), (Edificio.escuela, 2), (Edificio.torre, 1), (Edificio.torre, 3), (Edificio.huerto, 1), (Edificio.huerto, 2), (Edificio.huerto, 3), (Edificio.calabozo, 1)];
+        for (final (i, (e, n)) in l.indexed) {
+          porFuera(e, n, false, i).pon(c, Offset(2.6 + i % 10 * 4.4, 2.6 + i ~/ 10 * 4.4));
+          porDentro(e, n, i).pon(c, Offset(2.6 + i % 10 * 4.4, 11.8 + i ~/ 10 * 4.4));
+          if (i < 10) porFuera(e, n, true, i + 1).pon(c, Offset(2.6 + i % 10 * 4.4, 26.6));
+        }
+        for (final (i, a) in [.1, .4, .7, .95].indexed) c.en(Offset(2.6 + i * 4.4, 31), () => obra(c, Edificio.cabana, a, i));
+        for (final (i, m) in Maquina.values.indexed) c.en(Offset(20 + i * 3, 31), () => maquina(c, m, 0));
+        c.en(const Offset(30, 31), () => puerta(c, 0, false));
+        c.en(const Offset(36, 31), () => puerta(c, .9, true));
+        for (var n = 1; n < 4; n++) {
+          for (var i = 0; i < 9; i++) trozoDeMuro(c, Offset(1.0 + i + (n - 1) * 14, 34), Offset(2.0 + i + (n - 1) * 14, 34), n, i < 5 ? 1 : i < 7 ? .5 : .1, i, n == 2);
+        }
+      });
+    });
+  });
+}
