@@ -530,6 +530,12 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       return setState(() => _sitio = t);
     }
     if (!a.enPie) return setState(() => _di('Todavía no te tienes en pie.'));
+    // Quien toca unas huellas va a mirarlas, y las lee. Quien toca una casa vieja, también va.
+    if (mundo.huellaEn(o) case final x?) {
+      setState(() => _di(x));
+    } else if (mundo.viejaEn(o)) {
+      setState(() => _di('Casa abandonada. Buen solar para construir.'));
+    }
     a.ve(aP(o));
     _anda();
   }

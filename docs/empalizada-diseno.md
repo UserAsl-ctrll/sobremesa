@@ -152,7 +152,7 @@ El suelo se guarda en trozos ya hechos (`Losas`): solo se calcula lo que aparece
 
 ### Cambiar o añadir una pieza
 
-1. En `herramientas/pintor`, una función que la dibuja: `edificios.py`, `trastos.py`, `lugares.py` o `fichas.py`.
+1. En `herramientas/pintor`, una función que la dibuja: `edificios.py`, `viejas.py`, `trastos.py`, `lugares.py`, `gente.py` o `fichas.py` (animales y criaturas).
    Un cuarto con la planta que se quiera es `recinto`: se le dan las esquinas, las puertas, las ventanas y los suelos.
 2. Una línea en `hornea.py`. Si algo no cabe en su lienzo, lo avisa.
 3. `python3 hornea.py nombre` la pinta sola. Hacen falta `skia-python`, `numpy`, `scipy` y `pillow`.
@@ -189,10 +189,25 @@ Personas vistas desde arriba, con piernas, brazos que se doblan, manos y el traj
 
 | Para | Dónde |
 |---|---|
-| Cambiar el gorro, el traje o la herramienta de un oficio | `gorro`, `traje` y `util`, en `fichas.py` |
+| Cambiar el gorro, el traje o la herramienta de un oficio | `gorro`, `traje` y `util`, en `gente.py` |
 | Cambiar cómo se mueve | `minion`, en `lib/aldea_minions.dart`. Se dice dónde va cada mano y el codo se dobla solo |
 
 Un gesto se compone de tres cosas: la postura (`Pose`), lo que salta (astillas, chispas, agua) y lo que cambia alrededor (el árbol tiembla y cae). Están en `_gestoDe`, en `lib/aldea_escena.dart`.
+
+### Huellas
+
+Quien camina deja huella: la gente, suela y tacón, izquierda y derecha; los animales y las criaturas, la suya. Se borran con las horas, y antes si hay ventisca. Cada mañana amanecen junto al muro tres rastros de animales que no se ven en el juego. Al tocar unas huellas se lee de quién son, hacia dónde van, de cuándo y en qué se conocen. Lo que se lee sale del rastro: nunca es un adorno falso.
+
+Una huella nueva es una línea en `Pisa`, en `lib/aldea_huellas.dart`: nombre, señal, tamaño, forma de andar y dibujo. Todas van en una sola imagen, así que pintar mil cuesta como pintar una.
+
+### La aldea de antes
+
+En los solares libres quedan casas de otra gente: plantas en ele y en te, con varios cuartos, helechos por dentro y vallas de cuerda. No cambian las reglas. Al construir en un solar, su casa vieja desaparece.
+
+| Para | Dónde |
+|---|---|
+| Añadir una planta | Una línea en `VIEJAS`, en `herramientas/pintor/viejas.py`, y `Vieja.plantas` en `lib/aldea_viejas.dart` |
+| Decidir dónde salen | `viejasDe`, en `lib/aldea_viejas.dart` |
 
 ### Movimiento
 

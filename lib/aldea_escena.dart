@@ -117,16 +117,22 @@ extension _Escena on MapaPintor {
   Gesto _gestoDe(Persona p, Offset o, bool fuera, Set<int> golpeados) {
     final a = m.a, reloj = m.reloj, dir = p.id.isEven, lado_ = Offset(dir ? 1 : -1, .15);
     Offset hacia(Punto x) => deP(x) - o;
+    // Dos que se han enganchado se dan de puñetazos, por turnos.
+    if (p.globo == 'rayo' && p.globoHasta > a.paso) {
+      final otra = a.gente.where((q) => q != p && q.globo == 'rayo' && q.globoHasta > a.paso && q.sitio.a(p.sitio) < 3).firstOrNull;
+      if (otra != null) return Gesto(Pose.puno, golpe: _golpe(p.id < otra.id ? 0 : 1, .7).$1, mira: hacia(otra.sitio));
+    }
     switch (p.hace) {
       case Hace.pelea:
-        final lejos = a.mejorArma == Arma.mosquete || a.mejorArma == Arma.ballesta || a.mejorArma == Arma.arco;
-        final (g, _) = _golpe(p.id, .8);
-        return Gesto(lejos ? Pose.pie : Pose.golpea, golpe: lejos ? 0 : g, arma: a.mejorArma, mira: a.zombis.isEmpty ? o - const Offset(28, 28) : hacia(a.zombis.reduce((x, y) => x.sitio.a(p.sitio) < y.sitio.a(p.sitio) ? x : y).sitio));
+        // Con qué pega cada cual lo dicen sus tiros. La llama se pinta en `_efectos`, por encima del muro.
+        final tiro = a.disparos.where((d) => d.$1.a(p.sitio) < .3).lastOrNull, hace = tiro == null ? 9.0 : a.paso + m.parte - tiro.$4;
+        final arma = m.armados[p.id] = tiro?.$3 ?? m.armados[p.id] ?? a.mejorArma, lejos = arma == Arma.mosquete || arma == Arma.ballesta || arma == Arma.arco;
+        return Gesto(Pose.golpea, golpe: lejos ? hace.clamp(0, 1) : _golpe(p.id, .8).$1, arma: arma, mira: tiro != null ? hacia(tiro.$2) : a.zombis.isEmpty ? o - const Offset(28, 28) : hacia(a.zombis.reduce((x, y) => x.sitio.a(p.sitio) < y.sitio.a(p.sitio) ? x : y).sitio));
       case Hace.fuego when p.menor && a.hora < 20:
         // Bolas de nieve por la plaza. En verde, una pelota.
         final t = (reloj * .55 + p.id * .31) % 1;
-        return Gesto(Pose.pie, mira: lado_, delante: (c, o) {
-          if (t < .4) c.bulto(redondo(o + lado_ * (.3 + t * 5), .09 + sin(t / .4 * pi) * .05), a.verde ? rojoA : Colors.white, grueso: .02, borde: .03);
+        return Gesto(Pose.lanza, golpe: t < .1 ? t * 10 : max(0, 1 - (t - .1) * 2), mira: lado_, delante: (c, o) {
+          if (t > .07 && t < .4) c.bulto(redondo(o + lado_ * (.3 + t * 5), .09 + sin(t / .4 * pi) * .05), a.verde ? rojoA : Colors.white, grueso: .02, borde: .03);
         });
       case Hace.fuego:
         final f = hacia(centro);
@@ -171,7 +177,10 @@ extension _Escena on MapaPintor {
         return Gesto(Pose.golpea, golpe: g, util: true, mira: d, delante: (c, o) => _saltan(c, o + d / max(.1, d.distance) * .8, t, const [Colors.white, Color(0xFFFFD27A), humo], fuerza: 1));
       case Oficio.constructor when p.lleva.isEmpty:
         final (g, t) = _golpe(p.id, 1.1);
+        final empuja = (reloj / 5 + p.id * .4).floor() % 3 == 0;
         final casa = a.casas.where((h) => h.enObra && h.sitio.a(p.sitio) < 3.2).firstOrNull?.sitio, d = casa == null ? o - const Offset(28, 28) : hacia(casa);
+        // A ratos suelta el martillo y empuja lo que no encaja.
+        if (empuja) return Gesto(Pose.empuja, golpe: (sin(reloj * 3 + p.id) + 1) / 2, mira: d);
         return Gesto(Pose.golpea, golpe: g, util: true, mira: d, delante: (c, o) => _saltan(c, o + d / max(.1, d.distance) * .7, t, const [Color(0xFFFFD27A), Color(0xFFF0C98A)], n: 4, fuerza: .5));
       case Oficio.herrero:
         final (g, t) = _golpe(p.id, 1.3);
@@ -179,7 +188,7 @@ extension _Escena on MapaPintor {
       case Oficio.pescador:
         // Lanza, espera, y a veces pica.
         final t = (reloj * .07 + p.id * .29) % 1, d0 = a.sabe(Invento.barca) ? Offset(dir ? 2 : -2, 1) : hacia(a.terreno.vuelve(const Punto(6.25, 49))), d = d0 / max(.1, d0.distance) * 2.6, pica = t > .82, sube = t > .9 ? (t - .9) / .1 : 0.0;
-        return Gesto(Pose.pie, util: true, mira: d, detras: a.sabe(Invento.barca) ? (c, o) => c.cosa('barco1', o, giro: d.direction) : null, delante: (c, o) {
+        return Gesto(pica ? Pose.tira : Pose.pie, golpe: (sin(reloj * 9) + 1) / 2, util: true, mira: d, detras: a.sabe(Invento.barca) ? (c, o) => c.cosa('barco1', o, giro: d.direction) : null, delante: (c, o) {
           final f = o + d + Offset(0, sin(reloj * (pica ? 14 : 2) + p.id) * (pica ? .08 : .03)), punta = o + d / 2.6 * .95, cae = Offset.lerp(f, punta, sube)!, onda = (reloj * (pica ? 3 : .5) + p.id * .2) % 1;
           c.drawLine(punta, cae, raya(const Color(0xCCF1F3F5), .025));
           if (sube > 0) {
@@ -193,7 +202,7 @@ extension _Escena on MapaPintor {
       case Oficio.cazador:
         // Acecha, apunta y suelta. El ciervo a veces se entera.
         final t = (reloj * .09 + p.id * .23) % 1, d = Offset(dir ? 2.9 : -2.9, dir ? -.4 : .6), pone = t > .35;
-        return Gesto(pone ? Pose.pie : Pose.agachada, util: pone, mira: d, detras: (c, o) {
+        return Gesto(pone ? Pose.golpea : Pose.agachada, golpe: t < .72 ? 0 : 1, util: pone, mira: d, detras: (c, o) {
           final huye = t > .8 ? (t - .8) * 5 : 0.0;
           if (huye < .95) bicho(c, o + d * (1 + huye * 1.6), Especie.ciervo, 0, giro: d.direction + (huye > 0 ? 0 : .8), anda: huye > 0 ? reloj * 20 : null);
         }, delante: (c, o) {
@@ -228,8 +237,8 @@ extension _Escena on MapaPintor {
     final y = a.yo, viene = m.antes[Mundo.tu], d = viene == null ? Offset.zero : deP(y.sitio) - deP(viene), va = d.distance > .03, con = y.con < 0 ? null : a.persona(y.con), pinta = Pinta.tuya(y.color);
     if (a.fuera) return;
     if (!a.enPie) {
-      // Fuera de combate: en el suelo, con una manta, hasta que te despiertas.
-      suma(o.dy, () => durmiente(c, o, pinta, saco: true, respira: (sin(m.reloj * 1.5) + 1) / 2));
+      // Fuera de combate: en el suelo, hasta que te despiertas.
+      suma(o.dy, () => tumbado(c, o, pinta, giro: -.6, esc: talla));
       return;
     }
     final ayuda = y.ayuda && !va ? con?.oficio : null, golpea = const {Oficio.lenador, Oficio.cantero, Oficio.constructor, Oficio.herrero, Oficio.carnicero}.contains(ayuda);
@@ -244,7 +253,7 @@ extension _Escena on MapaPintor {
     }
     suma(o.dy + .01, () {
       _anillo(c, o, m.reloj, r: .56 * talla);
-      minion(c, o, pinta, giro: giro, anda: va ? pie : null, pose: golpea ? Pose.golpea : ayuda != null ? Pose.agachada : Pose.pie, golpe: g, util: ayuda, esc: talla);
+      minion(c, o, pinta, giro: giro, anda: va ? pie : null, corre: a.ataque, pose: golpea ? Pose.golpea : ayuda != null ? Pose.agachada : Pose.pie, golpe: g, util: ayuda, esc: talla);
     });
   }
 

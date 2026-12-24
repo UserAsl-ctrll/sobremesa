@@ -15,6 +15,8 @@ import 'aldea_bosque.dart';
 import 'aldea_casas.dart';
 import 'aldea_colores.dart';
 import 'aldea_gracias.dart';
+import 'aldea_huellas.dart';
+import 'aldea_viejas.dart';
 import 'aldea_lugares.dart';
 import 'aldea_minions.dart';
 import 'aldea_pincel.dart';
@@ -50,6 +52,17 @@ class Efecto {
   final Offset sitio;
   final double nace;
   final Color color;
+}
+
+/// Quien ha caído, gente o criatura. Se queda en el suelo un rato y se va borrando.
+class Caido {
+  Caido(this.sitio, this.giro, this.nace, {this.pinta, this.tipo = Muerto.normal, this.id = 0});
+  final Offset sitio;
+  final double giro, nace;
+  final Pinta? pinta;
+  final Muerto tipo;
+  final int id;
+  double get dura => pinta == null ? 7 : 16;
 }
 
 /// Lo que se ve: la aldea y desde dónde se mira.
@@ -94,6 +107,15 @@ class Mundo extends ChangeNotifier {
   double temblor = 0;
   final efectos = <Efecto>[];
 
+  /// Quien está en el suelo, y cuándo le han dado a cada cual.
+  final caidos = <Caido>[], heridos = <int, double>{};
+
+  /// Lo que se ha pisado.
+  final huellas = Huellas();
+
+  /// El arma con la que se ha visto pelear a cada cual.
+  final armados = <int, Arma>{};
+
   /// Tu número en `antes`.
   static const tu = -2;
   void avisa() => notifyListeners();
@@ -129,8 +151,20 @@ class Mundo extends ChangeNotifier {
 
   void avanza() {
     antes = {for (final p in a.gente) p.id: p.sitio, for (final x in a.zombis) x.id: x.sitio, for (final b in a.bichos) b.id: b.sitio, tu: a.yo.sitio};
-    final obras = {for (final h in a.casas) h.parcela: h.nivel}, faltaban = [...a.perdidos];
+    final obras = {for (final h in a.casas) h.parcela: h.nivel}, faltaban = [...a.perdidos], estaban = [...a.gente], venian = [...a.zombis], salud = {for (final p in a.gente) p.id: p.salud};
     a.tic();
+    _pisan();
+    caidos.removeWhere((x) => reloj - x.nace > x.dura);
+    for (final p in estaban) {
+      if (a.gente.contains(p)) {
+        if (p.salud < salud[p.id]! - 4) heridos[p.id] = reloj;
+      } else if (a.rollo.vecino(p.id)?.muerto ?? false) {
+        caidos.add(Caido(deP(p.sitio), _giros[p.id] ?? pi / 2, reloj, pinta: Pinta.de(p), id: p.id));
+      }
+    }
+    for (final x in venian) {
+      if (x.tipo != Muerto.hinchado && !a.zombis.contains(x) && a.sucesos.any((s) => s.$2 == 'muere' && s.$3 == a.paso && s.$1.a(x.sitio) < .1)) caidos.add(Caido(deP(x.sitio), _giros[x.id] ?? pi / 2, reloj, tipo: x.tipo, id: x.id.abs()));
+    }
     // Lo que ha cambiado se nota: una casa que se termina, un grupo que aparece, un golpe en el muro.
     for (final h in a.casas) {
       if (h.nivel <= (obras[h.parcela] ?? 0)) continue;
@@ -157,6 +191,30 @@ class Mundo extends ChangeNotifier {
           temblor = max(temblor, .3);
       }
     }
+  }
+
+  /// Quien se ha movido deja huella: la gente, por fuera de las casas; los animales sueltos y lo que viene de noche, por donde sea.
+  void _pisan() {
+    final ya = a.paso.toDouble(), borra = a.ventisca ? .25 : 1.0;
+    void anda(int id, Punto al, Pisa que, double dura, [double esc = 1]) {
+      final de = antes[id];
+      if (de == null) return;
+      final o = deP(de), z = deP(al), d = (z - o).distance;
+      if (d < .05 || d > 4 || que == Pisa.bota && a.casas.any((h) => h.hecha && h.que != Edificio.hoguera && (h.sitio.x - al.x).abs() < 1.7 && (h.sitio.y - al.y).abs() < 1.7)) return;
+      huellas.anda(id, que, o, z, ya, dura * borra, esc: esc);
+    }
+
+    for (final p in a.gente) {
+      anda(p.id, p.sitio, Pisa.bota, 18, p.menor ? .8 : 1.12);
+    }
+    if (a.enPie && !a.fuera) anda(tu, a.yo.sitio, Pisa.bota, 18, 1.2);
+    for (final b in a.bichos) {
+      if (b.especie != Especie.gallina && b.especie != Especie.cabra) anda(b.id, b.sitio, Pisa.de(b.especie), b.especie == Especie.perro ? 18 : 50, 1.15);
+    }
+    for (final x in a.zombis) {
+      anda(x.id, x.sitio, x.tipo == Muerto.saqueador ? Pisa.bota : const [Pisa.muerto, Pisa.seta, Pisa.bicho][a.plaga.index], 60, tallaDe(x.tipo));
+    }
+    huellas.limpia(ya);
   }
 
   Punto donde(int id, Punto s) {
@@ -260,6 +318,15 @@ class Mundo extends ChangeNotifier {
   }
 
   Offset centroDe(int k) => deP(_aLaVista(this)[k].$3);
+
+  /// ¿Hay una casa vieja en ese punto?
+  bool viejaEn(Offset toque) => enPie(a).any((v) => (v.sitio - toque).distance < 1.5);
+
+  /// Lo que cuentan las huellas que hay en un punto, si las hay.
+  String? huellaEn(Offset toque) {
+    final p = huellas.en(toque, max(.5, 16 / max(escala, 1)), a.paso + parte);
+    return p == null ? null : Huellas.cuenta(p, a.paso + parte, (o) => valle.agua(o.dx, o.dy) > 0);
+  }
 
   /// Hacia dónde de la pantalla queda la curiosidad `k`, contado desde la aldea.
   String rumboDe(int k) {
@@ -394,6 +461,7 @@ class MapaPintor extends CustomPainter {
         copas.add((o, .56 + .12 * talla, m.valle.variante(x, y, k), k));
       }
     }
+    final viejas = mios ? [for (final v in enPie(a)) if (ve(v.sitio)) v] : const <Vieja>[];
     c.capaDeSombras(amplia, () {
       _muro(c, a, nevado, ve, sombra: true);
       for (final (o, k) in piedras) {
@@ -402,10 +470,19 @@ class MapaPintor extends CustomPainter {
       for (final h in a.casas) {
         if (ve(deP(h.sitio))) c.en(deP(h.sitio), () => c.sombraDe(_piezaDe(h), Offset.zero, esc: _talla(h)), giro: giroDe(h.que, h.parcela));
       }
+      for (final v in viejas) {
+        c.sombraDe(v.pieza, v.sitio);
+      }
       for (final (o, r, v, _) in copas) {
         c.sombraDe(arbol(v, t), o, esc: r);
       }
     });
+    // ---- Lo que se ha pisado.
+    if (mios && !m.cine && !lejos) {
+      m.huellas
+        ..amanece(m.semilla, a.dia, a.muro.isEmpty ? 12 : a.radio.toDouble(), (o) => m.valle.agua(o.dx, o.dy) < -.12 && m.valle.roca(o.dx, o.dy) < .1 && a.terreno.bosque.every((b) => (Offset(b.$1, b.$2) - o).distanceSquared > .8))
+        ..pinta(c, a.paso + m.parte, nevado, ve);
+    }
     for (final (o, k) in piedras) {
       c.pieza(piedra(k, nevado), o, esc: .55);
     }
@@ -430,6 +507,24 @@ class MapaPintor extends CustomPainter {
       }
     }
 
+    // ---- Las casas de quien vivió aquí antes.
+    for (final v in viejas) {
+      c.en(v.sitio, () {
+        if (!lejos) _matas(c, 1.45, 1.42, 700 + v.k * 31, t);
+        c.pieza(v.pieza, Offset.zero);
+        if (nevado) c.pieza('${v.pieza}_n', Offset.zero);
+        for (final (que, o, g) in v.cuerdas) {
+          c.pieza(que, o, giro: g);
+        }
+      }, giro: v.giro);
+    }
+
+    if (mios) {
+      for (final (que, o, g) in cuerdasDeCalle(a)) {
+        if (ve(o)) c.cosa(que, o, giro: g, alto: .3);
+      }
+    }
+
     // ---- Los edificios, siempre abiertos: se ve lo que pasa dentro.
     final hechas = <Casa>[];
     bool bajo(Casa h, Punto p) => (h.sitio.x - p.x).abs() < 1.5 && (h.sitio.y - p.y).abs() < 1.5;
@@ -450,6 +545,13 @@ class MapaPintor extends CustomPainter {
     final cosas = <(double, void Function())>[], duermen = <(Offset, int)>[], golpeados = <int>{};
     // De lejos se exagera a la gente, para que se vea que hay alguien.
     final talla = (13 / (e * .75)).clamp(1.0, 2.1);
+    if (mios) {
+      for (final x in m.caidos) {
+        final t = reloj - x.nace, alfa = ((x.dura - t) / 2).clamp(0.0, 1.0);
+        if (alfa <= 0 || !ve(x.sitio)) continue;
+        x.pinta == null ? abatida(c, x.sitio, x.tipo, a.plaga.index, x.id, giro: x.giro, t: t * 2.6, esc: talla, alfa: alfa) : tumbado(c, x.sitio, x.pinta!, giro: x.giro, t: t * 2.2, esc: talla, alfa: alfa);
+      }
+    }
     for (final b in a.bichos) {
       if (!mios && !b.vive) continue;
       final o = deP(m.donde(b.id, b.sitio));
@@ -458,7 +560,7 @@ class MapaPintor extends CustomPainter {
       final g = m._gira(b.id, va ? d.direction : m._giros[b.id] ?? b.id * 2.4, dt), pie = m.zancada(b.id, o, dt), mueve = va ? pie : null;
       cosas.add((o.dy, () => bicho(c, o, b.especie, b.id, giro: g + (va ? 0 : sin(reloj * .4 + b.id) * .25), anda: mueve, esc: talla)));
     }
-    final conocidas = {for (final f in a.conocidas) f.bando};
+    final conocidas = {for (final f in a.conocidas) f.bando}, ataca = a.ataque;
     for (final p in a.gente) {
       final o = deP(m.donde(p.id, p.sitio));
       if (!ve(o)) continue;
@@ -481,14 +583,16 @@ class MapaPintor extends CustomPainter {
       final rumbo = va ? deP(p.destino!) - deP(p.sitio) : cercaTuyo ? (p.fase > 0 ? o - tu : tu - o) : g?.mira ?? Offset(sin(reloj * .13 + p.id * 2.1), 1.2);
       final giro = m._gira(p.id, rumbo.distance < .01 ? pi / 2 : rumbo.direction, dt), fiesta = p.globo == 'fiesta' && p.globoHasta > a.paso;
       final lleva = p.lleva == 'tabla' ? 'tabla' : p.carga < 1 || !va && (p.hace == Hace.trabaja || p.hace == Hace.almuerzo) ? '' : p.lleva == 'comida' && p.oficio == Oficio.pescador ? 'pescado' : p.lleva;
+      final golpeada = (reloj - (m.heridos[p.id] ?? -9)) / .55, corre = va && ((ataca && p.hace != Hace.trabaja) || p.hace == Hace.huye || p.hace == Hace.rescate || p.menor && p.hace != Hace.escuela);
       cosas.add((o.dy, () {
         if (p.id == m.elegida) _anillo(c, o, reloj, k: Colors.white, r: .56 * talla, lleva: a.tarea(p).$2);
         g?.detras?.call(c, o);
         minion(c, o, pinta,
             giro: giro,
             anda: va ? pie : null,
-            pose: g?.pose ?? Pose.pie,
-            golpe: g?.golpe ?? 0,
+            corre: corre,
+            pose: golpeada < 1 ? Pose.herida : g?.pose ?? Pose.pie,
+            golpe: golpeada < 1 ? golpeada : g?.golpe ?? 0,
             arma: protesta ? null : g?.arma ?? (va && p.oficio == Oficio.guardia ? a.mejorArma : null),
             util: (g?.util ?? va && p.hace == Hace.trabaja && lleva.isEmpty) ? p.oficio : null,
             lleva: g?.pose == Pose.golpea ? '' : lleva,
@@ -497,7 +601,7 @@ class MapaPintor extends CustomPainter {
             panuelo: p.bando != null && conocidas.contains(p.bando) ? Color(p.bando!.color) : null);
         g?.delante?.call(c, o);
         if (protesta) _pancarta(c, o, a.guerra, reloj + p.id);
-        if (p.globo == 'rayo' && p.globoHasta > a.paso && !quieto) _polvareda(c, o, reloj);
+        if (p.globo == 'rayo' && p.globoHasta > a.paso && !quieto) _polvareda(c, o, reloj, alfa: .45);
       }));
     }
     if (mios && !m.lejos) _tu(c, a, o: tu, suma: (k, f) => cosas.add((k, f)), dt: dt, talla: talla);

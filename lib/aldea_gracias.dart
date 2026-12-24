@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import 'aldea_bosque.dart';
+import 'aldea_huellas.dart';
 import 'aldea_minions.dart';
 import 'aldea_pincel.dart';
 import 'aldea_reglas.dart';
@@ -31,16 +32,11 @@ class Gracia {
 }
 
 /// Huellas, de un sitio a otro.
-void _rastro(Canvas c, Offset a, Offset b) {
-  final d = b - a, n = (d.distance / .28).floor(), l = Offset(-d.dy, d.dx) / d.distance * .07;
-  for (var k = 0; k <= n; k++) {
-    c.drawOval(Rect.fromCenter(center: a + d * (k / n) + (k.isEven ? l : -l), width: .11, height: .09), Paint()..color = const Color(0x40243050));
-  }
-}
+void _rastro(Canvas c, Aldea al, Offset a, Offset b, Pisa que) => pintaHuellas(c, camina(que, [a, Offset.lerp(a, b, .5)! + Offset(-(b - a).dy, (b - a).dx) * .08, b]), !al.verde, (_) => 1);
 
 final gracias = <Gracia>[
-  Gracia('ciervo', (_) => 'Te mira. Lleva así desde el martes.', (c, t, _, tu) {
-    _rastro(c, const Offset(-3, -1.4), const Offset(-.5, -.1));
+  Gracia('ciervo', (_) => 'Te mira. Lleva así desde el martes.', (c, t, a, tu) {
+    _rastro(c, a, const Offset(-3, -1.4), const Offset(-.5, -.1), Pisa.ciervo);
     bicho(c, Offset.zero, Especie.ciervo, 0, giro: tu.direction, esc: 1.15);
   }),
   Gracia('esqui', (_) => 'Pasó por los dos lados del árbol. A la vez.', (c, _, _, _) {
@@ -56,15 +52,15 @@ final gracias = <Gracia>[
       ..cosa(arbol(6, Tiempo.invierno), const Offset(-.8, -.4), esc: .62)
       ..cosa('g_esquis', const Offset(2.3, 1.2));
   }),
-  Gracia('conejo', (_) => 'Dos orejas y una opinión sobre vuestra empalizada.', (c, t, _, _) {
+  Gracia('conejo', (_) => 'Dos orejas y una opinión sobre vuestra empalizada.', (c, t, a, _) {
     final sale = t % 7 < 4.5;
-    _rastro(c, const Offset(2.6, -1.2), const Offset(.5, -.1));
+    _rastro(c, a, const Offset(2.6, -1.2), const Offset(.5, -.1), Pisa.conejo);
     c.cosa(sale ? 'g_hoyo1' : 'g_hoyo0', Offset.zero);
   }),
   Gracia('muneco', (a) => a.dia < 12 ? 'Un muñeco de nieve. Ayer estaba un poco más lejos.' : a.dia < 24 ? 'Cada mañana amanece más cerca. Nadie le ha visto andar.' : 'Ha llegado. No llama. Solo espera.', (c, _, _, _) => c.cosa('muneco', Offset.zero),
       sitio: (a) => Punto(31.4, min(53, max(45.6, 53 - max(0, a.dia - 4) * .32)))),
-  Gracia('pinguino', (_) => 'Le vendieron un billete al Polo Sur. Pide hablar con alguien.', (c, t, _, _) {
-    _rastro(c, const Offset(2.7, .9), const Offset(.5, .2));
+  Gracia('pinguino', (_) => 'Le vendieron un billete al Polo Sur. Pide hablar con alguien.', (c, t, a, _) {
+    _rastro(c, a, const Offset(2.7, .9), const Offset(.5, .2), Pisa.pato);
     c
       ..cosa('g_pinguino', Offset(0, sin(t * 2) * .02))
       ..cosa('g_maleta', const Offset(.68, .22));
@@ -84,11 +80,8 @@ final gracias = <Gracia>[
       ..linea(1.7, 1.15, b.dx, b.dy, const Color(0xFFF3EBDD), .025)
       ..bulto(redondo(b, .1), const Color(0xFFD23B3B), grueso: .02, borde: .035);
   }, sitio: (_) => const Punto(11.5, 51.2)),
-  Gracia('cabra', (_) => 'Sigue un rastro fresco. Es el suyo.', (c, t, _, _) {
-    for (var k = 0; k < 40; k++) {
-      final g = k * pi / 20;
-      c.drawOval(Rect.fromCenter(center: Offset(cos(g), sin(g) * .9) * (k.isEven ? 1.55 : 1.4), width: .11, height: .09), Paint()..color = const Color(0x40243050));
-    }
+  Gracia('cabra', (_) => 'Sigue un rastro fresco. Es el suyo.', (c, t, a, _) {
+    pintaHuellas(c, camina(Pisa.cabra, [for (var k = 0; k <= 40; k++) Offset(cos(k * pi / 20), sin(k * pi / 20) * .9) * 1.47]), !a.verde, (_) => 1);
     final g = t * .5;
     bicho(c, Offset(cos(g), sin(g) * .9) * 1.47, Especie.cabra, 0, giro: g + pi / 2, anda: t * 8);
   }),

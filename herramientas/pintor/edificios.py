@@ -91,9 +91,9 @@ def porche(L,x0,y0,x1,y1,s=1,postes=(),k=(150,110,76),vert=True,baranda=()):
 def viga(L,x0,y0,x1,y1,g=.2,k=MAD,h=.6):
     T=hypot(x1-x0,y1-y0)
     with L.en(x0,y0,atan2(y1-y0,x1-x0)): L.pieza(rect(0,-g/2,T,g,.02),k,h,.042,.05)
-def helecho(L,x,y,r=.5,s=1,k=(62,118,70)): planta(L,x,y,r,s,k);planta(L,x+.04,y-.03,r*.62,s+3,tono(k,1.3))
+def helecho(L,x,y,r=.5,s=1,k=None): fronda(L,x,y,r*1.35,s,k)
 # ---------------------------------------------------------------- Más cosas de casa
-def maceta(L,x,y,r=.2,s=1,k=(72,136,78)): L.pieza(circ(x,y,r),(176,100,70),.35,.035,.05);planta(L,x,y,r*1.7,s,k)
+def maceta(L,x,y,r=.2,s=1,k=(72,136,78)): L.pieza(circ(x,y,r),(176,100,70),.35,.035,.05);fronda(L,x,y,r*1.9,s)
 def cubo(L,x,y,r=.17,k=(86,140,170)): L.pieza(circ(x,y,r),(150,108,74),.4,.036,.05);L.pieza(circ(x,y,r*.72),k,.3,.02,.04)
 def baul(L,x,y,g=0,k=(128,80,52)):
     with L.en(x,y,g):

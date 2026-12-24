@@ -95,10 +95,10 @@ class Lienzo:
         if dentro: dentro()
         def borde(d,k,a):
             q=skia.Path(p);q.offset(d,-d);s.C.save();s.C.clipPath(q,skia.ClipOp.kDifference,True);s.mancha(p,k,a);s.C.restore()
-        if sombra: borde(canto*.95,tono(c,.5),int(min(255,265*sombra+60)));borde(canto*.42,tono(c,.34),150)
-        if brillo and canto>.045: borde(-canto*.42,tuple(min(255,v*1.2+34) for v in c),int(min(255,300*brillo)))
+        if sombra: borde(canto*.85,tono(c,.68),255)
+        if brillo and canto>.045: borde(-canto*.4,tuple(min(255,v*1.14+18) for v in c),int(min(255,360*brillo)))
         s.C.restore()
-        if g: s.tinta(p,g*1.18,248,(26,18,22),.012)
+        if g: s.tinta(p,g*1.3,255,(26,18,22),.006)
     def imagen(s,rgba,h,x,y,w,hh):
         """Pega una estampa hecha a píxeles, con su altura."""
         i=skia.Image.fromarray(np.ascontiguousarray(rgba),colorType=skia.kRGBA_8888_ColorType,copy=True) if True else None
@@ -182,10 +182,10 @@ def revela_pieza(L,papel=True):
         q[e:,:-d if d else None]=z[:L.H-e,d:];som=np.maximum(som,np.clip((q-z-k/S*1.45)*5,0,1))
     som=nd.gaussian_filter(som,S*.035)
     ao=np.clip(np.clip(nd.gaussian_filter(z,S*.13)-z,0,1.2)*.55+np.clip(nd.gaussian_filter(z,S*.5)-z,0,1.6)*.34,0,.62)
-    f=(1-.56*som)*(1-ao);c=c*np.stack([f**1.12,f**1.02,f**.84],-1);yy,xx=np.mgrid[0:L.H,0:L.W].astype(np.float32)
+    f=(1-.56*som)*(1-ao);luz=1-.42*(som>.5) if L.cel else f;c=c*np.stack([luz**1.12,luz**1.02,luz**.84],-1);yy,xx=np.mgrid[0:L.H,0:L.W].astype(np.float32)
     for x,y,r,fu,k in L.luces:
         g=(np.clip(1-np.hypot(xx-x,yy-y)/r,0,1)**1.7*fu)[...,None];c=c*(1+g*np.array(k)/255*.75)+g*np.array(k)*.10
-    if papel: c*=(.955+.09*fbm(xx/S*3.2+fbm(xx/S,yy/S,8,2)*3,yy/S*1.4,9,3))[...,None]
+    if papel and not L.cel: c*=(.955+.09*fbm(xx/S*3.2+fbm(xx/S,yy/S,8,2)*3,yy/S*1.4,9,3))[...,None]
     g=c.mean(-1,keepdims=True);c=(g+(c-g)*.90)*np.array([1.03,1.0,.97])
     o=np.zeros((L.H,L.W,4),np.uint8);o[...,:3]=np.clip(c,0,255);o[...,3]=a*255
     q=np.clip((1-f)/.62,0,1);q=np.where(a>.6,np.maximum(q,.9*a*(z>.12)),q);s=np.zeros((L.H,L.W,4),np.uint8);s[...,:3]=(10,13,28);s[...,3]=q*255

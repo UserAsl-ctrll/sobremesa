@@ -64,6 +64,9 @@ void main() {
 
   // ---- Tierra.
   float d = f.g * 2. + (fle - .5) * 1.25 + (wx - .5) * .9;
+  // La hierba que bordea el camino, más viva y con su propio borde.
+  a = f.g * 2. + (fle - .5) * .8 + (m(p * .5 + 27.) - .5) * 3.4;
+  c = mix(c, mix(vec3(134., 184., 66.), vec3(166., 170., 68.), uTiempo.y) * (.92 + .16 * pin), .66 * smoothstep(-1.7, -1.6, a)) * (1. - .16 * fino * raya(a + 1.7, .07));
   d = max(d, (m(p * .7 + 31.) - .655) * 7. + (fle - .5) * 1.1);
   vec3 t = vec3(144., 124., 93.) * (.84 + .32 * m(p * .8 + vec2(wx, wy) + 3.)) * (.95 + .1 * pin);
   t = mix(t, vec3(168., 148., 113.), .45 * smoothstep(.55, .59, m(p * .6 + 17.) + (fle - .5) * .2));
