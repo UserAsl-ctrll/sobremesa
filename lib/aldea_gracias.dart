@@ -34,8 +34,8 @@ List<String> _alReves(List<String> f) {
   return [for (final x in f) x.padRight(w, '.').split('').reversed.join()];
 }
 
-/// Las marcas se pintan en una hoja de 96 × 64, con el centro en medio.
-const _hojaX = 48, _hojaY = 32;
+/// Las marcas se pintan en una hoja de 96 × 96, con el centro en medio.
+const _hojaX = 48, _hojaY = 48;
 const _marca = Color(0xFFC3D1DA);
 void _rastro(Lienzo l, double x0, double y0, double x1, double y1) {
   final n = (Offset(x1 - x0, y1 - y0).distance / 4).floor();
@@ -61,7 +61,7 @@ final gracias = <Gracia>[
   Gracia('ciervo', (_) => 'Te mira. Lleva así desde el martes.', (t, _, tu) => [(Gente.animal(Especie.ciervo, 0, paso: t % 6 > 5.7 ? 1 : 0, izquierda: tu.dx < 0), Offset.zero)], suelo: (l) => _rastro(l, -40, -18, -6, -1)),
   Gracia('esqui', (_) => 'Pasó por los dos lados del árbol. A la vez.', (_, _, _) => [(Maquetas.arbol(2, false), const Offset(-10, -8)), (_cromo('clavado', _clavado), const Offset(26, 14))], suelo: (l) {
     for (var k = -44; k < 24; k++) {
-      final y = k * .5 + 2, abre = 1.6 + 5 * exp(-pow((k + 10) / 7, 2));
+      final y = k * .5 + 2, abre = 1.6 + 9 * exp(-pow((k + 10) / 8, 2));
       l
         ..punto(_hojaX + k, _hojaY + y - abre, _marca)
         ..punto(_hojaX + k, _hojaY + y + abre, _marca);
@@ -77,11 +77,11 @@ final gracias = <Gracia>[
   Gracia('yeti', (_) => 'No pica nada. Lleva desde 1987.', (t, _, _) => [(_cromo('yeti', _yeti), Offset(0, t % 4 < .3 ? 1 : 0))], sitio: (_) => const Punto(11.5, 51.5)),
   Gracia('cabra', (_) => 'Sigue un rastro fresco. Es el suyo.', (t, _, _) {
     final g = t * .5;
-    return [(Gente.animal(Especie.cabra, 0, paso: (t * 5).floor() % 2, izquierda: sin(g) > 0), Offset(cos(g) * 22, sin(g) * 11))];
+    return [(Gente.animal(Especie.cabra, 0, paso: (t * 5).floor() % 2, izquierda: sin(g) > 0), Offset(cos(g) * 22, sin(g) * 20))];
   }, suelo: (l) {
     for (var k = 0; k < 34; k++) {
       final g = k * pi / 17, r = k.isEven ? 22 : 20;
-      l.caja(_hojaX + cos(g) * r, _hojaY + sin(g) * r / 2, 2, 1, _marca);
+      l.caja(_hojaX + cos(g) * r, _hojaY + sin(g) * r * .92, 2, 1, _marca);
     }
   }),
   Gracia('helado', (_) => 'Congelado el primer día. Ha parpadeado. ¿No?', (t, _, _) => [(t % 8 > 7.7 ? _cromo('helado2', [for (final f in _helado) f.replaceAll('vkvk', 'vvvk')]) : _cromo('helado', _helado), Offset.zero)]),
@@ -104,7 +104,7 @@ final gracias = <Gracia>[
     }
   }),
   Gracia('ovni', (a) => a.noche ? 'Prueban con la cabra. La cabra, tranquila.' : 'Un círculo perfecto. Esta noche, a mirar.', (t, a, _) => a.noche ? [(_cromo('ovni', _ovni), Offset(sin(t) * 2, -34 + sin(t * 1.7) * 2)), (Gente.animal(Especie.cabra, 0), Offset(sin(t) * 2, -10 + sin(t * .9) * 7))] : const [], suelo: (l) {
-    l.elipse(_hojaX * 1.0, _hojaY * 1.0, 24, 12, (u, v) {
+    l.elipse(_hojaX * 1.0, _hojaY * 1.0, 24, 23, (u, v) {
       final d = u * u + v * v;
       return d > .78 || d > .3 && d < .46 ? _marca : null;
     });
@@ -138,10 +138,10 @@ Punto _claro(int semilla, int k) => (_claros[semilla] ??= () {
           var malo = 0.0;
           for (final (x, y, t) in bosque) {
             if (t < 0) continue;
-            final u = ((x - y) - (p.x - p.y)).abs() * 8, v = ((x + y) - (p.x + p.y)) * 4;
-            if (u < 34 && v > -14 && v < 60) malo += u < 20 && v > 0 && t < 5 && v < Maquetas.alturas[t] ? 5 : 1;
+            final u = (x - p.x).abs() * casilla, v = (y - p.y) * casilla;
+            if (u < 36 && v.abs() < 40) malo += u < 20 && v > -8 && v < 26 && t < 5 ? 5 : 1;
           }
-          final gana_ = -malo * 3 - i * .01 - ((p.x - p.y).abs() > 20 ? 1.5 : 0);
+          final gana_ = -malo * 3 - i * .01 - ((p.x - 28).abs() > 18 ? 1.5 : 0);
           if (gana_ > nota) {
             nota = gana_;
             mejor = p;

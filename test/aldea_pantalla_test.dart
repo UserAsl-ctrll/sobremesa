@@ -95,7 +95,7 @@ void main() {
         final tipo = a.asuntos.first.tipo, n = a.asuntos.length;
         await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: a, semilla: 1, memoria: m)), tam: tam, letra: letra);
         expect(find.text(a.asuntos.first.titulo), findsOneWidget, reason: tipo);
-        await comprueba(t, tipo);
+        await retrata(t, 'c_$tipo${tam.width.toInt()}_$letra');
         await t.ensureVisible(k('opcion0'));
         await t.tap(k('opcion0'));
         await t.pump();
@@ -110,6 +110,7 @@ void main() {
       await pon(t, (m) => _app(AldeaPantalla(memoria: m)), tam: tam, letra: letra);
       await pulsa(t, 'aldea_nueva');
       await pulsa(t, 'abrigo2');
+      await retrata(t, 'c_empieza${tam.width.toInt()}_$letra');
       await pulsa(t, 'elige_cruel');
       expect(find.text('${Invierno.cruel.texto}.'), findsOneWidget);
       await pulsa(t, 'gobierno_comunismo');
@@ -120,7 +121,7 @@ void main() {
       }
       await pon(t, (m) => _app(AldeaFinal(a: a)), tam: tam, letra: letra);
       expect(find.text(a.final_!), findsWidgets);
-      await comprueba(t, 'final');
+      await retrata(t, 'c_final${tam.width.toInt()}_$letra');
       expect(t.takeException(), isNull);
     });
   }

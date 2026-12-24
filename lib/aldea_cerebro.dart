@@ -2,7 +2,7 @@ part of 'aldea_reglas.dart';
 
 /// El cerebro de cada persona: pequeño, dentro del móvil y sin internet.
 ///
-/// Dos veces al día, cada cual decide qué hace con su rato. Tiene siete ideas y siente nueve cosas. A cada pareja de idea y
+/// Dos veces al día, cada cual decide qué hace con su rato. Tiene siete ideas y siente diez cosas. A cada pareja de idea y
 /// sensación le da un peso: suman lo que espera sacar de esa idea ahora mismo, y elige la que más promete, con algo de capricho.
 /// Al acabar mira cómo le ha ido de verdad y corrige los pesos (regresión en línea). También aprende de lo que le dices tú y de
 /// lo que ve hacer a quien aprecia. Al nacer, o al llegar, los pesos salen de su carácter o de sus padres.
@@ -26,7 +26,7 @@ enum Idea {
 }
 
 /// Lo que se siente, de 0 a 1, y cómo se cuenta.
-const sentidos = ['es su costumbre', 'tiene hambre', 'le pesa el cansancio', 'lleva mucho tiempo a solas', 'tiene miedo', 'falta comida en el almacén', 'alguien que quiere está mal', 'te aprecia', 'el muro está tocado'];
+const sentidos = ['es su costumbre', 'tiene hambre', 'le pesa el cansancio', 'lleva mucho tiempo a solas', 'tiene miedo', 'falta comida en el almacén', 'alguien que quiere está mal', 'te aprecia', 'el muro está tocado', 'sabe que le obligas'];
 
 /// Lo que hay en la cabeza de alguien. `w` tiene un peso por cada idea y sensación.
 class Seso {
@@ -64,14 +64,19 @@ class Seso {
     }
   }
 
-  /// Un byte por peso, y detrás los de lo que sentía: 74 en total.
+  /// Un byte por peso, y detrás los de lo que sentía: 82 en total.
   List<dynamic> aJson() => [
         base64Encode([for (final x in w) (x * 25).round() + 128, cansa.round(), sola.round(), if (idea != null) for (final x in sintio) (x * 10).round()]),
         if (idea != null) ...[idea!.index, dia, corregida],
       ];
   static Seso? de(dynamic j) {
     if (j is! List) return null;
-    final b = base64Decode(j[0] as String), n = Idea.values.length * sentidos.length, s = Seso([for (final x in b.take(n)) (x - 128) / 25])
+    var b = base64Decode(j[0] as String).toList();
+    // Hasta la 0.27 se sentían nueve cosas: la décima empieza en cero.
+    if (b.length == 65 || b.length == 74) {
+      b = [for (var i = 0; i < 7; i++) ...[...b.sublist(i * 9, i * 9 + 9), 128], ...b.sublist(63), if (b.length == 74) 0];
+    }
+    final n = Idea.values.length * sentidos.length, s = Seso([for (final x in b.take(n)) (x - 128) / 25])
       ..cansa = b[n] * 1.0
       ..sola = b[n + 1] * 1.0;
     if (j.length > 1) {
@@ -90,14 +95,14 @@ extension Cerebro on Aldea {
   List<double> _instinto(Persona p) {
     double r(Rasgo x, double n) => p.es(x) ? n : 0;
     return [
-      //   costumbre, hambre, cansancio, soledad, miedo, escasez, enfermos, cariño, muro
-      ...[.52 + r(Rasgo.vago, -.16) + r(Rasgo.trabajador, .12) + r(Rasgo.rebelde, -.06), -.1, -.2, 0, 0, .1, -.1, .12, 0],
-      ...[.16 + r(Rasgo.alegre, .12) + r(Rasgo.grunon, -.1), 0, 0, .5, .1, 0, 0, 0, 0],
-      ...[.02 + r(Rasgo.vago, .22), 0, .5, -.1, 0, 0, 0, 0, 0],
-      ...[-.1 + r(Rasgo.envidioso, .32) + r(Rasgo.rebelde, .22) + r(Rasgo.generoso, -.2) + r(Rasgo.leal, -.15), .85, 0, 0, 0, .1, 0, -.25, 0],
-      ...[.14 + r(Rasgo.trabajador, .3) + r(Rasgo.vago, -.25) + r(Rasgo.leal, .12), 0, -.35, 0, 0, .3, 0, .25, 0],
-      ...[.08 + r(Rasgo.valiente, .28) + r(Rasgo.curioso, .16), 0, -.2, 0, .25, 0, 0, .1, .4],
-      ...[-.05 + r(Rasgo.generoso, .25) + r(Rasgo.rencoroso, -.08), 0, -.1, .1, 0, 0, .65, 0, 0],
+      //   costumbre, hambre, cansancio, soledad, miedo, escasez, enfermos, cariño, muro, le obligas
+      ...[.52 + r(Rasgo.vago, -.16) + r(Rasgo.trabajador, .12) + r(Rasgo.rebelde, -.06), -.1, -.2, 0, 0, .1, -.1, .12, 0, -.3],
+      ...[.16 + r(Rasgo.alegre, .12) + r(Rasgo.grunon, -.1), 0, 0, .5, .1, 0, 0, 0, 0, .15],
+      ...[.02 + r(Rasgo.vago, .22), 0, .5, -.1, 0, 0, 0, 0, 0, .2],
+      ...[-.1 + r(Rasgo.envidioso, .32) + r(Rasgo.rebelde, .22) + r(Rasgo.generoso, -.2) + r(Rasgo.leal, -.15), .85, 0, 0, 0, .1, 0, -.25, 0, .15 + r(Rasgo.rebelde, .15)],
+      ...[.14 + r(Rasgo.trabajador, .3) + r(Rasgo.vago, -.25) + r(Rasgo.leal, .12), 0, -.35, 0, 0, .3, 0, .25, 0, -.4],
+      ...[.08 + r(Rasgo.valiente, .28) + r(Rasgo.curioso, .16), 0, -.2, 0, .25, 0, 0, .1, .4, -.2],
+      ...[-.05 + r(Rasgo.generoso, .25) + r(Rasgo.rencoroso, -.08), 0, -.1, .1, 0, 0, .65, 0, 0, 0],
     ];
   }
 
@@ -122,7 +127,7 @@ extension Cerebro on Aldea {
     final m = sesoDe(p);
     return [
       1, min(1, p.hambre / 60), m.cansa / 100, m.sola / 100, min(1, p.miedo / 70), (1 - comida / max(1, gastoComida * 3)).clamp(0, 1), //
-      _aQuienCuidar(p) == null ? 0 : 1, max(0, p.carino) / 100, (1 - muro.fold(0.0, (a, t) => a + t.vida) / max(1, muro.length)).clamp(0, 1),
+      _aQuienCuidar(p) == null ? 0 : 1, max(0, p.carino) / 100, (1 - muro.fold(0.0, (a, t) => a + t.vida) / max(1, muro.length)).clamp(0, 1), p.yugo / 100,
     ];
   }
 
@@ -183,7 +188,7 @@ extension Cerebro on Aldea {
       switch (i) {
         case Idea.pica when p.hace == Hace.pica && comida > 2:
           comida -= 1;
-          m.premio += p.es(Rasgo.envidioso) || p.es(Rasgo.rebelde) ? .3 : p.es(Rasgo.leal) ? -.2 : .1;
+          m.premio += (p.es(Rasgo.envidioso) || p.es(Rasgo.rebelde) ? .3 : p.es(Rasgo.leal) ? -.2 : .1) - (cree(p, Cree.castigan) ? .25 : 0);
           p.hambre = max(0, p.hambre - 14);
           final ve = gente.where((q) => q != p && !q.menor && q.sitio.a(p.sitio) < 5 && q.seso?.idea != Idea.pica).firstOrNull;
           if (ve != null && _pasa(.45)) {
@@ -308,7 +313,7 @@ extension Cerebro on Aldea {
     final m = p.seso;
     if (m == null) return const [];
     final n = _instinto(p), l = <(double, Idea)>[];
-    const x = [1.0, .3, .4, .4, .2, .3, .3, .3, .1];
+    const x = [1.0, .3, .4, .4, .2, .3, .3, .3, .1, .1];
     for (final i in Idea.values) {
       if (i == Idea.seguir) continue;
       final d = m.espera(i, x) - Seso(n).espera(i, x);

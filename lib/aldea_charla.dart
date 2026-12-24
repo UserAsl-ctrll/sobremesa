@@ -59,6 +59,8 @@ extension Charlas on Aldea {
     return r;
   }
 
+  String? temaDe(Persona p) => _temaPara(p)?.clave;
+
   /// Empieza una conversación. Siempre hay algo de lo que hablar.
   Charla conversa(Persona p) {
     final t = _temaPara(p) ?? (p.menor ? temaPeque : temaTiempo), v = voz(p), dichos = t.dice(this, p);
@@ -264,6 +266,15 @@ final temas = <Tema>[
         Respuesta('«Te echo de menos»', () => a._da(p, p.carino > 30 ? 5 : -3, p.carino > 30 ? '«Yo también, a ratos.»' : '«Esa persona no te conocía de nada.»')),
         Respuesta('Preguntarle qué pasó', () => a._da(p, 6, '«${p.giros.last.$4}.» Lo cuenta despacio, desde el principio.', animo: 2)),
       ]),
+  Tema('obligada', (a, p) => _si(p.yugo >= 45 && !a.esconde(p) && a.ataduras(p).isNotEmpty, .5 + p.yugo / 220), (a, p) {
+        final que = a.ataduras(p).firstOrNull?.$1 ?? 'Aquí se hace lo que mandas', r = a.evoca(p, fuerza: true), y = r == null || r.texto == que ? '' : ' Se acuerda del día ${a.cuando(r.dia)}: ${_min(r.texto)}.';
+        return ['«¿Sabes por qué hago esto? Porque me lo mandas. Por nada más.» $que.$y', '«No te lo digo a malas. Pero yo no he elegido esto, y lo sabes.» $que.$y', '«A mí no me lo preguntaste. Me lo mandaste.» $que.$y'];
+      }, (a, p) => [
+        if (p.fijo && p.prefiere != null) Respuesta('«Elige tú»', () => a.dejaElegir(p), sub: 'Pasará a ${_min(p.prefiere!.nombre)}'),
+        if (p.oficio != null) Respuesta('Explicarle por qué hace falta', () => a.daMotivos(p), sub: a.haceFalta(p.oficio!) ? 'Ahora mismo es verdad, y se nota' : 'Ahora mismo no hace tanta falta, y lo sabe'),
+        Respuesta('«Tienes razón. Perdona»', () => a._perdona(p), sub: 'Vale una vez. Si nada cambia, la segunda ya no'),
+        Respuesta('«Aquí mando yo»', () => a._impone(p), sub: 'Obedecerá. No lo olvidará'),
+      ], cada: 4),
   Tema('hambre', (a, p) => _si(p.hambre > 22, .55 + p.hambre / 200), (a, p) => [
         '«Anoche me acosté con hambre. Y no es la primera vez.»',
         '«No te lo digo por mí, pero en casa se está pasando hambre.»',

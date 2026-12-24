@@ -61,10 +61,11 @@ void main() {
   });
 
   group('Cerebro', () {
+    /// El día 9, a la primera hora de la tarde en la que hay bastante gente haciendo lo que quiere.
     Aldea dia9() {
       final a = Aldea(semilla: 4, invierno: Invierno.suave);
       hasta(a, 9);
-      while (a.asuntos.isNotEmpty || a.hora < 14) {
+      while (a.asuntos.isNotEmpty || a.hora < 14 || a.gente.where(a.puedeEducar).length < 4) {
         a.asuntos.isEmpty ? a.tic() : a.responde(0);
       }
       return a;
@@ -101,7 +102,7 @@ void main() {
       expect(n, 3);
     });
 
-    test('ocupa poco y se guarda: 63 pesos por persona', () {
+    test('ocupa poco y se guarda: 70 pesos por persona', () {
       final a = dia9(), p = a.adultos.firstWhere((p) => p.seso?.idea != null), b = Aldea.deJson(jsonDecode(foto(a)) as Map<String, dynamic>), q = b.persona(p.id)!;
       expect(jsonEncode(p.seso!.aJson()).length, lessThan(160));
       expect(q.seso!.idea, p.seso!.idea);
@@ -112,9 +113,9 @@ void main() {
 
     test('quien nace se parece a sus padres', () {
       final a = dia9(), p = a.adultos.first, hijo = a.adultos.last..padres = [p.id];
-      a.sesoDe(p).w.fillRange(0, 63, 2);
+      a.sesoDe(p).w.fillRange(0, 70, 2);
       hijo.seso = null;
-      expect(a.sesoDe(hijo).w.reduce((x, y) => x + y) / 63, greaterThan(1));
+      expect(a.sesoDe(hijo).w.reduce((x, y) => x + y) / 70, greaterThan(1));
     });
   });
 

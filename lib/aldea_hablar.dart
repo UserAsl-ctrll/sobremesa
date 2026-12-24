@@ -43,28 +43,30 @@ class _BarraPersona extends StatelessWidget {
                             ? 'Va contra ti'
                             : !a.puedeCharlar(p)
                                 ? a.porQueNoCharla(p)
+                                : p.yugo >= 45 && !a.esconde(p)
+                                ? 'Sabe que le obligas'
                                 : p.afan != null && p.hace == Hace.afan
                                     ? (a.sabesAfan(p) ? a.quiere(p) : p.afan!.que.hace)
                                     : a.piensa(p) ?? _estado(a, p);
     Widget tecla(String k, String t, String i, VoidCallback? f) => Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 3),
             child: Tecla(
               key: ValueKey('trato_$k'),
               color: k == 'hablar' ? naranjaA : Colors.white,
               relleno: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
               alTocar: f,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [Opacity(opacity: f == null ? .4 : 1, child: Icono(i, 22)), SizedBox(height: 20, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.nota, color: f == null ? Tono.letraApagada : tintaA))))]),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [Opacity(opacity: f == null ? .4 : 1, child: Icono(i, 28)), const SizedBox(height: 2), SizedBox(height: 20, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.nota, color: f == null ? Tono.letraApagada : tintaA))))]),
             ),
           ),
         );
     return Container(
       key: const ValueKey('barra_persona'),
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-      decoration: _hoja(papel, sombra: 3),
+      padding: const EdgeInsets.all(10),
+      decoration: _hoja(papel, sombra: 3, curva: 26),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          _sello(p, 56, p.fase > 0 ? Tono.peligro : salvia),
+          _sello(p, 66, p.fase > 0 ? Tono.peligro : salvia),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -74,10 +76,10 @@ class _BarraPersona extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 8),
-          Tecla(key: const ValueKey('cierra_barra'), dice: 'Cerrar', minimo: 48, relleno: const EdgeInsets.all(8), alTocar: alCerrar, child: const Icono('i_cierra', 18)),
+          _redonda('i_cierra', 'Cerrar', alCerrar, key: const ValueKey('cierra_barra')),
         ]),
         if (a.puedeEducar(p)) ...[const SizedBox(height: 8), _educa(a, p, alDecir)],
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         Row(children: [
           tecla('hablar', 'Hablar', 'i_habla', puede ? () => alHacer(Quiere.hablar) : null),
           tecla('ayudar', p.menor ? 'Jugar' : 'Ayudar', 'i_oficio', a.enPie && !duerme && a.puedeAyudar(p) ? () => alHacer(Quiere.ayudar) : null),
@@ -100,10 +102,10 @@ class _BarraBicho extends StatelessWidget {
     final de = b.dueno == -2 ? 'Te sigue a ti' : a.persona(b.dueno) == null ? null : 'Va con ${a.persona(b.dueno)!.nombre}', puede = a.enPie && a.puedeAcariciar(b);
     return Container(
       key: const ValueKey('barra_bicho'),
-      padding: const EdgeInsets.all(8),
-      decoration: _hoja(papel, sombra: 3),
+      padding: const EdgeInsets.all(10),
+      decoration: _hoja(papel, sombra: 3, curva: 26),
       child: Row(children: [
-        _lamina(RawImage(image: Gente.animal(b.especie, b.id), filterQuality: FilterQuality.none), ancho: 58, alto: 58),
+        _lamina(Icono('b_${b.especie.name}', 48), lado: 58),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -115,7 +117,7 @@ class _BarraBicho extends StatelessWidget {
         const SizedBox(width: 6),
         Tecla(key: const ValueKey('acaricia'), color: naranjaA, alTocar: puede ? alIr : null, child: Text(b.vive ? 'Acariciar' : 'Dar comida', style: ax(Letra.texto, color: puede ? tintaA : Tono.letraApagada))),
         const SizedBox(width: 4),
-        Tecla(key: const ValueKey('cierra_barra'), dice: 'Cerrar', minimo: 48, relleno: const EdgeInsets.all(8), alTocar: alCerrar, child: const Icono('i_cierra', 18)),
+        _redonda('i_cierra', 'Cerrar', alCerrar, key: const ValueKey('cierra_barra')),
       ]),
     );
   }
@@ -123,28 +125,23 @@ class _BarraBicho extends StatelessWidget {
 
 /// Una conversación: lo que te dice, lo que puedes contestar y lo que cambia.
 Future<void> _panelHabla(BuildContext context, Aldea a, Persona p) {
-  final c = a.conversa(p), antes = p.carino;
-  String? dicho, eco;
+  var c = a.conversa(p);
+  final antes = p.carino;
+  String? dicho;
   Cara? cara;
   var promesa = false;
   return _panel(context, p.nombre, (x, pinta) {
-    Widget bocadillo(String t, {bool suyo = true}) => Container(
-          margin: EdgeInsets.only(top: 10, left: suyo ? 0 : 42, right: suyo ? 0 : 0),
-          padding: const EdgeInsets.all(13),
-          decoration: _hoja(suyo ? Colors.white : Tono.crema),
-          child: Text(t, key: suyo ? null : const ValueKey('eco'), style: ax(Letra.boton)),
-        );
     final cambio = p.carino - antes;
     return [
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Container(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), decoration: _hoja(p.fase > 0 ? Tono.peligro : salvia), child: Retrato(p, 120, cara: cara)),
+      Row(children: [
+        Container(width: 132, height: 132, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: p.fase > 0 ? Tono.peligro : salvia, shape: BoxShape.circle), child: Retrato(p, 132, cara: cara, vivo: true)),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(a.anfitriona?.paisanos.firstOrNull == p ? 'Manda aquí' : _oficio(p), style: ax(Letra.titulo)), Text(p.rasgos.map((r) => r.nombre).join(', '), style: ax(Letra.nota, color: pizarra)), const SizedBox(height: 6), _lazo(a, p), const SizedBox(height: 4), Text(_fe(p), style: ax(Letra.nota, color: pizarra))])),
       ]),
       const SizedBox(height: 8),
       if (dicho == null) ...[
         Text(c.saludo, style: ax(Letra.texto, color: pizarra)),
-        KeyedSubtree(key: const ValueKey('dice'), child: bocadillo(c.texto)),
+        KeyedSubtree(key: const ValueKey('dice'), child: _Bocadillo(c.texto, key: ValueKey(c.texto))),
         const SizedBox(height: 4),
         for (final (i, r) in c.respuestas.indexed)
           Padding(
@@ -153,18 +150,16 @@ Future<void> _panelHabla(BuildContext context, Aldea a, Persona p) {
               toque();
               final n = p.carino;
               dicho = a.contesta(c, r);
-              eco = r.texto;
               promesa = r.promete;
               cara = p.carino - n > 2 ? Cara.alegre : p.carino - n < -2 ? Cara.enfado : Cara.normal;
               pinta();
-            }, key: ValueKey('responde$i'), fuerte: false, sub: r.sub.isEmpty ? null : r.sub, dibujo: r.promete ? const Icono('i_ley', 26) : null),
+            }, key: ValueKey('responde$i'), fuerte: false, aUnLado: true, sub: r.sub.isEmpty ? null : r.sub, dibujo: r.promete ? const Icono('i_ley', 26) : null),
           ),
       ] else ...[
-        bocadillo(eco!, suyo: false),
-        KeyedSubtree(key: const ValueKey('contesta'), child: bocadillo(dicho!)),
+        KeyedSubtree(key: const ValueKey('contesta'), child: _Bocadillo(dicho!, key: ValueKey(dicho))),
         const SizedBox(height: 10),
         Row(children: [
-          Icono(cambio < -1 ? 'roto' : 'amor', 20),
+          Icono(cambio < -1 ? 'roto' : 'amor', 26),
           const SizedBox(width: 8),
           Expanded(child: Text(cambio > 6 ? 'Te aprecia bastante más' : cambio > 1 ? 'Te aprecia un poco más' : cambio < -6 ? 'Le has hecho daño' : cambio < -1 ? 'No le ha gustado' : 'Todo sigue igual', style: ax(Letra.boton, color: cambio > 1 ? verdeA : cambio < -1 ? rojoA : pizarra))),
         ]),
@@ -173,11 +168,21 @@ Future<void> _panelHabla(BuildContext context, Aldea a, Persona p) {
         if (a.puedePreguntar(p)) ...[
           Boton('«¿Qué se cuenta por ahí?»', () {
             toque();
-            eco = '«¿Qué se cuenta por ahí?»';
             dicho = a.pregunta(p);
             promesa = false;
             pinta();
           }, key: const ValueKey('pregunta'), fuerte: false, sub: p.carino < 12 ? 'No tenéis mucha confianza' : 'Cuanto más te aprecia, más cuenta'),
+          const SizedBox(height: 8),
+        ],
+        if (a.puedeSincerarse(p)) ...[
+          Boton('«¿Lo haces porque quieres?»', () {
+            toque();
+            c = a.leePreguntas(p);
+            dicho = null;
+            cara = a.esconde(p) ? Cara.susto : p.yugo >= 45 ? Cara.triste : Cara.normal;
+            promesa = false;
+            pinta();
+          }, key: const ValueKey('quiere'), fuerte: false, sub: 'Sobre ${p.oficio!.nombre.toLowerCase()}. Quien te teme no dirá la verdad'),
           const SizedBox(height: 8),
         ],
         Boton('Despedirse', () => Navigator.pop(x), key: const ValueKey('despide')),
@@ -215,7 +220,7 @@ List<Widget> _pendientes(BuildContext context, Aldea a, void Function(Persona) v
           Text('Lo que has prometido', style: ax(Letra.titulo, color: _naranja)),
           for (final x in [...a.promesas]..sort((x, y) => x.hasta.compareTo(y.hasta)))
             if (a.persona(x.quien) case final p?)
-              Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [Retrato(p, 34), const SizedBox(width: 8), Expanded(child: Text('A ${p.nombre}, que ${a.diceDe(x)}', style: ax(Letra.texto))), const SizedBox(width: 6), Text(x.hasta <= a.dia ? 'Hoy' : 'Día ${a.cuando(x.hasta)}', style: ax(Letra.boton, color: x.hasta - a.dia < 2 ? rojoA : tintaA))])),
+              Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [_sello(p, 34), const SizedBox(width: 10), Expanded(child: Text('A ${p.nombre}, que ${a.diceDe(x)}', style: ax(Letra.texto))), const SizedBox(width: 6), Text(x.hasta <= a.dia ? 'Hoy' : 'Día ${a.cuando(x.hasta)}', style: ax(Letra.boton, color: x.hasta - a.dia < 2 ? rojoA : tintaA))])),
         ]),
       if (a.enemigos.isNotEmpty)
         _caja([

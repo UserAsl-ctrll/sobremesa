@@ -44,7 +44,7 @@ extension _Escena on MapaPintor {
   }
 
   void _chapoteo(Canvas c, Offset o, double t) => c.drawOval(
-    Rect.fromCenter(center: o, width: 3 + t * 9, height: 1.5 + t * 4),
+    Rect.fromCenter(center: o, width: 3 + t * 9, height: 2 + t * 7),
     Paint()
       ..style = PaintingStyle.stroke
       ..color = Colors.white.withValues(alpha: .7 * (1 - t)),
@@ -60,7 +60,7 @@ extension _Escena on MapaPintor {
       case Hace.fuego when p.menor && a.hora < 20:
         // Bolas de nieve por la plaza.
         final t = (m.reloj * .55 + p.id * .31) % 1, d = dir ? 1.0 : -1.0;
-        return Gesto(Pose.pie, 0, mira: Punto(s.x + d, s.y - d), delante: (o) {
+        return Gesto(Pose.pie, 0, mira: Punto(s.x + d, s.y), delante: (o) {
           if (t < .4 && !a.verde) pon(Dibujos.de('nieve'), o + Offset(d * (4 + t * 50), -5 - sin(t / .4 * pi) * 12));
         });
       case Hace.fuego:
@@ -78,7 +78,7 @@ extension _Escena on MapaPintor {
         final otra = a.gente.where((q) => q != p && q.hace == Hace.corrillo).firstOrNull;
         return Gesto(Pose.pie, 0, mira: otra?.sitio);
       case Hace.escuela:
-        return Gesto(Pose.sentada, (m.reloj * .4 + p.id * .3).floor() % 2, mira: Punto(s.x + .1, s.y - 2));
+        return Gesto(Pose.sentada, (m.reloj * .4 + p.id * .3).floor() % 2, mira: Punto(s.x, s.y - 2));
       case Hace.trabaja:
         break;
       default:
@@ -87,7 +87,7 @@ extension _Escena on MapaPintor {
     switch (p.oficio!) {
       case Oficio.lenador:
         final (f, t) = _golpe(p, 1.1);
-        return Gesto(Pose.golpea, f, util: true, mira: Punto(s.x + .5, s.y - .5), delante: (o) => _saltan(c, o + const Offset(8, -5), t, const [Color(0xFFF0C98A), Color(0xFFC08A57)]));
+        return Gesto(Pose.golpea, f, util: true, mira: Punto(s.x + .5, s.y), delante: (o) => _saltan(c, o + const Offset(8, -5), t, const [Color(0xFFF0C98A), Color(0xFFC08A57)]));
       case Oficio.cantero:
         final (f, t) = _golpe(p, 1.3);
         return Gesto(Pose.golpea, f, util: true, mira: const Punto(7, 4.5), delante: (o) => _saltan(c, o + Offset(iso(s).dx > iso(const Punto(7, 4.5)).dx ? -8 : 8, -3), t, const [Colors.white, Color(0xFFFFD27A), humo], fuerza: 11));
@@ -98,10 +98,10 @@ extension _Escena on MapaPintor {
       case Oficio.herrero:
         final (f, t) = _golpe(p, .9);
         final junto = a.hay(Edificio.taller);
-        return Gesto(Pose.golpea, f, util: true, mira: Punto(s.x + .5, s.y - .5), detras: junto ? null : (o) => pon(Dibujos.de('yunque'), o + const Offset(8, 3)), delante: (o) => _saltan(c, o + const Offset(7, -4), t, const [Colors.white, Color(0xFFFFD27A), brasa], n: 7, fuerza: 12));
+        return Gesto(Pose.golpea, f, util: true, mira: Punto(s.x + .5, s.y), detras: junto ? null : (o) => pon(Dibujos.de('yunque'), o + const Offset(8, 3)), delante: (o) => _saltan(c, o + const Offset(7, -4), t, const [Colors.white, Color(0xFFFFD27A), brasa], n: 7, fuerza: 12));
       case Oficio.pescador:
         // Lanza, espera, y a veces pica.
-        final t = (m.reloj * .11 + p.id * .29) % 1, barca = a.sabe(Invento.barca), al = barca ? Punto(s.x - 1.2, s.y + 1.6) : s.hacia(const Punto(6.25, 49), 2.6), pica = t > .82, sube = t > .9 ? (t - .9) / .1 : 0.0;
+        final t = (m.reloj * .11 + p.id * .29) % 1, barca = a.sabe(Invento.barca), al = barca ? Punto(s.x - 1.5, s.y + .5) : s.hacia(const Punto(6.25, 49), 2.6), pica = t > .82, sube = t > .9 ? (t - .9) / .1 : 0.0;
         return Gesto(Pose.pie, 0, util: true, mira: al, detras: barca ? (o) => pon(Dibujos.de('barco1'), o + const Offset(0, 6)) : null, delante: (o) {
           final izq = iso(al).dx - iso(s).dx < 0 ? -1.0 : 1.0, f = o + (iso(al) - iso(s)) + Offset(0, sin(m.reloj * (pica ? 14 : 2) + p.id) * (pica ? 1.6 : .7)), punta = o + Offset(izq * 7, -12), cae = Offset.lerp(f, punta + const Offset(0, 8), sube)!;
           c.drawPath(Path()..moveTo(punta.dx, punta.dy)..quadraticBezierTo((punta.dx + cae.dx) / 2, max(punta.dy, cae.dy - 4), cae.dx, cae.dy), Paint()..style = PaintingStyle.stroke..strokeWidth = .6..color = const Color(0xCCF1F3F5));
@@ -114,7 +114,7 @@ extension _Escena on MapaPintor {
         });
       case Oficio.cazador:
         // Acecha, apunta y suelta. El ciervo a veces se entera.
-        final t = (m.reloj * .16 + p.id * .23) % 1, al = Punto(s.x + (dir ? 3.2 : -.6), s.y + (dir ? -.6 : 3.2)), pone = t > .35;
+        final t = (m.reloj * .16 + p.id * .23) % 1, al = Punto(s.x + (dir ? 2.8 : -2.8), s.y + (dir ? -.2 : .3)), pone = t > .35;
         return Gesto(pone ? Pose.pie : Pose.agachada, 0, util: pone, mira: al, detras: (_) {
           final huye = t > .8 ? (t - .8) * 5 : 0.0, o = iso(al) + Offset((dir ? 1 : -1) * huye * 46, -(sin(huye * pi * 5)).abs() * 4);
           if (huye < .9) pon(Gente.animal(Especie.ciervo, 0, paso: huye > 0 && (huye * 9).floor().isOdd ? 1 : 0, izquierda: !dir), o);
@@ -131,20 +131,20 @@ extension _Escena on MapaPintor {
         });
       case Oficio.carnicero:
         final (f, t) = _golpe(p, 1);
-        return Gesto(Pose.golpea, f, util: true, mira: Punto(s.x + .5, s.y - .5), detras: null, delante: (o) {
+        return Gesto(Pose.golpea, f, util: true, mira: Punto(s.x + .5, s.y), detras: null, delante: (o) {
           pon(Dibujos.de('tajo'), o + const Offset(10, 4));
           _saltan(c, o + const Offset(9, -2), t, const [rojoA, Color(0xFFE38BA5)], n: 3, fuerza: 5);
         });
       case Oficio.inventor:
         final (f, t) = _golpe(p, 1.6);
-        return Gesto(f == 2 ? Pose.golpea : Pose.pie, f, util: true, mira: Punto(s.x + .5, s.y - .5), delante: (o) {
+        return Gesto(f == 2 ? Pose.golpea : Pose.pie, f, util: true, mira: Punto(s.x + .5, s.y), delante: (o) {
           pon(Dibujos.de('banco'), o + const Offset(10, 4));
           _saltan(c, o + const Offset(10, -4), t, const [Color(0xFF8FC0DE), Colors.white, Color(0xFFFFD27A)], n: 6, fuerza: 10);
         });
       case Oficio.sanador:
         return Gesto(Pose.agachada, (m.reloj * 1.2 + p.id).floor() % 2, mira: Punto(s.x - 1, s.y));
       case Oficio.educador:
-        return Gesto(Pose.golpea, (m.reloj * .7).floor() % 2 == 0 ? 1 : 3, util: true, mira: Punto(s.x + .5, s.y - .5), detras: a.hay(Edificio.escuela) ? null : (o) => pon(Dibujos.de('pizarra'), o + const Offset(12, 0)));
+        return Gesto(Pose.golpea, (m.reloj * .7).floor() % 2 == 0 ? 1 : 3, util: true, mira: Punto(s.x + .5, s.y), detras: a.hay(Edificio.escuela) ? null : (o) => pon(Dibujos.de('pizarra'), o + const Offset(12, 0)));
       case Oficio.hogar:
         return Gesto(Pose.agachada, (m.reloj * 1.6 + p.id * .5).floor() % 2, mira: const Punto(28, 30.4));
       default:
@@ -158,14 +158,14 @@ extension _Escena on MapaPintor {
     final y = a.yo, s = m.donde(Mundo.tu, y.sitio), o = iso(s), viene = m.antes[Mundo.tu], d = viene == null ? Offset.zero : iso(y.sitio) - iso(viene), va = d.distance > .8, con = y.con < 0 ? null : a.persona(y.con);
     if (!a.enPie) {
       // Fuera de combate: en el suelo, tapado, hasta que se despierta.
-      suma(s.x + s.y, () => img(Maquetas.tuSaco(y.color, sin(m.reloj * 1.5) > 0 ? 1 : 0), o, const Offset(14, 13)));
+      suma(s.y, () => img(Maquetas.tuSaco(y.color, sin(m.reloj * 1.5) > 0 ? 1 : 0), o, const Offset(14, 13)));
       return;
     }
     final (f, _) = _golpeTuyo();
     final ayuda = y.ayuda && !va ? con?.oficio : null, golpea = const {Oficio.lenador, Oficio.cantero, Oficio.constructor, Oficio.herrero, Oficio.carnicero}.contains(ayuda), mira = va ? d : con == null ? const Offset(1, 0) : iso(m.donde(con.id, con.sitio)) - o;
     final i = Gente.yo(y.color, paso: va ? 1 + (m.reloj * 8).floor() % 4 : 0, izquierda: mira.dx < 0, espaldas: va && mira.dy < -mira.dx.abs() * .3 - .3, pose: golpea ? Pose.golpea : ayuda != null ? Pose.agachada : Pose.pie, fase: ayuda == null ? 0 : golpea ? f : f % 2, ayuda: ayuda);
     sombra(i, o);
-    suma(s.x + s.y + .01, () {
+    suma(s.y + .01, () {
       img(i, o + const Offset(0, 1), Gente.pie);
       final n = Dibujos.de('flecha'), b = (sin(m.reloj * 4) * 1.4).roundToDouble();
       c
@@ -175,7 +175,7 @@ extension _Escena on MapaPintor {
     });
     if (y.destino case final p? when con == null) {
       final z = iso(p), t = m.reloj % 1;
-      suma(-1, () => c.drawOval(Rect.fromCenter(center: z, width: 8 + t * 8, height: 4 + t * 4), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = brasa.withValues(alpha: 1 - t * .7)));
+      suma(-1, () => c.drawOval(Rect.fromCenter(center: z, width: 8 + t * 8, height: 6 + t * 6), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = brasa.withValues(alpha: 1 - t * .7)));
     }
   }
 

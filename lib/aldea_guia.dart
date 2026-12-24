@@ -103,6 +103,13 @@ final List<Paso? Function(Aldea)> _pasos = [
     final p = a.gente.where((p) => p.busca > a.paso && a.puedeCharlar(p)).firstOrNull;
     return p == null ? null : Paso('busca', 'chisme', '${p.nombre} quiere hablar contigo', 'Hablar con ${p.nombre}', null, quien: p.id);
   },
+  // Quien sabe que le obligas, antes de que se plante.
+  (a) {
+    final l = a.gente.where((p) => p.yugo >= 50 && a.puedeCharlar(p) && a.temaDe(p) == 'obligada').toList();
+    if (l.isEmpty) return null;
+    final p = l.reduce((x, y) => x.yugo > y.yugo ? x : y);
+    return Paso('obligada', 'cadena', '${p.nombre} sabe que le obligas, y le pesa', 'Hablar con ${p.nombre}', null, quien: p.id);
+  },
   // Lo que se aprende: alabar lo bueno, corregir lo malo.
   (a) {
     final l = a.gente.where((p) => a.puedeEducar(p)).toList(), mal = l.where((p) => p.seso!.idea!.mala).firstOrNull, p = mal ?? l.where((p) => p.seso!.idea!.buena).firstOrNull;

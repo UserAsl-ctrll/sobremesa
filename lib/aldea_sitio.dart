@@ -36,13 +36,13 @@ class Estancia extends ChangeNotifier {
   }
 
   void encuadra(Size s, double dt) {
-    final minima = min(s.width / 420, s.height / 300);
+    final minima = min(s.width / 420, s.height / 460);
     if (escala == 0) escala = max(minima, max(1, (min(s.width, s.height * .8) / 260 * 2).round()) / 2);
     escala = escala.clamp(minima, 7);
     if (!suelta) vista = Offset.lerp(vista, iso(donde(Mundo.tu, a.visita?.tu ?? entrada), 10), dt)!;
-    final w = max(0.0, 210 - s.width / escala / 2), h = s.height / escala / 2;
+    final w = s.width / escala / 2, h = s.height / escala / 2, medio = ladoSitio * casilla / 2;
     // Lo del fondo se puede bajar hasta que asome por debajo de la cabecera.
-    vista = Offset(vista.dx.clamp(-w, w), vista.dy.clamp(min(96, h - 230 / escala - 40), max(130, 240 - h)));
+    vista = Offset(w > medio + 20 ? medio : vista.dx.clamp(w - 20, medio * 2 + 20 - w), vista.dy.clamp(min(medio, h - 230 / escala - 40), max(medio, medio * 2 + 60 - h)));
   }
 
   void arrastra(Offset d) {
@@ -69,10 +69,10 @@ class Estancia extends ChangeNotifier {
     var r = -1, cerca_ = -99.0;
     for (final (k, x) in a.visita!.rincones.indexed) {
       if (x.nombre.isEmpty) continue;
-      final o = iso(x.sitio), alto = Parajes.de(x.que, true).alto, w = max(x.radio * 8.5, 20 / escala);
-      if ((toque.dx - o.dx).abs() < w && toque.dy < o.dy + x.radio * 5 + 3 && toque.dy > o.dy - alto - 6 && x.sitio.x + x.sitio.y > cerca_) {
+      final o = iso(x.sitio), alto = Parajes.de(x.que, true).alto, w = max(x.radio * casilla * .8, 20 / escala);
+      if ((toque.dx - o.dx).abs() < w && toque.dy < o.dy + x.radio * casilla * .8 && toque.dy > o.dy - alto - x.radio * casilla * .8 && x.sitio.y > cerca_) {
         r = k;
-        cerca_ = x.sitio.x + x.sitio.y;
+        cerca_ = x.sitio.y;
       }
     }
     return r;
@@ -114,38 +114,45 @@ class SitioPintor extends CustomPainter {
       ..transform(Float64List.fromList([1, 0, 0, 0, -sx, -sy, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))
       ..drawImage(i, -pie, Paint()..colorFilter = filtro..isAntiAlias = false)
       ..restore());
-    void pisa(Offset o, double w) => sombras.add(() => c.drawOval(Rect.fromCenter(center: o + const Offset(1, 0), width: w, height: w * .42), lisa));
+    void pisa(Offset o, double w) => sombras.add(() => c.drawOval(Rect.fromCenter(center: o + const Offset(1, 0), width: w, height: w * .7), lisa));
     void suelta(ui.Image i, Punto p, [double k = 0]) {
       final o = iso(p), pie = Offset(i.width / 2, i.height - 1);
       tumba(i, o, pie);
-      cosas.add((p.x + p.y + k, () => c.drawImage(i, (o - pie).roundedToPixel, q)));
+      cosas.add((p.y + k, () => c.drawImage(i, (o - pie).roundedToPixel, q)));
     }
 
     // ---- Lo que no se mueve: el borde, los rincones, los árboles y el trineo.
     for (final (k, r) in v.rincones.indexed) {
-      final p = Parajes.de(r.que, !verde), o = iso(r.sitio), n = r.radio * .8, i = iso(Punto(-n, n)), f = iso(Punto(n, n)), d = iso(Punto(n, -n)), t = iso(Punto(-n, -n)), l = Offset(sx, sy) * p.alto * .8;
-      sombras.add(() => _arrastra(c, [o + i, o + f, o + d, o + t], l, lisa));
-      cosas.add((r.sitio.x + r.sitio.y, () {
+      final p = Parajes.de(r.que, !verde), o = iso(r.sitio), largo = p.alto / alza * .5;
+      // Su propia silueta, arrastrada tanto como mide de alto.
+      sombras.add(() {
+        for (var k = 0.0; k <= largo; k += 3) {
+          c.drawImage(p.i, (o - p.pie + Offset(sx, sy) * k).roundedToPixel, Paint()..colorFilter = filtro..isAntiAlias = false);
+        }
+      });
+      cosas.add((r.sitio.y + r.radio * .5, () {
         if (m.elegido == k) c.drawPath(Path()..addPolygon([for (final q in [Punto(-r.radio, -r.radio), Punto(r.radio, -r.radio), Punto(r.radio, r.radio), Punto(-r.radio, r.radio)]) o + iso(q)], true), Paint()..color = brasa.withValues(alpha: .35));
         c.drawImage(p.i, (o - p.pie).roundedToPixel, q);
-        if (r.que == 'plaza_comunismo' || r.que == 'casa1' || r.que == 'casa2') _humea(c, o + (r.que == 'plaza_comunismo' ? const Offset(0, -18) : r.que == 'casa1' ? const Offset(13, -38) : const Offset(13, -52)), k);
+        if (r.que == 'plaza_comunismo' || r.que == 'casa1' || r.que == 'casa2') _humea(c, o + (r.que == 'plaza_comunismo' ? const Offset(0, -6) : humoDe(Edificio.cabana, r.que == 'casa1' ? 1 : 2)!), k);
       }));
     }
     for (final (x, y, t) in _bordeDe(v, clase)) {
       final o = iso(Punto(x, y));
       if (t < 0) {
         final alLargo = t == -1;
-        cosas.add((x + y - .4, () => c.drawImage(Maquetas.muro(alLargo, 1, 2, !verde), (o - Maquetas.pieMuro).roundedToPixel, q)));
+        cosas.add((y, () => c.drawImage(Maquetas.muro(alLargo, 1, 2, !verde), (o - Maquetas.pieMuro).roundedToPixel, q)));
       } else {
         final i = Maquetas.arbol(t, verde, (x * 7).floor() % 3);
-        tumba(i, o, Maquetas.pieArbol);
-        cosas.add((x + y, () => c.drawImage(i, (o - Maquetas.pieArbol).roundedToPixel, q)));
+        for (final f in const [.35, .7]) {
+          sombras.add(() => c.drawImage(i, (o - Maquetas.pieArbol + Offset(sx, sy) * Maquetas.alturas[t] * f).roundedToPixel, Paint()..colorFilter = filtro..isAntiAlias = false));
+        }
+        cosas.add((y, () => c.drawImage(i, (o - Maquetas.pieArbol).roundedToPixel, q)));
       }
     }
     suelta(Dibujos.tinta(a.tuya!.viaje == Viaje.barco ? 'barco1' : 'trineo'), const Punto(21.6, 21.8));
     if (v.esAldea) {
       final o = iso(fuegoSitio);
-      cosas.add((fuegoSitio.x + fuegoSitio.y, () => _llamas(c, o, false, m.reloj)));
+      cosas.add((fuegoSitio.y, () => _llamas(c, o, false, m.reloj)));
     }
 
     // ---- Quienes andan por aquí.
@@ -156,7 +163,7 @@ class SitioPintor extends CustomPainter {
       final i = dibuja(va ? 1 + (anda + id).floor() % 4 : 0, rumbo.dx < 0, rumbo.dy < -rumbo.dx.abs() * .3 - .3 && (va || trabaja || mira != null), trabaja ? Pose.golpea : Pose.pie, trabaja ? (t < .4 ? 0 : t < .5 ? 1 : t < .75 ? 2 : 3) : 0);
       pisa(o, 8);
       tumba(i, o, Gente.pie);
-      cosas.add((s.x + s.y, () => c.drawImage(i, (o + const Offset(0, 1) - Gente.pie).roundedToPixel, q)));
+      cosas.add((s.y, () => c.drawImage(i, (o + const Offset(0, 1) - Gente.pie).roundedToPixel, q)));
     }
 
     Offset? haciaMuerto(Punto p) {
@@ -176,18 +183,18 @@ class SitioPintor extends CustomPainter {
         pisa(o, x.tipo == Muerto.bruto ? 13 : 8);
         tumba(i, o, Offset(i.width / 2, i.height - 2));
       }
-      cosas.add((s.x + s.y, () {
+      cosas.add((s.y, () {
         // Dormidos asoman de la nieve: si no haces ruido, ahí se quedan.
         final corte = vivo ? 0.0 : (i.height * .42).roundToDouble(), p = (o + Offset(-i.width / 2, 2 - i.height + corte)).roundedToPixel;
         c.drawImageRect(i, Rect.fromLTWH(0, 0, i.width * 1.0, i.height - corte), Rect.fromLTWH(p.dx, p.dy, i.width * 1.0, i.height - corte), q);
-        if (!vivo) c.drawOval(Rect.fromCenter(center: o + const Offset(0, 1), width: 14, height: 5), Paint()..color = verde ? pradoMapa : papelMapa);
+        if (!vivo) c.drawOval(Rect.fromCenter(center: o + const Offset(0, 1), width: 14, height: 8), Paint()..color = verde ? pradoMapa : papelMapa);
       }));
     }
     if (v.destino case final p? when v.aQuien < 0) {
       final z = iso(p), t = m.reloj % 1;
-      cosas.add((-1, () => c.drawOval(Rect.fromCenter(center: z, width: 8 + t * 8, height: 4 + t * 4), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = brasa.withValues(alpha: 1 - t * .7))));
+      cosas.add((-1, () => c.drawOval(Rect.fromCenter(center: z, width: 8 + t * 8, height: 6 + t * 6), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = brasa.withValues(alpha: 1 - t * .7))));
     }
-    c.saveLayer(Rect.fromLTWH(-320, -80, 640, 400), Paint()..color = Colors.black.withValues(alpha: fuerza));
+    c.saveLayer(Rect.fromLTWH(-80, -80, ladoSitio * casilla + 160, ladoSitio * casilla + 160), Paint()..color = Colors.black.withValues(alpha: fuerza));
     for (final f in sombras) {
       f();
     }
@@ -212,7 +219,7 @@ class SitioPintor extends CustomPainter {
     // ---- Qué queda por mirar, y cuánto falta.
     for (final (k, x) in v.rincones.indexed) {
       if (x.nombre.isEmpty) continue;
-      final o = (iso(x.sitio) - Offset(0, Parajes.de(x.que, !verde).alto + 9)).roundedToPixel, quien = v.tareas.containsValue(k), hecho = 1 - (x.falta / max(1, x.minutos)).clamp(0.0, 1.0);
+      final o = (iso(x.sitio) - Offset(0, Parajes.de(x.que, !verde).alto + x.radio * casilla * .55 + 6)).roundedToPixel, quien = v.tareas.containsValue(k), hecho = 1 - (x.falta / max(1, x.minutos)).clamp(0.0, 1.0);
       if (quien && x.minutos > 0) {
         c
           ..drawRect(Rect.fromCenter(center: o, width: 30, height: 7), Paint()..color = tintaA)
@@ -245,7 +252,9 @@ class SitioPintor extends CustomPainter {
           for (var k = 1.0; k < ladoSitio; k++) {
             l
               ..add((k, .8, -1))
-              ..add((.8, k, -2));
+              ..add((.8, k, -2))
+              ..add((ladoSitio - .8, k, -2));
+            if ((k - 21).abs() > 1.6) l.add((k, ladoSitio - .8, -1));
           }
         }
         final n = clase == 'isla' ? 0 : clase == 'faro' ? 5 : clase == 'aldea' ? 9 : 20, min_ = clase == 'aldea' ? 2.0 : .8;
@@ -277,7 +286,7 @@ class SitioPintor extends CustomPainter {
     void luz(Offset o, double r, double f) => c
       ..save()
       ..translate(o.dx, o.dy)
-      ..scale(1, .68)
+      ..scale(1, .95)
       ..drawCircle(Offset.zero, r, Paint()..blendMode = BlendMode.dstOut..shader = ui.Gradient.radial(Offset.zero, r, [Colors.black.withValues(alpha: f), Colors.black.withValues(alpha: f * .6), Colors.transparent], const [0, .45, 1]))
       ..restore();
     luz(iso(m.donde(Mundo.tu, v.tu), 6), 58 + 2 * sin(m.reloj * 6), .95);
@@ -287,7 +296,7 @@ class SitioPintor extends CustomPainter {
     if (v.esAldea) {
       luz(iso(fuegoSitio, 6), 110 + 3 * sin(m.reloj * 7), .95);
       for (final r in v.rincones) {
-        luz(iso(r.sitio, 12), 40, .6);
+        luz(iso(r.sitio), 40, .6);
       }
     }
     c.restore();
@@ -299,12 +308,12 @@ class SitioPintor extends CustomPainter {
       final p = m.gente.where((p) => p.id == e.key).firstOrNull;
       if (p == null) continue;
       final o = (iso(m.donde(p.id, p.sitio), 20) - m.vista) * m.escala + s.center(Offset.zero);
-      final t = TextPainter(text: TextSpan(text: e.value.$1, style: const TextStyle(fontFamily: 'Jersey15', fontSize: 17, height: 1.1, color: tintaA)), textDirection: TextDirection.ltr, textAlign: TextAlign.center)..layout(maxWidth: 170);
+      final t = TextPainter(text: TextSpan(text: e.value.$1, style: const TextStyle(fontFamily: 'Nunito', fontSize: 14, height: 1.25, fontWeight: FontWeight.w700, fontVariations: [FontVariation.weight(700)], color: tintaA)), textDirection: TextDirection.ltr, textAlign: TextAlign.center)..layout(maxWidth: 170);
       final r = Rect.fromLTWH((o.dx - t.width / 2 - 8).clamp(4, max(4, s.width - t.width - 20)), max(4, o.dy - t.height - 12), t.width + 16, t.height + 8);
       c
-        ..drawRect(r.inflate(2), Paint()..color = tintaA)
-        ..drawRect(r, Paint()..color = Colors.white)
-        ..drawRect(Rect.fromLTWH(o.dx - 3, r.bottom, 6, 5), Paint()..color = tintaA);
+        ..drawRRect(RRect.fromRectAndRadius(r.shift(const Offset(0, 2)), const Radius.circular(12)), Paint()..color = const Color(0x40121A30))
+        ..drawPath(Path()..addPolygon([Offset(o.dx - 6, r.bottom - 1), Offset(o.dx + 6, r.bottom - 1), Offset(o.dx, r.bottom + 7)], true), Paint()..color = Colors.white)
+        ..drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(12)), Paint()..color = Colors.white);
       t
         ..paint(c, r.topLeft + const Offset(8, 4))
         ..dispose();

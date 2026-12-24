@@ -21,15 +21,19 @@ class _TarjetaAhora extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         key: const ValueKey('ahora'),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-        decoration: _hoja(urge ? Tono.aviso : papel, sombra: 3),
+        padding: const EdgeInsets.all(12),
+        decoration: _hoja(urge ? Tono.aviso : papel, sombra: 3, curva: 26),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Icono(icono, 30),
-            const SizedBox(width: 12),
-            Expanded(child: Text(texto, key: const ValueKey('ahora_texto'), style: ax(Letra.boton))),
-            if (alDejar != null) ...[const SizedBox(width: 8), Tecla(key: const ValueKey('ahora_luego'), dice: 'Dejarlo para luego', minimo: 48, relleno: const EdgeInsets.all(12), alTocar: alDejar, child: const Icono('i_cierra', 16))],
-          ]),
+          _Entra(
+            key: ValueKey(texto),
+            child: Row(children: [
+              const SizedBox(width: 4),
+              Icono(icono, 40),
+              const SizedBox(width: 12),
+              Expanded(child: Text(texto, key: const ValueKey('ahora_texto'), style: ax(Letra.boton))),
+              if (alDejar != null) ...[const SizedBox(width: 8), _redonda('i_cierra', 'Dejarlo para luego', alDejar, key: const ValueKey('ahora_luego'))],
+            ]),
+          ),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
@@ -50,10 +54,10 @@ class _TarjetaAhora extends StatelessWidget {
                 relleno: const EdgeInsets.symmetric(horizontal: 18),
                 alTocar: alMandar,
                 child: SizedBox(
-                  height: 53,
+                  height: 56,
                   child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
                     Text('Más', textScaler: TextScaler.noScaling, style: ax(Letra.boton)),
-                    if (avisa) Positioned(right: -8, top: 4, child: Container(width: 11, height: 11, decoration: BoxDecoration(color: Tono.punto, border: Border.all(color: Colors.white, width: 2)))),
+                    if (avisa) Positioned(right: -10, top: 6, child: _punto()),
                   ]),
                 ),
               ),
@@ -70,11 +74,11 @@ Future<_Orden?> _panelMandar(BuildContext context, List<_Orden> l) => _panel<_Or
       for (final o in l) ...[
         const SizedBox(height: 10),
         Stack(clipBehavior: Clip.none, children: [
-          SizedBox(width: double.infinity, child: Boton(o.$2, () => Navigator.pop(x, o), key: ValueKey('panel_${o.$1}'), sub: o.$3, fuerte: false, dibujo: Icono(o.$4, 34))),
-          if (o.$6) Positioned(right: 12, top: 10, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: Tono.punto, border: Border.all(color: Colors.white, width: 2)))),
+          SizedBox(width: double.infinity, child: Boton(o.$2, () => Navigator.pop(x, o), key: ValueKey('panel_${o.$1}'), sub: o.$3, fuerte: false, dibujo: Icono(o.$4, 40))),
+          if (o.$6) Positioned(right: 14, top: 14, child: _punto(14)),
         ]),
       ],
-    ], icono: 'i_oficio', color: naranjaA);
+    ], icono: 'i_oficio');
 
 /// Un sitio del valle, al tocarlo: qué es, qué hay y un botón con el equipo ya hecho.
 class _BarraSitio extends StatelessWidget {
@@ -116,14 +120,14 @@ class _BarraSitio extends StatelessWidget {
 
   Widget _marco(String t, List<Widget> l, String i) => Container(
         key: const ValueKey('barra_sitio'),
-        padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
-        decoration: _hoja(papel, sombra: 3),
+        padding: const EdgeInsets.all(12),
+        decoration: _hoja(papel, sombra: 3, curva: 26),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Icono(i, 30),
+            Icono(i, 36),
             const SizedBox(width: 10),
             Expanded(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ax(Letra.titulo))),
-            Tecla(key: const ValueKey('cierra_sitio'), dice: 'Cerrar', minimo: 48, relleno: const EdgeInsets.all(12), alTocar: alCerrar, child: const Icono('i_cierra', 16)),
+            _redonda('i_cierra', 'Cerrar', alCerrar, key: const ValueKey('cierra_sitio')),
           ]),
           const SizedBox(height: 4),
           ...l,
@@ -166,7 +170,7 @@ Widget _educa(Aldea a, Persona p, void Function(String) alDecir) {
             toque();
             alDecir(a.educa(p, bien: bien));
           },
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icono(bien ? 'bien' : 'mal', 20), const SizedBox(width: 8), Flexible(child: Text(bien ? 'Bien hecho' : 'Así no', maxLines: 1, style: ax(Letra.texto)))]),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icono(bien ? 'bien' : 'mal', 24), const SizedBox(width: 8), Flexible(child: Text(bien ? 'Bien hecho' : 'Así no', maxLines: 1, style: ax(Letra.texto)))]),
         ),
       );
   return Row(children: [b(true), const SizedBox(width: 8), b(false)]);

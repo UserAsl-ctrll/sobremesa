@@ -390,10 +390,72 @@ void _cerebro(List<String> x) {
   }
 }
 
+/// Si la gente distingue cuándo se le obliga: el día 6, a seis personas se les manda a un oficio que no quieren, y en otra partida
+/// igual se les pide. Se mira quién lo sabe, cuánto trabaja, y si alguien libre se siente obligado sin motivo.
+void _conciencia(List<String> x) {
+  final seg = x.isEmpty ? 30 : int.parse(x[0]), r = Stopwatch()..start();
+  for (final (k, modo) in const ['mandar', 'pedir', 'mandar y hablarlo', 'nada'].indexed) {
+    final saben = <int, int>{}, veces = <int, int>{}, pone = <int, double>{};
+    var plantones = 0, partidas = 0, dijeronNo = 0, enGano = 0, libres = 0;
+    while (r.elapsedMilliseconds < seg * 1000 * (k + 1) / 4) {
+      final a = Aldea(semilla: 40 + partidas++, invierno: Invierno.suave);
+      var ya = 0;
+      final ellas = <int>{};
+      while (a.final_ == null && a.dia < 21) {
+        if (a.asuntos.isNotEmpty) {
+          if (a.asuntos.first.tipo == 'planton') plantones++;
+          a.responde(a.asuntos.first.tipo == 'planton' ? 2 : a.prudente(a.asuntos.first));
+          continue;
+        }
+        if (a.dia != ya) {
+          ya = a.dia;
+          _administra(a);
+          if (ya == 6 && modo != 'nada') {
+            for (final p in [for (final p in a.adultos) if (p.oficio != null && p.preso == 0) p].take(6)) {
+              final o = [Oficio.lenador, Oficio.pescador, Oficio.cantero].firstWhere((o) => o != p.prefiere);
+              ellas.add(p.id);
+              if (modo == 'pedir') {
+                if (!a.proponle(p, o).$1) dijeronNo++;
+              } else {
+                a.ordena(p, o);
+              }
+            }
+          }
+          if (modo == 'mandar y hablarlo' && ya > 6) {
+            for (final p in a.adultos) {
+              if (a.puedeCharlar(p) && a.temaDe(p) == 'obligada') {
+                final c = a.conversa(p);
+                a.contesta(c, c.respuestas.first);
+              }
+            }
+          }
+          if (ya > 6) {
+            for (final p in a.adultos) {
+              if (ellas.contains(p.id)) {
+                final d = ya - 6;
+                veces.update(d, (n) => n + 1, ifAbsent: () => 1);
+                saben.update(d, (n) => n + (p.sabe_ >= 0 ? 1 : 0), ifAbsent: () => p.sabe_ >= 0 ? 1 : 0);
+                pone.update(d, (n) => n + a.postura(p).rinde, ifAbsent: () => a.postura(p).rinde);
+              } else {
+                libres++;
+                if (p.sabe_ >= 0) enGano++;
+              }
+            }
+          }
+        }
+        a.tic();
+      }
+    }
+    String en(int d) => veces[d] == null ? '-' : 'día +$d: lo sabe el ${100 * saben[d]! ~/ veces[d]!} %, pone el ${(100 * pone[d]! / veces[d]!).round()} %';
+    stdout.writeln('$modo: $partidas partidas. ${[2, 4, 7, 11, 14].map(en).join(' · ')}. Plantones por partida ${(plantones / partidas).toStringAsFixed(1)}. Dijeron que no: ${(dijeronNo / partidas).toStringAsFixed(1)} de 6. Gente libre que se cree obligada: ${(100 * enGano / (libres == 0 ? 1 : libres)).toStringAsFixed(1)} %');
+  }
+}
+
 Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int dias = finInvierno + 2, void Function(Aldea)? mira}) {
   final a = Aldea(semilla: semilla, gobierno: f.g, invierno: invierno)..aprendiendo = aprende
     ..pensando = piensa
-    ..cerebros = cerebros;
+    ..cerebros = cerebros
+    ..conciencia = cerebros;
   var ya = 0;
   while (a.final_ == null && a.dia < dias) {
     if (a.asuntos.isNotEmpty) {
@@ -434,6 +496,7 @@ void main(List<String> x) {
     x = x.sublist(0, x.length - 1);
   }
   if (x.firstOrNull == 'cerebro') return _cerebro(x.sublist(1));
+  if (x.firstOrNull == 'conciencia') return _conciencia(x.sublist(1));
   if (x.firstOrNull == 'trato') return _miden(x.sublist(1));
   if (x.firstOrNull == 'mente') return _mente(x.sublist(1));
   if (x.firstOrNull == 'anos') return _anos(x.sublist(1));

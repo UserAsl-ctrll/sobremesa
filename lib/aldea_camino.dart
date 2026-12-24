@@ -12,14 +12,14 @@ class _EnCamino extends StatelessWidget {
     final e = a.tuya!, ida = a.dia < e.llega, s = a.alMando;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.end, children: [
       Container(
-        decoration: _hoja(papel, sombra: 4),
+        decoration: _hoja(papel, sombra: 4, curva: 24),
         padding: const EdgeInsets.all(8),
-        child: AspectRatio(aspectRatio: mundoAncho / mundoAlto, child: CustomPaint(painter: _MundoPintor(a, e.lugar, e.aldea))),
+        child: ClipRRect(borderRadius: BorderRadius.circular(18), child: AspectRatio(aspectRatio: mundoAncho / mundoAlto, child: CustomPaint(painter: _MundoPintor(a, e.lugar, e.aldea)))),
       ),
       const SizedBox(height: 10),
       Container(
         key: const ValueKey('en_camino'),
-        decoration: _hoja(papel, sombra: 4),
+        decoration: _hoja(papel, sombra: 4, curva: 24),
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(ida ? 'De camino a ${e.aldea >= 0 ? a.vecinas[e.aldea].nombre : a.lugares[e.lugar].sitio.conArticulo}' : 'De vuelta a casa', style: ax(Letra.cabecera)),
@@ -236,22 +236,22 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
   Widget _arriba(Visita v) {
     final h = v.minuto ~/ 60, fin = v.esAldea ? cierran : anochece, falta = fin - v.minuto, noche = falta <= 0;
     return Row(children: [
-      Tecla(dice: 'Volver', minimo: 52, relleno: const EdgeInsets.all(14), alTocar: () {
+      _redonda('i_atras', 'Volver', () {
         widget.alGuardar();
         unawaited(Navigator.maybePop(context));
-      }, child: const Icono('i_atras', 20)),
+      }, tam: 52),
       const SizedBox(width: 6),
       Expanded(
         child: Container(
           height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: _hoja(noche ? Tono.noche : papel),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: _hoja(noche ? Tono.noche : Colors.white, sombra: 1.5, curva: 26),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Flexible(
               child: FittedBox(
                 alignment: Alignment.centerLeft,
                 fit: BoxFit.scaleDown,
-                child: Text('$h:${(v.minuto % 60).toString().padLeft(2, '0')}. ${noche ? 'Es de noche' : falta > 60 ? 'Quedan ${falta ~/ 60} h ${v.esAldea ? 'para que cierren' : 'de luz'}' : 'Quedan $falta min ${v.esAldea ? 'para que cierren' : 'de luz'}'}', style: ax(Letra.boton, color: noche ? Colors.white : tintaA)),
+                child: Text('$h:${(v.minuto % 60).toString().padLeft(2, '0')} · ${noche ? 'Es de noche' : '${falta > 60 ? '${falta ~/ 60} h' : '$falta min'} ${v.esAldea ? 'para cerrar' : 'de luz'}'}', style: ax(Letra.boton, color: noche ? Colors.white : tintaA)),
               ),
             ),
             _barra(1 - falta / (fin - amanece), color: falta < 60 ? rojoA : naranjaA, alto: 8),
@@ -262,10 +262,10 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
       for (final (k, dice, i, elegida, f) in [('pausa', 'Parar', 'i_ritmo0', _parado, () => _parado = !_parado), ('deprisa', 'Deprisa', 'i_ritmo2', _deprisa, () => _deprisa = !_deprisa)])
         Padding(
           padding: EdgeInsets.only(left: k == 'pausa' ? 0 : 6),
-          child: Tecla(key: ValueKey('sitio_$k'), dice: dice, minimo: 52, elegida: elegida, color: elegida ? naranjaA : papel, relleno: const EdgeInsets.all(15), alTocar: () {
+          child: _redonda(i, dice, () {
             toque();
             setState(f);
-          }, child: Icono(i, 18)),
+          }, key: ValueKey('sitio_$k'), tam: 52, color: elegida ? naranjaA : Colors.white),
         ),
     ]);
   }
@@ -286,7 +286,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
         );
     return Container(
       padding: const EdgeInsets.fromLTRB(5, 6, 5, 4),
-      decoration: _hoja(papel),
+      decoration: _hoja(Colors.white, sombra: 1.5),
       child: Row(children: [
         if (v.esAldea) c('amor', 'Trato', _corto(a.anfitriona!.trato), (a.anfitriona!.trato + 100) / 200, a.anfitriona!.trato < -12) else c('i_aviso', 'Ruido', v.ruido < 20 ? 'Poco' : v.ruido < 55 ? 'Bastante' : 'Mucho', v.ruido / 100, v.ruido >= 55),
         c('trineo', 'Carga', '${lleva.round()} de ${e.cabe.round()}', lleva / max(1, e.cabe), false),
@@ -309,8 +309,8 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
 
     return Container(
       key: const ValueKey('barra_rincon'),
-      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      decoration: _hoja(papel, sombra: 3),
+      padding: const EdgeInsets.all(12),
+      decoration: _hoja(papel, sombra: 3, curva: 26),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
@@ -319,7 +319,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
               Text(v.esAldea ? 'Acércate a mirar' : r.hecho ? 'Ya está vacío' : 'Con cuidado, unos $t minutos', style: ax(Letra.nota, color: pizarra)),
             ]),
           ),
-          Tecla(key: const ValueKey('cierra_rincon'), dice: 'Cerrar', relleno: const EdgeInsets.all(9), alTocar: _suelta, child: const Icono('i_cierra', 18)),
+          _redonda('i_cierra', 'Cerrar', _suelta, key: const ValueKey('cierra_rincon')),
         ]),
         const SizedBox(height: 6),
         if (v.esAldea)
@@ -330,7 +330,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
             const SizedBox(width: 8),
             Expanded(child: Boton('Deprisa', () => va(() => a.vaRincon(k, prisa: true)), key: const ValueKey('prisa'), fuerte: false, sub: 'Se oye, y algo se queda')),
           ]),
-          if (p != null) ...[const SizedBox(height: 6), Boton('Que vaya ${p.nombre}', () => va(() => a.mandaRincon(k)), key: const ValueKey('manda_rincon'), fuerte: false, dibujo: Retrato(p, 30))],
+          if (p != null) ...[const SizedBox(height: 6), Boton('Que vaya ${p.nombre}', () => va(() => a.mandaRincon(k)), key: const ValueKey('manda_rincon'), fuerte: false, dibujo: _sello(p, 34))],
         ],
       ]),
     );
@@ -377,7 +377,7 @@ Future<void> _panelLider(BuildContext context, Aldea a, Persona p) {
     return [
       if (dicho != null) _dicho(dicho!),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Container(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), decoration: _hoja(o.trato < -12 ? Tono.peligro : salvia), child: Retrato(p, 100)),
+        _sello(p, 104, o.trato < -12 ? Tono.peligro : salvia),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -420,5 +420,5 @@ Future<void> _panelLider(BuildContext context, Aldea a, Persona p) {
       const SizedBox(height: 14),
       Boton('Seguir paseando', () => Navigator.pop(x), key: const ValueKey('lider_cierra')),
     ];
-  }, icono: 'm_aldea', color: banderas[o.gobierno] == rojoA ? naranjaA : salvia);
+  }, icono: 'm_aldea', color: banderas[o.gobierno] == rojoA ? Tono.aldea : salvia);
 }

@@ -25,7 +25,7 @@ Offset deValle(Offset v) => iso(centro) + (v - casaValle) * vecesValle;
 
 // ---------------------------------------------------------------- El terreno
 
-const _arriba = 46.0, _abajo = -44.0, _mar = 34.0;
+const _arriba = 17.0, _abajo = -16.0, _mar = 11.0;
 double _suave(double t) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 
 /// Por dónde se corta la terraza de arriba y la de en medio, y cuánto tarda en bajar: casi nada en un cortado, mucho en una rampa.
@@ -50,7 +50,7 @@ double aguaValle(double x, double y) {
   }
 
   if (y > _costa(x) + 1) return .5;
-  return min(lago(p.x, p.y), elipse(60, 352, 94, 62));
+  return min(lago(p.x, p.y), elipse(46, 360, 72, 58));
 }
 
 /// El río helado: baja de la sierra, salta el cortado y llega al lago. Devuelve lo lejos que está su centro.
@@ -102,7 +102,7 @@ Offset subeValle(Offset p) => p - Offset(0, alturaValle(p.dx, p.dy).roundToDoubl
 class Paleta {
   const Paleta(this.suelo, this.claro, this.sombra, this.pared, this.pared2, this.grieta, this.agua, this.agua2, this.orilla, this.senda, this.senda2, this.arbol, this.arbol2, this.copa);
   final Color suelo, claro, sombra, pared, pared2, grieta, agua, agua2, orilla, senda, senda2, arbol, arbol2, copa;
-  static const nieve = Paleta(papelMapa, Color(0xFFEEF3F6), sombraMapa, Color(0xFFE2E8EC), Color(0xFFC3D0D9), Color(0xFF7F92A1), Color(0xFFD6E3EA), Color(0xFFE8F0F4), Color(0xFF9DB2BF), Color(0xFFDCE5EA), Color(0xFFBFCDD6), negroMapa, Color(0xFF3A4452), papelMapa);
+  static const nieve = Paleta(papelMapa, Color(0xFFEEF3F6), sombraMapa, Color(0xFFE2E8EC), Color(0xFFC3D0D9), Color(0xFF7F92A1), Color(0xFFD6E3EA), Color(0xFFE8F0F4), Color(0xFF9DB2BF), Color(0xFFDCE5EA), Color(0xFFBFCDD6), Color(0xFF3A4452), Color(0xFF7F92A1), papelMapa);
   static const verde = Paleta(Color(0xFF9DBE45), Color(0xFFB4CE57), Color(0xFF6F9A3C), Color(0xFFD6CFC4), Color(0xFFB1A9A0), Color(0xFF837A78), Color(0xFF6C9DB8), Color(0xFF86B4C9), Color(0xFF4B7793), Color(0xFFD9C084), Color(0xFFC0A468), Color(0xFF1F4A33), Color(0xFF2F6B3A), Color(0xFF5C9A45));
 }
 
@@ -124,7 +124,7 @@ ui.Image valle(bool verde) => _valles[verde] ??= () {
       for (var x = 0; x < valleAncho; x++) {
         for (var y = _arriba.floor() - valleSobra - 2; y < 999; y++) {
           final fx = x + .5, fy = y + .5, h = alturaValle(fx, fy), s = (y - h).round() + valleSobra;
-          final baja = s - fondo[x], cae_ = alturaValle(fx, fy - 1) - alturaValle(fx, fy + 1), pie = cae_ > 3, agua = h.abs() < 1 || h < _abajo - 9 ? aguaValle(fx, fy) : 9.0, rio = _rio(fx, fy), helado = agua < 1 || rio < 3.4;
+          final baja = s - fondo[x], cae_ = alturaValle(fx, fy - 1) - alturaValle(fx, fy + 1), pie = cae_ > 3, agua = h.abs() < 1 || h < _abajo - 4 ? aguaValle(fx, fy) : 9.0, rio = _rio(fx, fy), helado = agua < 1 || rio < 3.4;
           // La pared: placas verticales, unas al sol y otras no.
           for (var k = max(0, fondo[x] + 1); k < min(l.h, s + (pie ? 1 : 0)) && baja < 200; k++) {
             if (baja < 5 && !pie) {
@@ -143,8 +143,8 @@ ui.Image valle(bool verde) => _valles[verde] ??= () {
             x,
             s,
             helado
-                ? (agua < 1 && agua > .965 || agua >= 1 && rio > 2.6 ? c.orilla : alto > 8 ? c.orilla : (s % 7 == 0 && (x + s * 5) % 31 < 9) ? c.agua2 : c.agua)
-                : alto > 8 && cae_ < .5
+                ? (agua < 1 && agua > .965 || agua >= 1 && rio > 2.6 ? c.orilla : alto > 5 ? c.orilla : (s % 7 == 0 && (x + s * 5) % 31 < 9) ? c.agua2 : c.agua)
+                : alto > 5 && cae_ < .5
                     ? c.sombra
                     : _mancha(fx / 31, fy / 9) * .7 + _mancha(fx / 9 + 5, fy / 4) * .3 > .64
                         ? c.claro
@@ -156,7 +156,7 @@ ui.Image valle(bool verde) => _valles[verde] ??= () {
       for (final a in _pasos.keys) {
         if (a is Sitio && a.agua) continue;
         final m = caminoValle(a);
-        for (var k = 20; k < m.length; k++) {
+        for (var k = 48; k < m.length; k++) {
           final o = sube(m[k]);
           l.caja(o.dx - 1, o.dy - 1, 3, 2, c.senda);
           if (k % 3 == 0) l.punto(o.dx + (k % 2) * 2 - 1, o.dy + 1, c.senda2);
@@ -184,23 +184,23 @@ ui.Image valle(bool verde) => _valles[verde] ??= () {
     }();
 final _valles = <bool, ui.Image>{};
 
-/// Lo que mide cada abeto del valle.
-const tallasValle = [7, 10, 14, 19, 26];
+/// Lo ancha que es la copa de cada abeto del valle, desde el tronco.
+const tallasValle = [2, 3, 4, 5, 7];
 
 /// Dónde hay abetos: x, y, talla y número. Ya ordenados de atrás hacia delante.
 List<(double, double, int, int)> bosqueValle() => _bosque ??= () {
       final z = Random(5), l = <(double, double, int, int)>[], libres = [for (final p in sitiosValle.values) (p, 24.0), for (final p in vecinasValle) (p, 27.0)], sendas = [for (final a in _pasos.keys) if (a is! Sitio || !a.agua) ...caminoValle(a)];
       for (var k = 0; k < 14000; k++) {
-        final x = z.nextDouble() * valleAncho, y = -8 + z.nextDouble() * 660, p = Offset(x, y), d = Offset((x - casaValle.dx) / 118, (y - casaValle.dy) / 62).distance;
+        final x = z.nextDouble() * valleAncho, y = -8 + z.nextDouble() * 660, p = Offset(x, y), d = Offset((x - casaValle.dx) / 88, (y - casaValle.dy) / 84).distance;
         // La espesura, en manchas grandes; hacia los bordes se cierra.
         final borde = max((x - 180).abs() / 180 - .72, 0) * 1.5, n = _mancha(x / 46 + 3, y / 30 + 1) + .35 * _mancha(x / 17, y / 11) + borde;
         if (n < .8 || d < 1 || z.nextDouble() > (n - .74) * 5) continue;
         if (y > _costa(x) - 6 || aguaValle(x, y) < 1.12 || _rio(x, y) < 9) continue;
         final h = alturaValle(x, y);
-        if ((alturaValle(x, y + 5) - h).abs() > 3 || (alturaValle(x, y - 3) - h).abs() > 3) continue;
-        if (libres.any((o) => (o.$1 - p).distance < o.$2) || sendas.any((o) => (o.dx - x).abs() < 6 && o.dy < y + 5 && o.dy > y - 15)) continue;
+        if ((alturaValle(x, y + 5) - h).abs() > 1.4 || (alturaValle(x, y - 3) - h).abs() > 1.4) continue;
+        if (libres.any((o) => (o.$1 - p).distance < o.$2) || sendas.any((o) => (o.dx - x).abs() < 9 && (o.dy - y).abs() < 9)) continue;
         if (Rect.fromLTRB(210, 362, 326, 414).contains(p)) continue;
-        if (l.any((o) => (o.$1 - x).abs() < 4 && (o.$2 - y).abs() < 2.6)) continue;
+        if (l.any((o) => (o.$1 - x).abs() < 5 && (o.$2 - y).abs() < 4)) continue;
         final t = z.nextInt(40) == 0 ? 4 : n > 1.05 ? 1 + z.nextInt(3) : z.nextInt(3);
         l.add((x, y, t, k));
       }
@@ -209,33 +209,31 @@ List<(double, double, int, int)> bosqueValle() => _bosque ??= () {
 List<(double, double, int, int)>? _bosque;
 
 /// Un abeto suelto, para los que se pueden talar.
-ui.Image arbolValle(int h, int silueta, bool verde) {
-  final l = Lienzo(17, h + 2);
-  _pintaArbol(l, Offset(8, h * 1.0), h, silueta, verde ? Paleta.verde : Paleta.nieve, verde);
+ui.Image arbolValle(int r, int silueta, bool verde) {
+  final l = Lienzo(r * 2 + 3, r * 2 + 3);
+  _pintaArbol(l, Offset(r + 1.0, r + 1.0), r, silueta, verde ? Paleta.verde : Paleta.nieve, verde);
   return l.imagen();
 }
 
-void _sombraArbol(Lienzo l, Offset o, int h, Paleta c) {
-  for (var k = 0; k < h; k++) {
-    final m = ((h - k) * .2 + (k % 3) * .4).round();
-    for (var i = -m; i <= m; i++) {
-      final x = (o.dx - k * .62 + i).floor(), y = (o.dy + k * .5).floor();
-      if (x < 0 || y < 0 || x >= l.w || y >= l.h) continue;
-      final ya = l.color(x, y);
-      if (ya == c.suelo || ya == c.claro) l.punto(x, y, c.sombra);
-    }
-  }
+void _sombraArbol(Lienzo l, Offset o, int r, Paleta c) {
+  l.elipse(o.dx.floor() - r * .6, o.dy.floor() + r * .7, r + .3, r + .3, (u, v) {
+    final x = (o.dx.floor() - r * .6 + u * (r + .3)).round(), y = (o.dy.floor() + r * .7 + v * (r + .3)).round();
+    if (x < 0 || y < 0 || x >= l.w || y >= l.h) return null;
+    final ya = l.color(x, y);
+    if (ya == c.suelo || ya == c.claro) l.punto(x, y, c.sombra);
+    return null;
+  });
 }
 
-void _pintaArbol(Lienzo l, Offset o, int h, int z, Paleta c, bool verde) {
-  final ancho = h * const [.26, .21, .3][z % 3] + .6, piso = h > 11 ? 4 : 3;
-  for (var k = 0; k < h; k++) {
-    final r = k % piso, m = (ancho * (k / h) * (.62 + .38 * r / (piso - 1)) + _ruido(z, k) * .9).round();
-    for (var i = -m; i <= m; i++) {
-      final n = _ruido(o.dx.floor() + i + z, k ~/ 1 + z * 3), luz = i > 0 || n > .75;
-      final copo = n < (verde ? const [.5, .3, .12, .1] : const [.66, .42, .22, .16])[r] && (i != 0 || r == 0);
-      l.punto(o.dx + i, o.dy - h + k, copo && luz ? c.copa : copo ? (verde ? c.arbol2 : c.copa) : i > m * .3 && n > .5 ? c.arbol2 : c.arbol);
+/// Una copa vista desde arriba: borde de tinta con puntas, y la nieve en medio.
+void _pintaArbol(Lienzo l, Offset o, int r, int z, Paleta c, bool verde) {
+  final x = o.dx.floor(), y = o.dy.floor();
+  for (var j = -r; j <= r; j++) {
+    for (var i = -r; i <= r; i++) {
+      final d = sqrt(i * i + j * j), g = atan2(j, i), punta = r * (.84 + .16 * cos(g * (5 + z % 3) + z)) + .35;
+      if (d > punta) continue;
+      final borde = d > punta - 1.05, luz = i - j >= 0;
+      l.punto(x + i, y + j, borde ? (luz ? c.arbol2 : c.arbol) : luz ? c.copa : verde ? c.arbol2 : c.sombra);
     }
   }
-  l.punto(o.dx, o.dy, c.arbol);
 }

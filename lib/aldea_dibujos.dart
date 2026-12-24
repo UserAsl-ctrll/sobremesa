@@ -1,7 +1,8 @@
 /// Los dibujos de Empalizada: cosas, barcos, máquinas e iconos. Todo hecho aquí, píxel a píxel. Una letra es un píxel.
-/// La gente, los muertos y los animales están en `aldea_gente`.
+/// La gente, los muertos y los animales están en `aldea_gente`; los retratos, en `aldea_retrato`.
 library;
 
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -10,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'aldea_reglas.dart';
 
 part 'aldea_gente.dart';
+part 'aldea_retrato.dart';
 
 const nieve = Color(0xFFF1F3F5), nieve2 = Color(0xFFDDE3E9), sombraNieve = Color(0xFFAFC0CC), tintaA = Color(0xFF1A1C29), pizarra = Color(0xFF4B5268), humo = Color(0xFF7D869B), brasa = Color(0xFFE8823A), rojoA = Color(0xFFC62F3B), verdeA = Color(0xFF3F7F58);
 
@@ -73,38 +75,9 @@ const _dibujos = <String, List<String>>{
   'maquina2': ['............ddd..', '.........dddgggd.', '......dddggggddk.', '...dddgggggddd...', '..dgggggddddm....', '..dggdddMMMMm....', '...ddMMkkkMMm....', '..lMMMkMlMkMMMm..', '.......klklk.....', '.......kMlMk.....', '........kkk......'],
   // Iconos de la interfaz.
   'i_comida': ['.....rrrr..', '....rRrrrr.', '...rrrrrrr.', '...rrrrrwr.', '...RrrrrrR.', '....RrrrR..', '...lRRRR...', '..ll.......', 'lll........', 'wl.........', '.w.........'],
-  'i_lena': ['...llll....', '..lMMMMl...', '..MlMMlMM..', '.lMMllMMMl.', '.MMMMMMMMM.', '..mmmmmmm..', '.llll.llll.', 'lMMMMlMMMMl', 'MMllMMMllMM', 'MMMMMMMMMMM', '.mmmm.mmmm.'],
   'i_gente': ['..kk...kk..', '.khhk.khhk.', '.kssk.kssk.', '.kssk.kssk.', '..kk...kk..', '.kbbk.krrk.', 'kbbbbkrrrrk', 'kbbbbkrrrrk', 'kbbbbkrrrrk', 'kbbbbkrrrrk', 'kkkkkkkkkkk'],
-  'i_animo': ['...yyyyy...', '..yyyyyyy..', '.yyyyyyyyy.', 'yyykyyykyyy', 'yyykyyykyyy', 'yyyyyyyyyyy', 'yykyyyyykyy', 'YyykkkkkyyY', '.YyyyyyyyY.', '..YYyyyYY..', '...YYYYY...'],
-  'i_apoyo': ['....ss.....', '....ss.....', '....ss.....', '.sssss.....', '.sssssssss.', 'rssssssssss', 'rrsssssssss', 'rrssssssss.', 'rrrssssss..', '.rrrr......', '..rr.......'],
-  'i_oficio': ['..ddggg....', '.ddggggg...', '.ddggggg...', '..ddgMg....', '.....MM....', '.....MM....', '.....MM....', '.....MM....', '.....MM....', '.....MM....', '.....mm....'],
-  'i_ley': ['.wwwwwwww..', 'wnwwwwwwwn.', '.nwkkkkwwn.', '..wwwwwww..', '..wkkkkkw..', '..wwwwwww..', '..wkkkwww..', '..wwwwrrw..', '.nwwwrrrrn.', 'nwwwwwrrww.', '.wwwwwwww..'],
-  'i_obra': ['.....r.....', '....rrr....', '...rrrrr...', '..rrrrrrr..', '.rrrrrrrrr.', 'rRRRRRRRRRr', '..lllllll..', '..lyylMml..', '..lyylMml..', '..lllMMml..', '..MMMMMMM..'],
-  'i_habla': ['.kkkkkkkkk.', 'kwwwwwwwwwk', 'kwwwwwwwwwk', 'kwkwwkwwkwk', 'kwkwwkwwkwk', 'kwwwwwwwwwk', 'kwwwwwwwwwk', '.kwwwkkkkk.', '.kwwk......', '.kwk.......', '.kk........'],
-  'i_idea': ['....www....', '..wwyyyww..', '..wyyyyyw..', '.wyywyyyyw.', '.wyyyyyyyw.', '..wyyyyyw..', '..wYyyyYw..', '...YyyyY...', '...ggggg...', '...ddddd...', '....ddd....'],
-  'i_mundo': ['vv.www.vvv.', 'vvvwwwvvvvv', 'vVvwnwVvvrv', 'vvvwwwvrvrv', 'vvbwnwvvrvv', 'vbbwwwvrvrv', 'bbvwnwvvvvv', 'bvvwwwvvVvv', 'vvvwnwvvvvv', '.vvwwwvvvv.', '...www.....'],
-  'i_libro': ['.RRRRRRRR..', 'RrrrrrrrrR.', 'RrrrrrrrrR.', 'RrryyyyrrR.', 'RrryyyyrrR.', 'RrrrrrrrrR.', 'RrrrrrrrrR.', 'RrrrrrrrrR.', 'RwwwwwwwwR.', 'RnnnnnnnnR.', '.RRRRRRRRR.'],
-  'i_cierra': ['kk.....kk', 'kkk...kkk', '.kkk.kkk.', '..kkkkk..', '...kkk...', '..kkkkk..', '.kkk.kkk.', 'kkk...kkk', 'kk.....kk'],
-  'i_atras': ['....kk...', '...kkk...', '..kkk....', '.kkkkkkkk', 'kkkkkkkkk', '.kkkkkkkk', '..kkk....', '...kkk...', '....kk...'],
-  'i_abre': ['kk.....kk', 'kkk...kkk', '.kkk.kkk.', '..kkkkk..', '...kkk...', '....k....'],
-  'i_mas': ['...kkk...', '...kkk...', '...kkk...', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', '...kkk...', '...kkk...', '...kkk...'],
-  'i_menos': ['.........', '.........', '.........', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', '.........', '.........', '.........'],
-  'i_centro': ['....k....', '...kkk...', '..kkkkk..', '.kkkkkkk.', 'kkkkkkkkk', '.kkkkkkk.', '.kkk.kkk.', '.kkk.kkk.', '.kkk.kkk.'],
-  'i_ayuda': ['..kkkkk..', '.kkkkkkk.', '.kk...kk.', '.....kkk.', '...kkkk..', '...kkk...', '.........', '...kkk...', '...kkk...'],
-  'i_ritmo0': ['kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk', 'kkk...kkk'],
-  'i_ritmo1': ['kk.......', 'kkkk.....', 'kkkkkk...', 'kkkkkkkk.', 'kkkkkkkkk', 'kkkkkkkk.', 'kkkkkk...', 'kkkk.....', 'kk.......'],
-  'i_ritmo2': ['.........', 'k...k....', 'kk..kk...', 'kkk.kkk..', 'kkkkkkkkk', 'kkk.kkk..', 'kk..kk...', 'k...k....', '.........'],
-  'i_ritmo3': ['.........', 'k..k..kkk', 'kk.kk.kkk', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', 'kk.kk.kkk', 'k..k..kkk', '.........'],
-  'i_sol': ['....o....', '.o..o..o.', '..yyyyy..', '..yyyyy..', 'ooyyyyyoo', '..yyyyy..', '..yyyyy..', '.o..o..o.', '....o....'],
-  'i_luna': ['...www...', '.wwww....', '.www.....', 'wwww.....', 'wwww.....', 'wwwwn....', '.wwwwwnn.', '.wwwwwwn.', '...www...'],
   'i_hierro': ['...........', '...ggggg...', '..gwwwgdd..', '.ggggggddd.', 'ggggg.ggggg', 'gwwgd.gwwgd', 'ggggd.ggggd', 'dddddddddd.'],
   'i_medicina': ['...kkkkk...', '...kwwwk...', '....kkk....', '...kwwwk...', '..kwwwwwk..', '..kwwrwwk..', '..kwrrrwk..', '..kwwrwwk..', '..krrrrrk..', '..krrrrrk..', '...kkkkk...'],
-  'i_aviso': ['....kkk....', '....krk....', '...krrrk...', '...krwrk...', '..krrwrrk..', '..krrwrrk..', '.krrrwrrrk.', '.krrrrrrrk.', 'krrrrwrrrrk', 'krrrrrrrrrk', 'kkkkkkkkkkk'],
-  'i_puerta': ['..kkkkkkk..', '.kMMMMMMMk.', '.kMlMlMlMk.', '.kMlMlMlMk.', '.kMlMlMlMk.', '.kMlMlMyMk.', '.kMlMlMyMk.', '.kMlMlMlMk.', '.kMlMlMlMk.', '.kMlMlMlMk.', 'kkkkkkkkkkk'],
-  'i_cama': ['...........', 'k..........', 'k..........', 'kwwkkkkkkk.', 'kwwbbbbbbbk', 'kwwbbbbbbbk', 'kkkkkkkkkkk', 'k.........k', 'k.........k'],
-  'i_caza': ['.m.......m.', '.mm.m.m.mm.', '..mmm.mmm..', '....mmm....', '...MMMMM...', '..MkMMMkM..', '..MMMMMMM..', '...MMMMM...', '....MkM....', '....kkk....'],
-  'i_tumba': ['...kkkkk...', '..kgggggk..', '.kggkkkggk.', '.kgkgggkgk.', '.kggkkkggk.', '.kgggggggk.', '.kggkkkggk.', '.kgggggggk.', 'kkkkkkkkkkk'],
-  'i_calavera': ['..kkkkkkk..', '.kwwwwwwwk.', 'kwwwwwwwwwk', 'kwkkwwwkkwk', 'kwkkwwwkkwk', 'kwwwwkwwwwk', '.kwwwwwwwk.', '..kwkwkwk..', '..kwkwkwk..', '...kkkkk...'],
   // Los sitios del mapa grande.
   'm_casa': ['.........r.....', '....k....rrr...', '...kwk...k.....', '..kwwwk.kwk....', '.kwwwwwkwwwk...', '.kkkkkkkkkkkk..', '..kwkwk.kwkwk..', 'k.kwkwk.kwkwk.k', 'lklklklklklklkl', 'MkMkMkMkMkMkMkM', 'MkMkMkMkMkMkMkM', 'kkkkkkkkkkkkkkk'],
   'm_aldea': ['....k..........', '...kwk....k....', '..kwwwk..kwk...', '.kwwwwwkkwwwk..', '.kkkkkkkwwwwwk.', '..kwwwk.kkkkkk.', '..kwkwk..kwkwk.', '..kkkkk..kkkkk.'],
@@ -150,6 +123,7 @@ const _dibujos = <String, List<String>>{
   'mazo': ['.kkkkk.', '.kkkkk.', '.kkkkk.', '...M...', '...M...', '...M...', '...M...'],
   'hatillo': ['..rrr..', '.rrrrr.', 'rrwrwrr', 'rrrrrrr', '.rrrrr.', '..kkk..', '.......'],
   'escudo': ['BBBBBBB', 'BwwBBBB', 'BwBBBBB', 'BBBBBBB', '.BBBBB.', '..BBB..', '...B...'],
+  'cadena': ['.......', '.kkk...', '.k.k...', '.kkkkk.', '...k.k.', '...kkk.', '.......'],
   'chisme': ['.......', '.......', 'k..k..k', 'k..k..k', '.......', '.......', '.......'],
   'roto': ['.rr.rr.', 'rrk.rrr', 'rrr.krr', '.rrk.r.', '..r.r..', '...r...', '.......'],
   'musica': ['...kkk.', '...k.k.', '...k.k.', '.kkk.k.', 'kkk.kk.', '.k.kkk.', '....k..'],
@@ -235,6 +209,28 @@ class Lienzo {
       final n = c.r * .3 + c.g * .59 + c.b * .11;
       _p[k] = (n > .58 ? papelMapa : n > .3 ? sombraMapa : negroMapa).withValues(alpha: c.a);
     }
+  }
+
+  /// El mismo dibujo, `n` veces más pequeño: de cada cuadro queda su color más repetido. Así lo de lejos sale solo de lo de cerca.
+  Lienzo menor(int n) {
+    final l = Lienzo((w / n).ceil() + 2, (h / n).ceil() + 2);
+    for (var y = 0; y * n < h; y++) {
+      for (var x = 0; x * n < w; x++) {
+        final cuenta = <Color, int>{};
+        var hay = 0;
+        for (var j = y * n; j < min(h, y * n + n); j++) {
+          for (var i = x * n; i < min(w, x * n + n); i++) {
+            final c = _p[j * w + i];
+            if (c == null || c == tintaA) continue;
+            hay++;
+            // El rojo de las cruces pesa más: es lo que se busca.
+            cuenta[c] = (cuenta[c] ?? 0) + (c == rojoA ? 2 : 1);
+          }
+        }
+        if (hay * 5 > n * n * 2) l.punto(x + 1, y + 1, cuenta.entries.reduce((a, b) => a.value >= b.value ? a : b).key);
+      }
+    }
+    return l;
   }
 
   ui.Image imagen({bool espejo = false, int desde = 0}) {

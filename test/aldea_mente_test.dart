@@ -86,8 +86,9 @@ void main() {
   });
 
   test('dar tu versión convence a quien se fía de ti, y solo se puede una vez al día', () {
-    (int, int) con(double carino, double fe) {
-      final a = vivida(2, 9);
+    // En varias aldeas: si ese día hay tormenta, en la plaza no hay nadie que escuche.
+    int con(double carino, double fe, int semilla) {
+      final a = vivida(semilla, 9);
       while (a.hora < 10) {
         a.asuntos.isEmpty ? a.tic() : a.responde(0);
       }
@@ -103,10 +104,11 @@ void main() {
       expect(a.versiones(h).every((k) => h.lectura(k).apoyo > 0), isTrue);
       final r = a.explica(h, a.versiones(h).first);
       expect(a.puedeExplicar(h), isFalse);
-      return r;
+      return r.$1;
     }
 
-    expect(con(80, 1).$1, greaterThan(con(-60, 0).$1 + 5));
+    final cree = [for (var s = 0; s < 5; s++) con(80, 1, s) - con(-60, 0, s)];
+    expect(cree.where((n) => n > 5).length, greaterThan(3), reason: '$cree');
   });
 
   test('todas las lecturas están completas y siempre hay una que te deja bien', () {

@@ -200,6 +200,34 @@ void main() {
         await manda(t, 'panel_gente');
         await toca(t, 'persona${p.id}');
         await foto(t, 'e_ficha');
+        // Mandarle algo que no quiere: se pide o se ordena, y se nota.
+        final otro = Oficio.values.firstWhere((o) => o != p.prefiere && o != p.oficio);
+        await toca(t, 'cambia_oficio');
+        await foto(t, 'e_oficios');
+        await toca(t, 'a_${otro.name}');
+        await foto(t, 'e_pide');
+        await toca(t, 'mandaselo');
+        expect(p.oficio, otro);
+        p.yugo = 64;
+        await foto(t, 'e_ordena');
+        // Hablar cara a cara.
+        await t.pumpWidget(const SizedBox());
+        a.yo.sitio = p.sitio = const Punto(28, 33);
+        p
+          ..hace = Hace.trabaja
+          ..charlado.clear();
+        await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
+        a.veA(p.id, Quiere.hablar);
+        await t.tap(clave('corre'));
+        for (var i = 0; i < 80 && clave('responde0').evaluate().isEmpty; i++) {
+          await t.pump(const Duration(milliseconds: 60));
+        }
+        await t.pumpAndSettle();
+        await foto(t, 'e_habla');
+        await toca(t, 'responde0');
+        await foto(t, 'e_contesta');
+        await toca(t, 'quiere');
+        await foto(t, 'e_quiere');
         await t.pumpWidget(const SizedBox());
       });
     });

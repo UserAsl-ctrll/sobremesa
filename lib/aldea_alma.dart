@@ -28,7 +28,7 @@ Widget _quienEs(Aldea a, Persona p) {
       Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icono('idea', 18),
+          const Icono('i_idea', 18),
           const SizedBox(width: 8),
           Expanded(child: Text('Día ${a.cuando(d)}. Pasó de «${antes.nombre.toLowerCase()}» a «${ahora.nombre.toLowerCase()}». Por qué: ${por[0].toLowerCase()}${por.substring(1)}.', key: ValueKey('giro$d'), style: ax(Letra.texto))),
         ]),
@@ -113,16 +113,16 @@ Widget _hecho(Aldea a, Hecho h, bool primero, bool abierto, VoidCallback abre, v
   final saben = total * 100 ~/ (a.adultos.isEmpty ? 1 : a.adultos.length);
   return _Pliego('hecho${h.id}', h.titulo, 'Día ${a.cuando(h.dia)}. ${saben >= 98 ? 'Lo sabe toda la aldea' : saben > 50 ? 'Lo sabe más de media aldea' : total == 1 ? 'Lo sabe una persona' : 'Lo saben $total personas'}', abierto: primero, [
     Container(
-      height: 16,
-      padding: const EdgeInsets.all(2),
-      color: tintaA,
-      child: Row(children: [for (final k in orden) Expanded(flex: n[k], child: Container(margin: EdgeInsets.only(right: k == orden.last ? 0 : 1), color: _tonoLectura(h, k)))]),
+      height: 14,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: papel2, borderRadius: BorderRadius.circular(7)),
+      child: Row(children: [for (final k in orden) Expanded(flex: n[k], child: Container(margin: EdgeInsets.only(right: k == orden.last ? 0 : 2), color: _tonoLectura(h, k)))]),
     ),
     for (final k in orden)
       Padding(
         padding: const EdgeInsets.only(top: 7),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(width: 14, height: 14, margin: const EdgeInsets.only(top: 4), decoration: BoxDecoration(color: _tonoLectura(h, k), border: Border.all(color: tintaA, width: 2))),
+          Container(width: 14, height: 14, margin: const EdgeInsets.only(top: 4), decoration: BoxDecoration(color: _tonoLectura(h, k), shape: BoxShape.circle)),
           const SizedBox(width: 8),
           SizedBox(width: 26, child: Text('${n[k]}', style: ax(Letra.boton))),
           Expanded(
@@ -158,7 +158,7 @@ Widget _epoca(Aldea a) {
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(width: 22, height: 22, alignment: Alignment.center, decoration: BoxDecoration(color: hecho ? salvia : papel2, border: Border.all(color: tintaA, width: 2)), child: hecho ? const Icono('bien', 12) : null),
+            Container(width: 22, height: 22, alignment: Alignment.center, decoration: BoxDecoration(color: hecho ? salvia : papel2, shape: BoxShape.circle), child: hecho ? const Icono('i_hecho', 16) : null),
             const SizedBox(width: 10),
             Expanded(child: Text(t, style: ax(Letra.texto))),
             const SizedBox(width: 8),
@@ -220,3 +220,47 @@ Future<void> _panelAnos(BuildContext context, Aldea a) => _panel(context, 'Seis 
       const SizedBox(height: 14),
       Boton('Empezar el invierno', () => Navigator.pop(x), key: const ValueKey('empieza_invierno')),
     ], icono: 'i_luna', color: Tono.aldea);
+
+/// ¿Lo hace porque quiere? Lo que siente, por qué, y lo que ha concluido de lo que vive. Quien te teme no lo dice.
+Widget? _voluntadDe(Aldea a, Persona p, void Function(String) di) {
+  if (!a.conciencia || p.menor || p.oficio == null || a.esAjena(p)) return null;
+  final calla = a.esconde(p), v = a.postura(p), l = a.ataduras(p).take(4).toList(), cree = a.conclusiones(p);
+  return _caja([
+    Text('¿Lo hace porque quiere?', style: ax(Letra.titulo, color: _naranja)),
+    const SizedBox(height: 4),
+    Text(calla ? 'Dice que sí a todo. Pero baja la voz cuando te acercas.' : '${v.nombre}.', key: const ValueKey('voluntad'), style: ax(Letra.boton, color: calla || v.index > Postura.cumple.index ? rojoA : tintaA)),
+    if (!calla) ...[
+      const SizedBox(height: 8),
+      _barra(p.yugo / 100, color: p.yugo >= 45 ? rojoA : p.yugo >= 20 ? brasa : verdeA),
+      const SizedBox(height: 3),
+      Text(p.yugo < 1 ? 'No siente que le obligues a nada' : 'Cuánto siente que le obligas', style: ax(Letra.nota, color: pizarra)),
+      for (final (t, n) in l)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icono(n > 0 ? 'cadena' : 'amor', 20), const SizedBox(width: 10), Expanded(child: Text(t, style: ax(Letra.texto)))]),
+        ),
+    ],
+    if (cree.isNotEmpty) ...[
+      const SizedBox(height: 12),
+      Text('Lo que ha sacado en claro', style: ax(Letra.nota, color: pizarra)),
+      for (final (c, r) in cree)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icono('i_idea', 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('«${c.dice}»', style: ax(Letra.texto)),
+                if (r != null) Text(r.texto, style: ax(Letra.nota, color: pizarra)),
+              ]),
+            ),
+          ]),
+        ),
+    ],
+    if (p.fijo && p.oficio != p.prefiere && p.acepta < a.dia) ...[
+      const SizedBox(height: 12),
+      Boton('Explicarle por qué', a.puedeProponerle(p) ? () => di(a.daMotivos(p)) : null, key: const ValueKey('motivos'), fuerte: false, sub: a.puedeProponerle(p) ? 'Solo convence si hace falta de verdad' : 'Ya habéis hablado de esto hace poco'),
+    ],
+  ], viva: !calla && p.yugo >= 45);
+}

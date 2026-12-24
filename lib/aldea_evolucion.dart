@@ -12,12 +12,12 @@ double lago(double x, double y) {
 }
 
 /// Los cerros: centro, radio y altura de cada escalón, en píxeles.
-const _cerros = [(7.0, 4.5, 9.0, [11.0, 24.0, 38.0]), (21.0, 2.0, 3.8, [8.0, 15.0]), (3.0, 17.0, 3.6, [8.0, 14.0]), (54.0, 19.5, 3.4, [9.0])];
+const cerros = [(7.0, 4.5, 9.0, [11.0, 24.0, 38.0]), (21.0, 2.0, 3.8, [8.0, 15.0]), (3.0, 17.0, 3.6, [8.0, 14.0]), (54.0, 19.5, 3.4, [9.0])];
 
 /// Lo alto que está el suelo.
 double relieve(double x, double y) {
   var r = 0.0;
-  for (final (cx, cy, radio, pasos) in _cerros) {
+  for (final (cx, cy, radio, pasos) in cerros) {
     final a = x - cx, b = y - cy, d = sqrt(a * a + b * b);
     if (d > radio + 1.2) continue;
     final g = atan2(b, a), t = d + .55 * sin(g * 3 + cx) + .3 * sin(g * 7 + cy);
@@ -534,7 +534,7 @@ extension Evolucion on Aldea {
         p.arbol = _arbolPara(p);
         if (p.arbol < 0) return _monte(n * .9 + dia ~/ 3, radio + 5);
         final (x, y, _) = bosqueDe(semilla)[p.arbol];
-        return Punto(x - .35, y + .75);
+        return Punto(x - .8, y + .5);
       case Oficio.pescador:
         final k = [for (final q in gente) if (q.oficio == Oficio.pescador) q].indexOf(p);
         return sabe(Invento.barca) ? Punto(5.4 + k % 3 * 2.6, 45.6 + k ~/ 3 * 2.4 + k % 3 * .8) : _orilla(k);
@@ -593,8 +593,7 @@ extension Evolucion on Aldea {
         bool tapa(Punto q) => bosqueDe(semilla).any((t) {
               final (x, y, talla) = t;
               if (talla < 0) return false;
-              final cerca = x + y - q.x - q.y;
-              return cerca > -.6 && cerca < 8 && (x - y - q.x + q.y).abs() < 1.9;
+              return (x - q.x).abs() < 1.1 && y - q.y > -.5 && y - q.y < 1.6;
             });
         for (var k = 0; k < 40; k++) {
           final g = k * 2.4, q = Punto((p.x + cos(g) * k * .13).clamp(2, 54), (p.y + sin(g) * k * .13).clamp(2, 54));

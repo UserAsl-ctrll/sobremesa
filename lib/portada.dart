@@ -153,12 +153,12 @@ class _Aldea extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = m.numero('aldea_dias', 0), t = m.aMedias('aldea') != null ? 'Tu aldea te espera' : n > 0 ? 'Tu mandato más largo: $n días' : 'Una aldea y tú al mando';
     return _Puerta(
-      'aldea', 'Empalizada. $t', const Muesca(grosor: 3, m: 6), const Color(0xFFE0A48A), va, //
+      'aldea', 'Empalizada. $t', RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)), const Color(0xFFDCE7EE), va, //
       LayoutBuilder(
         builder: (_, k) => Stack(clipBehavior: Clip.hardEdge, children: [
           Positioned(left: 0, right: 0, top: -k.maxHeight * .1, height: k.maxHeight * 1.5, child: const PaisajeAldea()),
           Positioned(left: 16, top: 16, width: k.maxWidth * .5, child: const RotuloAldea()),
-          Positioned(left: 14, bottom: 14, child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), decoration: const ShapeDecoration(color: papel, shape: Muesca()), child: Text(t, style: ax(Letra.texto)))),
+          Positioned(left: 14, bottom: 14, child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7), decoration: BoxDecoration(color: papel, borderRadius: BorderRadius.circular(16)), child: Text(t, style: ax(Letra.texto)))),
         ]),
       ),
     );

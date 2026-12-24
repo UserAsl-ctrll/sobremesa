@@ -10,33 +10,17 @@ const cortaValle = .8;
 /// Lo que hay en un punto del valle: 'casa', 'lugar', 'vecina', 'gracia' o 'viaje', y su número.
 typedef Toque = (String, int);
 
-const _minis = <String, List<String>>{
-  'cabana1': ['...kkkkk..', '..krrrRRk.', '.krrrrRRRk', 'krrrrrRRRk', 'kkkkkkkkkk', '.kwwwwnnk.', '.kwywwnyk.', '.kwwwwnnk.', '.kkkkkkkk.'],
-  'cabana2': ['...kkkkk..', '..krrrRRk.', '.krrrrRRRk', 'krrrrrRRRk', 'kkkkkkkkkk', '.kwywwnyk.', '.kwwwwnnk.', '.kwwwwnnk.', '.kwywwnyk.', '.kwwwwnnk.', '.kkkkkkkk.'],
-  'cabana3': ['....kkkkkk..', '...krrrrRRk.', '..krrrrrRRRk', '.krrrrrrRRRk', 'krrrrrrrRRRk', 'kkkkkkkkkkkk', '.kwywwywnyk.', '.kwwwwwwnnk.', '.kggggggddk.', '.kgyggygdyk.', '.kggggggddk.', '.kgyggggdyk.', '.kkkkkkkkkk.'],
-  'tienda': ['...k...', '..kwk..', '..kwk..', '.kwwnk.', '.kwknk.', 'kwwknnk', 'kkkkkkk'],
-  'taller': ['.kk.......', '.kdkkkkk..', '.kdgggddk.', '.kggggdddk', 'kgggggdddk', 'kkkkkkkkkk', '.kwwwwnnk.', '.kwoownnk.', '.kwoownnk.', '.kkkkkkkk.'],
-  'almacen': ['...kkkkkk..', '..kllllMMk.', '.klllllMMMk', 'kllllllMMMk', 'kkkkkkkkkkk', '.kwwkkwnnk.', '.kwwkkwnnk.', '.kkkkkkkkk.'],
-  'enfermeria': ['...kkkkk..', '..kwwwnnk.', '.kwrwwnnnk', 'krrrwwnnnk', 'kkrkkkkkkk', '.kwwwwnnk.', '.kwywwnyk.', '.kwwwwnnk.', '.kkkkkkkk.'],
-  'escuela': ['....kk....', '...kbbkk..', '..kbbbBBk.', '.kbbbbBBBk', 'kbbbbbBBBk', 'kkkkkkkkkk', '.kwywwnyk.', '.kwwwwnnk.', '.kkkkkkkk.'],
-  'torre': ['...kk..', '..krrk.', '.krrRRk', '.kkkkkk', '.kwynk.', '.kwwnk.', '..kwk..', '..kwk..', '..kwk..', '.kwwnk.', '.kwwnk.', '.kkkkk.'],
-  'huerto': ['...kkkkk..', '..kvwvvVk.', '.kvwvvVVVk', 'kvwvvvVVVk', 'kkkkkkkkkk', '.kvvvvVVk.', '.kkkkkkkk.'],
-  'calabozo': ['.kkkkkkkk.', '.kggggddk.', '.kggggddk.', '.kgkkgdkk.', '.kgkkgdkk.', '.kggggddk.', '.kkkkkkkk.'],
-  'ruina0': ['.k.kkkk.k.', '.kkgkwgkk.', '.kwgkgwdk.', '.kgwkwgdk.', '.kwgkgwdk.', '.kgwkwgdk.', '.kwgkgwdk.', '.kgwkwgdk.', '.kkkkkkkk.'],
-  'ruina1': ['..kkkk....', '..kwrwk...', '..krrrkkkk', '..kwrwkgdk', '..kwkwkgdk', '.kkkkkkkkk'],
-  'ruina2': ['.k.....k.', 'kwk...kgk', 'kwwk.kgdk', 'kwkwkkgdk', 'kkkkkkkkk'],
-  'obra': ['l..l..l.', 'llllllll', 'l..l..l.', 'llllllll', 'l..l..l.'],
-  // Los sitios del valle.
-  'barrio': ['...kkkkk................', '...kgwgk.........kk.....', '...kwkwk....kkkkkkwk....', '...kgwgk....kwkwkkgk....', '...kwkwk....kgwgkkwk....', '...kgwgkkkk.kwkwkkgk.kkk', '.kkkwkwkgwk.kgwgkkwkkkgk', '.kgkgwgkwkk.kwkwkkgkkwwk', '.kwkwkwkgwkkkgwgkkwkkgwk', 'kkkkkkkkkkkkkkkkkkkkkkkk'],
-  'granja': ['....kkkkkk.........', '...krrrrRRk....kk..', '..krrrrrRRRk..krrk.', '.krrrrrrRRRk..kwwk.', 'kkkkkkkkkkkkk.kwwk.', '.kwwkkwwnnnk..kwwk.', '.kwwkkwwnnnk..kwwk.', '.kkkkkkkkkkk..kkkk.'],
-  'hospital': ['..kkkkkkkkkkkk..', '..kwwwwrrwwnnk..', '..kwwrrrrrwnnk..', '..kwwwwrrwwnnk..', 'kkkwkwwrrwkwnkkk', 'kwwwwwwwwwwwnnnk', 'kwkwkwkkkwkwnknk', 'kwwwwwkkkwwwnnnk', 'kkkkkkkkkkkkkkkk'],
-  'biblioteca': ['.......kk.......', '.....kkwwkk.....', '...kkwwwwwwkk...', '.kkwwwwwwwwwwkk.', 'kkkkkkkkkkkkkkkk', '.kwkwkwkkwkwknk.', '.kwkwkwkkwkwknk.', '.kwkwkwkkwkwknk.', 'kkkkkkkkkkkkkkkk'],
-  'cuartel': ['kk.kk......kk.kk', 'kkkkk......kkkkk', 'kgddk.kk.k.kgddk', 'kgddkkkkkkkkgddk', 'kgkdkggggddkgkdk', 'kgddkggkkddkgddk', 'kgddkgkkkkdkgddk', 'kkkkkkkkkkkkkkkk'],
-  'isla': ['.....vv..vv.....', '....vVVvvVVv....', '...vVVVVVVVVv...', '.....VmV..mV....', '..kkkkmkkkmkkk..', '.kwwwwwwwwwwnnk.', 'kwwwwwkkwwwwnnnk', '.kkkkkkkkkkkkkk.'],
-  'faro': ['...kk...', '..kyyk..', '..kyyk..', '.kkkkkk.', '..krrk..', '..krrk..', '..kwnk..', '..kwnk..', '..krrk..', '..krrk..', '..kwnk..', '.kwwnnk.', '.kkkkkk.', 'kgggdddk', 'kkkkkkkk'],
-  'vecina': ['.......kkkk.........', '......krrRRk...kkk..', '.kkk.krrrRRRk.krRRk.', 'krRRkkkkkkkkkkrrRRRk', 'kkkkkkwwywnkkkkkkkkk', 'kwwnkkwwwwnk..kwywnk', 'kwynkkkkkkkk..kwwwnk', 'kkkkk.........kkkkkk', 'lklklklklklklklklklk', 'MkMkMkMkMkMkMkMkMkMk'],
-  'caida': ['.......k............', '......k.d......k....', '.k...k...d....k.d...', 'k.k.kd..k.k..k...k..', 'k..kk.kkk.kk.k.k.kkk', 'kk.kkk.....k.kkk...k', 'kkkkk.........kkkkkk'],
-  'bruma': ['....c.......c...', '...cc......cc...', '...c........c...', '..kkk......kkk..', '.kwwnk....kwwnk.', '.kkkkk....kkkkk.'],
+/// De qué está hecho cada sitio, visto de lejos: las mismas piezas que se ven al ir, y dónde va cada una.
+const _sitios = <String, List<(String, double, double)>>{
+  'barrio': [('piso', -13, -4), ('casa', 6, -9), ('garaje', 20, -3), ('tiendita', 5, 7), ('coche', -9, 10)],
+  'granja': [('silo', 13, -5), ('granero', 0, 0), ('pozo', 13, 9)],
+  'hospital': [('hospital', 0, 0), ('ambulancia', 15, 8)],
+  'biblioteca': [('biblioteca', 0, 0), ('quiosco', 14, 6)],
+  'cuartel': [('torreta', -18, -5), ('barracon', -6, 0), ('barracon', 8, 0), ('torreta', 20, -5)],
+  'isla': [('cueva', 10, -6), ('iglu', -4, 0), ('focas', 12, 8)],
+  'faro': [('faro', 0, 0), ('varada', 14, 5)],
+  'vecina': [('casa2', -9, -6), ('casa1', 8, -7), ('almacen', 8, 8), ('casa1', -9, 9)],
+  'caida': [('casa', -8, -5), ('casa', 9, 6)],
 };
 
 /// Las bromas del valle: están siempre, y se mueven a su aire. Su sitio, en píxeles del valle.
@@ -88,9 +72,6 @@ final graciasValle = <GraciaValle>[
   }),
 ];
 
-ui.Image _mini(String n) => _cromo('mini$n', _minis[n]!, Colors.white);
-String _miniDe(Casa h) => !h.hecha ? 'obra' : h.que == Edificio.cabana ? 'cabana${h.nivel.clamp(1, 3)}' : h.que.name;
-
 /// Lo que hay en el valle, para tocarlo. `v`, en píxeles del valle.
 Toque? _tocaValle(Mundo m, Offset v, double holgura) {
   Toque? r;
@@ -107,12 +88,12 @@ Toque? _tocaValle(Mundo m, Offset v, double holgura) {
     mira('gracia', k, g.sitio - const Offset(0, 5));
   }
   for (final (k, l) in m.a.lugares.indexed) {
-    mira('lugar', k, subeValle(sitiosValle[l.sitio]!) - const Offset(0, 5), 5);
+    mira('lugar', k, subeValle(sitiosValle[l.sitio]!), 10);
   }
   for (var k = 0; k < m.a.vecinas.length; k++) {
-    mira('vecina', k, subeValle(vecinasValle[k]) - const Offset(0, 5), 5);
+    mira('vecina', k, subeValle(vecinasValle[k]), 10);
   }
-  if ((v - casaValle).distance < 52) return ('casa', 0);
+  if ((v - casaValle).dx.abs() < 50 && (v - casaValle).dy.abs() < 50) return ('casa', 0);
   return r;
 }
 
@@ -127,7 +108,6 @@ extension Lejos on MapaPintor {
       ..translate(-casaValle.dx, -casaValle.dy)
       ..drawImage(valle(verde), Offset(0, -valleSobra * 1.0), q);
     void pon(ui.Image i, Offset pie) => c.drawImage(i, (pie - Offset(i.width / 2, i.height - 1)).roundedToPixel, q);
-    void bulto(Offset o, double w, double h) => c.drawPath(Path()..addPolygon([o + Offset(-w / 2, -1), o + Offset(w / 2, 1), o + Offset(w / 2 - h * .6, h * .5), o + Offset(-w / 2 - h * .6, h * .5 - 2)], true), sombra);
     void gente(Offset o, Color ropa_, {Color cara = const Color(0xFFF2CFB1), double alto = 3}) {
       final x = o.dx.roundToDouble(), y = o.dy.roundToDouble();
       c
@@ -137,73 +117,97 @@ extension Lejos on MapaPintor {
       q.color = Colors.white;
     }
 
-    // ---- Los sitios y las otras aldeas.
-    for (final l in a.lugares) {
-      final o = subeValle(sitiosValle[l.sitio]!), i = _mini(l.sitio.name);
-      bulto(o, i.width * .9, i.height * .7);
-      pon(i, o);
-    }
-    for (final (k, v) in a.vecinas.indexed) {
-      final o = subeValle(vecinasValle[k]), i = _mini(!v.conocida ? 'bruma' : v.caida ? 'caida' : 'vecina');
-      bulto(o, i.width * .9, i.height * .7);
-      pon(i, o);
-      if (v.caida) continue;
-      _humo(c, o + const Offset(3, -11), t + k * 3);
-      if (!v.conocida) continue;
-      c
-        ..drawRect(Rect.fromLTWH(o.dx.roundToDouble() - 2, o.dy.roundToDouble() - 19, 1, 9), Paint()..color = tintaA)
-        ..drawRect(Rect.fromLTWH(o.dx.roundToDouble() - 1, o.dy.roundToDouble() - 19 + (sin(t * 3) > 0 ? 0 : 1), 6, 4), Paint()..color = banderas[v.gobierno]!);
+    /// Una maqueta en pequeño, con su sombra. `alto`, en píxeles de aquí.
+    void planta(ui.Image i, Offset o, Offset pie, double alto) {
+      final d = (o - Offset((pie.dx / 4).floor() + 1, (pie.dy / 4).floor() + 1)).roundedToPixel;
+      for (var k = 1.0; k <= alto; k += 2) {
+        c.drawImage(i, d + Offset(-k * .7, k * .8).roundedToPixel, Paint()..isAntiAlias = false..colorFilter = ColorFilter.mode(sombra.color, BlendMode.srcIn));
+      }
+      c.drawImage(i, d, q);
     }
 
-    // ---- La aldea: el muro por detrás, lo de dentro por orden y el muro por delante.
+    void sitio(String n, Offset o) {
+      for (final (que, x, y) in _sitios[n]!) {
+        final p = Parajes.de(que, !verde);
+        planta(p.chica, o + Offset(x, y), p.pie, min(6, p.alto / alza / 8));
+      }
+    }
+
+    // ---- Los sitios y las otras aldeas.
+    for (final l in a.lugares) {
+      sitio(l.sitio.name, subeValle(sitiosValle[l.sitio]!));
+    }
+    for (final (k, v) in a.vecinas.indexed) {
+      final o = subeValle(vecinasValle[k]).roundedToPixel;
+      if (v.conocida) {
+        // Su muro, con la puerta al sur.
+        final r = Rect.fromCenter(center: o + const Offset(0, 1), width: 40, height: 36), puerta = Rect.fromLTWH(o.dx - 3, r.bottom - 2, 6, 4);
+        for (final (w, k) in [(3.0, tintaA), (1.0, v.caida ? humo : const Color(0xFFC98F58))]) {
+          c.drawRect(r, Paint()..style = PaintingStyle.stroke..isAntiAlias = false..strokeWidth = w..color = k);
+        }
+        c.drawRect(puerta, Paint()..color = (verde ? Paleta.verde : Paleta.nieve).suelo);
+        sitio(v.caida ? 'caida' : 'vecina', o);
+      }
+      if (v.caida) continue;
+      // De la que no se conoce, solo se ve el humo.
+      _humo(c, o + const Offset(3, -4), t + k * 3);
+      if (!v.conocida) {
+        _humo(c, o + const Offset(-6, 2), t + k * 3 + 1.7);
+        continue;
+      }
+      c
+        ..drawRect(Rect.fromLTWH(o.dx, o.dy - 6, 1, 8), Paint()..color = tintaA)
+        ..drawRect(Rect.fromLTWH(o.dx + 1, o.dy - 6 + (sin(t * 3) > 0 ? 0 : 1), 6, 4), Paint()..color = banderas[v.gobierno]!);
+    }
+
+    // ---- La aldea: el muro, y lo de dentro de norte a sur.
     final cosas = <(double, void Function())>[], pradera = bosqueDe(m.semilla), mios = m.semilla == a.semilla;
     for (final (k, (x, y, talla)) in pradera.indexed) {
       if (talla < 0 || talla == 9 || mios && a.talados.containsKey(k)) continue;
-      final o = aValle(iso(Punto(x, y), relieve(x, y))), i = _abetito(talla, k % 3, verde);
-      c.drawRect(Rect.fromLTWH(o.dx - 3, o.dy, 3, 1), sombra);
-      cosas.add((x + y, () => pon(i, o)));
+      final o = aValle(iso(Punto(x, y))).roundedToPixel;
+      if (aguaValle(o.dx, o.dy) < 1.08) continue;
+      final i = _abetito(talla, k % 3, verde), r = i.width / 2;
+      c.drawCircle(o + const Offset(-1, 2), r - 1, sombra);
+      cosas.add((y, () => c.drawImage(i, (o - Offset(r, r)).roundedToPixel, q)));
     }
     for (final (n, x, y) in _ruinas) {
-      if (n < 3) cosas.add((x + y, () => pon(_mini('ruina$n'), aValle(iso(Punto(x, y))))));
+      if (n < 3) planta(Maquetas.ruinaChica(n, !verde), aValle(iso(Punto(x, y))), Maquetas.pieRuina, 4);
     }
-    for (final x in a.muro) {
-      final p = x.sitio, o = aValle(iso(p)), puerta = p.x == 28 || p.y == 28;
-      if (puerta) continue;
-      final alto = x.roto ? 1.0 : x.vida < .5 ? 3.0 : 4.0 + x.nivel;
-      c.drawRect(Rect.fromLTWH(o.dx.roundToDouble() - 4, o.dy.roundToDouble(), 4, 2), sombra);
-      cosas.add((p.x + p.y, () => c
-        ..drawRect(Rect.fromLTWH(o.dx.roundToDouble() - 1, o.dy.roundToDouble() - alto, 2, alto + 1), Paint()..color = x.roto ? rojoA : tintaA)
-        ..drawRect(Rect.fromLTWH(o.dx.roundToDouble() - 1, o.dy.roundToDouble() - alto, x.nivel > 2 ? 2 : 1, alto), Paint()..color = x.roto ? rojoA : x.nivel > 2 ? humo : verde ? const Color(0xFFC08A57) : Colors.white)));
+    for (final capa in const [0, 1, 2]) {
+      for (final x in a.muro) {
+        final p = x.sitio, o = aValle(iso(p)).roundedToPixel, alLargo = p.y == a.muroA || p.y == a.muroB;
+        if (p.x == 28 || p.y == 28) continue;
+        final k = x.roto ? rojoA : x.vida < .5 ? brasa : x.nivel > 2 ? const Color(0xFFA3ABBB) : const Color(0xFFC98F58), w = capa == 1 ? 1.5 : .5;
+        c.drawRect(capa == 0 ? Rect.fromCenter(center: o + const Offset(-1.5, 2), width: 4, height: 4) : Rect.fromLTRB(o.dx - (alLargo ? 2 : w), o.dy - (alLargo ? w : 2), o.dx + (alLargo ? 2 : w), o.dy + (alLargo ? w : 2)), capa == 0 ? sombra : (Paint()..isAntiAlias = false..color = capa == 1 ? tintaA : k));
+      }
     }
     final luces = <Offset>[];
     for (final h in a.casas) {
-      final o = aValle(iso(h.sitio)), k = h.sitio.x + h.sitio.y;
+      final o = aValle(iso(h.sitio)), k = h.sitio.y;
       if (h.que == Edificio.hoguera) {
         cosas.add((k, () => _fueguito(c, o, a.madera <= 0, t)));
         continue;
       }
-      final i = _mini(_miniDe(h));
-      bulto(o + const Offset(0, 2), i.width * .85, i.height * .8);
-      if (h.hecha && h.que != Edificio.tienda && a.madera > 0) luces.add(o - const Offset(0, 3));
-      cosas.add((k + 1, () {
-        pon(i, o + const Offset(0, 4));
-        if (h.enObra && h.hecha) pon(_mini('obra'), o + const Offset(0, 4));
-        if (!quieto && h.hecha && (h.que == Edificio.taller || h.que == Edificio.cabana) && a.madera > 0) _humo(c, o + Offset(h.que == Edificio.taller ? -3 : 2, 4.0 - i.height), t + h.parcela);
+      final nivel = max(1, h.nivel), i = Maquetas.edificioChico(h.que, nivel: nivel, parte: h.hecha ? 4 : (h.avance * 4).floor().clamp(0, 3), nevado: !verde, tono: h.parcela), humo_ = humoDe(h.que, nivel);
+      if (h.hecha && h.que != Edificio.tienda && a.madera > 0) luces.add(o);
+      cosas.add((k + 1.2, () {
+        planta(i, o, Maquetas.pie, h.hecha ? altoDe(h.que, nivel) / 9 : 1);
+        if (!quieto && h.hecha && humo_ != null && a.madera > 0) _humo(c, o + humo_ / vecesValle, t + h.parcela);
       }));
     }
     for (final p in a.gente) {
       final s = m.donde(p.id, p.sitio), dentro_ = p.hace == Hace.duerme || p.hace == Hace.cama;
       if (dentro_ && p.techo) continue;
-      cosas.add((s.x + s.y + .5, () => gente(aValle(iso(s)), p.rebelde ? rojoA : p.oficio == null ? (p.menor ? brasa : humo) : ropa[p.oficio]!, alto: p.menor ? 2 : 3)));
+      cosas.add((s.y + .1, () => gente(aValle(iso(s)), p.rebelde ? rojoA : p.oficio == null ? (p.menor ? brasa : humo) : ropa[p.oficio]!, alto: p.menor ? 2 : 3)));
     }
     for (final b in a.bichos) {
       if (!b.vive && b.especie != Especie.lobo) continue;
       final s = m.donde(b.id, b.sitio), o = aValle(iso(s));
-      cosas.add((s.x + s.y, () => c.drawRect(Rect.fromLTWH(o.dx.roundToDouble(), o.dy.roundToDouble() - 1, 2, 1), Paint()..color = b.especie == Especie.lobo ? tintaA : const Color(0xFF94623F))));
+      cosas.add((s.y, () => c.drawRect(Rect.fromLTWH(o.dx.roundToDouble(), o.dy.roundToDouble() - 1, 2, 1), Paint()..color = b.especie == Especie.lobo ? tintaA : const Color(0xFF94623F))));
     }
     for (final x in a.zombis) {
       final s = m.donde(x.id, x.sitio), o = aValle(iso(s));
-      cosas.add((s.x + s.y + .5, () => gente(o, tintaA, cara: alarma)));
+      cosas.add((s.y + .1, () => gente(o, tintaA, cara: alarma)));
     }
     cosas.sort((x, y) => x.$1.compareTo(y.$1));
     for (final (_, f) in cosas) {
@@ -227,9 +231,9 @@ extension Lejos on MapaPintor {
     }
     // La horda, que se ve venir desde mediodía.
     if (a.hordaCerca case final x?) {
-      final g = a.hordaRumbo, d = Offset(cos(g) - sin(g), (cos(g) + sin(g)) / 2), n = min(16, 4 + a.oleada);
+      final d = Offset.fromDirection(a.hordaRumbo), n = min(16, 4 + a.oleada);
       for (var k = 0; k < n; k++) {
-        final o = casaValle + d * (190 - 160 * x + k ~/ 3 * 5) + Offset((k % 3 - 1) * 6.0 + sin(t * 2 + k) * 1.4, (k * 7 % 5) - 2.0);
+        final o = casaValle + d * (_lejosHorda(a, x) + k ~/ 3 * 5) + Offset((k % 3 - 1) * 6.0 + sin(t * 2 + k) * 1.4, (k * 7 % 5) - 2.0);
         gente(o, tintaA, cara: alarma);
       }
     }
@@ -243,7 +247,7 @@ extension Lejos on MapaPintor {
     if (n > 0) {
       c.saveLayer(todo, Paint());
       c.drawRect(todo, Paint()..color = const Color(0xFF1B2A52).withValues(alpha: .74 * n));
-      void luz(Offset o, double r, double f) => c.drawOval(Rect.fromCenter(center: o, width: r * 2, height: r * 1.4), Paint()..blendMode = BlendMode.dstOut..shader = ui.Gradient.radial(o, r, [Colors.black.withValues(alpha: f), Colors.black.withValues(alpha: f * .55), Colors.transparent], const [0, .5, 1]));
+      void luz(Offset o, double r, double f) => c.drawOval(Rect.fromCenter(center: o, width: r * 2, height: r * 1.9), Paint()..blendMode = BlendMode.dstOut..shader = ui.Gradient.radial(o, r, [Colors.black.withValues(alpha: f), Colors.black.withValues(alpha: f * .55), Colors.transparent], const [0, .5, 1]));
       if (a.madera > 0) luz(casaValle, 34 + sin(t * 7), .95);
       for (final o in luces) {
         luz(o, 13, .7);
@@ -277,22 +281,21 @@ extension Lejos on MapaPintor {
       final o = en(v);
       if (!(Offset.zero & s).inflate(20).contains(o)) return;
       for (final borde in const [true, false]) {
-        final x = TextStyle(fontFamily: 'Jersey15', fontSize: gordo ? 19 : 16, height: 1.05, color: borde ? null : color ?? (noche ? Colors.white : tintaA), foreground: borde ? (Paint()..style = PaintingStyle.stroke..strokeWidth = 4..strokeJoin = StrokeJoin.round..color = noche ? const Color(0xFF26345A) : Colors.white) : null);
+        final x = TextStyle(fontFamily: 'Nunito', fontSize: gordo ? 16 : 13.5, height: 1.2, fontWeight: FontWeight.w800, fontVariations: const [FontVariation.weight(800)], color: borde ? null : color ?? (noche ? Colors.white : tintaA), foreground: borde ? (Paint()..style = PaintingStyle.stroke..strokeWidth = 4..strokeJoin = StrokeJoin.round..color = noche ? const Color(0xFF26345A) : Colors.white) : null);
         final l = TextPainter(text: TextSpan(text: t, style: x), textDirection: TextDirection.ltr, textAlign: TextAlign.center)..layout(maxWidth: 130);
         l.paint(c, Offset((o.dx - l.width / 2).clamp(4, max(4, s.width - l.width - 4)), o.dy));
       }
     }
 
     for (final l in a.lugares) {
-      nombre(l.sitio.nombre, subeValle(sitiosValle[l.sitio]!) + const Offset(0, 3));
+      nombre(l.sitio.nombre, subeValle(sitiosValle[l.sitio]!) + const Offset(0, 14));
     }
     for (final (k, v) in a.vecinas.indexed) {
-      nombre(v.conocida ? v.nombre : 'Humo', subeValle(vecinasValle[k]) + const Offset(0, 3), color: v.conocida && v.trato < -30 ? rojoA : null);
+      nombre(v.conocida ? v.nombre : 'Humo', subeValle(vecinasValle[k]) + Offset(0, v.conocida ? 21 : 4), color: v.conocida && v.trato < -30 ? rojoA : null);
     }
-    nombre(a.ataque ? '¡Os atacan!' : 'Vuestra aldea', casaValle + Offset(0, a.radio * 2.0 + 3), gordo: true, color: a.ataque ? alarma : null);
+    nombre(a.ataque ? '¡Os atacan!' : 'Vuestra aldea', casaValle + Offset(0, a.radio * 4.0 + 4), gordo: true, color: a.ataque ? alarma : null);
     if (a.hordaCerca case final x? when x < .95) {
-      final g = a.hordaRumbo, d = Offset(cos(g) - sin(g), (cos(g) + sin(g)) / 2);
-      final v = casaValle + d * (190 - 160 * x), o = en(v), libre = Rect.fromLTRB(26, 158, s.width - 26, s.height - 180);
+      final v = casaValle + Offset.fromDirection(a.hordaRumbo) * _lejosHorda(a, x), o = en(v), libre = Rect.fromLTRB(26, 158, s.width - 26, s.height - 180);
       if (libre.contains(o) || libre.height < 80) return nombre('La horda', v + const Offset(0, 8), color: alarma);
       // Vienen de fuera de la pantalla: una flecha en el borde dice por dónde.
       final p = Offset(o.dx.clamp(libre.left, libre.right), o.dy.clamp(libre.top, libre.bottom)) - (o - s.center(Offset.zero)) / (o - s.center(Offset.zero)).distance * (3 + 3 * sin(m.reloj * 5)), r = (o - p).direction;
@@ -304,17 +307,21 @@ extension Lejos on MapaPintor {
   }
 }
 
+/// A cuánto está la horda del centro de la aldea: de 190 píxeles del valle al pie del muro.
+double _lejosHorda(Aldea a, double x) => 190 - (184 - a.radio * 4) * x;
+
 /// Por dónde va una expedición, y si va o vuelve.
 (Offset, bool) viajeValle(Aldea a, Expedicion x, [double parte = 0]) {
   final Object donde = x.aldea >= 0 ? x.aldea : a.lugares[x.lugar].sitio;
   final m = caminoValle(donde), ahora = a.dia + (a.hora + parte / 6) / 24, ida = x.llega + 8 / 24, vuelta = x.vuelve + 8 / 24, sale = x.sale + 8 / 24, va = ahora < ida;
-  final t = (va ? (ahora - sale) / max(.1, ida - sale) : 1 - (ahora - ida) / max(.1, vuelta - ida)).clamp(.0, 1.0), desde = min(24, m.length - 1);
+  final t = (va ? (ahora - sale) / max(.1, ida - sale) : 1 - (ahora - ida) / max(.1, vuelta - ida)).clamp(.0, 1.0), desde = min(a.radio * 4 + 2, m.length - 1);
   return (subeValle(m[(desde + (m.length - 1 - desde) * t).round()]), va);
 }
 
+/// Las estacas de una barricada.
 const _estacas = ['M.......M', 'mM.....mM', '.mM...mM.', '..mM.mM..', '...mMM...', '..mMmM...', '.mM..mM..', 'mM....mM.'];
 final _abetitos = <String, ui.Image>{};
-ui.Image _abetito(int talla, int silueta, bool verde) => _abetitos['$talla$silueta$verde'] ??= arbolValle(const [4, 5, 7, 10, 14][talla], silueta, verde);
+ui.Image _abetito(int talla, int silueta, bool verde) => _abetitos['$talla$silueta$verde'] ??= arbolValle(const [1, 2, 2, 3, 4][talla], silueta, verde);
 
 void _humo(Canvas c, Offset o, double t) {
   for (var n = 0; n < 4; n++) {

@@ -56,7 +56,7 @@ class _MundoPintor extends CustomPainter {
     void nombre(String t, double x, double y) {
       final l = TextPainter(text: TextSpan(text: t, style: ax(Letra.nota)), textDirection: TextDirection.ltr, textAlign: TextAlign.center)..layout(maxWidth: 110);
       final o = Offset((x * e - l.width / 2).clamp(3, s.width - l.width - 3), y * e);
-      c.drawRect((o & l.size).inflate(2), Paint()..color = const Color(0xE6FFFFFF));
+      c.drawRRect(RRect.fromRectAndRadius((o & l.size).inflate(3), const Radius.circular(8)), Paint()..color = const Color(0xE6FFFFFF));
       l.paint(c, o);
     }
 
@@ -100,8 +100,8 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
             final todos = [for (final (i, l) in a.lugares.indexed) (Punto(l.x, l.y).a(p), i, -1), for (final (i, v) in a.vecinas.indexed) if (v.conocida && !v.caida) (Punto(v.x, v.y).a(p), -1, i)]..sort((a, b) => a.$1.compareTo(b.$1));
             if (todos.first.$1 < 16) elige(todos.first.$2, todos.first.$3);
           },
-          child: Container(
-            decoration: BoxDecoration(border: Border.all(color: tintaA, width: 2)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
             child: AspectRatio(aspectRatio: mundoAncho / mundoAlto, child: CustomPaint(painter: _MundoPintor(a, lugar, aldea))),
           ),
         ),
@@ -118,7 +118,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
         _caja([
           Row(key: ficha, children: [
             Expanded(child: Text(v?.nombre ?? l!.sitio.nombre, key: const ValueKey('elegido'), style: ax(Letra.titulo, color: _naranja))),
-            if (v != null) Container(width: 22, height: 14, color: banderas[v.gobierno]),
+            if (v != null) Container(width: 24, height: 16, decoration: BoxDecoration(color: banderas[v.gobierno], borderRadius: BorderRadius.circular(5))),
           ]),
           if (v != null) ...[
             Text('${v.gobierno.o.nombre}. Unas ${v.gente.round()} personas. Habla por ellas ${v.lider}. ${v.riqueza > 60 ? 'Viven bien.' : v.riqueza < 28 ? 'Pasan hambre.' : 'Van tirando.'}', style: ax(Letra.texto)),
@@ -173,13 +173,18 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
                 },
                 child: Container(
                   margin: const EdgeInsets.only(top: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  color: van.contains(p) ? Tono.crema : null,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: van.contains(p) ? _hoja(Tono.crema) : null,
                   child: Row(children: [
-                    _sello(p, 34, papel2),
+                    _sello(p, 38, papel2),
                     const SizedBox(width: 10),
-                    Expanded(child: Text('${p.nombre}. ${_oficio(p)}. ${p.rasgos.map((r) => r.nombre.toLowerCase()).join(' y ')}', style: ax(Letra.texto))),
-                    Container(width: 26, height: 26, padding: const EdgeInsets.all(4), decoration: _hoja(van.contains(p) ? salvia : Colors.white), child: van.contains(p) ? const Icono('bien', 18) : null),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${p.nombre}, ${_oficio(p)}', style: ax(Letra.texto)),
+                        if (a.quiereIr(p)) Text(p.rasgos.map((r) => r.nombre).join(', '), style: ax(Letra.nota, color: pizarra)) else Text('No quiere ir', style: ax(Letra.nota, color: rojoA)),
+                      ]),
+                    ),
+                    Container(width: 28, height: 28, alignment: Alignment.center, decoration: _hoja(van.contains(p) ? salvia : Colors.white, borde: van.contains(p) ? null : Tono.linea), child: van.contains(p) ? const Icono('i_hecho', 20) : null),
                   ]),
                 ),
               ),
@@ -195,7 +200,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
                   toque();
                   manda = p.id;
                   pinta();
-                }, key: ValueKey('manda${p.id}'), fuerte: manda == p.id, sub: '${a.lazo(p).nombre}. Carácter: ${p.rasgos.map((r) => r.nombre.toLowerCase()).join(' y ')}', dibujo: Retrato(p, 34)),
+                }, key: ValueKey('manda${p.id}'), fuerte: manda == p.id, sub: '${a.lazo(p).nombre}. Carácter: ${p.rasgos.map((r) => r.nombre.toLowerCase()).join(' y ')}', dibujo: _sello(p, 38)),
               ),
             const SizedBox(height: 10),
           ],
@@ -256,8 +261,8 @@ Widget _voy(bool voy, bool puedes, void Function(bool) f) => Padding(
 Widget _fila(String dibujo, String t, String s) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(children: [
-        _lamina(_dibujo(dibujo), ancho: 58, alto: 50, fondo: papel2),
-        const SizedBox(width: 10),
+        _lamina(Icono(dibujo, 48), lado: 58, fondo: papel2),
+        const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: ax(Letra.boton)), Text(s, style: ax(Letra.texto, color: pizarra))])),
       ]),
     );
@@ -271,7 +276,7 @@ Widget _maquinas(Aldea a, VoidCallback pinta) => _Pliego('maquinas', 'Máquinas 
           _caja([
             Row(children: [
               Expanded(child: Text('Puerta ${const ['norte', 'sur', 'oeste', 'este'][k]}: ${a.maquinas[k]?.nombre.toLowerCase() ?? 'nada'}', style: ax(Letra.boton))),
-              if (a.maquinas[k] case final m?) RawImage(image: Dibujos.de('maquina${m.index}'), scale: .5, filterQuality: FilterQuality.none),
+              if (a.maquinas[k] != null) const Icono('i_oficio', 34),
             ]),
             for (final m in Maquina.values)
               if (a.conoce(m) && a.maquinas[k] != m)

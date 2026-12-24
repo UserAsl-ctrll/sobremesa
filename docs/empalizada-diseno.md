@@ -14,6 +14,8 @@ El código manda: si este documento y el código no dicen lo mismo, se corrige e
 
 6. **Siempre hay un botón.** Quien no sabe qué hacer lee una frase y pulsa. Lo demás está detrás de «Más», para cuando apetezca.
 
+7. **El píxel es del mapa.** El mundo se dibuja en píxel; lo que se lee y se pulsa, no. Menús, fichas, caras y conversaciones van con letra limpia, dibujos suaves y esquinas redondas.
+
 ## Auditoría
 
 Lo que había antes de la 0.19 y lo que se hizo.
@@ -34,21 +36,22 @@ Están en `lib/aldea_piezas.dart` (`Tono` y las constantes de arriba) y en `lib/
 
 | Nombre | Para qué | Contraste con su letra |
 |---|---|---|
-| `papel` | Fondo de paneles y tarjetas de asunto | 15,0 |
-| `papel2` | Lo que no se puede usar ahora | 5,3 |
-| `tintaA` | Letra, bordes y contornos | – |
-| `pizarra` | Letra secundaria | 6,9 |
-| `naranjaA` | La opción elegida y el botón principal | 8,4 |
-| `salvia` | Lo que está en vigor y el fondo de las láminas | 9,3 |
-| `_naranja` | Títulos dentro de una tarjeta y avisos escritos | 4,8 |
+| `papel` | Fondo de paneles y tarjetas: blanco de nieve | 16,0 |
+| `papel2`, `Tono.linea` | Huecos de las barras y bordes finos | – |
+| `Tono.apagado` | Lo que no se puede usar ahora, con `letraApagada` | 4,7 |
+| `tintaA` | Letra | – |
+| `pizarra` | Letra secundaria | 7,5 |
+| `naranjaA` | El botón principal y lo elegido. Es la lumbre: solo uno por pantalla | 7,8 |
+| `salvia` | Lo que está en vigor y el fondo de las caras | 12,2 |
+| `_naranja` | Títulos dentro de una tarjeta y avisos escritos | 5,5 |
 | `rojoA` | Peligro, y botones que no tienen vuelta atrás | 5,4 |
-| `Tono.noche` | La cabecera de noche | 10,3 |
+| `Tono.noche` | La cabecera de noche | 11,2 |
 | `Tono.comida`, `Tono.madera` | Las dos líneas de la gráfica. Siempre con su nombre al lado | gráfico, más de 3 |
-| `Tono.economia`, `leyes`, `aldea`, `inventos`, `gente`, `diario` | La cabecera de cada panel | más de 6,7 |
+| `Tono.economia`, `leyes`, `aldea`, `inventos`, `gente`, `diario` | La cabecera de cada panel, que se deshace en blanco | más de 10 |
 
 ### Letra
 
-Una sola familia, Jersey 15. Cinco tamaños en `Letra`:
+Dos familias: **Fraunces**, con su remate blando, para lo que se nombra (`titulo` y `cabecera`), y **Nunito** para lo que se lee y se pulsa. La función `ax` elige sola. Cinco tamaños en `Letra`:
 
 | Nombre | Para qué |
 |---|---|
@@ -61,14 +64,24 @@ Una sola familia, Jersey 15. Cinco tamaños en `Letra`:
 ### Espacio y forma
 
 - Entre líneas de lo mismo, 4 o 6. Entre bloques de una tarjeta, 8. Entre tarjetas, 10. Dentro de una tarjeta, 14.
-- Las esquinas van mordidas (`Muesca`). No hay esquinas redondas ni sombras difuminadas: la profundidad es un escalón de 3 píxeles que desaparece al pulsar.
-- Todo lo que se toca mide al menos 48 de alto, y los botones del mapa, 52. La letra más pequeña, `Letra.nota`, se queda en unos 17 puntos.
+- Todo sale de `_hoja`: esquinas de 18, 20 en las tarjetas y 26 en lo que flota sobre el mapa. La sombra es suave y solo la lleva lo que se puede pulsar o lo que flota.
+- Lo que se toca mide al menos 48 de alto, y los botones del mapa, 52. Cerrar, volver y acercar son círculos (`_redonda`). La letra más pequeña es de 13,5.
+
+### Dibujos
+
+- `Icono` reparte: lo que manda (cerrar, más, parar) es un trazo; las cosas (comida, leña, leyes) son dibujos de `assets/aldea`, de Fluent Emoji (Microsoft, licencia MIT). Uno nuevo es un archivo `.webp` de 112 × 112 con el nombre que se le pida.
+- `Retrato` (`lib/aldea_retrato.dart`) dibuja a cada persona con trazos: piel, pelo, edad, gorro del oficio y lo que siente. Es la misma que se ve en el mapa. En las conversaciones, parpadea.
+
+### Movimiento en los menús
+
+- Lo que se pulsa cede un poco. Lo que llega sube 14 puntos y aparece (`_Entra`). Las barras se llenan, los pliegos se abren despacio y lo que dice la gente sale letra a letra; un toque lo enseña entero.
+- Nada pasa de 350 ms, salvo el habla. Con las animaciones apagadas en el móvil, todo sale quieto.
 
 ### Piezas
 
 | Pieza | Cuándo | Estados |
 |---|---|---|
-| `Tecla` | La base de todo lo que se pulsa | normal, pulsada (baja 3), elegida (hundida), apagada |
+| `Tecla` | La base de todo lo que se pulsa | normal, pulsada (encoge), elegida (con borde), apagada |
 | `Boton` | Una acción. Debajo dice qué pasará | fuerte, normal, peligro, apagado |
 | `_palanca` | Subir o bajar un grado con dos botones: un sector, la leña que se guarda | la nota dice cuánto y a cuánta gente ocupa; los cuadros, el grado |
 | `_Pliego` | Todo lo que no hace falta ver de entrada. Cerrado dice lo importante en una línea; al tocarlo se abre | cerrado, abierto; `abierto: true` si es lo primero que se busca |
@@ -76,14 +89,14 @@ Una sola familia, Jersey 15. Cinco tamaños en `Letra`:
 | `_rotulo` | El título de un grupo dentro de un panel | |
 | `_elige` | Una entre pocas que no van en orden: hacia dónde se investiga | elegida, normal |
 | `_tarjetaLey` | Una ley: lo que está en vigor y lo que se puede proponer | se puede, no se puede hasta un día, fija |
-| `_caja` | Un tema. `viva`, con borde negro, solo para lo que hay que mirar primero | normal, viva |
+| `_caja` | Un tema. `viva`, con borde naranja, solo para lo que hay que mirar primero | normal, viva |
 | `_barra` | Cuánto, de un vistazo. Siempre con el dato escrito cerca | color normal, rojo si va mal |
 | `_Curva` | Cómo ha ido una reserva, día a día | – |
 | `_planoDe` | Un edificio, en su nivel | – |
 | `_sello` | La cara de alguien, con lo que siente | cinco caras; fondo rojo si va contra ti |
 | `_BarraPersona`, `_BarraBicho` | Lo que puedes hacer con quien has tocado. Ocupa el sitio de los mandos y el mapa sigue vivo | cada tecla se apaga si no se puede, y la línea gris dice por qué |
 | `_lazo` | Lo que sois tú y esa persona: corazón o corazón roto, palabra y barra | rojo, naranja, gris, azul y verde, siempre con su palabra |
-| `_panelHabla` | Una conversación. Lo suyo en blanco, lo tuyo en crema | un pergamino marca las respuestas que son una promesa |
+| `_panelHabla` | Una conversación: la cara en grande y lo que dice en un `_Bocadillo` | un pergamino marca las respuestas que son una promesa |
 | Punto rojo de «Más» | Ahí dentro hay algo que atender. No se usa para novedades | – |
 | `_TarjetaAhora` | Abajo, siempre: qué pasa y el botón que lo hace. Sin nada urgente, «Dejar pasar el rato» corre hasta que haga falta alguien | normal, urgente (fondo de aviso), bienvenida |
 | `_BarraSitio` | Un sitio del valle: qué hay, cuánto peligro y el mejor equipo ya hecho. «Elegir» abre el panel entero | se puede, no se puede y por qué, ya hay gente fuera |
@@ -127,7 +140,9 @@ Cosas sin sentido que aparecen en la nieve, una por día los primeros doce días
 
 De entrada se ve el valle (`Mundo.delValle`); de cerca, la aldea entera con el bosque alrededor (`Mundo.justa`). La escala se ajusta a puntos enteros de la pantalla, para que ningún píxel salga más gordo que otro.
 
-Isométrica 2:1. Una casilla son 16×8 píxeles (`iso`). La altura se dibuja en píxeles, hacia arriba. El suelo tiene cerros con escalones (`relieve`).
+La cámara mira a 80 grados del suelo, casi desde arriba (`grados`, en `lib/aldea_maqueta.dart`). Una casilla son 16 × 16 píxeles y la altura se ve a menos de un tercio (`alza`): lo justo para que cada casa enseñe el alero y la puerta. Con 90 grados todo serían tejados; con menos de 75 las casas se tapan. Cambiar `grados` mueve el mapa entero.
+
+A esa altura un edificio se conoce por su tejado, así que cada uno tiene el suyo: la carpa redonda de la tienda, la cruz de la enfermería, la chimenea y la rueda del taller, los troncos del almacén.
 
 ### Luz
 
@@ -197,8 +212,19 @@ Seis sistemas, cada uno en su archivo. No hay ningún modelo de lenguaje en el m
 2. **Los hechos** (`aldea_hechos`): un hecho tiene varias lecturas. Cada persona se queda con la que mejor encaja con lo que valora, su carácter, su miedo y lo que siente por ti. Luego la cuenta junto al fuego.
 3. **Los propósitos** (`aldea_afan`): nacen de lo vivido, ocupan la tarde (de 18 a 20 h) y acaban bien, mal o dejándolo.
 4. **Los años** (`aldea_anos`): `dia` nunca vuelve atrás; el día de este invierno es `diaInv`. Para enseñar un día se usa siempre `cuando(d)`.
-5. **El cerebro** (`aldea_cerebro`): una IA muy pequeña, dentro del móvil. Cada persona tiene siete ideas (seguir, charlar, descansar, coger comida sin permiso, echar horas, vigilar, cuidar) y siente nueve cosas. Son 63 pesos, un byte cada uno. Dos veces al día elige la idea que más promete, mira cómo le ha ido de verdad y corrige los pesos. «Bien hecho» y «Así no» también los corrigen, y un poco los de quien mira. Junto al fuego se imita a quien se aprecia, y quien nace se parece a sus padres.
+5. **El cerebro** (`aldea_cerebro`): una IA muy pequeña, dentro del móvil. Cada persona tiene siete ideas (seguir, charlar, descansar, coger comida sin permiso, echar horas, vigilar, cuidar) y siente diez cosas, la última «sabe que le obligas». Son 70 pesos, un byte cada uno. Dos veces al día elige la idea que más promete, mira cómo le ha ido de verdad y corrige los pesos. «Bien hecho» y «Así no» también los corrigen, y un poco los de quien mira. Junto al fuego se imita a quien se aprecia, y quien nace se parece a sus padres.
 6. **Las hordas** (`aldea_hordas`): apuntan por qué lado hicieron más daño y vuelven por ahí. Una barricada en ese lado reduce el daño a la mitad esa noche.
+
+7. **La memoria y la conciencia** (`aldea_conciencia`). Un recuerdo vuelve si es reciente, si pesó o si viene a cuento, y recordarlo lo refresca. De noche cada cual junta los suyos y saca una idea general, por ejemplo «Aquí se hace lo que tú digas». Y lleva la cuenta de lo que hace sin querer (`ataduras`): el oficio que le mandaste, las normas que no quiere, estar bajo encierro. Con eso se da cuenta, o no, de que le obligas. Quien lo sabe trabaja peor, disimula cuando no miras y, si no tiene miedo, se planta. Quien tiene miedo te dice que sí.
+
+Con `conciencia = false` se apaga el séptimo. `dart run herramientas/aldea.dart conciencia 40` mide si se dan cuenta de verdad, en 40 partidas:
+
+| Le cambias de oficio… | Lo sabe a los 4 días | A los 14 | Rinde |
+|---|---|---|---|
+| Mandándoselo | 51 % | 77 % | 86 % |
+| Mandándoselo y hablando después | 3 % o menos | 3 % o menos | 101 % |
+| Pidiéndoselo (la mitad dice que no) | 0 % | 0 % | 101–103 % |
+| A quien nadie obliga | 0,1–0,3 % | 0,1–0,3 % | – |
 
 Con `cerebros = false` se apaga el quinto. `dart run herramientas/aldea.dart cerebro` mide si aprende:
 
@@ -224,7 +250,7 @@ Cómo se enseña:
 | Quiero añadir… | Dónde |
 |---|---|
 | Un edificio | Una línea en `Edificio` (`aldea_datos`), un caso en `_levanta` y en `interior`, y su altura en `_altos` (`aldea_edificios`). Por qué lo querría la gente, en `proyectos` (`aldea_evolucion`) |
-| Un oficio | Una línea en `Oficio`, su sector en `_de` y su puesto en `_tajo` (`aldea_evolucion`), su ropa (`aldea_dibujos`) y su gesto en `_gestoDe` (`aldea_escena`) |
+| Un oficio | Una línea en `Oficio`, su sector en `_de` y su puesto en `_tajo` (`aldea_evolucion`), su ropa (`aldea_gente`), su gorro en `_gorro` (`aldea_retrato`) y su gesto en `_gestoDe` (`aldea_escena`) |
 | Un sector de la economía | Una línea en `Sector`. El mando sale solo |
 | Una ley | Una línea en `Ley`. Si es de dinero, también en `_leyesEconomia` (`aldea_paneles`) |
 | Un tema de conversación | Una entrada en `temas` (`aldea_charla`): cuándo le pasa, qué dice y qué puedes contestar. Con `promete`, la respuesta queda apuntada. La prueba «cada tema se puede abrir» lo comprueba sola |
@@ -234,6 +260,9 @@ Cómo se enseña:
 | Una prueba de invierno | Una línea en `Prueba` (`aldea_anos`) y su número donde toque en `aldea_reglas` |
 | Una época | Una línea en `Epoca` y lo que pide, en `pide` (`aldea_anos`) |
 | Una clase de promesa | Un caso en `diceDe` y otro donde se comprueba si se ha cumplido (`aldea_trato`) |
+| Algo que cuente como obligar | Cómo empieza el recuerdo, en `_aLaFuerza`, o una línea en `ataduras` (`aldea_conciencia`) |
+| Una conclusión que puedan sacar | Una línea en `Cree`: qué piensa, qué recuerdos la prueban y cuáles la desmienten |
+| Un icono | Un `.webp` de 112 × 112 en `assets/aldea` y su nombre en `Icono('…')` |
 | Una curiosidad | Otra `Gracia` al final de `gracias` (`lib/aldea_gracias.dart`): su frase, sus dibujos y, si quiere, sus marcas en la nieve. El sitio se busca solo. Siempre al final: el orden guarda cuáles se han visto |
 | Un sitio al que ir | Una línea en `Sitio` (`aldea_datos`) y sus seis rincones en `_parajes` (`aldea_visita`): nombre, dónde está y cuánto se tarda. El dibujo de cada rincón, un caso en `_parajea` (`aldea_parajes`) |
 | Algo que pasa al rebuscar | Un caso en `_caso`, con su asunto `sitio_…`, y su respuesta en `_respondeSitio` (`aldea_visita`) |
