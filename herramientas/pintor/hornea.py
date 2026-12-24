@@ -5,7 +5,7 @@ dos del pintor. De cada una salen dos imágenes: `nombre.webp` y su sombra, `nom
 import json,os,sys
 from multiprocessing import Pool
 from PIL import Image
-from trastos import *
+from fichas import *
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/valle/')
 PIEZAS={};NIEVE={}
 def pieza(n,w,h,f,S=44): PIEZAS[n]=(w,h,S,f)
@@ -70,6 +70,27 @@ cosa('tajo',1.4,1.4,tajo);cosa('yunque',1.4,1.4,lambda L:yunque(L,0,0));cosa('ba
 # ---- Sobre ruedas
 for n,w,h,f in (('coche',3.4,3.2,coche),('autobus',5,3.2,autobus),('camion',4.8,3.6,camion),('tractor',3.4,3.2,tractor),('ambulancia',4.8,3.2,ambulancia),('caravana',4.6,4.4,caravana),('contenedor',4,3.8,contenedor)): cosa('l_'+n,w,h,f,.85)
 cosa('l_tren',10,3,vagon,1.8,36)
+
+# ---- Los sitios del valle: `l_` y el nombre que usan `aldea_capas` y `aldea_visita`.
+for n,w,h,f,nv in (('piso',5.4,5.4,piso,1.42),('casa',4.4,4.2,ruina,1.42),('garaje',3.8,3.8,garaje,1.42),('granero',4.6,4.8,granero,1.42),('silo',3.6,3.8,silo,1.5),('casita',5.6,4.6,casita,1.42),('gallinas',3,4.6,gallinas,.7),('pozo',2.2,2.2,lambda L:pozo(L,0,0,1.2),.6),('hospital',7,6,hospital,1.42),('farmacia',4,4.4,farmacia,1.2),('tiendita',4.2,4.8,tiendita,1.2),('biblioteca',6.2,5.8,biblioteca,1.42),('quiosco',3,3.2,quiosco,1.0),('estatua',2.8,2.8,estatua,.7),('barracon',5,4.2,barracon,1.42),('iglu',3.8,4.4,iglu,None),('focas',4,3.6,focas,None),('cueva',5,4.6,cueva,.9),('varada',4.2,3.6,varada,.4),('secadero',3.2,3.4,secadero,None),('faro',5,5,faro,.55),('plaza_democracia',4.6,4.6,plaza_democracia,.4),('plaza_dictadura',4,4,plaza_dictadura,1.5),('plaza_comunismo',5.2,5.2,plaza_comunismo,None),('arcos',4,3.2,arcos,.6)): cosa('l_'+n,w,h,f,nv)
+for n,k,q in (('comida',(206,116,56),[(196,64,50),(208,168,74),(116,150,68),(206,116,56)]),('madera',(150,104,68),[(150,104,68),(178,136,88)]*2),('medicina',(84,164,116),[(150,200,170),(214,214,206)]*2),('hierro',(106,120,148),[(140,148,170),(112,116,132)]*2)): cosa('l_puesto_'+n,3.4,3,lambda L,k=k,q=q:puesto(L,k,q),1.2)
+# ---- Las curiosidades
+for n,w,h,f in (('pinguino',1.6,1.6,pinguino),('pinguino0',1.6,1.6,lambda L:pinguino(L,False)),('maleta',1.2,1.2,maleta),('hoyo0',1.8,1.8,lambda L:hoyo(L,0)),('hoyo1',1.8,1.8,lambda L:hoyo(L,1)),('cartel',1.6,1.8,cartel),('sofa',1.8,1.4,lambda L:sofa(L,0,0,0,0,2.2)),('tele',1.6,1.8,lambda L:tele(L,0,0)),('yeti',4,3.4,yeti),('helado',2.6,2.8,helado),('semaforo0',1.8,3,lambda L:semaforo(L,0)),('semaforo1',1.8,3,lambda L:semaforo(L,1)),('ovni',3.4,3.6,ovni),('esquis',2.4,3,esquis),('angel',5,3.2,angel),('nessie',5.6,4.4,nessie)): cosa('g_'+n,w,h,f)
+cosa('g_globo',7.6,7.8,globo_,None,30)
+# ---- Fichas
+F=60
+for n,f in (('cuerpo',cuerpo),('mano',mano),('bota',bota),('cara',cara),('saco',saco_dormir),('manta',manta),('pata',pata),('ala',ala)): cosa('f_'+n,1.9,1.6,f,None,F)
+for v in range(4): cosa(f'f_pelo{v}',1.2,1.2,lambda L,v=v:pelo(L,v),None,F)
+OF=['cazador','lenador','pescador','explorador','cantero','constructor','guardia','herrero','inventor','sanador','educador','carnicero','hogar']
+for q in OF+['bobo','corona']: cosa('f_gorro_'+q,1.4,1.4,lambda L,q=q:gorro(L,q),None,F)
+for q in ('cazador','explorador','lenador','guardia','pescador','lider'): cosa('f_espalda_'+q,1.6,1.4,lambda L,q=q:espalda(L,q),None,F)
+for q in OF+['palo','cuchillo','lanza','hacha','arco','ballesta','mosquete']: cosa('f_util_'+q,2.6,1.6,lambda L,q=q:util(L,q),None,F)
+for q in ('madera','tabla','pescado','piedra','hierro','medicina','comida'): cosa('f_carga_'+q,1.4,1.8,lambda L,q=q:carga(L,q),None,F)
+for q in ('andante','corredor','bruto','chillon','hinchado','topo','jefe'):
+    for v in range(3 if q=='andante' else 1):
+        for p,f in (('muerto',lambda L,q=q,v=v:muerto(L,v,q)),('seta',lambda L,q=q,v=v:seta(L,v,q)),('bicho',lambda L,q=q,v=v:bicho(L,v,q))): cosa(f'f_{p}_{q}{v}',2,1.8,f,None,F)
+for q,m in (('perro',3),('gallina',2),('cabra',1),('ciervo',1),('conejo',2),('lobo',1),('cuervo',1)):
+    for v in range(m): cosa(f'f_{q}{v}',2,1.6,lambda L,q=q,v=v:animal(L,q,v),None,F)
 
 def hornea(n):
     w,h,S,f=PIEZAS[n];L=Lienzo(w*2,h*2,S,sum(map(ord,n)))

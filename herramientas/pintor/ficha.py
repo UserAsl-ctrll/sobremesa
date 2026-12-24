@@ -1,7 +1,7 @@
 """`python3 ficha.py salida.png nombre…`: enseña piezas ya horneadas sobre hierba, con su sombra y, si se pide `nombre+n`, con nieve."""
-import sys,json
+import sys,json,os
 from PIL import Image
-O='../../assets/valle/';J=json.load(open(O+'piezas.json'));P=88;C=P*6
+O='../../assets/valle/';J=json.load(open(O+'piezas.json'));P=int(os.environ.get('P',88));C=int(os.environ.get('C',528))
 def pon(f,n,r):
     i=Image.open(O+n+'.webp').convert('RGBA').resize((max(1,int(r[2]*P)),max(1,int(r[3]*P))));f.alpha_composite(i,(int(C/2+r[0]*P),int(C/2+r[1]*P)))
 def una(n):
