@@ -1287,8 +1287,22 @@ class Arena {
     return {for (final (a, z) in x._todasLas(false)) if (a >= 0 && a < 99 && esPieza(tab[z]) && !x.lanzaCesta(a, z)) z};
   }
 
-  /// Si en la próxima jugada pueden comerle el rey. Con el chaleco puesto aún aguanta una, y no cuenta.
-  bool jaque(int b) => switch (reyDe(b)) { final i => i >= 0 && !conChaleco(tab[i]) && !esForzudo(tab[i]) && amenazadas(b).contains(i) };
+  /// Si en la próxima jugada el otro puede acabar con tu último rey, también con un poder, la forja o un empujón.
+  /// Se prueban sus jugadas con las reglas de verdad, así que el chaleco, un rey de repuesto o un barril cuentan solos.
+  bool jaque(int b) {
+    if (reyDe(b) < 0) return false;
+    final x = copia()
+      ..turno = 1 - b
+      ..ciega = true;
+    return x.jugadas.any((m) {
+      if (m == pasar || esTirada(m) || esMuro(m) || x._tranquila(m)) return false;
+      final n = x.juega(m);
+      return n.ganador == 1 - b && n.reyDe(b) < 0;
+    });
+  }
+
+  /// Un paso normal a una casilla vacía: no puede tocar a nadie, y no hace falta probarlo.
+  bool _tranquila(Jugada m) => !hayMecha && via < 0 && m.$1 >= 0 && m.$1 < tab.length && !esForzudo(tab[m.$1]) && armaDe(tab[m.$1]) == null && tab[m.$2] == 0 && cosa(m.$2) == null;
 
   /// De las amenazadas, las que caerían gratis: nadie las cubre, o valen más que quien ataca.
   Set<int> colgadas(int b) {

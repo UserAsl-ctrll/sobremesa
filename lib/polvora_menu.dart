@@ -71,7 +71,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: noche2,
-      shape: _curva,
+      shape: hojaPx,
       builder: (x) => MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.25,
         child: StatefulBuilder(builder: (x, cambia) {
@@ -122,7 +122,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
   Widget _tarjetaMovil() {
     final sigue = m.aMedias('polvora_grande') != null, n = nivelDe(tinoDe(m)), nuevo = sigue ? null : estrenoDe(m), v = m.numero('polvora_gv', 0), d = m.numero('polvora_gd', 0);
     return Container(
-      decoration: tela(filo: oro, curva: 24),
+      decoration: tela(filo: oro),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
@@ -156,7 +156,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
                 key: const ValueKey('nivel_movil'),
                 behavior: HitTestBehavior.opaque,
                 onTap: _nivel,
-                child: SizedBox(height: 44, child: FittedBox(fit: BoxFit.scaleDown, child: Row(children: [Text('Nivel $n de 12', style: tx(17, color: hueso)), const SizedBox(width: 8), const Icon(Icons.tune, color: cian, size: 20)]))),
+                child: SizedBox(height: 44, child: FittedBox(fit: BoxFit.scaleDown, child: Row(children: [Text('Nivel $n de 12', style: tx(17, color: hueso)), const SizedBox(width: 8), const Dibujo('ajustes', 22)]))),
               ),
             ),
           ]),
@@ -174,7 +174,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             m.cambiaSonido();
             Sonido.musica('musica');
           }),
-          icon: Icon(Sonido.activo ? Icons.volume_up : Icons.volume_off, color: hueso),
+          icon: Dibujo(Sonido.activo ? 'sonido' : 'mudo', 26),
         ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
@@ -194,8 +194,6 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
 
   bool get _hayHoy => (AventuraPantalla.guardada(m)?.cap ?? 0) > 0;
 }
-
-const _curva = RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28)));
 
 /// La partida guardada en `k`, o una nueva. Pregunta si hay una a medias; sin respuesta, nada.
 Future<Partida?> _partidaDe(BuildContext context, Memoria m, String k, Partida Function() nueva) async {
@@ -352,8 +350,6 @@ class _MasPantallaState extends State<MasPantalla> {
             _Modo('cuaderno', 'Cuaderno de pruebas', 'Para ver cómo le va a quien lo prueba', const [('cuaderno', 0)], () => _va(CuadernoPantalla(memoria: m))),
           ])
             Padding(padding: const EdgeInsets.only(bottom: 12), child: w),
-          const SizedBox(height: 14),
-          Text('Iconos de game-icons.net, de Lorc, Delapouite y otras personas (CC BY 3.0).', textAlign: TextAlign.center, style: tx(14, color: cian)),
         ]),
       );
 }

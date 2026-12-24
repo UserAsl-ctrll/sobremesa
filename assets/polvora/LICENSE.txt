@@ -1,6 +1,0 @@
-Iconos de https://game-icons.net, de Lorc, Delapouite y quienes colaboran con ellos.
-Licencia Creative Commons Atribución 3.0 (CC BY 3.0): https://creativecommons.org/licenses/by/3.0/
-Cambios: convertidos a mapa de bits de 128 x 128 y teñidos con los colores del juego.
-
-Icons from https://game-icons.net by Lorc, Delapouite and contributors, under CC BY 3.0.
-Changes: rasterised to 128 x 128 and tinted with the colours of the game.

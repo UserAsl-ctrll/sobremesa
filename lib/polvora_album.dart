@@ -61,7 +61,7 @@ class AlbumPantalla extends StatelessWidget {
             padding: const EdgeInsets.only(top: 10),
             child: l.length < n
                 ? _Caja(child: Text('Con $n hallazgos.', textAlign: TextAlign.center, style: tx(17, color: gris)))
-                : Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: hueso, borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: tx(20, color: sangre)), Text(x, style: tx(18, color: noche))])),
+                : Container(padding: const EdgeInsets.all(16), decoration: marca(hueso), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: tx(20, color: sangre)), Text(x, style: tx(18, color: noche))])),
           ),
       ]),
     );

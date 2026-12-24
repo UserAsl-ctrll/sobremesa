@@ -258,7 +258,7 @@ class _DialogoState extends State<_Dialogo> {
           constraints: const BoxConstraints(minHeight: 132),
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-          decoration: tela(filo: quien.isEmpty ? borde : (malo ? sangre : oro), curva: 22),
+          decoration: tela(filo: quien.isEmpty ? borde : (malo ? sangre : oro)),
           child: Semantics(
             liveRegion: true,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -270,7 +270,7 @@ class _DialogoState extends State<_Dialogo> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: Row(children: [
-            Expanded(child: Row(children: [for (var i = 0; i < widget.lineas.length; i++) Container(width: 8, height: 8, margin: const EdgeInsets.only(right: 6), decoration: BoxDecoration(shape: BoxShape.circle, color: i <= n ? oro : borde))])),
+            Expanded(child: Row(children: [for (var i = 0; i < widget.lineas.length; i++) Container(width: 8, height: 8, margin: const EdgeInsets.only(right: 6), decoration: BoxDecoration(color: i <= n ? oro : borde))])),
             SizedBox(width: 170, child: BotonNoche(ultima ? widget.boton : 'Sigue', sigue, key: const ValueKey('sigue'))),
           ]),
         ),
@@ -369,8 +369,8 @@ class _Senda extends StatelessWidget {
             lado,
             Container(
               alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: hecho ? oro : Color.lerp(l.canto, noche, .25), border: Border.all(color: hecho ? Colors.white : jefe ? sangre : l.losa2, width: 2), boxShadow: const [BoxShadow(color: Color(0x59000014), blurRadius: 10, offset: Offset(0, 4))]),
-              child: hecho ? const Icon(Icons.check_rounded, color: noche, size: 24) : Dibujo(que.length > 1 ? 'botas' : _dibujoTipo[que.first.tipo]!, lado * .58),
+              decoration: marca(hecho ? oro : Color.lerp(l.canto, noche, .25)!, filo: hecho ? hueso : jefe ? sangre : l.losa2),
+              child: hecho ? const Dibujo('visto', 22) : Dibujo(que.length > 1 ? 'botas' : _dibujoTipo[que.first.tipo]!, lado * .58),
             ),
           );
         }
@@ -394,7 +394,8 @@ class _Sendero extends CustomPainter {
       final a = l[i], b = l[i + 1], m = (a.dy + b.dy) / 2;
       final trazo = (Path()..moveTo(a.dx, a.dy)..cubicTo(a.dx, m, b.dx, m, b.dx, b.dy)).computeMetrics().first;
       for (var d = 32.0; d < trazo.length - 26; d += 12) {
-        c.drawCircle(trazo.getTangentForOffset(d)!.position, 2.6, Paint()..color = i < paso ? oro : color.withValues(alpha: .5));
+        final o = trazo.getTangentForOffset(d)!.position;
+        c.drawRect(Rect.fromLTWH(o.dx ~/ 3 * 3.0 - 3, o.dy ~/ 3 * 3.0 - 3, 6, 6), Paint()..isAntiAlias = false..color = i < paso ? oro : color.withValues(alpha: .5));
       }
     }
   }
@@ -430,7 +431,7 @@ class _Tropa extends StatelessWidget {
                       Stack(clipBehavior: Clip.none, children: [
                         _Personaje.pieza(x, 48),
                         if (x.cicatriz > 0) const Positioned(right: -4, top: 0, child: _Tirita(18)),
-                        if (x.rasgos.isNotEmpty) Positioned(left: -4, top: 0, child: Column(children: [for (final _ in x.rasgos) Container(width: 9, height: 4, margin: const EdgeInsets.only(bottom: 2), decoration: BoxDecoration(color: oro, borderRadius: BorderRadius.circular(2)))])),
+                        if (x.rasgos.isNotEmpty) Positioned(left: -4, top: 0, child: Column(children: [for (final _ in x.rasgos) Container(width: 9, height: 4, margin: const EdgeInsets.only(bottom: 2), decoration: const BoxDecoration(color: oro))])),
                       ]),
                       FittedBox(fit: BoxFit.scaleDown, child: Text(x.nombre, style: tx(14))),
                     ]),
@@ -449,7 +450,7 @@ class _Tirita extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Transform.rotate(
         angle: -.6,
-        child: Container(width: lado, height: lado * .5, decoration: BoxDecoration(color: const Color(0xFFFFB98A), borderRadius: BorderRadius.circular(lado * .2), border: Border.all(color: noche, width: 1.5)), alignment: Alignment.center, child: Container(width: lado * .25, height: lado * .2, color: sangre)),
+        child: Container(width: lado, height: lado * .5, decoration: BoxDecoration(color: const Color(0xFFFFB98A), border: Border.all(color: noche, width: 1.5)), alignment: Alignment.center, child: Container(width: lado * .25, height: lado * .2, color: sangre)),
       );
 }
 
@@ -773,7 +774,7 @@ class _Avance extends StatelessWidget {
   const _Avance(this.v);
   final Viaje v;
   @override
-  Widget build(BuildContext context) => ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: v.hecho / Viaje.total, minHeight: 6, color: oro, backgroundColor: borde.withValues(alpha: .6)));
+  Widget build(BuildContext context) => Barra(v.hecho / Viaje.total);
 }
 
 extension on _MasPantallaState {

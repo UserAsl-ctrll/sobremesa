@@ -1,419 +1,293 @@
-/// El traje de Pólvora: todo lo que se ve fuera del tablero. Letra, iconos, piezas dibujadas a trazo y telones.
-/// El tablero sigue en píxel (`polvora_escena.dart`); lo de aquí, no.
+/// El traje de Pólvora: todo lo que se ve fuera del tablero. Letra, dibujos, cajas, botones y telones.
+/// Está hecho a píxel, con los mismos dibujos y colores que el tablero (`polvora_escena.dart`).
 library;
 
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'polvora_escena.dart' show azul, borde, cian, hueso, lugares, noche, noche2, oro, sangre, violeta;
+import 'polvora_escena.dart' show Estampas, azul, borde, cian, hueso, lugares, noche, noche2, oro, px, sangre, violeta;
 import 'polvora_reglas.dart';
 
-/// La letra de los menús: Rakkas para lo que se anuncia y Alegreya Sans para lo que se lee.
-TextStyle tx(double t, {Color color = hueso}) => t >= 25
-    ? TextStyle(fontFeatures: const [FontFeature.liningFigures()], fontFamily: 'Rakkas', fontSize: t * 1.12, height: 1.08, color: color)
-    : TextStyle(fontFeatures: const [FontFeature.liningFigures()], fontFamily: 'AlegreyaSans', fontSize: t * 1.04, height: 1.2, color: color, fontWeight: t >= 19 ? FontWeight.w800 : FontWeight.w500);
+/// La letra de los menús: la misma del tablero.
+TextStyle tx(double t, {Color color = hueso}) => px(t, color: color);
 
-const _coral = Color(0xFFFF8A8F), _cuero = Color(0xFFEDBE8C), _acero = Color(0xFFB4BEE4), _claro = Color(0xFFFFF9E8), _oro2 = Color(0xFFF0B455);
-const _tinta = {
-  'moneda': oro, 'estrella': oro, 'pistolero': oro, 'botin': oro, 'coleccionista': oro, 'ficha': oro, 'trucada': oro, 'bala': oro, 'gatillo': oro, 'ultimo': oro, 'hoy': oro, //
-  'manzana': _coral, 'barril': _coral, 'nitro': _coral, 'granada': _coral, 'calavera': _coral, 'piromano': _coral, 'lanzallamas': _coral, 'polvora': _coral, 'doble': _coral, //
-  'relicario': cian, 'animas': cian, 'frio': cian, 'relampago': cian, 'redondo': cian, 'pozo': cian, 'lapida': cian, //
-  'caja': _cuero, 'cesta': _cuero, 'cestas': _cuero, 'bumeran': _cuero, 'botas': _cuero, 'matrioska': _cuero, //
-  'hierro': _acero, 'yunque': _acero, 'navaja': _acero, 'cuchillo': _acero, 'canon': _acero, 'perforante': _acero, 'bayoneta': _acero, 'chaleco': _acero, 'barrera': _acero, 'trinchera': _acero,
-};
-
-/// Un dibujo por su nombre. Las seis piezas salen con cara; lo demás es un icono de `assets/polvora`.
+/// Un dibujo por su nombre, de los de `polvora_sprites.dart`.
 class Dibujo extends StatelessWidget {
-  const Dibujo(this.nombre, this.lado, {super.key, this.bando = 0, this.color, this.icono = false}) : codigo = null;
-  const Dibujo.pieza(int this.codigo, this.lado, {super.key, this.nombre = ''}) : bando = 0, color = null, icono = false;
+  const Dibujo(this.nombre, this.lado, {super.key, this.bando = 0, this.apagado = false}) : codigo = null;
+
+  /// Una pieza con todo lo que lleva encima. El nombre es el del personaje, si es alguien.
+  const Dibujo.pieza(int this.codigo, this.lado, {super.key, this.nombre = ''}) : bando = 0, apagado = false;
   final String nombre;
   final int? codigo;
   final double lado;
   final int bando;
-  final Color? color;
-
-  /// Aunque sea una pieza, solo su silueta.
-  final bool icono;
-
-  static int? _pieza(String n, int bando) {
-    final f = Ficha.values.where((x) => x.name == n).firstOrNull;
-    return f == null ? null : codigoPieza(bando, f);
-  }
-
-  static int codigoPieza(int bando, Ficha f) => f.index + 1 | bando << 3;
+  final bool apagado;
 
   @override
   Widget build(BuildContext context) {
-    final c = codigo ?? (icono ? null : _pieza(nombre, bando));
-    if (c != null && esPieza(c)) {
-      final arma = armaDe(c);
-      return SizedBox.square(
-        dimension: lado,
-        child: Stack(fit: StackFit.expand, children: [
-          CustomPaint(painter: Figura(c, codigo == null ? '' : nombre)),
-          if (arma != null) Align(alignment: Alignment.bottomRight, child: _icono(arma.name, lado * .46, _claro)),
-        ]),
-      );
-    }
-    return _icono(c == null ? nombre : (c == barrera ? 'barrera' : 'barril'), lado, color);
+    final c = codigo ?? (Ficha.values.asNameMap()[nombre] == null ? null : Ficha.values.byName(nombre).index + 1 | bando << 3);
+    return RawImage(image: c == null ? Estampas.de(nombre) : Estampas.pieza(c, nombre: codigo == null ? '' : nombre), width: lado, height: lado, fit: BoxFit.contain, alignment: esPieza(c ?? 0) ? Alignment.bottomCenter : Alignment.center, filterQuality: FilterQuality.none, opacity: apagado ? const AlwaysStoppedAnimation(.35) : null);
   }
-
-  static Widget _icono(String n, double lado, Color? color) => Image.asset('assets/polvora/$n.webp', width: lado, height: lado, color: color ?? _tinta[n] ?? hueso, excludeFromSemantics: true, filterQuality: FilterQuality.medium);
 }
 
-/// Una pieza de ajedrez con cara, a trazo limpio. Lo que lleva encima dice quién es.
-class Figura extends CustomPainter {
-  const Figura(this.pieza, this.nombre);
-  final int pieza;
-  final String nombre;
+/// Un rectángulo con las esquinas en escalera, de dos peldaños de `p`.
+Path escalones(Rect r, double p, {bool abajo = true}) {
+  final b = abajo ? p : 0.0;
+  return Path()
+    ..addPolygon([
+      Offset(r.left, r.top + 2 * p), Offset(r.left + p, r.top + 2 * p), Offset(r.left + p, r.top + p), Offset(r.left + 2 * p, r.top + p), Offset(r.left + 2 * p, r.top), //
+      Offset(r.right - 2 * p, r.top), Offset(r.right - 2 * p, r.top + p), Offset(r.right - p, r.top + p), Offset(r.right - p, r.top + 2 * p), Offset(r.right, r.top + 2 * p), //
+      Offset(r.right, r.bottom - 2 * b), Offset(r.right - b, r.bottom - 2 * b), Offset(r.right - b, r.bottom - b), Offset(r.right - 2 * b, r.bottom - b), Offset(r.right - 2 * b, r.bottom), //
+      Offset(r.left + 2 * b, r.bottom), Offset(r.left + 2 * b, r.bottom - b), Offset(r.left + b, r.bottom - b), Offset(r.left + b, r.bottom - 2 * b), Offset(r.left, r.bottom - 2 * b),
+    ], true);
+}
 
-  static const _marfil = [Color(0xFFFFFBF0), Color(0xFFF6DFB6), Color(0xFFC49C80)], _media = [Color(0xFF8C93EE), Color(0xFF4A55B8), Color(0xFF252C70)], _dorado = [Color(0xFFFFF6D2), Color(0xFFFFCB62), Color(0xFFB9772D)];
+/// Una losa como las del tablero: contorno oscuro, filo, cara y un canto que le da grosor.
+class Losa extends Decoration {
+  const Losa({required this.filo, required this.cara, required this.luz, required this.canto, this.grosor = 0, this.p = 3});
+  final Color filo, cara, luz, canto;
 
-  /// Un contorno igual por los dos lados: anchura a cada altura, de arriba abajo, y todo en curvas.
-  static Path _torno(List<(double, double)> l) {
-    final p = Path()..moveTo(50 - l.first.$1, l.first.$2)..lineTo(50 + l.first.$1, l.first.$2);
-    void baja(Iterable<(double, double)> m, double s) {
-      final v = m.toList();
-      for (var i = 1; i < v.length; i++) {
-        final (a, b) = v[i - 1];
-        final (c, d) = v[i];
-        final medio = (b + d) / 2;
-        p.cubicTo(50 + a * s, medio, 50 + c * s, medio, 50 + c * s, d);
-      }
-    }
-
-    baja(l, 1);
-    p.lineTo(50 - l.last.$1, l.last.$2);
-    baja(l.reversed, -1);
-    return p..close();
-  }
-
-  static Path _caja(double x0, double y0, double x1, double y1, double r) => Path()..addRRect(RRect.fromLTRBR(x0, y0, x1, y1, Radius.circular(r)));
-  static Path _bola(double x, double y, double r) => Path()..addOval(Rect.fromCircle(center: Offset(x, y), radius: r));
-
-  /// Cuerpo, cabeza y dónde va la cara.
-  static (Path, Path, Offset) _forma(Ficha f) {
-    final talle = _torno(const [(9, 50), (10, 62), (21, 82)]);
-    switch (f) {
-      case Ficha.peon:
-        return (talle, _bola(50, 33, 18.5), const Offset(50, 34));
-      case Ficha.torre:
-        final almena = Path()..addPolygon(const [Offset(25, 12), Offset(35, 12), Offset(35, 20), Offset(44, 20), Offset(44, 12), Offset(56, 12), Offset(56, 20), Offset(65, 20), Offset(65, 12), Offset(75, 12), Offset(72, 34), Offset(28, 34)], true);
-        return (_torno(const [(19, 34), (17, 50), (23, 82)]), almena, const Offset(50, 47));
-      case Ficha.alfil:
-        final mitra = Path()
-          ..moveTo(50, 8)
-          ..cubicTo(64, 18, 72, 32, 66, 44)
-          ..cubicTo(62, 53, 38, 53, 34, 44)
-          ..cubicTo(28, 32, 36, 18, 50, 8)
-          ..close()
-          ..addOval(const Rect.fromLTWH(46, 2, 8, 8));
-        return (talle, mitra, const Offset(50, 37));
-      case Ficha.caballo:
-        final cabeza = Path()
-          ..moveTo(29, 82)
-          ..cubicTo(24, 60, 25, 32, 42, 18)
-          ..lineTo(43, 5)
-          ..lineTo(53, 14)
-          ..cubicTo(66, 16, 74, 27, 84, 40)
-          ..cubicTo(88, 47, 82, 55, 75, 53)
-          ..cubicTo(67, 50, 63, 49, 59, 53)
-          ..cubicTo(60, 64, 68, 70, 71, 82)
-          ..close();
-        return (Path(), cabeza, const Offset(59, 30));
-      case Ficha.dama:
-        return (_torno(const [(8, 50), (11, 62), (25, 82)]), _bola(50, 37, 17), const Offset(50, 38));
-      case Ficha.rey:
-        return (_torno(const [(11, 50), (13, 62), (24, 82)]), _bola(50, 38, 17.5), const Offset(50, 39));
-    }
-  }
+  /// Lo que levanta del suelo. Un botón hundido no levanta nada.
+  final double grosor, p;
 
   @override
-  void paint(Canvas c, Size z) {
-    final u = z.shortestSide / 100, b = bandoDe(pieza), f = fichaDe(pieza), malo = b == 1;
+  Path getClipPath(Rect rect, TextDirection textDirection) => escalones(rect.deflate(2 * p), p);
+  @override
+  BoxPainter createBoxPainter([VoidCallback? alCambiar]) => _LosaPintor(this);
+  @override
+  bool operator ==(Object other) => other is Losa && other.filo == filo && other.cara == cara && other.luz == luz && other.canto == canto && other.grosor == grosor && other.p == p;
+  @override
+  int get hashCode => Object.hash(filo, cara, luz, canto, grosor, p);
+}
+
+class _LosaPintor extends BoxPainter {
+  _LosaPintor(this.l);
+  final Losa l;
+  @override
+  void paint(Canvas c, Offset o, ImageConfiguration k) {
+    final p = l.p, r = o & k.size!, q = Paint()..isAntiAlias = false;
+    final f = r.deflate(p), d = f.deflate(p);
     c
+      ..drawPath(escalones(r, p), q..color = noche)
+      ..drawPath(escalones(f, p), q..color = l.filo)
       ..save()
-      ..translate((z.width - u * 100) / 2, z.height - u * 100)
-      ..scale(u);
-    final tono = esLeyenda(pieza) ? _dorado : (malo ? _media : _marfil);
-    final (cuerpo, cabeza, cara) = _forma(f);
-    if (almaDe(pieza) != null) {
-      c.drawCircle(const Offset(50, 48), 50, Paint()..shader = RadialGradient(colors: [cian.withValues(alpha: .55), cian.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: const Offset(50, 48), radius: 50)));
-    }
-    c.drawOval(const Rect.fromLTRB(16, 91, 84, 101), Paint()..color = const Color(0x59000010)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
-    if (esForzudo(pieza)) {
-      // Quien está forzudo es más ancho y más alto.
-      c
-        ..translate(50, 97)
-        ..scale(1.1, 1.05)
-        ..translate(-50, -97);
-    }
-    final luz = Paint()..shader = LinearGradient(colors: tono, stops: const [0, .45, 1]).createShader(const Rect.fromLTRB(22, 0, 80, 100));
-    final sombra = Paint()..color = tono[2].withValues(alpha: .55), capa = malo ? const Color(0xFFFFD98A) : const Color(0xFF7C74C8);
-    c
-      ..drawPath(cuerpo, luz)
-      ..drawPath(_caja(25, 79, 75, 88, 4), luz)
-      ..drawPath(_caja(19, 86, 81, 97, 5), luz)
-      ..drawRect(const Rect.fromLTRB(27, 86, 73, 87.4), sombra);
-    if (conChaleco(pieza)) {
-      c
-        ..save()
-        ..clipPath(f == Ficha.caballo ? cabeza : cuerpo)
-        ..drawRect(const Rect.fromLTRB(0, 58, 100, 79), Paint()..color = const Color(0xFF5A6BD8))
-        ..drawRect(const Rect.fromLTRB(48.5, 58, 51.5, 79), Paint()..color = noche)
-        ..restore();
-    }
-    c.drawPath(cabeza, luz);
-    if (f == Ficha.caballo) {
-      final crin = Path()
-        ..moveTo(42, 18)
-        ..cubicTo(25, 32, 24, 60, 29, 82)
-        ..lineTo(37, 82)
-        ..cubicTo(33, 62, 34, 36, 48, 22)
-        ..close();
-      c
-        ..drawPath(crin, Paint()..color = capa)
-        ..drawPath(_bola(78, 45, 1.7), Paint()..color = tono[2]);
-    } else {
-      // El pañuelo del cuello.
-      final y = f == Ficha.torre ? 60.0 : 50.0, w = f == Ficha.torre ? 19.0 : 15.0, q = Paint()..color = capa;
-      c
-        ..drawPath(_caja(50 - w, y, 50 + w, y + 7, 3.5), q)
-        ..drawPath(Path()..addPolygon([Offset(50 - w + 4, y + 5), Offset(50 - w - 5, y + 19), Offset(50 - w + 8, y + 16)], true), q);
-    }
-    if (f == Ficha.alfil) c.drawLine(const Offset(56, 14), const Offset(62, 26), Paint()..color = tono[2]..strokeWidth = 2.6..strokeCap = StrokeCap.round);
-    final brillo = Paint()..color = Colors.white.withValues(alpha: malo ? .22 : .7)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
-    c.drawOval(f == Ficha.caballo ? const Rect.fromLTWH(43, 22, 6, 14) : Rect.fromLTWH(cara.dx - 14, cara.dy - 13, 6, 11), brillo);
-    if (f == Ficha.dama || f == Ficha.rey) _corona(c, f, malo);
-    _cara(c, cara, malo, f);
-    _lleva(c, f);
-    // La mano y el cuchillo.
-    if (armaDe(pieza) == null && z.shortestSide >= 40) {
-      final x = f == Ficha.caballo ? 70.0 : 76.0;
-      c
-        ..save()
-        ..translate(x, 70)
-        ..rotate(.42)
-        ..drawPath(Path()..addPolygon(const [Offset(-3.2, -4), Offset(-3.2, -22), Offset(2.6, -30), Offset(3.2, -4)], true), Paint()..shader = const LinearGradient(colors: [Colors.white, Color(0xFF8C97C8)]).createShader(const Rect.fromLTRB(-3, -30, 4, 0)))
-        ..drawPath(_caja(-6, -5, 6, -1.6, 1.6), Paint()..color = _oro2)
-        ..drawPath(_caja(-2.6, -2, 2.6, 10, 2), Paint()..color = const Color(0xFF6B4632))
-        ..drawPath(_bola(0, 3, 6), luz)
-        ..restore();
-    }
-    c.restore();
+      ..clipPath(escalones(d, p), doAntiAlias: false)
+      ..drawRect(d, q..color = l.cara)
+      ..drawRect(Rect.fromLTWH(d.left, d.top, d.width, p), q..color = l.luz)
+      ..drawRect(Rect.fromLTRB(d.left, d.bottom - max(p, l.grosor), d.right, d.bottom), q..color = l.canto)
+      ..restore();
   }
+}
 
-  void _corona(Canvas c, Ficha f, bool malo) {
-    final q = Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFEDB0), Color(0xFFE39A3A)]).createShader(const Rect.fromLTRB(26, 4, 74, 30));
-    if (f == Ficha.dama) {
-      c.drawPath(Path()..addPolygon(const [Offset(33, 29), Offset(26, 11), Offset(38, 18), Offset(43, 6), Offset(50, 17), Offset(57, 6), Offset(62, 18), Offset(74, 11), Offset(67, 29)], true), q);
-      for (final (x, y) in const [(26.0, 10.0), (43.0, 5.5), (57.0, 5.5), (74.0, 10.0)]) {
-        c.drawPath(_bola(x, y, 2.8), q);
-      }
-    } else {
-      c
-        ..drawPath(Path()..moveTo(33, 29)..cubicTo(22, 14, 40, 10, 50, 17)..cubicTo(60, 10, 78, 14, 67, 29)..close(), q)
-        ..drawPath(_caja(48.4, 2, 51.6, 16, 1.2), q)
-        ..drawPath(_caja(44, 5.6, 56, 8.8, 1.2), q);
-    }
-    c.drawPath(_bola(50, 24, 2.6), Paint()..color = malo ? sangre : violeta);
-  }
+/// La caja de los menús.
+Losa tela({Color filo = borde, bool viva = false, double p = 3}) => Losa(filo: filo, cara: viva ? azul : noche2, luz: viva ? borde : azul, canto: const Color(0xFF12163F), p: p);
 
-  void _cara(Canvas c, Offset o, bool malo, Ficha f) {
-    final ojo = Paint()..color = malo ? _claro : const Color(0xFF1A1740), ceja = Paint()..color = malo ? const Color(0xFF171C50) : const Color(0xFF8B6250)..strokeWidth = 2.2..strokeCap = StrokeCap.round..style = PaintingStyle.stroke;
-    if (f == Ficha.caballo) {
-      c
-        ..drawOval(Rect.fromCenter(center: o, width: 6, height: 8), ojo)
-        ..drawCircle(o + const Offset(1.2, -1.8), 1.2, Paint()..color = malo ? const Color(0xFF1A1740) : Colors.white)
-        ..drawLine(o + Offset(-5, malo ? -8 : -6.5), o + Offset(5, malo ? -4.5 : -7), ceja);
-      return;
-    }
-    for (final s in const [-1.0, 1.0]) {
-      final p = o + Offset(s * 6.8, 0);
-      c
-        ..drawOval(Rect.fromCenter(center: p, width: 5.4, height: malo ? 6.4 : 8), ojo)
-        ..drawCircle(p + Offset(malo ? s * -.6 : 1.1, malo ? .4 : -1.7), malo ? 1.5 : 1.3, Paint()..color = malo ? const Color(0xFF1A1740) : Colors.white)
-        ..drawLine(p + Offset(-s * 3.4, malo ? -4 : -7.4), p + Offset(s * 4, malo ? -7.4 : -7), ceja);
-      if (!malo) c.drawCircle(o + Offset(s * 11, 5.4), 2.8, Paint()..color = const Color(0x55FF7C6B));
-    }
-    c.drawPath(Path()..moveTo(o.dx - 3.6, o.dy + 7.6)..quadraticBezierTo(o.dx + (malo ? 1.5 : 0), o.dy + (malo ? 8.4 : 11), o.dx + 4.4, o.dy + (malo ? 5.8 : 7.4)), ceja..color = malo ? _claro : const Color(0xFF8B4A44)..strokeWidth = 1.8);
-  }
+/// Una marca pequeña: el hueco de un cartucho, una casilla, una ficha.
+Losa marca(Color cara, {Color? filo}) => Losa(filo: filo ?? cara, cara: cara, luz: Color.lerp(cara, Colors.white, .35)!, canto: Color.lerp(cara, noche, .35)!, p: 2);
 
-  /// Lo que distingue a cada personaje de la aventura.
-  void _lleva(Canvas c, Ficha f) {
-    Paint q(int x) => Paint()..color = Color(x);
-    switch (nombre) {
-      case 'Ramona':
-        c
-          ..drawPath(_caja(29, 33.5, 71, 41, 2), q(0xFFFF9A3C))
-          ..drawPath(Path()..addPolygon(const [Offset(69, 36), Offset(84, 33), Offset(80, 40), Offset(86, 47), Offset(70, 40)], true), q(0xFFE97A1E));
-        for (var x = 35.0; x < 70; x += 7.5) {
-          c.drawCircle(Offset(x, 37.2), 1.3, Paint()..color = _claro);
-        }
-      case 'Curro':
-        c
-          ..drawPath(Path()..moveTo(30, 29)..cubicTo(30, 6, 70, 6, 70, 29)..close(), q(0xFF6CCB9C))
-          ..drawPath(_caja(28, 26, 82, 31, 2.5), q(0xFF3F9A70));
-      case 'Pipo':
-        c
-          ..drawPath(Path()..addPolygon(const [Offset(50, 0), Offset(66, 24), Offset(34, 24)], true), q(0xFFFF9A3C))
-          ..drawPath(Path()..addPolygon(const [Offset(44, 9), Offset(61, 17), Offset(64, 21), Offset(39, 16)], true), q(0xFF8E86F0))
-          ..drawCircle(const Offset(50, 1.5), 3.6, Paint()..color = oro);
-      case 'Lola':
-        for (var k = 0; k < 5; k++) {
-          c.drawCircle(Offset(40 + 5 * cos(k * pi * .4), 19 + 5 * sin(k * pi * .4)), 3.8, q(0xFFFF9A3C));
-        }
-        c.drawCircle(const Offset(40, 19), 3, Paint()..color = _claro);
-      case 'Fermín':
-        c.drawOval(const Rect.fromLTRB(32, -2, 68, 8), Paint()..color = oro..style = PaintingStyle.stroke..strokeWidth = 3);
-      case 'Rosario':
-        c
-          ..drawPath(Path()..moveTo(32, 20)..cubicTo(34, 0, 66, 0, 68, 20)..close(), q(0xFF6F68A8))
-          ..drawPath(_caja(18, 17, 82, 23, 3), q(0xFF4A4384))
-          ..drawPath(_caja(33, 13, 67, 17.5, 1), Paint()..color = oro);
-      case 'Bala':
-        c
-          ..save()
-          ..clipPath(_forma(f).$2)
-          ..drawRect(const Rect.fromLTRB(0, 28, 100, 34.5), q(0xFF7A6FE0))
-          ..drawRect(const Rect.fromLTRB(0, 42, 100, 60), q(0xFF7A6FE0))
-          ..restore();
-      case 'La Tuerta':
-        c
-          ..drawLine(const Offset(34, 30), const Offset(66, 42), Paint()..color = oro..strokeWidth = 1.8)
-          ..drawOval(const Rect.fromLTWH(37, 31, 11, 10), q(0xFF0B0D2A));
-      case 'La Viuda':
-        c.drawPath(Path()..moveTo(30, 28)..lineTo(70, 28)..cubicTo(72, 44, 64, 54, 50, 55)..cubicTo(36, 54, 28, 44, 30, 28)..close(), q(0x8C0B0D2A));
-      case 'El Tren':
-        c
-          ..drawCircle(const Offset(50, 25), 9, Paint()..color = oro.withValues(alpha: .5)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5))
-          ..drawCircle(const Offset(50, 25), 6, Paint()..color = _claro)
-          ..drawPath(_caja(43, 0, 57, 14, 2), q(0xFF6F68A8));
-      case 'Los Mellizos':
-        c.drawLine(const Offset(52, 20), const Offset(66, 40), Paint()..color = const Color(0xFFFF9A3C)..strokeWidth = 2.2..strokeCap = StrokeCap.round);
-      case 'Los Dos Reyes':
-        c.drawPath(Path()..moveTo(50, 21)..arcToPoint(const Offset(50, 55), radius: const Radius.circular(17.5))..close(), q(0xB3FFF3D6));
-    }
+/// El borde escalonado, para las hojas que suben de abajo y la tarjeta de la portada.
+class Escalon extends OutlinedBorder {
+  const Escalon({super.side, this.p = 4, this.abajo = true});
+  final double p;
+  final bool abajo;
+  @override
+  Path getOuterPath(Rect r, {TextDirection? textDirection}) => escalones(r, p, abajo: abajo);
+  @override
+  Path getInnerPath(Rect r, {TextDirection? textDirection}) => escalones(r.deflate(side.width), p, abajo: abajo);
+  @override
+  void paint(Canvas c, Rect r, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none) return;
+    c.drawPath(Path.combine(PathOperation.difference, getOuterPath(r), getInnerPath(r)), Paint()..isAntiAlias = false..color = side.color);
   }
 
   @override
-  bool shouldRepaint(Figura o) => o.pieza != pieza || o.nombre != nombre;
+  Escalon copyWith({BorderSide? side}) => Escalon(side: side ?? this.side, p: p, abajo: abajo);
+  @override
+  ShapeBorder scale(double t) => Escalon(side: side.scale(t), p: p * t, abajo: abajo);
 }
 
-/// El fondo de los menús: noche, con luna arriba y un damero que apenas se adivina.
+/// Las hojas que suben de abajo.
+const hojaPx = Escalon(side: BorderSide(color: borde, width: 4), abajo: false);
+
+/// Dibuja en cuadros de `p`: todo cae en la misma rejilla y nada sale suave.
+class _Rejilla {
+  _Rejilla(this.c, this.p);
+  final Canvas c;
+  final double p;
+  final _q = Paint()..isAntiAlias = false;
+  void caja(num x, num y, num w, num h, Color k) => c.drawRect(Rect.fromLTWH(x.floor() * p, y.floor() * p, w.floor() * p, h.floor() * p), _q..color = k);
+  void bola(int x, int y, int r, Color k) {
+    for (var f = -r; f <= r; f++) {
+      final a = sqrt((r + .4) * (r + .4) - f * f).floor();
+      caja(x - a, y + f, 2 * a + 1, 1, k);
+    }
+  }
+
+  /// Un halo de puntos salteados, en vez de un degradado.
+  void halo(int x, int y, int r, Color k) {
+    for (var f = -r; f <= r; f++) {
+      for (var g = -r; g <= r; g++) {
+        final d = f * f + g * g;
+        if (d <= r * r && (d < r * r * .4 ? (f + g).isEven : f.isEven && g.isEven)) caja(x + g, y + f, 1, 1, k);
+      }
+    }
+  }
+}
+
+/// El fondo de los menús: el muro de cada sitio, a ladrillos.
 class Noche extends CustomPainter {
   const Noche(this.lugar);
   final int lugar;
   @override
   void paint(Canvas c, Size z) {
-    final l = lugares[lugar], r = Offset.zero & z;
+    final l = lugares[lugar], g = _Rejilla(c, 3), w = (z.width / 3).ceil(), h = (z.height / 3).ceil();
+    final junta = Color.lerp(l.cielo, Colors.black, .28)!, luz = Color.lerp(l.cielo, l.muro, .75)!;
     c
-      ..drawRect(r, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(l.cielo, l.muro, .9)!, l.cielo, Color.lerp(l.cielo, Colors.black, .35)!]).createShader(r))
-      ..drawRect(r, Paint()..shader = RadialGradient(center: const Alignment(.75, -1), radius: 1.1, colors: [l.canto.withValues(alpha: .75), l.canto.withValues(alpha: 0)]).createShader(r));
-    final q = Paint()..color = const Color(0x07FFFFFF), u = z.width / 4;
-    for (var y = 0; y * u < z.height; y++) {
-      for (var x = y % 2; x < 4; x += 2) {
-        c.drawRect(Rect.fromLTWH(x * u, y * u, u, u), q);
+      ..save()
+      ..clipRect(Offset.zero & z);
+    g.caja(0, 0, w, h, Color.lerp(l.cielo, l.muro, .3)!);
+    for (var f = 0; f * 10 < h; f++) {
+      g.caja(0, f * 10 + 9, w, 1, junta);
+      for (var x = f.isEven ? 0 : -12; x < w; x += 24) {
+        g.caja(x + 23, f * 10, 1, 9, junta);
+        g.caja(x, f * 10, 23, 1, luz);
+        // Algún ladrillo, siempre el mismo, sale más claro.
+        if ((f * 7 + x ~/ 12 * 5) % 11 == 0) g.caja(x, f * 10 + 1, 23, 8, Color.lerp(l.cielo, l.muro, .6)!);
       }
     }
+    c.restore();
   }
 
   @override
   bool shouldRepaint(Noche o) => o.lugar != lugar;
 }
 
-/// Dónde pasa la escena cuando alguien habla. Los cuatro sitios del juego, en capas y con su luz.
+/// Dónde pasa la escena cuando alguien habla. Los cuatro sitios del juego, con su luz.
 class Telon extends CustomPainter {
   const Telon(this.lugar, {this.velas = true});
   final int lugar;
   final bool velas;
   @override
   void paint(Canvas c, Size z) {
-    final l = lugares[lugar], r = Offset.zero & z, w = z.width, h = z.height, suelo = h * .8;
-    Paint liso(Color k) => Paint()..color = k;
-    void brilla(Offset o, double radio, Color k, [double a = .8]) => c.drawCircle(o, radio, Paint()..shader = RadialGradient(colors: [k.withValues(alpha: a), k.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: o, radius: radio)));
-    final fondo = Color.lerp(l.canto, l.losa2, .18)!;
+    final p = min(z.height / 52, z.width / 60).clamp(2, 6).roundToDouble(), g = _Rejilla(c, p), l = lugares[lugar], w = (z.width / p).ceil(), h = (z.height / p).ceil(), suelo = (h * .8).round(), medio = w ~/ 2;
+    final fondo = Color.lerp(l.canto, l.losa2, .18)!, clara = lugar == 3 ? const Color(0xFFFFC27A) : lugar == 2 ? const Color(0xFFFFD9A0) : const Color(0xFFE9E6FF);
     c
       ..save()
-      ..clipRect(r)
-      ..drawRect(r, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [l.cielo, fondo]).createShader(r));
-    final luna = Offset(w * .5, h * .34), clara = lugar == 3 ? const Color(0xFFFFC27A) : lugar == 2 ? const Color(0xFFFFD9A0) : const Color(0xFFE9E6FF);
-    brilla(luna, h * .75, clara, .5);
+      ..clipRect(Offset.zero & z);
+    // El cielo, a franjas, con los puntos salteados entre una y otra.
+    for (var n = 0; n < 5; n++) {
+      final a = suelo * n ~/ 5, k = Color.lerp(l.cielo, fondo, n / 4)!;
+      g.caja(0, a, w, suelo, k);
+      if (n > 0) {
+        for (var x = n % 2; x < w; x += 2) {
+          g.caja(x, a - 1, 1, 1, k);
+        }
+      }
+    }
     if (lugar == 3) {
       // Dentro de la Caja: tablones y una rendija de luz.
-      for (var x = 0.0; x < w; x += w / 7) {
-        c.drawRect(Rect.fromLTWH(x, 0, w / 7 - 2, suelo), liso(Color.lerp(l.muro, l.canto, (x / w * 7).round().isEven ? .35 : .6)!));
+      final t = max(6, w ~/ 9);
+      for (var x = 0; x < w; x += t) {
+        g
+          ..caja(x, 0, t - 1, suelo, Color.lerp(l.muro, l.canto, (x ~/ t).isEven ? .35 : .6)!)
+          ..caja(x + 1, 3 + x % 5, 1, 1, l.cielo)
+          ..caja(x + t - 3, suelo - 5, 1, 1, l.cielo);
       }
-      c.drawPath(Path()..addPolygon([Offset(w * .47, 0), Offset(w * .53, 0), Offset(w * .8, h), Offset(w * .2, h)], true), Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [clara.withValues(alpha: .5), clara.withValues(alpha: 0)]).createShader(r));
-    } else {
-      c.drawCircle(luna, h * .13, liso(clara));
-      if (lugar == 0) {
-        for (final (x, y, s) in const [(-.35, -.2, .3), (.4, .2, .22), (-.1, .5, .18)]) {
-          c.drawCircle(luna + Offset(x * h * .13, y * h * .13), h * .13 * s, liso(const Color(0x22302C70)));
+      for (var y = 0; y < suelo; y++) {
+        final a = 2 + y * w ~/ (suelo * 5);
+        for (var x = y % 2; x < 2 * a; x += 2) {
+          g.caja(medio - a + x, y, 1, 1, clara.withValues(alpha: .55 * (1 - y / suelo) + .1));
         }
       }
+    } else {
+      final alta = w < h * 1.4, r = max(4, (min(h, w * .8) * .14).round()), y = (h * (alta ? .3 : .36)).round();
+      g
+        ..halo(medio, y, r * 2, clara.withValues(alpha: .28))
+        ..bola(medio, y, r, clara);
+      final hueco = Color.lerp(clara, l.canto, .3)!;
       if (lugar == 2) {
         // El reloj de la estación, a punto de dar las doce.
-        final q = Paint()..color = l.cielo..strokeWidth = h * .014..strokeCap = StrokeCap.round;
-        c
-          ..drawLine(luna, luna + Offset(0, -h * .1), q)
-          ..drawLine(luna, luna + Offset(-h * .025, -h * .065), q);
+        g
+          ..caja(medio, y - r + 2, 1, r - 1, l.cielo)
+          ..caja(medio - 1, y - r ~/ 2, 1, r ~/ 2, l.cielo);
+      } else {
+        g
+          ..bola(medio - r ~/ 3, y - r ~/ 4, max(1, r ~/ 4), hueco)
+          ..bola(medio + r ~/ 2, y + r ~/ 4, max(1, r ~/ 5), hueco);
       }
-      // Tres filas de arcos, cada una más cerca y más oscura.
-      for (var k = 0; k < 3; k++) {
-        final n = const [5, 3, 1][k], ancho = w / n * (k == 2 ? 1.02 : 1), k1 = Color.lerp(fondo, l.cielo, const [.35, .68, 1.0][k])!, hueco = ancho * const [.62, .68, .8][k], alto = h * const [.2, .12, .03][k];
-        final muro = Path()..fillType = PathFillType.evenOdd..addRect(Rect.fromLTWH(0, 0, w, suelo));
+      // Dos filas de arcos, la de delante más oscura.
+      for (final (n, alto, k) in alta ? [(3, .1, .42), (1, .03, .8)] : [(5, .16, .42), (3, .06, .8)]) {
+        final a = w / n, k1 = Color.lerp(fondo, l.cielo, k)!, ancho = a * .7, cima = (h * alto).round();
+        g.caja(0, 0, w, cima, k1);
         for (var i = 0; i < n; i++) {
-          final x = (w - ancho * n) / 2 + ancho * (i + .5);
-          muro
-            ..moveTo(x - hueco / 2, suelo)
-            ..lineTo(x - hueco / 2, alto + hueco * .45)
-            ..cubicTo(x - hueco / 2, alto + hueco * .1, x - hueco * .12, alto, x, alto - (lugar == 0 ? hueco * .1 : 0))
-            ..cubicTo(x + hueco * .12, alto, x + hueco / 2, alto + hueco * .1, x + hueco / 2, alto + hueco * .45)
-            ..lineTo(x + hueco / 2, suelo)
-            ..close();
+          final x0 = (a * i + (a - ancho) / 2).round(), x1 = (a * (i + 1) - (a - ancho) / 2).round(), m = (x1 - x0) / 2;
+          final antes = (a * i).round(), despues = (a * (i + 1)).round();
+          for (var f = cima; f < suelo; f++) {
+            // La curva del arco, a escalones.
+            final d = f - cima, s = d >= m ? 0 : (m - sqrt(m * m - (m - d) * (m - d))).round();
+            g
+              ..caja(antes, f, x0 + s - antes, 1, k1)
+              ..caja(x1 - s, f, despues - x1 + s, 1, k1);
+          }
+          g
+            ..caja(x0 - 2, suelo - 3, 3, 3, Color.lerp(k1, l.losa2, .25)!)
+            ..caja(x1 - 1, suelo - 3, 3, 3, Color.lerp(k1, l.losa2, .25)!);
         }
-        c.drawPath(muro, liso(k1));
       }
       if (lugar == 0) {
         // Dos estandartes a los lados.
-        for (final x in [w * .045, w * .955]) {
-          final a = w * .05;
-          c
-            ..drawPath(Path()..addPolygon([Offset(x - a, h * .06), Offset(x + a, h * .06), Offset(x + a, h * .5), Offset(x, h * .44), Offset(x - a, h * .5)], true), liso(violeta))
-            ..drawCircle(Offset(x, h * .22), a * .42, liso(oro));
+        for (final x in [2, w - 11]) {
+          final b = (h * .46).round();
+          g
+            ..caja(x, 2, 9, b, violeta)
+            ..caja(x, 2, 1, b, cian)
+            ..caja(x + 8, 2, 1, b, const Color(0xFF433A86))
+            ..caja(x, 2 + b, 3, 2, violeta)
+            ..caja(x + 6, 2 + b, 3, 2, violeta)
+            ..bola(x + 4, 2 + b ~/ 2, 2, oro);
         }
       }
     }
-    c.drawRect(Rect.fromLTRB(0, suelo, w, h), Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(l.canto, l.losa2, .35)!, l.cielo]).createShader(Rect.fromLTRB(0, suelo, w, h)));
-    // Velas a los dos lados.
-    for (final (x, s) in [if (velas) ...[(w * .13, 1.0), (w * .87, .8)], if (lugar == 1) (w * .24, .6), if (lugar == 1) (w * .77, 1.2)]) {
-      final a = h * .09 * s, y = suelo + h * .03;
-      brilla(Offset(x, y - a * 1.5), h * .26, const Color(0xFFFFB45C), .55);
-      c
-        ..drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x - a * .17, y - a, a * .34, a), Radius.circular(a * .08)), liso(_claro))
-        ..drawPath(Path()..moveTo(x, y - a * 1.75)..quadraticBezierTo(x + a * .28, y - a * 1.2, x, y - a * 1.05)..quadraticBezierTo(x - a * .28, y - a * 1.2, x, y - a * 1.75), liso(const Color(0xFFFFD27A)));
+    // El suelo, de las mismas losas que el tablero.
+    for (var y = suelo, f = 0; y < h; y += 4 + f, f++) {
+      final a = 12 + f * 4;
+      for (var x = medio - a * (w ~/ a + 1), k = 0; x < w; x += a, k++) {
+        final losa = Color.lerp((f + k).isEven ? l.losa1 : l.losa2, l.cielo, .45)!;
+        g
+          ..caja(x, y, a, 5 + f, losa)
+          ..caja(x, y, a, 1, Color.lerp(losa, Colors.white, .25)!);
+      }
     }
-    // Se deshace por abajo en el fondo del menú.
-    c
-      ..drawRect(r, Paint()..shader = LinearGradient(begin: const Alignment(0, .55), end: Alignment.bottomCenter, colors: [l.cielo.withValues(alpha: 0), l.cielo]).createShader(r))
-      ..restore();
+    // Velas a los dos lados.
+    for (final x in [if (velas) ...[w * .13, w * .87], if (lugar == 1) ...[w * .25, w * .76]]) {
+      final o = x.round(), y = suelo + 2;
+      g
+        ..halo(o, y - 9, 9, const Color(0xFFFFB45C).withValues(alpha: .4))
+        ..caja(o - 1, y - 6, 3, 7, hueso)
+        ..caja(o + 1, y - 6, 1, 7, const Color(0xFFC09A8C))
+        ..caja(o - 1, y - 9, 3, 2, const Color(0xFFFF9A3C))
+        ..caja(o, y - 11, 1, 4, oro);
+    }
+    c.restore();
   }
 
   @override
-  bool shouldRepaint(Telon o) => o.lugar != lugar;
+  bool shouldRepaint(Telon o) => o.lugar != lugar || o.velas != velas;
 }
 
-/// Caja de los menús: noche algo más clara, borde fino y esquina redonda.
-BoxDecoration tela({Color filo = borde, double curva = 18, bool viva = false}) => BoxDecoration(
-      borderRadius: BorderRadius.circular(curva),
-      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: viva ? const [Color(0xFF343C8C), noche2] : [Color.lerp(noche2, azul, .75)!.withValues(alpha: .94), noche2.withValues(alpha: .94)]),
-      border: Border.all(color: filo == borde ? borde.withValues(alpha: .6) : filo.withValues(alpha: .85), width: filo == borde ? 1 : 1.6),
-      boxShadow: const [BoxShadow(color: Color(0x40000014), blurRadius: 14, offset: Offset(0, 6))],
-    );
+/// Una barra que se llena a trozos.
+class Barra extends StatelessWidget {
+  const Barra(this.lleno, {super.key, this.trozos = 20});
+  final double lleno;
+  final int trozos;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (var i = 0; i < trozos; i++) Expanded(child: Container(height: 8, margin: const EdgeInsets.only(right: 2), color: i < (lleno * trozos).round() ? oro : azul)),
+      ]);
+}
 
-/// Botón de los menús. Dorado, el que toca; los demás, más discretos.
+/// Botón de los menús. Dorado, el que toca; los demás, más discretos. Al pulsarlo se hunde.
 class BotonNoche extends StatefulWidget {
   const BotonNoche(this.t, this.alTocar, {super.key, this.moneda = false, this.color = oro, this.alto = 54, this.letra = 20});
   final String t;
@@ -429,9 +303,15 @@ class BotonNoche extends StatefulWidget {
 
 class _BotonNocheState extends State<BotonNoche> {
   bool _hundido = false;
+
+  static const _dorado = Losa(filo: Color(0xFFB9772D), cara: Color(0xFFFFC95C), luz: hueso, canto: Color(0xFFDDA24A), grosor: 6), //
+      _rojo = Losa(filo: Color(0xFF7A0F2E), cara: Color(0xFFB5173F), luz: sangre, canto: Color(0xFF7A0F2E), grosor: 6),
+      _discreto = Losa(filo: azul, cara: Color(0xFF3D478F), luz: Color(0xFF6A74C8), canto: azul, grosor: 6),
+      _muerto = Losa(filo: azul, cara: noche2, luz: noche2, canto: noche2);
+
   @override
   Widget build(BuildContext context) {
-    final vale = widget.alTocar != null, fuerte = widget.color == oro, mal = widget.color == sangre, letra = !vale ? cian.withValues(alpha: .75) : (fuerte ? const Color(0xFF2A1B3D) : hueso);
+    final vale = widget.alTocar != null, hondo = _hundido && vale, l = !vale ? _muerto : widget.color == oro ? _dorado : widget.color == sangre ? _rojo : _discreto;
     return Semantics(
       button: true,
       enabled: vale,
@@ -441,25 +321,16 @@ class _BotonNocheState extends State<BotonNoche> {
         onTapCancel: () => setState(() => _hundido = false),
         onTapUp: vale ? (_) => setState(() => _hundido = false) : null,
         onTap: widget.alTocar,
-        child: AnimatedScale(
-          scale: _hundido ? .965 : 1,
-          duration: const Duration(milliseconds: 90),
-          child: Container(
-            height: widget.alto,
-            alignment: Alignment.center,
-            padding: EdgeInsets.symmetric(horizontal: widget.alto < 50 ? 6 : 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: !vale ? const [Color(0xFF232959), Color(0xFF1D2250)] : fuerte ? const [Color(0xFFFFEFBF), _oro2] : mal ? const [Color(0xFFD92F55), Color(0xFFA31B41)] : const [Color(0xFF3D4693), Color(0xFF2C3473)]),
-              border: Border.all(color: fuerte && vale ? const Color(0xFFFFF7DC) : hueso.withValues(alpha: vale ? .22 : .08)),
-              boxShadow: vale ? [BoxShadow(color: fuerte ? const Color(0x55F0B455) : const Color(0x40000014), blurRadius: fuerte ? 18 : 8, offset: const Offset(0, 5))] : null,
-            ),
-            child: FittedBox(
-              child: Row(children: [
-                Text(widget.t, style: tx(widget.letra, color: letra).copyWith(fontWeight: FontWeight.w800)),
-                if (widget.moneda) Padding(padding: const EdgeInsets.only(left: 6), child: Dibujo('moneda', 26, color: letra)),
-              ]),
-            ),
+        child: Container(
+          height: widget.alto,
+          alignment: Alignment.center,
+          padding: EdgeInsets.fromLTRB(widget.alto < 50 ? 8 : 14, hondo ? 8 : 6, widget.alto < 50 ? 8 : 14, hondo ? 6 : 10),
+          decoration: hondo ? Losa(filo: l.filo, cara: l.canto, luz: l.filo, canto: l.canto) : l,
+          child: FittedBox(
+            child: Row(children: [
+              Text(widget.t, style: tx(widget.letra, color: !vale ? cian : l == _dorado ? const Color(0xFF2A1B3D) : hueso)),
+              if (widget.moneda) Padding(padding: const EdgeInsets.only(left: 6), child: Dibujo('moneda', 26, apagado: !vale)),
+            ]),
           ),
         ),
       ),

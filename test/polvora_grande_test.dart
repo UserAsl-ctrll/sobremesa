@@ -66,6 +66,40 @@ void main() {
       expect(conChaleco(n.tab[0]), isFalse);
     });
 
+    test('un poder que atraviesa las barreras también es jaque', () {
+      final a = _dibuja(['...r....', '...p....', _nada, _nada, _nada, _nada, _nada, '...T...R']);
+      final b = Arena.dibujada(['...r....', '...p....', _nada, _nada, _nada, _nada, _nada, '...T...R'], carga: Arena.cargaLlena, partes: _partes | 1 << Parte.poderes.index);
+      expect(a.jaque(1), isFalse);
+      expect(b.jaque(1), isTrue);
+    });
+
+    test('con otro rey en pie, perder uno no es jaque', () {
+      expect(_dibuja(['r..T....', _nada, _nada, _nada, _nada, _nada, 'r.......', '.......R']).jaque(1), isFalse);
+      expect(_dibuja(['r..T....', _nada, _nada, _nada, _nada, _nada, _nada, '.......R']).jaque(1), isTrue);
+    });
+
+    test('el jaque avisa siempre que el rey puede caer, y nunca de más', () {
+      var avisos = 0;
+      for (var s = 1; s <= 12; s++) {
+        final azar = Random(s);
+        var a = Partida.grande(personas: 1, semilla: s, partes: Parte.grande(99)).arena;
+        for (var n = 0; n < 60 && a.ganador == null; n++) {
+          for (final b in [0, 1]) {
+            final x = a.copia()..turno = 1 - b..ciega = true;
+            final cae = a.reyDe(b) >= 0 && x.jugadas.any((m) {
+              final y = x.juega(m);
+              return !esTirada(m) && y.ganador == 1 - b && y.reyDe(b) < 0;
+            });
+            expect(a.jaque(b), cae, reason: 'semilla $s, jugada $n, bando $b');
+            if (cae) avisos++;
+          }
+          final l = a.jugadas;
+          a = a.juega(l[azar.nextInt(l.length)]);
+        }
+      }
+      expect(avisos, greaterThan(20));
+    });
+
     test('una barrera corta el paso, gasta el turno y se rompe de un golpe', () {
       final a = _dibuja(['...r....', _nada, _nada, _nada, _nada, _nada, _nada, '...T...R'], turno: 1);
       expect(a.jaque(1), isTrue);

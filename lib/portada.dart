@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'aldea.dart';
 import 'memoria.dart';
 import 'polvora.dart';
-import 'polvora_traje.dart' show Dibujo, Telon, tx;
+import 'polvora_traje.dart' show Escalon, Dibujo, Telon, tx;
 import 'poquer.dart';
 import 'sonido.dart';
 
@@ -124,7 +124,7 @@ class _Polvora extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = m.numero('polvora_grandes', 0) == 0 ? 'Ajedrez a cuchillo' : 'Vas por el nivel ${nivelDe(tinoDe(m))}';
     return _Puerta(
-      'polvora', 'Pólvora. $t', RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: const BorderSide(color: Color(0xFFFFE09A), width: 2)), const Color(0xFF14163A), va, //
+      'polvora', 'Pólvora. $t', const Escalon(side: BorderSide(color: Color(0xFFFFE09A), width: 4)), const Color(0xFF14163A), va, //
       LayoutBuilder(
         builder: (_, k) => Stack(children: [
           const Positioned.fill(child: CustomPaint(painter: Telon(0, velas: false))),

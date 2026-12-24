@@ -7,7 +7,7 @@ Future<void> _frases(BuildContext context, Duelo d) => showModalBottomSheet<void
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: noche2,
-      shape: _curva,
+      shape: hojaPx,
       builder: (x) => MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.25,
         child: SingleChildScrollView(
@@ -134,7 +134,7 @@ class _Letras extends StatelessWidget {
         textCapitalization: grandes ? TextCapitalization.characters : TextCapitalization.words,
         cursorColor: oro,
         style: grandes ? tx(38, color: oro).copyWith(letterSpacing: 10) : tx(28, color: oro),
-        decoration: const InputDecoration(counterText: '', filled: true, fillColor: noche2, border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: borde)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: borde, width: 3)), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: oro, width: 3))),
+        decoration: const InputDecoration(counterText: '', filled: true, fillColor: noche2, border: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: borde)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: borde, width: 3)), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: oro, width: 3))),
         onChanged: alCambiar,
       );
 }
@@ -176,7 +176,7 @@ class _BuscaDueloState extends State<BuscaDuelo> {
                   child: GestureDetector(
                     key: ValueKey('duelo_${h.nombre}'),
                     onTap: () => Navigator.pop(context, h.donde),
-                    child: _Caja(borde: oro, child: Row(children: [const Dibujo('torre', 52), const SizedBox(width: 12), Expanded(child: Text('${h.nombre} busca rival', style: tx(22, color: oro))), const Icon(Icons.arrow_forward, color: hueso)])),
+                    child: _Caja(borde: oro, child: Row(children: [const Dibujo('torre', 52), const SizedBox(width: 12), Expanded(child: Text('${h.nombre} busca rival', style: tx(22, color: oro))), const Dibujo('adelante', 24)])),
                   ),
                 ),
               ),
@@ -276,7 +276,7 @@ class _DueloPantallaState extends State<DueloPantalla> {
       final si = await showModalBottomSheet<bool>(
         context: context,
         backgroundColor: noche2,
-        shape: _curva,
+        shape: hojaPx,
         builder: (x) => MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.25,
           child: SafeArea(
@@ -341,7 +341,7 @@ class _DueloPantallaState extends State<DueloPantalla> {
                     builder: (_, k, w) => Transform.scale(scale: k, child: w),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: b == 0 ? hueso : cian, width: 3)),
+                      decoration: marca(Colors.white, filo: b == 0 ? hueso : cian),
                       child: Text(frases[n], textScaler: TextScaler.noScaling, style: tx(22, color: noche).copyWith(decoration: TextDecoration.none)),
                     ),
                   ),
