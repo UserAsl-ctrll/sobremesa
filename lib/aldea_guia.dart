@@ -159,7 +159,7 @@ final List<Paso? Function(Aldea)> _pasos = [
   // Buscar fuera lo que falta.
   (a) {
     final l = a.equipo;
-    if (a.dia < 3 || a.expediciones.isNotEmpty || a.adultos.length < 12 || a.diaInv % 7 > 4 || a.comida < a.gastoComida * 2.5 || a.madera < a.gastoMadera * 2 || l.length < 3) return null;
+    if (a.fundando || a.expediciones.isNotEmpty || a.adultos.length < 12 || a.diaInv % 7 > 4 || a.comida < a.gastoComida * 2.5 || a.madera < a.gastoMadera * 2 || l.length < 3) return null;
     for (final (i, s) in a.lugares.indexed) {
       if (s.queda > .4 && a.pega(i, s.sitio.agua ? Viaje.barco : Viaje.trineo, l) == null) {
         return Paso('explora', 'trineo', '${s.sitio.nombre}: puede haber cosas útiles', 'Mandar a 3 minions', (a) {

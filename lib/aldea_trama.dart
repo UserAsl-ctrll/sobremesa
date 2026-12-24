@@ -217,7 +217,7 @@ final _historias = <Trama, List<Capitulo>>{
         a._todos('Enterraste aquella radio', animo: 4, miedo: -5);
         return 'La entierras hondo. A la mañana siguiente está en tu mesa, con tierra en los botones.';
       }, 'Enterraste una radio que hablaba con tu voz. Volvió sola.'),
-    ], encargo: Encargo('Un mástil para la radio', 'Tened 45 de madera en el almacén', (a) => a.maderaVista / 45)),
+    ], encargo: Encargo('Un mástil para la radio', 'Tened 80 de madera en el almacén', (a) => a.maderaVista / 80)),
     Capitulo('El parte de las tres', (_) => 'Esta noche no ha dado el tiempo. Ha dicho: «La próxima viene coja. Esperadla en el sitio justo, y no abráis a quien llame llorando». Luego ha tosido. Tú toses igual.', [
       Decision('Hacerle caso', 'La próxima horda trae un 30 % menos', (a) {
         a

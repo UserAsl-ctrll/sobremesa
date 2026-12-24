@@ -153,7 +153,8 @@ extension Evolucion on Aldea {
     da(Oficio.cazador, cazan);
     da(Oficio.pescador, c - carne - cazan);
     da(Oficio.lenador, toca[Sector.calor]!);
-    final o = toca[Sector.obras]!, pican = piedra > (sabe(Invento.mortero) ? 110 : 50) ? 0 : hayObra && (_obra != null || _reparable != null || ensanche > 0) ? o ~/ 2 : (o + 1) ~/ 2;
+    // Mientras se funda hacen falta troncos, no piedras.
+    final o = toca[Sector.obras]!, pican = fundando || piedra > (sabe(Invento.mortero) ? 110 : 50) ? 0 : hayObra && (_obra != null || _reparable != null || ensanche > 0) ? o ~/ 2 : (o + 1) ~/ 2;
     da(Oficio.cantero, pican);
     da(Oficio.constructor, o - pican);
     final d = toca[Sector.defensa]!, forja = d > 2 && mejorArma != Arma.palo && hierro >= mejorArma.hierro && (armas[mejorArma] ?? 0) < d + 2 ? 1 : 0;
@@ -439,7 +440,7 @@ extension Evolucion on Aldea {
         if (t.vida < (fundando ? 1 : .7)) {
           if (madera <= 0) return;
           if (t.roto) _despeja(t.sitio, 1);
-          t.vida = min(1, t.vida + n * .32);
+          t.vida = min(1, t.vida + n * (fundando ? .64 : .32));
           madera = max(0, madera - n * .12);
         } else if (fundando) {
           p

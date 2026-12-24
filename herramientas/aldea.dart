@@ -1,6 +1,6 @@
 /// Mide Empalizada: juega muchos inviernos con formas de gobernar muy distintas y cuenta qué pasa.
 /// Uso: dart run herramientas/aldea.dart [segundos] [forma] [suave|duro|cruel]   (sin forma, todas)
-///      dart run herramientas/aldea.dart fundacion|ventajas|plagas|tramas [segundos] [forma]
+///      dart run herramientas/aldea.dart fundacion|hordas|ventajas|plagas|tramas [segundos] [forma]
 ///      dart run herramientas/aldea.dart cronica [semilla] [forma]: la historia entera de una partida.
 library;
 
@@ -151,9 +151,6 @@ void _estratega(Aldea a) {
       a.prioriza(s);
     }
     quiere.reversed.forEach(a.prioriza);
-  }
-  for (final g in [...a.perdidos]) {
-    a.busca(g);
   }
   if (a.pedido == null && !a.fundando) {
     final l = a.opcionesObra, x = [
@@ -564,6 +561,43 @@ void _compara(List<String> x, List<(String, void Function(), bool Function(Aldea
   }
 }
 
+/// Lo que cuesta cada horda: cuántos vienen, cuánto muro se comen y cuánta gente cae, por plaga y por día.
+void _hordas(List<String> x) {
+  final n = x.length > 1 ? x[1] : 'solo el botón', r = Stopwatch()..start(), m = <String, List<double>>{};
+  soloBoton = n == 'solo el botón';
+  var partidas = 0, llegan = 0;
+  while (r.elapsedMilliseconds < (x.isEmpty ? 50 : int.parse(x[0])) * 1000) {
+    var antes = 0, muro = 0.0, dentro = 0, noches = 0;
+    double vida(Aldea a) => a.muro.fold(0.0, (n, t) => n + t.vida) / a.muro.length;
+    final a = _juega(++partidas, formas[n]!, tras: (a) {
+      if (a.diaInv % 7 == 0 && a.paso % pasosPorDia == 66) {
+        antes = a.muertos;
+        muro = vida(a);
+        dentro = noches = 0;
+      }
+      if (a.diaInv % 7 <= 1 && a.ataque) {
+        noches++;
+        dentro = max(dentro, a.zombis.where((z) => a.dentro(z.sitio)).length);
+      }
+      if (a.dia > 6 && a.diaInv % 7 == 1 && a.paso % pasosPorDia == 6 * 8) {
+        final l = m.putIfAbsent('${a.plaga.name} ${a.diaInv - 1}', () => [0, 0, 0, 0, 0, 0]);
+        l[0]++;
+        l[1] += a.marcas['eran'] ?? 0;
+        l[2] += muro - vida(a);
+        l[3] += dentro;
+        l[4] += a.muertos - antes;
+        l[5] += noches / 6;
+      }
+    });
+    if (a.final_ == null) llegan++;
+  }
+  stdout.writeln('$n: $partidas partidas, llega el ${100 * llegan ~/ partidas} %');
+  for (final k in m.keys.toList()..sort((a, b) => a.split(' ')[0] != b.split(' ')[0] ? a.compareTo(b) : int.parse(a.split(' ')[1]) - int.parse(b.split(' ')[1]))) {
+    final l = m[k]!, c = l[0];
+    stdout.writeln('   $k (${c.round()}): vienen ${(l[1] / c).toStringAsFixed(1)}, muro −${(100 * l[2] / c).toStringAsFixed(1)} %, entran ${(l[3] / c).toStringAsFixed(1)}, mueren ${(l[4] / c).toStringAsFixed(2)}, duran ${(l[5] / c).toStringAsFixed(1)} h');
+  }
+}
+
 /// Hasta dónde llega cada historia, y si le da tiempo a acabar.
 void _tramas(List<String> x) {
   final n = x.length > 1 ? x[1] : 'solo el botón', r = Stopwatch()..start(), m = {for (final t in Trama.values) t: [0, 0, 0, 0, 0]};
@@ -594,6 +628,7 @@ Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int
   if (sinHacer) a.ningunaVentaja();
   while (a.final_ == null && a.dia < dias) {
     if (a.oferta.isNotEmpty) sinHacer || probada != null || sinVentajas ? a.ningunaVentaja() : a.coge(manda ? a.oferta.reduce((x, y) => _mejores.indexOf(x.name) <= _mejores.indexOf(y.name) ? x : y) : a.oferta.first);
+    if (manda && a.paso % 6 == 0) [...a.perdidos].forEach(a.busca);
     if (manda && a.ataque && a.paso % 2 == 0) _manda(a);
     if (a.asuntos.isNotEmpty) {
       a.responde(f.responde(a, a.asuntos.first).clamp(0, a.asuntos.first.opciones.length - 1));
@@ -634,6 +669,7 @@ void main(List<String> x) {
     x = x.sublist(0, x.length - 1);
   }
   if (x.firstOrNull == 'fundacion') return _fundacion(x.sublist(1));
+  if (x.firstOrNull == 'hordas') return _hordas(x.sublist(1));
   if (x.firstOrNull == 'tramas') return _tramas(x.sublist(1));
   if (x.firstOrNull == 'plagas') return _compara(x.sublist(1), [for (final p in Plaga.values) (p.nombre, () {}, (a) => a.plaga == p)]);
   // Con `ventajas [segundos] [forma] [desde] [cuántas]` se mide un trozo de la lista cada vez.
