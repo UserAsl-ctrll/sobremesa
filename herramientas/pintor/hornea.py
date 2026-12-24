@@ -78,22 +78,22 @@ for n,k,q in (('comida',(206,116,56),[(196,64,50),(208,168,74),(116,150,68),(206
 for n,w,h,f in (('pinguino',1.6,1.6,pinguino),('pinguino0',1.6,1.6,lambda L:pinguino(L,False)),('maleta',1.2,1.2,maleta),('hoyo0',1.8,1.8,lambda L:hoyo(L,0)),('hoyo1',1.8,1.8,lambda L:hoyo(L,1)),('cartel',1.6,1.8,cartel),('sofa',1.8,1.4,lambda L:sofa(L,0,0,0,0,2.2)),('tele',1.6,1.8,lambda L:tele(L,0,0)),('yeti',4,3.4,yeti),('helado',2.6,2.8,helado),('semaforo0',1.8,3,lambda L:semaforo(L,0)),('semaforo1',1.8,3,lambda L:semaforo(L,1)),('ovni',3.4,3.6,ovni),('esquis',2.4,3,esquis),('angel',5,3.2,angel),('nessie',5.6,4.4,nessie)): cosa('g_'+n,w,h,f)
 cosa('g_globo',7.6,7.8,globo_,None,30)
 # ---- Fichas
-F=60
-for n,f in (('cuerpo',cuerpo),('mano',mano),('bota',bota),('cara',cara),('saco',saco_dormir),('manta',manta),('pata',pata),('ala',ala)): cosa('f_'+n,1.9,1.6,f,None,F)
-for v in range(4): cosa(f'f_pelo{v}',1.2,1.2,lambda L,v=v:pelo(L,v),None,F)
+F=72
+for n,f in (('cuerpo',cuerpo),('brazo',brazo),('ante',ante),('puno',puno),('palma',palma),('pierna',pierna),('cara',cara),('dormida',dormida),('saco',saco_dormir),('manta',manta),('pata',pata),('ala',ala)): cosa('f_'+n,1.9,1.6,f,None,F)
+for v in range(4): cosa(f'f_pelo{v}',1.4,1.2,lambda L,v=v:pelo(L,v),None,F);cosa(f'f_sueno{v}',1.2,1.2,lambda L,v=v:pelo_dormido(L,v),None,F)
 OF=['cazador','lenador','pescador','explorador','cantero','constructor','guardia','herrero','inventor','sanador','educador','carnicero','hogar']
-for q in OF+['bobo','corona']: cosa('f_gorro_'+q,1.4,1.4,lambda L,q=q:gorro(L,q),None,F)
-for q in ('cazador','explorador','lenador','guardia','pescador','lider'): cosa('f_espalda_'+q,1.6,1.4,lambda L,q=q:espalda(L,q),None,F)
-for q in OF+['palo','cuchillo','lanza','hacha','arco','ballesta','mosquete']: cosa('f_util_'+q,2.6,1.6,lambda L,q=q:util(L,q),None,F)
+for q in OF+['bobo','corona']: cosa('f_gorro_'+q,1.5,1.5,lambda L,q=q:gorro(L,q),None,F)
+for q in OF+['nadie','lider','capa']: cosa('f_traje_'+q,1.9,1.5,lambda L,q=q:traje(L,q),None,F)
+for q in OF+['palo','cuchillo','lanza','hacha','arco','ballesta','mosquete']: cosa('f_util_'+q,2.8,1.8,lambda L,q=q:util(L,q),None,F)
 for q in ('madera','tabla','pescado','piedra','hierro','medicina','comida'): cosa('f_carga_'+q,1.4,1.8,lambda L,q=q:carga(L,q),None,F)
 for q in ('andante','corredor','bruto','chillon','hinchado','topo','jefe'):
     for v in range(3 if q=='andante' else 1):
-        for p,f in (('muerto',lambda L,q=q,v=v:muerto(L,v,q)),('seta',lambda L,q=q,v=v:seta(L,v,q)),('bicho',lambda L,q=q,v=v:bicho(L,v,q))): cosa(f'f_{p}_{q}{v}',2,1.8,f,None,F)
+        for p,f in (('muerto',lambda L,q=q,v=v:muerto(L,v,q)),('seta',lambda L,q=q,v=v:seta(L,v,q)),('bicho',lambda L,q=q,v=v:bicho(L,v,q))): cosa(f'f_{p}_{q}{v}',2.4,2.2,f,None,F)
 for q,m in (('perro',3),('gallina',2),('cabra',1),('ciervo',1),('conejo',2),('lobo',1),('cuervo',1)):
     for v in range(m): cosa(f'f_{q}{v}',2,1.6,lambda L,q=q,v=v:animal(L,q,v),None,F)
 
 def hornea(n):
-    w,h,S,f=PIEZAS[n];L=Lienzo(w*2,h*2,S,sum(map(ord,n)))
+    w,h,S,f=PIEZAS[n];L=Lienzo(w*2,h*2,S,sum(map(ord,n)));L.cel=n.startswith('f_')
     with L.en(w,h): f(L)
     o,s=revela_pieza(L);a=np.maximum(o[...,3],s[...,3])>3;y=np.where(a.any(1))[0];x=np.where(a.any(0))[0];b=o[...,3]>3;y2=np.where(b.any(1))[0];x2=np.where(b.any(0))[0]
     # Se recorta lo vacío. La sombra va a la mitad de tamaño: es blanda.
