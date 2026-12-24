@@ -368,7 +368,7 @@ class MapaPintor extends CustomPainter {
         c.sombraDe(piedra(k, nevado), o, esc: .55);
       }
       for (final h in a.casas) {
-        if (ve(deP(h.sitio))) c.sombraDe(_piezaDe(h), deP(h.sitio), esc: _talla(h));
+        if (ve(deP(h.sitio))) c.en(deP(h.sitio), () => c.sombraDe(_piezaDe(h), Offset.zero, esc: _talla(h)), giro: giroDe(h.que, h.parcela));
       }
       for (final (o, r, v, _) in copas) {
         c.sombraDe(arbol(v, t), o, esc: r);
@@ -404,11 +404,13 @@ class MapaPintor extends CustomPainter {
     for (final h in a.casas) {
       final o = deP(h.sitio);
       if (!ve(o)) continue;
-      if (!lejos) _alrededor(c, h, t);
-      c.pieza(_piezaDe(h), o, esc: _talla(h));
-      if (nevado) c.pieza('${_piezaDe(h)}_n', o, esc: _talla(h));
+      c.en(o, () {
+        if (!lejos) _alrededor(c, h, t);
+        c.pieza(_piezaDe(h), Offset.zero, esc: _talla(h));
+        if (nevado) c.pieza('${_piezaDe(h)}_n', Offset.zero, esc: _talla(h));
+        if (h.hecha && h.enObra) c.pieza('andamio', Offset.zero);
+      }, giro: giroDe(h.que, h.parcela));
       if (!h.hecha) continue;
-      if (h.enObra) c.pieza('andamio', o);
       hechas.add(h);
     }
 
@@ -435,7 +437,8 @@ class MapaPintor extends CustomPainter {
         if (p.hace == Hace.duerme && (casa == null || p.plaza % 3 == 0)) duermen.add((z + const Offset(.1, -.45), p.id));
         cosas.add((o.dy - 1, () {
           if (p.id == m.elegida) _anillo(c, o, reloj, k: Colors.white, r: .56 * talla);
-          durmiente(c, z, pinta, saco: casa == null, vuelta: vuelta, respira: (sin(reloj * 1.5 + p.id) + 1) / 2);
+          final q = casa == null ? z : deP(casa.sitio);
+          c.en(q, () => durmiente(c, z - q, pinta, saco: casa == null, vuelta: vuelta, respira: (sin(reloj * 1.5 + p.id) + 1) / 2), giro: casa == null ? 0 : giroDe(casa.que, casa.parcela));
         }));
         continue;
       }

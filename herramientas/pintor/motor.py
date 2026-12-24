@@ -31,7 +31,7 @@ class Lienzo:
         s.sc=skia.Surface(s.c,colorType=skia.kRGBA_8888_ColorType);s.sz=skia.Surface(s.z,colorType=skia.kRGBA_8888_ColorType)
         s.C=s.sc.getCanvas();s.Z=s.sz.getCanvas()
         for q in (s.C,s.Z): q.scale(S,S)
-        s.base=0;s.luces=[]
+        s.base=0;s.luces=[];s.cel=False
     def en(s,x,y,g=0,e=1):
         class K:
             def __enter__(k):
@@ -77,6 +77,7 @@ class Lienzo:
         s.C.drawPath(p,P)
     def pieza(s,p,c,h=.3,g=.05,canto=.16,brillo=.5,sombra=.55,dentro=None):
         """Un cuerpo: color, oscuro hacia el suroeste, luz al noreste y su línea."""
+        if s.cel: return s._cel(p,c,h,g,canto,brillo,sombra,dentro)
         s.mancha(p,c);s.alto(p,h)
         s.C.save();s.C.clipPath(p,True)
         if dentro: dentro()
@@ -88,6 +89,16 @@ class Lienzo:
         if brillo: ribete(canto*.45,-canto*.45,tuple(min(255,v*1.25+38) for v in c),int(190*brillo))
         s.C.restore()
         if g: s.tinta(p,g)
+    def _cel(s,p,c,h,g,canto,brillo,sombra,dentro):
+        """Lo mismo, a tinta: sombra y luz de borde duro y línea gruesa. Es como se pintan las fichas."""
+        s.mancha(p,c);s.alto(p,h);s.C.save();s.C.clipPath(p,True)
+        if dentro: dentro()
+        def borde(d,k,a):
+            q=skia.Path(p);q.offset(d,-d);s.C.save();s.C.clipPath(q,skia.ClipOp.kDifference,True);s.mancha(p,k,a);s.C.restore()
+        if sombra: borde(canto*.95,tono(c,.5),int(min(255,265*sombra+60)));borde(canto*.42,tono(c,.34),150)
+        if brillo and canto>.045: borde(-canto*.42,tuple(min(255,v*1.2+34) for v in c),int(min(255,300*brillo)))
+        s.C.restore()
+        if g: s.tinta(p,g*1.18,248,(26,18,22),.012)
     def imagen(s,rgba,h,x,y,w,hh):
         """Pega una estampa hecha a píxeles, con su altura."""
         i=skia.Image.fromarray(np.ascontiguousarray(rgba),colorType=skia.kRGBA_8888_ColorType,copy=True) if True else None

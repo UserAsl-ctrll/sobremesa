@@ -7,8 +7,8 @@ from multiprocessing import Pool
 from PIL import Image
 from fichas import *
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/valle/')
-PIEZAS={};NIEVE={}
-def pieza(n,w,h,f,S=44): PIEZAS[n]=(w,h,S,f)
+PIEZAS={};NIEVE={};AIRE=.8 # margen alrededor, para que no se corte ninguna sombra; lo vacío se recorta luego
+def pieza(n,w,h,f,S=44): PIEZAS[n]=(w+AIRE,h+AIRE,S,f)
 def estampa(L,o,r): L.imagen(o[0],o[1]+1.2,-r*1.3,-r*1.3,r*2.6,r*2.6)
 
 # ---- Lo que crece. Las estaciones van como en `Tiempo`: otoño, primeras nieves, invierno, primavera.
@@ -60,7 +60,7 @@ for v in range(6): cosa(f'palo{v}',2.2,2.6,lambda L,v=v:palo(L,v),2)
 for v in range(4): cosa(f'sillar{v}',2.6,2.8,lambda L,v=v:sillares(L,v),2);cosa(f'estacas{v}',2.4,2.4,lambda L,v=v:estacas(L,v),.4)
 cosa('pasarela',1.4,1.4,pasarela,1.5);cosa('hoja',3.6,2.4,hoja);cosa('pilar',2.6,3,pilar)
 cosa('catapulta',2.4,2.2,catapulta);cosa('escorpion0',2.6,2.8,lambda L:escorpion(L,0));cosa('escorpion1',2.6,2.8,lambda L:escorpion(L,1));cosa('canon',2.4,1.8,canon)
-for v in (0,1): cosa(f'brazo{v}',3.4,2,lambda L,v=v:brazo(L,v))
+for v in (0,1): cosa(f'brazo{v}',3.4,2,lambda L,v=v:cuchara(L,v))
 cosa('corral',3,4.6,corral,.7);cosa('columpio',2.6,2.4,columpio,1.4);cosa('asiento',1.2,1,asiento);cosa('tendedero',3.4,2.6,tendedero);cosa('caldero',2,2,caldero);cosa('muneco',2.2,2.2,muneco);cosa('trineo',3,1.8,trineo);cosa('carro',3.2,1.9,carreta);cosa('carro0',3.2,1.9,lambda L:carreta(L,False))
 cosa('muelle',3.4,8.8,muelle,.4);cosa('barco0',2.6,2,balsa);cosa('barco1',3,2.6,bote);cosa('barco2',8,4.6,barco)
 for v in range(5): cosa(f'tumba{v}',1.4,2,lambda L,v=v:tumba(L,v),.35)
@@ -78,31 +78,31 @@ for n,k,q in (('comida',(206,116,56),[(196,64,50),(208,168,74),(116,150,68),(206
 for n,w,h,f in (('pinguino',1.6,1.6,pinguino),('pinguino0',1.6,1.6,lambda L:pinguino(L,False)),('maleta',1.2,1.2,maleta),('hoyo0',1.8,1.8,lambda L:hoyo(L,0)),('hoyo1',1.8,1.8,lambda L:hoyo(L,1)),('cartel',1.6,1.8,cartel),('sofa',1.8,1.4,lambda L:sofa(L,0,0,0,0,2.2)),('tele',1.6,1.8,lambda L:tele(L,0,0)),('yeti',4,3.4,yeti),('helado',2.6,2.8,helado),('semaforo0',1.8,3,lambda L:semaforo(L,0)),('semaforo1',1.8,3,lambda L:semaforo(L,1)),('ovni',3.4,3.6,ovni),('esquis',2.4,3,esquis),('angel',5,3.2,angel),('nessie',5.6,4.4,nessie)): cosa('g_'+n,w,h,f)
 cosa('g_globo',7.6,7.8,globo_,None,30)
 # ---- Fichas
-F=60
-for n,f in (('cuerpo',cuerpo),('mano',mano),('bota',bota),('cara',cara),('saco',saco_dormir),('manta',manta),('pata',pata),('ala',ala)): cosa('f_'+n,1.9,1.6,f,None,F)
-for v in range(4): cosa(f'f_pelo{v}',1.2,1.2,lambda L,v=v:pelo(L,v),None,F)
+F=72
+for n,f in (('cuerpo',cuerpo),('brazo',brazo),('ante',ante),('puno',puno),('palma',palma),('pierna',pierna),('cara',cara),('dormida',dormida),('saco',saco_dormir),('manta',manta),('pata',pata),('ala',ala)): cosa('f_'+n,1.9,1.6,f,None,F)
+for v in range(4): cosa(f'f_pelo{v}',1.4,1.2,lambda L,v=v:pelo(L,v),None,F);cosa(f'f_sueno{v}',1.2,1.2,lambda L,v=v:pelo_dormido(L,v),None,F)
 OF=['cazador','lenador','pescador','explorador','cantero','constructor','guardia','herrero','inventor','sanador','educador','carnicero','hogar']
-for q in OF+['bobo','corona']: cosa('f_gorro_'+q,1.4,1.4,lambda L,q=q:gorro(L,q),None,F)
-for q in ('cazador','explorador','lenador','guardia','pescador','lider'): cosa('f_espalda_'+q,1.6,1.4,lambda L,q=q:espalda(L,q),None,F)
-for q in OF+['palo','cuchillo','lanza','hacha','arco','ballesta','mosquete']: cosa('f_util_'+q,2.6,1.6,lambda L,q=q:util(L,q),None,F)
+for q in OF+['bobo','corona']: cosa('f_gorro_'+q,1.5,1.5,lambda L,q=q:gorro(L,q),None,F)
+for q in OF+['nadie','lider','capa']: cosa('f_traje_'+q,1.9,1.5,lambda L,q=q:traje(L,q),None,F)
+for q in OF+['palo','cuchillo','lanza','hacha','arco','ballesta','mosquete']: cosa('f_util_'+q,2.8,1.8,lambda L,q=q:util(L,q),None,F)
 for q in ('madera','tabla','pescado','piedra','hierro','medicina','comida'): cosa('f_carga_'+q,1.4,1.8,lambda L,q=q:carga(L,q),None,F)
 for q in ('andante','corredor','bruto','chillon','hinchado','topo','jefe'):
     for v in range(3 if q=='andante' else 1):
-        for p,f in (('muerto',lambda L,q=q,v=v:muerto(L,v,q)),('seta',lambda L,q=q,v=v:seta(L,v,q)),('bicho',lambda L,q=q,v=v:bicho(L,v,q))): cosa(f'f_{p}_{q}{v}',2,1.8,f,None,F)
+        for p,f in (('muerto',lambda L,q=q,v=v:muerto(L,v,q)),('seta',lambda L,q=q,v=v:seta(L,v,q)),('bicho',lambda L,q=q,v=v:bicho(L,v,q))): cosa(f'f_{p}_{q}{v}',2.4,2.2,f,None,F)
 for q,m in (('perro',3),('gallina',2),('cabra',1),('ciervo',1),('conejo',2),('lobo',1),('cuervo',1)):
     for v in range(m): cosa(f'f_{q}{v}',2,1.6,lambda L,q=q,v=v:animal(L,q,v),None,F)
 
 def hornea(n):
-    w,h,S,f=PIEZAS[n];L=Lienzo(w*2,h*2,S,sum(map(ord,n)))
+    w,h,S,f=PIEZAS[n];L=Lienzo(w*2,h*2,S,sum(map(ord,n)));L.cel=n.startswith('f_')
     with L.en(w,h): f(L)
-    o,s=revela_pieza(L);a=np.maximum(o[...,3],s[...,3])>3;y=np.where(a.any(1))[0];x=np.where(a.any(0))[0];b=o[...,3]>3;y2=np.where(b.any(1))[0];x2=np.where(b.any(0))[0]
+    o,s=revela_pieza(L);a=np.maximum(o[...,3],s[...,3])>3;y=np.where(a.any(1))[0];x=np.where(a.any(0))[0];b=o[...,3]>3;(b[0].any() or b[-1].any() or b[:,0].any() or b[:,-1].any()) and print(n,'se sale de su lienzo');y2=np.where(b.any(1))[0];x2=np.where(b.any(0))[0]
     # Se recorta lo vacío. La sombra va a la mitad de tamaño: es blanda.
     i=Image.fromarray(o[y2[0]:y2[-1]+1,x2[0]:x2[-1]+1]);i.save(f'{OUT}{n}.webp',quality=84,alpha_quality=80,method=4)
     x0,y0,W,H=x[0],y[0],x[-1]+1-x[0],y[-1]+1-y[0];q=Image.fromarray(s[y0:y0+H,x0:x0+W]).resize((max(1,W//2),max(1,H//2)),Image.BOX);q.save(f'{OUT}{n}_s.webp',quality=40,alpha_quality=100,method=4)
     k=lambda v,m:round((v/S-m)/2,3);t=lambda v:round(v/S/2,3)
     r=[(n,None)]
     if n in NIEVE:
-        e=cuaja(L,NIEVE[n]);a=e[...,3]>8;Y=np.where(a.any(1))[0];X=np.where(a.any(0))[0];e=Image.fromarray(e[Y[0]:Y[-1]+1,X[0]:X[-1]+1]);e.save(f'{OUT}{n}_n.webp',quality=70,alpha_quality=70,method=4);r.append((n+'_n',[k(X[0],w),k(Y[0],h),t(e.width),t(e.height)]))
+        e=cuaja(L,NIEVE[n],AIRE);a=e[...,3]>8;Y=np.where(a.any(1))[0];X=np.where(a.any(0))[0];e=Image.fromarray(e[Y[0]:Y[-1]+1,X[0]:X[-1]+1]);e.save(f'{OUT}{n}_n.webp',quality=70,alpha_quality=70,method=4);r.append((n+'_n',[k(X[0],w),k(Y[0],h),t(e.width),t(e.height)]))
     r[0]=(n,[k(x2[0],w),k(y2[0],h),t(i.width),t(i.height),k(x0,w),k(y0,h),t(W),t(H)])
     return r
 if __name__=='__main__':

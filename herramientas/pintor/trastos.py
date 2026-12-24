@@ -42,7 +42,7 @@ def catapulta(L):
         for y in (-.98,.98): rueda(L,x,y,.72,.22,(86,60,48))
     [viga(L,-1.6,y,1.6,y,.26,MAD,.7) for y in (-.72,.72)];[viga(L,x,-.86,x,.86,.2,MADO,.8) for x in (-1.3,.2,1.35)];L.pieza(circ(.2,0,.3),(196,164,110),1.0,.04,.08);[L.tinta(linea((.2+v*.1,-.28),(.2+v*.1,.28)),.02,150) for v in (-1,0,1)]
     [viga(L,.2,y,1.3,y*.6,.16,MADC,1.1) for y in (-.7,.7)];[L.pieza(rect(x-.08,y-.17,.16,.34),HIERRO,.85,.024,.03) for x in (-1.0,.8) for y in (-.72,.72)]
-def brazo(L,carga):
+def cuchara(L,carga):
     """El brazo de la catapulta, desde su eje, con la cuchara a la izquierda."""
     viga(L,.25,0,-2.4,0,.2,MADC,1.6);L.pieza(circ(-2.35,0,.42),(120,84,60),1.75,.045,.1)
     if carga: piedra(L,-2.35,0,.32,.3,s=5,k=(136,132,140),h=2.0)
