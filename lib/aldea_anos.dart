@@ -149,6 +149,7 @@ extension Anos on Aldea {
     asuntos.clear();
     zombis.clear();
     promesas.clear();
+    caso = null;
     for (var a = 0; a < anosEntre; a++) {
       for (final p in [...gente]) {
         p.edad++;

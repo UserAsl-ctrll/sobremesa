@@ -18,6 +18,7 @@ part 'aldea_ajena.dart';
 part 'aldea_animales.dart';
 part 'aldea_anos.dart';
 part 'aldea_aprende.dart';
+part 'aldea_caso.dart';
 part 'aldea_charla.dart';
 part 'aldea_evolucion.dart';
 part 'aldea_fundacion.dart';
@@ -437,6 +438,8 @@ class Aldea {
   int _firmaSuelo = -1, _huecos = 0;
 
   /// Por dónde pisa la gente, a media casilla. De ahí salen los caminos.
+  /// Quién abrió la puerta, mientras no se sepa. Nada, si no hay nada que averiguar.
+  Caso? caso;
   List<int> pisadas = List.filled(lado * lado * 4, 0);
 
   /// Comida, madera y gente al acabar cada día.
@@ -960,6 +963,7 @@ class Aldea {
       if (p.carga > 0) _deja(p);
     }
     _yo();
+    if (caso != null && caso!.fase.index < Pesquisa.noche.index) _cerrojo();
     if (perdidos.isNotEmpty) _encuentran();
     _animales();
     _zombis();
@@ -1013,7 +1017,7 @@ class Aldea {
         ..cambio = paso;
     }
     p.hace = hace;
-    p.destino = _donde(p);
+    p.destino = _aLaPuerta(p) ?? _donde(p);
   }
 
   List<Persona> get _guardias => [for (final p in gente) if (p.oficio == Oficio.guardia) p];
@@ -1182,6 +1186,7 @@ class Aldea {
         if (p.manera < 0) _eligeManera(p);
       }
     }
+    if (caso != null) _casoHora(h);
     if (h == 12 || h == 15) _saca();
     if (h == 9 || h == 14) {
       for (final p in gente) {
@@ -1710,6 +1715,7 @@ class Aldea {
   String _responde(Asunto a, int i, Persona? p, Persona? q) {
     if (a.tipo.startsWith('trama_')) return _respondeTrama(i);
     if (a.tipo.startsWith('suelto_')) return _respondeSuelto(a, i);
+    if (a.tipo.startsWith('puerta')) return _respondePuerta(a, i);
     switch (a.tipo) {
       case 'primavera':
         if (i == 1 && ciclo < ultimoInvierno) return esperaAnos();
@@ -1974,7 +1980,7 @@ class Aldea {
   // ---------------------------------------------------------------- Guardar
 
   Map<String, dynamic> aJson() => {
-        'v': 8, 'ps': [for (final s in prioridades) s.name], 'pd': pedido, 'pe': [for (final g in perdidos) g.aJson()], 'vj': [for (final v in ventajas) v.name], 'of': [for (final v in oferta) v.name], 'pg': plaga.name, 'pv': [for (final (m, n) in prevista) [m.name, n]], //
+        'v': 8, 'cp': caso?.aJson(), 'ps': [for (final s in prioridades) s.name], 'pd': pedido, 'pe': [for (final g in perdidos) g.aJson()], 'vj': [for (final v in ventajas) v.name], 'of': [for (final v in oferta) v.name], 'pg': plaga.name, 'pv': [for (final (m, n) in prevista) [m.name, n]], //
         'or': [for (final b in [bandera, bandera2]) b == null ? null : [b.x, b.y], [for (final (p, n) in fuegos) [p.x, p.y, n]]], 'tr': [trama.name, capitulo, pistas, diario], //
         'hc': [for (final h in hechos) h.aJson()], 'ar': {for (final e in arraigos.entries) e.key.name: (e.value * 10).round()}, 'ic': inicios, 'epoca': epoca.name, 'an': [for (final (c, t) in anales) [c, t]], 'lg': logros, 'rt': retirada, //
         'yo': yo.aJson(), 'au': ausencia?.aJson(), 'vt': visita?.aJson(), 'pm': [for (final x in promesas) x.aJson()], 'bi': [for (final b in bichos) b.aJson()], 'se': semilla, 'gi': terreno.giro, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name, if (x.prisa > 0 || x.vuelto) ...[x.prisa, x.vuelto]]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
@@ -1994,6 +2000,7 @@ class Aldea {
         ..nivel = n >= 10000 ? n ~/ 10000 : (j['inv'] as List).contains('murallas') ? 2 : 1
         ..vida = n % 10000 / 1000;
     }
+    a.caso = Caso.de(j['cp']);
     a.pisadas = List.filled(lado * lado * 4, 0);
     final pi = (j['pi'] as List? ?? const []).cast<int>();
     for (var k = 0; k < pi.length; k += 2) {

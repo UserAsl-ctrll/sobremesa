@@ -57,6 +57,27 @@ const sucesos = <String, Suceso>{
     Lectura('Un ejemplo así no se olvida. Y hacía falta', 'Echaste a quien robaba', 5, valora: (-.4, -.3, 1), si: {Rasgo.valiente: .1}, empuja: (0, 0, .025)),
     Lectura('Mejor no destacar en nada', 'Aprendió a no hacer ruido', -3, miedo: 1, si: {Rasgo.miedoso: .5}, asusta: 9, empuja: (-.02, 0, .01)),
   ]),
+  'puerta_deja': Suceso('No quisiste saber quién abrió la puerta', [
+    Lectura('Duermo al lado de quien lo hizo, y no sé quién es', 'Dejaste sin aclarar lo de la puerta', -7, valora: (0, 0, .8), miedo: .5, si: {Rasgo.miedoso: .4}, base: .2, asusta: 7, empuja: (0, 0, .02)),
+    Lectura('Mejor así. Buscar culpables nos habría roto', 'No quisiste repartir culpas', 4, valora: (.7, .2, -.6), carino: .3, empuja: (.015, 0, 0)),
+  ]),
+  'puerta_error': Suceso('Señalaste a %q, que no había sido', [
+    Lectura('Hoy ha sido %q. Mañana, cualquiera', 'Señalaste a %q sin razón y te callaste', -9, valora: (.7, .3, -.2), si: {Rasgo.miedoso: .2, Rasgo.rebelde: .2}, base: .25, asusta: 5, empuja: (.025, 0, 0), fe: 0),
+    Lectura('Se equivocó. Alguien tenía que decir algo', 'Te equivocaste con %q', -2, valora: (0, 0, .5), carino: .5, si: {Rasgo.leal: .3}),
+  ]),
+  'puerta_perdon': Suceso('Perdonaste a %q lo de la puerta', [
+    Lectura('Podríamos haber muerto, y aquí no ha pasado nada', 'Perdonaste a quien abrió la puerta', -8, valora: (0, 0, 1), miedo: .3, si: {Rasgo.rencoroso: .4}, base: .1, empuja: (0, 0, .025)),
+    Lectura('Si se perdona eso, aquí cabemos todos', 'Perdonaste lo peor que se ha hecho aquí', 7, valora: (.6, .6, -.4), si: {Rasgo.generoso: .3, Rasgo.alegre: .2}, base: .1, carino: .3, empuja: (.01, .01, -.01)),
+  ]),
+  'puerta_encierro': Suceso('Encerraste a %q por abrir la puerta', [
+    Lectura('Tres días. Ni más ni menos', 'Castigaste con cabeza a quien abrió la puerta', 6, valora: (0, .1, .8), base: .25, empuja: (0, 0, .015)),
+    Lectura('Casi nos matan, y tres días', 'Te quedaste corto con quien abrió la puerta', -4, valora: (0, 0, .6), miedo: .4, si: {Rasgo.rencoroso: .5}, empuja: (0, 0, .02)),
+    Lectura('Nadie pregunta por qué lo hizo', 'Encerraste a %q sin arreglar nada', -4, valora: (.6, .4, -.4), si: {Rasgo.generoso: .3}, empuja: (.015, .01, 0)),
+  ]),
+  'puerta_destierro': Suceso('Echaste a %q por abrir la puerta', [
+    Lectura('Quien abre a los de fuera, que se vaya con ellos', 'Echaste a quien abrió la puerta', 6, valora: (-.4, -.2, 1), miedo: .3, base: .15, empuja: (0, 0, .025)),
+    Lectura('Echar a alguien en pleno invierno es matar sin mancharse', 'Echaste a %q al bosque', -10, valora: (.5, .7, -.4), si: {Rasgo.generoso: .3}, base: .2, empuja: (.02, .02, -.02)),
+  ]),
   'abre': Suceso('Abriste la puerta a gente de fuera', [
     Lectura('Nosotros también llegamos así una vez', 'Acogiste a quien no tenía a nadie', 5, valora: (.2, 1, -.2), si: {Rasgo.generoso: .3, Rasgo.alegre: .1}, empuja: (0, .02, 0)),
     Lectura('Más bocas y la misma olla', 'Metiste más bocas con la despensa vacía', -8, valora: (0, -.6, .3), si: {Rasgo.envidioso: .4}, base: .35, ocurre: 'escasez', empuja: (0, -.015, .01)),

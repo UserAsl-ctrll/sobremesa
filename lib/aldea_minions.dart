@@ -20,7 +20,7 @@ class Pinta {
   const Pinta(this.piel, this.pelo, this.abrigo, {this.oficio, this.corte = 0, this.lider = false, this.gorro});
   factory Pinta.de(Persona p) => Pinta(
         p.enferma || p.mordida >= 0 ? const Color(0xFFA9C98A) : pieles[p.id * 3 % 4],
-        p.mayor ? const Color(0xFFDADDE3) : pelos[p.id * 5 % 7 % 6],
+        pelos[peloDe(p)],
         p.menor ? const Color(0xFFE0B04C) : p.oficio == null ? const Color(0xFF7D869B) : ropa[p.oficio]!,
         oficio: p.menor ? null : p.oficio,
         corte: p.id * 7 % 4,

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/aldea.dart';
+import 'package:sobremesa/aldea_guia.dart';
 import 'package:sobremesa/aldea_mapa.dart';
 import 'package:sobremesa/aldea_reglas.dart' hide Viaje;
 import 'package:sobremesa/polvora.dart';
@@ -326,6 +327,42 @@ void main() {
         await toca(t, 'objetivo');
         await foto(t, 'e_meta');
         await toca(t, 'cierra');
+        // Alguien abrió la puerta: la mañana siguiente, el cuaderno, las preguntas y el juicio.
+        await t.pumpWidget(const SizedBox());
+        final k = Aldea(semilla: 1, fundada: true, invierno: Invierno.suave);
+        while (k.asuntos.firstOrNull?.tipo != 'puerta') {
+          k.oferta.isNotEmpty ? k.ningunaVentaja() : k.asuntos.isEmpty ? k.tic() : k.responde(k.prudente(k.asuntos.first));
+        }
+        await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: k, semilla: 1, memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'e_puerta');
+        await toca(t, 'opcion0');
+        await foto(t, 'e_pisadas');
+        await toca(t, 'ahora_boton');
+        await foto(t, 'e_cuaderno');
+        final dice = k.caso!.pistas.where((p) => p.de == k.caso!.quienes.first).first;
+        await toca(t, 'pregunta${dice.de}');
+        await foto(t, 'e_pregunta');
+        await toca(t, 'responde0');
+        await toca(t, 'despide');
+        expect(dice.sabida, isTrue);
+        for (final p in k.caso!.pistas) {
+          p.sabida = true;
+        }
+        await toca(t, 'tacha${dice.de}');
+        await foto(t, 'e_cuaderno2');
+        await toca(t, 'reunir');
+        while (k.asuntos.firstOrNull?.tipo != 'puerta_juicio') {
+          k.oferta.isNotEmpty ? k.ningunaVentaja() : k.asuntos.isEmpty ? k.tic() : k.responde(k.prudente(k.asuntos.first));
+        }
+        await t.pumpWidget(const SizedBox());
+        await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: k, semilla: 1, memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'e_juicio');
+        await toca(t, 'opcion${k.caso!.indice}');
+        await foto(t, 'e_juicio2');
+        await toca(t, 'senala');
+        expect(k.asuntos.first.tipo, 'puerta_culpa');
+        await foto(t, 'e_confiesa');
+        await t.pumpWidget(const SizedBox());
         final a = Aldea(semilla: 3, fundada: true);
         hasta(a, 12);
         while (a.hora < 14 || a.asuntos.isNotEmpty) {

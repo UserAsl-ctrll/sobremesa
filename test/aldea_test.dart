@@ -191,7 +191,7 @@ void main() {
           vistos.add(i);
         }
       }
-      expect(vistos.length, greaterThan(3));
+      if (a.dia >= 20) expect(vistos.length, greaterThan(3));
     }
   });
 

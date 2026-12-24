@@ -62,7 +62,8 @@ extension Guia on Aldea {
         'socorro' => comida > gastoComida * 3 ? 0 : 2,
         'exige' => s.opciones.first.$1 == 'Aceptar' ? 0 : 1,
         'trueque' => comida > gastoComida * 2.5 ? 0 : 2,
-        'camino_noche' || 'camino_puerta' => 1,
+        'camino_noche' || 'camino_puerta' || 'puerta_culpa' => 1,
+        'puerta_juicio' => senalado < 0 ? s.opciones.length - 1 : senalado,
         _ => 0,
       }).clamp(0, s.opciones.length - 1);
 }
@@ -108,6 +109,25 @@ final List<Paso? Function(Aldea)> _pasos = [
           return 'Estacas al ${a.hordaLado}. Esta noche el muro sufrirá la mitad.';
         }, urge: true)
       : null,
+  // Quién abrió la puerta: mirar, preguntar y reunir a la gente.
+  (a) {
+    final c = a.caso;
+    if (c == null || !a.pesquisa) return null;
+    if (c.fase == Pesquisa.mirar) {
+      return Paso('caso_mirar', 'i_puerta', 'Alguien abrió la puerta del ${lados[c.puerta]} desde dentro', 'Mirar la puerta', (a) {
+        a.miraPuerta();
+        return 'Hay dos pistas en la puerta. Están en el cuaderno.';
+      }, sitio: a.puertaDel(c.puerta));
+    }
+    final p = [for (final x in a.porOir) ?a.persona(x.de)].where((p) => a.debeHablar(p) && a.puedeCharlar(p)).firstOrNull;
+    if (p != null) return Paso('caso_${p.id}', 'i_libro', c.quienes.contains(p.id) ? '¿Dónde estaba ${p.nombre} cuando se abrió la puerta?' : '${p.nombre} vio algo aquella noche', 'Preguntar a ${p.nombre}', null, quien: p.id);
+    return a.citada
+        ? null
+        : Paso('caso_reunir', 'i_luna', 'Ya has oído a todo el mundo. Falta decir un nombre', 'Reunir a la gente esta noche', (a) {
+            a.reune();
+            return 'Se corre la voz: esta noche, todo el mundo al fuego.';
+          });
+  },
   (a) {
     final d = a.comidaVista / (a.gastoComida < 1 ? 1 : a.gastoComida);
     return d < 3 ? _antes(a, Sector.comida, 'i_comida', 'Queda comida para ${_cuanto(d)}', 'Más minions a por comida', 'Salen más minions a cazar y a pescar.', urge: d < 2) : null;

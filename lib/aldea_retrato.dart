@@ -67,7 +67,7 @@ class TuRetrato extends StatelessWidget {
 class _Rasgos {
   const _Rasgos(this.piel, this.pelo, this.ropa, this.rizo, this.oficio, {this.gorro, this.barba = false, this.menor = false, this.mayor = false, this.enferma = false, this.rebelde = false, this.capucha = false});
   factory _Rasgos.de(Persona p) {
-    return _Rasgos(p.enferma || p.mordida >= 0 ? const Color(0xFFA9C98A) : pieles[p.id * 3 % 4], p.mayor ? const Color(0xFFDADDE3) : pelos[p.id * 5 % 7 % 6], p.menor ? const Color(0xFFE0B04C) : colorDe(p.oficio), p.id * 7 % 5, p.menor ? null : p.oficio, //
+    return _Rasgos(p.enferma || p.mordida >= 0 ? const Color(0xFFA9C98A) : pieles[p.id * 3 % 4], pelos[peloDe(p)], p.menor ? const Color(0xFFE0B04C) : colorDe(p.oficio), p.id * 7 % 5, p.menor ? null : p.oficio, //
         gorro: p.menor ? const [Color(0xFFD8434E), Color(0xFF4E8CC4), Color(0xFF58A878), Color(0xFFE48FAB)][p.id % 4] : null,
         barba: conBarba(p),
         menor: p.menor,

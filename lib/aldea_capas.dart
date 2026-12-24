@@ -255,7 +255,9 @@ extension _Capas on MapaPintor {
       if (!ve(deP(t.sitio))) continue;
       if (medio && !t.roto) {
         final giro = y == mA ? 0.0 : y == mB ? pi : x == mB ? pi / 2 : -pi / 2;
-        if (!sombra) puerta(c, ondula(t.sitio, r), giro, abierta, nevado);
+        // La que alguien abrió se queda de par en par hasta que vas a mirarla.
+        final suya = a.caso?.fase.index ?? 0;
+        if (!sombra) puerta(c, ondula(t.sitio, r), giro, suya > Pesquisa.va.index && suya <= Pesquisa.mirar.index && a.puertaDel(a.caso!.puerta).a(t.sitio) < .1 ? 1 : abierta, nevado);
         continue;
       }
       // Al lado de la puerta queda el hueco.
@@ -273,10 +275,24 @@ extension _Capas on MapaPintor {
       }
     }
     if (sombra) return;
+    if (a.pesquisa || (a.caso?.quienes.isNotEmpty ?? false) && a.caso!.fase == Pesquisa.noche) _pasos(c, a);
     // La máquina que guarda cada puerta.
     for (final h in a.maquinas.entries) {
       final p = a.puestos[h.key], o = deP(p), tiro = a.tiros.where((t) => t.$1 == p).lastOrNull, t = tiro == null ? 9.0 : a.paso + m.parte - tiro.$4, al = tiro != null && t < 6 ? deP(tiro.$2) - o : o - const Offset(28, 28);
       maquina(c, h.value, o, m._gira(-100 - h.key, al.direction, .05), t < 1 ? t : 0);
+    }
+  }
+
+  /// Las pisadas de quien abrió la puerta: van y vuelven, y se pierden donde la nieve ya está pisada.
+  void _pasos(Canvas c, Aldea a) {
+    final l = a.rastro, t = Paint()..color = const Color(0xD0453A42);
+    for (var k = 1; k < l.length; k++) {
+      final de = deP(l[k - 1]), v = deP(l[k]) - de, pie = k.isEven ? .16 : -.16;
+      if (v.distance < .1) return;
+      final n = Offset(-v.dy, v.dx) / v.distance;
+      for (final lado in const [.42, -.42]) {
+        c.en(de + n * (lado + pie), () => c.drawOval(const Rect.fromLTRB(-.21, -.11, .21, .11), t), giro: v.direction);
+      }
     }
   }
 

@@ -24,6 +24,7 @@ part 'aldea_alma.dart';
 part 'aldea_camino.dart';
 part 'aldea_fuera.dart';
 part 'aldea_hablar.dart';
+part 'aldea_juicio.dart';
 part 'aldea_mando.dart';
 part 'aldea_materiales.dart';
 part 'aldea_paneles.dart';
@@ -606,7 +607,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   /// Lleva la vista a donde pasa, dejando sitio debajo para la tarjeta del asunto.
   void _enfoca(Asunto x) {
     if (a.fuera) return;
-    final p = a.persona(x.quien), s = x.tipo == 'protesta' ? plaza : p?.sitio;
+    final p = a.persona(x.quien), s = x.tipo == 'puerta' ? a.puertaDel(a.caso!.puerta).hacia(centro, 1.5) : x.tipo == 'protesta' ? plaza : p?.sitio;
     mundo.elegida = p?.id ?? -1;
     if (s != null && mundo.escala > 0) {
       mundo.margen = _alto * .5;
@@ -657,6 +658,9 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       unawaited(_otroInvierno());
     } else if (a.asuntos.isNotEmpty) {
       _para();
+    } else if (a.caso?.fase == Pesquisa.mirar) {
+      // Se queda parado delante de la puerta: lo siguiente es mirarla.
+      setState(() {});
     } else {
       _pon(_antes);
     }
@@ -726,7 +730,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
                   _foco = d.localFocalPoint;
                 },
                 onTapUp: (d) => _tocaMapa(mundo.alDibujo(d.localPosition, s)),
-                child: RepaintBoundary(child: CustomPaint(painter: MapaPintor(mundo, quieto: quieto), size: Size.infinite)),
+                child: RepaintBoundary(child: CustomPaint(painter: _alFuego.contains(asunto?.tipo) ? NochePintor(a, mundo, gente: _corro(a)) : MapaPintor(mundo, quieto: quieto), size: Size.infinite)),
               ),
             ),
             SafeArea(
@@ -744,7 +748,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
                       if (asunto == null && a.oferta.isNotEmpty && _saludo >= _bienvenida.length)
                         Expanded(child: Align(alignment: Alignment.bottomCenter, child: _Cartas(a, _coge)))
                       else if (asunto == null) ...[
-                        _Meta(a, () => unawaited(_abre(() => _panelMeta(context, a)))),
+                        _Meta(a, () => unawaited(_abre(() => a.pesquisa && a.hordaCerca == null ? _panelCaso(context, a) : _panelMeta(context, a)))),
                         const SizedBox(height: 8),
                         Expanded(
                           child: Stack(children: [
@@ -758,7 +762,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
                         const SizedBox(height: 8),
                         _abajo(),
                       ] else
-                        Expanded(child: Align(alignment: Alignment.bottomCenter, child: _Tarjeta(a, asunto, _responde))),
+                        Expanded(child: Align(alignment: Alignment.bottomCenter, child: asunto.tipo == 'puerta_juicio' ? _Juicio(a, asunto, _responde, key: ValueKey(a.caso), alCuaderno: () => unawaited(_abre(() => _panelCaso(context, a)))) : _Tarjeta(a, asunto, _responde))),
                     ]),
                   ),
                 ),
@@ -1009,7 +1013,11 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     } else if (q != null) {
       _acerca(q.sitio);
     }
-    if (ritmo == 0) _pon(_antes);
+    if (p.id == 'caso_mirar') {
+      unawaited(_abre(() => _panelCaso(context, a)));
+    } else if (ritmo == 0) {
+      _pon(_antes);
+    }
   }
 }
 
@@ -1025,7 +1033,7 @@ class _Tarjeta extends StatelessWidget {
   Widget _hojaDe(BuildContext context) {
     // En el invierno suave se señala la respuesta más prudente, por si no se sabe cuál elegir.
     final bueno = a.invierno == Invierno.suave && s.opciones.length > 1 && s.tipo != 'primavera' ? a.prudente(s) : -1;
-    final p = a.quienSea(s.quien), mal = const {'mordida', 'protesta', 'plaga', 'huelga', 'choque', 'tributo', 'robo', 'trama', 'abuso', 'plan_fallo', 'sitio_cae', 'sitio_caes', 'sitio_noche', 'recelo'}.contains(s.tipo);
+    final p = a.quienSea(s.quien), mal = const {'mordida', 'protesta', 'plaga', 'huelga', 'choque', 'tributo', 'robo', 'trama', 'abuso', 'plan_fallo', 'sitio_cae', 'sitio_caes', 'sitio_noche', 'recelo', 'puerta', 'puerta_culpa', 'puerta_no'}.contains(s.tipo);
     final banda = p?.bando != null && const {'exige', 'huelga', 'choque'}.contains(s.tipo) ? Color(p!.bando!.color) : mal ? Tono.peligro : salvia;
     final dibujo = switch (s.tipo) {
       'forasteros' => 'i_puerta',
@@ -1037,7 +1045,7 @@ class _Tarjeta extends StatelessWidget {
       'eleccion' || 'congreso' => 'i_apoyo',
       'primavera' => 'i_sol',
       'fogata' => 'i_luna',
-      'recelo' || 'despedida' || 'sitio_puerta' => 'i_puerta',
+      'recelo' || 'despedida' || 'sitio_puerta' || 'puerta' => 'i_puerta',
       'sitio_diario' => 'i_libro',
       'sitio_noche' => 'i_luna',
       'sitio_caes' => 'i_calavera',

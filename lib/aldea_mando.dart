@@ -99,6 +99,7 @@ Future<void> _panelMeta(BuildContext context, Aldea a) => _panel(context, 'Lo qu
             )
         else if (o != null)
           _caja([Text(o.titulo, style: ax(Letra.titulo)), Text('${o.texto}.', style: ax(Letra.texto)), if (o.avance case final v?) ...[const SizedBox(height: 6), _barra(v.clamp(0, 1), color: brasa)]], viva: true),
+        if (a.pesquisa) ...[const SizedBox(height: 12), Boton('Abrir el cuaderno', () => unawaited(_panelCaso(x, a).then((_) => pinta())), key: const ValueKey('cuaderno'), dibujo: const Icono('i_puerta', 28), sub: '¿Quién abrió la puerta?')],
         _rotulo('Lo que sale del bosque'),
         Text('${p.nombre}. ${p.mania}.', style: ax(Letra.texto)),
         const SizedBox(height: 4),

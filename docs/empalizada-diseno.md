@@ -208,12 +208,12 @@ Un gesto se compone de tres cosas: la postura (`Pose`), lo que salta (astillas, 
 3. **Hordas** (`aldea_hordas`): cada siete días, con una plaga distinta por partida (muertos, setas o bichos), cada una con su manía y su jefe.
 4. **Historia** (`aldea_trama`): una de cuatro por partida, con encargos y decisiones que vuelven.
 
-Medido con `herramientas/aldea.dart`, de 40 a 86 partidas por casilla:
+Medido con `herramientas/aldea.dart`, de 63 a 112 partidas por casilla en el suave y el duro. El cruel es de una versión anterior:
 
 | Llega a primavera | Suave | Duro | Cruel |
 |---|---|---|---|
-| Solo pulsando el botón | 95 % | 50 % | 22 % |
-| Jugando bien | 100 % | 95 % | 78 % |
+| Solo pulsando el botón | 98 % | 55 % | 22 % |
+| Jugando bien | 100 % | 96 % | 78 % |
 
 La perilla es `oleada`, en `aldea_hordas`.
 
@@ -236,6 +236,20 @@ Un paso son diez minutos de los suyos. Cuántos pasos caben en un segundo lo dic
 - Al tocar a alguien se lee qué hace y cuánto lleva (`tarea`). En el mapa, el anillo se va llenando.
 
 Si cambia lo que carga cada oficio (`cupo`), lo que produce se vuelve a igualar con `viajes`.
+
+### Alguien abrió la puerta
+
+Una noche de ataque, desde el día 9, alguien descorre el cerrojo desde dentro. Pasa una o dos veces por invierno, y se juega así:
+
+1. **La noche.** Es de verdad: quien abre anda hasta la puerta y entran por ella. Quien mire el mapa puede verlo.
+2. **La mañana.** La puerta sigue abierta, con pisadas. En ella hay dos pistas, y cuatro personas bajo sospecha.
+3. **Las preguntas.** Cada cual cuenta lo suyo, y hay hasta dos testigos. No gastan la charla del día. Si alguien calla, es por cariño, por miedo o porque no te aprecia.
+4. **El fuego.** Reúnes a la gente cuando quieras, y como tarde a los dos días. Dices un nombre o te callas; entonces lo dicen los demás, y señalan a quien peor les cae.
+5. **La verdad.** Si aciertas, cuenta por qué lo hizo y decides qué hacer. Si fallas, se sabe a los dos días y te dice qué pista lo desmentía.
+
+La regla es una: **solo miente quien abrió**. Hay cinco clases de pista: huella, sombra, «vi a», «estuve con» y «su cama estaba vacía». Cada una guarda en `cabe` a quién podría señalar. `_urde` solo da por bueno un caso si todas juntas dejan a una persona, si las de la puerta no bastan y si a quien miente no se le nota por ser distinto.
+
+El motivo sale de lo vivido: lo que más le duele de ti, su facción, el miedo o la compasión.
 
 ## Salir de casa
 
@@ -304,6 +318,8 @@ Cómo se enseña:
 | Una vivencia que marque | Una línea en `_huellas` (`aldea_mente`): cómo empieza el recuerdo, hacia qué rasgo tira y qué hace valorar |
 | Una noticia | Una entrada en `sucesos` (`aldea_hechos`) con dos lecturas o más, y una llamada a `sucede` donde pase. Al menos una tiene que dejarte bien |
 | Un propósito | Una línea en `Afan`, cuándo nace en `_posibles`, dónde se pone en `_lugarAfan`, cómo acaba en `_logra` (`aldea_afan`) y cómo lo confiesa en `_confiesa` (`aldea_charla`) |
+| Una clase de pista | Su texto y su `cabe` en `_urde` o `_declara`, y cómo se explica en `_explica` (`aldea_caso`). La prueba «todos los casos tienen una sola respuesta» lo comprueba sola |
+| Un motivo para abrir la puerta | Un valor en `Motivo`, cuándo empuja en `_ganas` y cómo lo confiesa en `_confesion` (`aldea_caso`) |
 | Una prueba de invierno | Una línea en `Prueba` (`aldea_anos`) y su número donde toque en `aldea_reglas` |
 | Una época | Una línea en `Epoca` y lo que pide, en `pide` (`aldea_anos`) |
 | Una clase de promesa | Un caso en `diceDe` y otro donde se comprueba si se ha cumplido (`aldea_trato`) |
