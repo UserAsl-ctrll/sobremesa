@@ -32,7 +32,7 @@ class Yo {
     return Yo(id, nombre.trim().isEmpty ? 'Tú' : nombre.trim(), m.numero('poquer_cara', 0));
   }
   static String nombreEn(Memoria m) => m.aMedias('poquer_nombre') ?? '';
-  Mensaje get saludo => {'t': 'hola', 'v': 6, 'id': id, 'nombre': nombre, 'cara': cara};
+  Mensaje get saludo => {'t': 'hola', 'v': 7, 'id': id, 'nombre': nombre, 'cara': cara};
 }
 
 /// Lo que dice quien llega, ya revisado: viene de otro móvil y no hay que fiarse.
@@ -41,7 +41,7 @@ class Llegada {
       : id = '${m['id']}',
         nombre = _limpia('${m['nombre']}'),
         cara = m['cara'] is int ? (m['cara'] as int).clamp(0, cuantasCaras - 1) : 0,
-        version = m['v'] == 6;
+        version = m['v'] == 7;
   final String id, nombre;
   final int cara;
   final bool version;

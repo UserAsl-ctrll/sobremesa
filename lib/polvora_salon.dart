@@ -8,49 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'polvora_escena.dart';
 
-/// Las rayas de televisor antiguo. Se quitan en el menú.
-final rayas = ValueNotifier(false);
-
 void _bloque(Canvas c, Paint q, double x, double y, double w, double h, Color k) => c.drawRect(Rect.fromLTWH(x, y, w, h), q..color = k);
-
-/// Sillares de noche, siempre los mismos, con la luz de la luna cayendo desde arriba.
-class Muro extends CustomPainter {
-  const Muro(this.lugar);
-  final int lugar;
-  @override
-  void paint(Canvas c, Size z) {
-    final l = lugares[lugar], q = Paint()..isAntiAlias = false, azar = Random(lugar + 3);
-    c.drawRect(Offset.zero & z, q..color = l.cielo);
-    const alto = 26.0;
-    for (var f = 0; f * alto < z.height; f++) {
-      final baja = f * alto / z.height;
-      for (var x = f.isEven ? 0.0 : -34.0; x < z.width; x += 68) {
-        final n = azar.nextInt(9);
-        if (n > 5) continue;
-        final k = Color.lerp(l.cielo, l.muro, (.9 - baja * .5) * (.45 + n * .09))!;
-        _bloque(c, q, x + 1, f * alto + 1, 65, alto - 3, k);
-        _bloque(c, q, x + 1, f * alto + 1, 65, 2, Color.lerp(k, l.muro, .8)!);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(Muro o) => o.lugar != lugar;
-}
-
-class RayasPintor extends CustomPainter {
-  const RayasPintor();
-  @override
-  void paint(Canvas c, Size z) {
-    final q = Paint()..isAntiAlias = false..color = const Color(0x1C000020);
-    for (var y = 0.0; y < z.height; y += 3) {
-      c.drawRect(Rect.fromLTWH(0, y, z.width, 1), q);
-    }
-  }
-
-  @override
-  bool shouldRepaint(RayasPintor o) => false;
-}
 
 /// La galería, con sus antorchas a cuatro imágenes por segundo. Si el móvil pide menos movimiento, no parpadean.
 class Galeria extends StatefulWidget {

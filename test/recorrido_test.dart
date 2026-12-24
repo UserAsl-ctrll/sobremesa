@@ -113,8 +113,52 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         await pon(t, (m) => _app(PolvoraPantalla(memoria: m)), tam: tam, letra: letra);
         await foto(t, 'p_menu');
+        await toca(t, 'nivel_movil');
+        await foto(t, 'p_nivel');
+        await toca(t, 'entendido');
+        await toca(t, 'alguien');
+        await foto(t, 'p_alguien');
+        Navigator.of(t.element(clave('duo'))).pop();
+        await t.pumpAndSettle();
+        await toca(t, 'mas');
+        await foto(t, 'p_mas');
         await toca(t, 'duelos');
         await foto(t, 'p_duelos');
+        // El tablero de 8 × 8: al empezar, con todo, poniendo una barrera, en jaque y al acabar.
+        final g = Partida.grande(personas: 1, semilla: 4, partes: Parte.grande(0));
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: g, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await foto(t, 'p_grande');
+        await toca(t, 'c52');
+        await foto(t, 'p_grande_mueve');
+        final h = Partida.grande(personas: 2, semilla: 4)..hace(0, ['mueve', 52, 36]);
+        final azar = Random(5);
+        while (h.arena.hechas < 30 || h.arena.turno == 1) {
+          final l = [for (final m in h.arena.jugadas) if (m.$1 >= 0 && m.$1 < 64 && h.arena.juega(m).ganador == null) m], come = [for (final m in l) if (h.arena.tab[m.$2] != 0) m];
+          h.aplica((come.isEmpty ? l : come)[azar.nextInt((come.isEmpty ? l : come).length)]);
+        }
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: Partida.deJson({...h.aJson(), 'personas': 1}), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await foto(t, 'p_grande_medio');
+        await toca(t, 'muro0');
+        await foto(t, 'p_grande_muro');
+        await toca(t, 'muro0');
+        await toca(t, 'c${h.arena.reyDe(0)}');
+        await foto(t, 'p_grande_rey');
+        // Ganar, lo que se cuenta al acabar, perder y las reglas.
+        const nada = '........';
+        Partida corta(List<String> filas, [int turno = 0]) => Partida.grande(personas: turno == 0 ? 1 : 2, semilla: 1, partes: Parte.grande(1))..arena = Arena.dibujada(filas, turno: turno, partes: Parte.grande(1));
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: corta(['r..T...t', 'pp......', nada, nada, nada, nada, 'PPP.....', '.C....R.']), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await toca(t, 'c3');
+        await toca(t, 'c0');
+        await foto(t, 'p_grande_gana');
+        await toca(t, 'ronda');
+        await foto(t, 'p_grande_final');
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: corta(['r..t....', nada, nada, nada, nada, '...T....', nada, '...R....']), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await toca(t, 'c43');
+        await toca(t, 'c44');
+        await foto(t, 'p_grande_aviso');
+        await t.tap(find.byTooltip('Cómo se juega'));
+        await t.pumpAndSettle();
+        await foto(t, 'p_reglas');
         SharedPreferences.setMockInitialValues({'polvora_viaje:a_medias': jsonEncode(v.aJson())});
         await pon(t, (m) => _app(AventuraPantalla(memoria: m)), tam: tam, letra: letra);
         await foto(t, 'p_mapa');

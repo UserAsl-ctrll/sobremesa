@@ -1,0 +1,399 @@
+part of 'polvora.dart';
+
+// Los menús: qué se juega y con quién. Una pantalla, una decisión.
+
+/// El nivel del móvil en el tablero grande. Se guarda en décimas.
+double tinoDe(Memoria m) => m.numero('polvora_tino', 0) / 10;
+void ponTino(Memoria m, double t) => m.ponNumero('polvora_tino', (t * 10).round());
+
+/// El mismo nivel, del 1 al 12, para enseñarlo.
+int nivelDe(double tino) => 1 + tino.round().clamp(0, 11);
+
+/// La siguiente partida contra el móvil. Cada una abre una parte más del juego.
+Partida partidaGrande(Memoria m) => Partida.grande(personas: 1, tino: tinoDe(m), partes: Parte.grande(m.numero('polvora_grandes', 0)));
+
+/// Lo que se estrena en la siguiente partida, si se estrena algo.
+Parte? estrenoDe(Memoria m) {
+  final n = m.numero('polvora_grandes', 0);
+  return n == 0 ? null : Parte.estrenos.elementAtOrNull(n + 1);
+}
+
+class PolvoraPantalla extends StatefulWidget {
+  const PolvoraPantalla({super.key, required this.memoria});
+  final Memoria memoria;
+  @override
+  State<PolvoraPantalla> createState() => _PolvoraPantallaState();
+}
+
+class _PolvoraPantallaState extends State<PolvoraPantalla> {
+  Memoria get m => widget.memoria;
+  late final AppLifecycleListener _vida;
+
+  @override
+  void initState() {
+    super.initState();
+    Cuaderno(m).abre(DateTime.now());
+    _vida = AppLifecycleListener(onHide: () => Sonido.pausa(true), onShow: () => Sonido.pausa(false));
+    Sonido.musica('musica');
+  }
+
+  @override
+  void dispose() {
+    _vida.dispose();
+    Sonido.musica(null);
+    super.dispose();
+  }
+
+  void _refresca() => mounted ? setState(() {}) : null;
+
+  Future<void> _va(Widget w) async {
+    toque('papel');
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => w));
+    _refresca();
+  }
+
+  /// Cuántas partidas hacen falta para tenerlo todo abierto.
+  static final _todoAbierto = Parte.estrenos.length;
+
+  Future<void> _contraMovil() async {
+    toque('palanca');
+    final q = await _partidaDe(context, m, 'polvora_grande', () => partidaGrande(m));
+    if (q == null || !mounted) return;
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PolvoraJuego(partida: q, memoria: m, clave: 'polvora_grande')));
+    Sonido.musica('musica');
+    _refresca();
+  }
+
+  Future<void> _nivel() async {
+    toque('papel');
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: noche2,
+      shape: _curva,
+      builder: (x) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.25,
+        child: StatefulBuilder(builder: (x, cambia) {
+          final n = nivelDe(tinoDe(m)), todo = m.numero('polvora_grandes', 0) >= _todoAbierto;
+          void pon(int k) {
+            toque('paso');
+            ponTino(m, k - 1);
+            cambia(() {});
+          }
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 26),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Text('El nivel del móvil', style: tx(26, color: oro)),
+              const SizedBox(height: 4),
+              Text('Se ajusta solo: sube cuando ganas y baja cuando pierdes. Si quieres, cámbialo tú.', style: tx(17)),
+              const SizedBox(height: 18),
+              Row(children: [
+                SizedBox(width: 64, child: BotonNoche('−', n > 1 ? () => pon(n - 1) : null, key: const ValueKey('menos'), color: borde, letra: 24)),
+                Expanded(child: Column(children: [Text('$n', key: const ValueKey('nivel'), style: tx(44, color: oro)), Text(const ['Se despista a menudo', 'Ve lo que tiene delante', 'Piensa antes de mover', 'Perdona poco'][(n - 1) ~/ 3], textAlign: TextAlign.center, style: tx(16, color: cian))])),
+                SizedBox(width: 64, child: BotonNoche('+', n < 12 ? () => pon(n + 1) : null, key: const ValueKey('mas_nivel'), color: borde, letra: 24)),
+              ]),
+              const SizedBox(height: 22),
+              Text('Lo que hay en el tablero', style: tx(20, color: oro)),
+              const SizedBox(height: 8),
+              if (todo)
+                Text('Ya lo tienes todo abierto.', style: tx(17))
+              else ...[
+                Text('Cada partida estrena una cosa. Si ya sabes jugar, ábrelo todo de una vez.', style: tx(17)),
+                const SizedBox(height: 12),
+                BotonNoche('Abrirlo todo', () {
+                  toque('premio8');
+                  m.ponNumero('polvora_grandes', _todoAbierto);
+                  cambia(() {});
+                }, key: const ValueKey('abre_todo'), color: borde, alto: 48, letra: 18),
+              ],
+              const SizedBox(height: 22),
+              BotonNoche('Listo', () => Navigator.pop(x), key: const ValueKey('entendido')),
+            ]),
+          );
+        }),
+      ),
+    );
+    _refresca();
+  }
+
+  /// Lo primero: tú contra el móvil.
+  Widget _tarjetaMovil() {
+    final sigue = m.aMedias('polvora_grande') != null, n = nivelDe(tinoDe(m)), nuevo = sigue ? null : estrenoDe(m), v = m.numero('polvora_gv', 0), d = m.numero('polvora_gd', 0);
+    return Container(
+      decoration: tela(filo: oro, curva: 24),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: MediaQuery.sizeOf(context).height >= 700 ? 172 : 124,
+          child: Stack(fit: StackFit.expand, children: [
+            const CustomPaint(painter: Telon(0)),
+            LayoutBuilder(builder: (_, k) {
+              final h = k.maxHeight;
+              Widget pon(String f, int b, double x, double l) => Positioned(left: k.maxWidth * x - l / 2, bottom: h * .06, child: Dibujo(f, l, bando: b));
+              return Stack(children: [pon('torre', 0, .13, h * .5), pon('torre', 1, .87, h * .5), pon('dama', 0, .3, h * .66), pon('rey', 1, .7, h * .72)]);
+            }),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Tú contra el móvil', textAlign: TextAlign.center, style: tx(28, color: oro)),
+            const SizedBox(height: 2),
+            Text(v + d == 0 ? 'Ajedrez con barreras, armas y sorpresas.' : 'Llevas $v ${v == 1 ? 'ganada' : 'ganadas'} y $d ${d == 1 ? 'perdida' : 'perdidas'}.', textAlign: TextAlign.center, style: tx(17)),
+            if (nuevo != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Dibujo(_dibujoParte[nuevo]!, 24), const SizedBox(width: 8), Flexible(child: Text('Hoy estrenas: ${nuevo.nombre.toLowerCase()}', style: tx(17, color: cian)))]),
+              ),
+            const SizedBox(height: 14),
+            BotonNoche(sigue ? 'Seguir la partida' : 'Jugar', _contraMovil, key: const ValueKey('grande'), alto: 58, letra: 24),
+            const SizedBox(height: 4),
+            Semantics(
+              button: true,
+              child: GestureDetector(
+                key: const ValueKey('nivel_movil'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _nivel,
+                child: SizedBox(height: 44, child: FittedBox(fit: BoxFit.scaleDown, child: Row(children: [Text('Nivel $n de 12', style: tx(17, color: hueso)), const SizedBox(width: 8), const Icon(Icons.tune, color: cian, size: 20)]))),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => _Marco(
+        titulo: '',
+        extra: IconButton(
+          tooltip: Sonido.activo ? 'Apagar sonido y música' : 'Encender sonido y música',
+          onPressed: () => setState(() {
+            m.cambiaSonido();
+            Sonido.musica('musica');
+          }),
+          icon: Icon(Sonido.activo ? Icons.volume_up : Icons.volume_off, color: hueso),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Pólvora', textAlign: TextAlign.center, textScaler: TextScaler.noScaling, style: tx(50, color: oro)),
+            const SizedBox(height: 14),
+            _tarjetaMovil(),
+            const SizedBox(height: 14),
+            _Modo('alguien', 'Con alguien', 'En este móvil o cada cual en el suyo', const [('caballo', 0), ('caballo', 1)], () => _va(ConAlguienPantalla(memoria: m))),
+            const SizedBox(height: 12),
+            _tarjetaAventura(),
+            const SizedBox(height: 12),
+            _Modo('mas', 'Más', _hayHoy ? 'El combate de hoy, partidas cortas y escuela' : 'Partidas cortas, escuela y hallazgos', const [('peon', 0)], () => _va(MasPantalla(memoria: m))),
+          ]),
+        ),
+      );
+
+  bool get _hayHoy => (AventuraPantalla.guardada(m)?.cap ?? 0) > 0;
+}
+
+const _curva = RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28)));
+
+/// La partida guardada en `k`, o una nueva. Pregunta si hay una a medias; sin respuesta, nada.
+Future<Partida?> _partidaDe(BuildContext context, Memoria m, String k, Partida Function() nueva) async {
+  final s = m.aMedias(k);
+  if (s == null) return nueva();
+  final Partida p;
+  try {
+    p = Partida.deJson(jsonDecode(s) as Map<String, dynamic>);
+  } catch (_) {
+    m.guarda(k, null);
+    return nueva();
+  }
+  final sigue = await _preguntaSeguir(context, p);
+  return sigue == null ? null : (sigue ? p : nueva());
+}
+
+/// Un minuto de escuela, sin rival.
+Future<void> _escuela(BuildContext context, Memoria m) async {
+  await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const Escuela()));
+  m.ponNumero('polvora_escuela', 1);
+}
+
+/// Una manera de jugar: qué es, una línea y su dibujo.
+class _Modo extends StatelessWidget {
+  const _Modo(this.clave, this.t, this.sub, this.dibujos, this.alTocar);
+  final String clave, t, sub;
+  final List<(String, int)> dibujos;
+  final VoidCallback alTocar;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: GestureDetector(
+          key: ValueKey(clave),
+          behavior: HitTestBehavior.opaque,
+          onTap: alTocar,
+          child: _Caja(
+            margen: 12,
+            child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: tx(22, color: hueso)), const SizedBox(height: 2), Text(sub, style: tx(16, color: cian))])),
+              const SizedBox(width: 10),
+              for (final (s, b) in dibujos) Dibujo(s, 46, bando: b),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Botones en fila de los que vale uno.
+class _Fila extends StatelessWidget {
+  const _Fila(this.clave, this.nombres, this.n, this.alElegir);
+  final String clave;
+  final List<String> nombres;
+  final int n;
+  final void Function(int) alElegir;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (final (i, t) in nombres.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Semantics(
+              selected: i == n,
+              child: BotonNoche(t, () {
+                toque('paso');
+                alElegir(i);
+              }, key: ValueKey('$clave$i'), color: i == n ? oro : borde, alto: 48, letra: 17),
+            ),
+          ),
+        ],
+      ]);
+}
+
+/// Con otra persona: primero en qué tablero, luego en qué móvil.
+class ConAlguienPantalla extends StatefulWidget {
+  const ConAlguienPantalla({super.key, required this.memoria});
+  final Memoria memoria;
+  @override
+  State<ConAlguienPantalla> createState() => _ConAlguienPantallaState();
+}
+
+class _ConAlguienPantallaState extends State<ConAlguienPantalla> with _Duelista {
+  @override
+  Memoria get m => widget.memoria;
+
+  Future<void> _red() async {
+    if (!await _sabe() || !mounted) return;
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DueloEntrada(memoria: m)));
+    Sonido.musica('musica');
+  }
+
+  @override
+  Widget build(BuildContext context) => _Marco(
+        titulo: 'Con alguien',
+        partes: _partesDuelo(m),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _Modo('duo', 'En este móvil', 'Cara a cara, con el móvil en medio', const [('caballo', 0), ('caballo', 1)], () => _abre('polvora_duo', () => _pequeno(m) ? Partida.duelo(personas: 2, partes: _partesDuelo(m)) : Partida.grande(personas: 2, partes: _partesDuelo(m)))),
+            const SizedBox(height: 12),
+            _Modo('red', 'En dos móviles', 'En la misma wifi, sin internet', const [('torre', 0), ('torre', 1)], _red),
+            const SizedBox(height: 28),
+            _Reglamento(m, tablero: true, alCambiar: () => setState(() {})),
+          ]),
+        ),
+      );
+}
+
+/// Lo que hacen igual todas las pantallas desde las que se empieza un duelo.
+mixin _Duelista<T extends StatefulWidget> on State<T> {
+  Memoria get m;
+
+  /// La primera vez, antes de jugar, un minuto de escuela.
+  Future<bool> _sabe() async {
+    toque('palanca');
+    if (m.numero('polvora_escuela', 0) == 0 && m.aMedias(AventuraPantalla.clave) == null) await _escuela(context, m);
+    return mounted;
+  }
+
+  Future<void> _abre(String k, Partida Function() nueva) async {
+    if (!await _sabe() || !mounted) return;
+    final q = await _partidaDe(context, m, k, nueva);
+    if (q == null || !mounted) return;
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PolvoraJuego(partida: q, memoria: m, clave: k)));
+    Sonido.musica('musica');
+    if (mounted) setState(() {});
+  }
+}
+
+/// Lo que no hace falta de entrada: el combate de hoy, las partidas cortas y lo que se colecciona.
+class MasPantalla extends StatefulWidget {
+  const MasPantalla({super.key, required this.memoria});
+  final Memoria memoria;
+  @override
+  State<MasPantalla> createState() => _MasPantallaState();
+}
+
+class _MasPantallaState extends State<MasPantalla> {
+  Memoria get m => widget.memoria;
+  void _refresca() => mounted ? setState(() {}) : null;
+  Future<void> _va(Widget w) async {
+    toque('papel');
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => w));
+    _refresca();
+  }
+
+  @override
+  Widget build(BuildContext context) => _Marco(
+        titulo: 'Más',
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+          for (final w in [
+            ?_tarjetaHoy(),
+            _Modo('duelos', 'Partidas cortas', 'Tableros pequeños: duelo a rondas y asalto', const [('torre', 1)], () => _va(DuelosPantalla(memoria: m))),
+            _Modo('escuela', 'Escuela', 'Cómo se mueve cada pieza, en un minuto', const [('peon', 0)], () => _escuela(context, m)),
+            if (_hallados(m).isNotEmpty) _Modo('album', 'Hallazgos', '${_hallados(m).length} de ${Hazana.values.length} descubiertos', [(_hallados(m).last.dibujo, 0)], () => _va(AlbumPantalla(memoria: m))),
+            _Modo('cuaderno', 'Cuaderno de pruebas', 'Para ver cómo le va a quien lo prueba', const [('cuaderno', 0)], () => _va(CuadernoPantalla(memoria: m))),
+          ])
+            Padding(padding: const EdgeInsets.only(bottom: 12), child: w),
+          const SizedBox(height: 14),
+          Text('Iconos de game-icons.net, de Lorc, Delapouite y otras personas (CC BY 3.0).', textAlign: TextAlign.center, style: tx(14, color: cian)),
+        ]),
+      );
+}
+
+/// Las partidas cortas contra la app, en tableros pequeños.
+class DuelosPantalla extends StatefulWidget {
+  const DuelosPantalla({super.key, required this.memoria});
+  final Memoria memoria;
+  @override
+  State<DuelosPantalla> createState() => _DuelosPantallaState();
+}
+
+class _DuelosPantallaState extends State<DuelosPantalla> with _Duelista {
+  late int nivel = widget.memoria.numero('polvora_nivel', 0);
+  @override
+  Memoria get m => widget.memoria;
+
+  @override
+  Widget build(BuildContext context) {
+    final mejor = m.estrellas('polvora', nivel);
+    return _Marco(
+      titulo: 'Partidas cortas',
+      partes: Parte.todas,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _Modo('contra', 'Duelo', 'Las mismas armas para los dos', const [('dama', 1)], () => _abre('polvora_contra', () => Partida.duelo(personas: 1, nivel: nivel, partes: _partesDe(m)))),
+          const SizedBox(height: 12),
+          _Modo('asalto', 'Asalto', mejor == 0 ? 'Nueve tableros, con todas las reglas' : (mejor >= tableros.length ? '¡Completado en ${dificultades[nivel].toLowerCase()}!' : 'Tu récord: $mejor de ${tableros.length}'), const [('barril', 0)], () => _abre('polvora_asalto', () => Partida.asalto(nivel: nivel))),
+          Padding(padding: const EdgeInsets.only(top: 28, bottom: 10), child: Text('Cómo juega la app', style: tx(20, color: oro))),
+          _Fila('nivel', dificultades, nivel, (i) {
+            m.ponNumero('polvora_nivel', i);
+            setState(() => nivel = i);
+          }),
+          const SizedBox(height: 8),
+          Text(const ['Se despista a menudo.', 'Ve dos jugadas y a veces se despista.', 'Ve tres y perdona poco.', 'Ve hasta cinco. No regala nada.'][nivel], style: tx(16, color: cian)),
+          Padding(padding: const EdgeInsets.only(top: 24, bottom: 10), child: Text('Reglas del duelo', style: tx(20, color: oro))),
+          _Reglamento(m),
+        ]),
+      ),
+    );
+  }
+}

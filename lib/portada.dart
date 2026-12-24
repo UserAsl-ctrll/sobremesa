@@ -8,8 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'aldea.dart';
 import 'memoria.dart';
 import 'polvora.dart';
-import 'polvora_escena.dart' show Estampa, px;
-import 'polvora_salon.dart' show Galeria;
+import 'polvora_traje.dart' show Dibujo, Telon, tx;
 import 'poquer.dart';
 import 'sonido.dart';
 
@@ -123,20 +122,20 @@ class _Polvora extends StatelessWidget {
   final VoidCallback va;
   @override
   Widget build(BuildContext context) {
-    final v = AventuraPantalla.guardada(m), t = v == null ? 'Ajedrez a cuchillo' : v.acabado ? 'Aventura terminada' : 'Capítulo ${v.cap + 1}: ${v.capitulo.nombre}';
+    final t = m.numero('polvora_grandes', 0) == 0 ? 'Ajedrez a cuchillo' : 'Vas por el nivel ${nivelDe(tinoDe(m))}';
     return _Puerta(
-      'polvora', 'Pólvora. $t', const RoundedRectangleBorder(side: BorderSide(color: Color(0xFFFFE09A), width: 3)), const Color(0xFF14163A), va, //
+      'polvora', 'Pólvora. $t', RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: const BorderSide(color: Color(0xFFFFE09A), width: 2)), const Color(0xFF14163A), va, //
       LayoutBuilder(
         builder: (_, k) => Stack(children: [
-          Positioned(left: 3, right: 3, top: 3, height: k.maxHeight * .5, child: Galeria(lugar: 0, quieta: PolvoraJuego.quieto)),
-          Positioned(right: 14, bottom: 10, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Estampa('torre', k.maxWidth * .17), Estampa('dama', k.maxWidth * .22, bando: 1)])),
+          const Positioned.fill(child: CustomPaint(painter: Telon(0, velas: false))),
+          Positioned(right: 16, bottom: 12, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Dibujo('dama', k.maxWidth * .2), Dibujo('rey', k.maxWidth * .23, bando: 1)])),
           Positioned(
             left: 19,
             bottom: 14,
             width: k.maxWidth * .5,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FittedBox(child: Text('PÓLVORA', style: px(38, color: const Color(0xFFFFE09A)))),
-              Text(t, style: px(17)),
+              FittedBox(child: Text('Pólvora', style: tx(38, color: const Color(0xFFFFE09A)))),
+              Text(t, style: tx(17)),
             ]),
           ),
         ]),

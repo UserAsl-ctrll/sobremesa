@@ -1,5 +1,5 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|profundidad|azar|palanca|tiempo [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|profundidad|azar|palanca|tiempo [segundos] [semilla]
 library;
 
 import 'dart:io';
@@ -9,6 +9,9 @@ import 'package:sobremesa/polvora_reglas.dart';
 
 /// Quien juega «como una persona» en las medidas.
 const persona = Cabeza('persona', 2, 2500, .5);
+
+/// Tres maneras de jugar de verdad: quien empieza ve lo que tiene delante y se despista; quien juega bien, casi nunca.
+const gente = [('Quien empieza', Cabeza('', 1, 250, 1.6, .3)), ('Quien ha jugado', Cabeza('', 2, 1200, 1.0, .12)), ('Quien juega bien', Cabeza('', 3, 6000, .4, .03))];
 
 int juega(Arena a, Cabeza c0, Cabeza c1, Random z) {
   var n = 0;
@@ -56,6 +59,36 @@ void main(List<String> x) {
         }
         if (n > 0) stdout.writeln('${dificultades[nivel]}: $n asaltos, completos ${(100 * gana[8] / n).round()} %, turnos por asalto ${turnos ~/ n}. Por tablero: ${[for (var i = 0; i < 9; i++) llega[i] == 0 ? '-' : '${(100 * gana[i] / llega[i]).round()}'].join(' ')}. Poderes por tablero ${(poderes / llega.reduce((a, b) => a + b)).toStringAsFixed(1)}. Retos: ${[for (final MapEntry(key: r, value: v) in retos.entries) '${r.name} ${v[0] == 0 ? '-' : (100 * v[1] / v[0]).round()}'].join(', ')}');
       }
+    case 'grande':
+      // El tablero de ocho por ocho contra tres maneras de jugar. El tercer número elige una; el cuarto, cuántas cosas hay.
+      final quien = x.length > 3 ? int.parse(x[3]) : 0, partes = Parte.grande(x.length > 4 ? int.parse(x[4]) : 99), fijo = x.length > 5 ? double.parse(x[5]) : null;
+      final g = List.filled(25, 0), n = List.filled(25, 0), niveles = List.filled(25, 0.0);
+      final leyes = <String, List<int>>{};
+      var turnos = 0, partidas = 0, muros = 0, tarde = 0, tope = 0;
+      while (queda(1)) {
+        var tino = fijo ?? 1.0;
+        for (var k = 0; k < (fijo == null ? 25 : 1) && queda(1); k++) {
+          final p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30), partes: partes);
+          while (p.arena.ganador == null) {
+            final a = p.arena, r = Stopwatch()..start(), m = piensa(a, a.turno == 0 ? gente[quien].$2 : p.cabeza, z);
+            if (a.turno == 1) tope = max(tope, r.elapsedMilliseconds);
+            if (esMuro(m)) muros++;
+            p.aplica(m);
+            turnos++;
+          }
+          final bien = p.arena.ganador == 0;
+          partidas++;
+          (leyes[p.destino.ley?.name ?? 'ninguna'] ??= []).add(p.arena.hechas);
+          if (p.arena.hechas >= p.arena.doce) tarde++;
+          n[k]++;
+          niveles[k] += tino;
+          if (bien) g[k]++;
+          tino = Partida.ajusta(tino, bien, p.arena.hechas);
+        }
+      }
+      stdout.writeln('${gente[quien].$1}: $partidas partidas, gana ${(100 * g.fold(0, (a, b) => a + b) / partidas).round()} %, ${turnos ~/ partidas} jugadas, barreras ${(muros / partidas).toStringAsFixed(1)}, tras las doce ${(100 * tarde / partidas).round()} %, piensa como mucho $tope ms');
+      if (leyes.length > 1) stdout.writeln('  jugadas por ley: ${[for (final MapEntry(:key, :value) in leyes.entries) '$key ${value.reduce((a, b) => a + b) ~/ value.length}'].join(', ')}');
+      if (fijo == null) stdout.writeln('  por partida: ${[for (var k = 0; k < 25; k++) if (n[k] > 0) '${(100 * g[k] / n[k]).round()}'].join(' ')}\n  nivel: ${[for (var k = 0; k < 25; k++) if (n[k] > 0) (niveles[k] / n[k]).toStringAsFixed(1)].join(' ')}');
     case 'tiempo':
       // Lo que tarda cada nivel en pensar, en posiciones de mitad de ronda.
       for (final (k, c) in cabezas.indexed) {

@@ -7,7 +7,7 @@ Future<void> _frases(BuildContext context, Duelo d) => showModalBottomSheet<void
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: noche2,
-      shape: const RoundedRectangleBorder(),
+      shape: _curva,
       builder: (x) => MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.25,
         child: SingleChildScrollView(
@@ -16,7 +16,7 @@ Future<void> _frases(BuildContext context, Duelo d) => showModalBottomSheet<void
             for (final (i, t) in frases.indexed)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: BotonPixel(t, () {
+                child: BotonNoche(t, () {
                   Navigator.pop(x);
                   d.dice(i);
                 }, key: ValueKey('frase$i'), color: violeta),
@@ -71,7 +71,7 @@ class _DueloEntradaState extends State<DueloEntrada> {
     }
     final r = await redes();
     if (r.isEmpty) return _falla('No estás en ninguna wifi. Conéctate a una o comparte la de tu móvil.');
-    final d = DueloAbierto(Yo.de(m, _nombre.text), sigue: p, partes: _partesDe(m), alGuardar: (x) => m.guarda(DueloEntrada.clave, x));
+    final d = DueloAbierto(Yo.de(m, _nombre.text), sigue: p, partes: _partesDuelo(m), alGuardar: (x) => m.guarda(DueloEntrada.clave, x));
     try {
       await d.abre();
     } catch (_) {
@@ -97,20 +97,20 @@ class _DueloEntradaState extends State<DueloEntrada> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [const Estampa('dama', 92), const SizedBox(width: 30), Transform.flip(flipX: true, child: const Estampa('dama', 92, bando: 1))]),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [const Dibujo('dama', 92), const SizedBox(width: 30), Transform.flip(flipX: true, child: const Dibujo('dama', 92, bando: 1))]),
             const SizedBox(height: 14),
-            Text('¿Cómo te llaman?', textAlign: TextAlign.center, style: px(18, color: cian)),
+            Text('¿Cómo te llaman?', textAlign: TextAlign.center, style: tx(18, color: cian)),
             const SizedBox(height: 6),
             _Letras(clave: 'nombre', control: _nombre, largo: 12, alCambiar: (_) => _error == null ? null : _falla(null)),
-            if (_error case final e?) Padding(padding: const EdgeInsets.only(top: 10), child: Text(e, textAlign: TextAlign.center, style: px(17, color: sangre))),
+            if (_error case final e?) Padding(padding: const EdgeInsets.only(top: 10), child: Text(e, textAlign: TextAlign.center, style: tx(17, color: sangre))),
             const SizedBox(height: 18),
-            _Reglamento(m),
+            _Reglamento(m, tablero: true),
             const SizedBox(height: 16),
-            BotonPixel('Abrir duelo', _abre, key: const ValueKey('abrir'), alto: 58, letra: 23),
+            BotonNoche('Abrir duelo', _abre, key: const ValueKey('abrir'), alto: 58, letra: 23),
             const SizedBox(height: 10),
-            BotonPixel('Unirme', _une, key: const ValueKey('unirme'), color: cian, alto: 58, letra: 23),
+            BotonNoche('Unirme', _une, key: const ValueKey('unirme'), color: borde, alto: 58, letra: 23),
             const SizedBox(height: 22),
-            Text('Los dos móviles en la misma wifi, o uno en la zona wifi del otro. No hace falta internet.\n\nCada cual ve su banda abajo. Os colocáis, pujáis y compráis a la vez, sin ver lo que hace la otra persona.', style: px(17)),
+            Text('Los dos móviles en la misma wifi, o uno en la zona wifi del otro. No hace falta internet.\n\nCada cual ve sus piezas abajo.', style: tx(17)),
           ]),
         ),
       );
@@ -133,8 +133,8 @@ class _Letras extends StatelessWidget {
         enableSuggestions: false,
         textCapitalization: grandes ? TextCapitalization.characters : TextCapitalization.words,
         cursorColor: oro,
-        style: grandes ? px(38, color: oro).copyWith(letterSpacing: 10) : px(28, color: oro),
-        decoration: const InputDecoration(counterText: '', filled: true, fillColor: noche2, border: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: borde, width: 3)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: borde, width: 3)), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: oro, width: 3))),
+        style: grandes ? tx(38, color: oro).copyWith(letterSpacing: 10) : tx(28, color: oro),
+        decoration: const InputDecoration(counterText: '', filled: true, fillColor: noche2, border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: borde)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: borde, width: 3)), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: oro, width: 3))),
         onChanged: alCambiar,
       );
 }
@@ -176,20 +176,20 @@ class _BuscaDueloState extends State<BuscaDuelo> {
                   child: GestureDetector(
                     key: ValueKey('duelo_${h.nombre}'),
                     onTap: () => Navigator.pop(context, h.donde),
-                    child: _Caja(borde: oro, child: Row(children: [const Estampa('torre', 52), const SizedBox(width: 12), Expanded(child: Text('${h.nombre} busca rival', style: px(22, color: oro))), const Icon(Icons.arrow_forward, color: hueso)])),
+                    child: _Caja(borde: oro, child: Row(children: [const Dibujo('torre', 52), const SizedBox(width: 12), Expanded(child: Text('${h.nombre} busca rival', style: tx(22, color: oro))), const Icon(Icons.arrow_forward, color: hueso)])),
                   ),
                 ),
               ),
             if (_r.hay.isEmpty) ...[
-              const Center(child: _Late(child: Estampa('peon', 72))),
+              const Center(child: _Late(child: Dibujo('peon', 72))),
               const SizedBox(height: 10),
-              Text(_r.sinRed ? 'No estás en ninguna wifi. Conéctate a la de la otra persona, o a la que comparta su móvil.' : 'Buscando duelos en esta wifi…', textAlign: TextAlign.center, style: px(18)),
+              Text(_r.sinRed ? 'No estás en ninguna wifi. Conéctate a la de la otra persona, o a la que comparta su móvil.' : 'Buscando duelos en esta wifi…', textAlign: TextAlign.center, style: tx(18)),
             ],
             const SizedBox(height: 34),
-            Text('¿No aparece? Escribe el código de su pantalla', textAlign: TextAlign.center, style: px(17, color: cian)),
+            Text('¿No aparece? Escribe el código de su pantalla', textAlign: TextAlign.center, style: tx(17, color: cian)),
             const SizedBox(height: 8),
             _Letras(clave: 'escribe', largo: 4, grandes: true, alCambiar: _codigo),
-            if (_r.error case final e?) Padding(padding: const EdgeInsets.only(top: 10), child: Text(e, textAlign: TextAlign.center, style: px(17, color: sangre))),
+            if (_r.error case final e?) Padding(padding: const EdgeInsets.only(top: 10), child: Text(e, textAlign: TextAlign.center, style: tx(17, color: sangre))),
           ]),
         ),
       );
@@ -276,20 +276,20 @@ class _DueloPantallaState extends State<DueloPantalla> {
       final si = await showModalBottomSheet<bool>(
         context: context,
         backgroundColor: noche2,
-        shape: const RoundedRectangleBorder(),
+        shape: _curva,
         builder: (x) => MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.25,
           child: SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(22),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('¿Dejar el duelo?', style: px(24, color: oro)),
+                Text('¿Dejar el duelo?', style: tx(24, color: oro)),
                 const SizedBox(height: 6),
-                Text(d.lado == 0 ? 'La partida se guarda en tu móvil. Podréis seguirla si vuelves a abrir el duelo.' : 'Podrás volver mientras ${d.rival} no lo cierre.', style: px(17)),
+                Text(d.lado == 0 ? 'La partida se guarda en tu móvil. Podréis seguirla si vuelves a abrir el duelo.' : 'Podrás volver mientras ${d.rival} no lo cierre.', style: tx(17)),
                 const SizedBox(height: 16),
-                BotonPixel('Seguir jugando', () => Navigator.pop(x, false)),
+                BotonNoche('Seguir jugando', () => Navigator.pop(x, false)),
                 const SizedBox(height: 10),
-                BotonPixel('Salir', () => Navigator.pop(x, true), key: const ValueKey('irse'), color: violeta),
+                BotonNoche('Salir', () => Navigator.pop(x, true), key: const ValueKey('irse'), color: violeta),
               ]),
             ),
           ),
@@ -306,21 +306,21 @@ class _DueloPantallaState extends State<DueloPantalla> {
         onPopInvokedWithResult: (hecho, _) => hecho ? null : _volver(),
         child: Stack(children: [
           if (d.cerrada case final t?)
-            _Marco(titulo: '', child: _Aviso(hijos: [const Estampa('lapida', 110), const SizedBox(height: 14), Text(t, textAlign: TextAlign.center, style: px(22)), const SizedBox(height: 24), BotonPixel('Volver', _volver, key: const ValueKey('fuera'))]))
+            _Marco(titulo: '', child: _Aviso(hijos: [const Dibujo('lapida', 110), const SizedBox(height: 14), Text(t, textAlign: TextAlign.center, style: tx(22)), const SizedBox(height: 24), BotonNoche('Volver', _volver, key: const ValueKey('fuera'))]))
           else if (d.estado case final p?)
             PolvoraJuego(key: ValueKey(d.vez), partida: p, memoria: widget.memoria, clave: DueloEntrada.clave, red: d)
           else
             _Marco(
               titulo: 'Duelo',
               child: _Aviso(hijos: [
-                const _Late(child: Estampa('peon', 96)),
+                const _Late(child: Dibujo('peon', 96)),
                 const SizedBox(height: 16),
-                Text(d.lado == 0 ? 'Esperando rival…' : 'Entrando…', textAlign: TextAlign.center, style: px(26, color: oro)),
+                Text(d.lado == 0 ? 'Esperando rival…' : 'Entrando…', textAlign: TextAlign.center, style: tx(26, color: oro)),
                 if (widget.codigo case final c?) ...[
                   const SizedBox(height: 22),
-                  Text('En el otro móvil: Pólvora, «Duelo en dos móviles», «Unirme». Si no aparece, este es el código:', textAlign: TextAlign.center, style: px(17)),
+                  Text('En el otro móvil: Pólvora, «Con alguien», «En dos móviles», «Unirme». Si no aparece, este es el código:', textAlign: TextAlign.center, style: tx(17)),
                   const SizedBox(height: 10),
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(c.split('').join(' '), key: const ValueKey('codigo'), style: px(58, color: cian))),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(c.split('').join(' '), key: const ValueKey('codigo'), style: tx(58, color: cian))),
                 ],
               ]),
             ),
@@ -341,8 +341,8 @@ class _DueloPantallaState extends State<DueloPantalla> {
                     builder: (_, k, w) => Transform.scale(scale: k, child: w),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: b == 0 ? hueso : cian, width: 4)),
-                      child: Text(frases[n], textScaler: TextScaler.noScaling, style: px(22, color: noche).copyWith(decoration: TextDecoration.none)),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: b == 0 ? hueso : cian, width: 3)),
+                      child: Text(frases[n], textScaler: TextScaler.noScaling, style: tx(22, color: noche).copyWith(decoration: TextDecoration.none)),
                     ),
                   ),
                 ),

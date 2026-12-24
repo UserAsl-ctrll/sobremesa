@@ -250,15 +250,15 @@ void main() {
         v.cuentas.add(Cuenta(Pistolero(0, Ficha.alfil, 'Cuervo'), false, 1, 'La merienda de los muertos'));
         SharedPreferences.setMockInitialValues({'polvora_viaje:a_medias': jsonEncode(v.aJson()), 'polvora_album': 0x1fff});
         final m = await pon(t, (m) => MaterialApp(home: PolvoraPantalla(memoria: m)), tam: tam, letra: letra);
+        await toca(t, 'mas');
         for (final k in ['album', 'cuaderno']) {
-          await t.scrollUntilVisible(clave(k), 200, scrollable: find.byType(Scrollable).first);
           await toca(t, k);
           expect(t.takeException(), isNull);
           await t.tap(find.byTooltip('Volver'));
           await t.pumpAndSettle();
-          await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
-          await t.pumpAndSettle();
         }
+        await t.tap(find.byTooltip('Volver'));
+        await t.pumpAndSettle();
         await toca(t, 'aventura');
         await toca(t, 'parada0');
         while (clave('pelea').evaluate().isEmpty) {

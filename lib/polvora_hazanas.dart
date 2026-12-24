@@ -80,7 +80,7 @@ Set<Hazana> hazanas(Arena antes, Jugada m, List<Evento> ev, Arena fin, int yo) {
   if (gana) {
     if (fin.cuantas(yo) == 1) r.add(Hazana.sola);
     if (fin.bajas[1 - yo] == 0 && fin.bajas[yo] >= 5) r.add(Hazana.intacta);
-    if (fin.hechas > Arena.medianoche) r.add(Hazana.doce);
+    if (fin.hechas > fin.doce) r.add(Hazana.doce);
   }
   return r;
 }

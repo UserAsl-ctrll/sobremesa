@@ -24,7 +24,7 @@ class _Copiar extends StatefulWidget {
 class _CopiarState extends State<_Copiar> {
   bool _hecho = false;
   @override
-  Widget build(BuildContext context) => BotonPixel(_hecho ? 'Copiado. Pégalo donde quieras' : widget.t, () {
+  Widget build(BuildContext context) => BotonNoche(_hecho ? 'Copiado. Pégalo donde quieras' : widget.t, () {
         toque('papel');
         unawaited(Clipboard.setData(ClipboardData(text: widget.texto)));
         setState(() => _hecho = true);
@@ -41,16 +41,16 @@ class AlbumPantalla extends StatelessWidget {
     return _Marco(
       titulo: 'Hallazgos · ${l.length} de ${Hazana.values.length}',
       child: ListView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 24), children: [
-        Text('Cosas que pasan cuando las reglas se cruzan. Nadie te va a decir cómo.', textAlign: TextAlign.center, style: px(18, color: cian)),
+        Text('Cosas que pasan cuando las reglas se cruzan. Nadie te va a decir cómo.', textAlign: TextAlign.center, style: tx(18, color: cian)),
         for (final x in Hazana.values)
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: _Caja(
               borde: l.contains(x) ? oro : borde,
               child: Row(children: [
-                if (l.contains(x)) Estampa(x.dibujo, 48) else SizedBox(width: 48, height: 48, child: Center(child: Text('?', style: px(34, color: gris)))),
+                if (l.contains(x)) Dibujo(x.dibujo, 48) else SizedBox(width: 48, height: 48, child: Center(child: Text('?', style: tx(34, color: gris)))),
                 const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(l.contains(x) ? x.nombre : 'Por descubrir', style: px(20, color: l.contains(x) ? oro : hueso)), Text(l.contains(x) ? x.texto : x.pista, style: px(16, color: l.contains(x) ? hueso : cian))])),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(l.contains(x) ? x.nombre : 'Por descubrir', style: tx(20, color: l.contains(x) ? oro : hueso)), Text(l.contains(x) ? x.texto : x.pista, style: tx(16, color: l.contains(x) ? hueso : cian))])),
               ]),
             ),
           ),
@@ -60,8 +60,8 @@ class AlbumPantalla extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: l.length < n
-                ? _Caja(child: Text('Con $n hallazgos.', textAlign: TextAlign.center, style: px(17, color: gris)))
-                : Container(padding: const EdgeInsets.all(14), color: hueso, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: px(20, color: sangre)), Text(x, style: px(18, color: noche))])),
+                ? _Caja(child: Text('Con $n hallazgos.', textAlign: TextAlign.center, style: tx(17, color: gris)))
+                : Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: hueso, borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: tx(20, color: sangre)), Text(x, style: tx(18, color: noche))])),
           ),
       ]),
     );
@@ -106,6 +106,7 @@ class _RepasoState extends State<_Repaso> {
     final a = p.arena;
     if (esTirada(m)) return 'Tirar de la máquina';
     if (esForja(m)) return 'Forjar: ${Receta.values[m.$1 - forja].nombre.toLowerCase()}';
+    if (esMuro(m)) return 'Levantar una barrera';
     if (m.$1 < 0) return 'Meter un refuerzo';
     final c = a.tab[m.$1 % poder], v = a.tab[m.$2];
     if (esPoder(m)) return '${_quien(c)} suelta su poder';
@@ -141,7 +142,7 @@ class _RepasoState extends State<_Repaso> {
   @override
   Widget build(BuildContext context) {
     final m = _mejor ? widget.r.mejor : widget.r.hecha, sigue = _mejor ? widget.r.sigue : widget.respuestas;
-    Widget boton(String t, bool b) => Expanded(child: Semantics(selected: _mejor == b, child: BotonPixel(t, () => _mejor == b ? null : setState(() {
+    Widget boton(String t, bool b) => Expanded(child: Semantics(selected: _mejor == b, child: BotonNoche(t, () => _mejor == b ? null : setState(() {
           toque('rodillo');
           _mejor = b;
         }), key: ValueKey(b ? 'habia' : 'hiciste'), color: _mejor == b ? (b ? oro : sangre) : borde, alto: 48, letra: 18)));
@@ -150,16 +151,16 @@ class _RepasoState extends State<_Repaso> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text('Aquí se torció', textAlign: TextAlign.center, style: px(26, color: oro)),
-          Text('Turno ${p.marcas.turnos + 1}. Costó más o menos ${_vale(widget.r.coste)}.', textAlign: TextAlign.center, style: px(17, color: cian)),
+          Text('Aquí se torció', textAlign: TextAlign.center, style: tx(26, color: oro)),
+          Text('Turno ${p.marcas.turnos + 1}. Costó más o menos ${_vale(widget.r.coste)}.', textAlign: TextAlign.center, style: tx(17, color: cian)),
           const SizedBox(height: 10),
           Row(children: [boton('Lo que hiciste', false), const SizedBox(width: 8), boton('Lo que había', true)]),
           const SizedBox(height: 10),
           _Repeticion(Proeza(p.arena, m, 0, ''), (c) => p.quienEs(c)?.nombre ?? '', key: ValueKey('repaso$_mejor'), repite: true, sigue: sigue),
           const SizedBox(height: 6),
-          SizedBox(height: 76, child: Text('${_cuenta(m)}. ${_balance(m, sigue)}', textAlign: TextAlign.center, style: px(19))),
-          if (widget.vuelve) ...[BotonPixel('Volver a este turno', () => Navigator.pop(context, true), key: const ValueKey('volver_ahi'), color: cian), const SizedBox(height: 8)],
-          BotonPixel('Entendido', () => Navigator.pop(context, false), key: const ValueKey('entendido')),
+          SizedBox(height: 76, child: Text('${_cuenta(m)}. ${_balance(m, sigue)}', textAlign: TextAlign.center, style: tx(19))),
+          if (widget.vuelve) ...[BotonNoche('Volver a este turno', () => Navigator.pop(context, true), key: const ValueKey('volver_ahi'), color: cian), const SizedBox(height: 8)],
+          BotonNoche('Entendido', () => Navigator.pop(context, false), key: const ValueKey('entendido')),
         ]),
       ),
     );
@@ -183,11 +184,11 @@ class _CuadernoPantallaState extends State<CuadernoPantalla> {
   Widget build(BuildContext context) => _Marco(
         titulo: 'Cuaderno de pruebas',
         child: _Hoja(hijos: [
-          Text('Deja el móvil a alguien, no le expliques nada y mira. Esto apunta lo que no se ve. No sale de este móvil si no lo copias.', textAlign: TextAlign.center, style: px(18, color: cian)),
-          for (final x in c.resumen) Padding(padding: const EdgeInsets.only(top: 12), child: _Caja(child: Text(x, style: px(19)))),
+          Text('Deja el móvil a alguien, no le expliques nada y mira. Esto apunta lo que no se ve. No sale de este móvil si no lo copias.', textAlign: TextAlign.center, style: tx(18, color: cian)),
+          for (final x in c.resumen) Padding(padding: const EdgeInsets.only(top: 12), child: _Caja(child: Text(x, style: tx(19)))),
         ], botones: [
           _Copiar('Copiar el informe', c.informe),
-          BotonPixel('Empezar de cero con otra persona', c.sesiones == 0 ? null : () {
+          BotonNoche('Empezar de cero con otra persona', c.sesiones == 0 ? null : () {
             toque('papel');
             setState(c.borra);
           }, key: const ValueKey('de_cero'), color: borde, alto: 48, letra: 18),

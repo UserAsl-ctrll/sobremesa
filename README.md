@@ -7,7 +7,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a cuchillo en píxeles, y ninguna partida se repite. Una aventura de cuatro capítulos con tu propia banda enseña el juego combate a combate: empiezas solo con piezas y cuchillos. Comer es apuñalar; las pistolas, bazucas y cestas hay que ganárselas. Una tragaperras decide la ley de cada ronda, salen barreras del suelo y quien mata evoluciona: alma, forzudo y leyenda. Las piezas se llevan con el dedo, lo que decides vuelve combates después, y si pierdes te enseña dónde se torció | 2, cada cual en su móvil o los dos en uno, o 1 contra la app, a duelo; o a solas, la aventura, el combate de hoy y un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda y partidas cortas en tableros pequeños | 1 contra el móvil, o 2, cada cual en el suyo o los dos en uno; a solas, también la aventura, el combate de hoy y un asalto de nueve tableros con jefes |
 | **Empalizada** | Simulador de gobierno. Un valle entero en invierno, dieciocho personas con memoria, un muro y zombis fuera. Siempre hay una frase que dice qué pasa y un botón que lo hace. Vives entre ellas con tu propio personaje: hablas, prometes, regalas y te ganas a cada una, o te haces enemigos. Aprenden solas y hay animales. Tú llevas la economía y las decisiones gordas; la aldea crece sola, de cuatro tiendas a una villa de piedra. Democracia, dictadura o comunismo, facciones que se organizan solas, máquinas en las puertas, expediciones a las que puedes ir en persona y otras tres aldeas que puedes visitar, hasta la primavera. Lo que viven les cambia el carácter, cada cual entiende las noticias a su manera y tiene sus propios planes, y hasta cinco inviernos separados por años | 1 |
 | **Póker** | Se aprende jugando: ocho clases y consejos en plena partida. Seis tipos con fichas de mentira, mesa de fieltro y tomates que volar. Quien queda en último lugar paga prenda | 1 contra hasta cinco rivales de la app, sin internet; de 2 a 6 en un solo móvil que se pasa; o cada cual con el suyo en la misma wifi |
 
@@ -58,7 +58,10 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Prendas, nivel de los rivales y duración de una partida | `lib/poquer_casa.dart`: listas de textos y números |
 | Historia, personajes, combates y premios de la aventura de Pólvora | `lib/polvora_cuento.dart`: listas de textos y datos. Un combate nuevo es una `Opcion` más |
 | Qué se estrena en cada combate, cicatrices, niveles, y cuánto se adapta la app a quien juega (`tino`) | `lib/polvora_viaje.dart`, y después `dart run herramientas/polvora_aventura.dart novato` (o `normal`, `experto`) |
-| Qué entra en un duelo «Sencillo» y qué en uno «Con todo» | `Parte` en `lib/polvora_reglas.dart` |
+| Qué entra en un duelo «Sencillo» y qué en uno «Con todo», y en qué orden se estrenan las cosas en el 8 × 8 (`estrenos`) | `Parte` en `lib/polvora_reglas.dart` |
+| Tablero de 8 × 8: cuántas barreras (`cuantosMuros`), cuándo dan las doce (`doce`) y cuánto sube o baja el nivel (`Partida.ajusta`) | `lib/polvora_reglas.dart`; después, `dart run herramientas/polvora.dart grande 40` |
+| Menús de Pólvora | `lib/polvora_menu.dart` |
+| Letra, botones, piezas con cara y decorados de todo lo que no es el tablero | `lib/polvora_traje.dart`. Un icono nuevo es un `.webp` blanco de 128 × 128 en `assets/polvora/` |
 | Cuánto se despista la app en cada nivel de Pólvora | `cabezas` y `Cabeza.para` en `lib/polvora_reglas.dart` |
 | Pantallas de la aventura | `lib/polvora_aventura.dart` |
 | Quién vuelve a ayudar o a vengarse (`Cuenta`), las apuestas (`encargo`), la crónica y las siguientes vueltas (`Viaje.otra`) | `lib/polvora_viaje.dart` |
@@ -66,8 +69,8 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | El repaso de una partida perdida | `tropiezo` en `lib/polvora_reglas.dart`; cómo se cuenta, `_Repaso` en `lib/polvora_album.dart` |
 | Llevar piezas con el dedo, y cuánto vibra cada cosa | `TableroTactil._dedo` en `lib/polvora.dart`, y `coge`, `lleva`, `deja` y `_tacto` en `lib/polvora_escena.dart` |
 | Qué apunta el cuaderno de pruebas | `lib/polvora_cuaderno.dart` |
-| Lecciones de la escuela de cuchillo y pistas de la primera partida | `_lecciones` y `_pistas` en `lib/polvora.dart` |
-| Figuras e iconos de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
+| Lecciones de la escuela de cuchillo y pistas de la primera partida | `_lecciones`, `_pistas` y `_primerasGrande` en `lib/polvora.dart` |
+| Figuras del tablero de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
 | El salón, la luna y el público de Pólvora | `lib/polvora_salon.dart` |
 | Cómo anda cada pieza (`_camina`), cómo apuñala (`_apunala` y `_punaladas`), cómo remata a cámara lenta (`_remata`), cómo ataca cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` |
 
@@ -86,6 +89,11 @@ dan diez recetas justas. Y aun naciendo piezas, toda ronda acaba: desde la jugad
 `Arena.cota` (120 jugadas en un tablero de 5 × 6). Al cambiar una regla que toque lo que se guarda o se manda, sube la `version` de `Partida` y la `v` de `lib/red.dart`.
 
 ### Cómo se ajusta la dificultad de Pólvora
+
+En el tablero de 8 × 8, el nivel del móvil va de 0 a 12 (en pantalla, del 1 al 12). `Partida.ajusta` lo sube 0,8 si ganas y lo baja 1,2 si pierdes; tras un paseo de menos de 40 jugadas,
+una vez y media. Como baja más de lo que sube, se queda donde ganas unas seis de cada diez. Quien juega ve jugadas legales, jaque y piezas que caerían gratis; el móvil no hace trampas ni ve la suerte.
+
+En la aventura es parecido:
 
 `Viaje.tino` va de 0 a 12: sube al ganar sin perder a nadie y baja con cada derrota. De él salen cuántas jugadas ve la app y cuánta gente trae, y desde 4, también lo que sabe hacer.
 Antes de cada combate se dice cómo van a jugar. La medida que hay que cuidar es cuántas veces gana a la primera quien empieza: ningún combate debería bajar de la mitad.
@@ -120,6 +128,7 @@ Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un
 flutter test                                              # reglas, partidas enteras y tamaño de letras y botones
 FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora
+dart run herramientas/polvora.dart grande 40              # 8 × 8: cuánto gana cada tipo de jugador y en qué nivel se queda
 dart run herramientas/polvora.dart profundidad             # opciones por turno, remontadas y recetas que se usan
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
 dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la primera, combate a combate, quien empieza (o normal, experto)
@@ -129,4 +138,4 @@ dart run herramientas/poquer.dart                         # cuánto gana la app 
 dart run herramientas/poquer.dart consejos 65 texas        # cuánto gana quien hace siempre caso a los consejos
 ```
 
-Dibujos propios, salvo las caras y los palos del póker y los iconos de los menús de Empalizada: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`, `assets/aldea/`). Letras Inter, Jersey 15, Fraunces y Nunito, con licencia OFL (`assets/fuentes/`).
+Dibujos propios, salvo las caras y los palos del póker y los iconos de los menús de Empalizada: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`, `assets/aldea/`). Los iconos de los menús de Pólvora son de [game-icons.net](https://game-icons.net), de Lorc, Delapouite y otras personas, licencia CC BY 3.0 (`assets/polvora/`). Letras Inter, Jersey 15, Rakkas, Alegreya Sans, Fraunces y Nunito, con licencia OFL (`assets/fuentes/`).

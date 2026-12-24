@@ -270,6 +270,7 @@ void main() {
       final v = Viaje(semilla: 4)..marcas.add('prologo')..cap = 1;
       SharedPreferences.setMockInitialValues({'polvora_viaje:a_medias': jsonEncode(v.aJson())});
       await pon(t, (m) => MaterialApp(home: PolvoraPantalla(memoria: m)));
+      await toca(t, 'mas');
       await toca(t, 'hoy');
       expect(find.byType(PolvoraJuego), findsOneWidget);
     });
