@@ -1,6 +1,6 @@
 part of 'aldea_mapa.dart';
 
-/// El sitio al que has ido, dibujado: una losa que flota, sus rincones y quienes andan por ella.
+/// El sitio al que has ido, dibujado: la nieve, sus rincones y quienes andan por ella.
 /// Las piezas están en `aldea_parajes`; lo que pasa, en `aldea_visita`.
 
 /// Donde arde la hoguera de las otras aldeas.
@@ -37,11 +37,12 @@ class Estancia extends ChangeNotifier {
 
   void encuadra(Size s, double dt) {
     final minima = min(s.width / 420, s.height / 300);
-    if (escala == 0) escala = max(minima, min(s.width, s.height * .8) / 190);
+    if (escala == 0) escala = max(minima, max(1, (min(s.width, s.height * .8) / 260 * 2).round()) / 2);
     escala = escala.clamp(minima, 7);
     if (!suelta) vista = Offset.lerp(vista, iso(donde(Mundo.tu, a.visita?.tu ?? entrada), 10), dt)!;
     final w = max(0.0, 210 - s.width / escala / 2), h = s.height / escala / 2;
-    vista = Offset(vista.dx.clamp(-w, w), h > 150 ? 96 : vista.dy.clamp(min(96, h - 60), max(96, 240 - h)));
+    // Lo del fondo se puede bajar hasta que asome por debajo de la cabecera.
+    vista = Offset(vista.dx.clamp(-w, w), vista.dy.clamp(min(96, h - 230 / escala - 40), max(130, 240 - h)));
   }
 
   void arrastra(Offset d) {
@@ -52,7 +53,7 @@ class Estancia extends ChangeNotifier {
   Offset alDibujo(Offset o, Size s) => vista + (o - s.center(Offset.zero)) / escala;
   Persona? personaEn(Offset toque) {
     Persona? r;
-    var m = max(8.0, 22 / escala);
+    var m = max(8.0, 18 / escala);
     for (final p in gente) {
       final d = (iso(donde(p.id, p.sitio), 7) - toque).distance;
       if (d < m) {
@@ -92,19 +93,20 @@ class SitioPintor extends CustomPainter {
     m.encuadra(s, .12);
     final e = m.escala, verde = a.verde, h = v.hora, q = Paint()
       ..isAntiAlias = false
-      ..filterQuality = e < 1.05 ? FilterQuality.medium : FilterQuality.none;
+      ..filterQuality = e < .9 ? FilterQuality.medium : FilterQuality.none;
     c.save();
     c.clipRect(Offset.zero & s);
-    _cieloSitio(c, s, h, verde);
+    final clase = v.esAldea ? 'aldea' : a.lugares[a.tuya!.lugar].sitio.name, mar = clase == 'isla' || clase == 'faro';
+    c.drawRect(Offset.zero & s, Paint()..color = mar ? aguaMapa : verde ? pradoMapa : papelMapa);
     c
       ..translate(s.width / 2, s.height / 2)
       ..scale(e)
       ..translate(-m.vista.dx, -m.vista.dy);
-    final clase = v.esAldea ? 'aldea' : a.lugares[a.tuya!.lugar].sitio.name;
+    if (!mar) _motas(c, Rect.fromCenter(center: m.vista, width: s.width / e, height: s.height / e), q);
     c.drawImage(Parajes.suelo(clase, v.esAldea ? v.aldea + a.semilla : v.semilla, [for (final r in v.rincones) r.sitio], verde), -Parajes.pieSuelo, q);
 
     final (sx, sy, fuerza) = sol(h);
-    final tinta = verde ? const Color(0xFF2E5A3C) : const Color(0xFF3F5F86), filtro = ColorFilter.mode(tinta, BlendMode.srcIn), lisa = Paint()..color = tinta;
+    final tinta = verde ? const Color(0xFFB9C9B4) : const Color(0xFFB2C4CF), filtro = ColorFilter.mode(tinta, BlendMode.srcIn), lisa = Paint()..color = tinta;
     final cosas = <(double, void Function())>[], sombras = <void Function()>[];
     void tumba(ui.Image i, Offset en, Offset pie) => sombras.add(() => c
       ..save()
@@ -122,7 +124,7 @@ class SitioPintor extends CustomPainter {
     // ---- Lo que no se mueve: el borde, los rincones, los árboles y el trineo.
     for (final (k, r) in v.rincones.indexed) {
       final p = Parajes.de(r.que, !verde), o = iso(r.sitio), n = r.radio * .8, i = iso(Punto(-n, n)), f = iso(Punto(n, n)), d = iso(Punto(n, -n)), t = iso(Punto(-n, -n)), l = Offset(sx, sy) * p.alto * .8;
-      sombras.add(() => c.drawPath(Path()..addPolygon([o + i, o + f, o + f + l, o + d + l, o + t + l, o + t], true), lisa));
+      sombras.add(() => _arrastra(c, [o + i, o + f, o + d, o + t], l, lisa));
       cosas.add((r.sitio.x + r.sitio.y, () {
         if (m.elegido == k) c.drawPath(Path()..addPolygon([for (final q in [Punto(-r.radio, -r.radio), Punto(r.radio, -r.radio), Punto(r.radio, r.radio), Punto(-r.radio, r.radio)]) o + iso(q)], true), Paint()..color = brasa.withValues(alpha: .35));
         c.drawImage(p.i, (o - p.pie).roundedToPixel, q);
@@ -135,12 +137,12 @@ class SitioPintor extends CustomPainter {
         final alLargo = t == -1;
         cosas.add((x + y - .4, () => c.drawImage(Maquetas.muro(alLargo, 1, 2, !verde), (o - Maquetas.pieMuro).roundedToPixel, q)));
       } else {
-        final i = Maquetas.arbol(t, verde);
+        final i = Maquetas.arbol(t, verde, (x * 7).floor() % 3);
         tumba(i, o, Maquetas.pieArbol);
         cosas.add((x + y, () => c.drawImage(i, (o - Maquetas.pieArbol).roundedToPixel, q)));
       }
     }
-    suelta(Dibujos.de(a.tuya!.viaje == Viaje.barco ? 'barco1' : 'trineo'), const Punto(21.6, 21.8));
+    suelta(Dibujos.tinta(a.tuya!.viaje == Viaje.barco ? 'barco1' : 'trineo'), const Punto(21.6, 21.8));
     if (v.esAldea) {
       final o = iso(fuegoSitio);
       cosas.add((fuegoSitio.x + fuegoSitio.y, () => _llamas(c, o, false, m.reloj)));
@@ -178,15 +180,14 @@ class SitioPintor extends CustomPainter {
         // Dormidos asoman de la nieve: si no haces ruido, ahí se quedan.
         final corte = vivo ? 0.0 : (i.height * .42).roundToDouble(), p = (o + Offset(-i.width / 2, 2 - i.height + corte)).roundedToPixel;
         c.drawImageRect(i, Rect.fromLTWH(0, 0, i.width * 1.0, i.height - corte), Rect.fromLTWH(p.dx, p.dy, i.width * 1.0, i.height - corte), q);
-        if (!vivo) c.drawOval(Rect.fromCenter(center: o + const Offset(0, 1), width: 14, height: 5), Paint()..color = verde ? const Color(0xFF9A7350) : Colors.white);
+        if (!vivo) c.drawOval(Rect.fromCenter(center: o + const Offset(0, 1), width: 14, height: 5), Paint()..color = verde ? pradoMapa : papelMapa);
       }));
     }
     if (v.destino case final p? when v.aQuien < 0) {
       final z = iso(p), t = m.reloj % 1;
       cosas.add((-1, () => c.drawOval(Rect.fromCenter(center: z, width: 8 + t * 8, height: 4 + t * 4), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = brasa.withValues(alpha: 1 - t * .7))));
     }
-    c.saveLayer(Rect.fromLTWH(-220, -80, 440, 330), Paint()..color = Colors.black.withValues(alpha: fuerza));
-    c.clipPath(Path()..addPolygon([for (final (x, y) in const [(0.0, 0.0), (ladoSitio, 0.0), (ladoSitio, ladoSitio), (0.0, ladoSitio)]) iso(Punto(x, y))], true));
+    c.saveLayer(Rect.fromLTWH(-320, -80, 640, 400), Paint()..color = Colors.black.withValues(alpha: fuerza));
     for (final f in sombras) {
       f();
     }
@@ -228,8 +229,8 @@ class SitioPintor extends CustomPainter {
     c.restore();
     _voces(c, s, v);
     if (!quieto && !verde) {
-      final f = Paint()..color = Colors.white.withValues(alpha: .85);
-      for (var k = 0; k < 40; k++) {
+      final f = Paint()..color = sombraMapa.withValues(alpha: .7);
+      for (var k = 0; k < 22; k++) {
         c.drawRect(Rect.fromLTWH((k * 97.3 + m.reloj * 9 + sin(m.reloj + k) * 8) % s.width, (k * 53.7 + m.reloj * (22 + k % 5 * 9)) % s.height, 2.0 + k % 2, 2.0 + k % 2), f);
       }
     }
@@ -265,24 +266,14 @@ class SitioPintor extends CustomPainter {
     }
   }
 
-  void _cieloSitio(Canvas c, Size s, double h, bool verde) {
-    final dia = verde ? const Color(0xFF8DBBA0) : const Color(0xFFA9C4C9), tarde = const Color(0xFFF2AC84), noche = const Color(0xFF31405F);
-    c.drawRect(Offset.zero & s, Paint()..color = h > 19.5 ? noche : h > 18 ? Color.lerp(tarde, noche, (h - 18) / 1.5)! : h > 16 ? Color.lerp(dia, tarde, (h - 16) / 2)! : dia);
-    final q = Paint()..color = Colors.white.withValues(alpha: .5);
-    for (var n = 0; n < 4; n++) {
-      final w = 64.0 * (2 + n % 2), x = (n * 173 + m.reloj * (3 + n)) % (s.width + w * 2) - w;
-      c.drawImageRect(Maquetas.nube(n % 2), const Rect.fromLTWH(0, 0, 64, 22), Rect.fromLTWH(x, s.height * (.1 + .24 * n), w, w * 22 / 64), q);
-    }
-  }
-
   /// Se va la luz: queda la de los faroles que lleváis, y en las aldeas, la del fuego.
   void _oscurece(Canvas c, Visita v, Aldea a) {
     final h = v.hora, n = ((h - 17) / 2.2).clamp(0.0, 1.0), dorada = max(0.0, 1 - (h - 17.4).abs() / 1.8);
     const todo = Rect.fromLTWH(-600, -600, 1200, 1500);
-    if (dorada > 0) c.drawRect(todo, Paint()..blendMode = BlendMode.softLight..color = const Color(0xFFFF9A4A).withValues(alpha: .34 * dorada));
+    if (dorada > 0) c.drawRect(todo, Paint()..blendMode = BlendMode.multiply..color = Color.lerp(Colors.white, const Color(0xFFFFEEDF), dorada)!);
     if (n <= 0) return;
     c.saveLayer(todo, Paint());
-    c.drawRect(todo, Paint()..color = const Color(0xFF131C40).withValues(alpha: .72 * n));
+    c.drawRect(todo, Paint()..color = const Color(0xFF1B2A52).withValues(alpha: .8 * n));
     void luz(Offset o, double r, double f) => c
       ..save()
       ..translate(o.dx, o.dy)
@@ -343,7 +334,7 @@ class NochePintor extends CustomPainter {
     q.color = Colors.white;
     for (var k = 0; k < 9; k++) {
       final x = (k - 4) * 17.0 + z.nextInt(8);
-      if (x.abs() > 20) c.drawImage(Maquetas.arbol(k % 4, false), (Offset(x, 1 + z.nextInt(4).toDouble()) - Maquetas.pieArbol).roundedToPixel, q);
+      if (x.abs() > 20) c.drawImage(Maquetas.arbol(k % 4, false, k % 3), (Offset(x, 1 + z.nextInt(4).toDouble()) - Maquetas.pieArbol).roundedToPixel, q);
     }
     c.drawRect(const Rect.fromLTWH(-600, -600, 1200, 610), Paint()..color = const Color(0xFF131C40).withValues(alpha: .45));
     c.drawRect(Rect.fromLTWH(-w, 0, w * 2, 60), Paint()..color = const Color(0xFF7E8DB5));

@@ -39,6 +39,14 @@ class Maqueta extends Lienzo {
   /// Dónde cae el punto (0, 0) del suelo.
   final int ox, oy;
 
+  /// Lo de fuera va a tres tintas. Lo de dentro de las casas y la gente, a color.
+  bool aColor = false;
+  @override
+  ui.Image imagen({bool espejo = false, int desde = 0}) {
+    if (!aColor) entinta();
+    return super.imagen(espejo: espejo, desde: desde);
+  }
+
   /// Lo que pasa de esta altura no se pinta: así se ve un edificio a medio levantar.
   double tope = 999;
 
@@ -149,7 +157,7 @@ class Maquetas {
   static final _hechas = <String, ui.Image>{};
 
   /// Dónde pisa el centro del edificio dentro de su imagen.
-  static const pie = Offset(42, 126), pieRuina = Offset(52, 132), pieArbol = Offset(14, 40), pieMuro = Offset(13, 46), piePasarela = Offset(22, 28), pieEsquina = Offset(24, 72), piePuerta = Offset(32, 66);
+  static const pie = Offset(42, 126), pieRuina = Offset(52, 132), pieArbol = Offset(16, 60), pieMuro = Offset(13, 46), piePasarela = Offset(22, 28), pieEsquina = Offset(24, 72), piePuerta = Offset(32, 66);
 
   /// `parte`: cuánto lleva levantado, de 0 a 4. `tono`, el color del tejado de las casas.
   static ui.Image edificio(Edificio e, {int nivel = 1, int parte = 4, bool nevado = true, int tono = 0}) => _alzado(e, nivel, parte, nevado, tono).i;
@@ -306,122 +314,60 @@ class Maquetas {
         return l.imagen();
       }();
 
-  /// Pinos nevados de cinco tallas; en primavera, algunos son robles.
-  static ui.Image arbol(int talla, bool verde) => _hechas['a$talla$verde'] ??= () {
-        final l = Maqueta(28, 44, pieArbol.dx.toInt(), pieArbol.dy.toInt()), z = Random(talla), h = 17 + talla * 4, x = l.ox, y = l.oy;
-        if (verde && talla.isEven) {
-          final r = h * .34;
-          l.caja(x - 1, y - 7, 3, 8, const Color(0xFF8E3A3F));
-          for (var j = -r; j <= r; j++) {
-            for (var i = -r * 1.1; i <= r * 1.1; i++) {
-              final d = sqrt(i * i * .82 + j * j) + sin(i * 2 + j) * .6;
-              if (d <= r) l.punto(x + i, y - r - 5 + j, (i * 2 + j * 3).round() % 7 == 0 && i + j < 1 ? const Color(0xFFFFD27A) : i + j < -r * .4 ? const Color(0xFF8FCB6A) : i + j > r * .5 ? const Color(0xFF2F6E57) : const Color(0xFF549A62));
-            }
-          }
-          l.contorno();
-          return l.imagen();
-        }
-        l.caja(x - 1, y - 2, 2, 3, const Color(0xFF4A3024));
-        // Un abeto: faldas de ramas, cada una más ancha, con la nieve posada encima y la sombra debajo.
-        const alta = 6;
-        final claro = verde ? const Color(0xFF6BAA5E) : const Color(0xFF4E8076), medio = verde ? const Color(0xFF3F7F58) : const Color(0xFF365F63), hondo = verde ? const Color(0xFF2A5A48) : const Color(0xFF25424E);
-        for (var k = 0; k < h - 2; k++) {
-          final f = k ~/ alta, r = k % alta, m = (.4 + f * 1.25 + r * (.75 + f * .07)).round(), copo = z.nextInt(2);
+  /// Lo que mide cada talla de árbol.
+  static const alturas = [11, 17, 25, 37, 54];
+
+  /// Abetos de cinco tallas y tres siluetas, en blanco y negro: ramas de tinta y la nieve que se les queda encima.
+  static ui.Image arbol(int talla, bool verde, [int silueta = 0]) => _hechas['a$talla$verde$silueta'] ??= () {
+        final h = alturas[talla.clamp(0, 4)], x = pieArbol.dx.toInt(), y = pieArbol.dy.toInt(), l = Lienzo(x * 2 + 1, y + 3), z = Random(talla * 7 + silueta), ancho = h * const [.2, .15, .24][silueta] + 1.4, piso = 4 + talla ~/ 3;
+        // Una mancha pálida al pie, donde la nieve se hunde.
+        l.elipse(x.toDouble(), y.toDouble(), ancho * .8, 2.4, (u, v) => const Color(0xFFE3EAEE));
+        for (var k = 0; k < h; k++) {
+          final r = k % piso, m = (ancho * (k / h) * (.6 + .4 * r / (piso - 1)) + z.nextDouble() * 1.2).round();
           for (var i = -m; i <= m; i++) {
-            final u = m == 0 ? 0.0 : i / m, cae = r == alta - 1 || k == h - 3;
-            final c = !verde && r < (u < -.2 ? 3 + copo : u < .35 ? 2 : 1 + (i + f) % 2) && k > 0 ? (u < .35 ? Colors.white : const Color(0xFFC3D3DF)) : cae ? hondo : u < -.3 ? claro : u < .4 ? medio : hondo;
-            if (cae && i.abs() < m && (i + f) % 3 == 0) continue;
-            l.punto(x + i, y - h + k, c);
+            // Copos gordos arriba de cada rama; tinta por debajo, en el borde y en el tronco.
+            final copo = _azar((i + k ~/ 3) ~/ 2 + talla * 5, k ~/ 2 + silueta * 9), nieve_ = i.abs() < m && copo < const [.72, .55, .34, .3, .3, .3][r] * (verde ? .5 : 1) && (i != 0 || r == 0);
+            l.punto(x + i, y - h + k, nieve_ ? papelMapa : negroMapa);
           }
         }
-        l.contorno();
+        l.caja(x, y - 1, 1, 2, negroMapa);
         return l.imagen();
       }();
 
-  /// El margen de la isla dentro de su imagen: el punto (0, 0) del mapa.
+  /// El margen del suelo dentro de su imagen: el punto (0, 0) del mapa.
   static const pieIsla = Offset(456, 54);
 
-  /// La isla entera: el suelo, los cerros y el corte de tierra. Solo cambia si crece el muro.
+  /// Lo poco que se pinta en la nieve: motas, el lago helado por la orilla y los cortados. Lo demás es papel.
   static ui.Image isla(int semilla, {bool verde = false, int radio = 11}) => _hechas['isla$semilla$verde$radio'] ??= () {
-        final muroA = 28 - radio, muroB = 28 + radio, l = Maqueta(912, 574, pieIsla.dx.toInt(), pieIsla.dy.toInt());
-        final suelo = verde ? const Color(0xFF8FBF6A) : nieve, claro = verde ? const Color(0xFFA6D07A) : Colors.white, sombra = verde ? const Color(0xFF6FA257) : const Color(0xFFCBD8E2), tierra = verde ? const Color(0xFFCBB083) : const Color(0xFFE2D5C8), barro = verde ? const Color(0xFFB28F66) : const Color(0xFFCDB49C);
-        const caminos = [(Punto(28, 39), Punto(15, 45)), (Punto(39, 28), Punto(46, 12)), (Punto(28, 17), Punto(28, 0)), (Punto(17, 28), Punto(0, 24)), (Punto(28, 39), Punto(30, 56)), (Punto(39, 28), Punto(56, 31)), (Punto(28, 39), Punto(45, 45)), (Punto(17, 28), Punto(15.5, 9))];
-        double alCamino(Punto p) {
-          var m = 99.0;
-          for (final (a, b) in caminos) {
-            final dx = b.x - a.x, dy = b.y - a.y, t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
-            m = min(m, p.a(Punto(a.x + dx * t, a.y + dy * t + sin(t * 9) * .5)));
-          }
-          return m;
-        }
-
-        Color pinta(double x, double y, int u, int v) {
-          final d = lago(x, y), tr = (u + v).isEven;
-          if (d < 1) {
-            if (d > .97) return verde ? const Color(0xFFE8D6A0) : Colors.white;
-            if (d > .92) return verde ? const Color(0xFF9FD8CF) : const Color(0xFFDDEFF5);
-            if (d > .82) return const Color(0xFF78B4C6);
-            final onda = (u + (sin(v * .5) * 7).round()) % 31 < 7 && v % 7 == 0;
-            return onda ? const Color(0xFF8CC7D4) : d < .5 ? const Color(0xFF2F7487) : const Color(0xFF45899E);
-          }
-          final m = _mancha(x * .55 + semilla % 97, y * .55);
-          if (x > muroA && x < muroB && y > muroA && y < muroB) {
-            // El suelo pisado: más barro cuanto más cerca del fuego y de los caminos.
-            final b = min(Punto(x, y).a(centro) / 6, min((x - 28).abs(), (y - 28).abs()) / 1.5) + (m - .5) * 1.1;
-            return b < .55 || b < .8 && tr ? barro : b < 1.1 || b < 1.35 && tr ? tierra : _azar(u, v) > .985 ? sombra : mezcla(tierra, .45);
-          }
-          final c = alCamino(Punto(x, y)) + (m - .5) * .5;
-          if (c < .5 || c < .8 && tr) return tierra;
-          if (verde && x > 40 && x < 54 && y > 20 && y < 27) return (x * 2).floor().isEven ? const Color(0xFFF0C04E) : const Color(0xFFDBA23A);
-          if (verde && x > 42 && x < 54 && y > 33 && y < 39) return (y * 2).floor().isEven ? const Color(0xFF9A6A48) : const Color(0xFF7FB35A);
-          return _azar(u, v) > .992 ? sombra : m > .68 || m > .64 && tr ? claro : m < .13 ? sombra : m < .17 && tr ? sombra : suelo;
-        }
-
-        for (var v = 0; v < 448; v++) {
-          for (var u = -448; u < 448; u++) {
-            final p = desdeIso(Offset(u + .5, v + .5));
+        final l = Lienzo(912, 574), ox = pieIsla.dx.toInt(), oy = pieIsla.dy.toInt(), papel = verde ? pradoMapa : papelMapa, agua = verde ? const Color(0xFFC3DCE0) : aguaMapa;
+        for (var v = -40; v < 518; v++) {
+          for (var u = -456; u < 456; u++) {
+            final p = desdeIso(Offset(u + .5, v + .5)), d = u < -180 ? lago(p.x, p.y) : 9.0;
+            if (d < 1) {
+              final onda = (u + (sin(v * .5) * 9).round()) % 43 < 8 && v % 9 == 0;
+              l.punto(ox + u, oy + v, d > .985 ? negroMapa : d > .955 && (u + v).isEven ? sombraMapa : onda && d < .9 ? papelMapa : agua);
+              continue;
+            }
             if (p.x < 0 || p.y < 0 || p.x >= lado || p.y >= lado) continue;
             final z = relieve(p.x, p.y).round();
-            if (z > 0) {
-              // El cortado: roca a vetas, clara donde da la luz y con nieve en los salientes.
-              final luz = relieve(p.x, p.y + .5) < z, borde = luz || relieve(p.x + .5, p.y) < z;
-              for (var t = 0; t < z; t++) {
-                final k = _mancha(u / 5, t / 3), veta = (t + (_mancha(u / 9, 4) * 5).floor()) % 6;
-                final c = k > .74 ? (verde ? const Color(0xFF7FA35A) : Colors.white) : veta == 0 ? const Color(0xFF5F667A) : veta == 3 ? const Color(0xFFA9B1C2) : const Color(0xFF868EA2);
-                l.punto(l.ox + u, l.oy + v - t, mezcla(c, luz ? (t < 2 ? -.25 : 0) : -.3));
-              }
-              l.punto(l.ox + u, l.oy + v - z, borde ? claro : pinta(p.x, p.y, u, v));
-            } else {
-              l.punto(l.ox + u, l.oy + v, pinta(p.x, p.y, u, v));
+            if (z == 0) continue;
+            // El cortado, rayado a pluma. Arriba, nieve.
+            final sur = relieve(p.x, p.y + .5) < z, este = relieve(p.x + .5, p.y) < z;
+            for (var t = 0; t < z; t++) {
+              final k = _mancha(u / 3.2, t / 7);
+              l.punto(ox + u, oy + v - t, sur || este ? (k > .8 ? negroMapa : k > .5 ? sombraMapa : papel) : papel);
             }
+            l.punto(ox + u, oy + v - z, (sur || este) && _azar(u ~/ 4, v ~/ 2) > .5 ? negroMapa : papel);
           }
         }
-        // Matas y pisadas sueltas.
-        final z = Random(semilla + 5);
-        for (var k = 0; k < 420; k++) {
-          final x = z.nextDouble() * lado, y = z.nextDouble() * lado;
-          if (lago(x, y) < 1.08 || relieve(x, y) > 0 || relieve(x + 1, y + 1) > 0 || x > muroA - 1 && x < muroB + 1 && y > muroA - 1 && y < muroB + 1) continue;
-          final o = iso(Punto(x, y));
-          l.pon(verde ? const ['.a.a', 'a.a.'] : const ['.aa.', 'a..a'], l.ox + o.dx.round(), l.oy + o.dy.round() - 3, {'a': verde ? const Color(0xFF4F8A4A) : const Color(0xFFA9BCCB)});
-        }
-        // El corte de la isla: nieve que asoma, tierra, roca y, donde llega el lago, cascada.
-        double fondo(double i) => 27 + _mancha(i / 14, 3) * 14 + _mancha(i / 4, 8) * 6;
-        Color? corte(int s, int t0, bool derecha) {
-          final t = 52 - 1 - t0, x = derecha ? 56.0 : s / 8, y = derecha ? 56 - s / 8 : 56.0;
-          if (lago(x, y - .1) < .95) {
-            return t > 44 - (s % 7) * 2 ? ((s + t).isEven && t < 50 ? const Color(0xFFBFE3EA) : null) : t < 2 ? Colors.white : (s + (t ~/ 9)) % 5 == 0 ? Colors.white : (s * 3 + t ~/ 5) % 7 < 2 ? const Color(0xFF9AD0DC) : const Color(0xFF5CA3B7);
-          }
-          if (t > fondo(s + (derecha ? 500 : 0))) return null;
-          if (t < 3 + _mancha(s / 3, 1) * 5) return derecha ? (verde ? const Color(0xFF6FA257) : const Color(0xFFD6E0E8)) : (verde ? const Color(0xFF86B862) : Colors.white);
-          final capa = t + _mancha(s / 11, 6) * 6, roca = _azar(s ~/ 6, t ~/ 4) > .86;
-          final c = roca ? const Color(0xFFB9A79A) : capa < 13 ? const Color(0xFFE8935A) : capa < 23 ? const Color(0xFFD0604F) : const Color(0xFF8E3F4C);
-          return mezcla(c, (t % 5 == 0 && s % 9 < 5 ? -.16 : 0) + (derecha ? .1 : -.14));
-        }
+        return l.imagen();
+      }();
 
-        l
-          ..izq(0, 56, 448, -52, 0, (s, t) => corte(s, t, false))
-          ..der(56, 56, 448, -52, 0, (s, t) => corte(s, t, true))
-          ..contorno();
+  static ui.Image motas() => _hechas['motas'] ??= () {
+        final l = Lienzo(240, 240), z = Random(4);
+        for (var k = 0; k < 150; k++) {
+          l.punto(z.nextInt(240), z.nextInt(240), const [Color(0xFFDDE5EA), Color(0xFFE6ECF0), Color(0xFFCCD7DE)][k % 3]);
+        }
         return l.imagen();
       }();
 
@@ -439,40 +385,14 @@ class Maquetas {
       if (n < 12) continue;
       final p = Punto((k % ancho) / 2 + .25, (k ~/ ancho) / 2 + .25);
       if (lago(p.x, p.y) < 1.05) continue;
-      final o = iso(p) + pieIsla, mucho = min(1.0, n / 70), empedrado = piedra_ && n > 55 && a.dentro(p);
-      for (var v = -2; v < 2; v++) {
-        final w = v == -1 || v == 0 ? 5 : 2;
-        for (var u = -w; u < w; u++) {
-          final x = (o.dx + u).floor(), y = (o.dy + v).floor(), r = _azar(x, y);
-          if (!empedrado && r > .35 + mucho * .65) continue;
-          final c = empedrado ? ((x ~/ 3 + y ~/ 2) % 2 == 0 ? const Color(0xFFB3B0B4) : const Color(0xFF9A98A2)) : verde ? const Color(0xFFBE9C70) : mucho > .6 ? const Color(0xFFC9AE96) : const Color(0xFFD9C8B8);
-          l.punto(x, y, empedrado && x % 3 == 0 ? const Color(0xFF85838F) : c);
-        }
+      // Huellas sueltas: más juntas cuanto más se pasa. En un pueblo, el suelo se empiedra.
+      final o = iso(p) + pieIsla, mucho = min(1.0, n / 90), empedrado = piedra_ && n > 55 && a.dentro(p);
+      for (var h = 0; h < 5; h++) {
+        final r = _azar(k + h * 31, h), g = _azar(h * 17, k);
+        if (r > .12 + mucho * .5) continue;
+        l.caja((o.dx + r * 20 % 9 - 4).floor(), (o.dy + g * 5 - 2).floor(), empedrado ? 3 : 2, 1, empedrado || mucho > .7 ? sombraMapa : const Color(0xFFD5DFE5));
       }
     }
     return _caminos = l.imagen();
   }
-
-  /// Una esquina de puntos, para el fondo.
-  static ui.Image trama() => _hechas['trama'] ??= () {
-        final l = Lienzo(64, 64);
-        for (var y = 0; y < 64; y++) {
-          for (var x = 0; x < 64; x++) {
-            final d = sqrt((64 - x) * (64 - x) + (64 - y) * (64 - y));
-            if (d > 66 && (d > 78 ? (x + y).isEven : x.isEven && y.isEven)) l.punto(x, y, const Color(0x22000000));
-          }
-        }
-        return l.imagen();
-      }();
-  static ui.Image nube(int n) => _hechas['nube$n'] ??= () {
-        final l = Lienzo(64, 22);
-        for (final (x, y, r) in n == 0 ? const [(16, 14, 7), (28, 10, 9), (42, 13, 7), (52, 16, 4)] : const [(12, 15, 5), (24, 12, 7), (36, 15, 5)]) {
-          for (var j = -r; j <= r; j++) {
-            for (var i = -r; i <= r; i++) {
-              if (i * i + j * j <= r * r && y + j < 19) l.punto(x + i, y + j, j > r * .3 ? const Color(0xCCDCE6EA) : const Color(0xE6FFFFFF));
-            }
-          }
-        }
-        return l.imagen();
-      }();
 }

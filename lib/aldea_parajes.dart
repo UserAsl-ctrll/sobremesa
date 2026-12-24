@@ -6,7 +6,7 @@ part of 'aldea_maqueta.dart';
 
 typedef Pieza = ({ui.Image i, Offset pie, double alto});
 
-const _hierroP = Color(0xFF6F737E), _cemento = Color(0xFFC9C4BC), _oxido = Color(0xFFA85B35), _aguaP = Color(0xFF45899E);
+const _hierroP = Color(0xFF6F737E), _cemento = Color(0xFFC9C4BC), _oxido = Color(0xFFA85B35);
 
 class Parajes {
   static final _piezas = <String, Pieza>{};
@@ -33,13 +33,11 @@ class Parajes {
         return (i: l.imagen(), pie: const Offset(60, 118), alto: alto);
       }();
 
-  /// El suelo: una losa que flota, con sus caminos de la entrada a cada rincón. `clase` es el nombre del sitio, o 'aldea'.
+  /// Las marcas del suelo: los caminos de la entrada a cada rincón, y la costa donde la hay. Lo demás es papel. `clase` es el nombre del sitio, o 'aldea'.
   static ui.Image suelo(String clase, int semilla, List<Punto> hasta, bool verde) => _suelos['$clase$semilla$verde'] ??= () {
-        const n = ladoSitio, canto = 30;
-        final l = Maqueta(400, 236, pieSuelo.dx.toInt(), pieSuelo.dy.toInt()), s = semilla % 89 * 1.0;
-        final base = verde ? const Color(0xFF8FBF6A) : nieve, claro = verde ? const Color(0xFFA6D07A) : Colors.white, sombra = verde ? const Color(0xFF6FA257) : const Color(0xFFCBD8E2);
+        const n = ladoSitio;
+        final l = Lienzo(400, 236), ox = pieSuelo.dx.toInt(), oy = pieSuelo.dy.toInt(), s = semilla % 89 * 1.0, papel = verde ? pradoMapa : papelMapa;
         final asfalto = const {'barrio', 'hospital', 'biblioteca', 'cuartel'}.contains(clase), mar = clase == 'isla' || clase == 'faro';
-        final via = asfalto ? const Color(0xFF8E94A3) : clase == 'aldea' ? const Color(0xFFD9BE98) : const Color(0xFFCDB592);
         double alCamino(double x, double y) {
           var m = 99.0;
           for (final p in hasta) {
@@ -52,51 +50,23 @@ class Parajes {
           return m;
         }
 
-        Color pinta(double x, double y, int u, int v) {
-          final m = _mancha(x * .6 + s, y * .6), tr = (u + v).isEven, borde = [x, y, n - x, n - y].reduce(min) + (m - .5) * 2.4;
-          if (mar && borde < 1.9 && Punto(x, y).a(entrada) > 4) {
-            if (borde > 1.65) return Colors.white;
-            if (borde > 1.35) return const Color(0xFFBFE0E8);
-            // Placas de hielo a la deriva.
-            if (clase == 'isla' && _mancha(x * 1.4 + 5, y * 1.4) > .62) return tr ? Colors.white : nieve2;
-            return (u + (sin(v * .5) * 7).round()) % 23 < 5 && v % 5 == 0 ? const Color(0xFF8CC7D4) : _aguaP;
-          }
-          final c = alCamino(x, y) + (m - .5) * .5;
-          if (c < .75) {
-            if (asfalto && c < .08 && (u ~/ 6).isEven) return Colors.white;
-            return _mancha(x * 1.7 + 4, y * 1.7) > .62 && !verde ? claro : _azar(u, v) > .96 ? mezcla(via, -.2) : via;
-          }
-          if (c < 1 && tr) return via;
-          if (clase == 'granja' && x < 10.5 && y > 15.5 && x > 1.5 && y < 23 && borde > .8) return (y * 2).floor().isEven ? const Color(0xFFB08B68) : base;
-          if (clase == 'faro' && m > .6) return m > .66 ? const Color(0xFF8D94A6) : const Color(0xFFA9B1C2);
-          return _azar(u, v) > .992 ? sombra : m > .68 || m > .64 && tr ? claro : m < .13 || m < .17 && tr ? sombra : base;
-        }
-
         for (var v = 0; v < n * 8; v++) {
           for (var u = -(n * 8).toInt(); u < n * 8; u++) {
-            final p = desdeIso(Offset(u + .5, v + .5));
-            if (p.x < 0 || p.y < 0 || p.x >= n || p.y >= n) continue;
-            l.punto(l.ox + u, l.oy + v, pinta(p.x, p.y, u, v));
+            final p = desdeIso(Offset(u + .5, v + .5)), x = p.x, y = p.y;
+            if (x < 0 || y < 0 || x >= n || y >= n) continue;
+            final m = _mancha(x * .6 + s, y * .6), borde = [x, y, n - x, n - y].reduce(min) + (m - .5) * 2.4;
+            if (mar && borde < 1.9 && p.a(entrada) > 4) {
+              if (borde > 1.75) l.punto(ox + u, oy + v, negroMapa);
+              if (borde < 1.3 && clase == 'isla' && _mancha(x * 1.4 + 5, y * 1.4) > .62) l.punto(ox + u, oy + v, papelMapa);
+              continue;
+            }
+            if (mar) l.punto(ox + u, oy + v, papel);
+            final c = alCamino(x, y) + (m - .5) * .3;
+            // Una calle son dos bordillos y su raya; una vereda, huellas.
+            final raya = asfalto ? c > .68 && c < .82 || c < .07 && (u ~/ 5).isEven : c < .6 && v.isEven && _azar(u ~/ 2, v) > .8;
+            final surco = clase == 'granja' && x < 10.5 && y > 15.5 && x > 1.5 && y < 23 && (y * 2) % 1 < .2;
+            if (raya || surco) l.punto(ox + u, oy + v, sombraMapa);
           }
-        }
-        // El canto de la losa: nieve que cuelga, tierra y roca a vetas, que se deshace por abajo.
-        Color? pared(int q, int t, double luz) {
-          final h = canto - t, d = canto * (.55 + .45 * _mancha(q / 13 + s, 3));
-          if (h > d) return null;
-          if (h < 4 + _mancha(q / 5, 8) * 5) return mezcla(claro, luz * .4);
-          if (mar) return mezcla(h < 14 ? _aguaP : const Color(0xFF2F7487), luz);
-          final veta = (h + (_mancha(q / 9, 4) * 5).floor()) % 7;
-          return mezcla(h < 13 ? const Color(0xFF9A7350) : veta == 0 ? const Color(0xFF5F667A) : const Color(0xFF868EA2), luz + (veta == 3 ? .15 : 0));
-        }
-
-        final w = (n * 8).toInt();
-        l
-          ..izq(0, n, w, -canto, 0, (q, t) => pared(q, t, -.05))
-          ..der(n, n, w, -canto, 0, (q, t) => pared(q + 300, t, -.3));
-        final z = Random(semilla + 5);
-        for (var k = 0; k < 90; k++) {
-          final o = iso(Punto(1.5 + z.nextDouble() * (n - 3), 1.5 + z.nextDouble() * (n - 3)));
-          l.pon(verde ? const ['.a.a', 'a.a.'] : const ['.aa.', 'a..a'], l.ox + o.dx.round(), l.oy + o.dy.round() - 3, {'a': verde ? const Color(0xFF4F8A4A) : const Color(0xFFA9BCCB)});
         }
         return l.imagen();
       }();

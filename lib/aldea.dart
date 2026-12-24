@@ -195,12 +195,12 @@ class _Rotulo extends StatelessWidget {
   }
 }
 
-/// El campamento de lejos, quieto, al caer la tarde y con las luces recién encendidas. Se calcula una sola vez.
+/// El campamento de lejos, quieto, a media mañana y con todas las curiosidades puestas. Se calcula una sola vez.
 class PaisajeAldea extends StatelessWidget {
   const PaisajeAldea({super.key});
   static final Mundo _m = () {
     final a = Aldea(semilla: 11);
-    while (a.hora < 18.9) {
+    while (a.hora < 11) {
       a.tic();
     }
     return Mundo(a, 11, lejos: true);
@@ -338,6 +338,9 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
       if (a.dia != _dia) {
         _dia = a.dia;
         _guarda();
+        if (a.dia <= gracias.length && !a.fuera && widget.memoria.numero('aldea_gracias', 0) >> (a.dia - 1) & 1 == 0) {
+          _di('Hay algo raro en la nieve, ${mundo.rumboDe(a.dia - 1)}. Tócalo.');
+        }
         if (a.ciclo != _ciclo) {
           _debe = 0;
           unawaited(_otroInvierno());
@@ -396,9 +399,23 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     final p = mundo.enPunto(o), b = p == null ? mundo.bichoEn(o) : null;
     if (p != null || b != null) return _toca(p?.id ?? b!.id);
     if (_tocada >= 0) _suelta();
+    final g = mundo.graciaEn(o);
+    if (g >= 0) return _curiosea(g);
     if (!a.enPie) return setState(() => _di('Todavía no te tienes en pie.'));
     a.ve(desdeIso(o));
     _anda();
+  }
+
+  /// Una de las cosas raras que hay por la nieve. Se apunta cuáles has visto, de una partida a otra.
+  void _curiosea(int k) {
+    toque();
+    final eran = widget.memoria.numero('aldea_gracias', 0), son = eran | 1 << k;
+    if (son != eran) {
+      widget.memoria.ponNumero('aldea_gracias', son);
+      Sonido.toca('poder');
+    }
+    final n = [for (var i = 0; i < gracias.length; i++) if (son >> i & 1 == 1) i].length;
+    setState(() => _di('${gracias[k].frase(a)}\nCuriosidad $n de ${gracias.length}'));
   }
 
   /// Has llegado hasta quien buscabas.
@@ -546,6 +563,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
         body: a.visita != null ? _EnSitio(a, key: ValueKey(a.visita), alSalir: _salesDelSitio, alGuardar: _guarda) : a.fuera ? _camino(asunto) : LayoutBuilder(builder: (context, z) {
           final s = z.biggest;
           _alto = s.height;
+          mundo.finura = MediaQuery.devicePixelRatioOf(context);
           return Stack(children: [
             Positioned.fill(
               child: GestureDetector(
@@ -695,7 +713,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with SingleTickerProviderStateM
     final cerca = mundo.escala > mundo.justa(s) * 1.4;
     return Column(mainAxisSize: MainAxisSize.min, children: [
       for (final (n, (t, i, f)) in [
-        (cerca ? 'Alejar' : 'Acercar', cerca ? 'i_menos' : 'i_mas', () => cerca ? mundo.escala = mundo.justa(s) : mundo.escala *= 2),
+        (cerca ? 'Alejar' : 'Acercar', cerca ? 'i_menos' : 'i_mas', () => cerca ? mundo.escala = mundo.justa(s) : mundo.escala = mundo.justa(s) * 3),
         ('Ir a donde estás', 'i_centro', () => mundo.mira(a.yo.sitio)),
       ].indexed)
         Padding(

@@ -29,7 +29,8 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | La gente, los tratos, las conversaciones y las escenas de las otras aldeas | `lib/aldea_ajena.dart` |
 | Cómo se ven las ruinas y las otras aldeas | Cada pieza, en `lib/aldea_parajes.dart`; la cámara y el pintado, en `lib/aldea_sitio.dart`; botones y paneles, en `lib/aldea_camino.dart` |
 | Cómo crece la aldea de Empalizada: quién hace qué, qué se construye y por qué, el muro, las camas y por dónde se anda | `lib/aldea_evolucion.dart`. Los sectores, las etapas y lo que cuesta cada nivel son números en `lib/aldea_datos.dart` |
-| Edificios, interiores y muro de Empalizada | `lib/aldea_edificios.dart`, en isométrico. Un edificio nuevo es un caso más en `_levanta`, con tres piezas: `izq` (pared al sur), `der` (pared al este) y `manto` (tejados y suelos). La isla y las ruinas, en `lib/aldea_maqueta.dart` |
+| Edificios, interiores y muro de Empalizada | `lib/aldea_edificios.dart`, en isométrico. Un edificio nuevo es un caso más en `_levanta`, con tres piezas: `izq` (pared al sur), `der` (pared al este) y `manto` (tejados y suelos). El suelo, los árboles y las ruinas, en `lib/aldea_maqueta.dart`. En el mapa todo eso va a tres tintas, sin hacer nada más |
+| Las curiosidades de la nieve de Empalizada | `lib/aldea_gracias.dart`: una lista. Añadir una es añadir una entrada al final |
 | De qué habla la gente de Empalizada | `lib/aldea_charla.dart`: una lista de temas. Añadir uno es añadir una entrada |
 | Cómo cambia de carácter la gente de Empalizada, y cuándo una ley se vuelve costumbre | `lib/aldea_mente.dart`: la tabla `_huellas` dice qué deja cada vivencia |
 | Cómo se entiende cada noticia y cómo corre | `lib/aldea_hechos.dart`: la tabla `sucesos` tiene las lecturas de cada hecho |

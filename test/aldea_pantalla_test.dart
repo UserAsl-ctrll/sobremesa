@@ -170,7 +170,7 @@ void main() {
       if (q != p) q.sitio = const Punto(20, 20);
     }
     // La vista empieza centrada en la hoguera.
-    final r = t.getRect(k('mapa')), e = min(r.width, r.height * .8) / 205;
+    final r = t.getRect(k('mapa')), e = max(1, min(r.width, r.height * .8) / 350).roundToDouble();
     await t.tapAt(r.center + (iso(const Punto(28, 33), 6) - iso(centro)) * e);
     await t.pumpAndSettle();
     expect(k('barra_persona'), findsOneWidget);
@@ -185,7 +185,7 @@ void main() {
     testWidgets('se anda, se habla, se promete y se regala en ${tam.width.toInt()} con letra $letra', (t) async {
       final a = Aldea(semilla: 3)..comida = 200..madera = 200;
       await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
-      final r = t.getRect(k('mapa')), e = min(r.width, r.height * .8) / 205;
+      final r = t.getRect(k('mapa')), e = max(1, min(r.width, r.height * .8) / 350).roundToDouble();
       Offset en(Punto p, [double alto = 0]) => r.center + (iso(p, alto) - iso(centro)) * e;
       Future<void> pasa(bool Function() f, [int n = 120]) async {
         for (var i = 0; i < n && !f(); i++) {

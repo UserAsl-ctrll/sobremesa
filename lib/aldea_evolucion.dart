@@ -30,7 +30,8 @@ double relieve(double x, double y) {
 
 final _bosques = <int, List<(double, double, int)>>{};
 
-/// Dónde hay árboles (talla 0 a 4) y piedras (talla 9). El número de cada uno es su sitio en la lista.
+/// Dónde hay árboles (talla 0 a 4) y piedras (talla 9). Con talla -1 no hay nada: es un claro, y solo guarda el número.
+/// El número de cada uno es su sitio en la lista, y va en las partidas guardadas: la lista no puede encoger.
 List<(double, double, int)> bosqueDe(int semilla) => _bosques[semilla] ??= () {
       final z = Random(semilla), l = <(double, double, int)>[];
       for (var k = 0; k < 2800 && l.length < 330; k++) {
@@ -42,7 +43,12 @@ List<(double, double, int)> bosqueDe(int semilla) => _bosques[semilla] ??= () {
         if ((x - 28).abs() < 1.6 || (y - 27).abs() < 1.6 || l.any((o) => (o.$1 - x).abs() + (o.$2 - y).abs() < 1.1)) continue;
         // Más espeso cuanto más lejos.
         if (z.nextDouble() > (d - 11) / 15) continue;
-        l.add((x, y, k % 17 == 0 ? 9 : z.nextInt(5)));
+        final t = z.nextInt(5);
+        // Los árboles van a corros, con mucha nieve vacía entre medias.
+        final corro = sin(x * .43 + semilla) + sin(y * .47 + semilla * 1.7) + sin((x + y) * .29 + semilla * .6);
+        // A un lado del camino del sur, nada: por ahí se ve llegar a quien viene.
+        final abierto = y > 38 && x > 28 && x < 37;
+        l.add((x, y, abierto ? -1 : k % 17 == 0 ? (k % 3 == 0 ? 9 : -1) : corro > .25 || k % 9 == 0 ? t : -1));
       }
       return l;
     }();
@@ -585,7 +591,8 @@ extension Evolucion on Aldea {
   /// El hueco más cercano desde el que se ve bien a alguien, sin un árbol delante.
   Punto _claro(Punto p) => _claros[(semilla, (p.x * 4).round(), (p.y * 4).round())] ??= () {
         bool tapa(Punto q) => bosqueDe(semilla).any((t) {
-              final (x, y, _) = t;
+              final (x, y, talla) = t;
+              if (talla < 0) return false;
               final cerca = x + y - q.x - q.y;
               return cerca > -.6 && cerca < 8 && (x - y - q.x + q.y).abs() < 1.9;
             });
@@ -605,7 +612,7 @@ extension Evolucion on Aldea {
     var r = -1;
     var mejor = 1e9;
     for (final (k, (x, y, t)) in l.indexed) {
-      if (t == 9 || talados.containsKey(k) || otros.contains(k) || relieve(x, y) > 0) continue;
+      if (t < 0 || t == 9 || talados.containsKey(k) || otros.contains(k) || relieve(x, y) > 0) continue;
       final s = Punto(x, y), d = s.a(centro) + .45 * s.a(suyo) - (hachazos[k] ?? 0);
       if (d < mejor) {
         mejor = d;

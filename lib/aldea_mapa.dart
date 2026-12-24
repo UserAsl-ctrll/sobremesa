@@ -1,5 +1,6 @@
-/// El mundo de Empalizada: una isla en maqueta que flota, con sus casas, su muro y su gente a lo suyo.
+/// El mundo de Empalizada: nieve casi vacía, vista desde muy lejos, con sus casas, su muro y su gente a lo suyo.
 ///
+/// Todo va a tres tintas. El color es para lo vivo: gente, animales, fuego y luces.
 /// Aquí solo se coloca, se ordena y se ilumina. El suelo está en `aldea_maqueta`; las casas y el muro, en `aldea_edificios`;
 /// la gente, en `aldea_dibujos`, y los gestos de cada oficio, en `aldea_escena`.
 library;
@@ -18,6 +19,7 @@ export 'aldea_dibujos.dart';
 export 'aldea_maqueta.dart' show Maquetas, Parajes, altoDe, desdeIso, iso;
 
 part 'aldea_escena.dart';
+part 'aldea_gracias.dart';
 part 'aldea_sitio.dart';
 
 /// Lo que se ve: la aldea y desde dónde se mira.
@@ -61,13 +63,41 @@ class Mundo extends ChangeNotifier {
   void arrastra(Offset d) => vista -= d / escala;
   static double _minima(Size s) => min(s.width / 940, s.height / 620);
 
-  /// La escala de siempre: la aldea entera, a lo ancho.
-  double justa(Size s) => max(_minima(s), min(s.width, s.height * .8) / 205);
+  /// Puntos de pantalla por píxel lógico. Lo dice la pantalla que lo enseña.
+  double finura = 1;
+
+  /// La escala de siempre: la aldea entera y lo que la rodea. Se ajusta a puntos enteros, para que ningún píxel salga más gordo que otro.
+  double justa(Size s) => max(_minima(s), max(1, (min(s.width, s.height * .8) / 350 * finura).round()) / finura);
   void encuadra(Size s) {
-    if (escala == 0) escala = lejos ? _minima(s) : justa(s);
+    if (escala == 0) escala = lejos ? max(_minima(s), s.width / 660) : justa(s);
     escala = escala.clamp(_minima(s), 9);
     final w = max(0.0, 480 - s.width / escala / 2), h = s.height / escala / 2, sobra = 70 / escala;
     vista = Offset(vista.dx.clamp(-w, w), h * 2 > 590 ? 222 + (margen > 0 ? margen / escala / 2 : 0) : vista.dy.clamp(h - 74 - sobra, 500 - h + sobra + margen / escala));
+  }
+
+  /// Cuántas curiosidades han salido ya.
+  int get cuantasGracias => _aLaVista(this).length;
+
+  /// La curiosidad que hay en un punto, por su número. Si no hay, -1.
+  int graciaEn(Offset toque) {
+    var r = -1, m = max(16.0, 26 / escala);
+    for (final (k, _, p) in _aLaVista(this)) {
+      final d = (iso(p, 6) - toque).distance;
+      if (d < m) {
+        m = d;
+        r = k;
+      }
+    }
+    return r;
+  }
+
+  /// Dónde está la curiosidad `k`, en píxeles de dibujo.
+  Offset centroDe(int k) => iso(_aLaVista(this)[k].$3);
+
+  /// Hacia dónde de la pantalla queda la curiosidad `k`, contado desde la aldea.
+  String rumboDe(int k) {
+    final o = centroDe(k) - iso(centro);
+    return o.dx.abs() > o.dy.abs() * 1.6 ? (o.dx < 0 ? 'a la izquierda' : 'a la derecha') : o.dy < 0 ? 'arriba' : 'abajo';
   }
 
   Offset alDibujo(Offset o, Size s) => vista + (o - s.center(Offset.zero)) / escala;
@@ -119,13 +149,14 @@ class MapaPintor extends CustomPainter {
     // De lejos se suaviza; de cerca, píxel puro.
     final q = Paint()
       ..isAntiAlias = false
-      ..filterQuality = e < 1.05 ? FilterQuality.medium : FilterQuality.none;
+      ..filterQuality = e * m.finura < 1 ? FilterQuality.medium : FilterQuality.none;
     c.save();
     c.clipRect(Offset.zero & s);
-    _cielo(c, s, a, verde);
+    c.drawRect(Offset.zero & s, Paint()..color = verde ? pradoMapa : papelMapa);
     c.translate(s.width / 2, s.height / 2);
     c.scale(e);
     c.translate(-m.vista.dx, -m.vista.dy);
+    _motas(c, vista, q);
     c.drawImage(Maquetas.isla(m.semilla, verde: verde, radio: a.radio), -Maquetas.pieIsla, q);
     c.drawImage(Maquetas.caminos(a, m.semilla, verde), -Maquetas.pieIsla, q);
 
@@ -142,7 +173,7 @@ class MapaPintor extends CustomPainter {
 
     // ---- Las sombras: todas juntas en una capa, para que no se sumen, y girando con el sol.
     final (sx, sy, fuerza) = sol(a.hora);
-    final tinta = verde ? const Color(0xFF2E5A3C) : const Color(0xFF3F5F86), filtro = ColorFilter.mode(tinta, BlendMode.srcIn), sombras = <void Function()>[], deNoche = a.hora >= 20.5 || a.hora < 5.5, lisa = Paint()..color = tinta;
+    final tinta = verde ? const Color(0xFFB9C9B4) : const Color(0xFFB2C4CF), filtro = ColorFilter.mode(tinta, BlendMode.srcIn), sombras = <void Function()>[], deNoche = a.hora >= 20.5 || a.hora < 5.5, lisa = Paint()..color = tinta;
 
     /// La silueta de un dibujo, tumbada en el suelo.
     void tumba(ui.Image i, Offset en, Offset pie, [double? x, double? y]) {
@@ -159,8 +190,8 @@ class MapaPintor extends CustomPainter {
 
     /// La de un edificio: su planta, arrastrada tanto como mide de alto.
     void bloque(Punto p, double r, double largo) {
-      final o = iso(p), d = Offset(sx, sy) * largo * .8, f = iso(Punto(r, r)), k = iso(Punto(r, -r)), t = iso(Punto(-r, -r)), i = iso(Punto(-r, r));
-      if (amplia.contains(o)) sombras.add(() => c.drawPath(Path()..addPolygon([o + i, o + f, o + f + d, o + k + d, o + t + d, o + t], true), lisa));
+      final o = iso(p);
+      if (amplia.contains(o)) sombras.add(() => _arrastra(c, [for (final (x, y) in [(-r, r), (r, r), (r, -r), (-r, -r)]) o + iso(Punto(x, y))], Offset(sx, sy) * largo * .8, lisa));
     }
 
     // ---- Todo lo que tiene altura se pinta por orden de profundidad: `x + y` es lo cerca que está.
@@ -172,23 +203,24 @@ class MapaPintor extends CustomPainter {
       }
     }
     for (final (k, (x, y, t)) in arboles.indexed) {
+      if (t < 0) continue;
       final o = alto(Punto(x, y)), dia = mios ? a.talados[k] : null;
       if (!amplia.contains(o)) continue;
       if (dia != null) {
         if (dia > 9999) continue;
         final cae = a.caidas.where((z) => z.$1 == k).firstOrNull, va = cae == null ? 9.0 : (a.paso + m.parte - cae.$2) / 2.4;
         cosas.add((x + y, () {
-          pon(Dibujos.de(a.dia - dia > 20 ? 'brote' : 'tocon'), o + const Offset(0, 2));
+          pon(Dibujos.tinta(a.dia - dia > 20 ? 'brote' : 'tocon'), o + const Offset(0, 2));
           if (va < 1) {
             // Cae despacio, luego de golpe.
             c
               ..save()
               ..translate(o.dx, o.dy - 3)
               ..rotate(va * va * va * 1.5);
-            img(Maquetas.arbol(t, verde), Offset.zero, Maquetas.pieArbol);
+            img(Maquetas.arbol(t, verde, k % 3), Offset.zero, Maquetas.pieArbol);
             c.restore();
           } else if (a.dia - dia < 2) {
-            pon(Dibujos.de('tronco'), o + const Offset(15, 5));
+            pon(Dibujos.tinta('tronco'), o + const Offset(15, 5));
           }
           if (va >= 1 && va < 2.4) {
             for (var n = 0; n < 9; n++) {
@@ -198,7 +230,7 @@ class MapaPintor extends CustomPainter {
         }));
         continue;
       }
-      final i = t == 9 ? Dibujos.de('piedra') : Maquetas.arbol(t, verde), pie = t == 9 ? Offset(i.width / 2, i.height - 2) : Maquetas.pieArbol;
+      final i = t == 9 ? Dibujos.tinta('piedra') : Maquetas.arbol(t, verde, k % 3), pie = t == 9 ? Offset(i.width / 2, i.height - 2) : Maquetas.pieArbol;
       tumba(i, o, pie);
       cosas.add((x + y, () => img(i, o + Offset(golpeados[k] ?? 0, 0), pie)));
     }
@@ -226,12 +258,13 @@ class MapaPintor extends CustomPainter {
     if (a.enViaje(Viaje.barco) == null && (barco == 2 || a.cuantos(Oficio.pescador) > 0)) {
       final o = iso(barco == 2 ? const Punto(4.2, 50.5) : barco == 0 ? const Punto(9.5, 47) : const Punto(6.5, 48)) + Offset(barco == 2 ? sin(m.reloj * .12) * 9 : 0, sin(m.reloj * 1.3) * .8);
       cosas.add((40, () {
-        c.drawOval(Rect.fromCenter(center: o + const Offset(0, -1), width: 34, height: 8), Paint()..color = const Color(0x66C8EEF2));
-        pon(Dibujos.de('barco$barco'), o);
+        c.drawOval(Rect.fromCenter(center: o + const Offset(0, -1), width: 34, height: 8), Paint()..color = papelMapa);
+        pon(Dibujos.tinta('barco$barco'), o);
       }));
     }
     void suelta(String n, Punto p) {
-      final i = Dibujos.de(n), o = iso(p);
+      // El muñeco conserva su nariz.
+      final i = n == 'muneco' ? Dibujos.de(n) : Dibujos.tinta(n), o = iso(p);
       tumba(i, o, Offset(i.width / 2, i.height - 1));
       cosas.add((p.x + p.y, () => pon(i, o)));
     }
@@ -317,7 +350,7 @@ class MapaPintor extends CustomPainter {
         cosas.add((k + .3, () => img(Maquetas.esquina(t.nivel, !verde), o, Maquetas.pieEsquina)));
         continue;
       }
-      bloque(t.sitio, .4, const [3.0, 10.0, 20.0][n] + t.nivel * 3);
+      bloque(t.sitio, .52, const [3.0, 10.0, 20.0][n] + t.nivel * 3);
       cosas.add((k, () => img(Maquetas.muro(alLargo, t.nivel, n, !verde), o, Maquetas.pieMuro)));
       if (t.nivel > 1 && n > 0 && !esquina && (x - 28).abs() > 2 && (y - 28).abs() > 2) {
         final lado_ = y == mA ? 0 : x == mB ? 1 : y == mB ? 2 : 3;
@@ -338,7 +371,7 @@ class MapaPintor extends CustomPainter {
     // El trineo de carga, y la máquina que guarda cada puerta.
     if (a.enViaje(Viaje.trineo) == null) suelta('trineo', Punto(31.5, mB + 2.5));
     for (final h in a.maquinas.entries) {
-      final p = a.puestos[h.key], tira = a.tiros.any((t) => t.$1 == p && a.paso - t.$4 < 1), i = Dibujos.de('maquina${h.value.index}');
+      final p = a.puestos[h.key], tira = a.tiros.any((t) => t.$1 == p && a.paso - t.$4 < 1), i = Dibujos.tinta('maquina${h.value.index}');
       tumba(i, iso(p), Offset(i.width / 2, i.height - 1));
       cosas.add((p.x + p.y, () => pon(i, iso(p) + Offset(tira ? 1 : 0, tira ? 1 : 0))));
     }
@@ -423,9 +456,21 @@ class MapaPintor extends CustomPainter {
       tumba(i, o, Offset(i.width / 2, i.height - 2));
       cosas.add((s.x + s.y, () => pon(i, o + const Offset(0, 2))));
     }
+    // ---- Las curiosidades.
+    final brillan = <void Function()>[];
+    for (final (_, g, p) in _aLaVista(m)) {
+      final o = iso(p);
+      if (!amplia.contains(o)) continue;
+      if (_hojaDe(g) case final h?) c.drawImage(h, (o - Offset(h.width / 2, h.height / 2)).roundedToPixel, q);
+      for (final (i, d) in g.figuras(m.reloj, a, iso(m.donde(Mundo.tu, a.yo.sitio)) - o)) {
+        final arbol = i.width == Maquetas.pieArbol.dx * 2 + 1, pie = arbol ? Maquetas.pieArbol : Offset(i.width / 2, i.height - 1), alto_ = d.dy < -9 ? 0.0 : 1.0;
+        if (alto_ > 0) tumba(i, o + d, pie);
+        void f() => img(i, o + d, pie);
+        cosas.add((p.x + p.y + d.dy / 4, f));
+        if (g.brilla) brillan.add(f);
+      }
+    }
     c.saveLayer(amplia, Paint()..color = Colors.black.withValues(alpha: fuerza));
-    // Ninguna cae más allá del borde de la isla.
-    c.clipPath(Path()..addPolygon([for (final (x, y) in const [(0.0, 0.0), (lado * 1.0, 0.0), (lado * 1.0, lado * 1.0), (0.0, lado * 1.0)]) iso(Punto(x, y))], true));
     for (final f in sombras) {
       f();
     }
@@ -458,6 +503,11 @@ class MapaPintor extends CustomPainter {
       }
     }
     _noche(c, a, amplia, cerradas);
+    if (deNoche) {
+      for (final f in brillan) {
+        f();
+      }
+    }
     // Quien duerme, se nota: en su cama, al raso o por encima del tejado.
     if (e > 1.1 && !quieto) {
       for (final (o, id) in duermen) {
@@ -481,53 +531,38 @@ class MapaPintor extends CustomPainter {
     }
     _lazos(c, a, q);
     // Los bocadillos, por encima de la noche: se tienen que leer siempre.
-    if (e > 1.2) {
+    {
+      // De lejos, solo quien te busca, a un tamaño que se lea.
+      final gordo = max(1.0, 1.7 / e), hueco = e < 1.3 ? 46.0 : 24.0;
       // Donde hay mucha gente junta, solo algunos: que se vea quién habla. Quien te busca, siempre.
       final puestos = <Offset>[];
       for (final p in [...a.gente.where((p) => p.busca > 0), ...a.gente.where((p) => p.busca == 0)]) {
         final g = p.busca > 0 ? 'aviso' : p.enferma ? 'fiebre' : p.globoHasta > a.paso ? p.globo : p.mordida >= 0 ? 'sangre' : p.hace == Hace.afan && p.afan != null && p.id % 2 == a.paso ~/ 40 % 2 ? p.afan!.que.icono : p.hace == Hace.corrillo ? 'chisme' : p.hace == Hace.duelo && p.id % 3 == 0 ? 'llanto' : p.hace == Hace.pasea && p.id < p.pareja ? 'amor' : p.hace == Hace.boda && p.id % 4 == 0 ? 'musica' : '';
-        if (g.isEmpty) continue;
+        if (g.isEmpty || e < 1.3 && p.busca == 0) continue;
         final o = iso(m.donde(p.id, p.sitio), alturas[p.id] ?? 0) + const Offset(7, -14);
-        if (!amplia.contains(o) || puestos.any((x) => (x.dx - o.dx).abs() < 24 && (x.dy - o.dy).abs() < 17)) continue;
+        if (!amplia.contains(o) || puestos.any((x) => (x.dx - o.dx).abs() < hueco && (x.dy - o.dy).abs() < hueco * .7)) continue;
         puestos.add(o);
         c
+          ..save()
+          ..translate(o.dx, o.dy)
+          ..scale(gordo)
+          ..translate(-o.dx, -o.dy)
           ..drawRect(Rect.fromLTWH(o.dx - 5, o.dy - 11, 9, 13), Paint()..color = tintaA)
           ..drawRect(Rect.fromLTWH(o.dx - 6, o.dy - 10, 11, 11), Paint()..color = tintaA)
           ..drawRect(Rect.fromLTWH(o.dx - 5, o.dy - 10, 9, 11), Paint()..color = Colors.white)
           ..drawRect(Rect.fromLTWH(o.dx - 5, o.dy + 2, 2, 2), Paint()..color = tintaA)
-          ..drawImage(Dibujos.de(g), Offset(o.dx - 4, o.dy - 8), q);
+          ..drawImage(Dibujos.de(g), Offset(o.dx - 4, o.dy - 8), q)
+          ..restore();
       }
     }
     c.restore();
     if (a.ventisca) c.drawRect(Offset.zero & s, Paint()..color = Colors.white.withValues(alpha: .28));
     if (!quieto) {
-      final f = Paint()..color = (a.ventisca ? sombraNieve : Colors.white).withValues(alpha: .85), n = a.verde ? 0 : a.ventisca ? 190 : 46, viento = a.ventisca ? 240.0 : 9.0, cae = a.ventisca ? 2.5 : 1.0;
+      final f = Paint()..color = (a.ventisca ? sombraNieve : sombraMapa).withValues(alpha: .7), n = a.verde ? 0 : a.ventisca ? 190 : 22, viento = a.ventisca ? 240.0 : 9.0, cae = a.ventisca ? 2.5 : 1.0;
       for (var k = 0; k < n; k++) {
         final v = 22 + k % 5 * 9, x = (k * 97.3 + m.reloj * viento + sin(m.reloj + k) * 8) % s.width, y = (k * 53.7 + m.reloj * v * cae) % s.height;
         c.drawRect(Rect.fromLTWH(x, y, a.ventisca ? 9.0 + k % 9 : 2.0 + k % 2, 2.0 + k % 2), f);
       }
-    }
-  }
-
-  /// El vacío en el que flota la isla, que cambia con la hora, y unas nubes por debajo.
-  void _cielo(Canvas c, Size s, Aldea a, bool verde) {
-    final h = a.hora, dia = verde ? const Color(0xFF8DBBA0) : const Color(0xFFA9C4C9), tarde = const Color(0xFFF2AC84), noche = const Color(0xFF31405F);
-    final k = h >= 21 || h < 5 ? noche : h >= 19 ? Color.lerp(tarde, noche, (h - 19) / 2)! : h >= 17 ? Color.lerp(dia, tarde, (h - 17) / 2)! : h < 7 ? Color.lerp(noche, tarde, (h - 5) / 2)! : h < 9 ? Color.lerp(tarde, dia, (h - 7) / 2)! : dia;
-    final q = Paint()..filterQuality = FilterQuality.none;
-    c.drawRect(Offset.zero & s, Paint()..color = k);
-    for (var n = 0; n < 5; n++) {
-      final i = Maquetas.nube(n % 2), w = 64.0 * (2 + n % 2), x = (n * 173 + m.reloj * (3 + n) - m.vista.dx * m.escala * .12) % (s.width + w * 2) - w, y = s.height * (.12 + .19 * n) - (m.vista.dy - 236) * m.escala * .12;
-      c.drawImageRect(i, const Rect.fromLTWH(0, 0, 64, 22), Rect.fromLTWH(x, y, w, w * 22 / 64), q..color = Colors.white.withValues(alpha: .55));
-    }
-    q.color = Colors.white;
-    final t = Maquetas.trama(), r = min(s.width * .42, 200.0);
-    for (final (x, y) in const [(0, 0), (1, 0), (0, 1), (1, 1)]) {
-      c
-        ..save()
-        ..translate(x * s.width, y * s.height)
-        ..scale(x == 0 ? 1 : -1, y == 0 ? 1 : -1)
-        ..drawImageRect(t, const Rect.fromLTWH(0, 0, 64, 64), Rect.fromLTWH(0, 0, r, r), q)
-        ..restore();
     }
   }
 
@@ -548,9 +583,9 @@ class MapaPintor extends CustomPainter {
 
   /// La hora dorada tiñe, y de noche solo se ve lo que alumbra algo: el fuego, los faroles y las ventanas.
   void _noche(Canvas c, Aldea a, Rect vista, Set<Casa> cerradas) {
-    final h = a.hora, n = h >= 21 || h < 5 ? 1.0 : h >= 18 ? (h - 18) / 3 : h < 8 ? (8 - h) / 3 : 0.0, dorada = max(0.0, 1 - (h - 18.2).abs() / 2.2) + max(0.0, 1 - (h - 7.4).abs() / 1.8);
+    final h = a.hora, n = h >= 21 || h < 5 ? 1.0 : h >= 18 ? (h - 18) / 3 : h < 8 ? (8 - h) / 3 : 0.0, dorada = max(0.0, 1 - (h - 17).abs() / 1.6) + max(0.0, 1 - (h - 8.6).abs() / 1.2);
     if (dorada > 0) {
-      c.drawRect(vista, Paint()..blendMode = BlendMode.softLight..color = const Color(0xFFFF9A4A).withValues(alpha: .34 * dorada.clamp(0, 1)));
+      c.drawRect(vista, Paint()..blendMode = BlendMode.multiply..color = Color.lerp(Colors.white, const Color(0xFFFFEEDF), dorada.clamp(0, 1))!);
     }
     if (n <= 0) return;
     // En qué casas hay luz: donde alguien vive y aún no duerme, o donde se cuida a alguien. Al dormir queda el rescoldo.
@@ -563,7 +598,7 @@ class MapaPintor extends CustomPainter {
     }
 
     c.saveLayer(vista, Paint());
-    c.drawRect(vista, Paint()..color = const Color(0xFF131C40).withValues(alpha: .7 * n));
+    c.drawRect(vista, Paint()..color = const Color(0xFF1B2A52).withValues(alpha: .8 * n));
     void luz(Offset o, double r, double f) => c
       ..save()
       ..translate(o.dx, o.dy)
@@ -600,6 +635,24 @@ class MapaPintor extends CustomPainter {
   }
 }
 
+/// Las motas de la nieve: una hoja que se repite hasta donde llegue la vista. Es lo único que hay en lo vacío.
+void _motas(Canvas c, Rect vista, Paint q) {
+  final i = Maquetas.motas(), w = i.width * 1.0;
+  for (var y = (vista.top / w).floor() * w; y < vista.bottom; y += w) {
+    for (var x = (vista.left / w).floor() * w; x < vista.right; x += w) {
+      c.drawImage(i, Offset(x, y), q);
+    }
+  }
+}
+
+/// La sombra de una planta, arrastrada por el suelo.
+void _arrastra(Canvas c, List<Offset> planta, Offset d, Paint q) {
+  for (final (k, p) in planta.indexed) {
+    final n = planta[(k + 1) % planta.length];
+    c.drawPath(Path()..addPolygon([p, n, n + d, p + d], true), q);
+  }
+}
+
 /// Por dónde sale el humo de cada casa, según su nivel.
 const _humos = <Edificio, List<Offset>>{
   Edificio.cabana: [Offset(13, -38), Offset(13, -52), Offset(13, -68)],
@@ -613,16 +666,16 @@ void _llamas(Canvas c, Offset o, bool apagado, double reloj) {
   void piedra(int k) {
     final g = k * pi / 5, x = cos(g) * 11, y = sin(g) * 5.5;
     px(x - 3, y - 4, 6, 5, tintaA);
-    px(x - 2, y - 3, 4, 3, const Color(0xFF8D94A6));
+    px(x - 2, y - 3, 4, 3, sombraMapa);
     px(x - 2, y - 3, 3, 1, Colors.white);
   }
 
   for (var k = 5; k < 10; k++) {
     piedra(k);
   }
-  px(-9, -3, 18, 5, const Color(0xFF3A2430));
-  px(-8, -4, 15, 2, const Color(0xFF94623F));
-  px(-5, -2, 13, 2, const Color(0xFF6B4632));
+  px(-9, -3, 18, 5, negroMapa);
+  px(-8, -4, 15, 2, sombraMapa);
+  px(-5, -2, 13, 2, negroMapa);
   if (!apagado) {
     final f = (reloj * 7).floor();
     for (final (alto, ancho, k) in const [(20.0, 8.0, rojoA), (17.0, 6.5, brasa), (12.0, 4.5, Color(0xFFFFD27A)), (6.0, 2.5, Colors.white)]) {

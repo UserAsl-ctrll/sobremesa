@@ -194,8 +194,11 @@ void main() {
   test('pasan los años: la gente crece, las heridas se vuelven vida y llega otro invierno', () {
     final a = enPrimavera(), edades = {for (final p in a.gente) p.id: p.edad}, vida = a.gente.first;
     expect(a.asuntos.first.opciones.length, 3);
+    // Puede coincidir con gente fuera, un ataque o una protesta: aquí no se prueba eso.
     if (a.frenaAnos != null) {
       a.expediciones.clear();
+      a.zombis.clear();
+      a.guerra = false;
       for (final p in a.gente) {
         p.rebelde = false;
       }

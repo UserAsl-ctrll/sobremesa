@@ -167,7 +167,7 @@ void main() {
       await foto(t, 'w_aldea$n');
       // Que nadie tape el rincón que se va a tocar.
       for (final p in [...o.paisanos, ...v.paseantes, ...a.tuya!.gente]) {
-        if (p.sitio.a(v.rincones[0].sitio) < 3) p.sitio = const Punto(4, 20);
+        if (p.sitio.a(v.rincones[0].sitio) < 5) p.sitio = const Punto(4, 20);
       }
       await tocaSitio(t, v.rincones[0].sitio);
       await pulsa(t, 'mirar');
@@ -179,7 +179,7 @@ void main() {
       await foto(t, 'w_voz$n');
       final lider = o.paisanos.first;
       for (final p in [...o.paisanos, ...v.paseantes, ...a.tuya!.gente]) {
-        if (p != lider) p.sitio = const Punto(4, 20);
+        if (p != lider) p.sitio = const Punto(20, 5);
       }
       await tocaSitio(t, lider.sitio, 7);
       expect(v.aQuien == lider.id || clave('lider_hablar').evaluate().isNotEmpty, isTrue, reason: 'o vas, o ya estabas al lado');

@@ -2,11 +2,11 @@ part of 'aldea_mapa.dart';
 
 /// Lo que hace cada cual, gesto a gesto. Para un oficio nuevo basta un caso en `_gestoDe`.
 
-/// El sol: hacia dónde cae la sombra de un píxel de altura y cuánto se nota.
+/// El sol, siempre bajo: hacia dónde cae la sombra de un píxel de altura y cuánto se nota. Cae abajo y a la izquierda.
 (double, double, double) sol(double h) {
-  if (h < 5.5 || h > 20.5) return (.4, .3, .3);
+  if (h < 5.5 || h > 20.5) return (-.5, .6, .5);
   final t = (h - 5.5) / 15, alto = sin(pi * t);
-  return (.4 + 1.25 * (1 - alto), .24 + .2 * t, .2 + .22 * alto);
+  return (-.5 - .55 * (1 - alto), .8 - .15 * t, .95);
 }
 
 /// Un momento de alguien: la postura y lo que pasa alrededor.

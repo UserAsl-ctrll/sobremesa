@@ -95,14 +95,30 @@ Todas las que se pulsan se anuncian como botón, dicen si están elegidas y admi
 
 ## El mundo
 
+### Nieve, tinta y poco más
+
+El mapa se mira desde muy lejos y casi todo es papel en blanco.
+
+- **Tres tintas:** `papelMapa`, `sombraMapa` y `negroMapa`. Árboles, casas, muro, ruinas y trastos pasan solos por ellas (`entinta`, en `lib/aldea_dibujos.dart`): se dibujan con su color de siempre y el mapa los pinta en blanco y negro.
+- **El color es para lo vivo:** gente, animales, fuego, ventanas encendidas y curiosidades. También el rojo de cruces y banderas. Así se encuentra a cualquiera de un vistazo.
+- **El vacío se respeta.** En la nieve solo hay motas, huellas y sombras. Los árboles van a corros, con claros entre medias.
+- **Dentro de las casas hay color:** al acercarse y quitar el tejado, se nota que ahí se vive.
+- En primavera el papel pasa a `pradoMapa`. Lo demás no cambia.
+
+### Curiosidades
+
+Cosas sin sentido que aparecen en la nieve, una por día los primeros doce días: un pingüino con maleta, un sofá en venta, un muñeco que cada mañana está más cerca. Se tocan, sueltan una frase y se cuentan. No dan ni quitan nada: son para mirar. Están en `lib/aldea_gracias.dart`.
+
 ### Perspectiva
+
+De entrada se ve la aldea entera con el bosque alrededor (`Mundo.justa`). La escala se ajusta a puntos enteros de la pantalla, para que ningún píxel salga más gordo que otro.
 
 Isométrica 2:1. Una casilla son 16×8 píxeles (`iso`). La altura se dibuja en píxeles, hacia arriba. El suelo tiene cerros con escalones (`relieve`).
 
 ### Luz
 
-- La luz viene del oeste. La pared sur va clara y la este, un 28 % más oscura.
-- La sombra la decide `sol(hora)`: larga al amanecer y al atardecer, corta a mediodía. Todas van en una capa, así que no se suman.
+- La luz viene del nordeste y siempre está baja. La pared sur va clara y la este, en sombra.
+- La sombra la decide `sol(hora)`: pálida, de borde duro y siempre larga, hacia abajo y a la izquierda; más al amanecer y al atardecer. Todas van en una capa, así que no se suman.
 - De noche solo se ve lo que alumbra algo: el fuego, los faroles y las ventanas. Junto al fuego, la sombra de cada persona huye de él.
 - Una ventana se enciende si dentro hay alguien. Cuando todos duermen queda el rescoldo.
 
@@ -114,7 +130,7 @@ Isométrica 2:1. Una casilla son 16×8 píxeles (`iso`). La altura se dibuja en 
 | 2 | Un piso más, con sus ventanas | Entramado de vigas y cal |
 | 3 | Otra silueta: silo, dientes de sierra, azotea, cúpula o torreón | Piedra y ladrillo |
 
-La silueta de cada edificio se reconoce sin color. El tejado azul es cosa de la guardia y la escuela; el verde azulado, de la salud. Las cabañas cambian de tejado para distinguirse entre sí.
+La silueta de cada edificio se reconoce sin color, porque en el mapa no lo tiene.
 
 De lejos se ve el tejado. A partir de `cerca` se va borrando y se ve el interior, con una cama para cada persona que vive allí.
 
@@ -192,6 +208,7 @@ Cómo se enseña:
 | Una prueba de invierno | Una línea en `Prueba` (`aldea_anos`) y su número donde toque en `aldea_reglas` |
 | Una época | Una línea en `Epoca` y lo que pide, en `pide` (`aldea_anos`) |
 | Una clase de promesa | Un caso en `diceDe` y otro donde se comprueba si se ha cumplido (`aldea_trato`) |
+| Una curiosidad | Otra `Gracia` al final de `gracias` (`lib/aldea_gracias.dart`): su frase, sus dibujos y, si quiere, sus marcas en la nieve. El sitio se busca solo. Siempre al final: el orden guarda cuáles se han visto |
 | Un sitio al que ir | Una línea en `Sitio` (`aldea_datos`) y sus seis rincones en `_parajes` (`aldea_visita`): nombre, dónde está y cuánto se tarda. El dibujo de cada rincón, un caso en `_parajea` (`aldea_parajes`) |
 | Algo que pasa al rebuscar | Un caso en `_caso`, con su asunto `sitio_…`, y su respuesta en `_respondeSitio` (`aldea_visita`) |
 | Una conversación de otra aldea | Una entrada en `temasAjenos` (`aldea_ajena`), igual que las de casa. La clave empieza por `j_` |

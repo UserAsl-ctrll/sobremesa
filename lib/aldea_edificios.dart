@@ -386,7 +386,7 @@ final _otras = <String, ui.Image>{};
 
 /// Por dentro, sin tejado: suelo, dos paredes con altura y los muebles. Las camas caen justo donde duerme la gente.
 ui.Image _interior(Edificio e, int nivel) => _otras['i${e.name}$nivel'] ??= () {
-      final l = Maqueta(84, 146, Maquetas.pie.dx.toInt(), Maquetas.pie.dy.toInt());
+      final l = Maqueta(84, 146, Maquetas.pie.dx.toInt(), Maquetas.pie.dy.toInt())..aColor = true;
       const a = 1.5, w = 24;
       final (suelo, muro) = switch (e) {
         Edificio.tienda => (const Color(0xFFB06A4A), const Color(0xFFF0DFBA)),
@@ -504,7 +504,7 @@ ui.Image _interior(Edificio e, int nivel) => _otras['i${e.name}$nivel'] ??= () {
 
 /// Alguien que duerme, tapado hasta el cuello. `fase` es la respiración: 0 o 1. Con saco, al raso.
 ui.Image _tuSaco(int color, int fase) => _otras['yo$color$fase'] ??= () {
-      final l = Maqueta(28, 24, 14, 13), k = abrigos[color % abrigos.length];
+      final l = Maqueta(28, 24, 14, 13)..aColor = true, k = abrigos[color % abrigos.length];
       l
         ..manto(-.6, -.32, .6, .32, (_, _) => 0, (x, y) => const Color(0xFF7A5142))
         ..manto(-.2, -.22, .46, .22, (x, y) => 2.0 + fase, (x, y) => k)
@@ -516,7 +516,7 @@ ui.Image _tuSaco(int color, int fase) => _otras['yo$color$fase'] ??= () {
     }();
 
 ui.Image _durmiente(Persona p, int fase, bool saco, bool espejo) => _otras['d${p.id % 84}${p.oficio?.index}${p.enferma || p.mordida >= 0}${p.menor}${p.mayor}$fase$saco$espejo'] ??= () {
-      final l = Maqueta(28, 24, 14, 13), t = Gente.tonos(p), k = p.id * 5 % 6, fin = p.menor ? .26 : .46;
+      final l = Maqueta(28, 24, 14, 13)..aColor = true, t = Gente.tonos(p), k = p.id * 5 % 6, fin = p.menor ? .26 : .46;
       final manta = saco ? const [Color(0xFF6C7A3A), Color(0xFF8A5A3A), Color(0xFF4E6A8A)][p.id % 3] : const [Color(0xFFC8423F), Color(0xFF4E7FB5), Color(0xFFE0A63E), Color(0xFF5B9A66), Color(0xFF8A5C9A), Color(0xFFD98A5A)][k];
       if (saco) {
         l

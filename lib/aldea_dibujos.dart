@@ -13,6 +13,9 @@ part 'aldea_gente.dart';
 
 const nieve = Color(0xFFF1F3F5), nieve2 = Color(0xFFDDE3E9), sombraNieve = Color(0xFFAFC0CC), tintaA = Color(0xFF1A1C29), pizarra = Color(0xFF4B5268), humo = Color(0xFF7D869B), brasa = Color(0xFFE8823A), rojoA = Color(0xFFC62F3B), verdeA = Color(0xFF3F7F58);
 
+/// Las tres tintas del mapa: papel, sombra y negro. El color se guarda para lo que está vivo.
+const papelMapa = Color(0xFFFFFFFF), sombraMapa = Color(0xFFB5C6D0), negroMapa = Color(0xFF14161D), pradoMapa = Color(0xFFF3F6EA), aguaMapa = Color(0xFFD3E0E7);
+
 const _tinte = <String, Color>{
   'k': tintaA, 'w': Color(0xFFFFFFFF), 'g': Color(0xFFA9B1C2), 'd': Color(0xFF666F86), 'n': nieve2, //
   'm': Color(0xFF6B4632), 'M': Color(0xFF94623F), 'l': Color(0xFFC08A57), 'r': rojoA, 'R': Color(0xFF8E2230), 'o': brasa, 'y': Color(0xFFFFD27A), 'Y': Color(0xFFE0A63E), 'v': Color(0xFF58A06B), 'V': Color(0xFF2F6B4A), 'b': Color(0xFF4E7FB5), 'B': Color(0xFF8FC0DE), 'p': Color(0xFFE38BA5), 'P': Color(0xFF7D62A8), 'x': Color(0xFFE9DFC8), 'X': Color(0xFFB9AC92),
@@ -221,6 +224,16 @@ class Lienzo {
     }
   }
 
+  /// Pasa el dibujo a las tres tintas. El rojo de cruces y banderas se queda: es lo que se busca de lejos.
+  void entinta() {
+    for (var k = 0; k < _p.length; k++) {
+      final c = _p[k];
+      if (c == null || c == rojoA) continue;
+      final n = c.r * .3 + c.g * .59 + c.b * .11;
+      _p[k] = (n > .58 ? papelMapa : n > .3 ? sombraMapa : negroMapa).withValues(alpha: c.a);
+    }
+  }
+
   ui.Image imagen({bool espejo = false, int desde = 0}) {
     final r = ui.PictureRecorder(), c = Canvas(r), q = Paint()..isAntiAlias = false;
     for (var y = desde; y < h; y++) {
@@ -244,6 +257,15 @@ class Dibujos {
         final f = _dibujos[n]!, w = f.map((x) => x.length).reduce(max), o = _conContorno.contains(n) ? 1 : 0;
         final l = Lienzo(w + 2 * o, f.length + 2 * o)..pon(f, o, o, {..._tinte, 'h': tintaA, 's': _pieles[0], 'c': humo, 'C': pizarra, 'L': nieve2});
         if (o > 0) l.contorno();
+        return l.imagen();
+      }();
+
+  /// Lo mismo, a tres tintas, para lo que hay por el mapa.
+  static ui.Image tinta(String n) => _hechos['t$n'] ??= () {
+        final f = _dibujos[n]!, w = f.map((x) => x.length).reduce(max), o = _conContorno.contains(n) ? 1 : 0;
+        final l = Lienzo(w + 2 * o, f.length + 2 * o)..pon(f, o, o);
+        if (o > 0) l.contorno();
+        l.entinta();
         return l.imagen();
       }();
 
