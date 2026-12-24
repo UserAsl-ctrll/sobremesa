@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
@@ -5,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sobremesa/aldea_bosque.dart';
 import 'package:sobremesa/aldea_casas.dart';
+import 'package:sobremesa/aldea_dibujos.dart' show Cara, abrigos;
+import 'package:sobremesa/aldea_minions.dart';
 import 'package:sobremesa/aldea_pincel.dart';
 import 'package:sobremesa/aldea_trastos.dart';
 import 'package:sobremesa/aldea_reglas.dart';
@@ -79,6 +82,37 @@ void main() {
         c.en(const Offset(36, 31), () => puerta(c, .9, true));
         for (var n = 1; n < 4; n++) {
           for (var i = 0; i < 9; i++) trozoDeMuro(c, Offset(1.0 + i + (n - 1) * 14, 34), Offset(2.0 + i + (n - 1) * 14, 34), n, i < 5 ? 1 : i < 7 ? .5 : .1, i, n == 2);
+        }
+      });
+    });
+  });
+  testWidgets('gente', (t) async {
+    await t.runAsync(() async {
+      await Texturas.carga();
+      await foto('gente', 1700, 1500, (c) {
+        c.scale(100);
+        c.drawRect(const Rect.fromLTWH(0, 0, 17, 15), Texturas.de('hierba'));
+        final l = [for (final o in Oficio.values) Pinta(pieles[o.index % 4], pelos[o.index % 6], [const Color(0xFF8A6238), const Color(0xFF3E74A8), const Color(0xFFA34B4B), const Color(0xFFC2512F), const Color(0xFFD9A441), const Color(0xFF565C72), const Color(0xFF34477F), const Color(0xFFE9EDF2), const Color(0xFF7D62A8), const Color(0xFF2F8C86), const Color(0xFF6C8A3A), const Color(0xFFD98CA4), const Color(0xFF8C8470)][o.index % 13], oficio: o, barba: o.index % 3 == 0), Pinta.tuya(0), Pinta.tuya(1), Pinta(pieles[0], pelos[3], const Color(0xFFE0B04C), menor: true, gorro: const Color(0xFFD8434E))];
+        for (final (i, p) in l.indexed) {
+          minion(c, Offset(.9 + i, .9), p, util: p.oficio);
+          minion(c, Offset(.9 + i, 2.1), p, giro: i * pi / 4, anda: i * .8, cara: Cara.values[i % 5]);
+          minion(c, Offset(.9 + i, 3.3), p, giro: i.isEven ? 0 : pi, pose: Pose.golpea, golpe: (i % 4) / 3, util: p.oficio);
+          durmiente(c, Offset(.9 + i, 4.4), p, saco: true, vuelta: i.isOdd);
+        }
+        for (var i = 0; i < 8; i++) {
+          minion(c, Offset(.9 + i, 5.6), Pinta(pieles[i % 4], pelos[i % 6], const Color(0xFF7D869B), corte: i % 4), giro: i * pi / 4, cara: Cara.values[i % 5]);
+          minion(c, Offset(8.9 + i, 5.6), l[3], giro: i * pi / 4, lleva: const ['madera', 'tabla', 'pescado', 'piedra', 'hierro', 'medicina', 'comida', ''][i], arma: Arma.values[i % 7]);
+        }
+        for (var g = 0; g < 3; g++) {
+          var x = .9;
+          for (final (i, n) in ['andante', 'corredor', 'andante', 'chillon', 'topo', 'hinchado', 'bruto', 'jefe', 'saqueador'].indexed) {
+            criatura(c, Offset(x, 7.2 + g * 1.9), n, g, i, giro: const [pi / 2, 0.0, pi, pi / 4, -pi / 2, pi / 2, pi / 2, pi / 2, 0.0][i], anda: i * .9);
+            x += n == 'bruto' || n == 'hinchado' ? 2.0 : n == 'jefe' ? 2.2 : 1.35;
+          }
+        }
+        for (final (i, e) in Especie.values.indexed) {
+          animal(c, Offset(1.0 + i * 2.2, 12.8), e, i, anda: null);
+          animal(c, Offset(2.0 + i * 2.2, 14.0), e, i + 1, giro: 2.4, anda: 1.2);
         }
       });
     });
