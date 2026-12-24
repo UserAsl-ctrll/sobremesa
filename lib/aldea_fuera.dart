@@ -1,8 +1,5 @@
 part of 'aldea.dart';
 
-/// El color de cada forma de gobierno en las banderas del mapa.
-const _banderas = {Gobierno.democracia: Color(0xFF3E74A8), Gobierno.dictadura: Color(0xFF454A5C), Gobierno.comunismo: rojoA};
-
 String _trato(double t) => t > 45 ? 'Os aprecian' : t > 12 ? 'Os miran bien' : t > -12 ? 'Ni bien ni mal' : t > -30 ? 'Desconfían de vosotros' : 'Os la tienen jurada';
 String _peligro(double r) => r < .12 ? 'poco' : r < .25 ? 'algo' : r < .42 ? 'bastante' : 'muchísimo';
 
@@ -43,7 +40,7 @@ class _MundoPintor extends CustomPainter {
       pon(!v.conocida ? 'm_nose' : v.caida ? 'm_caida' : 'm_aldea', v.x, v.y, elegido: i == aldea);
       if (!v.conocida || v.caida) continue;
       c.drawRect(Rect.fromLTWH(v.x.roundToDouble() + 2, v.y.roundToDouble() - 15, 1, 9), tinta);
-      c.drawRect(Rect.fromLTWH(v.x.roundToDouble() + 3, v.y.roundToDouble() - 15, 7, 4), Paint()..color = _banderas[v.gobierno]!);
+      c.drawRect(Rect.fromLTWH(v.x.roundToDouble() + 3, v.y.roundToDouble() - 15, 7, 4), Paint()..color = banderas[v.gobierno]!);
       if (v.aliada) c.drawImage(Dibujos.de('amor'), Offset(v.x.roundToDouble() - 14, v.y.roundToDouble() - 13), q);
     }
     pon('m_casa', hx, hy);
@@ -70,8 +67,8 @@ class _MundoPintor extends CustomPainter {
   }
 }
 
-Future<void> _panelMundo(BuildContext context, Aldea a) {
-  var lugar = -1, aldea = -1, mision = Mision.buscar, viaje = Viaje.pie, voy = false, manda = -1;
+Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int enAldea = -1}) {
+  var lugar = enLugar, aldea = enAldea, mision = enAldea >= 0 ? Mision.comerciar : Mision.buscar, viaje = enLugar >= 0 && a.lugares[enLugar].sitio.agua ? Viaje.barco : a.puedeViaje(Viaje.trineo) ? Viaje.trineo : Viaje.pie, voy = false, manda = -1;
   final van = <Persona>{}, ficha = GlobalKey();
   String? dicho;
   return _panel(context, 'El mundo', (x, pinta) {
@@ -121,12 +118,12 @@ Future<void> _panelMundo(BuildContext context, Aldea a) {
         _caja([
           Row(key: ficha, children: [
             Expanded(child: Text(v?.nombre ?? l!.sitio.nombre, key: const ValueKey('elegido'), style: ax(Letra.titulo, color: _naranja))),
-            if (v != null) Container(width: 22, height: 14, color: _banderas[v.gobierno]),
+            if (v != null) Container(width: 22, height: 14, color: banderas[v.gobierno]),
           ]),
           if (v != null) ...[
             Text('${v.gobierno.o.nombre}. Unas ${v.gente.round()} personas. Habla por ellas ${v.lider}. ${v.riqueza > 60 ? 'Viven bien.' : v.riqueza < 28 ? 'Pasan hambre.' : 'Van tirando.'}', style: ax(Letra.texto)),
             Text('${_trato(v.trato)}.${v.aliada ? ' Tenéis una alianza.' : ''}', style: ax(Letra.texto, color: v.trato < -12 ? rojoA : tintaA)),
-            _barra((v.trato + 100) / 200, color: _banderas[v.gobierno]!),
+            _barra((v.trato + 100) / 200, color: banderas[v.gobierno]!),
             Text('Les sobra ${a.falta(v.vende)} y les falta ${a.falta(v.compra)}.', style: ax(Letra.texto)),
             const SizedBox(height: 8),
             _voy(voy, a.enPie, (x) {

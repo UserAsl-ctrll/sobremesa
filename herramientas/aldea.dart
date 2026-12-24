@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:sobremesa/aldea_guia.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 
 /// Cada mañana mira las reservas y mueve el esfuerzo. Lo que haría cualquiera con dos dedos de frente; las obras son cosa de la aldea.
@@ -132,6 +133,8 @@ final dichas = <String>{}, temasVistos = <String, int>{};
 
 typedef Forma = ({Gobierno g, void Function(Aldea) dia, int Function(Aldea, Asunto) responde});
 final formas = <String, Forma>{
+  // Quien no sabe nada: pulsa el botón «Ahora» cuando lo hay, y en los asuntos, la respuesta recomendada.
+  'solo el botón': (g: Gobierno.democracia, dia: (_) {}, responde: (x, a) => x.prudente(a)),
   'viajero': (g: Gobierno.democracia, dia: (a) {
     _administra(a, guardias: 4);
     _corteja(a);
@@ -339,9 +342,58 @@ void _anos(List<String> x) {
   stdout.writeln('$n: $partidas partidas. Llegan a la primavera ${[for (var k = 0; k < ultimoInvierno; k++) '${k + 1}: ${100 * llegan[k] ~/ partidas} % (${llegan[k] == 0 ? 0 : vivos[k] ~/ llegan[k]} vivos, ${llegan[k] == 0 ? 0 : (muertes[k] / llegan[k]).toStringAsFixed(1)} muertes)'].join('; ')}\n   fallan: $fin\n   épocas: $epocas. Guardado, como mucho, ${(bytes / 1000).toStringAsFixed(1)} KB\n${ultimo.join('\n')}');
 }
 
+final pulsados = <String, int>{};
+var cerebros = true, soloBoton = false;
+
+/// Si el cerebro aprende: cómo le salen las cosas a la gente y cuánto acierta, al principio y al final.
+/// Y si sirve educar: cuánta comida se coge sin permiso con alguien que corrige y sin nadie.
+void _cerebro(List<String> x) {
+  final seg = x.isEmpty ? 40 : int.parse(x[0]), r = Stopwatch()..start();
+  for (final (k, (n, aprende, educa)) in const [('sin aprender', false, 0), ('aprende', true, 0), ('aprende y le educas', true, 1), ('le educas al revés', true, -1)].indexed) {
+    final sale = [0.0, 0.0], falla = [0.0, 0.0], veces = [0, 0], ideas = [<Idea, int>{}, <Idea, int>{}];
+    var partidas = 0, vivas = 0;
+    while (r.elapsedMilliseconds < seg * 1000 * (k + 1) / 4) {
+      final a = Aldea(semilla: 700 + partidas++, invierno: Invierno.suave)..aprendiendo = aprende;
+      var ya = 0;
+      while (a.final_ == null && a.dia < 42) {
+        if (a.asuntos.isNotEmpty) {
+          a.responde(a.prudente(a.asuntos.first));
+          continue;
+        }
+        if (a.dia != ya) {
+          ya = a.dia;
+          _administra(a);
+        }
+        a.tic();
+        if (a.paso % 6 != 1) continue;
+        if (a.hora.floor() == 14 && educa != 0) {
+          for (final p in [...a.gente]) {
+            if (a.puedeEducar(p) && (p.seso!.idea!.mala || p.seso!.idea!.buena)) a.educa(p, bien: p.seso!.idea!.buena == (educa > 0));
+          }
+        }
+        if (a.hora.floor() != 15 && a.hora.floor() != 20) continue;
+        final t = a.dia <= 8 ? 0 : a.dia >= 30 ? 1 : -1;
+        if (t < 0) continue;
+        for (final p in a.gente) {
+          final m = p.seso;
+          if (m?.idea == null || m!.dia != a.dia) continue;
+          sale[t] += m.salio;
+          falla[t] += (m.salio - m.creia).abs();
+          veces[t]++;
+          ideas[t].update(m.idea!, (n) => n + 1, ifAbsent: () => 1);
+        }
+      }
+      if (a.final_ == null) vivas++;
+    }
+    String f(int t) => veces[t] == 0 ? '-' : 'les sale ${(sale[t] / veces[t]).toStringAsFixed(3)}, fallan por ${(falla[t] / veces[t]).toStringAsFixed(3)}, ${Idea.values.map((i) => '${i.name} ${(100 * (ideas[t][i] ?? 0) / veces[t]).toStringAsFixed(1)}').join(' ')}';
+    stdout.writeln('$n: $partidas partidas, $vivas vivas\n   días 1 a 8:   ${f(0)}\n   días 30 a 42: ${f(1)}');
+  }
+}
+
 Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int dias = finInvierno + 2, void Function(Aldea)? mira}) {
   final a = Aldea(semilla: semilla, gobierno: f.g, invierno: invierno)..aprendiendo = aprende
-    ..pensando = piensa;
+    ..pensando = piensa
+    ..cerebros = cerebros;
   var ya = 0;
   while (a.final_ == null && a.dia < dias) {
     if (a.asuntos.isNotEmpty) {
@@ -354,6 +406,19 @@ Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int
       _visita(a);
       a.ticSitio();
     }
+    // Se mira cada hora, como quien juega.
+    if (soloBoton && a.paso % 6 == 0) {
+      if (a.ahora case final p?) {
+        pulsados.update(p.id, (n) => n + 1, ifAbsent: () => 1);
+        if (p.haz == null) {
+          a.luego(p);
+          final c = a.conversa(a.persona(p.quien)!);
+          a.contesta(c, c.respuestas.firstWhere((r) => !r.promete));
+        } else {
+          a.hazPaso(p);
+        }
+      }
+    }
     a.tic();
   }
   return a;
@@ -364,6 +429,11 @@ void main(List<String> x) {
     invierno = i;
     x = x.sublist(0, x.length - 1);
   }
+  if (x.lastOrNull == 'sin') {
+    cerebros = false;
+    x = x.sublist(0, x.length - 1);
+  }
+  if (x.firstOrNull == 'cerebro') return _cerebro(x.sublist(1));
   if (x.firstOrNull == 'trato') return _miden(x.sublist(1));
   if (x.firstOrNull == 'mente') return _mente(x.sublist(1));
   if (x.firstOrNull == 'anos') return _anos(x.sublist(1));
@@ -386,6 +456,7 @@ void main(List<String> x) {
     final etapas = <String, int>{};
     final fin = <String, int>{}, asuntos = <String, int>{};
     final guerras = <int>{};
+    soloBoton = n == 'solo el botón';
     while (r.elapsedMilliseconds < seg * 1000 * (k + 1) / van.length) {
       final f = formas[n]!, a = _juega(++partidas, (g: f.g, dia: f.dia, responde: (y, s) {
         asuntos.update(s.tipo, (v) => v + 1, ifAbsent: () => 1);
@@ -408,6 +479,7 @@ void main(List<String> x) {
       muertos += a.muertos;
       inv += a.inventos.length;
     }
+    if (n == 'solo el botón') stdout.writeln('pulsa por partida: ${(pulsados.entries.toList()..sort((a, b) => b.value - a.value)).map((e) => '${e.key} ${(e.value / partidas).toStringAsFixed(1)}').join(', ')}');
     stdout.writeln('$n: $partidas partidas, llega a primavera el ${100 * llega ~/ partidas} %. ${llega == 0 ? '' : 'Quedan ${vivos ~/ llega}, apoyo ${apoyo ~/ llega}, ánimo ${animo ~/ llega}. '}Mueren ${(muertos / partidas).toStringAsFixed(1)}, inventan ${(inv / partidas).toStringAsFixed(1)}, facciones ${(bandos / partidas).toStringAsFixed(1)}, guerra civil en el ${100 * guerras.length ~/ partidas} %. Finales $fin\n   desarrollo ${(crece / max(1, llega)).round()}, al raso ${(raso / max(1, llega)).toStringAsFixed(1)}, etapas $etapas\n   asuntos por partida: ${asuntos.entries.map((e) => '${e.key} ${(e.value / partidas).toStringAsFixed(1)}').join(', ')}. ${(r.elapsedMicroseconds / (k + 1) / max(1, pasos)).round()} µs por paso');
   }
 }

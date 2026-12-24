@@ -14,12 +14,15 @@ part 'aldea_gente.dart';
 const nieve = Color(0xFFF1F3F5), nieve2 = Color(0xFFDDE3E9), sombraNieve = Color(0xFFAFC0CC), tintaA = Color(0xFF1A1C29), pizarra = Color(0xFF4B5268), humo = Color(0xFF7D869B), brasa = Color(0xFFE8823A), rojoA = Color(0xFFC62F3B), verdeA = Color(0xFF3F7F58);
 
 /// Las tres tintas del mapa: papel, sombra y negro. El color se guarda para lo que está vivo.
-const papelMapa = Color(0xFFFFFFFF), sombraMapa = Color(0xFFB5C6D0), negroMapa = Color(0xFF14161D), pradoMapa = Color(0xFFF3F6EA), aguaMapa = Color(0xFFD3E0E7);
+const papelMapa = Color(0xFFFFFFFF), sombraMapa = Color(0xFFB5C6D0), negroMapa = Color(0xFF14161D), pradoMapa = Color(0xFF9DBE45), aguaMapa = Color(0xFFD3E0E7);
 
 const _tinte = <String, Color>{
   'k': tintaA, 'w': Color(0xFFFFFFFF), 'g': Color(0xFFA9B1C2), 'd': Color(0xFF666F86), 'n': nieve2, //
   'm': Color(0xFF6B4632), 'M': Color(0xFF94623F), 'l': Color(0xFFC08A57), 'r': rojoA, 'R': Color(0xFF8E2230), 'o': brasa, 'y': Color(0xFFFFD27A), 'Y': Color(0xFFE0A63E), 'v': Color(0xFF58A06B), 'V': Color(0xFF2F6B4A), 'b': Color(0xFF4E7FB5), 'B': Color(0xFF8FC0DE), 'p': Color(0xFFE38BA5), 'P': Color(0xFF7D62A8), 'x': Color(0xFFE9DFC8), 'X': Color(0xFFB9AC92),
 };
+
+/// Lo que hay que mirar ya. Y el color de cada forma de gobierno en sus banderas.
+const alarma = Color(0xFFFF5B4F), banderas = {Gobierno.democracia: Color(0xFF3E74A8), Gobierno.dictadura: Color(0xFF454A5C), Gobierno.comunismo: rojoA};
 
 /// La ropa dice el oficio.
 const ropa = <Oficio, Color>{

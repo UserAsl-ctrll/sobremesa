@@ -14,12 +14,15 @@ import 'package:material_ui/material_ui.dart';
 import 'aldea_dibujos.dart';
 import 'aldea_maqueta.dart';
 import 'aldea_reglas.dart';
+import 'aldea_valle.dart';
 
 export 'aldea_dibujos.dart';
 export 'aldea_maqueta.dart' show Maquetas, Parajes, altoDe, desdeIso, iso;
+export 'aldea_valle.dart' show aValle, casaValle, valleAlto, valleAncho, valleSobra, deValle, sitiosValle, subeValle, vecesValle, vecinasValle;
 
 part 'aldea_escena.dart';
 part 'aldea_gracias.dart';
+part 'aldea_lejos.dart';
 part 'aldea_sitio.dart';
 
 /// Lo que se ve: la aldea y desde dónde se mira.
@@ -28,7 +31,7 @@ class Mundo extends ChangeNotifier {
   final Aldea a;
   final int semilla;
 
-  /// Empieza enseñando la isla entera, para la portada.
+  /// Para la portada: el valle, sin nadie a quien seguir.
   final bool lejos;
 
   /// Dónde estaba cada cual antes del último paso, para que ande sin saltos.
@@ -61,19 +64,33 @@ class Mundo extends ChangeNotifier {
   /// Lleva la vista a un sitio, que queda `sube` píxeles de pantalla por encima del centro.
   void mira(Punto p, {double sube = 0}) => vista = iso(p) + Offset(0, escala > 0 ? sube / escala : 0);
   void arrastra(Offset d) => vista -= d / escala;
-  static double _minima(Size s) => min(s.width / 940, s.height / 620);
+
+  /// Lo más lejos que se puede mirar: el valle llena la pantalla.
+  static double _minima(Size s) => max(s.width / valleAncho, s.height / valleAlto) / vecesValle;
 
   /// Puntos de pantalla por píxel lógico. Lo dice la pantalla que lo enseña.
   double finura = 1;
 
   /// La escala de siempre: la aldea entera y lo que la rodea. Se ajusta a puntos enteros, para que ningún píxel salga más gordo que otro.
-  double justa(Size s) => max(_minima(s), max(1, (min(s.width, s.height * .8) / 350 * finura).round()) / finura);
+  double justa(Size s) => max(1, (min(s.width, s.height * .8) / 350 * finura).round()) / finura;
+
+  /// La del valle: casi todo a la vista, la aldea pequeña en medio, y cada píxel, puntos enteros.
+  double delValle(Size s) => max(_minima(s), max(1, (min(s.width, s.height * .8) / 250 * finura).round()) / finura / vecesValle);
+  bool get enValle => escala < cortaValle;
   void encuadra(Size s) {
-    if (escala == 0) escala = lejos ? max(_minima(s), s.width / 660) : justa(s);
+    if (escala == 0) escala = delValle(s);
     escala = escala.clamp(_minima(s), 9);
-    final w = max(0.0, 480 - s.width / escala / 2), h = s.height / escala / 2, sobra = 70 / escala;
-    vista = Offset(vista.dx.clamp(-w, w), h * 2 > 590 ? 222 + (margen > 0 ? margen / escala / 2 : 0) : vista.dy.clamp(h - 74 - sobra, 500 - h + sobra + margen / escala));
+    final a = s.width / escala / 2, h = s.height / escala / 2;
+    // De lejos, los bordes son los del valle; de cerca, los de la aldea. Entre medias, se pasa de unos a otros.
+    final t = ((escala - .6) / .4).clamp(0.0, 1.0), p = deValle(const Offset(0, -valleSobra * 1.0)), u = deValle(Offset(valleAncho * 1.0, valleAlto + valleSobra * 1.0));
+    double dentro(double x, double de, double al) => de > al ? (de + al) / 2 : x.clamp(de, al);
+    final w = max(0.0, 480 - a), sobra = 70 / escala, abajo_ = margen / escala;
+    final valle_ = Offset(dentro(vista.dx, p.dx + a, u.dx - a), dentro(vista.dy, p.dy + h, u.dy - h + abajo_)), aldea_ = Offset(vista.dx.clamp(-w, w), h * 2 > 590 ? 222 + abajo_ / 2 : vista.dy.clamp(h - 74 - sobra, 500 - h + sobra + abajo_));
+    vista = Offset.lerp(valle_, aldea_, t)!;
   }
+
+  /// Lo que hay en un punto del valle, si se mira de lejos.
+  Toque? enElValle(Offset toque) => _tocaValle(this, aValle(toque), max(9.0, 26 / escala / vecesValle));
 
   /// Cuántas curiosidades han salido ya.
   int get cuantasGracias => _aLaVista(this).length;
@@ -156,7 +173,14 @@ class MapaPintor extends CustomPainter {
     c.translate(s.width / 2, s.height / 2);
     c.scale(e);
     c.translate(-m.vista.dx, -m.vista.dy);
-    _motas(c, vista, q);
+    // De lejos, otro dibujo. Al cruzar de uno a otro, se funden.
+    if (e < cortaValle - .08) {
+      _lejos(c, s, vista);
+      c.restore();
+      _rotulos(c, s);
+      return _cae(c, s);
+    }
+    _motas(c, vista, q, verde);
     c.drawImage(Maquetas.isla(m.semilla, verde: verde, radio: a.radio), -Maquetas.pieIsla, q);
     c.drawImage(Maquetas.caminos(a, m.semilla, verde), -Maquetas.pieIsla, q);
 
@@ -173,7 +197,7 @@ class MapaPintor extends CustomPainter {
 
     // ---- Las sombras: todas juntas en una capa, para que no se sumen, y girando con el sol.
     final (sx, sy, fuerza) = sol(a.hora);
-    final tinta = verde ? const Color(0xFFB9C9B4) : const Color(0xFFB2C4CF), filtro = ColorFilter.mode(tinta, BlendMode.srcIn), sombras = <void Function()>[], deNoche = a.hora >= 20.5 || a.hora < 5.5, lisa = Paint()..color = tinta;
+    final tinta = verde ? const Color(0xFF5F8A34) : const Color(0xFFB2C4CF), filtro = ColorFilter.mode(tinta, BlendMode.srcIn), sombras = <void Function()>[], deNoche = a.hora >= 20.5 || a.hora < 5.5, lisa = Paint()..color = tinta;
 
     /// La silueta de un dibujo, tumbada en el suelo.
     void tumba(ui.Image i, Offset en, Offset pie, [double? x, double? y]) {
@@ -196,6 +220,9 @@ class MapaPintor extends CustomPainter {
 
     // ---- Todo lo que tiene altura se pinta por orden de profundidad: `x + y` es lo cerca que está.
     final cosas = <(double, void Function())>[], arboles = bosqueDe(m.semilla), mios = m.semilla == a.semilla, golpeados = <int, double>{};
+    for (final p in a.estacas) {
+      cosas.add((p.x + p.y, () => pon(_cromo('estacas', _estacas), alto(p))));
+    }
     for (final p in a.gente) {
       if (mios && p.hace == Hace.trabaja && p.oficio == Oficio.lenador && p.arbol >= 0 && p.destino != null && p.sitio.a(p.destino!) < .3) {
         final (_, t) = _golpe(p, 1.1);
@@ -555,7 +582,18 @@ class MapaPintor extends CustomPainter {
           ..restore();
       }
     }
+    if (e < cortaValle + .08) {
+      c.saveLayer(vista, Paint()..color = Colors.black.withValues(alpha: (cortaValle + .08 - e) / .16));
+      _lejos(c, s, vista);
+      c.restore();
+    }
     c.restore();
+    _cae(c, s);
+  }
+
+  /// Lo que cae del cielo, por delante de todo.
+  void _cae(Canvas c, Size s) {
+    final a = m.a;
     if (a.ventisca) c.drawRect(Offset.zero & s, Paint()..color = Colors.white.withValues(alpha: .28));
     if (!quieto) {
       final f = Paint()..color = (a.ventisca ? sombraNieve : sombraMapa).withValues(alpha: .7), n = a.verde ? 0 : a.ventisca ? 190 : 22, viento = a.ventisca ? 240.0 : 9.0, cae = a.ventisca ? 2.5 : 1.0;
@@ -636,8 +674,8 @@ class MapaPintor extends CustomPainter {
 }
 
 /// Las motas de la nieve: una hoja que se repite hasta donde llegue la vista. Es lo único que hay en lo vacío.
-void _motas(Canvas c, Rect vista, Paint q) {
-  final i = Maquetas.motas(), w = i.width * 1.0;
+void _motas(Canvas c, Rect vista, Paint q, bool verde) {
+  final i = Maquetas.motas(verde), w = i.width * 1.0;
   for (var y = (vista.top / w).floor() * w; y < vista.bottom; y += w) {
     for (var x = (vista.left / w).floor() * w; x < vista.right; x += w) {
       c.drawImage(i, Offset(x, y), q);

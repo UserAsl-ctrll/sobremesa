@@ -4,13 +4,15 @@ Vale solo para Empalizada. Cada juego de Sobremesa tiene su propio aspecto.
 
 El código manda: si este documento y el código no dicen lo mismo, se corrige el documento.
 
-## Cinco ideas que lo deciden todo
+## Seis ideas que lo deciden todo
 
 1. **Se mira antes que se lee.** Si algo pasa en la aldea, se ve en el mapa: quién duerme al raso, cuánta leña hay, qué muro falta. El panel lo explica después.
 2. **Tú gobiernas, ellos viven.** Un botón solo existe si la decisión es de quien gobierna: economía, leyes, máquinas, expediciones y respuestas. Las casas, el muro y las relaciones se enseñan, no se mandan.
 3. **Siempre se dice qué falta.** Nada aparece bloqueado sin su porqué: «Faltan 12 de madera», «Se puede volver a tratar el día 9».
 4. **Tu tiempo es la moneda.** Hablar, ayudar y regalar gastan el día, y nadie llega a todo el mundo. Una enemistad siempre avisa antes de hacer daño.
 5. **Un significado, un color.** El naranja es lo elegido o lo que toca hacer. El rojo es peligro. El verde es lo que está en vigor o va bien.
+
+6. **Siempre hay un botón.** Quien no sabe qué hacer lee una frase y pulsa. Lo demás está detrás de «Más», para cuando apetezca.
 
 ## Auditoría
 
@@ -40,7 +42,7 @@ Están en `lib/aldea_piezas.dart` (`Tono` y las constantes de arriba) y en `lib/
 | `salvia` | Lo que está en vigor y el fondo de las láminas | 9,3 |
 | `_naranja` | Títulos dentro de una tarjeta y avisos escritos | 4,8 |
 | `rojoA` | Peligro, y botones que no tienen vuelta atrás | 5,4 |
-| `Tono.noche` | La barra de abajo | 10,3 |
+| `Tono.noche` | La cabecera de noche | 10,3 |
 | `Tono.comida`, `Tono.madera` | Las dos líneas de la gráfica. Siempre con su nombre al lado | gráfico, más de 3 |
 | `Tono.economia`, `leyes`, `aldea`, `inventos`, `gente`, `diario` | La cabecera de cada panel | más de 6,7 |
 
@@ -82,7 +84,10 @@ Una sola familia, Jersey 15. Cinco tamaños en `Letra`:
 | `_BarraPersona`, `_BarraBicho` | Lo que puedes hacer con quien has tocado. Ocupa el sitio de los mandos y el mapa sigue vivo | cada tecla se apaga si no se puede, y la línea gris dice por qué |
 | `_lazo` | Lo que sois tú y esa persona: corazón o corazón roto, palabra y barra | rojo, naranja, gris, azul y verde, siempre con su palabra |
 | `_panelHabla` | Una conversación. Lo suyo en blanco, lo tuyo en crema | un pergamino marca las respuestas que son una promesa |
-| Punto rojo de la barra | Ahí hay algo que atender. No se usa para novedades | – |
+| Punto rojo de «Más» | Ahí dentro hay algo que atender. No se usa para novedades | – |
+| `_TarjetaAhora` | Abajo, siempre: qué pasa y el botón que lo hace. Sin nada urgente, «Dejar pasar el rato» corre hasta que haga falta alguien | normal, urgente (fondo de aviso), bienvenida |
+| `_BarraSitio` | Un sitio del valle: qué hay, cuánto peligro y el mejor equipo ya hecho. «Elegir» abre el panel entero | se puede, no se puede y por qué, ya hay gente fuera |
+| `_educa` | «Bien hecho» y «Así no» | solo sale si esa persona ha hecho hoy algo por su cuenta |
 
 Todas las que se pulsan se anuncian como botón, dicen si están elegidas y admiten letra al 150 %. Las pruebas abren cada panel en cuatro tamaños de pantalla, desde 320×568.
 
@@ -103,15 +108,24 @@ El mapa se mira desde muy lejos y casi todo es papel en blanco.
 - **El color es para lo vivo:** gente, animales, fuego, ventanas encendidas y curiosidades. También el rojo de cruces y banderas. Así se encuentra a cualquiera de un vistazo.
 - **El vacío se respeta.** En la nieve solo hay motas, huellas y sombras. Los árboles van a corros, con claros entre medias.
 - **Dentro de las casas hay color:** al acercarse y quitar el tejado, se nota que ahí se vive.
-- En primavera el papel pasa a `pradoMapa`. Lo demás no cambia.
+- **En primavera vuelve el color** a todo: prado, abetos, roca, tejados y agua. Es el premio.
+
+### El valle
+
+Hay dos mapas en uno, y se pasa de uno a otro con el botón de la lupa, con dos dedos o tocando la aldea.
+
+- **De lejos** (`lib/aldea_valle.dart` y `lib/aldea_lejos.dart`): el valle entero, en tres terrazas separadas por paredones, con río, lago, bosques y caminos. Un píxel del valle son cuatro del mapa de cerca (`vecesValle`). El terreno se calcula una vez y se guarda como imagen: pintarlo cuesta menos que la vista de cerca.
+- **Lo que se mueve** se pinta encima: gente como puntos de color, expediciones por su camino y la horda, que se ve venir desde el mediodía. Si viene por fuera de la pantalla, una flecha roja dice por dónde.
+- **De cerca**, la aldea de siempre. Entre los dos se funden (`cortaValle`).
+- Los nombres de los sitios van en letra normal, por encima de todo, para que se lean a cualquier distancia.
 
 ### Curiosidades
 
-Cosas sin sentido que aparecen en la nieve, una por día los primeros doce días: un pingüino con maleta, un sofá en venta, un muñeco que cada mañana está más cerca. Se tocan, sueltan una frase y se cuentan. No dan ni quitan nada: son para mirar. Están en `lib/aldea_gracias.dart`.
+Cosas sin sentido que aparecen en la nieve, una por día los primeros doce días: un pingüino con maleta, un sofá en venta, un muñeco que cada mañana está más cerca. Se tocan, sueltan una frase y se cuentan. No dan ni quitan nada: son para mirar. Están en `lib/aldea_gracias.dart`. En el valle hay otras cinco, en `graciasValle` (`lib/aldea_lejos.dart`).
 
 ### Perspectiva
 
-De entrada se ve la aldea entera con el bosque alrededor (`Mundo.justa`). La escala se ajusta a puntos enteros de la pantalla, para que ningún píxel salga más gordo que otro.
+De entrada se ve el valle (`Mundo.delValle`); de cerca, la aldea entera con el bosque alrededor (`Mundo.justa`). La escala se ajusta a puntos enteros de la pantalla, para que ningún píxel salga más gordo que otro.
 
 Isométrica 2:1. Una casilla son 16×8 píxeles (`iso`). La altura se dibuja en píxeles, hacia arriba. El suelo tiene cerros con escalones (`relieve`).
 
@@ -177,18 +191,30 @@ El motor de las visitas (`Visita`) no sabe nada de la pantalla: `ticSitio` avanz
 
 ## Lo que pasa por dentro
 
-Cuatro sistemas, cada uno en su archivo. No hay ningún modelo de lenguaje en el móvil: son tablas escritas a mano y sumas que se pueden leer.
+Seis sistemas, cada uno en su archivo. No hay ningún modelo de lenguaje en el móvil: son tablas escritas a mano y sumas que se pueden leer.
 
 1. **La mente** (`aldea_mente`): lo que se recuerda deja huella. De noche se asienta en lo que valora cada cual (libertad, igualdad, orden) y, si empuja mucho, le da la vuelta a un rasgo. Siempre con un porqué que se enseña.
 2. **Los hechos** (`aldea_hechos`): un hecho tiene varias lecturas. Cada persona se queda con la que mejor encaja con lo que valora, su carácter, su miedo y lo que siente por ti. Luego la cuenta junto al fuego.
 3. **Los propósitos** (`aldea_afan`): nacen de lo vivido, ocupan la tarde (de 18 a 20 h) y acaban bien, mal o dejándolo.
 4. **Los años** (`aldea_anos`): `dia` nunca vuelve atrás; el día de este invierno es `diaInv`. Para enseñar un día se usa siempre `cuando(d)`.
+5. **El cerebro** (`aldea_cerebro`): una IA muy pequeña, dentro del móvil. Cada persona tiene siete ideas (seguir, charlar, descansar, coger comida sin permiso, echar horas, vigilar, cuidar) y siente nueve cosas. Son 63 pesos, un byte cada uno. Dos veces al día elige la idea que más promete, mira cómo le ha ido de verdad y corrige los pesos. «Bien hecho» y «Así no» también los corrigen, y un poco los de quien mira. Junto al fuego se imita a quien se aprecia, y quien nace se parece a sus padres.
+6. **Las hordas** (`aldea_hordas`): apuntan por qué lado hicieron más daño y vuelven por ahí. Una barricada en ese lado reduce el daño a la mitad esa noche.
+
+Con `cerebros = false` se apaga el quinto. `dart run herramientas/aldea.dart cerebro` mide si aprende:
+
+| Medida, invierno suave | Días 1 a 8 | Días 30 a 42 |
+|---|---|---|
+| Sin aprender: cómo les sale lo que eligen | 0,18 | 0,16 |
+| Aprendiendo | 0,19 | 0,21 |
+| Cuánto fallan al prever, aprendiendo | 0,16 | 0,09 |
+| Veces que cogen comida sin permiso, si las corriges | 1,9 % | 0,9 % |
+| Lo mismo, si las alabas por ello | 4,3 % | 19,4 % |
 
 Con `pensando = false` se apagan los tres primeros. Sirve para medir qué aportan.
 
 Cómo se enseña:
 
-- Lo nuevo llega poco a poco: la primera noticia lo explica, las leyes de noticias y de saber salen cuando ya hacen falta, y la guía de la primera partida tiene cuatro tarjetas.
+- Lo nuevo llega poco a poco: la primera noticia lo explica, las leyes de noticias y de saber salen cuando ya hacen falta, y la primera partida empieza sin preguntar nada, con tres tarjetas de una frase.
 - Una noticia son una barra partida, un número por lectura y la frase tal como se dice. El color nunca va solo.
 - La raya de la ficha es cómo era al llegar. Lo que se ve entre la raya y la barra es lo que ha cambiado.
 - Un propósito que no te han contado se insinúa por lo que hace, sin decir cuál es.
@@ -215,6 +241,9 @@ Cómo se enseña:
 | Una escena de otra aldea | Una entrada en `escenasAjenas` (`aldea_ajena`): cuándo toca, qué cuenta y qué hace cada respuesta |
 | Un animal | Una línea en `Especie`, lo que hace en `Animales` (`aldea_animales`) y su dibujo en `Gente.animal` (`aldea_gente`) |
 | Una manera de trabajar | Su nombre en `maneras` (`aldea_aprende`). Cuál funciona mejor lo sortea cada aldea |
+| Un paso de «Ahora» | Una función en `_pasos` (`aldea_guia`), en su sitio según lo que urja: cuándo toca, qué frase, qué botón y qué hace. Después, `dart run herramientas/aldea.dart 40 "solo el botón"` |
+| Una idea que pueda tener la gente | Una línea en `Idea`, sus pesos en `_instinto`, dónde se hace en `_haceIdea` y lo que da en `_vive` (`aldea_cerebro`) |
+| Algo gracioso en el valle | Otra `GraciaValle` al final de `graciasValle` (`aldea_lejos`) |
 | Un color | Un nombre en `Tono`. Nunca dentro de un panel |
 
 ## Sí y no
@@ -223,7 +252,7 @@ Cómo se enseña:
 |---|---|
 | Decir quién pide una obra y por qué | Un botón de «construir» |
 | Enseñar la reserva como un montón que crece | Un número flotando sobre el mapa |
-| Avisar con lo que se puede hacer: «Sube Obras en Economía» | «Error: sin constructores» |
+| Avisar con el botón que lo arregla: «Más gente a por leña» | «Error: sin constructores» |
 | Dibujos, nombres y textos propios | Copiar los de otro juego |
 
 ## Pendiente

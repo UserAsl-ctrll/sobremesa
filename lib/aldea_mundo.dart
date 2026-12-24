@@ -155,6 +155,8 @@ extension Fuera on Aldea {
   Expedicion? enViaje(Viaje v) => expediciones.where((e) => e.viaje == v).firstOrNull;
   bool puedeViaje(Viaje v, {bool agua = false}) => enViaje(v) == null && (agua ? v == Viaje.barco && (sabe(Invento.redes) || sabe(Invento.barca)) : v != Viaje.barco);
   List<Persona> get disponibles => [for (final p in adultos) if (p.preso == 0 && !p.enferma && p.salud > 45 && p.mordida < 0 && !p.rebelde) p];
+  /// Las tres personas que mejor lo harían, sin dejar el muro vacío.
+  List<Persona> get equipo => ([...disponibles.where((p) => p.oficio != Oficio.guardia)]..sort((p, q) => fuerzaDe([q]).compareTo(fuerzaDe([p])))).take(3).toList();
   int diasIda(int lugar) => lugar < 0 ? 2 : lugares[lugar].sitio.dias;
   double provisiones(int n, int lugar) => n * diasIda(lugar) * 2 * .8;
 

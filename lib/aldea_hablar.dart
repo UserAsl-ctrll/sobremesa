@@ -19,9 +19,10 @@ String _fe(Persona p) => p.palabra.n < 1 ? 'Todavía no sabe si cumples lo que d
 
 /// Sale abajo al tocar a alguien. El mapa sigue vivo detrás.
 class _BarraPersona extends StatelessWidget {
-  const _BarraPersona(this.a, this.p, {required this.alHacer, required this.alVer, required this.alCerrar});
+  const _BarraPersona(this.a, this.p, {required this.alHacer, required this.alVer, required this.alCerrar, required this.alDecir});
   final Aldea a;
   final Persona p;
+  final void Function(String) alDecir;
   final void Function(Quiere) alHacer;
   final VoidCallback alVer, alCerrar;
 
@@ -44,7 +45,7 @@ class _BarraPersona extends StatelessWidget {
                                 ? a.porQueNoCharla(p)
                                 : p.afan != null && p.hace == Hace.afan
                                     ? (a.sabesAfan(p) ? a.quiere(p) : p.afan!.que.hace)
-                                    : _estado(a, p);
+                                    : a.piensa(p) ?? _estado(a, p);
     Widget tecla(String k, String t, String i, VoidCallback? f) => Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -68,13 +69,14 @@ class _BarraPersona extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${p.nombre}, ${_oficio(p)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ax(Letra.boton)),
-              Text(nota, maxLines: 1, overflow: TextOverflow.ellipsis, style: ax(Letra.nota, color: p.busca > 0 ? _naranja : p.fase > 0 ? rojoA : pizarra)),
+              Text(nota, maxLines: 2, overflow: TextOverflow.ellipsis, style: ax(Letra.nota, color: p.busca > 0 ? _naranja : p.fase > 0 ? rojoA : pizarra)),
               _lazo(a, p),
             ]),
           ),
           const SizedBox(width: 8),
-          Tecla(key: const ValueKey('cierra_barra'), dice: 'Cerrar', minimo: 44, relleno: const EdgeInsets.all(8), alTocar: alCerrar, child: const Icono('i_cierra', 18)),
+          Tecla(key: const ValueKey('cierra_barra'), dice: 'Cerrar', minimo: 48, relleno: const EdgeInsets.all(8), alTocar: alCerrar, child: const Icono('i_cierra', 18)),
         ]),
+        if (a.puedeEducar(p)) ...[const SizedBox(height: 8), _educa(a, p, alDecir)],
         const SizedBox(height: 6),
         Row(children: [
           tecla('hablar', 'Hablar', 'i_habla', puede ? () => alHacer(Quiere.hablar) : null),
@@ -113,7 +115,7 @@ class _BarraBicho extends StatelessWidget {
         const SizedBox(width: 6),
         Tecla(key: const ValueKey('acaricia'), color: naranjaA, alTocar: puede ? alIr : null, child: Text(b.vive ? 'Acariciar' : 'Dar comida', style: ax(Letra.texto, color: puede ? tintaA : Tono.letraApagada))),
         const SizedBox(width: 4),
-        Tecla(key: const ValueKey('cierra_barra'), dice: 'Cerrar', minimo: 44, relleno: const EdgeInsets.all(8), alTocar: alCerrar, child: const Icono('i_cierra', 18)),
+        Tecla(key: const ValueKey('cierra_barra'), dice: 'Cerrar', minimo: 48, relleno: const EdgeInsets.all(8), alTocar: alCerrar, child: const Icono('i_cierra', 18)),
       ]),
     );
   }

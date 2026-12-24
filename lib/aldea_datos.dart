@@ -151,8 +151,8 @@ enum Bando {
 /// Lo duro que viene el invierno. `fuerza` multiplica muertos, ventiscas, ratas y lo pronto que la gente se acostumbra a lo bueno.
 enum Invierno {
   suave('Suave', 'Para aprender. Pocos muertos y gente paciente', .65),
-  duro('Duro', 'Ventiscas, ratas y gente que se acostumbra a vivir bien y quiere más', 1),
-  cruel('Cruel', 'Pocas aldeas llegan a la primavera', 1.3);
+  duro('Duro', 'Ventiscas, ratas y gente que se acostumbra a vivir bien y quiere más', 1.08),
+  cruel('Cruel', 'Pocas aldeas llegan a la primavera', 1.45);
 
   const Invierno(this.nombre, this.texto, this.fuerza);
   final String nombre, texto;

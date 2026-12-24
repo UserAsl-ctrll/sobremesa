@@ -64,7 +64,7 @@ Future<void> tocaSitio(WidgetTester t, Punto p, [double sube = 6]) async {
 
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9}));
 
   for (final (n, (s, letra)) in tamanos.indexed) {
     testWidgets('sales en persona, rebuscas y vuelves ($n)', (t) async {
@@ -76,20 +76,20 @@ void main() {
         ..comida = 300
         ..madera = 200;
       await abre(t, a, s, letra);
-      await pulsa(t, 'panel_mundo');
+      await manda(t, 'panel_mundo');
       await pulsa(t, 'lugar1');
       await pulsa(t, 'voy');
       final va = a.disponibles.take(2).toList();
       for (final p in va) {
         await pulsa(t, 'va${p.id}');
       }
-      final manda = a.suplentes(va)[1];
-      await pulsa(t, 'manda${manda.id}');
+      final queda = a.suplentes(va)[1];
+      await pulsa(t, 'manda${queda.id}');
       await comprueba(t, 'v_panel');
       await foto(t, 'v_panel$n');
       await pulsa(t, 'sale');
       expect(a.fuera, isTrue);
-      expect(a.alMando, manda);
+      expect(a.alMando, queda);
       await pasa(t, 2);
       expect(clave('en_camino'), findsOneWidget);
       expect(t.takeException(), isNull);

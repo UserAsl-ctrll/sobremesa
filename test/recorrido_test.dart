@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/aldea.dart';
+import 'package:sobremesa/aldea_mapa.dart';
 import 'package:sobremesa/aldea_reglas.dart' hide Viaje;
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_reglas.dart';
@@ -147,15 +148,43 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         await pon(t, (m) => _app(AldeaPantalla(memoria: m)), tam: tam, letra: letra);
         await foto(t, 'e_portada');
+        await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: Aldea(semilla: 3), semilla: 3, memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'e_saludo');
+        for (var i = 0; i < 3; i++) {
+          await toca(t, 'ahora_boton');
+        }
+        if (clave('pausa').evaluate().isNotEmpty) await t.tap(clave('pausa'));
         final a = Aldea(semilla: 3);
         hasta(a, 12);
         while (a.hora < 14 || a.asuntos.isNotEmpty) {
           a.asuntos.isEmpty ? a.tic() : a.responde(0);
         }
-        await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
+        await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
         await foto(t, 'e_mapa');
+        final m = mundoDe(t), s = t.getSize(clave('mapa')), sitio = a.lugares.indexWhere((l) => l.sitio == Sitio.barrio);
+        m
+          ..vista = deValle(subeValle(sitiosValle[Sitio.barrio]!))
+          ..encuadra(s);
+        await t.tapAt((deValle(subeValle(sitiosValle[a.lugares[sitio].sitio]!)) - m.vista) * m.escala + s.center(Offset.zero));
+        await t.pumpAndSettle();
+        await foto(t, 'e_sitio');
+        await toca(t, 'cierra_sitio');
+        await toca(t, 'lupa0');
+        await foto(t, 'e_cerca');
+        final quien = a.adultos.firstWhere((p) => p.hace != Hace.casa && a.persona(p.id) != null);
+        for (final p in a.gente) {
+          p.sitio = p == quien ? const Punto(28, 33) : const Punto(20, 20);
+        }
+        m.avisa();
+        await t.tapAt((iso(const Punto(28, 33), 6) - m.vista) * m.escala + s.center(Offset.zero));
+        await t.pumpAndSettle();
+        await foto(t, 'e_persona');
+        await toca(t, 'cierra_barra');
+        await toca(t, 'mandar');
+        await foto(t, 'e_mandar');
+        await toca(t, 'cierra');
         for (final x in ['cuentas', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_mundo', 'panel_gente']) {
-          await toca(t, x);
+          x == 'cuentas' ? await toca(t, x) : await manda(t, x);
           await foto(t, 'e_$x');
           if (clave('pagina1').evaluate().isNotEmpty) {
             await toca(t, 'pagina1');
@@ -163,12 +192,12 @@ void main() {
           }
           await toca(t, 'cierra');
         }
-        await toca(t, 'panel_leyes');
+        await manda(t, 'panel_leyes');
         await toca(t, 'abre_puertas');
         await foto(t, 'e_ley');
         await toca(t, 'cierra');
         final p = a.adultos.first;
-        await toca(t, 'panel_gente');
+        await manda(t, 'panel_gente');
         await toca(t, 'persona${p.id}');
         await foto(t, 'e_ficha');
         await t.pumpWidget(const SizedBox());

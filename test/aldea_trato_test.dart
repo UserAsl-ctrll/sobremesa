@@ -286,7 +286,7 @@ void main() {
     }
   });
 
-  test('con cuarenta personas, la partida sigue pesando menos de 40 KB', () {
+  test('con cuarenta personas, la partida pesa menos de 45 KB, con el cerebro de cada una dentro', () {
     var mayor = 0;
     for (var s = 0; s < 10; s++) {
       final a = Aldea(semilla: s, invierno: Invierno.suave);
@@ -297,6 +297,6 @@ void main() {
       final n = empaqueta(a.aJson()).length;
       if (n > mayor) mayor = n;
     }
-    expect(mayor, lessThan(40 * 1024));
+    expect(mayor, lessThan(45 * 1024));
   });
 }

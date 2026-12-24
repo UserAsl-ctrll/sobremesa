@@ -67,7 +67,7 @@ class _Alzado {
 
 final _alzados = <String, _Alzado>{};
 _Alzado _alzado(Edificio e, int nivel, int parte, bool nevado, int tono) => _alzados['${e.name}$nivel$parte$nevado${e == Edificio.cabana ? tono % 4 : 0}'] ??= () {
-      final l = Maqueta(84, 146, Maquetas.pie.dx.toInt(), Maquetas.pie.dy.toInt()), alto = altoDe(e, nivel);
+      final l = Maqueta(84, 146, Maquetas.pie.dx.toInt(), Maquetas.pie.dy.toInt())..aColor = !nevado, alto = altoDe(e, nivel);
       if (parte < 4) {
         // El solar y lo que se lleve levantado.
         l
@@ -537,7 +537,7 @@ ui.Image _durmiente(Persona p, int fase, bool saco, bool espejo) => _otras['d${p
 
 /// Un tramo: empalizada, troncos dobles o piedra. `alto` va de 0 (roto) a 2 (entero).
 ui.Image _muro(bool aLoLargo, int nivel, int alto, bool nevado) => _otras['m$aLoLargo$nivel$alto$nevado'] ??= () {
-      final l = Maqueta(26, 56, Maquetas.pieMuro.dx.toInt(), Maquetas.pieMuro.dy.toInt());
+      final l = Maqueta(26, 56, Maquetas.pieMuro.dx.toInt(), Maquetas.pieMuro.dy.toInt())..aColor = !nevado;
       void estaca(double d, double f, int h) {
         final x = aLoLargo ? d : f, y = aLoLargo ? f : d, u = l.ox + ((x - y) * 8).round(), v = l.oy + ((x + y) * 4).round(), claro = aLoLargo ? const Color(0xFFC98F58) : const Color(0xFF9A6840), oscuro = mezcla(claro, -.42);
         l
@@ -613,7 +613,7 @@ const altoPasarela = 11;
 
 /// Las esquinas del muro, cuando ya no es una empalizada.
 ui.Image _esquina(int nivel, bool n) => _otras['es$nivel$n'] ??= () {
-      final l = Maqueta(48, 90, 24, 72);
+      final l = Maqueta(48, 90, 24, 72)..aColor = !n;
       if (nivel == 2) {
         l
           .._piso(.8, .8, 0, 30, troncos(_troncoE))
@@ -636,7 +636,7 @@ ui.Image _esquina(int nivel, bool n) => _otras['es$nivel$n'] ??= () {
 
 /// La puerta: dos postes con farol, y con los años, un arco de piedra.
 ui.Image _puerta(bool aLoLargo, int nivel, bool n) => _otras['p$aLoLargo$nivel$n'] ??= () {
-      final l = Maqueta(64, 84, 32, 66), alto = const [27, 34, 34][nivel - 1], g = nivel == 3 ? .42 : .17, d = 1.35, c = nivel == 3 ? const Color(0xFFA3ABBB) : const Color(0xFF9A6B42);
+      final l = Maqueta(64, 84, 32, 66)..aColor = !n, alto = const [27, 34, 34][nivel - 1], g = nivel == 3 ? .42 : .17, d = 1.35, c = nivel == 3 ? const Color(0xFFA3ABBB) : const Color(0xFF9A6B42);
       void poste(double q) {
         final (x, y) = aLoLargo ? (q, 0.0) : (0.0, q);
         l.bloque(x - g, y - g, x + g, y + g, 0, alto, c, tapa: n ? Colors.white : null);

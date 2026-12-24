@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sobremesa/aldea_guia.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 
 import 'ayuda_aldea.dart';
@@ -338,7 +339,7 @@ void main() {
         if (a.asuntos.isNotEmpty) a.responde(s % 3 % a.asuntos.first.opciones.length);
         if (a.paso % 144 == 0) economia(a);
         a.tic();
-        l.add(a.consejo ?? '');
+        l.addAll([a.espera, if (a.ahora case final p?) '${p.texto} ${p.boton}']);
       }
       l.addAll(a.cronica.map((x) => x.$2));
       for (final t in l) {

@@ -60,13 +60,13 @@ final Map<String, String> asuntos = () {
 
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9}));
 
   for (final (tam, letra) in tamanos) {
     testWidgets('todo cabe en ${tam.width.toInt()}×${tam.height.toInt()} con letra $letra', (t) async {
       final a = vivida(3, 12, Gobierno.comunismo), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
       for (final p in ['cuentas', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_mundo', 'panel_gente']) {
-        await t.tap(k(p));
+        p == 'cuentas' ? await t.tap(k(p)) : await manda(t, p);
         await t.pumpAndSettle();
         await despliega(t);
         if (k('pagina1').evaluate().isNotEmpty) {
@@ -80,7 +80,7 @@ void main() {
       }
       expect(a.conocidas, isNotEmpty);
       expect(m.aMedias('aldea'), isNotNull);
-      await t.tap(k('panel_gente'));
+      await manda(t, 'panel_gente');
       await t.pumpAndSettle();
       await pulsa(t, 'persona${a.gente.first.id}');
       await despliega(t);
@@ -109,8 +109,6 @@ void main() {
     testWidgets('portada y final en ${tam.width.toInt()} con letra $letra', (t) async {
       await pon(t, (m) => _app(AldeaPantalla(memoria: m)), tam: tam, letra: letra);
       await pulsa(t, 'aldea_nueva');
-      expect(find.text('Cómo se juega'), findsOneWidget);
-      await pulsa(t, 'aldea_entendido');
       await pulsa(t, 'abrigo2');
       await pulsa(t, 'elige_cruel');
       expect(find.text('${Invierno.cruel.texto}.'), findsOneWidget);
@@ -137,7 +135,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
     expect(a.paso, greaterThan(p0 + 5));
-    await t.tap(k('panel_economia'));
+    await manda(t, 'panel_economia');
     await t.pumpAndSettle();
     final p1 = a.paso;
     await t.pump(const Duration(seconds: 2));
@@ -169,9 +167,9 @@ void main() {
     for (final q in a.gente) {
       if (q != p) q.sitio = const Punto(20, 20);
     }
-    // La vista empieza centrada en la hoguera.
-    final r = t.getRect(k('mapa')), e = max(1, min(r.width, r.height * .8) / 350).roundToDouble();
-    await t.tapAt(r.center + (iso(const Punto(28, 33), 6) - iso(centro)) * e);
+    await baja(t);
+    final m = mundoDe(t);
+    await t.tapAt(t.getRect(k('mapa')).center + (iso(const Punto(28, 33), 6) - m.vista) * m.escala);
     await t.pumpAndSettle();
     expect(k('barra_persona'), findsOneWidget);
     await pulsa(t, 'trato_ficha');
@@ -186,7 +184,8 @@ void main() {
       final a = Aldea(semilla: 3)..comida = 200..madera = 200;
       await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
       final r = t.getRect(k('mapa')), e = max(1, min(r.width, r.height * .8) / 350).roundToDouble();
-      Offset en(Punto p, [double alto = 0]) => r.center + (iso(p, alto) - iso(centro)) * e;
+      Offset en(Punto p, [double alto = 0]) => r.center + (iso(p, alto) - mundoDe(t).vista) * e;
+      await baja(t);
       Future<void> pasa(bool Function() f, [int n = 120]) async {
         for (var i = 0; i < n && !f(); i++) {
           await t.pump(const Duration(milliseconds: 50));
@@ -219,6 +218,7 @@ void main() {
         a.yo.sitio = centro;
         aparta();
         await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
+        await baja(t);
         await t.tapAt(en(const Punto(28, 32), 6));
         await t.pump();
         expect(k('barra_persona'), findsOneWidget);
@@ -256,7 +256,7 @@ void main() {
     final a = Aldea(semilla: 3), p = a.adultos.first..fase = 2;
     p.carino = -60;
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: const Size(320, 568));
-    await t.tap(k('panel_gente'));
+    await manda(t, 'panel_gente');
     await t.pumpAndSettle();
     expect(find.text('Quien va contra ti'), findsOneWidget);
     await pulsa(t, 'enemigo_${p.id}');
@@ -267,7 +267,7 @@ void main() {
 
   testWidgets('votar una ley enseña el resultado y sale al volver a entrar', (t) async {
     final a = Aldea(semilla: 3), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
-    await t.tap(k('panel_economia'));
+    await manda(t, 'panel_economia');
     await t.pumpAndSettle();
     await pulsa(t, 'abre_jornada');
     await pulsa(t, 'jornada0');
@@ -282,7 +282,7 @@ void main() {
   testWidgets('se habla con una facción, se le da un sitio y se prohíbe', (t) async {
     final a = vivida(3, 12), f = a.conocidas.first, n = f.bando.name;
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
-    await t.tap(k('panel_gente'));
+    await manda(t, 'panel_gente');
     await t.pumpAndSettle();
     await pulsa(t, 'abre_faccion_$n');
     await pulsa(t, 'habla_$n');
@@ -297,7 +297,7 @@ void main() {
   testWidgets('hacer la revolución pide confirmarlo, y se puede contar el almacén', (t) async {
     final a = vivida(3, 6);
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
-    await t.tap(k('panel_leyes'));
+    await manda(t, 'panel_leyes');
     await t.pumpAndSettle();
     await pulsa(t, 'abre_gobierno');
     await pulsa(t, 'cambia_comunismo');
@@ -319,7 +319,7 @@ void main() {
       ..comida = 200
       ..madera = 200;
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: const Size(320, 568));
-    await t.tap(k('panel_mundo'));
+    await manda(t, 'panel_mundo');
     await t.pumpAndSettle();
     await pulsa(t, 'lugar1');
     expect(k('elegido'), findsOneWidget);
@@ -339,7 +339,7 @@ void main() {
       ..hierro = 50
       ..inventos.addAll([Invento.polvora, Invento.hachas, Invento.ballestas]);
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
-    await t.tap(k('panel_aldea'));
+    await manda(t, 'panel_aldea');
     await t.pumpAndSettle();
     await pulsa(t, 'abre_maquinas');
     await pulsa(t, 'monta_canon1');
@@ -350,8 +350,7 @@ void main() {
     for (final m in Maquina.values) {
       a.tiros.add((a.puestos[1], const Punto(28, 46), m, a.paso - m.index));
     }
-    await t.tap(k('lupa0'));
-    await t.pump();
+    await baja(t);
     await t.tap(k('lupa1'));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
@@ -364,7 +363,7 @@ void main() {
       p.hogar = -1;
     }
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: const Size(320, 568), letra: 1.5);
-    await t.tap(k('panel_aldea'));
+    await manda(t, 'panel_aldea');
     await t.pumpAndSettle();
     await despliega(t);
     expect(find.textContaining('${a.gente.length} personas duermen al raso'), findsOneWidget);
@@ -374,7 +373,7 @@ void main() {
     await t.pumpAndSettle();
     final p = a.adultos.first;
     a.asigna(p, Oficio.hogar);
-    await t.tap(k('panel_gente'));
+    await manda(t, 'panel_gente');
     await t.pumpAndSettle();
     await pulsa(t, 'persona${p.id}');
     await pulsa(t, 'suelta_oficio');

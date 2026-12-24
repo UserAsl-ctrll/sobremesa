@@ -102,7 +102,7 @@ class SitioPintor extends CustomPainter {
       ..translate(s.width / 2, s.height / 2)
       ..scale(e)
       ..translate(-m.vista.dx, -m.vista.dy);
-    if (!mar) _motas(c, Rect.fromCenter(center: m.vista, width: s.width / e, height: s.height / e), q);
+    if (!mar) _motas(c, Rect.fromCenter(center: m.vista, width: s.width / e, height: s.height / e), q, verde);
     c.drawImage(Parajes.suelo(clase, v.esAldea ? v.aldea + a.semilla : v.semilla, [for (final r in v.rincones) r.sitio], verde), -Parajes.pieSuelo, q);
 
     final (sx, sy, fuerza) = sol(h);

@@ -6,11 +6,12 @@ import 'package:sobremesa/aldea_mapa.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 
 import 'ayuda.dart';
+import 'ayuda_aldea.dart';
 
 /// Las curiosidades de la nieve: están donde se pueden ver, salen una por día y se recuerdan las que has tocado.
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9}));
 
   test('cada una tiene su nombre y sale un día distinto', () {
     expect({for (final g in gracias) g.id}.length, gracias.length);
@@ -56,7 +57,8 @@ void main() {
   testWidgets('tocar una la cuenta, y se recuerda', (t) async {
     final a = Aldea(semilla: 3);
     final memoria = await pon(t, (m) => MaterialApp(home: AldeaJuego(aldea: a, semilla: 3, memoria: m)));
-    final m = (t.widgetList<CustomPaint>(find.byType(CustomPaint)).map((c) => c.painter).whereType<MapaPintor>().single).m;
+    await baja(t);
+    final m = mundoDe(t);
     m
       ..vista = m.centroDe(0)
       ..avisa();
@@ -70,7 +72,7 @@ void main() {
     final r = t.getRect(clave('mapa'));
     await t.tapAt(r.center + (m.centroDe(0) - m.vista) * m.escala);
     await t.pumpAndSettle();
-    expect(find.textContaining('Curiosidad 1 de ${gracias.length}'), findsOneWidget);
+    expect(find.textContaining('Curiosidad 1 de ${gracias.length + graciasValle.length}'), findsOneWidget);
     expect(find.textContaining('Te mira'), findsOneWidget);
     expect(memoria.numero('aldea_gracias', 0), 1);
     expect(a.yo.destino, isNull);

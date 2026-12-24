@@ -29,7 +29,7 @@ extension Vida on Aldea {
       final q = persona(p.pareja);
       if (q != null && !q.enferma && q.preso == 0 && (dia + min(p.id, q.id)) % 2 == 0 && (q.hace == Hace.fuego || q.hace == Hace.pasea)) return Hace.pasea;
     }
-    return Hace.fuego;
+    return p.menor ? Hace.fuego : _haceIdea(p, h) ?? Hace.fuego;
   }
 
   /// Dan la vuelta por dentro del muro, a la par.

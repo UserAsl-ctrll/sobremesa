@@ -420,5 +420,5 @@ Future<void> _panelLider(BuildContext context, Aldea a, Persona p) {
       const SizedBox(height: 14),
       Boton('Seguir paseando', () => Navigator.pop(x), key: const ValueKey('lider_cierra')),
     ];
-  }, icono: 'm_aldea', color: _banderas[o.gobierno] == rojoA ? naranjaA : salvia);
+  }, icono: 'm_aldea', color: banderas[o.gobierno] == rojoA ? naranjaA : salvia);
 }

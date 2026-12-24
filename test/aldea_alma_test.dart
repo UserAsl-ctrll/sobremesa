@@ -37,7 +37,7 @@ Aldea _primavera() {
 
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9}));
 
   for (final (n, (tam, letra)) in tamanos.indexed) {
     testWidgets('lo que piensan, lo que quieren y lo que se dice caben ($n)', (t) async {
@@ -60,7 +60,7 @@ void main() {
       await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
       await foto(t, 'mapa$n');
 
-      await toca(t, 'panel_gente');
+      await manda(t, 'panel_gente');
       await toca(t, 'persona${p.id}');
       await toca(t, 'abre_afan');
       await toca(t, 'abre_piensa');
@@ -73,7 +73,7 @@ void main() {
       await t.pumpAndSettle();
       await toca(t, 'cierra');
 
-      await toca(t, 'panel_gente');
+      await manda(t, 'panel_gente');
       await toca(t, 'pagina1');
       final h = a.hechos.last;
       expect(clave('pliego_hecho${h.id}'), findsOneWidget);
@@ -85,13 +85,13 @@ void main() {
       await foto(t, 'version$n');
       await toca(t, 'cierra');
 
-      await toca(t, 'panel_aldea');
+      await manda(t, 'panel_aldea');
       await toca(t, 'abre_epoca');
       await t.ensureVisible(clave('pliego_epoca'));
       await t.pumpAndSettle();
       await foto(t, 'epoca$n');
       await toca(t, 'cierra');
-      await toca(t, 'panel_leyes');
+      await manda(t, 'panel_leyes');
       await t.ensureVisible(clave('pliego_ensenanza'));
       await t.pumpAndSettle();
       await foto(t, 'leyes$n');
@@ -115,7 +115,7 @@ void main() {
 
       // Otra primavera: ahora, desde el panel.
       a.inicios.last = a.dia - finInvierno - 1;
-      await toca(t, 'panel_aldea');
+      await manda(t, 'panel_aldea');
       await foto(t, 'panel$n');
       await toca(t, 'retirate');
       expect(find.text('Dejas la silla'), findsOneWidget);

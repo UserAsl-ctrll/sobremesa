@@ -3,6 +3,9 @@ library;
 
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sobremesa/aldea_mapa.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 
 /// Quien gobierna mira las reservas y mueve el esfuerzo.
@@ -26,3 +29,25 @@ void hasta(Aldea a, int dia, {int r = 0, bool reparte = true}) {
 }
 
 String foto(Aldea a) => jsonEncode(a.aJson());
+
+/// Abre uno de los paneles, que están detrás de «Más».
+Future<void> manda(WidgetTester t, String panel) async {
+  await t.tap(find.byKey(const ValueKey('mandar')));
+  await t.pumpAndSettle();
+  await t.ensureVisible(find.byKey(ValueKey(panel)));
+  await t.pumpAndSettle();
+  await t.tap(find.byKey(ValueKey(panel)));
+  await t.pumpAndSettle();
+}
+
+/// El mundo que se está pintando.
+Mundo mundoDe(WidgetTester t) => (t.widget<CustomPaint>(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is MapaPintor)).painter! as MapaPintor).m;
+
+/// Baja del valle a la aldea.
+Future<void> baja(WidgetTester t) async {
+  if (!mundoDe(t).enValle) return;
+  await t.tap(find.byKey(const ValueKey('lupa0')));
+  for (var i = 0; i < 10; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}

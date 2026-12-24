@@ -411,6 +411,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
       for (final (t, v, k) in [('Salud', p.salud, verdeA), ('Ánimo', p.animo, brasa), if (!p.menor) (calla ? 'Apoyo que dice tener' : 'Apoyo', a.apoyoDe(p), tintaA), ('Miedo', p.miedo, rojoA)])
         Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [SizedBox(width: 118, child: Text(t, style: ax(Letra.texto))), Expanded(child: _barra(v / 100, color: k)), SizedBox(width: 36, child: Text('${v.round()}', textAlign: TextAlign.end, style: ax(Letra.texto)))])),
       _vuestro(a, p, pinta),
+      ?_enSuCabeza(a, p, pinta),
       ?_proposito(a, p),
       if (p.edad >= 5) _quienEs(a, p),
       ?_aprendido(a, p),

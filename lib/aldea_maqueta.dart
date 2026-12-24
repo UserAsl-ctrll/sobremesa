@@ -176,7 +176,7 @@ class Maquetas {
 
   /// Lo que quedó de la ciudad: 0 bloque de pisos, 1 hospital, 2 casa sin techo, 3 coche.
   static ui.Image ruina(int n, bool nevado) => _hechas['r$n$nevado'] ??= () {
-        final l = Maqueta(104, 156, pieRuina.dx.toInt(), pieRuina.dy.toInt());
+        final l = Maqueta(104, 156, pieRuina.dx.toInt(), pieRuina.dy.toInt())..aColor = !nevado;
         const verde = Color(0xFF3F8F4F), verde2 = Color(0xFF2B6340), verde3 = Color(0xFF74B85A);
         // Hiedra que cuelga: más arriba que abajo.
         Color? hiedra(int s, int t, int h, double sitio) {
@@ -321,13 +321,13 @@ class Maquetas {
   static ui.Image arbol(int talla, bool verde, [int silueta = 0]) => _hechas['a$talla$verde$silueta'] ??= () {
         final h = alturas[talla.clamp(0, 4)], x = pieArbol.dx.toInt(), y = pieArbol.dy.toInt(), l = Lienzo(x * 2 + 1, y + 3), z = Random(talla * 7 + silueta), ancho = h * const [.2, .15, .24][silueta] + 1.4, piso = 4 + talla ~/ 3;
         // Una mancha pálida al pie, donde la nieve se hunde.
-        l.elipse(x.toDouble(), y.toDouble(), ancho * .8, 2.4, (u, v) => const Color(0xFFE3EAEE));
+        l.elipse(x.toDouble(), y.toDouble(), ancho * .8, 2.4, (u, v) => verde ? const Color(0xFF6F9A3C) : const Color(0xFFE3EAEE));
         for (var k = 0; k < h; k++) {
           final r = k % piso, m = (ancho * (k / h) * (.6 + .4 * r / (piso - 1)) + z.nextDouble() * 1.2).round();
           for (var i = -m; i <= m; i++) {
             // Copos gordos arriba de cada rama; tinta por debajo, en el borde y en el tronco.
             final copo = _azar((i + k ~/ 3) ~/ 2 + talla * 5, k ~/ 2 + silueta * 9), nieve_ = i.abs() < m && copo < const [.72, .55, .34, .3, .3, .3][r] * (verde ? .5 : 1) && (i != 0 || r == 0);
-            l.punto(x + i, y - h + k, nieve_ ? papelMapa : negroMapa);
+            l.punto(x + i, y - h + k, verde ? (nieve_ ? const Color(0xFF5C9A45) : copo > .8 ? const Color(0xFF2F6B3A) : const Color(0xFF1F4A33)) : nieve_ ? papelMapa : negroMapa);
           }
         }
         l.caja(x, y - 1, 1, 2, negroMapa);
@@ -339,13 +339,13 @@ class Maquetas {
 
   /// Lo poco que se pinta en la nieve: motas, el lago helado por la orilla y los cortados. Lo demás es papel.
   static ui.Image isla(int semilla, {bool verde = false, int radio = 11}) => _hechas['isla$semilla$verde$radio'] ??= () {
-        final l = Lienzo(912, 574), ox = pieIsla.dx.toInt(), oy = pieIsla.dy.toInt(), papel = verde ? pradoMapa : papelMapa, agua = verde ? const Color(0xFFC3DCE0) : aguaMapa;
+        final l = Lienzo(912, 574), ox = pieIsla.dx.toInt(), oy = pieIsla.dy.toInt(), papel = verde ? pradoMapa : papelMapa, agua = verde ? const Color(0xFF6C9DB8) : aguaMapa;
         for (var v = -40; v < 518; v++) {
           for (var u = -456; u < 456; u++) {
             final p = desdeIso(Offset(u + .5, v + .5)), d = u < -180 ? lago(p.x, p.y) : 9.0;
             if (d < 1) {
               final onda = (u + (sin(v * .5) * 9).round()) % 43 < 8 && v % 9 == 0;
-              l.punto(ox + u, oy + v, d > .985 ? negroMapa : d > .955 && (u + v).isEven ? sombraMapa : onda && d < .9 ? papelMapa : agua);
+              l.punto(ox + u, oy + v, d > .985 ? negroMapa : d > .955 && (u + v).isEven ? sombraMapa : onda && d < .9 ? (verde ? const Color(0xFF86B4C9) : papelMapa) : agua);
               continue;
             }
             if (p.x < 0 || p.y < 0 || p.x >= lado || p.y >= lado) continue;
@@ -355,18 +355,18 @@ class Maquetas {
             final sur = relieve(p.x, p.y + .5) < z, este = relieve(p.x + .5, p.y) < z;
             for (var t = 0; t < z; t++) {
               final k = _mancha(u / 3.2, t / 7);
-              l.punto(ox + u, oy + v - t, sur || este ? (k > .8 ? negroMapa : k > .5 ? sombraMapa : papel) : papel);
+              l.punto(ox + u, oy + v - t, sur || este ? (verde ? (k > .8 ? const Color(0xFF837A78) : k > .5 ? const Color(0xFFB1A9A0) : const Color(0xFFD6CFC4)) : k > .8 ? negroMapa : k > .5 ? sombraMapa : papel) : papel);
             }
-            l.punto(ox + u, oy + v - z, (sur || este) && _azar(u ~/ 4, v ~/ 2) > .5 ? negroMapa : papel);
+            l.punto(ox + u, oy + v - z, (sur || este) && _azar(u ~/ 4, v ~/ 2) > .5 ? (verde ? const Color(0xFF6F9A3C) : negroMapa) : papel);
           }
         }
         return l.imagen();
       }();
 
-  static ui.Image motas() => _hechas['motas'] ??= () {
+  static ui.Image motas(bool verde) => _hechas['motas$verde'] ??= () {
         final l = Lienzo(240, 240), z = Random(4);
         for (var k = 0; k < 150; k++) {
-          l.punto(z.nextInt(240), z.nextInt(240), const [Color(0xFFDDE5EA), Color(0xFFE6ECF0), Color(0xFFCCD7DE)][k % 3]);
+          l.punto(z.nextInt(240), z.nextInt(240), (verde ? const [Color(0xFFB4CE57), Color(0xFF8BB03D), Color(0xFFFFE27A)] : const [Color(0xFFDDE5EA), Color(0xFFE6ECF0), Color(0xFFCCD7DE)])[k % 3]);
         }
         return l.imagen();
       }();
@@ -390,7 +390,7 @@ class Maquetas {
       for (var h = 0; h < 5; h++) {
         final r = _azar(k + h * 31, h), g = _azar(h * 17, k);
         if (r > .12 + mucho * .5) continue;
-        l.caja((o.dx + r * 20 % 9 - 4).floor(), (o.dy + g * 5 - 2).floor(), empedrado ? 3 : 2, 1, empedrado || mucho > .7 ? sombraMapa : const Color(0xFFD5DFE5));
+        l.caja((o.dx + r * 20 % 9 - 4).floor(), (o.dy + g * 5 - 2).floor(), empedrado ? 3 : 2, 1, verde ? (empedrado ? const Color(0xFFC9C2B4) : const Color(0xFFC0A468)) : empedrado || mucho > .7 ? sombraMapa : const Color(0xFFD5DFE5));
       }
     }
     return _caminos = l.imagen();
