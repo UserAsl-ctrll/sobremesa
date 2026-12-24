@@ -17,7 +17,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 |---|---|
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
 | La pantalla de un juego | `lib/poquer.dart`, `lib/polvora.dart`, `lib/aldea.dart` |
-| El icono de la app en el móvil | `docs/logo.jpg`, y después `python3 herramientas/icono.py` |
+| El icono de la app en el móvil | `docs/logo.png`, y después `python3 herramientas/icono.py` |
 | La portada | `lib/portada.dart`: una rueda que se gira con el dedo. Cada juego es una línea de `_mundos`: nombre, letra, color, escena y lo que se cuenta de él |
 | Lo mínimo que puede medir una letra o un botón | `letraMinima` y `dedo` en `test/medidas.dart`. `test/recorrido_test.dart` abre las pantallas en tres tamaños y falla si algo es más pequeño o no cabe |
 | Leyes (`Ley`), terrenos, armas (`Arma`, con lo que sale cada una), cada cuántas bajas se gana una pistola (`cadaPistola`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- El móvil le da la forma. Lo hace herramientas/icono.py a partir de docs/logo.jpg. -->
+<!-- El móvil le da la forma. Lo hace herramientas/icono.py a partir de docs/logo.png. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@mipmap/ic_launcher_fondo"/>
     <foreground android:drawable="@android:color/transparent"/>
