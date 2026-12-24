@@ -154,3 +154,22 @@ def canto(r,x,y,a,b,n=8,raro=.16,roma=.5):
         p.quadTo(B[0],B[1],v[0],v[1])
     p.close();return p
 def linea(*l): return poli(l,False)
+
+# ---------------------------------------------------------------- Piezas sueltas
+def revela_pieza(L,papel=True):
+    """Lo mismo que `revela`, pero suelto: devuelve el dibujo con transparencia y, aparte, la sombra que echa en el suelo."""
+    S=L.S;a=L.c[...,3].astype(np.float32)/255;c=L.c[...,:3].astype(np.float32);z=L.z[...,0].astype(np.float32)/40;som=np.zeros_like(z)
+    for k in range(2,int(3.4*S),2):
+        d=int(k*.76);e=int(k*.65);q=np.zeros_like(z)
+        if d>=L.W or e>=L.H: break
+        q[e:,:-d if d else None]=z[:L.H-e,d:];som=np.maximum(som,np.clip((q-z-k/S*1.45)*5,0,1))
+    som=nd.gaussian_filter(som,S*.035)
+    ao=np.clip(np.clip(nd.gaussian_filter(z,S*.13)-z,0,1.2)*.55+np.clip(nd.gaussian_filter(z,S*.5)-z,0,1.6)*.34,0,.62)
+    f=(1-.56*som)*(1-ao);c=c*np.stack([f**1.12,f**1.02,f**.84],-1);yy,xx=np.mgrid[0:L.H,0:L.W].astype(np.float32)
+    for x,y,r,fu,k in L.luces:
+        g=(np.clip(1-np.hypot(xx-x,yy-y)/r,0,1)**1.7*fu)[...,None];c=c*(1+g*np.array(k)/255*.75)+g*np.array(k)*.10*a[...,None]
+    if papel: c*=(.955+.09*fbm(xx/S*3.2+fbm(xx/S,yy/S,8,2)*3,yy/S*1.4,9,3))[...,None]
+    g=c.mean(-1,keepdims=True);c=(g+(c-g)*.90)*np.array([1.03,1.0,.97])
+    o=np.zeros((L.H,L.W,4),np.uint8);m=np.maximum(a,1e-3)[...,None];o[...,:3]=np.clip(c/m,0,255);o[...,3]=a*255
+    q=np.clip((1-f)/.62,0,1);q=np.where(a>.6,np.maximum(q,.9*a*(z>.12)),q);s=np.zeros((L.H,L.W,4),np.uint8);s[...,:3]=(10,13,28);s[...,3]=q*255
+    return o,s

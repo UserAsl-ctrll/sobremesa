@@ -137,7 +137,7 @@ class Valle {
     if (fuera < 0) return cerro;
     final p = t.vuelve(Punto(x, y)), n = mancha(p.x * .16, p.y * .16), m = mancha(p.x * .45 + 9, p.y * .45);
     final norte = 1.7 + 2.2 * n - (p.y - (-21 + 5 * sin(p.x * .07) + 2.4 * sin(p.x * .19))).abs(), sur = 1.5 + 2.2 * n - (p.y - (75 + 5 * sin(p.x * .06 + 1) + 2 * sin(p.x * .21))).abs();
-    final sierra = max((p.x - 28).abs() - 69, (p.y - 28).abs() - 95) + n * 7 + m * 2 - 1, suelta = (n - .86) * 9 + m - .4;
+    final sierra = max((p.x - 28).abs() - 69, (p.y - 28).abs() - 95) + n * 7 + mancha(p.x * .055 + 30, p.y * .055) * 11 + m * 2 - 7, suelta = (n - .86) * 9 + m - .4;
     var r = max(max(norte, sur), max(sierra, suelta)) + (m - .5) * 1.4;
     r = min(r, lejosDeCamino(x, y) - 2.6);
     r = min(r, _libre(x, y));
@@ -255,37 +255,41 @@ class Valle {
     }
   }
 
-  /// Lo que crece y lo que hay suelto: matas, piedras y el bosque de lejos.
+  /// Lo que crece y lo que hay suelto: matas, piedras, troncos caídos y el bosque de lejos.
   void _crece(Canvas c, Rect z, Tiempo e, bool fino) {
-    final m = z.inflate(1.5), rocas = <(Offset, double, double, int)>[];
-    // Piedras sueltas por el campo.
-    _rejilla(m, 3.7, 8, (x, y, a, k) {
-      if (a > .16 || agua(x, y) > -.05 || lejosDeCamino(x, y) < 1.5 || roca(x, y) > -.5 || enAldea(x, y)) return;
-      rocas.add((Offset(x, y), .28 + a * 3.4, 0, k));
+    final m = z.inflate(1.5), cosas = <(String, Offset, double)>[], copas = arboles(z);
+    // Piedras sueltas por el campo, casi todas junto a otra cosa.
+    _rejilla(m, 2.6, 8, (x, y, a, k) {
+      final r = roca(x, y), w = agua(x, y);
+      if (a > (r > -2.4 ? .34 : w > -.12 ? .22 : .07) || w > -.02 || lejosDeCamino(x, y) < 1.6 || r > -.4 || enAldea(x, y)) return;
+      final t = .16 + .34 * azarDe(k, 4) * azarDe(k, 8);
+      cosas.add((k % 19 == 0 && r < -2 ? caido(e.nevado) : piedra(k, e.nevado), Offset(x, y), k % 19 == 0 && r < -2 ? .8 : t));
+      if (k.isEven) cosas.add((piedra(k + 3, e.nevado), Offset(x + t * 1.5, y + .3), t * .5));
     });
-    final copas = arboles(z);
-    c.saveLayer(m, Paint()..color = const Color(0x5E000000));
-    final negro = Paint()
-      ..color = const Color(0xFF10142A)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .07);
-    for (final (o, s, _, _) in rocas) {
-      c.drawOval(Rect.fromCenter(center: o + Offset(-s * .28, s * .26), width: s * 2.05, height: s * 1.75), negro);
-    }
-    for (final (o, s, v) in copas) {
-      sombraDeArbol(c, o, v, e, s);
-    }
-    c.restore();
-    for (final (o, s, _, k) in rocas) {
-      piedra(k % variantesPiedra, e.nevado).pon(c, o, esc: s);
-    }
+    // Lo verde se arrima: al borde del camino, al pie de la roca, a la orilla y a la linde del bosque.
     if (fino) {
-      _rejilla(m, 1.9, 9, (x, y, a, k) {
-        if (a > .17 || agua(x, y) > -.06 || lejosDeCamino(x, y) < 1.4 || roca(x, y) > .1 || enAldea(x, y)) return;
-        mata(k % 4, e).pon(c, Offset(x, y), esc: .5 + a * 3);
+      _rejilla(m, 1.05, 9, (x, y, a, k) {
+        if (enAldea(x, y)) return;
+        final d = lejosDeCamino(x, y), r = roca(x, y), w = agua(x, y);
+        if (w > -.03 || d < 1.7 || r > -.15) return;
+        final corro = mancha(x * .33 + 8, y * .33), arrima = max(r > -1.6 ? .42 : 0, max(d < 3 ? .20 : 0, w > -.10 ? .30 : 0));
+        if (a > arrima + (corro - .52) * 1.1 + .03) return;
+        cosas.add((mata(corro > .66 && k % 3 > 0 ? (k % 2 == 0 ? 4 : 7) : k, e), Offset(x, y), .55 + .5 * azarDe(k, 6)));
       });
     }
+    c.capaDeSombras(m.inflate(1), () {
+      for (final (n, o, s) in cosas) {
+        c.sombraDe(n, o, esc: s);
+      }
+      for (final (o, s, v) in copas) {
+        c.sombraDe(arbol(v, e), o, esc: s);
+      }
+    });
+    for (final (n, o, s) in cosas) {
+      c.pieza(n, o, esc: s);
+    }
     for (final (o, s, v) in copas) {
-      arbol(v, e).pon(c, o, esc: s);
+      c.pieza(arbol(v, e), o, esc: s);
     }
   }
 
@@ -323,13 +327,15 @@ class Losas {
   bool pon(Canvas c, Rect vista, double finura, {int cuantas = 3}) {
     final n = finura > 34 ? 2 : finura > 9 ? 1 : 0;
     final (px, l, tope) = _niveles[n];
+    final reloj = Stopwatch()..start();
     var falta = false, quedan = cuantas;
     for (var j = (vista.top / l).floor(); j * l < vista.bottom; j++) {
       for (var i = (vista.left / l).floor(); i * l < vista.right; i++) {
         final z = Rect.fromLTWH(i * l, j * l, l, l), k = (n, i, j);
         var h = _hechas.remove(k);
         if (h == null) {
-          if (quedan <= 0) {
+          // Uno por imagen siempre; más, solo si sobra tiempo.
+          if (quedan <= 0 || quedan < cuantas && reloj.elapsedMilliseconds > 5) {
             falta = true;
             continue;
           }

@@ -1,4 +1,5 @@
 from motor import *
+from motor import _val
 MAD=(134,94,60);MADO=(96,66,48);MADC=(178,136,88);VIGA=(98,70,58);YESO=(222,214,204);PIEDRA=(120,114,122);ROCA=(96,92,110);HIE=(74,74,86)
 TELAS=[(158,52,50),(62,96,140),(84,122,74),(196,148,66),(112,76,124),(72,128,130),(170,96,60)]
 
@@ -55,33 +56,58 @@ def suelo(L,camino,agua=None,adoquin=.55,semilla=3):
 def mez3(a,b,t): t=np.asarray(t)[...,None];return a*(1-t)+np.asarray(b,np.float32)*t
 
 # ---------------------------------------------------------------- Verde
-COPAS=[((74,164,86),(30,112,70),(14,70,66)),((62,146,92),(24,98,80),(12,60,68)),((66,140,120),(28,86,96),(18,52,74)),((112,164,74),(62,118,60),(26,76,56))]
-def copa(L,r,tonos,s,otono=0):
-    """Una copa: borde de hojitas, luz al noreste que se deshace en jirones y fondo azulado."""
-    S=max(L.S,48);n=int(r*2.5*S);yy,xx=np.mgrid[0:n,0:n].astype(np.float32);x=(xx-n/2)/S/r;y=(yy-n/2)/S/r;d=np.hypot(x,y);a=np.arctan2(y,x)
-    ca,sa=np.cos(a),np.sin(a)
-    big=ruido(ca*1.5+9,sa*1.5+s*3.1,s)*.20;f=r*3.6
-    hoja=(np.abs(np.sin(a*round(5*r+2)+ruido(ca*3,sa*3+7,s)*9))*.085+np.abs(np.sin(a*round(17*r)+ruido(ca*5,sa*5+7,s)*9))*.022)/max(.7,r*.55)
-    bor=.80+big+hoja+(fbm(ca*f,sa*f+s,s+3,2)-.5)*.10
-    m=d<bor
-    # Rizos: arcos cortos alrededor de donde da la luz.
-    wa=fbm(x*2.2+s,y*2.2,s+12,3)-.5;wb=fbm(x*2.2,y*2.2+s,s+13,3)-.5;u,v=x-.26+wa*.75,y+.30+wb*.75;q=np.hypot(u,v);t=np.arctan2(v,u)
-    ri=fbm(np.cos(t)*2.6*r**.5+3,np.sin(t)*2.6*r**.5+q*7.5*r**.6,s+5,4);hoj=fbm(x*6*r+ri*2,y*6*r,s+6,3);gr=fbm(x*1.5*r**.5+s,y*1.5*r**.5,s+8,2)
-    l=.80-q*.60+(gr-.5)*.85+(ri-.5)*.50*paso(.02,.4,q)+(hoj-.5)*.26
-    A,B,C=tonos;c=mez(C,B,paso(.27,.34,l));c=mez3(c,mez(B,A,np.full_like(l,.45)),paso(.50,.56,l));c=mez3(c,A,paso(.72,.79,l))
-    c*=(.80+.30*np.clip(l,0,1))[...,None]
-    for e,k in ((.305,.26),(.53,.20),(.755,.14)): c*=(1-k*np.exp(-((l-e)/.011)**2))[...,None]
-    c*=(.93+.14*hoj)[...,None]
-    c*=(1-.42*paso(.70,1.0,d/bor))[...,None]
-    bi=nd.distance_transform_edt(m)/S;lin=bi<.06;c[lin]=np.array((14,34,36))
-    o=np.zeros((n,n,4),np.uint8);o[...,:3]=np.clip(c,0,255);al=np.clip((bi)*S,0,1);o[...,3]=al*255;o[...,:3]=o[...,:3]*al[...,None]
-    h=np.sqrt(np.clip(1-(d/bor)**2,0,1))*r*.55
-    return o,h
+COPAS=[((92,176,84),(40,122,68),(18,76,64),(10,48,54)),((74,158,98),(30,106,82),(14,68,72),(10,44,58)),((74,146,132),(32,94,106),(18,60,84),(12,40,64)),((128,176,78),(72,126,58),(32,84,56),(18,54,50)),((106,166,66),(56,118,54),(24,80,56),(12,52,48))]
+OCRES=[((236,178,76),(204,124,48),(140,74,46),(82,44,46)),((226,132,70),(184,82,50),(122,50,48),(72,34,46)),((214,196,84),(160,144,58),(98,98,54),(54,62,50))]
+ABETOS=[((84,154,104),(36,104,82),(18,68,70),(10,44,56)),((96,158,86),(46,108,66),(22,74,58),(12,48,48)),((78,140,132),(34,92,100),(18,60,78),(10,40,60)),((112,150,94),(58,104,74),(30,72,64),(16,48,54))]
+def _tinta(c,q,k=1.): c[:]=c*(1-q[...,None]*k)+np.array(TINTA)*q[...,None]*k
+def _revela(c,m,S,h):
+    n=len(m);bi=nd.distance_transform_edt(m)/S;_tinta(c,paso(.075,.045,bi))
+    o=np.zeros((n,n,4),np.uint8);al=np.clip(bi*S,0,1);o[...,3]=al*255;o[...,:3]=np.clip(c,0,255)*al[...,None];return o,h*m
+def _nieva(c,l,hoj,nieve,s,x,y):
+    if nieve:
+        q=l+(hoj-.5)*.5+(fbm(x*2,y*2,s+31,2)-.5)*.3-(1.08-nieve*.52);c[:]=c*(1-.25*np.exp(-(q/.03)**2))[...,None]
+        k=mez((196,212,232),(246,250,253),paso(.10,.13,q+(hoj-.5)*.2));m=paso(0,.02,q)[...,None];c[:]=c*(1-m)+k*m
+def copa(L,r,tonos,s,nieve=0,racimo=.40):
+    """Una copa de racimos: cada uno es un bulto con su luz al noreste, su sombra y su borde de hojas."""
+    S=L.S;n=int(r*2.6*S);yy,xx=np.mgrid[0:n,0:n].astype(np.float32);x=(xx-n/2)/S/r;y=(yy-n/2)/S/r;R=np.random.default_rng(s)
+    B=[(0,0,.60,.05)];f=max(1,r/1.6)**.45;ra=racimo/f
+    for aro,q0,h0 in ((0,.66,0.),(1,.40,.26)):
+        m=int(round(2*pi*q0/(ra*1.02)))
+        for i in range(m): t=(i+R.uniform(-.22,.22))/m*2*pi+aro;q=q0+R.uniform(-.06,.06);B.append((cos(t)*q,sin(t)*q,ra*R.uniform(.86,1.2),h0+R.uniform(-.07,.07)))
+    t0=R.uniform(0,6)
+    for i in range(int(3.4*f)): t=t0+i*2.4;q=.10+.07*i;B.append((cos(t)*q+.04,sin(t)*q-.04,ra*R.uniform(.80,1.08),.50+R.uniform(0,.14)))
+    Z=np.full((n,n),-1.);l=np.zeros((n,n));cual=np.zeros((n,n),int);bor=np.zeros((n,n))
+    for i,(a,b,q,h) in enumerate(B):
+        u=(x-a)/q;v=(y-b)/q;d=np.hypot(u,v);g=np.arctan2(v,u);k=max(9,round(15*q*r/.6))
+        w=1+.085*np.abs(np.sin(g*k*.5+i+2.2*ruido(g*2+9,g*0+i,s)))+.07*np.sin(g*3+i*2)-.03;e=d/w;z=np.where(e<1,h+q*.75*np.sqrt(np.clip(1-e*e,0,1)),-1)
+        m=z>Z;Z=np.where(m,z,Z);l=np.where(m,(u*.62-v*.72)*.50+.52-e*e*.12,l);bor=np.where(m,e,bor);cual=np.where(m,i,cual)
+    M=Z>-1;hoj=fbm(x*7*r,y*7*r,s+6,3);tr=fbm(x*3.2*r+hoj*.6,y*3.2*r,s+9,3)
+    l=l*.62+((x*.62-y*.72)*.42+.5)*.40+(tr-.5)*.34+(hoj-.5)*.26
+    A,C,D,E=[np.array(t,float) for t in tonos];c=mez(E,D,paso(.27,.30,l));c=mez3(c,C,paso(.44,.47,l));c=mez3(c,A,paso(.66,.69,l))
+    for e,k in ((.285,.24),(.455,.24),(.675,.16)): c*=(1-k*np.exp(-((l-e)/.009)**2))[...,None]
+    c*=(.94+.12*hoj)[...,None]
+    # La junta entre racimos: el de abajo queda oscuro junto al de encima.
+    alt=nd.maximum_filter(np.where(M,Z,0),size=max(3,int(.10*S)));c*=(1-.40*paso(.04,.20,alt-Z))[...,None]
+    j=(nd.maximum_filter(cual,3)!=nd.minimum_filter(cual,3))&(alt-Z>.05);_tinta(c,nd.gaussian_filter(j.astype(float),.7)*(.25+.75*paso(.62,.40,l))*paso(.35,.5,fbm(x*3*r,y*3*r,s+12,2)),.85)
+    c*=(1-.30*paso(.72,1.0,np.hypot(x,y))*paso(.3,-.5,x*.62-y*.72))[...,None];_nieva(c,l,hoj,nieve,s,x,y)
+    return _revela(c,M,S,np.clip(Z,0,2)*r*.8)
+def abeto(L,r,tonos,s,nieve=0):
+    """Un abeto visto desde la punta: pisos de ramas en estrella."""
+    S=L.S;n=int(r*2.6*S);yy,xx=np.mgrid[0:n,0:n].astype(np.float32);x=(xx-n/2)/S/r;y=(yy-n/2)/S/r;d=np.hypot(x,y);g=np.arctan2(y,x);R=np.random.default_rng(s)
+    P=7;piso=np.full((n,n),-1);dentro=np.zeros((n,n));rama=np.zeros((n,n))
+    for k in range(P):
+        m=int(27-k*2.6);t=(g+R.uniform(0,6))/(2*pi)*m;i=np.floor(t);u=np.abs(t-i-.5)*2;az=_val(i%m,np.zeros_like(i)+k,s)
+        q=(1-k/P*.96)*(.90+.14*az)*(1-.26*u**1.1)+(ruido(x*16*r,y*16*r,s+k)-.5)*.11;w=d<q;piso=np.where(w,k,piso);dentro=np.where(w,d/q,dentro);rama=np.where(w,u,rama)
+    M=piso>=0;hoj=fbm(x*8*r,y*8*r,s+6,3);l=(x*.62-y*.72)*.50+.50+(.32-rama*.55)*.42+(dentro-.62)*.35+(hoj-.5)*.42
+    A,C,D,E=[np.array(t,float) for t in tonos];c=mez(E,D,paso(.25,.29,l));c=mez3(c,C,paso(.45,.49,l));c=mez3(c,A,paso(.70,.74,l))
+    for e,k in ((.27,.22),(.47,.22),(.72,.14)): c*=(1-k*np.exp(-((l-e)/.010)**2))[...,None]
+    al=nd.maximum_filter(piso,size=max(3,int(.09*S)));c*=(1-.36*((al>piso)&M))[...,None];j=nd.maximum_filter(piso,3)!=nd.minimum_filter(piso,3);_tinta(c,nd.gaussian_filter(j.astype(float),.6),.8)
+    _nieva(c,l+(dentro-.5)*.25,hoj,nieve,s,x,y);return _revela(c,M,S,np.where(M,(piso+1)/P,0)*r*1.1)
 def arbol(L,x,y,r,t=0,s=1,h=1.4):
-    o,z=copa(L,r,COPAS[t%4],s);L.imagen(o,z+h,x-r*1.25,y-r*1.25,r*2.5,r*2.5)
+    o,z=copa(L,r,COPAS[t%5],s);L.imagen(o,z+h,x-r*1.3,y-r*1.3,r*2.6,r*2.6)
 def matojo(L,x,y,r,s=1,t=None):
-    k=[((74,120,62),(44,84,56),(24,54,48)),((92,132,58),(56,92,50),(30,60,46))][s%2] if t is None else COPAS[t]
-    o,z=copa(L,r,k,s);L.imagen(o,z*.8+.15,x-r*1.25,y-r*1.25,r*2.5,r*2.5)
+    k=[((96,142,72),(56,104,60),(32,72,54),(20,48,46)),((118,152,70),(74,112,56),(40,76,50),(24,50,44))][s%2] if t is None else COPAS[t]
+    o,z=copa(L,r,k,s);L.imagen(o,z*.8+.15,x-r*1.3,y-r*1.3,r*2.6,r*2.6)
 def planta(L,x,y,r,s=1,k=(58,124,84)):
     rr=np.random.default_rng(s)
     with L.en(x,y,rr.uniform(0,6)):
@@ -355,3 +381,48 @@ def minion(L,x,y,k,pelo=(74,48,40),g=0,arma=None,yo=False,r=.34):
         L.pieza(suave([(-r*.5,-r),(r*.35,-r*.95),(r*.45,0),(r*.35,r*.95),(-r*.5,r),(-r*.75,0)]),k,.8,.042,.10)
         if arma: L.pieza(rect(-.1,r*.75,1.1,.07,.03),MADC,.9,.025,.02);L.pieza(poli([(.95,r*.75-.06),(1.25,r*.75+.035),(.95,r*.75+.13)]),(190,196,206),.95,.025,.02)
         L.pieza(circ(.02,0,r*.58),pelo,1.2,.038,.09)
+def pena(L,x,y,a,b,s=1,k=(128,122,142),h=.9,nieve=0):
+    """Una peña con sus caras: la de arriba clara, las que caen a oscuras, y grietas."""
+    rr=np.random.default_rng(s);p=canto(rr,x,y,a,b,int(rr.integers(8,11)),.13,.35);kk=tono(k,rr.uniform(.9,1.08));m=min(a,b)
+    def dentro():
+        t=rr.uniform(-.1,.1);cima=[(x+a*(.18+cos(g)*.56*rr.uniform(.85,1.12)),y+b*(-.20+sin(g)*.52*rr.uniform(.85,1.12))) for g in [i/7*2*pi+t for i in range(7)]]
+        L.mancha(poli([(x-a*1.2,y-b*.1),(x-a*.2,y+b*.2),(x+a*.55,y+b*1.2),(x-a*1.2,y+b*1.2)]),tono(kk,.70),215);L.mancha(poli([(x-a*.1,y+b*.1),(x+a*1.2,y-b*.1),(x+a*1.2,y+b*1.2),(x+a*.3,y+b*1.2)]),tono(kk,.86),200)
+        L.alto(poli(cima),h*1.25,m*.1);L.mancha(poli(cima),tuple(min(255,v*1.18+8) for v in kk));L.tinta(poli(cima),.03,120)
+        for i in range(5):
+            g=rr.uniform(0,6.28);q=cima[int(rr.integers(7))];w=[q]
+            for _ in range(4): w.append((w[-1][0]+(q[0]-x-a*.18)*.28+rr.uniform(-.07,.07)*a,w[-1][1]+(q[1]-y+b*.2)*.28+rr.uniform(-.07,.07)*b))
+            L.tinta(linea(*w),.04,200)
+        for i in range(3): u,v=x+a*rr.uniform(-.2,.5),y+b*rr.uniform(-.5,.2);L.tinta(linea((u,v),(u+rr.uniform(-.2,.2)*a,v+rr.uniform(-.2,.2)*b)),.03,130)
+        if nieve: q=[(x+a*(.16+cos(g)*.70*rr.uniform(.8,1.15)),y+b*(-.22+sin(g)*.62*rr.uniform(.8,1.15))) for g in [i/9*2*pi for i in range(9)]];L.mancha(suave([(u-.06*m,v+.08*m) for u,v in q]),(158,178,206));L.mancha(suave(q),(244,248,252))
+    L.pieza(p,kk,h,.06,m*.16,dentro=dentro)
+def flores(L,x,y,k,s=1,n=9,r=.8):
+    rr=np.random.default_rng(s)
+    for i in range(16): g=rr.uniform(0,6.28);q=rr.uniform(.1,1)*r;u,v=x+cos(g)*q,y+sin(g)*q;L.tinta(linea((u,v),(u+rr.uniform(-.12,.12),v-rr.uniform(.12,.3))),.05,235,tono((86,136,66),rr.uniform(.7,1.15)))
+    for i in range(n):
+        g=rr.uniform(0,6.28);q=rr.uniform(.1,1)*r;u,v=x+cos(g)*q,y+sin(g)*q;w=rr.uniform(.07,.11)
+        for j in range(5): L.pieza(circ(u+cos(j*1.256)*w,v+sin(j*1.256)*w,w*.72),tono(k,rr.uniform(.9,1.1)),.25,.018,.02,.2,.2)
+        L.mancha(circ(u,v,w*.5),(250,214,110))
+def hierbajo(L,x,y,s=1,k=(98,150,66),r=.6,n=20):
+    rr=np.random.default_rng(s)
+    for i in range(n):
+        g=rr.uniform(0,6.28);l=r*rr.uniform(.5,1);p=skia.Path();w=.05;p.moveTo(x-sin(g)*w,y+cos(g)*w);p.quadTo(x+cos(g)*l*.5-sin(g)*.12,y+sin(g)*l*.5+cos(g)*.12,x+cos(g)*l,y+sin(g)*l);p.lineTo(x+sin(g)*w,y-cos(g)*w);p.close();L.pieza(p,tono(k,rr.uniform(.7,1.2)),.12+.02*i/n*6,.022,.03)
+def setas(L,x,y,s=1,k=(190,70,54)):
+    rr=np.random.default_rng(s)
+    for i in range(5): u,v,q=x+rr.uniform(-.45,.45),y+rr.uniform(-.4,.4),rr.uniform(.11,.22);L.pieza(circ(u,v,q),k,.3,.034,.05);[L.mancha(circ(u+rr.uniform(-.6,.6)*q,v+rr.uniform(-.6,.6)*q,q*.16),(244,234,220)) for _ in range(4)]
+def tronco(L,x,y,l,r,g=0,s=1,k=(122,88,64),musgo=False,nieve=0):
+    rr=np.random.default_rng(s)
+    with L.en(x,y,g):
+        L.pieza(suave([(-l/2,-r),(0,-r*1.06),(l/2,-r*.92),(l/2+r*.2,0),(l/2,r*.92),(0,r),(-l/2,r*1.05),(-l/2-r*.1,0)]),k,r*1.5,.05,r*.4)
+        for i in range(5): u=-l/2+rr.uniform(0,.5)*l;v=rr.uniform(-.7,.7)*r;L.tinta(linea((u,v),(u+rr.uniform(.2,.5)*l,v+rr.uniform(-.05,.05))),.03,130)
+        L.pieza(circ(l/2,0,r*.86) if False else suave([(l/2-.05,-r*.8),(l/2+r*.28,0),(l/2-.05,r*.8),(l/2-r*.3,0)]),(214,176,130),r*1.6,.035,.05)
+        if rr.random()<.7: L.pieza(poli([(-l*.1,-r),(-l*.02,-r*2),(l*.03,-r*1.9),(l*.05,-r)]),tono(k,.9),r,.04,.05)
+        if musgo:
+            for i in range(5): o,z=copa(L,.26,COPAS[0],s+i);L.imagen(o,z*.3+r*1.5,-l/2+rr.uniform(0,.8)*l-.3,-r*.9+rr.uniform(0,.5)*r-.3,.68,.68)
+        if nieve: L.mancha(suave([(-l*.45,-r*.8),(0,-r*.95),(l*.42,-r*.7),(l*.3,-r*.05),(0,r*.1),(-l*.4,0)]),(242,247,252))
+def tocon(L,x,y,r,nieve=0,s=1):
+    rr=np.random.default_rng(s);l=[]
+    for i in range(18): g=i/18*2*pi;q=r*(1.28 if i%3==0 else .98)*rr.uniform(.94,1.08);l.append((x+cos(g)*q,y+sin(g)*q))
+    L.pieza(suave(l),(104,74,56),.35,.05,.1);L.pieza(circ(x+.02,y-.02,r*.82),(218,180,132),.5,.036,.06)
+    for q in (.62,.42,.22): L.tinta(circ(x+.02,y-.02,r*q),.02,140,(150,106,72))
+    L.tinta(linea((x,y),(x+r*.6,y-r*.4)),.03,170)
+    if nieve: L.mancha(suave([(x+cos(g)*r*.62+r*.14,y+sin(g)*r*.55-r*.2) for g in np.arange(8)*.785]),(244,248,252))

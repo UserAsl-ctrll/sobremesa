@@ -4,6 +4,7 @@
 /// la cara al sol, la cara en sombra y el borde de tinta; por eso todo parece de la misma mano. La luz viene del nordeste.
 library;
 
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -60,6 +61,7 @@ class Texturas {
           final d = await rootBundle.load('assets/$donde/$n.webp'), c = await ui.instantiateImageCodec(d.buffer.asUint8List());
           _hojas[n] = (await c.getNextFrame()).image;
         }
+        await Estampa._carga();
         // De lejos hacen falta más pequeñas: si no, el dibujo hierve.
         for (final n in ['ruido', 'piedras']) {
           for (final l in _tallas.skip(1)) {
@@ -243,6 +245,15 @@ Paint raya(Color c, double w) => Paint()
   ..strokeJoin = StrokeJoin.round;
 
 extension Pincel on Canvas {
+  /// Una pieza pintada, y su sombra. Las sombras van todas juntas en una capa (`capaDeSombras`), para que no se sumen.
+  void pieza(String n, Offset o, {double esc = 1, double giro = 0, bool vuelta = false, double alfa = 1, ColorFilter? filtro}) => Estampa.pieza(n)?.pon(this, o, esc: esc, giro: giro, vuelta: vuelta, alfa: alfa, filtro: filtro);
+  void sombraDe(String n, Offset o, {double esc = 1}) => Estampa.sombraDe(n)?.pon(this, o, esc: esc);
+  void capaDeSombras(Rect z, void Function() f) {
+    saveLayer(z, Paint()..color = const Color(0x9E000000));
+    f();
+    restore();
+  }
+
   /// Algo con cuerpo. `grueso` es lo ancha que es la cara al sol y la cara en sombra; `tex`, una textura encima del color.
   void bulto(Path p, Color c, {double grueso = .08, double borde = .05, double luz = .3, double noche = .34, String? tex, double fuerza = .5, Color bordeColor = tinta}) {
     drawPath(p, Paint()..color = c);
@@ -292,6 +303,32 @@ class Estampa {
   final ui.Image hoja;
   final Rect r;
   static final _hechas = <String, Estampa>{};
+
+  /// Las piezas pintadas que vienen en `assets/valle`: el dibujo y la sombra que echan en el suelo.
+  static final _piezas = <String, Estampa>{}, _sombras = <String, Estampa>{};
+  static Iterable<String> get nombres => _piezas.keys;
+  static Estampa? pieza(String n) => _piezas[n];
+  static Estampa? sombraDe(String n) => _sombras[n];
+
+  static Future<void> _carga() async {
+    final j = (jsonDecode(await rootBundle.loadString('assets/valle/piezas.json')) as Map<String, dynamic>).entries.toList();
+    Future<ui.Image> lee(String n) async {
+      final d = await rootBundle.load('assets/valle/$n.webp'), c = await ui.instantiateImageCodec(d.buffer.asUint8List());
+      return (await c.getNextFrame()).image;
+    }
+
+    // De varias en varias: todas a la vez piden demasiada memoria.
+    for (var k = 0; k < j.length; k += 24) {
+      await Future.wait([
+        for (final MapEntry(key: n, value: v) in j.skip(k).take(24))
+          () async {
+            final m = [for (final x in v as List) (x as num).toDouble()];
+            _piezas[n] = Estampa._(await lee(n), Rect.fromLTWH(m[0], m[1], m[2], m[3]));
+            _sombras[n] = Estampa._(await lee('${n}_s'), Rect.fromLTWH(m[4], m[5], m[6], m[7]));
+          }(),
+      ]);
+    }
+  }
 
   /// `finura` son los píxeles por casilla.
   factory Estampa(String clave, Rect r, double finura, void Function(Canvas c) pinta) => _hechas[clave] ??= () {

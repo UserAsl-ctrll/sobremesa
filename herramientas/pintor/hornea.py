@@ -1,0 +1,53 @@
+"""Hornea las piezas del valle: `python3 hornea.py` las hace todas; `python3 hornea.py arbol mata`, solo las que empiezan así.
+
+Cada pieza es una línea en `PIEZAS`: nombre → (medio ancho, medio alto, píxeles por casilla del pintor, dibujo). Una casilla del juego son
+dos del pintor. De cada una salen dos imágenes: `nombre.webp` y su sombra, `nombre_s.webp`. `piezas.json` dice lo que miden."""
+import json,os,sys
+from multiprocessing import Pool
+from PIL import Image
+from cosas import *
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/valle/')
+PIEZAS={}
+def pieza(n,w,h,f,S=44): PIEZAS[n]=(w,h,S,f)
+def estampa(L,o,r): L.imagen(o[0],o[1]+1.2,-r*1.3,-r*1.3,r*2.6,r*2.6)
+
+# ---- Lo que crece. Las estaciones van como en `Tiempo`: otoño, primeras nieves, invierno, primavera.
+for t,nieve in enumerate((0,.45,1.3,0)):
+    for v in range(9):
+        def f(L,v=v,t=t,nieve=nieve):
+            R=[3,2.8,2.7,3,2.6][v] if v<5 else 2.7
+            if v>4: return estampa(L,abeto(L,R,ABETOS[v-5],v+3,nieve),R)
+            k=OCRES[{1:0,3:2,4:1}[v]] if t<2 and v in (1,3,4) else [tono(q,.82) for q in COPAS[v]] if t==2 else COPAS[v]
+            estampa(L,copa(L,R,k,v+3,nieve),R)
+        pieza(f'arbol{v}{t}',4.6,4.6,f,36)
+    for v in range(10):
+        def f(L,v=v,t=t,nieve=nieve):
+            seco=t<3;k=((172,150,82) if seco else (98,150,66))
+            if v in (0,5): planta(L,0,0,.85 if v else 1,v+2,(120,132,70) if seco else (58,128,84))
+            elif v in (1,3,6):
+                r=[0,.95,0,.8,0,0,1.1][v];p=([((168,150,78),(116,104,58),(74,70,50),(40,42,42)),OCRES[1]][v==3] if seco else [((104,158,74),(60,112,60),(34,78,56),(20,50,46)),COPAS[1]][v==6]);o,z=copa(L,r,p,v+20,nieve);L.imagen(o,z*.8+.2,-r*1.3,-r*1.3,r*2.6,r*2.6)
+                if v==3: [L.pieza(circ(cos(i*2.4)*.12*(i+1)**.8,sin(i*2.4)*.12*(i+1)**.8,.07),(206,64,60),1.1,.024,.03) for i in range(8)]
+            elif v==2: hierbajo(L,0,0,3,k,.8)
+            elif v==4: hierbajo(L,0,0,4,k,.4,8) if seco else flores(L,0,0,(236,226,240),5)
+            elif v==7: hierbajo(L,0,0,9,k,.4,8) if seco else flores(L,0,0,(236,176,84),9)
+            elif v==8: setas(L,0,0,3) if not nieve else [piedra(L,-.3+i*.36,(i%2)*.3,.22,s=i) for i in range(3)]
+            else: [pena(L,x,y,a,a*.85,s=int(a*99),h=.4,nieve=nieve>.7) for x,y,a in ((-.35,.1,.42),(.42,-.2,.32),(.3,.45,.24))];hierbajo(L,-.6,.45,2,k,.35,7)
+        pieza(f'mata{v}{t}',1.8,1.8,f,44)
+for n in (0,1):
+    for v in range(8): pieza(f'piedra{v}{n}',3,3,lambda L,v=v,n=n:pena(L,0,0,2,[1.7,1.55,1.8,1.45][v%4],s=v*7+2,nieve=n),40)
+    pieza(f'tocon{n}',1,1,lambda L,n=n:tocon(L,0,0,.55,n));pieza(f'tronco{n}',2.2,1.2,lambda L,n=n:tronco(L,0,0,2.8,.32,.1,3,musgo=not n,nieve=n))
+
+def hornea(n):
+    w,h,S,f=PIEZAS[n];L=Lienzo(w*2,h*2,S,sum(map(ord,n)))
+    with L.en(w,h): f(L)
+    o,s=revela_pieza(L);a=np.maximum(o[...,3],s[...,3])>3;y=np.where(a.any(1))[0];x=np.where(a.any(0))[0];b=o[...,3]>3;y2=np.where(b.any(1))[0];x2=np.where(b.any(0))[0]
+    # Se recorta lo vacío. La sombra va a la mitad de tamaño: es blanda.
+    i=Image.fromarray(o[y2[0]:y2[-1]+1,x2[0]:x2[-1]+1]);i.save(f'{OUT}{n}.webp',quality=84,alpha_quality=80,method=4)
+    x0,y0,W,H=x[0],y[0],x[-1]+1-x[0],y[-1]+1-y[0];q=Image.fromarray(s[y0:y0+H,x0:x0+W]).resize((max(1,W//2),max(1,H//2)),Image.BOX);q.save(f'{OUT}{n}_s.webp',quality=40,alpha_quality=60,method=4)
+    k=lambda v,m:round((v/S-m)/2,3);t=lambda v:round(v/S/2,3)
+    return n,[k(x2[0],w),k(y2[0],h),t(i.width),t(i.height),k(x0,w),k(y0,h),t(W),t(H)]
+if __name__=='__main__':
+    q=sys.argv[1:];l=[n for n in PIEZAS if not q or any(n.startswith(p) for p in q)];J=OUT+'piezas.json';d=json.load(open(J)) if os.path.exists(J) else {}
+    with Pool(4) as p: d.update(p.map(hornea,l,chunksize=2))
+    d={n:v for n,v in d.items() if n in PIEZAS};json.dump(d,open(J,'w'),separators=(',',':'),sort_keys=True)
+    print(len(l),'piezas;',len(d),'en total;',sum(os.path.getsize(OUT+f) for f in os.listdir(OUT))//1024,'KB')

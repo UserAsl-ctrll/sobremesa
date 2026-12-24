@@ -54,6 +54,9 @@ void main() {
   a = m(p * .42 + 7.) + h; c = mix(c, v3, smoothstep(.585, .61, a) * .72) * (1. - .17 * fino * raya(a - .595, .010));
   a = m(p.yx * .36 + 13.) + h; c = mix(c, v4, smoothstep(.585, .61, a) * .7) * (1. - .10 * fino * raya(a - .595, .010));
   a = m(p * .8 + 21.) + h; c = mix(c, v5, smoothstep(.65, .675, a) * .55);
+  // Prados más oscuros y más claros, para cuando se mira de lejos.
+  a = m(p * .055 + 3.);
+  c *= mix(vec3(.80, .86, .86), vec3(1.10, 1.06, .98), smoothstep(.36, .64, a));
   c *= .90 + .20 * pin;
   // Briznas.
   vec2 q = vec2(p.x * 2.7 + wx * 5. + floor(p.y * 3.3 + wy * 2.) * .37, p.y * 3.3 + wy * 2.);
@@ -79,10 +82,10 @@ void main() {
   // ---- Nieve cuajada.
   if (nieve > 0.) {
     float s = m(p * .16 + 4.) * .55 + m(p * .5 + 7.) * .3 + (fle * .6 + wx * .4) * .15 - (1.0 - nieve * .92) + .10 - .12 * a;
-    vec3 b = mix(vec3(214., 226., 238.), vec3(240., 246., 250.), smoothstep(.40, .62, m(p * .55 + 2.) + (pin - .5) * .16)) * (.955 + .06 * pin);
+    vec3 b = mix(vec3(214., 226., 238.), vec3(240., 246., 250.), smoothstep(.40, .62, m(p * .55 + 2.) + (pin - .5) * .16)) * (.975 + .03 * pin);
     b *= 1. - .05 * fino * raya(m(p * .55 + 2.) + (pin - .5) * .16 - .5, .012);
     // En los caminos la nieve está pisada.
-    b = mix(b, vec3(196., 200., 206.), .5 * a);
+    b = mix(b, vec3(176., 172., 170.) * (.9 + .2 * m(p * .8)), .72 * a);
     c = mix(c * (1. - .34 * raya(s + .012, .016)), b, smoothstep(-.004, .008, s));
     c *= 1. - .12 * raya(s - .012, .012);
   }

@@ -226,7 +226,7 @@ class SitioPintor extends CustomPainter {
         Estampa('bordeMuro$nevado', const Rect.fromLTRB(-1.2, -1, 1.2, 1), 56, (c) => trozoDeMuro(c, const Offset(-.52, 0), const Offset(.52, 0), 1, 1, 4, nevado)).pon(c, o, giro: switch (n) { -1 => 0, -2 => -pi / 2, -3 => pi / 2, _ => pi });
       } else {
         c.drawOval(Rect.fromCenter(center: o + const Offset(-.45, .45), width: 2.1, height: 2), Paint()..color = const Color(0x4414182E));
-        arbol((x * 7 + n).floor() % 9, t).pon(c, o, esc: .62 + n * .1);
+        c.pieza(arbol((x * 7 + n).floor() % 9, t), o, esc: .62 + n * .1);
       }
     }
     _oscurece(c, v, a);
@@ -295,7 +295,7 @@ class SitioPintor extends CustomPainter {
     for (var k = 0; k < 34; k++) {
       final o = Offset(azarDe(k, z) * ladoSitio, azarDe(z, k + 3) * ladoSitio);
       if (lejos(o.dx, o.dy) < 1.5 || v.rincones.any((r) => (deP(r.sitio) - o).distance < r.radio + .9)) continue;
-      k % 4 == 0 ? piedra(k % variantesPiedra, nevado).pon(c, o, esc: .3 + .2 * azarDe(k, 5)) : mata(k % 4, t).pon(c, o, esc: .7 + .4 * azarDe(k, 7));
+      k % 4 == 0 ? c.pieza(piedra(k, nevado), o, esc: .3 + .2 * azarDe(k, 5)) : c.pieza(mata(k, t), o, esc: .7 + .4 * azarDe(k, 7));
     }
   }
 
@@ -434,7 +434,7 @@ class NochePintor extends CustomPainter {
     }
     for (var k = 0; k < 26; k++) {
       final g = k * .77, r = 3.3 + azarDe(k, a.semilla % 50) * 2.6;
-      arbol(k % 9, t).pon(c, Offset(cos(g) * r * 1.15, sin(g) * r * .95), esc: .75 + .2 * azarDe(k, 3));
+      c.pieza(arbol(k % 9, t), Offset(cos(g) * r * 1.15, sin(g) * r * .95), esc: .75 + .2 * azarDe(k, 3));
     }
     final arde = 4.4 + .15 * sin(m.reloj * 7);
     c

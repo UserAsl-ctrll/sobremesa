@@ -109,7 +109,7 @@ final gracias = <Gracia>[
       c.drawPath(p, raya(const Color(0x553A4A70), .07));
     }
     c.drawOval(Rect.fromCenter(center: const Offset(-1.3, .1), width: 1.9, height: 1.8), Paint()..color = const Color(0x4414182E));
-    arbol(6, Tiempo.invierno).pon(c, const Offset(-.8, -.4), esc: .62);
+    c.pieza(arbol(6, Tiempo.invierno), const Offset(-.8, -.4), esc: .62);
     _pon(c, 'clavado', const Offset(2.3, 1.2), (c) => _clavado(c));
   }),
   Gracia('conejo', (_) => 'Dos orejas y una opinión sobre vuestra empalizada.', (c, t, _, _) {

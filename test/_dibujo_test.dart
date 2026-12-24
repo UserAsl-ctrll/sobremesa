@@ -27,29 +27,6 @@ Future<void> foto(String n, int w, int h, void Function(Canvas) f) async {
 
 void main() {
   test('nada', () {});
-  testWidgets('bosque', (t) async {
-    await t.runAsync(() async {
-      await Texturas.carga();
-      await foto('bosque', 1500, 1300, (c) {
-        c.scale(48);
-        for (final (j, e) in [Tiempo.primavera, Tiempo.otono, Tiempo.primeras, Tiempo.invierno].indexed) {
-          c.drawRect(Rect.fromLTWH(0, j * 6.8, 32, 6.8), Texturas.de(const ['hierba', 'hierba', 'hierba', 'nieve'][j]));
-          for (var v = 0; v < 9; v++) {
-            final o = Offset(1.8 + v * 3.4, 2.0 + j * 6.8);
-            c.sombrea(redondo(o, 1.3), 2);
-            arbol(v, e).pon(c, o);
-          }
-          for (var v = 0; v < 7; v++) {
-            final o = Offset(1.5 + v * 2.6, 5.2 + j * 6.8);
-            c.sombrea(redondo(o, .85), .6);
-            piedra(v, e.nevado).pon(c, o);
-          }
-          for (var v = 0; v < 4; v++) mata(v, e).pon(c, Offset(20.5 + v * 1.6, 5.2 + j * 6.8));
-          tocon(e.nevado).pon(c, Offset(27, 5.2 + j * 6.8));
-        }
-      });
-    });
-  });
   for (final (n, sem, giro, z, px, e) in [
     ('valle0', 1, 0, valleTodo, 7.0, Tiempo.primavera), ('valle1', 5, 3, valleTodo, 7.0, Tiempo.invierno), //
     ('cerca0', 1, 0, const Rect.fromLTWH(0, 10, 40, 40), 32.0, Tiempo.otono), ('cerca1', 1, 0, const Rect.fromLTWH(-14, -34, 40, 40), 32.0, Tiempo.primeras), ('cerca2', 1, 0, const Rect.fromLTWH(-6, 32, 40, 40), 32.0, Tiempo.invierno), ('cerca3', 1, 0, const Rect.fromLTWH(-2, -4, 22, 22), 60.0, Tiempo.primavera), ('cerca4', 1, 0, const Rect.fromLTWH(4, 36, 22, 22), 60.0, Tiempo.primavera),

@@ -307,7 +307,7 @@ class MapaPintor extends CustomPainter {
     bool ve(Offset o) => amplia.contains(o);
 
     // ---- Los árboles de cerca. Se apuntan ya: su sombra va debajo de todo y su copa, encima.
-    final copas = <(Offset, double, int, int)>[], tocones = <(Offset, int)>[], tu = deP(m.donde(Mundo.tu, a.yo.sitio)), buscada = a.persona(m.elegida);
+    final copas = <(Offset, double, int, int)>[], tocones = <(Offset, int)>[], piedras = <(Offset, int)>[], tu = deP(m.donde(Mundo.tu, a.yo.sitio)), buscada = a.persona(m.elegida);
     for (final (k, (x, y, talla)) in a.terreno.bosque.indexed) {
       final o = Offset(x, y);
       if (talla < 0 || !ve(o)) continue;
@@ -315,23 +315,27 @@ class MapaPintor extends CustomPainter {
       if (dia != null) {
         if (dia < 9999) tocones.add((o, k));
       } else if (talla == 9) {
-        piedra(k % variantesPiedra, nevado).pon(c, o, esc: .55);
+        piedras.add((o, k));
       } else {
         // Donde se ha levantado algo, el árbol estorba: no se pinta.
         if (mios && (a.casas.any((h) => (h.sitio.x - x).abs() < 2.7 && (h.sitio.y - y).abs() < 2.7) || a.muro.isNotEmpty && a.muro.any((q) => (q.sitio.x - x).abs() < 1.1 && (q.sitio.y - y).abs() < 1.1))) continue;
         copas.add((o, .56 + .12 * talla, m.valle.variante(x, y, k), k));
       }
     }
-    if (copas.isNotEmpty) {
-      c.saveLayer(amplia, Paint()..color = const Color(0x5E000000));
-      for (final (o, r, v, _) in copas) {
-        sombraDeArbol(c, o, v, t, r);
+    c.capaDeSombras(amplia, () {
+      for (final (o, k) in piedras) {
+        c.sombraDe(piedra(k, nevado), o, esc: .55);
       }
-      c.restore();
+      for (final (o, r, v, _) in copas) {
+        c.sombraDe(arbol(v, t), o, esc: r);
+      }
+    });
+    for (final (o, k) in piedras) {
+      c.pieza(piedra(k, nevado), o, esc: .55);
     }
     for (final (o, k) in tocones) {
       final dia = a.talados[k]!;
-      a.dia - dia > 20 ? mata(k % 4, t).pon(c, o, esc: .9) : tocon(nevado).pon(c, o);
+      c.pieza(a.dia - dia > 20 ? mata(k, t) : tocon(nevado), o);
       if (a.dia == dia && a.caidas.every((z) => z.$1 != k)) c.en(o + const Offset(.9, .3), () => lenos(c, filas: 2, largo: .8), giro: .4);
     }
 
@@ -457,14 +461,14 @@ class MapaPintor extends CustomPainter {
     for (final (o, r, v, k) in copas) {
       final hacha = golpeados.contains(k), mueve = quieto ? 0.0 : hacha ? sin(reloj * 26) * .05 * ((reloj / 1.1) % 1 < .6 ? 0 : 1) : sin(reloj * .8 + o.dx) * .012;
       final tapa = !lejos && ((tu - o).distance < r * 1.4 || buscada != null && (deP(m.donde(buscada.id, buscada.sitio)) - o).distance < r * 1.4);
-      arbol(v, t).pon(c, o + Offset(mueve, 0), esc: r, alfa: tapa ? .5 : 1);
+      c.pieza(arbol(v, t), o + Offset(mueve, 0), esc: r, alfa: tapa ? .5 : 1);
     }
     for (final z in mios ? a.caidas : const <(int, int)>[]) {
       final va = (a.paso + m.parte - z.$2) / 2.4;
       if (va >= 1.8) continue;
       final (x, y, n) = a.terreno.bosque[z.$1];
       final o = Offset(x, y);
-      if (va < 1) arbol(m.valle.variante(x, y, z.$1), t).pon(c, o + Offset(va * va * va * 1.4, va * va * .3), esc: .56 + .12 * n, giro: va * va * .5, alfa: 1 - va * va * .4);
+      if (va < 1) c.pieza(arbol(m.valle.variante(x, y, z.$1), t), o + Offset(va * va * va * 1.4, va * va * .3), esc: .56 + .12 * n, giro: va * va * .5, alfa: 1 - va * va * .4);
       if (va > .8) _polvareda(c, o + const Offset(1.3, .3), reloj, r: 1.1, alfa: 1.8 - va);
     }
 
