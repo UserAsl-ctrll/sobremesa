@@ -5,7 +5,7 @@ dos del pintor. De cada una salen dos imágenes: `nombre.webp` y su sombra, `nom
 import json,os,sys
 from multiprocessing import Pool
 from PIL import Image
-from edificios import *
+from trastos import *
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/valle/')
 PIEZAS={};NIEVE={}
 def pieza(n,w,h,f,S=44): PIEZAS[n]=(w,h,S,f)
@@ -51,6 +51,25 @@ for v in range(4): casa(f'tienda{v}',lambda L,v=v:tienda_de(L,v),.5,4.6)
 casa('calabozo1',calabozo);pieza('hoguera1',3.2,3.2,hoguera,46)
 for k in range(4): casa(f'obra{k}',lambda L,k=k:obra(L,k),1.15 if k else .7)
 casa('andamio',andamio,1.0)
+
+# ---- Muralla, máquinas y trastos. Con `n`, además su nieve por encima, desde esa altura.
+def cosa(n,w,h,f,nieva=None,S=44):
+    pieza(n,w,h,f,S)
+    if nieva is not None: NIEVE[n]=nieva
+for v in range(6): cosa(f'palo{v}',2.2,2.6,lambda L,v=v:palo(L,v),2)
+for v in range(4): cosa(f'sillar{v}',2.6,2.8,lambda L,v=v:sillares(L,v),2);cosa(f'estacas{v}',2.4,2.4,lambda L,v=v:estacas(L,v),.4)
+cosa('pasarela',1.4,1.4,pasarela,1.5);cosa('hoja',3.6,2.4,hoja);cosa('pilar',2.6,3,pilar)
+cosa('catapulta',2.4,2.2,catapulta);cosa('escorpion0',2.6,2.8,lambda L:escorpion(L,0));cosa('escorpion1',2.6,2.8,lambda L:escorpion(L,1));cosa('canon',2.4,1.8,canon)
+for v in (0,1): cosa(f'brazo{v}',3.4,2,lambda L,v=v:brazo(L,v))
+cosa('corral',3,4.6,corral,.7);cosa('columpio',2.6,2.4,columpio,1.4);cosa('asiento',1.2,1,asiento);cosa('tendedero',3.4,2.6,tendedero);cosa('caldero',2,2,caldero);cosa('muneco',2.2,2.2,muneco);cosa('trineo',3,1.8,trineo);cosa('carro',3.2,1.9,carreta);cosa('carro0',3.2,1.9,lambda L:carreta(L,False))
+cosa('muelle',3.4,8.8,muelle,.4);cosa('barco0',2.6,2,balsa);cosa('barco1',3,2.6,bote);cosa('barco2',8,4.6,barco)
+for v in range(5): cosa(f'tumba{v}',1.4,2,lambda L,v=v:tumba(L,v),.35)
+for q in ('madera','piedra','comida'):
+    for k in range(1,6): cosa(f'pila_{q}{k}',2.2,2,lambda L,q=q,k=k:pila(L,q,k),.2)
+cosa('tajo',1.4,1.4,tajo);cosa('yunque',1.4,1.4,lambda L:yunque(L,0,0));cosa('banco',.8,1.6,lambda L:tronco(L,0,0,1.8,.24,pi/2,4));cosa('mesa',1.6,1.8,lambda L:mesa(L,0,0,1.3,2.0));cosa('encerado',1.2,2,lambda L:[pizarra(L,0,0,2.0) for _ in [L.C.rotate(90),L.Z.rotate(90)][:1]])
+# ---- Sobre ruedas
+for n,w,h,f in (('coche',3.4,3.2,coche),('autobus',5,3.2,autobus),('camion',4.8,3.6,camion),('tractor',3.4,3.2,tractor),('ambulancia',4.8,3.2,ambulancia),('caravana',4.6,4.4,caravana),('contenedor',4,3.8,contenedor)): cosa('l_'+n,w,h,f,.85)
+cosa('l_tren',10,3,vagon,1.8,36)
 
 def hornea(n):
     w,h,S,f=PIEZAS[n];L=Lienzo(w*2,h*2,S,sum(map(ord,n)))

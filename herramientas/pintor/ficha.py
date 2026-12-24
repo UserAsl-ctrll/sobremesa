@@ -12,6 +12,6 @@ def una(n):
     if nev and n+'_n' in J: pon(f,n+'_n',J[n+'_n'])
     return f.convert('RGB')
 if __name__=='__main__':
-    l=sys.argv[2:];k=min(4,len(l));o=Image.new('RGB',(C*k,C*((len(l)+k-1)//k)))
+    l=sys.argv[2:];k=min(6 if len(l)>12 else 4,len(l));o=Image.new('RGB',(C*k,C*((len(l)+k-1)//k)))
     for i,n in enumerate(l): o.paste(una(n),(i%k*C,i//k*C))
     o.save(sys.argv[1])
