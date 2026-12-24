@@ -48,12 +48,16 @@ class Texturas {
   static const _lisos = {'hierba': Color(0xFF74B33F), 'otono': Color(0xFF9AA640), 'nieve': Color(0xFFE9F1F7), 'tierra': Color(0xFFBA8F62), 'agua': Color(0xFF2E7382), 'hielo': Color(0xFFB2D7E4), 'roca': Color(0xFF7D798F)};
   static final _hojas = <String, ui.Image>{};
 
+  /// Los iconos que salen en los bocadillos del mapa.
+  static const _iconos = ['amor', 'aviso', 'bien', 'cadena', 'chisme', 'corazon', 'fiebre', 'fiesta', 'mal', 'roto', 'i_comida', 'i_lena', 'i_hierro', 'i_medicina', 'i_idea', 'i_gente', 'i_habla', 'i_libro', 'i_oficio', 'i_calavera', 'i_obra', 'i_puerta', 'piedra'];
+  static ui.Image? icono(String n) => _hojas[n];
+
   /// Cambia al acabar de cargar, para repintar lo que ya se hubiera pintado sin ellas.
   static final listas = ValueNotifier(false);
   static Future<void>? _carga;
   static Future<void> carga() => _carga ??= () async {
-        for (final n in _lisos.keys) {
-          final d = await rootBundle.load('assets/valle/$n.webp'), c = await ui.instantiateImageCodec(d.buffer.asUint8List());
+        for (final (n, donde) in [for (final n in _lisos.keys) (n, 'valle'), for (final n in _iconos) (n, 'aldea')]) {
+          final d = await rootBundle.load('assets/$donde/$n.webp'), c = await ui.instantiateImageCodec(d.buffer.asUint8List());
           _hojas[n] = (await c.getNextFrame()).image;
         }
         Estampa.olvida();

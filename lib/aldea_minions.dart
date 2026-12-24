@@ -10,13 +10,11 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import 'aldea_bosque.dart';
-import 'aldea_dibujos.dart' show Cara, abrigos, caraDe, ropa;
+import 'aldea_colores.dart';
 import 'aldea_pincel.dart';
 import 'aldea_reglas.dart';
 import 'aldea_trastos.dart';
 
-const pelos = [Color(0xFF33221C), Color(0xFF6B4229), Color(0xFF9C6636), Color(0xFFD6A558), Color(0xFF24242E), Color(0xFF8F402B)];
-const pieles = [Color(0xFFF6D3B4), Color(0xFFE2B28A), Color(0xFFB98660), Color(0xFF85593F)];
 const _bobos = [Color(0xFFD8434E), Color(0xFF4E8CC4), Color(0xFF58A878), Color(0xFFE48FAB)];
 
 /// Lo que hace falta saber de alguien para dibujarle.
@@ -29,7 +27,7 @@ class Pinta {
         oficio: p.menor ? null : p.oficio,
         corte: p.id * 7 % 4,
         menor: p.menor,
-        barba: !p.menor && p.id % 3 > 0 && nombresConBarba.contains(p.nombre),
+        barba: conBarba(p),
         gorro: p.menor ? _bobos[p.id % 4] : null,
       );
   factory Pinta.tuya(int color) => Pinta(pieles[1], pelos[1], abrigos[color % abrigos.length], lider: true);

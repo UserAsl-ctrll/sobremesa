@@ -1,154 +1,364 @@
-part of 'aldea_mapa.dart';
-
-/// Las curiosidades: cosas sin sentido que aparecen en la nieve, una por día. No dan nada ni quitan nada.
+/// Las curiosidades de Empalizada: cosas sin sentido que aparecen por el valle. No dan nada ni quitan nada.
 ///
-/// Para añadir una basta con otra línea en `gracias`. Siempre al final: el orden dice qué día sale y cuáles has visto ya.
+/// Las de `gracias` salen una por día cerca de casa; las de `graciasValle` están siempre, lejos. Para añadir una basta con otra línea.
+/// En `gracias`, siempre al final: el orden dice qué día sale y cuáles has visto ya.
+library;
+
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'aldea_bosque.dart';
+import 'aldea_minions.dart';
+import 'aldea_pincel.dart';
+import 'aldea_reglas.dart';
+import 'aldea_trastos.dart';
+
 class Gracia {
-  const Gracia(this.id, this.frase, this.figuras, {this.suelo, this.sitio, this.brilla = false});
+  const Gracia(this.id, this.frase, this.pinta, {this.sitio, this.brilla = false});
   final String id;
 
   /// Lo que se lee al tocarla.
   final String Function(Aldea) frase;
 
-  /// Lo que se ve en un momento dado: cada dibujo y dónde pone los pies, desde el centro. `tu` es hacia dónde estás.
-  final List<(ui.Image, Offset)> Function(double t, Aldea a, Offset tu) figuras;
+  /// La pinta alrededor de (0, 0), en casillas, en el momento `t`. `tu` es hacia dónde estás.
+  final void Function(Canvas c, double t, Aldea a, Offset tu) pinta;
 
-  /// Las marcas en la nieve, que no dan sombra.
-  final void Function(Lienzo)? suelo;
-
-  /// Su sitio, si no le vale uno cualquiera.
+  /// Su sitio, si no le vale uno cualquiera. Se escribe para el valle del derecho.
   final Punto Function(Aldea)? sitio;
 
   /// Se ve también a oscuras.
   final bool brilla;
 }
 
-final _cromos = <String, ui.Image>{};
-ui.Image _cromo(String id, List<String> f, [Color? tapa]) => _cromos[id] ??= () {
-      final l = Lienzo(f.map((x) => x.length).reduce(max) + 2, f.length + 2)..pon(f, 1, 1);
-      if (tapa == null) l.contorno();
-      return l.imagen();
-    }();
-List<String> _alReves(List<String> f) {
-  final w = f.map((x) => x.length).reduce(max);
-  return [for (final x in f) x.padRight(w, '.').split('').reversed.join()];
-}
+/// Un dibujo que no cambia: se hace una vez.
+void _pon(Canvas c, String id, Offset o, void Function(Canvas c) f, {double giro = 0, double esc = 1, bool vuelta = false}) => Estampa('gracia$id', const Rect.fromLTRB(-2, -2, 2, 2), 72, f).pon(c, o, giro: giro, esc: esc, vuelta: vuelta);
 
-/// Las marcas se pintan en una hoja de 96 × 96, con el centro en medio.
-const _hojaX = 48, _hojaY = 48;
-const _marca = Color(0xFFC3D1DA);
-void _rastro(Lienzo l, double x0, double y0, double x1, double y1) {
-  final n = (Offset(x1 - x0, y1 - y0).distance / 4).floor();
+/// Huellas, de un sitio a otro.
+void _rastro(Canvas c, Offset a, Offset b) {
+  final d = b - a, n = (d.distance / .28).floor(), l = Offset(-d.dy, d.dx) / d.distance * .07;
   for (var k = 0; k <= n; k++) {
-    l.caja(_hojaX + x0 + (x1 - x0) * k / n + (k.isEven ? 0 : 1), _hojaY + y0 + (y1 - y0) * k / n + (k.isEven ? 0 : 2), 2, 1, _marca);
+    c.drawOval(Rect.fromCenter(center: a + d * (k / n) + (k.isEven ? l : -l), width: .11, height: .09), Paint()..color = const Color(0x40243050));
   }
 }
 
-const _pinguino = ['..kkkk....', '.kkkwkk...', '.kkwkkoo..', '.kkkkkk...', '.rrrrr....', 'kkwwwwk...', 'kkwwwwk.m.', 'kkwwwwkmMm', '.kwwwwkMlM', '.kkwwkkMlM', '..oo.oomMm'];
-const _yeti = ['...yyyy.......', '..yyyyyy......', '..wwwwwww.....', '..wkwkwww.....', '..wwdwwww...m.', '.wwwwwwwww.m..', 'wwwwwwwwwwm...', 'wwnwwwwwwMw...', 'wwnwwwwwm..w..', '.wwwwwww...w..', '.wwwnwww...w..', '..ddd.dd..kkkk'];
-const _helado = ['BBBBBBBBBBBB', 'BwwBBBBBBBBb', 'BwBBvvvvBBBb', 'BBBBvkvkBBBb', 'BBBBvvvvBBBb', 'BBBBdddvvvBb', 'BBBBdddBBBBb', 'BBBBdddvvvBb', 'BBBBdddBBBwb', 'BBBBdBdBBwwb', 'BBBBkBkBBBBb', 'bbbbbbbbbbbb'];
-const _sofa = ['..rrrrrrrr..', '.rrrrrrrrrr.', '.rrRrrrRrrr.', 'rrrrrrrrrrrr', 'rrRRRRRRRRrr', 'RRRRRRRRRRRR', '.m........m.'];
-const _tele = ['.k...k.', '..k.k..', 'mmmmmmm', 'mBwBBgm', 'mwBBwdm', 'mmmmmmm', '.m...m.'], _tele2 = ['.k...k.', '..k.k..', 'mmmmmmm', 'mwBwBgm', 'mBBwBdm', 'mmmmmmm', '.m...m.'];
-const _cartel = ['lllllllll', 'lkklklkkl', 'llklklkll', 'lkklklkkl', 'lllllllll', '....m....', '....m....'];
-const _ovni = ['......BBBB......', '.....BwBBBB.....', '...gggggggggg...', '.ggyggyggyggygg.', '...dddddddddd...'];
-const _clavado = ['b...b', 'b...b', 'bk.kb', '.d.d.', '.d.d.', '.ddd.', '.rrr.', '.rrr.'];
-List<String> _semaforo(bool pasa) => [
-      'ddddd', for (final (luz, k) in [(!pasa, 'r'), (false, 'y'), (pasa, 'v')]) ...[luz ? 'd$k$k${k}d' : 'dkkkd', luz ? 'd$k$k${k}d' : 'dkkkd'], 'ddddd', //
-      for (var n = 0; n < 6; n++) '..d..', '.ddd.',
-    ];
+void _pinguino(Canvas c, {bool bufanda = true}) {
+  c
+    ..sombrea(redondo(Offset.zero, .3), .4)
+    ..bulto(redondo(const Offset(-.12, .3), .1, .07), const Color(0xFFF0A93A), grueso: 0, borde: .03)
+    ..bulto(redondo(const Offset(.12, .3), .1, .07), const Color(0xFFF0A93A), grueso: 0, borde: .03)
+    ..bulto(redondo(const Offset(-.27, .05), .08, .18), const Color(0xFF2B2E3D), grueso: .02, borde: .04)
+    ..bulto(redondo(const Offset(.27, .05), .08, .18), const Color(0xFF2B2E3D), grueso: .02, borde: .04)
+    ..bulto(redondo(Offset.zero, .28, .33), const Color(0xFF2B2E3D), grueso: .05, borde: .045)
+    ..drawOval(Rect.fromCenter(center: const Offset(0, .1), width: .34, height: .4), Paint()..color = const Color(0xFFF7F5EF));
+  if (bufanda) c.bulto(cuadro(-.24, -.04, .48, .11, .05), const Color(0xFFD23B3B), grueso: .02, borde: .035);
+  c
+    ..bulto(redondo(const Offset(0, -.16), .22, .2), const Color(0xFF2B2E3D), grueso: .04, borde: .045)
+    ..drawOval(Rect.fromCenter(center: const Offset(0, -.09), width: .3, height: .18), Paint()..color = const Color(0xFFF7F5EF))
+    ..punto(const Offset(-.07, -.12), .03, tinta)
+    ..punto(const Offset(.07, -.12), .03, tinta)
+    ..bulto(Path()..addPolygon(const [Offset(-.05, -.06), Offset(.05, -.06), Offset(0, .02)], true), const Color(0xFFF0A93A), grueso: 0, borde: .022);
+}
+
+/// Un muñeco de nieve, visto desde arriba: tres bolas, dos ramas y su nariz.
+void muneco(Canvas c) {
+  const n = Color(0xFFF4F9FD);
+  c.sombrea(redondo(Offset.zero, .5), .7);
+  for (final s in const [-1.0, 1.0]) {
+    c
+      ..linea(s * .3, .05, s * .85, -.15, tinta, .1)
+      ..linea(s * .3, .05, s * .85, -.15, maderaVieja, .05);
+  }
+  c
+    ..bulto(redondo(const Offset(0, .12), .5, .46), n, grueso: .12, borde: .055)
+    ..bulto(redondo(const Offset(0, -.02), .38, .35), n, grueso: .09, borde: .045)
+    ..bulto(cuadro(-.3, .1, .6, .12, .05), const Color(0xFFD23B3B), grueso: .02, borde: .035)
+    ..bulto(redondo(const Offset(0, -.16), .28), n, grueso: .07, borde: .05)
+    ..punto(const Offset(-.1, -.12), .035, tinta)
+    ..punto(const Offset(.1, -.12), .035, tinta)
+    ..bulto(Path()..addPolygon(const [Offset(-.04, -.05), Offset(.04, -.05), Offset(.02, .17)], true), const Color(0xFFE8823A), grueso: 0, borde: .025)
+    ..bulto(redondo(const Offset(0, -.3), .22, .13), const Color(0xFF2B2E3D), grueso: .04, borde: .045);
+}
+
+void _tele(Canvas c, bool chispa) {
+  c
+    ..sombrea(cuadro(-.42, -.3, .84, .6), .5)
+    ..linea(-.1, -.3, -.34, -.62, tinta, .045)
+    ..linea(.1, -.3, .34, -.62, tinta, .045);
+  tablas(c, const Rect.fromLTWH(-.42, -.3, .84, .6), madera, ancho: .2);
+  c.bulto(cuadro(-.34, -.2, .5, .42, .1), const Color(0xFF9FD6E6), grueso: 0, borde: .04);
+  for (var k = 0; k < 14; k++) {
+    final a = azarDe(k, chispa ? 3 : 8), b = azarDe(chispa ? 5 : 2, k);
+    c.drawRect(Rect.fromLTWH(-.31 + a * .4, -.17 + b * .34, .06, .03), Paint()..color = k.isEven ? Colors.white : const Color(0xFF35506B));
+  }
+  c.punto(const Offset(.29, -.08), .05, const Color(0xFFE7B23F));
+}
 
 final gracias = <Gracia>[
-  Gracia('ciervo', (_) => 'Te mira. Lleva así desde el martes.', (t, _, tu) => [(Gente.animal(Especie.ciervo, 0, paso: t % 6 > 5.7 ? 1 : 0, izquierda: tu.dx < 0), Offset.zero)], suelo: (l) => _rastro(l, -40, -18, -6, -1)),
-  Gracia('esqui', (_) => 'Pasó por los dos lados del árbol. A la vez.', (_, _, _) => [(Maquetas.arbol(2, false), const Offset(-10, -8)), (_cromo('clavado', _clavado), const Offset(26, 14))], suelo: (l) {
-    for (var k = -44; k < 24; k++) {
-      final y = k * .5 + 2, abre = 1.6 + 9 * exp(-pow((k + 10) / 8, 2));
-      l
-        ..punto(_hojaX + k, _hojaY + y - abre, _marca)
-        ..punto(_hojaX + k, _hojaY + y + abre, _marca);
-    }
+  Gracia('ciervo', (_) => 'Te mira. Lleva así desde el martes.', (c, t, _, tu) {
+    _rastro(c, const Offset(-3, -1.4), const Offset(-.5, -.1));
+    animal(c, Offset.zero, Especie.ciervo, 0, giro: tu.direction, esc: 1.15);
   }),
-  Gracia('conejo', (_) => 'Dos orejas y una opinión sobre vuestra empalizada.', (t, _, _) {
+  Gracia('esqui', (_) => 'Pasó por los dos lados del árbol. A la vez.', (c, _, _, _) {
+    for (final s in const [-1.0, 1.0]) {
+      final p = Path();
+      for (var k = -30; k <= 20; k++) {
+        final x = k * .1, abre = .1 + .75 * exp(-pow((x + .8) / .6, 2)), o = Offset(x, x * .5 + s * abre);
+        k == -30 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
+      }
+      c.drawPath(p, raya(const Color(0x553A4A70), .07));
+    }
+    c.drawOval(Rect.fromCenter(center: const Offset(-1.3, .1), width: 1.9, height: 1.8), Paint()..color = const Color(0x4414182E));
+    arbol(6, Tiempo.invierno).pon(c, const Offset(-.8, -.4), esc: .62);
+    _pon(c, 'clavado', const Offset(2.3, 1.2), (c) => _clavado(c));
+  }),
+  Gracia('conejo', (_) => 'Dos orejas y una opinión sobre vuestra empalizada.', (c, t, _, _) {
     final sale = t % 7 < 4.5;
-    return [(_cromo(sale ? 'orejas' : 'hoyo', sale ? const ['.x...x.', '.p...p.', '.x...x.', '.xxxxx.', '.xkxkx.', 'kkkkkkk', '.ddddd.'] : const ['.......', 'kkkkkkk', '.ddddd.']), Offset.zero)];
-  }, suelo: (l) => _rastro(l, 40, -18, 8, -3)),
-  Gracia('muneco', (a) => a.dia < 12 ? 'Un muñeco de nieve. Ayer estaba un poco más lejos.' : a.dia < 24 ? 'Cada mañana amanece más cerca. Nadie le ha visto andar.' : 'Ha llegado. No llama. Solo espera.', (_, _, _) => [(Dibujos.de('muneco'), Offset.zero)], sitio: (a) => Punto(29, a.muroB + 2.6 + max(0, 11 - a.dia * .45)), suelo: (l) => _rastro(l, -32, 16, -6, 3)),
-  Gracia('pinguino', (_) => 'Le vendieron un billete al Polo Sur. Pide hablar con alguien.', (t, _, _) => [(t % 5 < 2.5 ? _cromo('ping', _pinguino) : _cromo('pingi', _alReves(_pinguino)), Offset.zero)], suelo: (l) => _rastro(l, 42, 14, 8, 1)),
-  Gracia('sofa', (_) => 'SE VENDE. Poco uso. Motivo: fin del mundo.', (t, _, _) => [(_cromo('sofa', _sofa), const Offset(-13, 0)), ((t * 3).floor().isEven ? _cromo('tele', _tele) : _cromo('tele2', _tele2), const Offset(9, 7)), (_cromo('cartel', _cartel), const Offset(16, -8))]),
-  Gracia('yeti', (_) => 'No pica nada. Lleva desde 1987.', (t, _, _) => [(_cromo('yeti', _yeti), Offset(0, t % 4 < .3 ? 1 : 0))], sitio: (_) => const Punto(11.5, 51.5)),
-  Gracia('cabra', (_) => 'Sigue un rastro fresco. Es el suyo.', (t, _, _) {
+    _rastro(c, const Offset(2.6, -1.2), const Offset(.5, -.1));
+    _pon(c, sale ? 'orejas' : 'hoyo', Offset.zero, (c) {
+      c
+        ..bulto(canto(Offset.zero, .55, .42, 3, n: 9), const Color(0xFF8A6A4E), grueso: .06, borde: .05)
+        ..bulto(redondo(const Offset(0, .02), .34, .25), const Color(0xFF2B2430), grueso: 0, borde: .04);
+      if (!sale) return;
+      for (final s in const [-1.0, 1.0]) {
+        c
+          ..bulto(redondo(Offset(s * .12, -.3), .08, .24), const Color(0xFFE9E3D6), grueso: .02, borde: .04)
+          ..drawOval(Rect.fromCenter(center: Offset(s * .12, -.28), width: .07, height: .3), Paint()..color = const Color(0xFFE8A9B4));
+      }
+      c
+        ..bulto(redondo(Offset.zero, .22, .2), const Color(0xFFE9E3D6), grueso: .04, borde: .04)
+        ..punto(const Offset(-.08, -.02), .035, tinta)
+        ..punto(const Offset(.08, -.02), .035, tinta)
+        ..punto(const Offset(0, .07), .03, const Color(0xFFD98CA4));
+    });
+  }),
+  Gracia('muneco', (a) => a.dia < 12 ? 'Un muñeco de nieve. Ayer estaba un poco más lejos.' : a.dia < 24 ? 'Cada mañana amanece más cerca. Nadie le ha visto andar.' : 'Ha llegado. No llama. Solo espera.', (c, _, _, _) => _pon(c, 'muneco', Offset.zero, muneco),
+      sitio: (a) => Punto(31.4, min(53, max(45.6, 53 - max(0, a.dia - 4) * .32)))),
+  Gracia('pinguino', (_) => 'Le vendieron un billete al Polo Sur. Pide hablar con alguien.', (c, t, _, _) {
+    _rastro(c, const Offset(2.7, .9), const Offset(.5, .2));
+    _pon(c, 'pinguino', Offset(0, sin(t * 2) * .02), (c) {
+      _pinguino(c);
+      c
+        ..bulto(cuadro(.42, .05, .42, .34, .06), const Color(0xFF8A5B38), grueso: .05, borde: .045)
+        ..drawArc(const Rect.fromLTWH(.54, -.05, .18, .16), pi, pi, false, raya(tinta, .045));
+    }, vuelta: t % 5 > 2.5);
+  }),
+  Gracia('sofa', (_) => 'SE VENDE. Poco uso. Motivo: fin del mundo.', (c, t, _, _) {
+    _pon(c, 'sofa', const Offset(-.7, .2), (c) {
+      c
+        ..sombrea(cuadro(-.9, -.45, 1.8, .95), .35)
+        ..bulto(cuadro(-.9, -.45, 1.8, .95, .16), const Color(0xFFB53A44), grueso: .09, borde: .06)
+        ..bulto(cuadro(-.66, -.18, .64, .58, .1), const Color(0xFFD5525A), grueso: .07, borde: .045)
+        ..bulto(cuadro(.02, -.18, .64, .58, .1), const Color(0xFFD5525A), grueso: .07, borde: .045)
+        ..bulto(cuadro(-.95, -.3, .26, .8, .1), const Color(0xFFB53A44), grueso: .05, borde: .05)
+        ..bulto(cuadro(.69, -.3, .26, .8, .1), const Color(0xFFB53A44), grueso: .05, borde: .05);
+    });
+    final x = (t * 3).floor().isEven;
+    _pon(c, 'tele$x', const Offset(1.15, .5), (c) => _tele(c, x));
+    _pon(c, 'cartel', const Offset(.7, -1), (c) {
+      c.linea(0, 0, 0, .5, maderaVieja, .09);
+      tablas(c, const Rect.fromLTWH(-.5, -.3, 1, .5), maderaClara, ancho: .25);
+      for (final (y, l) in const [(-.14, .7), (.04, .5)]) {
+        c.linea(-l / 2, y, l / 2, y, tinta, .06);
+      }
+    });
+  }),
+  Gracia('yeti', (_) => 'No pica nada. Lleva desde 1987.', (c, t, _, _) {
+    _pon(c, 'yeti', Offset(0, sin(t * 1.4) * .03), (c) {
+      const n = Color(0xFFEFF5FA);
+      c
+        ..sombrea(redondo(Offset.zero, .8), .6)
+        ..bulto(matojo(const Offset(0, .15), .85, 4, n: 13, bola: .34), n, grueso: .13, borde: .06)
+        ..bulto(matojo(const Offset(-.62, .5), .26, 2, n: 7), n, grueso: .06, borde: .05)
+        ..bulto(matojo(const Offset(.62, .5), .26, 5, n: 7), n, grueso: .06, borde: .05)
+        ..bulto(matojo(const Offset(0, -.15), .52, 7, n: 11, bola: .32), n, grueso: .09, borde: .055)
+        ..bulto(redondo(const Offset(0, -.03), .32, .27), const Color(0xFF9DB9D0), grueso: .04, borde: .04)
+        ..punto(const Offset(-.11, -.07), .045, tinta)
+        ..punto(const Offset(.11, -.07), .045, tinta)
+        ..drawArc(const Rect.fromLTWH(-.1, .02, .2, .12), pi, pi, false, raya(tinta, .035))
+        ..bulto(cuadro(-.42, -.5, .84, .2, .09), const Color(0xFFE7B23F), grueso: .04, borde: .045);
+      tronco(c, const Offset(.55, .55), const Offset(1.7, 1.15), .04, maderaClara);
+    });
+    final b = Offset(1.9, 1.95 + sin(t * 1.7) * .05);
+    c
+      ..linea(1.7, 1.15, b.dx, b.dy, const Color(0xFFF3EBDD), .025)
+      ..bulto(redondo(b, .1), const Color(0xFFD23B3B), grueso: .02, borde: .035);
+  }, sitio: (_) => const Punto(11.5, 51.2)),
+  Gracia('cabra', (_) => 'Sigue un rastro fresco. Es el suyo.', (c, t, _, _) {
+    for (var k = 0; k < 40; k++) {
+      final g = k * pi / 20;
+      c.drawOval(Rect.fromCenter(center: Offset(cos(g), sin(g) * .9) * (k.isEven ? 1.55 : 1.4), width: .11, height: .09), Paint()..color = const Color(0x40243050));
+    }
     final g = t * .5;
-    return [(Gente.animal(Especie.cabra, 0, paso: (t * 5).floor() % 2, izquierda: sin(g) > 0), Offset(cos(g) * 22, sin(g) * 20))];
-  }, suelo: (l) {
-    for (var k = 0; k < 34; k++) {
-      final g = k * pi / 17, r = k.isEven ? 22 : 20;
-      l.caja(_hojaX + cos(g) * r, _hojaY + sin(g) * r * .92, 2, 1, _marca);
-    }
+    animal(c, Offset(cos(g), sin(g) * .9) * 1.47, Especie.cabra, 0, giro: g + pi / 2, anda: t * 8);
   }),
-  Gracia('helado', (_) => 'Congelado el primer día. Ha parpadeado. ¿No?', (t, _, _) => [(t % 8 > 7.7 ? _cromo('helado2', [for (final f in _helado) f.replaceAll('vkvk', 'vvvk')]) : _cromo('helado', _helado), Offset.zero)]),
-  Gracia('semaforo', (_) => 'El último semáforo. La gallina no piensa saltárselo.', (t, _, _) {
+  Gracia('helado', (_) => 'Congelado el primer día. Ha parpadeado. ¿No?', (c, t, _, _) {
+    final cierra = t % 8 > 7.7;
+    _pon(c, 'helado$cierra', Offset.zero, (c) {
+      final p = cuadro(-.75, -.75, 1.5, 1.5, .16);
+      c.sombrea(p, .6);
+      criatura(c, const Offset(0, .05), cierra ? 'topo' : 'andante', 0, 0);
+      c
+        ..drawPath(p, Paint()..color = const Color(0x8CB9E2F0))
+        ..drawPath(p, raya(tinta, .06))
+        ..drawPath(cuadro(-.65, -.65, 1.3, 1.3, .12), raya(const Color(0xB3FFFFFF), .05))
+        ..linea(-.5, -.1, -.1, -.5, Colors.white, .08)
+        ..linea(-.5, .1, -.3, -.1, Colors.white, .05);
+    });
+  }),
+  Gracia('semaforo', (_) => 'El último semáforo. La gallina no piensa saltárselo.', (c, t, _, _) {
     final f = t % 12, pasa = f > 7, x = pasa ? min(1.0, (f - 7) / 3) : 0.0;
-    return [(_cromo('sem$pasa', _semaforo(pasa)), const Offset(-15, -3)), (Gente.animal(Especie.gallina, 0, paso: pasa && x < 1 ? (t * 6).floor() % 2 : 0), Offset(-9 + x * 28, 4 + x * 2))];
-  }, suelo: (l) {
     for (var k = 0; k < 5; k++) {
-      l.caja(_hojaX - 3 + k * 5, _hojaY - 1, 3, 8, _marca);
+      c.drawRect(Rect.fromLTWH(-.6 + k * .42, -.3, .24, 1), Paint()..color = const Color(0xCCF4F1EA));
     }
+    _pon(c, 'semaforo$pasa', const Offset(-1.15, -.3), (c) {
+      c
+        ..linea(0, .3, 0, .85, tinta, .16)
+        ..linea(0, .3, 0, .85, hierroK, .09)
+        ..sombrea(cuadro(-.24, -.7, .48, 1.05), .5)
+        ..bulto(cuadro(-.24, -.7, .48, 1.05, .1), const Color(0xFF3A3D4C), grueso: .06, borde: .055);
+      for (final (y, k, va) in [(-.47, const Color(0xFFF2473C), !pasa), (-.17, const Color(0xFFFFC94A), false), (.13, const Color(0xFF55D06A), pasa)]) {
+        if (va) c.drawCircle(Offset(0, y), .24, Paint()..color = k.withValues(alpha: .35));
+        c.bulto(redondo(Offset(0, y), .115), va ? k : oscuro(k, .72), grueso: 0, borde: .03);
+      }
+    });
+    animal(c, Offset(-.75 + x * 2.3, .2), Especie.gallina, 0, anda: pasa && x < 1 ? t * 12 : null);
   }, brilla: true),
-  Gracia('angel', (_) => 'Un ángel de nieve. El de al lado pesa trescientos kilos.', (_, _, _) => const [], suelo: (l) {
-    for (final (x, k) in const [(-24.0, 1.0), (14.0, 2.6)]) {
-      Color? tono(double u, double v) => u * u + v * v > .7 ? _marca : const Color(0xFFE6EDF1);
-      l
-        ..elipse(_hojaX + x - 4 * k, _hojaY - 1, 4 * k, 3 * k, tono)
-        ..elipse(_hojaX + x + 4 * k, _hojaY - 1, 4 * k, 3 * k, tono)
-        ..elipse(_hojaX + x, _hojaY + 4 * k, 3.4 * k, 3 * k, tono)
-        ..elipse(_hojaX + x, _hojaY - 3.4 * k, 1.5 * k, 1.4 * k, tono);
+  Gracia('angel', (_) => 'Un ángel de nieve. El de al lado pesa trescientos kilos.', (c, _, _, _) {
+    for (final (x, k) in const [(-1.4, .55), (1.0, 1.25)]) {
+      var p = redondo(Offset(x, .5 * k), .42 * k, .5 * k);
+      for (final q in [redondo(Offset(x, -.42 * k), .24 * k), redondo(Offset(x - .5 * k, 0), .5 * k, .32 * k), redondo(Offset(x + .5 * k, 0), .5 * k, .32 * k)]) {
+        p = Path.combine(PathOperation.union, p, q);
+      }
+      c
+        ..drawPath(p, Paint()..color = const Color(0xFFCBDAE8))
+        ..drawPath(Path.combine(PathOperation.difference, p, p.shift(const Offset(-.08, .09))), Paint()..color = const Color(0xFF9DB4CD))
+        ..drawPath(p, raya(const Color(0xFF8FA8C4), .04));
     }
   }),
-  Gracia('ovni', (a) => a.noche ? 'Prueban con la cabra. La cabra, tranquila.' : 'Un círculo perfecto. Esta noche, a mirar.', (t, a, _) => a.noche ? [(_cromo('ovni', _ovni), Offset(sin(t) * 2, -34 + sin(t * 1.7) * 2)), (Gente.animal(Especie.cabra, 0), Offset(sin(t) * 2, -10 + sin(t * .9) * 7))] : const [], suelo: (l) {
-    l.elipse(_hojaX * 1.0, _hojaY * 1.0, 24, 23, (u, v) {
-      final d = u * u + v * v;
-      return d > .78 || d > .3 && d < .46 ? _marca : null;
+  Gracia('ovni', (a) => a.noche ? 'Prueban con la cabra. La cabra, tranquila.' : 'Un círculo perfecto. Esta noche, a mirar.', (c, t, a, _) {
+    for (final r in const [1.55, 1.05]) {
+      c.drawCircle(Offset.zero, r, raya(const Color(0x66506A3A), .24));
+    }
+    if (!a.noche) return;
+    c.drawCircle(Offset.zero, 1.5 + sin(t * 3) * .05, Paint()..color = const Color(0x5999F5C8));
+    animal(c, const Offset(0, .15), Especie.cabra, 0, giro: t * .6, esc: 1.1 + sin(t) * .12);
+    _pon(c, 'ovni', Offset(sin(t) * .2 + .9, -1.1 + sin(t * 1.7) * .15), (c) {
+      c
+        ..bulto(redondo(Offset.zero, 1.05, .85), const Color(0xFF9AA2B8), grueso: .14, borde: .065)
+        ..bulto(redondo(const Offset(0, -.08), .5, .42), const Color(0xFF8FE3E8), grueso: .1, borde: .055);
+      for (var k = 0; k < 9; k++) {
+        c.bulto(redondo(Offset(cos(k * .698) * .8, sin(k * .698) * .64), .08), const Color(0xFFFFE04A), grueso: 0, borde: .03);
+      }
     });
   }, brilla: true),
 ];
 
-final _hojas = <String, ui.Image>{};
-ui.Image? _hojaDe(Gracia g) => g.suelo == null ? null : _hojas[g.id] ??= () {
-      final l = Lienzo(_hojaX * 2, _hojaY * 2);
-      g.suelo!(l);
-      return l.imagen();
-    }();
+/// Quien no vio venir la pared: los esquís al aire.
+void _clavado(Canvas c) {
+  c
+    ..sombrea(redondo(Offset.zero, .5), .1)
+    ..bulto(canto(Offset.zero, .55, .5, 2, n: 9), const Color(0xFFE3ECF4), grueso: .1, borde: .05);
+  for (final (x, g) in const [(-.14, -.15), (.14, .2)]) {
+    c.en(Offset(x, 0), () => c
+      ..bulto(cuadro(-.06, -1.15, .12, 1.2, .06), const Color(0xFF3E74A8), grueso: .03, borde: .04)
+      ..bulto(cuadro(-.09, -.4, .18, .3, .05), const Color(0xFF3A3D4C), grueso: .03, borde: .04), giro: g);
+  }
+}
 
-/// Las que ya han salido, y dónde.
-List<(int, Gracia, Punto)> _aLaVista(Mundo m) => [
-      for (final (k, g) in gracias.indexed)
-        if (m.lejos || m.a.dia > k) (k, g, g.sitio?.call(m.a) ?? _claro(m.semilla, k)),
-    ];
+/// Las del valle entero. Su sitio, para el valle del derecho; se mueven a su aire.
+class GraciaValle {
+  const GraciaValle(this.sitio, this.frase, this.pinta);
+  final Offset sitio;
+  final String frase;
+  final void Function(Canvas c, double t) pinta;
+}
 
-/// Un claro del bosque para la curiosidad `k`: sin árboles encima ni delante, fuera del muro más grande. Siempre el mismo.
-Punto _claro(int semilla, int k) => (_claros[semilla] ??= () {
-      final r = <Punto>[], bosque = bosqueDe(semilla);
-      for (var n = 0; n < gracias.length; n++) {
-        var mejor = const Punto(28, 46), nota = -1e9;
-        for (var i = 0; i < 260; i++) {
-          final g = (n * .618 + i * .0131) * 2 * pi, d = 17 + i * 7 % 23 * .6, p = Punto(28 + cos(g) * d, 28 + sin(g) * d);
-          if (p.x < 3 || p.y < 3 || p.x > 53 || p.y > 53 || p.x > 11.5 && p.x < 44.5 && p.y > 11.5 && p.y < 44.5) continue;
-          if (lago(p.x, p.y) < 1.35 || relieve(p.x, p.y) > 0 || relieve(p.x + 1.5, p.y + 1.5) > 0 || p.a(ruinas) < 9 || p.x > 38 && p.y < 18 || p.a(cantera) < 5 || p.a(const Punto(47, 47)) < 5.5 || (p.x - 28).abs() < 3.4 || p.y > 38 && p.x > 26 && p.x < 34 || (p.y - 28).abs() < 3) continue;
-          if (r.any((q) => q.a(p) < 6)) continue;
-          // Cuantos menos árboles lo tapen, mejor.
-          var malo = 0.0;
-          for (final (x, y, t) in bosque) {
-            if (t < 0) continue;
-            final u = (x - p.x).abs() * casilla, v = (y - p.y) * casilla;
-            if (u < 36 && v.abs() < 40) malo += u < 20 && v > -8 && v < 26 && t < 5 ? 5 : 1;
-          }
-          final gana_ = -malo * 3 - i * .01 - ((p.x - 28).abs() > 18 ? 1.5 : 0);
-          if (gana_ > nota) {
-            nota = gana_;
-            mejor = p;
-          }
-        }
-        r.add(mejor);
+final graciasValle = <GraciaValle>[
+  GraciaValle(const Offset(8, -30), 'Un globo remendado. En la cesta, una nota: «Ahora vuelvo».', (c, t) {
+    final d = Offset(sin(t * .11) * 9, sin(t * .5) * .6 + cos(t * .07) * 3);
+    c.drawOval(Rect.fromCenter(center: d + const Offset(-5, 5.4), width: 5.4, height: 4.8), Paint()..color = const Color(0x3314182E));
+    Estampa('globo', const Rect.fromLTRB(-3.4, -3.4, 3.4, 3.4), 40, (c) {
+      const r = 3.0;
+      for (var k = 0; k < 10; k++) {
+        final p = Path()
+          ..moveTo(0, 0)
+          ..arcTo(Rect.fromCircle(center: Offset.zero, radius: r), k * pi / 5, pi / 5, false)
+          ..close(), g = k * pi / 5 + pi / 10, luz = cos(g + pi / 4), b = k.isEven ? const Color(0xFFD8433A) : const Color(0xFFF5EBDA);
+        c
+          ..drawPath(p, Paint()..color = luz > 0 ? claro(b, luz * .25) : oscuro(b, -luz * .3))
+          ..drawPath(p, raya(oscuro(b, .4), .06));
       }
-      return r;
-    }())[k];
-final _claros = <int, List<Punto>>{};
+      c
+        ..drawCircle(Offset.zero, r, raya(tinta, .13))
+        ..bulto(cuadro(.7, .2, .9, .8, .08), const Color(0xFF4E8CC4), grueso: .08, borde: .06)
+        ..drawPath(cuadro(.62, .12, 1.06, .96, .08), raya(const Color(0xFFFFE9A6), .05))
+        ..bulto(redondo(Offset.zero, .38), const Color(0xFFE7B23F), grueso: .08, borde: .07);
+    }).pon(c, d);
+  }),
+  GraciaValle(const Offset(-17, 46), 'El monstruo del lago. Alguien le ha tejido una bufanda.', (c, t) {
+    final s = (sin(t * .35) * 1.4 + .6).clamp(0.0, 1.0);
+    c
+      ..drawOval(Rect.fromCenter(center: Offset.zero, width: 6, height: 4.4), Paint()..color = const Color(0x66143E4E))
+      ..drawOval(Rect.fromCenter(center: Offset.zero, width: 6.2 + sin(t * 2) * .2, height: 4.6 + sin(t * 2) * .2), raya(const Color(0x8CFFFFFF), .1));
+    if (s < .05) return;
+    Estampa('nessie', const Rect.fromLTRB(-3, -3, 3, 3), 44, (c) {
+      const k = Color(0xFF4F9A6E);
+      for (final (x, y, r) in const [(-1.9, .9, .5), (-1.2, .55, .7)]) {
+        c.bulto(redondo(Offset(x, y), r, r * .8), k, grueso: .12, borde: .08);
+      }
+      c
+        ..bulto(redondo(const Offset(-.1, .1), .95, .75), k, grueso: .15, borde: .08)
+        ..linea(.3, 0, 1.3, -.8, tinta, .78)
+        ..linea(.3, 0, 1.3, -.8, k, .62)
+        ..linea(.6, -.55, 1.15, .05, tinta, .42)
+        ..linea(.6, -.55, 1.15, .05, const Color(0xFFD23B3B), .28)
+        ..bulto(redondo(const Offset(1.6, -1.05), .62, .5), k, grueso: .1, borde: .08)
+        ..bulto(redondo(const Offset(1.98, -1.18), .28, .24), claro(k, .15), grueso: .05, borde: .06);
+      for (final o in const [Offset(1.5, -1.3), Offset(1.72, -.86)]) {
+        c
+          ..bulto(redondo(o, .13), Colors.white, grueso: 0, borde: .04)
+          ..punto(o + const Offset(.04, -.02), .06, tinta);
+      }
+    }).pon(c, Offset(0, (1 - s) * .5), esc: .6 + .4 * s, alfa: s);
+  }),
+  GraciaValle(const Offset(-24, 62), 'Ensayan. El estreno es el día que se rompa el hielo.', (c, t) {
+    for (var k = 0; k < 3; k++) {
+      final g = t * .9 - k * .55;
+      _pon(c, 'patina$k', Offset(sin(g) * 4.4, sin(g * 2) * 1.8), (c) => _pinguino(c, bufanda: k == 0), esc: 1.7, vuelta: cos(g) < 0);
+    }
+  }),
+  GraciaValle(const Offset(-8, 82), 'Próxima parada: ninguna. Hay gente dentro, esperando.', (c, t) {
+    Estampa('tren', const Rect.fromLTRB(-5, -2, 5, 2), 40, (c) {
+      for (var x = -4.6; x < 4.7; x += .6) {
+        c.bulto(cuadro(x, -1.1, .28, 2.2, .03), maderaVieja, grueso: .04, borde: .04);
+      }
+      for (final y in const [-.75, .75]) {
+        c
+          ..linea(-4.7, y, 4.7, y, tinta, .16)
+          ..linea(-4.7, y, 4.7, y, hierroK, .09);
+      }
+      for (final x in const [-4.1, .15]) {
+        final p = cuadro(x, -.95, 3.95, 1.9, .22);
+        c
+          ..sombrea(p, .8)
+          ..bulto(p, const Color(0xFF3F6FA8), grueso: .14, borde: .08)
+          ..drawRect(Rect.fromLTWH(x + .2, -.12, 3.55, .24), Paint()..color = const Color(0xFFF3EBDD));
+        for (var k = 0; k < 4; k++) {
+          c.bulto(cuadro(x + .4 + k * .86, -.66, .55, .36, .06), const Color(0xFFFFE08A), grueso: 0, borde: .05);
+          c.punto(Offset(x + .67 + k * .86, -.42), .12, tinta);
+        }
+      }
+    }).pon(c, Offset.zero, giro: -.12);
+  }),
+  GraciaValle(const Offset(72, -13), 'Midió la bajada. La subida, no.', (c, t) {
+    for (final s in const [-.2, .2]) {
+      c.drawPath(
+          Path()
+            ..moveTo(s, 0)
+            ..quadraticBezierTo(s - 4, -4, s - 2, -9),
+          raya(const Color(0x66506080), .12));
+    }
+    _pon(c, 'clavado', Offset.zero, (c) => _clavado(c), esc: 1.8);
+  }),
+];
