@@ -39,6 +39,12 @@ class Lienzo:
             def __exit__(k,*a):
                 for q in (s.C,s.Z): q.restore()
         return K()
+    def dentro_de(s,p):
+        """Recorta el color y la altura a esa forma, hasta que acabe el `with`."""
+        class K:
+            def __enter__(k): [(q.save(),q.clipPath(p,True)) for q in (s.C,s.Z)]
+            def __exit__(k,*a): [q.restore() for q in (s.C,s.Z)]
+        return K()
     # ---- Trazos
     def _tiembla(s,p,a=.018):
         q=skia.Path();m=skia.PathMeasure(p,False)
@@ -167,9 +173,9 @@ def revela_pieza(L,papel=True):
     ao=np.clip(np.clip(nd.gaussian_filter(z,S*.13)-z,0,1.2)*.55+np.clip(nd.gaussian_filter(z,S*.5)-z,0,1.6)*.34,0,.62)
     f=(1-.56*som)*(1-ao);c=c*np.stack([f**1.12,f**1.02,f**.84],-1);yy,xx=np.mgrid[0:L.H,0:L.W].astype(np.float32)
     for x,y,r,fu,k in L.luces:
-        g=(np.clip(1-np.hypot(xx-x,yy-y)/r,0,1)**1.7*fu)[...,None];c=c*(1+g*np.array(k)/255*.75)+g*np.array(k)*.10*a[...,None]
+        g=(np.clip(1-np.hypot(xx-x,yy-y)/r,0,1)**1.7*fu)[...,None];c=c*(1+g*np.array(k)/255*.75)+g*np.array(k)*.10
     if papel: c*=(.955+.09*fbm(xx/S*3.2+fbm(xx/S,yy/S,8,2)*3,yy/S*1.4,9,3))[...,None]
     g=c.mean(-1,keepdims=True);c=(g+(c-g)*.90)*np.array([1.03,1.0,.97])
-    o=np.zeros((L.H,L.W,4),np.uint8);m=np.maximum(a,1e-3)[...,None];o[...,:3]=np.clip(c/m,0,255);o[...,3]=a*255
+    o=np.zeros((L.H,L.W,4),np.uint8);o[...,:3]=np.clip(c,0,255);o[...,3]=a*255
     q=np.clip((1-f)/.62,0,1);q=np.where(a>.6,np.maximum(q,.9*a*(z>.12)),q);s=np.zeros((L.H,L.W,4),np.uint8);s[...,:3]=(10,13,28);s[...,3]=q*255
     return o,s

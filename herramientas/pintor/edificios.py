@@ -91,7 +91,7 @@ def yunque(L,x,y,g=0):
     with L.en(x,y,g): L.pieza(circ(0,0,.34),MADO,.45,.04,.07);L.pieza(suave([(-.42,-.06),(-.1,-.16),(.3,-.15),(.34,0),(.3,.15),(-.1,.16),(-.42,.06)]),(108,112,128),.8,.045,.09);L.tinta(linea((-.05,0),(.28,0)),.02,120)
 def rueda_dentada(L,x,y,r,k=(190,146,72)):
     l=[]
-    for i in range(20): t=i/20*2*pi;q=r*(1.18 if i%4<2 else .92);l.append((x+cos(t)*q,y+sin(t)*q))
+    for i in range(36): t=i/36*2*pi;q=r*(1.16 if i%4<2 else .92);l.append((x+cos(t)*q,y+sin(t)*q))
     L.pieza(poli(l),k,.7,.036,.06);L.pieza(circ(x,y,r*.34),tono(k,.6),.75,.026,.04)
 def pizarra(L,x,y,w): L.pieza(rect(x-w/2-.06,y-.12,w+.12,.26),(130,92,66),1.3,.036,.04);L.pieza(rect(x-w/2,y-.07,w,.16),(48,92,78),1.34,.02,.03);[L.tinta(linea((x-w*.4+i*w*.2,y+.01),(x-w*.4+i*w*.2+w*.13,y+.01)),.024,220,(226,234,222)) for i in range(4)]
 def pupitre(L,x,y,s=1): mesa(L,x,y,.95,.46,(206,164,110),s=s,cosas=False);b=L.base;L.base+=.55;L.pieza(rect(x-.18,y-.12,.3,.22),(240,234,214),.05,.018,.02);L.pieza(rect(x+.2,y-.1,.05,.2),TELAS[s%7],.06,.014,.01);L.base=b;taburete(L,x,y+.45)
@@ -107,8 +107,8 @@ def tejadillo(L,x,y,w,h,k=(150,104,72),s=1):
 def vela(L,x,y): L.pieza(circ(x,y,.06),(240,226,170),.7,.02,.02);L.luz(x,y,1.6,.5)
 
 # ---------------------------------------------------------------- Los edificios
-def cabana(L,n,z):
-    a,b=MITAD[n];t=['','viga','yeso','piedra'][n];s=n*10+z;k=SUELOS[(z+n)%4];T=TELAS;c=cuarto(L,-a,-b,a,b,k,t,-.5,s,.5,ventanas=[1.0,a*2-1.8],este=[1.2] if n>1 else True)
+def cabana(L,n,z=0,solo=False):
+    a,b=MITAD[n];t=['','viga','yeso','piedra'][n];s=n*10+z;k=SUELOS[(z+n)%4];T=TELAS;c=cuarto(L,-a,-b,a,b,k,t,-.5,s,.5,ventanas=[1.0,a*2-1.8],este=[1.2] if n>1 and not solo else True)
     alfombra(L,-.55,-1.5,1.1,2.7,T[(z+1)%7])
     for i,(x,y) in enumerate(CATRES): cama(L,x,y,-pi/2 if x<0 else pi/2,(i*2+z)%7,s=s+i)
     for x in (-2.5,2.5): [vela(L,x*.98,y) if (i+z)%2 else L.pieza(rect(x-.13,y-.14,.26,.28,.03),MAD,.4,.03,.04) for i,y in enumerate((-1.4,0))]
@@ -116,12 +116,12 @@ def cabana(L,n,z):
     mesa(L,[-1.45,1.45,-1.45][z%3],1.95,1.1,.66,s=s);[taburete(L,[-1.45,1.45,-1.45][z%3]+u,2.44 if u<0 else 1.48) for u in (-.3,.3)]
     e=-1 if z%3==1 else 1;barril(L,e*(a-.42),b-.42,.27);cajon(L,e*(a-1.02),b-.38,.46,.1,[(196,70,52),(206,168,80),None][z%3],s);saco(L,e*(a-.42),b-1.02,.24,s=s)
     c()
-    if n>1:
+    if n>1 and not solo:
         # La cocina, al este.
         x1=4.75;d=cuarto(L,a,-.4,x1,b-.1,'baldosa',t,None,s+1,.55,oeste=False);encimera(L,x1-.38,.95,2.4,pi/2,s+3);encimera(L,a+1.0,-.02,1.2,0,s+5);cubo(L,a+.42,b-.5);maceta(L,x1-.4,b-.5,.17,s);[L.pieza(circ(a+.34,.1+i*.26,.1),(150,104,70),.3,.026,.04) for i in range(2)];d()
-    else:
+    elif not solo:
         tejadillo(L,a+.12,-1.5,1.15,2.6,s=s);lenera(L,a+.7,1.55,0,4,1.0);[poste(L,a+1.25,y,.18) for y in (-1.5,1.1)]
-    if n>2:
+    if n>2 and not solo:
         # El cuarto de baño y la escalera, al norte.
         y0=-4.6;d=cuarto(L,-a,y0,.55,-b,'clara',t,None,s+2,.45,sur=False);banera(L,-a+.62,(y0-b)/2);estante(L,-.75,y0+.36,1.3,s=s);cubo(L,-1.35,-b-.42);escalera(L,.02,(y0-b)/2,.8,1.4,0);d()
         tablas(L,.75,-b-1.35,a-.75,1.2,(140,100,72),.24,s=s,alto=.35);L.tinta(rect(.75,-b-1.35,a-.75,1.2),.045);[poste(L,x,-b-1.35,.2,h=1.1) for x in (.85,a-.1)];maceta(L,1.3,-b-.9,.2,s+4);silla(L,2.2,-b-.75,2.6)
@@ -146,7 +146,7 @@ def esquinas(l):
     for i in range(n):
         A,B,C=l[i-1],l[i],l[(i+1)%n];f=.16;u=(B[0]+(A[0]-B[0])*f,B[1]+(A[1]-B[1])*f);v=(B[0]+(C[0]-B[0])*f,B[1]+(C[1]-B[1])*f);p.moveTo(*u) if i==0 else p.lineTo(*u);p.quadTo(B[0],B[1],*v)
     p.close();return p
-def almacen(L,n,z=0):
+def almacen(L,n,z=0,solo=False):
     a,b=MITAD[n];t=['','viga','viga','piedra'][n];c=cuarto(L,-a,-b,a,b,(148,106,72),t,-.5,n,.4)
     FR=[(196,64,50),(208,168,74),(116,150,68),(206,116,56),(150,86,120)]
     for i,(x,y) in enumerate([(-a+.42,-b+.45),(-a+1.05,-b+.42),(-a+1.68,-b+.45),(-a+.42,-b+1.08),(-a+1.05,-b+1.05)]): barril(L,x,y,.3)
@@ -154,30 +154,30 @@ def almacen(L,n,z=0):
     for i in range(9): saco(L,-a+.42+(i%3)*.5+(i//3)*.12,b-.42-(i//3)*.46,s=i)
     [lenera(L,a-.85,b-.75-i*.02,0,5,1.35) for i in (0,)];estante(L,-a+.26,-.3,1.4,pi/2,s=5);[L.pieza(circ(a-.45,.0+i*.42,.19),(228,192,96),.3,.034,.07) for i in range(2)];mesa(L,.1,-.45,1.2,.7,s=7,k=(172,128,84));L.pieza(rect(-.02,-.62,.3,.24),(236,228,206),.62,.018,.02)
     L.tinta(circ(1.15,.45,.2),.07,240,(196,164,110));L.tinta(circ(1.15,.45,.11),.05,240,(176,144,96));c();escalon(L,0,b+.14,1.7,.7);cajon(L,-1.4,b+.55,.5,.2);saco(L,1.35,b+.5,s=4)
-    if n>1: # El granero, al norte: grano a montones.
+    if n>1 and not solo: # El granero, al norte: grano a montones.
         y0=-4.55;d=cuarto(L,-a,y0,a,-b,'tierra' if n==2 else 'losa',t,None,n+3,.4,sur=False)
         for i in range(3):
             x=-a+1.0+i*(a*2-2)/2;o=suave([(x+cos(g)*.78*L.r.uniform(.88,1.1),(y0-b)/2+sin(g)*.62*L.r.uniform(.88,1.1)) for g in np.arange(12)*.5236]);L.pieza(o,[(222,184,98),(206,150,84),(226,204,140)][i],.6,.045,.3);[L.mancha(circ(x+L.r.normal()*.34,(y0-b)/2+L.r.normal()*.26,.025),[(250,220,140),(170,124,62)][j%2],200) for j in range(46)]
             if i<2: pared(L,(x+(a*2-2)/4,y0),(x+(a*2-2)/4,y0+1.1),tipo='viga',g=.14,h=.9)
         d()
-    if n>2: # Los silos de piedra, al este.
+    if n>2 and not solo: # Los silos de piedra, al este.
         for y,k in ((-1.5,(222,184,98)),(1.25,(196,140,80))):
             for i in range(16): g=i/16*2*pi;L.pieza(rect(-.2,-.16,.4,.32,.05),(0,0,0),0,0) if False else piedra(L,a+1.12+cos(g)*.98,y+sin(g)*.98,.22,.19,s=i+int(y*9)+40,k=(164,156,154),h=1.6)
             L.pieza(circ(a+1.12,y,.82),k,.7,.04,.3);[L.mancha(circ(a+1.12+L.r.normal()*.34,y+L.r.normal()*.34,.025),[(250,220,140),(160,116,60)][j%2],200) for j in range(60)];L.pieza(rect(a+.9,y-.95,.44,1.9),MADO,1.75,.036,.05)
-def taller(L,n,z=0):
-    a,b=MITAD[n];t=['','viga','yeso','piedra'][n];c=cuarto(L,-a,-b,a,b,'losa',t,-.5,n+2,.35,ventanas=[a*2-2],este=[1.4] if n>1 else True)
+def taller(L,n,z=0,solo=False):
+    a,b=MITAD[n];t=['','viga','yeso','piedra'][n];c=cuarto(L,-a,-b,a,b,'losa',t,-.5,n+2,.35,ventanas=[a*2-2],este=[1.4] if n>1 and not solo else True)
     hogar(L,-1.55,-b+.46,0,1.8);yunque(L,-1.44,-.7,.1);cubo(L,-2.3,-.55,.24,(70,116,150));[L.pieza(poli([(-2.55+i*.16,-1.5),(-2.45+i*.16,-1.5),(-2.45+i*.16,-.95),(-2.55+i*.16,-.95)]),(150,154,168),.3,.02,.02) for i in range(2)]
     mesa(L,1.4,-1.9,2.2,.95,(170,124,82),cosas=False);b0=L.base;L.base=.55;rueda_dentada(L,1.0,-1.92,.26);rueda_dentada(L,1.46,-2.06,.17,(150,154,168));L.pieza(rect(1.75,-2.2,.5,.36),(120,160,190),.05,.02,.02);[L.tinta(linea((1.82,-2.1+i*.1),(2.15,-2.1+i*.1)),.018,200,(236,240,244)) for i in range(3)];L.pieza(rect(.45,-1.75,.4,.05),(196,200,208),.08,.016,.01);vela(L,2.36,-1.65);L.base=b0
     taburete(L,1.3,-1.1);pared_util(L,a-.16,.4,2.0,pi/2,n);cajon(L,.45,.62,.6,.2,(110,104,112));cajon(L,a-.5,b-.5,.56,.1);barril(L,-a+.45,b-.45,.3);barril(L,-a+.45,b-1.1,.26,(52,50,58));lenera(L,-a+1.35,b-.55,0,4,.9);[L.pieza(rect(1.2+i*.13,1.4,.08,1.0),(150,154,168),.25+.05*(i%2),.022,.02) for i in range(4)]
     for i in range(16): L.mancha(circ(-1.4+L.r.normal()*.4,-.8+L.r.normal()*.4,L.r.uniform(.02,.05)),(44,36,40),140)
     c();escalon(L,0,b+.14,1.5,.6);[L.pieza(rect(-1.9+i*.24,b+.3,.16,1.0-.1*i),(172,128,84),.35,.026,.04) for i in range(3)]
-    if n>1:
+    if n>1 and not solo:
         x1=4.75;d=cuarto(L,a,-1.6,x1,b-.1,'losa' if n==2 else 'clara',t,None,n+9,.5,oeste=False);hogar(L,x1-.42,-.3,pi/2,1.5);estante(L,a+.95,-1.24,1.5,s=8);mesa(L,a+1.0,1.95,1.3,.7,s=9);cajon(L,a+.45,-.5,.5,0,(60,56,64));d()
-    if n>2:
+    if n>2 and not solo:
         y0=-4.55;d=cuarto(L,-a,y0,a,-b,'clara',t,None,n+12,.5,sur=False);m=(y0-b)/2
         L.pieza(rect(-1.9,m-.52,2.5,1.04,.12),(110,116,134),.8,.05,.12);[rueda_dentada(L,x,m+v,r,k) for x,v,r,k in ((-1.4,-.05,.36,(200,150,76)),(-.78,.12,.26,(170,174,188)),(-.25,-.12,.32,(196,120,70)))];L.pieza(rect(.6,m-.1,1.5,.2),(172,128,84),.6,.03,.04);L.pieza(circ(2.2,m,.42),(150,86,62),1.4,.045,.1);L.mancha(circ(2.2,m,.24),(40,32,38));L.luz(2.2,m,1.6,.7,(255,140,70));d()
-def enfermeria(L,n,z=0):
-    a,b=MITAD[n];t=['','viga','yeso','piedra'][n];c=cuarto(L,-a,-b,a,b,'clara',t,-.5,n+4,.42,ventanas=[1.2,a*2-2],este=[1.2] if n>1 else True)
+def enfermeria(L,n,z=0,solo=False):
+    a,b=MITAD[n];t=['','viga','yeso','piedra'][n];c=cuarto(L,-a,-b,a,b,'clara',t,-.5,n+4,.42,ventanas=[1.2,a*2-2],este=[1.2] if n>1 and not solo else True)
     alfombra(L,-.5,-1.7,1.0,3.3,(176,58,56))
     for i,(x,y) in enumerate(CATRES[:min(6,3+n)]): cama(L,x,y,-pi/2 if x<0 else pi/2,1 if i%2 else 5,s=i+n);L.pieza(rect((-1 if x<0 else 1)*2.52-.14,y+.52,.28,.3,.03),MADC,.4,.03,.04);L.pieza(circ((-1 if x<0 else 1)*2.52,y+.66,.07),(130,180,160),.55,.02,.03)
     if n==1: biombo=[L.pieza(poli([(1.0+i*.42,.35+.14*(i%2)),(1.42+i*.42,.35+.14*((i+1)%2)),(1.42+i*.42,.45+.14*((i+1)%2)),(1.0+i*.42,.45+.14*(i%2))]),(232,226,214),1.2,.03,.03) for i in range(4)]
@@ -185,22 +185,22 @@ def enfermeria(L,n,z=0):
     escalon(L,0,b+.14,1.5,.6,(206,198,186));[maceta(L,x,b+.5,.2,i+3) for i,x in enumerate((-1.15,1.15))]
     # La cruz, para reconocerla de lejos.
     L.pieza(rect(-.42,.02,.84,.26,.02),(246,242,232),.09,.0,.0);L.pieza(rect(-.13,-.27,.26,.84,.02),(246,242,232),.09,.0,.0)
-    if n>1:
+    if n>1 and not solo:
         x1=4.75;d=cuarto(L,a,-1.9,x1,b-.1,'baldosa',t,None,n+7,.5,oeste=False);estante(L,a+.98,-1.56,1.5,s=21);mesa(L,x1-.42,.0,.6,1.9,(222,212,196),s=13);banera(L,a+.6,1.7);cubo(L,x1-.42,b-.6);d()
-    if n>2:
+    if n>2 and not solo:
         y0=-4.55;d=cuarto(L,-a,y0,a,-b,'clara',t,None,n+17,.45,sur=False);m=(y0-b)/2;[cama(L,x,m-.02,0,5,.9,1.4,s=i) for i,x in enumerate((-2.3,-1.0,.3))];mesa(L,1.95,m-.2,1.5,.8,(222,212,196),s=31);silla(L,1.9,m+.55);d()
-def escuela(L,n,z=0):
-    a,b=MITAD[n];t=['','viga','yeso','piedra'][n];c=cuarto(L,-a,-b,a,b,(196,150,96),t,-.5,n+5,.55,ventanas=[.6,a*2-1.4],este=[1.2] if n>1 else True)
+def escuela(L,n,z=0,solo=False):
+    a,b=MITAD[n];t=['','viga','yeso','piedra'][n];c=cuarto(L,-a,-b,a,b,(196,150,96),t,-.5,n+5,.55,ventanas=[.6,a*2-1.4],este=[1.2] if n>1 and not solo else True)
     pizarra(L,-.1,-b+.28,2.9);mesa(L,.95,-1.75,1.0,.5,s=3);globo(L,2.3,-2.2);[L.pieza(rect(-2.6+i*.02,-2.35+i*.15,.36,.12),TELAS[i],.2+.1*i,.02,.02) for i in range(3)]
     for i in range(6): x,y=[(-1.4,-.55),(.6,-.55),(-1.4,1.2),(.6,1.2),(2.1,-.55),(2.1,1.2)][i];(pupitre(L,x+.02,y,i) if i<4 else None)
     estante(L,a-.26,-.2,1.9,pi/2,s=7);estante(L,-a+.26,-.4,1.6,pi/2,s=8);alfombra(L,1.35,1.55,1.2,.85,TELAS[3]);[L.pieza(rect(1.5+i*.22,1.75+.1*(i%2),.16,.16,.02),TELAS[(i*3)%7],.24,.022,.03) for i in range(4)];barril(L,-a+.4,b-.4,.22,(80,140,170));c();escalon(L,0,b+.14,1.6,.6);L.pieza(circ(1.25,b+.5,.2),(206,166,76),1.2,.036,.08);poste(L,1.25,b+.5,.1,h=1.3)
-    if n>1:
+    if n>1 and not solo:
         x1=4.75;d=cuarto(L,a,-2.2,x1,b-.1,(150,104,70),t,None,n+8,.5,oeste=False)
         for i in range(3): estante(L,a+1.08,-1.75+i*1.25,1.45,s=30+i)
         silla(L,a+.95,2.1,.4);alfombra(L,a+.4,1.75,1.1,.75,TELAS[1]);d()
-    if n>2:
+    if n>2 and not solo:
         y0=-4.55;d=cuarto(L,-a,y0,a,-b,(140,98,68),t,None,n+18,.5,sur=False);m=(y0-b)/2;L.pieza(circ(-1.8,m,.62),(140,104,140),.1,.03,.05);L.pieza(circ(-1.8,m,.3),(196,154,82),1.2,.045,.09)
-        with L.en(-1.8,m,-.7): L.pieza(rect(-.1,-.13,1.25,.26,.05),(214,176,96),1.5,.036,.06);L.pieza(rect(1.05,-.17,.2,.34,.03),(150,116,66),1.55,.03,.04)
+        with L.en(-1.9,m+.25,-.18): L.pieza(rect(-.1,-.13,1.25,.26,.05),(214,176,96),1.5,.036,.06);L.pieza(rect(1.05,-.17,.2,.34,.03),(150,116,66),1.55,.03,.04)
         mesa(L,.4,m,1.7,.8,s=41);estante(L,2.1,y0+.34,1.3,s=42);globo(L,2.4,m+.35);d()
 def torre(L,n,z=0):
     q=[0,2.0,2.3,2.6][n];t=n>2;k=(150,108,74)
@@ -237,20 +237,21 @@ def bancal(L,x,y,w,h,que,s=1):
             elif que=='zanahoria': planta(L,u,v,.24,i*9+j,(92,158,70));L.pieza(circ(u,v,.07),(224,120,56),.4,.02,.02)
             elif que=='calabaza': planta(L,u,v,.27,i*7+j,(74,130,66));(L.pieza(circ(u+.05,v+.03,.17),(222,130,52),.45,.032,.06),[L.tinta(linea((u+.05,v-.1),(u+.05+q*.09,v+.15)),.018,150) for q in (-1,0,1)]) if (i+j)%2 else None
             else: planta(L,u,v,.27,i*5+j,(66,128,62));[L.pieza(circ(u+rr.uniform(-.15,.15),v+rr.uniform(-.15,.15),.06),(206,56,48),.6,.02,.02) for _ in range(3)]
-def huerto(L,n,z=0):
+def huerto(L,n,z=0,solo=False):
     a,b=2.95,2.65;suelo_de(L,-a,-b,a,b,'tierra',3);Q=['col','zanahoria','calabaza','tomate']
     for i,(x,y,w,h) in enumerate([(-2.65,-2.35,2.2,1.85),(.45,-2.35,2.2,1.85),(-2.65,.35,2.2,2.0),(.45,.35,2.2,2.0)]): bancal(L,x,y,w,h,Q[(i+n)%4],i+n*5)
     barril(L,0,0,.3,(70,130,160));cubo(L,.1,1.2);[L.pieza(rect(-.16,-1.6+i*.0,.06,1.0),MADC,.3,.02,.02) for i in (0,)];saco(L,0,-2.15,.22,(150,120,84),3)
     if n<3:
         cerca(L,[(-.7,b),(-a,b),(-a,-b),(a,-b),(a,b),(.7,b)],k=tono(VIGA,1.15))
         if n==2: # Un espantapájaros y dos bancales más al este.
-            bancal(L,3.5,-2.2,1.05,4.4,'tomate',30);L.pieza(rect(-.8,-.62,1.6,.1),MADC,1.2,.026,.03);L.pieza(suave([(-.35,-.8),(.35,-.8),(.28,-.2),(-.28,-.2)]),TELAS[0],1.25,.036,.08);L.pieza(circ(0,-.62,.26),(222,184,98),1.5,.036,.08)
+            if not solo: bancal(L,3.5,-2.2,1.05,4.4,'tomate',30)
+            L.pieza(rect(-.8,-.62,1.6,.1),MADC,1.2,.026,.03);L.pieza(suave([(-.35,-.8),(.35,-.8),(.28,-.2),(-.28,-.2)]),TELAS[0],1.25,.036,.08);L.pieza(circ(0,-.62,.26),(222,184,98),1.5,.036,.08)
     else: # El jardín de cristal.
         L.C.save();L.mancha(rect(-a,-b,a*2,b*2),(196,232,236),52);[L.mancha(poli([(x,-b),(x+.5,-b),(x-1.3,b),(x-1.8,b)]),(255,255,255),40) for x in (-1.2,.9,2.9)];L.C.restore()
-        for i in range(7): x=-a+i*a/3;L.pieza(rect(x-.05,-b,.1,b*2),(226,236,232),1.8,.026,.03)
-        for y in (-b,0,b): L.pieza(rect(-a,y-.06,a*2,.12),(206,222,220),1.9,.03,.04)
+        for i in range(7): x=-a+i*a/3;L.pieza(rect(x-.05,-b,.1,b*2),(226,236,232),.62,.026,.03)
+        for y in (-b,0,b): L.pieza(rect(-a,y-.06,a*2,.12),(206,222,220),.66,.03,.04)
         for x in (-a,a):
-            for y in (-b,0,b): L.pieza(rect(x-.18,y-.18,.36,.36,.04),(238,242,236),2.0,.04,.06)
+            for y in (-b,0,b): L.pieza(rect(x-.18,y-.18,.36,.36,.04),(238,242,236),.8,.04,.06)
 def calabozo(L,n=1,z=0):
     a,b=2.75,2.7;c=cuarto(L,-a,-b,a,b,'losa','piedra',-.5,9,.18)
     for x in (-1.5,1.5): cama(L,x,-1.95,-pi/2 if x<0 else pi/2,6,s=3);cubo(L,x*.32,-1.2,.14,(70,80,86))
@@ -261,5 +262,38 @@ def hoguera(L):
     for i in range(6):
         g=i/6*2*pi+.35
         if i!=1: tronco(L,cos(g)*2.05,sin(g)*2.05,1.35,.19,g+pi/2,i+3)
-def nevado(L,semilla=1):
-    """Nieve en lo alto de las paredes y en los rincones de fuera. No entra en los cuartos."""
+def obra(L,k):
+    """Un solar en obras, de 0 (recién trazado) a 3 (a falta de rematar)."""
+    a,b=2.8,2.75;rr=L.r;L.mancha(suave([(cos(g)*(a+.55)*rr.uniform(.93,1.08),sin(g)*(b+.5)*rr.uniform(.93,1.08)) for g in np.arange(16)*.3927]),(140,112,80),235,.08)
+    for _ in range(50): L.mancha(circ(rr.uniform(-a,a),rr.uniform(-b,b),rr.uniform(.02,.07)),(98,76,56),170)
+    if k==0:
+        [L.tinta(linea(p,q),.03,235,(232,214,170)) for p,q in (((-a,-b),(a,-b)),((a,-b),(a,b)),((a,b),(-a,b)),((-a,b),(-a,-b)))]
+        for x in (-a,a):
+            for y in (-b,b): poste(L,x,y,.18,h=.8)
+        lenera(L,-1.2,.9,.1,4,1.8);tronco(L,.9,-1.2,2.6,.24,.2,3);tronco(L,1.0,-.65,2.6,.24,.16,5);cajon(L,1.7,1.5,.6,.2);saco(L,.9,1.7,s=2);cubo(L,-1.9,-1.5)
+        L.pieza(rect(-.8,-1.95,1.0,.7),(236,226,200),.08,.02,.03);[L.tinta(linea((-.7,-1.8+i*.14),(.05,-1.8+i*.14)),.018,170,(70,110,150)) for i in range(4)]
+        return
+    f=[0,.55,1,1][k];tablas(L,-a,-b,a*2,b*2*f,(196,150,98),.26,s=k,alto=.1)
+    for y in np.arange(-b+b*2*f,b,.62): tronco(L,0,y+.1,a*2,.12,0,int(y*9)+40)
+    for i in range(3):
+        for j in range(3):
+            if (i!=1 or j!=1) and not (i==1 and j==2): poste(L,(i-1)*a,(j-1)*b,.28,VIGA,1.7)
+    if k==1: lenera(L,.6,1.75,0,4,1.6);cajon(L,-1.9,1.9,.6,.3);pared_util(L,-1.2,-1.7,1.4,.2,3)
+    else:
+        muro(L,-a,-b,a,-b,yeso=False);muro(L,-a,-b,-a,b if k>2 else 0,yeso=False)
+        if k>2: muro(L,a,-b,a,b,yeso=False);muro(L,-a,b,-.5,b,yeso=False);[L.pieza(rect(x-.08,-b,.16,b*2),MADC,1.75,.03,.05) for x in (-1.4,0,1.4)]
+        mesa(L,-1.5,-1.4,1.7,.7,s=4,cosas=False);pared_util(L,-1.5,-2.3,1.4,0,6);lenera(L,1.7,1.9,0,3,1.3);cubo(L,1.9,.9);cajon(L,-2.1,1.9,.55,.2)
+    andamio(L,k)
+def andamio(L,k=3):
+    """Tablones sobre postes, por el oeste y por el sur."""
+    a,b=2.8,2.75
+    if k>1:
+        tablas(L,-a-.95,-b+.2,.62,b*2-.4,(206,164,108),.3,True,s=3,alto=1.2);L.tinta(rect(-a-.95,-b+.2,.62,b*2-.4),.04);[poste(L,x,y,.16,MADO,1.7) for x in (-a-.98,-a-.32) for y in (-b+.25,0,b-.25)];escalera(L,-a-.62,b+.35,.6,.9)
+    if k>2: tablas(L,.7,b+.36,a-.6,.62,(206,164,108),.3,s=4,alto=1.2);L.tinta(rect(.7,b+.36,a-.6,.62),.04);[poste(L,x,y,.16,MADO,1.7) for x in (.75,a+.05) for y in (b+.38,b+.96)];cubo(L,1.4,b+.66)
+def cuaja(L,desde):
+    """La nieve que cuaja en lo que pasa de esa altura: los muros sí, los cuartos no. Devuelve otra estampa, para ponerla encima."""
+    S=L.S;z=L.z[...,0].astype(np.float32)/40;a=L.c[...,3]/255.;yy,xx=np.mgrid[0:L.H,0:L.W].astype(np.float32)/S
+    n=fbm(xx*1.15+3,yy*1.15,31,3);m=nd.gaussian_filter((z>desde).astype(np.float32)*a,S*.05)*paso(0,.07,n+.05*fbm(xx*5,yy*5,7,2)-np.where(z<desde+.25,.53,.40));m=paso(.35,.6,m)
+    d=max(1,int(S*.06));l=np.zeros_like(m);l[:-d,d:]=m[d:,:-d];l=np.clip(m-l,0,1) # el borde de abajo, en sombra
+    c=np.array([244,250,255])*(1-.20*nd.gaussian_filter(1-m,S*.05)[...,None]*1.6)*(1-.16*l[...,None]);borde=np.clip(nd.maximum_filter(m,3)-nd.minimum_filter(m,3),0,1)[...,None]*.45;c=c*(1-borde)+np.array([92,112,146])*borde
+    o=np.zeros((L.H,L.W,4),np.uint8);o[...,:3]=np.clip(c,0,255);o[...,3]=m*255;return o

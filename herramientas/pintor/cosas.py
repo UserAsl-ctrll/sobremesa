@@ -157,7 +157,7 @@ def risco(L,pts,ancho=1.5,s=1,h=1.5,k=ROCA):
 
 # ---------------------------------------------------------------- Madera
 def tablas(L,x,y,w,h,k=MAD,ancho=.27,vert=False,s=1,alto=.05,vetas=True):
-    rr=np.random.default_rng(s);L.C.save();L.C.clipRect(skia.Rect.MakeXYWH(x,y,w,h),True);L.alto(rect(x,y,w,h),alto);L.mancha(rect(x,y,w,h),k)
+    rr=np.random.default_rng(s);[(q.save(),q.clipRect(skia.Rect.MakeXYWH(x,y,w,h),True)) for q in (L.C,L.Z)];L.alto(rect(x,y,w,h),alto);L.mancha(rect(x,y,w,h),k)
     la,lb=(h,w) if vert else (w,h);n=max(1,round(lb/ancho));an=lb/n
     for i in range(n):
         u=-rr.uniform(0,1.6)
@@ -170,9 +170,9 @@ def tablas(L,x,y,w,h,k=MAD,ancho=.27,vert=False,s=1,alto=.05,vetas=True):
             e=u+t
             L.tinta(linea((x+i*an,y+e),(x+(i+1)*an,y+e)) if vert else linea((x+e,y+i*an),(x+e,y+(i+1)*an)),.02,170,tiembla=0);u=e
         if i: L.tinta(linea((x+i*an,y),(x+i*an,y+h)) if vert else linea((x,y+i*an),(x+w,y+i*an)),.024,175,tiembla=0)
-    L.C.restore()
+    [q.restore() for q in (L.C,L.Z)]
 def losas(L,x,y,w,h,k=PIEDRA,t=.62,s=1,irregular=True):
-    rr=np.random.default_rng(s);L.C.save();L.C.clipRect(skia.Rect.MakeXYWH(x,y,w,h),True);L.mancha(rect(x,y,w,h),tono(k,.62));L.alto(rect(x,y,w,h),.04)
+    rr=np.random.default_rng(s);[(q.save(),q.clipRect(skia.Rect.MakeXYWH(x,y,w,h),True)) for q in (L.C,L.Z)];L.mancha(rect(x,y,w,h),tono(k,.62));L.alto(rect(x,y,w,h),.04)
     if irregular:
         P=[((i+rr.uniform(-.34,.34))*t+x,(j+rr.uniform(-.34,.34))*t+y) for i in range(-2,int(w/t)+3) for j in range(-2,int(h/t)+3)];V=Voronoi(P)
         for q in V.point_region:
@@ -183,15 +183,15 @@ def losas(L,x,y,w,h,k=PIEDRA,t=.62,s=1,irregular=True):
         for j in range(int(h/t)+1):
             u=-rr.uniform(0,t)
             while u<w: q=rr.uniform(.8,1.7)*t;L.pieza(rect(x+u+.015,y+j*t+.015,q-.03,t-.03,.05),tono(k,rr.uniform(.88,1.14)),.07,.022,.06,.3,.3);u+=q
-    L.C.restore()
+    [q.restore() for q in (L.C,L.Z)]
 def azulejo(L,x,y,w,h,s=1):
-    rr=np.random.default_rng(s);L.C.save();L.C.clipRect(skia.Rect.MakeXYWH(x,y,w,h),True);L.mancha(rect(x,y,w,h),(214,204,182));L.alto(rect(x,y,w,h),.05);t=.42
+    rr=np.random.default_rng(s);[(q.save(),q.clipRect(skia.Rect.MakeXYWH(x,y,w,h),True)) for q in (L.C,L.Z)];L.mancha(rect(x,y,w,h),(214,204,182));L.alto(rect(x,y,w,h),.05);t=.42
     for i in range(-2,int((w+h)/t)+3):
         for j in range(-int(h/t)-3,int(w/t)+3):
             cx,cy=x+(i+j)*t*.7,y+(i-j)*t*.7
             if x-.5<cx<x+w+.5 and y-.5<cy<y+h+.5:
                 k=(224,216,196) if (i+j)%2 else (178,138,96);k=tono(k,rr.uniform(.9,1.06));L.mancha(poli([(cx,cy-t*.7),(cx+t*.7,cy),(cx,cy+t*.7),(cx-t*.7,cy)]),k);L.tinta(poli([(cx,cy-t*.7),(cx+t*.7,cy),(cx,cy+t*.7),(cx-t*.7,cy)]),.016,130,tiembla=0)
-    L.C.restore()
+    [q.restore() for q in (L.C,L.Z)]
 def poste(L,x,y,l=.36,k=VIGA,h=1.75): L.pieza(rect(x-l/2,y-l/2,l,l,.03),tono(k,1.12),h,.05,.09)
 def muro(L,x0,y0,x1,y1,puertas=(),ventanas=(),yeso=True,g=.24,h=1.6,cada=2.2,k=VIGA):
     """Una pared de viga con yeso entre medias. `puertas` y `ventanas` van en casillas desde el principio."""

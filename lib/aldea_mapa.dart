@@ -34,8 +34,9 @@ Punto aP(Offset o) => Punto(o.dx, o.dy);
 /// Por debajo de estos puntos por casilla se está mirando el valle.
 const cortaValle = 9.0;
 
-/// Entre estos dos acercamientos se van los tejados.
-const _abreA = 13.0, _abreB = 18.0;
+/// La pieza de un edificio, hecho o a medias, y a qué tamaño se pone.
+String _piezaDe(Casa h) => h.hecha || h.que == Edificio.hoguera ? casa(h.que, h.nivel, h.parcela) : obraDe(h.avance);
+double _talla(Casa h) => h.hecha ? 1 : switch (h.que) { Edificio.hoguera => .55 + .45 * h.avance, Edificio.tienda || Edificio.torre => .78, _ => 1 };
 
 /// Lo que hay en un punto del valle: 'casa', 'lugar', 'vecina' o 'gracia', y su número.
 typedef Toque = (String, int);
@@ -326,6 +327,9 @@ class MapaPintor extends CustomPainter {
       for (final (o, k) in piedras) {
         c.sombraDe(piedra(k, nevado), o, esc: .55);
       }
+      for (final h in a.casas) {
+        if (ve(deP(h.sitio))) c.sombraDe(_piezaDe(h), deP(h.sitio), esc: _talla(h));
+      }
       for (final (o, r, v, _) in copas) {
         c.sombraDe(arbol(v, t), o, esc: r);
       }
@@ -354,25 +358,22 @@ class MapaPintor extends CustomPainter {
       }
     }
 
-    // ---- Los edificios, por dentro. De cerca se les va el tejado; también al que se toca, o si buscas a quien está dentro.
-    final sinTejado = ((e - _abreA) / (_abreB - _abreA)).clamp(0.0, 1.0), abiertas = <Casa, double>{};
+    // ---- Los edificios, siempre abiertos: se ve lo que pasa dentro.
+    final hechas = <Casa>[];
     bool bajo(Casa h, Punto p) => (h.sitio.x - p.x).abs() < 1.5 && (h.sitio.y - p.y).abs() < 1.5;
     for (final h in a.casas) {
       final o = deP(h.sitio);
       if (!ve(o)) continue;
-      if (!h.hecha) {
-        obra(c.en0(o), h.que, h.avance, h.parcela);
-        c.restore();
-        continue;
-      }
-      final abre = h.que == Edificio.hoguera || h.que == Edificio.torre ? 0.0 : h.parcela == m.casaElegida || buscada != null && bajo(h, buscada.sitio) ? 1.0 : sinTejado;
-      abiertas[h] = abre;
-      if (abre > 0) porDentro(h.que, max(1, h.nivel), h.parcela).pon(c, o);
-      if (h.que == Edificio.hoguera) porFuera(h.que, 1, nevado).pon(c, o);
+      if (!lejos) _alrededor(c, h, t);
+      c.pieza(_piezaDe(h), o, esc: _talla(h));
+      if (nevado) c.pieza('${_piezaDe(h)}_n', o, esc: _talla(h));
+      if (!h.hecha) continue;
+      if (h.enObra) c.pieza('andamio', o);
+      hechas.add(h);
     }
 
     // ---- La gente, los animales y los muertos: de norte a sur.
-    final cosas = <(double, void Function())>[], duermen = <(Offset, int)>[], roncan = <Casa>{}, golpeados = <int>{};
+    final cosas = <(double, void Function())>[], duermen = <(Offset, int)>[], golpeados = <int>{};
     // De lejos se exagera a la gente, para que se vea que hay alguien.
     final talla = (13 / (e * .75)).clamp(1.0, 2.1);
     for (final b in a.bichos) {
@@ -388,10 +389,6 @@ class MapaPintor extends CustomPainter {
       final o = deP(m.donde(p.id, p.sitio));
       if (!ve(o)) continue;
       final va = p.destino != null && p.sitio.a(p.destino!) > .2, cama = !va && (p.hace == Hace.duerme || p.hace == Hace.cama), casa = a.casas.where((h) => h.hecha && h.que != Edificio.hoguera && bajo(h, p.sitio)).firstOrNull;
-      if (casa != null && casa.que != Edificio.huerto && casa.que != Edificio.torre && (abiertas[casa] ?? 0) < .4) {
-        if (cama && p.hace == Hace.duerme) roncan.add(casa);
-        continue;
-      }
       final pinta = Pinta.de(p);
       if (cama) {
         final vuelta = casa == null ? p.id.isOdd : p.sitio.x > casa.sitio.x, z = casa == null ? o : o + Offset(vuelta ? .25 : -.25, 0);
@@ -445,17 +442,15 @@ class MapaPintor extends CustomPainter {
 
     // ---- El muro, las puertas y lo que las guarda.
     _muro(c, a, nevado, ve);
-    // ---- Los tejados.
-    for (final MapEntry(key: h, value: abre) in abiertas.entries) {
-      final o = deP(h.sitio), nivel = max(1, h.nivel);
+    // ---- El fuego y el humo de las casas.
+    for (final h in hechas) {
+      final o = deP(h.sitio);
       if (h.que == Edificio.hoguera) {
         llamas(c, o, a.madera <= 0 ? 0 : 1, reloj);
         continue;
       }
-      if (abre < 1) porFuera(h.que, nivel, nevado, h.parcela).pon(c, o, alfa: 1 - abre);
-      if (h.enObra) c.en(o, () => andamio(c, h.que, nivel));
-      final tiro = tiroDe(h.que, nivel);
-      if (tiro != null && a.madera > 0 && !quieto && abre < .5) _humo(c, o + tiro, reloj + h.parcela * .7);
+      final tiro = tiroDe(h.que, h.nivel);
+      if (tiro != null && a.madera > 0 && !quieto && (a.hora < 9 || a.hora > 18)) _humo(c, o + tiro, reloj + h.parcela * .7);
     }
     // ---- Las copas, por encima de quien pasa por debajo.
     for (final (o, r, v, k) in copas) {
@@ -475,7 +470,7 @@ class MapaPintor extends CustomPainter {
     _efectos(c, a, reloj);
     if (lejos) _viajes(c, a, reloj, talla);
     _niebla(c, a, vista);
-    _noche(c, a, vista.inflate(1), abiertas);
+    _noche(c, a, vista.inflate(1), hechas);
     if (a.noche) {
       for (final (_, g, p) in _aLaVista(m)) {
         if (g.brilla && ve(deP(p))) c.en(deP(p), () => g.pinta(c, reloj, a, tu - deP(p)));
@@ -483,7 +478,7 @@ class MapaPintor extends CustomPainter {
       _ojos(c, a, ve, talla);
     }
     if (e > 17 && !quieto) {
-      for (final (o, id) in [...duermen, for (final h in roncan) (deP(h.sitio) + const Offset(0, -.6), h.parcela)]) {
+      for (final (o, id) in duermen) {
         _zetas(c, o, id, reloj);
       }
     }
@@ -497,11 +492,4 @@ class MapaPintor extends CustomPainter {
 
   @override
   SemanticsBuilderCallback? get semanticsBuilder => null;
-}
-
-extension on Canvas {
-  /// Se coloca en `o` y devuelve el lienzo. Quien llama hace `restore`.
-  Canvas en0(Offset o) => this
-    ..save()
-    ..translate(o.dx, o.dy);
 }

@@ -132,6 +132,18 @@ extension _Capas on MapaPintor {
       ..bulto(redondo(o, .13), const Color(0xFFFFC94A), grueso: .03, borde: .045);
   }
 
+  /// La hierba y las piedras que se arriman a las paredes. Por delante de la puerta no crece nada.
+  void _alrededor(Canvas c, Casa h, Tiempo t) {
+    if (h.que == Edificio.hoguera) return;
+    final o = deP(h.sitio);
+    final (a, b) = planta(h.que, max(1, h.nivel));
+    for (var k = 0; k < 12; k++) {
+      final z = h.parcela * 31 + k, u = azarDe(z, 1) * 2 - 1, d = .05 + azarDe(z, 2) * .22;
+      final p = switch (k % 4) { 0 => Offset(-a - d, u * b), 1 => Offset(u * a, -b - d), 2 => Offset(a + d, u * b), _ => Offset((.55 + .45 * u.abs()) * (u < 0 ? -a : a), b + d) };
+      k % 5 == 4 ? c.pieza(piedra(z, t.nevado), o + p, esc: .16 + .1 * azarDe(z, 3), giro: z * 1.0) : c.pieza(mata(z, t), o + p, esc: .42 + .3 * azarDe(z, 4));
+    }
+  }
+
   /// Lo que hay por el suelo, sin gente: el muelle, la carga, el corral y los rincones que salen cuando hay quien los use.
   void _trastos(Canvas c, Aldea a, bool nevado, bool Function(Offset) ve, bool lejos) {
     if (m.semilla != a.semilla) return;
@@ -456,7 +468,7 @@ extension _Capas on MapaPintor {
   // ---------------------------------------------------------------- La luz
 
   /// La hora dorada tiñe, y de noche solo se ve lo que alumbra algo: el fuego, los faroles y las ventanas.
-  void _noche(Canvas c, Aldea a, Rect vista, Map<Casa, double> abiertas) {
+  void _noche(Canvas c, Aldea a, Rect vista, List<Casa> hechas) {
     final h = a.hora, n = h >= 21 || h < 5 ? 1.0 : h >= 18 ? (h - 18) / 3 : h < 8 ? (8 - h) / 3 : 0.0, dorada = max(0.0, 1 - (h - 17.4).abs() / 1.8) + max(0.0, 1 - (h - 8).abs() / 1.4);
     if (dorada > 0) {
       c.drawRect(vista, Paint()
@@ -483,11 +495,11 @@ extension _Capas on MapaPintor {
     final arde = a.madera > 0 && a.casas.any((x) => x.que == Edificio.hoguera && x.hecha);
     if (arde) luz(casa, 8.6 + .2 * sin(m.reloj * 7), .95);
     final luces = <(Offset, double)>[];
-    for (final MapEntry(key: x, value: abre) in abiertas.entries) {
+    for (final x in hechas) {
       final k = lumbre(x), o = deP(x.sitio);
       if (k <= 0) continue;
-      luz(o, x.que == Edificio.torre ? 4.4 : 2.9, .8 * k);
-      if (abre < .5 && x.que != Edificio.torre && x.que != Edificio.tienda) luces.add((o, k));
+      luz(o, x.que == Edificio.torre ? 4.4 : 2.9, .95 * k);
+      luces.add((o, k));
     }
     if (a.muro.isNotEmpty) {
       for (final p in [Punto(28, a.muroA * 1.0), a.puertaSur, Punto(a.muroA * 1.0, 28), Punto(a.muroB * 1.0, 28)]) {
@@ -508,14 +520,13 @@ extension _Capas on MapaPintor {
       luz(m.valle.sitio(Sitio.faro), 7 + 1.4 * sin(m.reloj * 2), .9);
     }
     c.restore();
-    // El calor de la hoguera y el de cada ventana.
+    // El calor de la hoguera y el de cada casa.
     void calor(Offset o, double r, double f) => c.drawCircle(o, r, Paint()
       ..blendMode = BlendMode.plus
       ..shader = ui.Gradient.radial(o, r, [brasa.withValues(alpha: f * n), const Color(0x00E8823A)]));
     if (arde) calor(casa, 7, .3);
     for (final (o, k) in luces) {
-      calor(o + const Offset(0, 1.5), 1.5, .5 * k);
-      c.bulto(cuadro(o.dx - .22, o.dy + 1.42, .44, .13, .03), const Color(0xFFFFE08A).withValues(alpha: k), grueso: 0, borde: .02);
+      calor(o, 2.6, .3 * k);
     }
   }
 

@@ -324,7 +324,7 @@ class Estampa {
           () async {
             final m = [for (final x in v as List) (x as num).toDouble()];
             _piezas[n] = Estampa._(await lee(n), Rect.fromLTWH(m[0], m[1], m[2], m[3]));
-            _sombras[n] = Estampa._(await lee('${n}_s'), Rect.fromLTWH(m[4], m[5], m[6], m[7]));
+            if (m.length > 4) _sombras[n] = Estampa._(await lee('${n}_s'), Rect.fromLTWH(m[4], m[5], m[6], m[7]));
           }(),
       ]);
     }

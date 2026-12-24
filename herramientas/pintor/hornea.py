@@ -5,9 +5,9 @@ dos del pintor. De cada una salen dos imágenes: `nombre.webp` y su sombra, `nom
 import json,os,sys
 from multiprocessing import Pool
 from PIL import Image
-from cosas import *
+from edificios import *
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/valle/')
-PIEZAS={}
+PIEZAS={};NIEVE={}
 def pieza(n,w,h,f,S=44): PIEZAS[n]=(w,h,S,f)
 def estampa(L,o,r): L.imagen(o[0],o[1]+1.2,-r*1.3,-r*1.3,r*2.6,r*2.6)
 
@@ -37,17 +37,36 @@ for n in (0,1):
     for v in range(8): pieza(f'piedra{v}{n}',3,3,lambda L,v=v,n=n:pena(L,0,0,2,[1.7,1.55,1.8,1.45][v%4],s=v*7+2,nieve=n),40)
     pieza(f'tocon{n}',1,1,lambda L,n=n:tocon(L,0,0,.55,n));pieza(f'tronco{n}',2.2,1.2,lambda L,n=n:tronco(L,0,0,2.8,.32,.1,3,musgo=not n,nieve=n))
 
+# ---- Los edificios: nombre y nivel; con «z», la versión sin cuartos de fuera, para cuando hay vecinos pegados. `NIEVE`, desde qué altura cuaja.
+def casa(n,f,desde=1.42,w=6): pieza(n,w,6,f,46);NIEVE[n]=desde
+for n in (1,2,3):
+    for v in range(3):
+        for q in ('','z')[:1 if n==1 else 2]: casa(f'cabana{n}{v}{q}',lambda L,n=n,v=v,q=q:cabana(L,n,v,bool(q)))
+    for q in ('','z'):
+        if n==1 and q: continue
+        for k,f in (('almacen',almacen),('taller',taller),('enfermeria',enfermeria),('escuela',escuela)): casa(f'{k}{n}{q}',lambda L,f=f,n=n,q=q:f(L,n,0,bool(q)))
+        casa(f'huerto{n}{q}',lambda L,n=n,q=q:huerto(L,n,0,bool(q)),.15)
+    casa(f'torre{n}',lambda L,n=n:torre(L,n),2.15,4.6)
+for v in range(4): casa(f'tienda{v}',lambda L,v=v:tienda_de(L,v),.5,4.6)
+casa('calabozo1',calabozo);pieza('hoguera1',3.2,3.2,hoguera,46)
+for k in range(4): casa(f'obra{k}',lambda L,k=k:obra(L,k),1.15 if k else .7)
+casa('andamio',andamio,1.0)
+
 def hornea(n):
     w,h,S,f=PIEZAS[n];L=Lienzo(w*2,h*2,S,sum(map(ord,n)))
     with L.en(w,h): f(L)
     o,s=revela_pieza(L);a=np.maximum(o[...,3],s[...,3])>3;y=np.where(a.any(1))[0];x=np.where(a.any(0))[0];b=o[...,3]>3;y2=np.where(b.any(1))[0];x2=np.where(b.any(0))[0]
     # Se recorta lo vacío. La sombra va a la mitad de tamaño: es blanda.
     i=Image.fromarray(o[y2[0]:y2[-1]+1,x2[0]:x2[-1]+1]);i.save(f'{OUT}{n}.webp',quality=84,alpha_quality=80,method=4)
-    x0,y0,W,H=x[0],y[0],x[-1]+1-x[0],y[-1]+1-y[0];q=Image.fromarray(s[y0:y0+H,x0:x0+W]).resize((max(1,W//2),max(1,H//2)),Image.BOX);q.save(f'{OUT}{n}_s.webp',quality=40,alpha_quality=60,method=4)
+    x0,y0,W,H=x[0],y[0],x[-1]+1-x[0],y[-1]+1-y[0];q=Image.fromarray(s[y0:y0+H,x0:x0+W]).resize((max(1,W//2),max(1,H//2)),Image.BOX);q.save(f'{OUT}{n}_s.webp',quality=40,alpha_quality=100,method=4)
     k=lambda v,m:round((v/S-m)/2,3);t=lambda v:round(v/S/2,3)
-    return n,[k(x2[0],w),k(y2[0],h),t(i.width),t(i.height),k(x0,w),k(y0,h),t(W),t(H)]
+    r=[(n,None)]
+    if n in NIEVE:
+        e=cuaja(L,NIEVE[n]);a=e[...,3]>8;Y=np.where(a.any(1))[0];X=np.where(a.any(0))[0];e=Image.fromarray(e[Y[0]:Y[-1]+1,X[0]:X[-1]+1]);e.save(f'{OUT}{n}_n.webp',quality=70,alpha_quality=70,method=4);r.append((n+'_n',[k(X[0],w),k(Y[0],h),t(e.width),t(e.height)]))
+    r[0]=(n,[k(x2[0],w),k(y2[0],h),t(i.width),t(i.height),k(x0,w),k(y0,h),t(W),t(H)])
+    return r
 if __name__=='__main__':
     q=sys.argv[1:];l=[n for n in PIEZAS if not q or any(n.startswith(p) for p in q)];J=OUT+'piezas.json';d=json.load(open(J)) if os.path.exists(J) else {}
-    with Pool(4) as p: d.update(p.map(hornea,l,chunksize=2))
-    d={n:v for n,v in d.items() if n in PIEZAS};json.dump(d,open(J,'w'),separators=(',',':'),sort_keys=True)
+    with Pool(4) as p: [d.update(r) for r in p.map(hornea,l,chunksize=1)]
+    d={n:v for n,v in d.items() if n.removesuffix('_n') in PIEZAS};json.dump(d,open(J,'w'),separators=(',',':'),sort_keys=True)
     print(len(l),'piezas;',len(d),'en total;',sum(os.path.getsize(OUT+f) for f in os.listdir(OUT))//1024,'KB')

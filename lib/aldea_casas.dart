@@ -25,6 +25,28 @@ import 'aldea_trastos.dart';
 const _marco = Rect.fromLTRB(-2.5, -2.5, 2.5, 2.5);
 const _tejas = [Color(0xFFB4513C), Color(0xFFC66B3B), Color(0xFFA6473F)];
 
+/// Los nombres de sus piezas en `assets/valle`. Donde hay otra parcela pegada, la versión sin cuartos de fuera.
+String casa(Edificio e, int nivel, int parcela) {
+  final n = max(1, nivel), z = n > 1 && _estrecha(parcela) ? 'z' : '';
+  return switch (e) {
+    Edificio.hoguera => 'hoguera1',
+    Edificio.tienda => 'tienda${parcela % 4}',
+    Edificio.cabana => 'cabana$n${parcela % 3}$z',
+    Edificio.torre => 'torre$n',
+    Edificio.calabozo => 'calabozo1',
+    _ => '${e.name}$n$z',
+  };
+}
+
+/// ¿Hay otra parcela tan cerca, al norte o al este, que no caben los cuartos nuevos?
+bool _estrecha(int k) {
+  final p = parcelas[k];
+  return parcelas.any((q) => (q.y - p.y).abs() < 2.9 && q.x - p.x > .5 && q.x - p.x < 3.95 || (q.x - p.x).abs() < 3.1 && p.y - q.y > .5 && p.y - q.y < 4.1);
+}
+
+/// Una obra, por fases.
+String obraDe(double avance) => 'obra${(avance * 4).floor().clamp(0, 3)}';
+
 /// El edificio por fuera. `z` hace que dos cabañas no salgan iguales.
 Estampa porFuera(Edificio e, int nivel, bool nevado, [int z = 0]) => Estampa('fuera${e.name}$nivel$nevado${z % 6}', _marco, 80, (c) => _tejado(c, e, nivel, nevado, z % 6));
 
@@ -121,9 +143,8 @@ void tiro(Canvas c, Offset o, bool nevado, {double l = .34}) {
 
 /// Dónde sale el humo de un edificio, respecto a su centro.
 Offset? tiroDe(Edificio e, int nivel) => switch (e) {
-      Edificio.cabana => const Offset(.75, -.62),
-      Edificio.taller => const Offset(-.8, -.7),
-      Edificio.enfermeria => nivel > 1 ? const Offset(-.95, .7) : null,
+      Edificio.cabana => const Offset(0, -1.2),
+      Edificio.taller => const Offset(-.78, -1.2),
       _ => null,
     };
 
