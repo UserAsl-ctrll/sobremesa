@@ -58,7 +58,7 @@ extension Anos on Aldea {
   // ---------------------------------------------------------------- Qué pueblo sois
 
   /// Lo que hace falta para llegar a una época: qué, si ya está, y cuánto hay.
-  List<(String, bool, String)> pide(Epoca e) {
+  List<(String, bool, String)> faltaPara(Epoca e) {
     (String, bool, String) n(String t, num hay, num falta) => (t, hay >= falta, '${min(hay, falta).floor()} de $falta');
     final amigos = adultos.where((p) => p.trato.values.where((t) => t > 45).length > 1).length;
     return switch (e) {
@@ -90,7 +90,7 @@ extension Anos on Aldea {
   Epoca? get siguienteEpoca => epoca.index + 1 < Epoca.values.length ? Epoca.values[epoca.index + 1] : null;
   void _maduran() {
     final e = siguienteEpoca;
-    if (e == null || !pensando || pide(e).any((x) => !x.$2)) return;
+    if (e == null || !pensando || faltaPara(e).any((x) => !x.$2)) return;
     epoca = e;
     anales.add((ciclo, 'Desde entonces fuisteis ${_min(e.nombre)}.'));
     for (final p in gente) {
@@ -270,6 +270,13 @@ extension Anos on Aldea {
     hachazos.clear();
     hechos.clear();
     tiros.clear();
+    this.sucesos.clear();
+    fuegos.clear();
+    prevista = [];
+    oferta = [];
+    bandera = bandera2 = null;
+    pedido = null;
+    _otraTrama();
     disparos.clear();
     mentira.clear();
     plan = null;
@@ -287,7 +294,7 @@ extension Anos on Aldea {
     // A las ocho de la mañana del día siguiente empieza otro invierno.
     paso = dia * pasosPorDia;
     inicios.add(dia - 1);
-    marcas.removeWhere((k, _) => !const {'etapa', 'autor', 'hechos'}.contains(k) && !k.startsWith('muro'));
+    marcas.removeWhere((k, _) => !const {'etapa', 'autor', 'hechos', 'fundada'}.contains(k) && !k.startsWith('muro'));
     marcas
       ..['eleccion'] = dia + cadaEleccion
       ..['mandato'] = dia

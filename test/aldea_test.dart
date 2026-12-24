@@ -339,7 +339,7 @@ void main() {
         if (a.asuntos.isNotEmpty) a.responde(s % 3 % a.asuntos.first.opciones.length);
         if (a.paso % 144 == 0) economia(a);
         a.tic();
-        l.addAll([a.espera, if (a.ahora case final p?) '${p.texto} ${p.boton}']);
+        l.addAll([a.esperando, if (a.ahora case final p?) '${p.texto} ${p.boton}']);
       }
       l.addAll(a.cronica.map((x) => x.$2));
       for (final t in l) {

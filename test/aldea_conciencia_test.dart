@@ -36,7 +36,7 @@ void main() {
     var saben = 0, van = 0, otros = 0, gente = 0;
     for (var s = 0; s < 6; s++) {
       final a = _dia(5, semilla: s), p = _libre(a), o = _otro(p);
-      a.ordena(p, o);
+      a.obliga(p, o);
       expect(p.recuerdos.last.texto, startsWith('Le mandaste a'));
       _noches(a, 9, () => economia(a));
       if (a.persona(p.id) == null) continue;
@@ -53,7 +53,7 @@ void main() {
 
   test('quien sabe que le obligas rinde menos y lo dice con sus motivos', () {
     final a = _dia(5), p = _libre(a)..miedo = 0;
-    a.ordena(p, _otro(p));
+    a.obliga(p, _otro(p));
     p.yugo = 62;
     a.yo.sitio = const Punto(2, 2);
     expect(a.postura(p), Postura.finge);
@@ -84,7 +84,7 @@ void main() {
 
   test('dejarle elegir le quita el peso', () {
     final a = _dia(5), p = _libre(a);
-    a.ordena(p, _otro(p));
+    a.obliga(p, _otro(p));
     p.yugo = 60;
     expect(a.dejaElegir(p), isNotEmpty);
     expect(p.fijo, isFalse);
@@ -96,7 +96,7 @@ void main() {
     final a = _dia(5), p = _libre(a)
       ..carino = 60
       ..palabra.media = 1;
-    a.ordena(p, Oficio.cazador == p.prefiere ? Oficio.pescador : Oficio.cazador);
+    a.obliga(p, Oficio.cazador == p.prefiere ? Oficio.pescador : Oficio.cazador);
     a.comida = 500;
     p.yugo = 60;
     a.daMotivos(p);
@@ -110,7 +110,7 @@ void main() {
     for (var i = 0; i < 3; i++) {
       final a = _dia(5), p = _libre(a)..miedo = 0;
       a
-        ..ordena(p, _otro(p))
+        ..obliga(p, _otro(p))
         ..asuntos.clear();
       p
         ..yugo = 95
@@ -131,7 +131,7 @@ void main() {
 
   test('preguntar si lo hace porque quiere: la verdad, solo a quien no teme', () {
     final a = _dia(5), p = _libre(a)..miedo = 0;
-    a.ordena(p, _otro(p));
+    a.obliga(p, _otro(p));
     p.yugo = 60;
     final c = a.leePreguntas(p);
     expect(c.respuestas.length, greaterThan(1));
@@ -154,7 +154,7 @@ void main() {
 
   test('se guarda y se abre igual, también una partida de antes', () {
     final a = _dia(12), p = _libre(a);
-    a.ordena(p, _otro(p));
+    a.obliga(p, _otro(p));
     p
       ..yugo = 51
       ..firmes.add(Cree.obliga);
@@ -169,7 +169,7 @@ void main() {
 
   test('sin conciencia, nada de esto pasa', () {
     final a = _dia(5)..conciencia = false, p = _libre(a);
-    a.ordena(p, _otro(p));
+    a.obliga(p, _otro(p));
     _noches(a, 6);
     expect(p.yugo, 0);
     expect(a.postura(p), Postura.cumple);

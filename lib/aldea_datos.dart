@@ -166,15 +166,57 @@ enum Muerto {
   bruto(10, .35, 4),
 
   /// De otra aldea. No muerde: roba y huye.
-  saqueador(4, .6, 3);
+  saqueador(4, .6, 3),
+
+  /// Su grito hace correr a quienes tiene cerca.
+  chillon(3, .5, .6),
+
+  /// Revienta contra el muro, o donde lo tumbes, y se lleva por delante lo que haya alrededor.
+  hinchado(5, .38, 0),
+
+  /// Pasa por debajo del muro y sale dentro.
+  topo(4, .55, 0),
+
+  /// Uno, en las hordas de los días 14, 28 y 35. Cada plaga tiene el suyo.
+  jefe(46, .34, 9);
 
   const Muerto(this.vida, this.paso, this.muro);
   final double vida, paso, muro;
 }
 
+/// Lo que sale del bosque en esta partida. `uno` y `varios`, para contarlo; `mania`, lo que hace distinta a cada plaga.
+/// `vida`, `paso` y `cuantos` multiplican lo de `Muerto`. `reparto` dice qué parte de la horda es de cada clase, y desde qué día.
+enum Plaga {
+  muertos('Los muertos', 'un muerto', 'muertos', 'Uno de cada cuatro se vuelve a levantar', 'El Enterrador', 'Pone en pie a quien cae cerca', 1, 1, 1, {
+    Muerto.corredor: (.18, 10), Muerto.bruto: (.1, 17), Muerto.chillon: (.08, 13), Muerto.hinchado: (.05, 20), //
+  }),
+  setas('Los enmohecidos', 'un enmohecido', 'enmohecidos', 'Van despacio y cuestan más. Al caer sueltan esporas que dan fiebre. El fuego les hace el doble', 'La Seta Madre', 'Cura a quienes lleva alrededor', 1.35, .85, .9, {
+    Muerto.hinchado: (.16, 13), Muerto.bruto: (.12, 17), Muerto.chillon: (.05, 20), //
+  }),
+  bichos('Los bichos', 'un bicho', 'bichos', 'Son más, corren más y aguantan menos. Si entran, van a por la despensa', 'La Reina', 'Pone crías sin parar', .72, 1.2, 1.35, {
+    Muerto.corredor: (.25, 7), Muerto.topo: (.1, 13), Muerto.chillon: (.05, 20), Muerto.bruto: (.05, 24), //
+  });
+
+  const Plaga(this.nombre, this.uno, this.varios, this.mania, this.jefe, this.jefeHace, this.vida, this.paso, this.cuantos, this.reparto);
+  final String nombre, uno, varios, mania, jefe, jefeHace;
+  final double vida, paso, cuantos;
+  final Map<Muerto, (double, int)> reparto;
+}
+
+/// Lo que se puede mandar en mitad de un ataque. `tarda` son los pasos hasta poder repetirlo.
+enum Orden {
+  bandera('Bandera', 'La guardia y quien pelea acuden aquí. Gratis, y se mueve cuando quieras', 0),
+  fuego('Fuego', 'Brea ardiendo donde señales. Quema a quien la pise, también a los tuyos', 14),
+  campana('Campana', 'Todo minion adulto pelea durante tres horas. Mañana estarán de peor humor y con más miedo', 132);
+
+  const Orden(this.nombre, this.texto, this.tarda);
+  final String nombre, texto;
+  final int tarda;
+}
+
 enum Edificio {
-  hoguera('Hoguera', 'El centro de todo', 0, 0),
-  almacen('Almacén', 'Aquí se guarda todo', 0, 0, crece: ['Granero', 'Silo de piedra']),
+  hoguera('Hoguera', 'El centro de todo', 4, 3),
+  almacen('Almacén', 'Aquí se guarda todo. Sin él, la comida se estropea', 14, 14, crece: ['Granero', 'Silo de piedra']),
   tienda('Tienda', 'Techo para cuatro', 14, 10, camas: [4]),
   cabana('Cabaña', 'Techo caliente para seis', 34, 26, camas: [6, 8, 12], crece: ['Casa de dos pisos', 'Casona de piedra']),
   taller('Taller', 'La herrería y la investigación rinden el doble', 30, 24, crece: ['Taller con fragua', 'Fábrica']),

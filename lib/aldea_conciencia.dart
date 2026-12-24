@@ -207,7 +207,7 @@ extension Conciencia on Aldea {
   }
 
   /// Se lo mandas. Va siempre, y siempre se acuerda.
-  String ordena(Persona p, Oficio o) {
+  String obliga(Persona p, Oficio o) {
     asigna(p, o);
     if (o == p.prefiere) return '«Eso quería yo.»';
     p.acepta = 0;

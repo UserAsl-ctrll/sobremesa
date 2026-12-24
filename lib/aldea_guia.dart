@@ -7,7 +7,7 @@ library;
 import 'aldea_reglas.dart';
 
 class Paso {
-  const Paso(this.id, this.icono, this.texto, this.boton, this.haz, {this.urge = false, this.quien = -1, this.lugar = -1});
+  const Paso(this.id, this.icono, this.texto, this.boton, this.haz, {this.urge = false, this.quien = -1, this.lugar = -1, this.sitio});
   final String id, icono, texto, boton;
 
   /// Lo que hace el botón. Devuelve lo que se cuenta después. Sin nada, la pantalla lleva a hablar con `quien`.
@@ -16,6 +16,9 @@ class Paso {
 
   /// Dónde mirar mientras se decide: alguien, o un sitio del valle.
   final int quien, lugar;
+
+  /// O un punto de la aldea o del bosque: quienes se han perdido.
+  final Punto? sitio;
 }
 
 extension Guia on Aldea {
@@ -35,13 +38,14 @@ extension Guia on Aldea {
     return p.haz?.call(this) ?? '';
   }
 
-  void luego(Paso p) => marcas['luego_${p.id}'] = dia + (const {'explora': 2, 'faccion': 2}[p.id] ?? 1);
+  void luego(Paso p) => marcas['luego_${p.id}'] = dia + (const {'explora': 2, 'faccion': 2, 'obra': 2}[p.id] ?? 1);
 
   /// Cuando no hay nada que hacer, qué se espera.
-  String get espera {
+  String get esperando {
     if (guerra) return 'Hay pelea dentro de la aldea';
     if (ataque) return 'Os atacan. La guardia pelea';
     if (hordaCerca != null) return 'La horda llega de noche, por el $hordaLado';
+    if (fundando) return 'Se levanta la aldea. Lo siguiente: ${_minus(hitos.where((h) => !h.hecho).firstOrNull?.nombre ?? 'descansar')}'.replaceAll('  ', ' ');
     if (prueba case final x? when diaInv < 3) return '${x.nombre}. ${x.consejo}';
     final n = 7 - diaInv % 7;
     if (primavera) return 'Es primavera. La aldea es vuestra';
@@ -49,7 +53,7 @@ extension Guia on Aldea {
   }
 
   /// La respuesta más prudente a un asunto, para quien no sepa cuál elegir.
-  int prudente(Asunto s) => switch (s.tipo) {
+  int prudente(Asunto s) => (prudenteDe(s) ?? switch (s.tipo) {
         'forasteros' => comida > gastoComida * 2.5 ? 1 : 2,
         'mordida' => medicina >= 2 ? 0 : 1,
         'robo' || 'protesta' || 'trama' || 'huelga' => 1,
@@ -60,20 +64,44 @@ extension Guia on Aldea {
         'trueque' => comida > gastoComida * 2.5 ? 0 : 2,
         'camino_noche' || 'camino_puerta' => 1,
         _ => 0,
-      }.clamp(0, s.opciones.length - 1);
+      }).clamp(0, s.opciones.length - 1);
 }
 
 String _cuanto(double x) => x < 1 ? 'menos de un día' : x < 2 ? 'un día' : '${x.floor()} días';
 
-/// Sube un sector, si queda margen.
-Paso? _sube(Aldea a, Sector s, int tope, String icono, String texto, String boton, String luego, {bool urge = false}) => (a.esfuerzo[s] ?? 2) >= tope
+String _minus(String t) => t[0].toLowerCase() + t.substring(1);
+
+/// Pone un sector por delante. Si ya estaba, y corre prisa, lo pone el primero.
+Paso? _antes(Aldea a, Sector s, String icono, String texto, String boton, String luego, {bool urge = false}) => (urge ? a.prioridades.firstOrNull == s : a.prioridades.contains(s))
     ? null
     : Paso('sube_${s.name}', icono, texto, boton, (a) {
-        a.ajusta(s, (a.esfuerzo[s] ?? 2) + 1);
+        if (a.prioridades.contains(s)) a.prioriza(s);
+        a.prioriza(s);
         return luego;
       }, urge: urge);
 
 final List<Paso? Function(Aldea)> _pasos = [
+  // La fundación: encender el fuego, buscar a quien falta y decir qué se levanta.
+  (a) {
+    if (a.perdidos.where((g) => g.quien >= 0).length > 1) return null;
+    final l = [for (final g in a.perdidos) if (a.puedeBuscar(g)) g];
+    if (l.isEmpty) return null;
+    final g = l.reduce((x, y) => x.sitio.a(centro) < y.sitio.a(centro) ? x : y);
+    return Paso('buscar_${g.id}', 'chisme', '«${g.grito}», se oye en el bosque', 'Mandar a buscar', (a) {
+      final p = a.busca(g);
+      return p == null ? 'Ahora no puede ir nadie.' : '${p.nombre} sale a buscar.';
+    }, sitio: g.sitio);
+  },
+  (a) {
+    if (!a.fundando || a.pedido != null || !a.hay(Edificio.hoguera)) return null;
+    final p = a.opcionesObra.firstOrNull;
+    return p == null
+        ? null
+        : Paso('funda_${p.clave}_${a.casas.length}', 'i_obra', '${p.por}. ${p.efecto}', 'Primero: ${_minus(p.nombre)}', (a) {
+            a.pide(p);
+            return 'Vale. Primero, ${_minus(p.nombre)}.';
+          });
+  },
   (a) => a.puedeBarricada
       ? Paso('barricada', 'i_calavera', 'Una horda viene por el ${a.hordaLado}. Llega esta noche', 'Reforzar el ${a.hordaLado}', (a) {
           a.barricada();
@@ -82,22 +110,33 @@ final List<Paso? Function(Aldea)> _pasos = [
       : null,
   (a) {
     final d = a.comidaVista / (a.gastoComida < 1 ? 1 : a.gastoComida);
-    return d < 3 ? _sube(a, Sector.comida, d < 1.5 ? 4 : 3, 'i_comida', 'Queda comida para ${_cuanto(d)}', 'Más gente a por comida', 'Más gente sale a cazar y a pescar.', urge: d < 2) : null;
+    return d < 3 ? _antes(a, Sector.comida, 'i_comida', 'Queda comida para ${_cuanto(d)}', 'Más minions a por comida', 'Salen más minions a cazar y a pescar.', urge: d < 2) : null;
   },
   (a) {
     final d = a.maderaVista / (a.gastoMadera < 1 ? 1 : a.gastoMadera);
-    return d < 3 ? _sube(a, Sector.calor, d < 1.5 ? 4 : 3, 'i_lena', 'Queda leña para ${_cuanto(d)}', 'Más gente a por leña', 'Más hachas al bosque.', urge: d < 2) : null;
+    return d < 3 ? _antes(a, Sector.calor, 'i_lena', 'Queda leña para ${_cuanto(d)}', 'Más minions a por leña', 'Más hachas al bosque.', urge: d < 2) : null;
   },
   (a) {
     final n = a.gente.where((p) => p.enferma).length;
-    return n > 2 ? _sube(a, Sector.cuidados, 3, 'i_medicina', '$n personas tienen fiebre', 'Más gente a cuidar', 'Más manos en la enfermería.', urge: n > 4) : null;
+    return n > 2 ? _antes(a, Sector.cuidados, 'i_medicina', '$n minions tienen fiebre', 'Más minions a cuidar', 'Más manos en la enfermería.', urge: n > 4) : null;
   },
-  (a) => a.dia >= 2 && (a.cuantos(Oficio.guardia) < 4 || a.diaInv % 7 > 4 || a.diaInv % 7 == 0)
-      ? _sube(a, Sector.defensa, 3, 'i_apoyo', a.diaInv % 7 > 4 ? 'Pronto viene una horda' : 'Hay poca guardia en el muro', 'Más guardia', 'Más gente al muro.')
+  (a) => !a.fundando && (a.cuantos(Oficio.guardia) < 4 || a.diaInv % 7 > 4 || a.diaInv % 7 == 0)
+      ? _antes(a, Sector.defensa, 'i_apoyo', a.diaInv % 7 > 4 ? 'Pronto viene una horda' : 'Hay poca guardia en el muro', 'Más guardia', 'Más minions al muro.')
       : null,
-  (a) => a.alRaso.isNotEmpty && a.comidaVista > a.gastoComida * 2 && a.maderaVista > a.gastoMadera * 2
-      ? _sube(a, Sector.obras, 3, 'i_obra', a.alRaso.length == 1 ? 'Una persona duerme al raso' : '${a.alRaso.length} personas duermen al raso', 'Construir más', 'Más manos a la obra.')
+  (a) => !a.fundando && a.alRaso.isNotEmpty && a.comidaVista > a.gastoComida * 2 && a.maderaVista > a.gastoMadera * 2
+      ? _antes(a, Sector.obras, 'i_obra', a.alRaso.length == 1 ? 'Un minion duerme al raso' : '${a.alRaso.length} minions duermen al raso', 'Construir más', 'Más manos a la obra.')
       : null,
+  // Qué se levanta ahora: lo más sensato que se pueda pagar.
+  (a) {
+    if (a.fundando || a.pedido != null || a.comidaVista < a.gastoComida * 2 || a.maderaVista < a.gastoMadera * 2) return null;
+    final p = a.opcionesObra.where(a.alcanza).firstOrNull;
+    return p == null || a.casas.any((c) => !c.hecha)
+        ? null
+        : Paso('obra', 'i_obra', '${p.nombre}: ${_minus(p.efecto)}', 'Levantarlo', (a) {
+            a.pide(p);
+            return 'Pedido. ${p.por}.';
+          });
+  },
   // Quien te busca.
   (a) {
     final p = a.gente.where((p) => p.busca > a.paso && a.puedeCharlar(p)).firstOrNull;
@@ -123,7 +162,7 @@ final List<Paso? Function(Aldea)> _pasos = [
     if (a.dia < 3 || a.expediciones.isNotEmpty || a.adultos.length < 12 || a.diaInv % 7 > 4 || a.comida < a.gastoComida * 2.5 || a.madera < a.gastoMadera * 2 || l.length < 3) return null;
     for (final (i, s) in a.lugares.indexed) {
       if (s.queda > .4 && a.pega(i, s.sitio.agua ? Viaje.barco : Viaje.trineo, l) == null) {
-        return Paso('explora', 'trineo', '${s.sitio.nombre}: puede haber cosas útiles', 'Mandar a 3 personas', (a) {
+        return Paso('explora', 'trineo', '${s.sitio.nombre}: puede haber cosas útiles', 'Mandar a 3 minions', (a) {
           a.manda(i, -1, Mision.buscar, s.sitio.agua ? Viaje.barco : Viaje.trineo, l);
           return '${l.map((p) => p.nombre).join(', ')} salen hacia ${s.sitio.nombre}. Vuelven en ${a.diasIda(i) * 2} días.';
         }, lugar: i);
@@ -152,7 +191,7 @@ final List<Paso? Function(Aldea)> _pasos = [
           }, quien: f.lider);
   },
   (a) => a.puedeFiesta && a.comida > a.gastoComida * 4 && a.animo < 72
-      ? Paso('fiesta', 'fiesta', 'Hay comida de sobra y la gente necesita alegría', 'Hacer una fiesta', (a) {
+      ? Paso('fiesta', 'fiesta', 'Hay comida de sobra y hace falta alegría', 'Hacer una fiesta', (a) {
           a.fiesta();
           return 'Esta noche hay fiesta junto al fuego.';
         })
@@ -160,9 +199,9 @@ final List<Paso? Function(Aldea)> _pasos = [
   // Volver a lo normal cuando sobra.
   (a) {
     for (final (s, d, n) in [(Sector.comida, a.comidaVista / (a.gastoComida < 1 ? 1 : a.gastoComida), 'comida'), (Sector.calor, a.maderaVista / (a.gastoMadera < 1 ? 1 : a.gastoMadera), 'leña')]) {
-      if ((a.esfuerzo[s] ?? 2) > 2 && d > 7) {
+      if (a.prioridades.contains(s) && d > 7) {
         return Paso('baja_${s.name}', 'i_idea', 'Ya sobra $n: hay para ${_cuanto(d)}', 'Volver a lo normal', (a) {
-          a.ajusta(s, 2);
+          a.prioriza(s);
           return 'La gente vuelve a sus otras faenas.';
         });
       }

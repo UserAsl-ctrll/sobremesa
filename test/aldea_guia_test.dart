@@ -54,7 +54,7 @@ void main() {
         a.luego(p);
         expect(a.ahora?.id, isNot(p.id));
       }
-      expect(a.espera, isNotEmpty);
+      expect(a.esperando, isNotEmpty);
     });
 
     test('con la aldea vacía no se rompe', () => expect((Aldea(semilla: 1)..gente.clear()).ahora, isNull));

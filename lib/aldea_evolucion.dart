@@ -22,13 +22,38 @@ double cupo(Oficio o) => switch (o) { Oficio.lenador => 6, Oficio.cazador => 5, 
 
 /// Algo que la aldea quiere hacer: una casa nueva, que una crezca o ensanchar el muro.
 class Proyecto {
-  Proyecto(this.nombre, this.peso, this.por, this.madera, this.piedra, this.obra, {this.que, this.casa, this.quien = -1});
+  Proyecto(this.nombre, this.peso, this.por, this.madera, this.piedra, this.obra, {this.que, this.casa, this.muro = false, this.quien = -1});
   final String nombre, por;
   final double peso, obra;
   final int madera, piedra;
   final Edificio? que;
   final Casa? casa;
+
+  /// No es una casa sino el muro: cerrarlo, mientras se funda, o reforzarlo. Se paga tronco a tronco.
+  final bool muro;
   int quien;
+
+  /// Siempre la misma para la misma obra: sirve para pedirla y para guardarla.
+  String get clave => muro ? 'muro' : casa != null ? 'crece_${casa!.parcela}' : que != null ? 'nueva_${que!.name}' : 'ensanche';
+
+  /// Lo que da, con números.
+  String get efecto {
+    if (muro) return madera > 0 ? 'Cada tramo reforzado aguanta el doble de golpes' : 'Sin un hueco, tardan media noche en entrar. Ahora, nada';
+    final n = casa == null || casa!.que == Edificio.tienda ? 1 : casa!.nivel + 1;
+    return switch (que ?? (casa?.que == Edificio.tienda ? Edificio.cabana : casa?.que)) {
+      Edificio.hoguera => 'Calor para todo el mundo',
+      Edificio.almacen => const ['La comida se estropea la mitad', 'Se pierde un 40 % menos de comida', 'Se pierde un 65 % menos de comida'][n - 1],
+      Edificio.tienda => '4 camas',
+      Edificio.cabana => casa == null ? '6 camas calientes' : n == 1 ? '2 camas más, y calientes' : n == 2 ? '2 camas más' : '4 camas más',
+      Edificio.taller => 'Inventar y forjar, ${const ['el doble', 'un 14 % más', 'otro 11 % más'][n - 1]} de rápido',
+      Edificio.enfermeria => n == 1 ? 'Se atiende a 3 más al día, y un 25 % menos de contagios' : 'Se atiende a 2 más al día',
+      Edificio.escuela => 'Los menores aprenden un ${const [70, 91, 108][n - 1]} % más rápido',
+      Edificio.torre => 'La guardia alcanza ${const ['una casilla y media', 'media casilla', 'media casilla'][n - 1]} más',
+      Edificio.huerto => '3 raciones más cada día, sin salir',
+      Edificio.calabozo => 'Encerrar a alguien impone el doble',
+      null => 'Sitio para 14 casas más',
+    };
+  }
 }
 
 const _ancho = lado + 1, _lejos = 60000;
@@ -100,7 +125,8 @@ extension Evolucion on Aldea {
     final dias = comidaVista / max(1, gastoComida), m = maderaVista / max(1, gastoMadera), malos = gente.where((p) => p.enferma).length, hayObra = _obra != null || ensanche > 0 || meta != null || _reparable != null || _reforzable != null;
     final pide = {
       for (final s in Sector.values)
-        s: s.parte * esfuerzos[esfuerzo[s]!].$2 * switch (s) {
+        // Lo que has puesto en primer lugar tira un poco más que lo segundo. Mientras se funda, casi todo va a las obras.
+        s: s.parte * esfuerzos[esfuerzo[s]!].$2 * (prioridades.firstOrNull == s ? 1.25 : 1) * (fundando ? const [1.0, 1.0, 3.2, .45, .4, 0.0][s.index] : 1) * switch (s) {
               Sector.comida => dias < 2 ? 1.3 : dias > 9 ? .7 : 1,
               Sector.calor => m < 2 ? 1.4 : m > 14 ? .5 : 1,
               Sector.obras => hayObra ? 1 : .4,
@@ -174,8 +200,8 @@ extension Evolucion on Aldea {
   double _poder(Edificio e) => const [0.0, 1.0, 1.3, 1.55][_nivel(e)];
 
   /// Lo que se pierde de la despensa, según dónde se guarde.
-  double get _guarda => const [1.0, 1.0, .6, .35][_nivel(Edificio.almacen)];
-  double get _apartada => reservas[reserva] * gastoMadera;
+  double get _guarda => const [1.8, 1.0, .6, .35][_nivel(Edificio.almacen)];
+  double get _apartada => (fundando ? min(1, reserva) * .5 : reservas[reserva]) * gastoMadera;
 
   /// La madera que se puede gastar en obras sin tocar la reserva.
   double get maderaLibre => max(0, madera - _apartada);
@@ -191,6 +217,7 @@ extension Evolucion on Aldea {
 
   /// Todo lo que se discute alrededor del fuego, de más a menos urgente.
   List<Proyecto> get proyectos {
+    if (fundando) return _fundacionales;
     final l = <Proyecto>[], sin = alRaso.length, hueco = _hueco, dias = comidaVista / max(1, gastoComida), malos = gente.where((p) => p.enferma).length, menores = gente.where((p) => p.menor).length;
     final miedo = _media((p) => p.miedo), orden = _media((p) => p.orden), libertad = _media((p) => p.libertad);
     void nueva(Edificio e, double peso, String por) {
@@ -203,11 +230,12 @@ extension Evolucion on Aldea {
       nueva(Edificio.tienda, 6 + sin * .2, sin == 1 ? 'Hay alguien durmiendo al raso' : 'Hay $sin personas durmiendo al raso');
       nueva(Edificio.cabana, 5.6 + sin * .2, 'Con una cabaña dormirían ${min(6, sin)} bajo techo');
     }
+    if (!hay(Edificio.almacen)) nueva(Edificio.almacen, 6, 'La comida se estropea');
     if (!hay(Edificio.taller)) nueva(Edificio.taller, 3 + libertad, 'Sin taller, inventar y forjar cuesta el doble');
     if (!hay(Edificio.torre)) nueva(Edificio.torre, 1.4 + miedo / 18 + orden + bajas / 60, 'De noche no se ve venir a nadie');
     if (!hay(Edificio.enfermeria)) nueva(Edificio.enfermeria, 1.5 + malos * .45, malos > 0 ? 'Hay ${malos == 1 ? 'una persona enferma' : '$malos personas enfermas'} y ningún sitio para curar' : 'Mejor tenerla antes de que haga falta');
     if (!hay(Edificio.escuela) && menores > 2) nueva(Edificio.escuela, 1 + menores * .22, '$menores menores pasan el día en la nieve');
-    if (!hay(Edificio.huerto) && sabe(Invento.invernadero)) nueva(Edificio.huerto, dias < 4 ? 4.5 : 2.8, 'Ya sabéis cultivar en invierno');
+    if (!hay(Edificio.huerto) && (sabe(Invento.invernadero) || tiene(Ventaja.semillas))) nueva(Edificio.huerto, dias < 4 ? 4.5 : 2.8, 'Ya sabéis cultivar en invierno');
     if (!hay(Edificio.calabozo) && ley(Ley.castigo) == 1) nueva(Edificio.calabozo, .6 + orden * 1.6, 'La ley dice encierro y no hay dónde');
     // Lo que ya hay, crece.
     final tope = !sabe(Invento.sierra) ? 1 : sabe(Invento.mortero) ? 3 : 2;
@@ -230,16 +258,55 @@ extension Evolucion on Aldea {
         l.add(Proyecto(c.que.nombreEn(c.nivel + 1), peso + _gusto(c.que) - c.nivel * .5 - c.parcela * .001, por, m, p, o, casa: c));
       }
     }
+    final flojos = muro.where((t) => t.nivel < muroPosible).length;
+    if (flojos > 0) l.add(Proyecto(muroPosible == 2 ? 'Doblar la empalizada' : 'Muralla de piedra', 1.2 + miedo / 40, muroPosible == 2 ? 'Un solo tronco no va a bastar siempre' : 'La madera se rompe. La piedra, menos', muroPosible == 2 ? (flojos * .7).ceil() : 0, muroPosible == 2 ? 0 : flojos, 0, muro: true));
     if (radio == 11 && ensanche <= 0 && (hueco < 0 || gente.length > 27 && casas.length > 12)) l.add(Proyecto('Muro más ancho', hueco < 0 ? 5 : 3.4, 'No cabe una casa más', 60, 0, 60));
     return l..sort((a, b) => b.peso.compareTo(a.peso));
   }
 
-  bool _alcanza(Proyecto p) => maderaLibre >= p.madera && piedra >= p.piedra;
+  bool _alcanza(Proyecto p) => p.muro || maderaLibre >= p.madera && piedra >= p.piedra;
+  bool alcanza(Proyecto p) => _alcanza(p);
+
+  /// Lo que se puede pedir ahora: lo más sensato primero, sin repetir, se pueda pagar o no.
+  List<Proyecto> get opcionesObra {
+    final vistos = <String>{}, l = [for (final p in proyectos) if (vistos.add(p.nombre)) p], r = l.take(6).toList();
+    // El muro siempre está entre lo que se puede elegir.
+    final m = l.where((p) => p.muro).firstOrNull;
+    if (m != null && !r.contains(m)) r.last = m;
+    return r;
+  }
+
+  /// Pides una obra: va antes que ninguna otra. Se puede cambiar de idea mientras no haya empezado.
+  void pide(Proyecto p) {
+    pedido = p.clave;
+    for (final q in _albaniles) {
+      q
+        ..pieza = -1
+        ..destino = null;
+    }
+  }
+
+  void sinPedido() => pedido = null;
+
+  // ---------------------------------------------------------------- Lo que va primero
+
+  /// Pone un sector por delante de los demás, o lo quita si ya lo estaba. Caben dos.
+  void prioriza(Sector s) {
+    if (!prioridades.remove(s)) prioridades.insert(0, s);
+    if (prioridades.length > 2) prioridades.removeLast();
+    esfuerzo = {for (final x in Sector.values) x: prioridades.contains(x) ? 3 : 2};
+    organiza();
+  }
 
   /// Lo siguiente que quieren hacer, se pueda pagar o no. Nada, si ya hay una obra en marcha.
   Proyecto? get meta {
     if (_obra != null || ensanche > 0) return null;
-    final l = proyectos;
+    final todo = proyectos;
+    if (pedido != null) {
+      if (todo.where((p) => p.clave == pedido).firstOrNull case final p?) return p;
+    }
+    // Al muro se le van dedicando ratos: no espera turno, salvo que lo pidas.
+    final l = [for (final p in todo) if (!p.muro) p];
     if (l.isEmpty) return null;
     // Si lo primero no se puede pagar y hay algo casi igual de urgente que sí, se hace eso.
     final p = _alcanza(l.first) ? l.first : l.firstWhere((x) => _alcanza(x) && x.peso > l.first.peso - .8, orElse: () => l.first);
@@ -272,8 +339,16 @@ extension Evolucion on Aldea {
 
   void _proyecta() {
     if (cuantos(Oficio.constructor) == 0) return;
+    if (pedido != null && _obra == null && !proyectos.any((p) => p.clave == pedido)) pedido = null;
     final p = meta;
-    if (p == null || !_alcanza(p)) return;
+    if (p == null || p.muro || !_alcanza(p)) return;
+    // Quien prefería otra cosa se lo toma regular.
+    if (p.clave == pedido && !fundando) {
+      final otra = proyectos.firstWhere((x) => !x.muro);
+      if (otra.clave != pedido) {
+        if (persona(_autor(otra)) case final q?) recuerda(q, 'Pidió ${_min(otra.nombre)} y elegiste otra obra', apoyo: -3);
+      }
+    }
     madera -= p.madera;
     piedra -= p.piedra;
     final quien = persona(p.quien);
@@ -284,11 +359,12 @@ extension Evolucion on Aldea {
         ..total = p.obra;
     } else if (p.que case final e?) {
       casas.add(Casa(e, _hueco, p.obra));
+      _despeja(casas.last.sitio, 2);
     } else {
       ensanche = p.obra;
     }
     marcas['autor'] = p.quien;
-    cuenta('Empieza la obra: ${p.nombre.toLowerCase()}. ${quien == null ? '' : 'Lo pidió ${quien.nombre}. '}${p.por}.');
+    cuenta('Empieza la obra: ${p.nombre.toLowerCase()}. ${p.clave == pedido ? 'Lo has pedido tú. ' : quien == null ? '' : 'Lo pidió ${quien.nombre}. '}${p.por}.');
   }
 
   /// Un incendio o un sabotaje: se pierde un piso, o la casa entera.
@@ -304,6 +380,7 @@ extension Evolucion on Aldea {
 
   void _termina(Casa c) {
     c.falta = 0;
+    if (pedido == 'crece_${c.parcela}' || !c.hecha && pedido == 'nueva_${c.que.name}') pedido = null;
     if (c.futuro case final f?) {
       c
         ..que = f
@@ -319,8 +396,10 @@ extension Evolucion on Aldea {
 
   /// Lo que toca hacer ahora a quien construye: un agujero, la obra, el muro nuevo, un arreglo o reforzar.
   Object? _faenaObra(Persona p) {
+    if (fundando) return _faenaFundar(p);
     final roto = _reparable, pared = _reforzable;
     if (roto != null && roto.vida < .3) return roto;
+    if (pedido == 'muro' && pared != null) return pared;
     // Si hay más de una persona, una se queda con el muro.
     if (pared != null && ensanche <= 0 && _albaniles.length > 1 && _albaniles.last == p) return pared;
     return _obra ?? (ensanche > 0 ? 'ensanche' : roto ?? pared);
@@ -357,15 +436,21 @@ extension Evolucion on Aldea {
         if (c.falta <= 0) _termina(c);
       case final Tramo t:
         if (t.sitio.a(p.sitio) > 2.6) return p.destino = null;
-        if (t.vida < .7) {
+        if (t.vida < (fundando ? 1 : .7)) {
           if (madera <= 0) return;
+          if (t.roto) _despeja(t.sitio, 1);
           t.vida = min(1, t.vida + n * .32);
           madera = max(0, madera - n * .12);
+        } else if (fundando) {
+          p
+            ..pieza = -1
+            ..destino = null;
         } else if (_pasa(n * 1.1)) {
           t.nivel == 2 ? piedra = max(0, piedra - 1) : madera = max(0, madera - .7);
           t
             ..nivel += 1
             ..vida = 1;
+          if (pedido == 'muro' && muro.every((x) => x.nivel >= muroPosible)) pedido = null;
           if (muro.every((x) => x.nivel >= t.nivel) && _toca('muro${t.nivel}', 999)) cuenta(t.nivel == 2 ? 'La empalizada doble rodea toda la aldea.' : 'La muralla de piedra está acabada.', gordo: true);
         }
       case 'ensanche':
@@ -404,7 +489,7 @@ extension Evolucion on Aldea {
     for (var k = 0; k < pisadas.length; k++) {
       if (pisadas[k] > 0) pisadas[k] = (pisadas[k] * .93).floor();
     }
-    talados.removeWhere((_, d) => dia - d > 30);
+    talados.removeWhere((k, d) => dia - d > (tiene(Ventaja.rebrote) ? 4 : 30) && !dentro(Punto(terreno.bosque[k].$1, terreno.bosque[k].$2)));
   }
 
   void _pisa(Punto p) {
@@ -421,7 +506,7 @@ extension Evolucion on Aldea {
 
   /// Las familias van juntas y primero las que tienen menores; luego, el resto. Quien no cabe duerme junto al fuego.
   void _reparteCamas() {
-    final l = [for (final c in casas) if (c.camas > 0) c]..sort((a, b) => b.camas != a.camas ? b.camas - a.camas : a.parcela - b.parcela), libres = {for (final c in l) c: c.camas}, familias = <int, List<Persona>>{};
+    final l = [for (final c in casas) if (camasDe(c) > 0) c]..sort((a, b) => camasDe(b) != camasDe(a) ? camasDe(b) - camasDe(a) : a.parcela - b.parcela), libres = {for (final c in l) c: camasDe(c)}, familias = <int, List<Persona>>{};
     for (final p in gente) {
       (familias[[p.id, if (p.pareja >= 0) p.pareja, ...p.padres].reduce(min)] ??= []).add(p);
     }
@@ -442,7 +527,7 @@ extension Evolucion on Aldea {
         }
         p
           ..hogar = c.parcela
-          ..plaza = c.camas - libres[c]!;
+          ..plaza = camasDe(c) - libres[c]!;
         libres[c] = libres[c]! - 1;
       }
     }
@@ -450,6 +535,9 @@ extension Evolucion on Aldea {
       if (p.hace == Hace.duerme) p.destino = null;
     }
   }
+
+  /// Las camas de una casa, con literas o sin ellas.
+  int camasDe(Casa c) => c.camas == 0 || !tiene(Ventaja.literas) ? c.camas : c.camas + (c.que == Edificio.tienda ? 1 : 2);
 
   Casa? casaDe(Persona p) => p.hogar < 0 ? null : casas.where((c) => c.parcela == p.hogar && c.hecha).firstOrNull;
 
@@ -634,7 +722,7 @@ extension Evolucion on Aldea {
       }
     }
     for (final t in muro) {
-      if ((t.sitio.x - 28).abs() > 1 && (t.sitio.y - 28).abs() > 1) r[_celda(t.sitio)] = 1;
+      if (!t.roto && (t.sitio.x - 28).abs() > 1 && (t.sitio.y - 28).abs() > 1) r[_celda(t.sitio)] = 1;
     }
     for (final c in casas) {
       final m = c.que == Edificio.hoguera ? .6 : c.que == Edificio.tienda ? .9 : 1.4, o = c.sitio;
@@ -647,8 +735,17 @@ extension Evolucion on Aldea {
     return r;
   }
 
+  /// Por un tramo caído se pasa. Una vez por paso se mira cuáles son.
+  void _miraHuecos() {
+    var n = 0;
+    for (final t in muro) {
+      n = (n * 3 + (t.roto ? 1 : 0)) & 0xFFFFFFF;
+    }
+    _huecos = n;
+  }
+
   void _mideSuelo() {
-    final firma = casas.fold(radio, (n, c) => (n * 31 + c.parcela * 16 + c.que.index) & 0xFFFFFFF);
+    final firma = casas.fold(radio + _huecos * 64, (n, c) => (n * 31 + c.parcela * 16 + c.que.index) & 0xFFFFFFF);
     if (firma == _firmaSuelo) return;
     _firmaSuelo = firma;
     _campos.clear();

@@ -149,12 +149,12 @@ Widget _hecho(Aldea a, Hecho h, bool primero, bool abierto, VoidCallback abre, v
 /// La época de ahora, lo que da y lo que falta para la siguiente.
 Widget _epoca(Aldea a) {
   final e = a.epoca, sigue = a.siguienteEpoca;
-  return _Pliego('epoca', 'Sois: ${e.nombre.toLowerCase()}', sigue == null ? e.texto : '${a.pide(sigue).where((x) => x.$2).length} de ${a.pide(sigue).length} pasos para ser ${sigue.nombre.toLowerCase()}', [
+  return _Pliego('epoca', 'Sois: ${e.nombre.toLowerCase()}', sigue == null ? e.texto : '${a.faltaPara(sigue).where((x) => x.$2).length} de ${a.faltaPara(sigue).length} pasos para ser ${sigue.nombre.toLowerCase()}', [
     Text('${e.texto}.${e.da.isEmpty ? '' : ' ${e.da}.'}', style: ax(Letra.texto)),
     if (sigue != null) ...[
       const SizedBox(height: 10),
       Text('Para ser ${sigue.nombre.toLowerCase()}, todo esto a la vez:', style: ax(Letra.boton)),
-      for (final (t, hecho, cuanto) in a.pide(sigue))
+      for (final (t, hecho, cuanto) in a.faltaPara(sigue))
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

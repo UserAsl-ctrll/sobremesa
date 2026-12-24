@@ -430,7 +430,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
             const SizedBox(height: 10),
             Boton('Pedírselo', a.puedeProponerle(p) ? () => di(a.proponle(p, o).$2) : null, key: const ValueKey('pideselo'), sub: a.puedeProponerle(p) ? 'Puede decir que no. Si acepta, irá de buena gana diez días' : 'Ya se lo has pedido hace poco'),
             const SizedBox(height: 8),
-            Boton('Mandárselo', () => di(a.ordena(p, o)), key: const ValueKey('mandaselo'), fuerte: false, sub: 'Irá seguro. Y no se le olvidará'),
+            Boton('Mandárselo', () => di(a.obliga(p, o)), key: const ValueKey('mandaselo'), fuerte: false, sub: 'Irá seguro. Y no se le olvidará'),
           ], viva: true)
         else if (!cambia)
           Boton('Cambiar de oficio', () {
@@ -449,7 +449,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
                     toque();
                     return pinta();
                   }
-                  o == p.oficio ? di('Sigue en ${o.nombre.toLowerCase()}.') : di(a.ordena(p, o));
+                  o == p.oficio ? di('Sigue en ${o.nombre.toLowerCase()}.') : di(a.obliga(p, o));
                 }, key: ValueKey('a_${o.name}'), fuerte: p.oficio == o),
               ),
           ]),

@@ -859,7 +859,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       final va = ritmo == 4;
       return _TarjetaAhora(
         icono: a.ataque || a.guerra ? 'i_calavera' : 'i_sol',
-        texto: a.espera,
+        texto: a.esperando,
         boton: a.ataque || a.guerra ? (ritmo == 0 ? 'Seguir' : 'Parar') : va ? 'Parar' : 'Dejar pasar el rato',
         fuerte: ritmo == 0,
         urge: a.ataque || a.guerra,
