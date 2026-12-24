@@ -24,6 +24,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Para jugar un duelo con alguien que está a tu lado, sin wifi.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Para encontrar en la misma wifi la partida que han abierto tus amigos.</string>
 	<key>LSRequiresIPhoneOS</key>

@@ -11,9 +11,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior, DeviceGestureSettings;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'memoria.dart';
+import 'polvora_cadena_reglas.dart';
 import 'polvora_cuaderno.dart';
 import 'polvora_escena.dart';
 import 'polvora_traje.dart';
@@ -24,11 +26,14 @@ import 'polvora_reglas.dart';
 import 'polvora_salon.dart';
 import 'polvora_viaje.dart';
 import 'red.dart';
+import 'red_cerca.dart';
+import 'red_lejos.dart';
 import 'sonido.dart';
 
 part 'polvora_album.dart';
 part 'polvora_aventura.dart';
 part 'polvora_duelo.dart';
+part 'polvora_cadena.dart';
 part 'polvora_mazmorra.dart';
 part 'polvora_menu.dart';
 

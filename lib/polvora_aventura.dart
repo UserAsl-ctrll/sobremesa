@@ -731,7 +731,7 @@ class _Epilogo extends StatelessWidget {
 
 // ---------------------------------------------------------------- En el menú
 
-extension on _PolvoraPantallaState {
+extension on _RetosPantallaState {
   Future<void> _aventura() async {
     toque('palanca');
     await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AventuraPantalla(memoria: m)));
@@ -777,9 +777,7 @@ class _Avance extends StatelessWidget {
   Widget build(BuildContext context) => Barra(v.hecho / Viaje.total);
 }
 
-extension on _MasPantallaState {
-  static int _dia(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
-
+extension on _RetosPantallaState {
   Future<void> _hoy(Viaje v, int dia) async {
     toque('palanca');
     final (c, banda) = Viaje.reto(dia, v);
@@ -809,7 +807,7 @@ extension on _MasPantallaState {
 
   /// Un combate distinto cada día, con una banda prestada. Aparece al salir de la Caja.
   Widget? _tarjetaHoy() {
-    final v = AventuraPantalla.guardada(m), dia = _dia(DateTime.now());
+    final v = AventuraPantalla.guardada(m), dia = diaDeHoy();
     if (v == null || v.cap == 0) return null;
     final ganado = m.numero('polvora_hoy', 0) == dia, n = m.numero('polvora_hoy', 0) >= dia - 1 ? m.numero('polvora_seguidos', 0) : 0;
     return _Modo('hoy', 'El combate de hoy', ganado ? 'Ganado. Mañana, otro. ${n == 1 ? 'Llevas un día' : 'Llevas $n días seguidos'}' : 'Banda prestada. Ganas cuatro monedas', [(ganado ? 'moneda' : 'relampago', 0)], () => _hoy(v, dia));

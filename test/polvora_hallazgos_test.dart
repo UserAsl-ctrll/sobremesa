@@ -270,6 +270,7 @@ void main() {
         }
         await t.tap(find.byTooltip('Volver'));
         await t.pumpAndSettle();
+        await toca(t, 'retos');
         await toca(t, 'aventura');
         await toca(t, 'parada0');
         while (clave('pelea').evaluate().isEmpty) {

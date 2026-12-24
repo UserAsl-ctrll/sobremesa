@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -218,6 +219,19 @@ void main() {
       }
     });
   }
+  testWidgets('la invitación se pega entera; si lo copiado no lo es, se dice', (t) async {
+    var copiado = 'la lista de la compra';
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async => c.method == 'Clipboard.getData' ? {'text': copiado} : null);
+    String? va;
+    await pon(t, (_) => MaterialApp(home: Builder(builder: (c) => TextButton(onPressed: () async => va = await Navigator.push(c, MaterialPageRoute<String>(builder: (_) => const EscribeInvitacion())), child: const Text('va')))));
+    await t.tap(find.text('va'));
+    await t.pumpAndSettle();
+    await toca(t, 'pegar');
+    expect(find.textContaining('no es una invitación'), findsOneWidget);
+    copiado = invitacion('BCDFGH');
+    await toca(t, 'pegar');
+    expect(va, 'BCDFGH');
+  });
   testWidgets('no se ve la banda del rival mientras se coloca, ni se toca lo suyo', (t) async {
     final d = Falso(1);
     await pon(t, (m) => app(DueloPantalla(duelo: d, memoria: m)));

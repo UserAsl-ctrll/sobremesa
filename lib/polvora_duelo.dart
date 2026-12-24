@@ -26,10 +26,22 @@ Future<void> _frases(BuildContext context, Duelo d) => showModalBottomSheet<void
       ),
     );
 
+/// Por dónde se juega con el móvil de otra persona.
+enum Camino {
+  lejos('Por internet', 'Mándale una invitación, esté donde esté', 'Invitar', 'Tengo una invitación', 'Le mandas un código por donde quieras y entra desde su casa. Los dos necesitáis internet.'),
+  cerca('Por Bluetooth', 'Uno al lado del otro, sin wifi ni cobertura', 'Abrir duelo', 'Unirme', 'Los dos móviles cerca y con el Bluetooth encendido. No hace falta wifi ni internet.'),
+  wifi('Por la wifi', 'Los dos en la misma wifi, sin internet', 'Abrir duelo', 'Unirme', 'Los dos móviles en la misma wifi, o uno en la zona wifi del otro. No hace falta internet.');
+
+  const Camino(this.nombre, this.sub, this.abre, this.entra, this.como);
+  final String nombre, sub, abre, entra, como;
+  static List<Camino> get hay => [if (hayInternet) lejos, if (hayBluetooth) cerca, wifi];
+}
+
 /// Abrir un duelo o entrar en uno.
 class DueloEntrada extends StatefulWidget {
-  const DueloEntrada({super.key, required this.memoria});
+  const DueloEntrada({super.key, required this.memoria, this.camino = Camino.wifi});
   final Memoria memoria;
+  final Camino camino;
   static const clave = 'polvora_red';
   @override
   State<DueloEntrada> createState() => _DueloEntradaState();
@@ -39,6 +51,8 @@ class _DueloEntradaState extends State<DueloEntrada> {
   Memoria get m => widget.memoria;
   late final _nombre = TextEditingController(text: Yo.nombreEn(m));
   String? _error;
+  bool _abriendo = false;
+  Camino get por => widget.camino;
 
   @override
   void dispose() {
@@ -53,10 +67,10 @@ class _DueloEntradaState extends State<DueloEntrada> {
     return false;
   }
 
-  Future<void> _entra(Duelo d, [String? codigo]) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DueloPantalla(duelo: d, memoria: m, codigo: codigo)));
+  Future<void> _entra(Duelo d, [String? codigo]) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DueloPantalla(duelo: d, memoria: m, camino: por, codigo: codigo)));
 
   Future<void> _abre() async {
-    if (!_conNombre()) return;
+    if (_abriendo || !_conNombre()) return;
     toque('palanca');
     Partida? p;
     if (m.aMedias(DueloEntrada.clave) case final s?) {
@@ -69,31 +83,64 @@ class _DueloEntradaState extends State<DueloEntrada> {
         m.guarda(DueloEntrada.clave, null);
       }
     }
-    final r = await redes();
-    if (r.isEmpty) return _falla('No estás en ninguna wifi. Conéctate a una o comparte la de tu móvil.');
     final d = DueloAbierto(Yo.de(m, _nombre.text), sigue: p, partes: _partesDuelo(m), alGuardar: (x) => m.guarda(DueloEntrada.clave, x));
-    try {
-      await d.abre();
-    } catch (_) {
-      d.dispose();
-      return _falla('No se ha podido abrir el duelo. Prueba otra vez en unos segundos.');
-    }
     if (!mounted) return d.dispose();
-    _falla(null);
-    await _entra(d, codigoDe(r.first));
+    setState(() {
+      _abriendo = true;
+      _error = null;
+    });
+    String? codigo, falla;
+    try {
+      codigo = await _pon(d);
+    } on NoSePuede catch (e) {
+      falla = e.por;
+    } catch (_) {
+      falla = 'No se ha podido abrir el duelo. Prueba otra vez en unos segundos.';
+    }
+    if (mounted) setState(() => _abriendo = false);
+    if (falla != null || !mounted) {
+      d.dispose();
+      return _falla(falla);
+    }
+    await _entra(d, codigo);
+  }
+
+  /// Deja el duelo abierto y devuelve el código para entrar, si hace falta.
+  Future<String?> _pon(DueloAbierto d) async {
+    switch (por) {
+      case Camino.lejos:
+        return (await d.abrePor(Sala.new)).codigo;
+      case Camino.cerca:
+        await d.abrePor(Faro.new);
+        return null;
+      case Camino.wifi:
+        final r = await redes();
+        if (r.isEmpty) throw const NoSePuede('No estás en ninguna wifi. Conéctate a una o comparte la de tu móvil.');
+        await d.abre();
+        return codigoDe(r.first);
+    }
   }
 
   Future<void> _une() async {
     if (!_conNombre()) return;
     toque('palanca');
     _falla(null);
-    final a = await Navigator.push<InternetAddress>(context, MaterialPageRoute(builder: (_) => const BuscaDuelo()));
-    if (a != null && mounted) await _entra(DueloInvitado(Yo.de(m, _nombre.text), a));
+    final yo = Yo.de(m, _nombre.text);
+    switch (por) {
+      case Camino.lejos:
+        final c = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const EscribeInvitacion()));
+        if (c != null && mounted) await _entra(DueloInvitado.por(yo, () => ViaLejos.entra(c)));
+      case Camino.cerca:
+        await _entra(DueloInvitado.por(yo, entraCerca));
+      case Camino.wifi:
+        final a = await Navigator.push<InternetAddress>(context, MaterialPageRoute(builder: (_) => const BuscaDuelo()));
+        if (a != null && mounted) await _entra(DueloInvitado(yo, a));
+    }
   }
 
   @override
   Widget build(BuildContext context) => _Marco(
-        titulo: 'Duelo en dos móviles',
+        titulo: por.nombre,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -103,14 +150,12 @@ class _DueloEntradaState extends State<DueloEntrada> {
             const SizedBox(height: 6),
             _Letras(clave: 'nombre', control: _nombre, largo: 12, alCambiar: (_) => _error == null ? null : _falla(null)),
             if (_error case final e?) Padding(padding: const EdgeInsets.only(top: 10), child: Text(e, textAlign: TextAlign.center, style: tx(17, color: sangre))),
-            const SizedBox(height: 18),
-            _Reglamento(m, tablero: true),
-            const SizedBox(height: 16),
-            BotonNoche('Abrir duelo', _abre, key: const ValueKey('abrir'), alto: 58, letra: 23),
-            const SizedBox(height: 10),
-            BotonNoche('Unirme', _une, key: const ValueKey('unirme'), color: borde, alto: 58, letra: 23),
             const SizedBox(height: 22),
-            Text('Los dos móviles en la misma wifi, o uno en la zona wifi del otro. No hace falta internet.\n\nCada cual ve sus piezas abajo.', style: tx(17)),
+            BotonNoche(_abriendo ? 'Abriendo…' : por.abre, _abriendo ? null : _abre, key: const ValueKey('abrir'), alto: 58, letra: 23),
+            const SizedBox(height: 10),
+            BotonNoche(por.entra, _abriendo ? null : _une, key: const ValueKey('unirme'), color: borde, alto: 58, letra: 23),
+            const SizedBox(height: 22),
+            Text(por.como, textAlign: TextAlign.center, style: tx(17)),
           ]),
         ),
       );
@@ -136,6 +181,51 @@ class _Letras extends StatelessWidget {
         style: grandes ? tx(38, color: oro).copyWith(letterSpacing: 10) : tx(28, color: oro),
         decoration: const InputDecoration(counterText: '', filled: true, fillColor: noche2, border: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: borde)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: borde, width: 3)), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: oro, width: 3))),
         onChanged: alCambiar,
+      );
+}
+
+/// Entrar con la invitación de alguien: pegándola o escribiendo el código.
+class EscribeInvitacion extends StatefulWidget {
+  const EscribeInvitacion({super.key});
+  @override
+  State<EscribeInvitacion> createState() => _EscribeInvitacionState();
+}
+
+class _EscribeInvitacionState extends State<EscribeInvitacion> {
+  String? _error;
+
+  Future<void> _pega() async {
+    toque('carta');
+    final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text, c = t == null ? null : codigoEn(t);
+    if (!mounted) return;
+    c == null ? setState(() => _error = 'Lo que has copiado no es una invitación. Copia el mensaje entero y prueba otra vez.') : Navigator.pop(context, c);
+  }
+
+  void _escribe(String t) {
+    if (_error != null) setState(() => _error = null);
+    if (t.length < largoSala) return;
+    final c = codigoEn(t);
+    c == null ? setState(() => _error = 'Ese código no puede ser. Son $largoSala letras, sin vocales.') : Navigator.pop(context, c);
+  }
+
+  @override
+  Widget build(BuildContext context) => _Marco(
+        titulo: 'Tengo una invitación',
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Center(child: Dibujo('torre', 84, bando: 1)),
+            const SizedBox(height: 14),
+            Text('Copia el mensaje que te han mandado y pégalo aquí.', textAlign: TextAlign.center, style: tx(19)),
+            const SizedBox(height: 16),
+            BotonNoche('Pegar invitación', _pega, key: const ValueKey('pegar'), alto: 58, letra: 22),
+            const SizedBox(height: 34),
+            Text('O escribe el código', textAlign: TextAlign.center, style: tx(17, color: cian)),
+            const SizedBox(height: 8),
+            _Letras(clave: 'escribe', largo: largoSala, grandes: true, alCambiar: _escribe),
+            if (_error case final e?) Padding(padding: const EdgeInsets.only(top: 10), child: Text(e, textAlign: TextAlign.center, style: tx(17, color: _alerta))),
+          ]),
+        ),
       );
 }
 
@@ -224,7 +314,8 @@ class _LateState extends State<_Late> with SingleTickerProviderStateMixin {
 
 /// Espera a que llegue alguien y mantiene la partida mientras los dos sigan.
 class DueloPantalla extends StatefulWidget {
-  const DueloPantalla({super.key, required this.duelo, required this.memoria, this.codigo});
+  const DueloPantalla({super.key, required this.duelo, required this.memoria, this.camino = Camino.wifi, this.codigo});
+  final Camino camino;
   final Duelo duelo;
   final Memoria memoria;
   final String? codigo;
@@ -271,6 +362,16 @@ class _DueloPantallaState extends State<DueloPantalla> {
     setState(() {});
   }
 
+  Future<void> _manda(BuildContext boton, String codigo) async {
+    toque('palanca');
+    final caja = boton.findRenderObject()! as RenderBox;
+    try {
+      await SharePlus.instance.share(ShareParams(text: invitacion(codigo), sharePositionOrigin: caja.localToGlobal(Offset.zero) & caja.size));
+    } catch (_) {
+      // Sin nada con que mandarla queda el código, que está a la vista.
+    }
+  }
+
   Future<void> _volver() async {
     if (d.estado != null && d.cerrada == null && !d.acabado) {
       final si = await showModalBottomSheet<bool>(
@@ -315,12 +416,22 @@ class _DueloPantallaState extends State<DueloPantalla> {
               child: _Aviso(hijos: [
                 const _Late(child: Dibujo('peon', 96)),
                 const SizedBox(height: 16),
-                Text(d.lado == 0 ? 'Esperando rival…' : 'Entrando…', textAlign: TextAlign.center, style: tx(26, color: oro)),
+                Text(d.lado == 0 ? 'Esperando rival…' : widget.camino == Camino.cerca ? 'Buscando el duelo…' : 'Entrando…', textAlign: TextAlign.center, style: tx(26, color: oro)),
+                const SizedBox(height: 16),
+                Text(d.lado == 1
+                    ? (widget.camino == Camino.cerca ? 'Acerca los móviles. La otra persona tiene que haber abierto el duelo.' : 'La otra persona tiene que estar en el juego.')
+                    : switch (widget.camino) {
+                        Camino.lejos => 'Manda la invitación. El duelo empieza en cuanto entre.',
+                        Camino.cerca => 'En el otro móvil: Pólvora, «Con tu amigo», «Por Bluetooth», «Unirme».',
+                        Camino.wifi => 'En el otro móvil: Pólvora, «Con tu amigo», «Por la wifi», «Unirme». Si no aparece, este es el código:',
+                      }, textAlign: TextAlign.center, style: tx(17)),
                 if (widget.codigo case final c?) ...[
-                  const SizedBox(height: 22),
-                  Text('En el otro móvil: Pólvora, «Con alguien», «En dos móviles», «Unirme». Si no aparece, este es el código:', textAlign: TextAlign.center, style: tx(17)),
                   const SizedBox(height: 10),
                   FittedBox(fit: BoxFit.scaleDown, child: Text(c.split('').join(' '), key: const ValueKey('codigo'), style: tx(58, color: cian))),
+                  if (widget.camino == Camino.lejos) ...[
+                    const SizedBox(height: 18),
+                    Builder(builder: (b) => SizedBox(width: double.infinity, child: BotonNoche('Mandar invitación', () => _manda(b, c), key: const ValueKey('mandar'), alto: 58, letra: 22))),
+                  ],
                 ],
               ]),
             ),

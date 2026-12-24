@@ -1,17 +1,21 @@
 name: sobremesa
 description: "Póker, Pólvora y Empalizada: tres juegos para la sobremesa."
 publish_to: 'none'
-version: 0.30.0+30
+version: 0.31.0+31
 
 environment:
   sdk: ^3.14.4
 
 dependencies:
   audioplayers: ^6.8.1
+  bluetooth_low_energy_android: ^6.2.1
+  bluetooth_low_energy_darwin: ^6.2.1
+  bluetooth_low_energy_platform_interface: ^6.2.1
   flutter:
     sdk: flutter
   flutter_svg: ^2.6.0
   material_ui: ^1.1.0
+  share_plus: ^13.3.1
   shared_preferences: ^2.5.6
   wakelock_plus: ^1.8.2
 

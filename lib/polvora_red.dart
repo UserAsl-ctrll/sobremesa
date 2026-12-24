@@ -15,6 +15,9 @@ import 'red.dart';
 const puertoDuelo = 47114;
 const frases = ['¡Desenfunda!', 'Te tiembla el pulso.', 'Buen tiro.', 'Eso ha dolido.', 'Así no se apunta.', 'Te espero al amanecer.'];
 
+/// Lo que se manda a la otra persona. Quien la recibe puede pegarla entera.
+String invitacion(String codigo) => '¿Un duelo a Pólvora? Abre Sobremesa y entra en Pólvora, «Con tu amigo», «Por internet», «Tengo una invitación». Allí pega este mensaje.\n\n$codigo';
+
 typedef Orden = List<Object?>;
 
 /// Un extremo del duelo. Las pantallas no saben si es el que abre o el que entra.
@@ -80,6 +83,16 @@ class DueloAbierto extends Duelo {
   late final _puerta = Puerta(alLlegar: _oye, alCortar: _seCorta, conocido: (c) => c == _c);
 
   Future<void> abre({int enPuerto = puertoDuelo}) => _puerta.abre(enPuerto);
+
+  /// Abrir por internet o por Bluetooth.
+  Future<T> abrePor<T extends Boca>(T Function(Puerta) f) async {
+    final b = f(_puerta);
+    _boca = b;
+    await b.abre();
+    return b;
+  }
+
+  Boca? _boca;
   int? get enPuerto => _puerta.numero;
 
   @override
@@ -175,12 +188,18 @@ class DueloAbierto extends Duelo {
   void dispose() {
     super.dispose();
     _puerta.cierra();
+    _boca?.cierra();
   }
 }
 
 class DueloInvitado extends Duelo {
   DueloInvitado(Yo yo, InternetAddress donde, {int enPuerto = puertoDuelo, Duration paciencia = const Duration(minutes: 3)}) : super(1, yo) {
     _enlace = Enlace(donde, enPuerto, saluda: yo.saludo, alLlegar: _oye, alCambiar: _avisa, paciencia: paciencia);
+  }
+
+  /// Entrar por internet o por Bluetooth.
+  DueloInvitado.por(Yo yo, Future<Via> Function() llama, {Duration paciencia = const Duration(minutes: 3)}) : super(1, yo) {
+    _enlace = Enlace.por(llama, saluda: yo.saludo, alLlegar: _oye, alCambiar: _avisa, paciencia: paciencia);
   }
   late final Enlace _enlace;
   @override

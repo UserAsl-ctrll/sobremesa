@@ -1,4 +1,5 @@
-/// Jugar entre móviles por la wifi, sin servidor: un mensaje JSON por línea, de móvil a móvil.
+/// Jugar entre móviles: un mensaje JSON por línea, de móvil a móvil. Por dónde van los mensajes lo decide una `Via`:
+/// la wifi de casa está aquí, internet en `red_lejos.dart` y el Bluetooth en `red_cerca.dart`.
 /// Un juego nuevo solo necesita su número de puerto, una `Puerta` para quien abre y un `Enlace` para quien entra.
 library;
 
@@ -52,20 +53,53 @@ class Llegada {
   }
 }
 
-/// Una conexión que habla en líneas de JSON y se da cuenta de que el otro lado ya no está.
-class Cable {
-  Cable(this._s, {required this.alLlegar, required this.alCortar}) {
+/// Por dónde viajan los mensajes entre dos móviles.
+abstract class Via {
+  Stream<List<int>> get llega;
+  void manda(List<int> x);
+
+  /// Espera a que haya salido todo lo mandado.
+  Future<void> vacia();
+  void cierra();
+
+  /// Cada cuánto se dice «sigo aquí».
+  Duration get pulso => const Duration(seconds: 4);
+}
+
+/// Otra entrada a la partida de quien abre, además de la wifi. Lleva a la `Puerta` a quien llega.
+abstract class Boca {
+  Future<void> abre();
+  void cierra();
+}
+
+class ViaWifi extends Via {
+  ViaWifi(this._s) {
     try {
       _s.setOption(SocketOption.tcpNoDelay, true);
     } catch (_) {}
     _s.done.catchError((Object _) {});
-    _s.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).listen(_lee, onError: (Object _) => corta(), onDone: corta, cancelOnError: true);
-    _pulso = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (_oido.elapsedMilliseconds > 13000) return corta();
+  }
+  final Socket _s;
+  @override
+  Stream<List<int>> get llega => _s.cast<List<int>>();
+  @override
+  void manda(List<int> x) => _s.add(x);
+  @override
+  Future<void> vacia() => _s.flush();
+  @override
+  void cierra() => _s.destroy();
+}
+
+/// Una conexión que habla en líneas de JSON y se da cuenta de que el otro lado ya no está.
+class Cable {
+  Cable(this._s, {required this.alLlegar, required this.alCortar}) {
+    _s.llega.transform(const Utf8Decoder(allowMalformed: true)).listen(_lee, onError: (Object _) => corta(), onDone: corta, cancelOnError: true);
+    _pulso = Timer.periodic(_s.pulso, (_) {
+      if (_oido.elapsedMilliseconds > _s.pulso.inMilliseconds * 3.25) return corta();
       manda({'t': 'pulso'});
     });
   }
-  final Socket _s;
+  final Via _s;
   final void Function(Cable, Mensaje) alLlegar;
   final void Function(Cable) alCortar;
   final _oido = Stopwatch()..start();
@@ -94,7 +128,7 @@ class Cable {
   void manda(Mensaje m) {
     if (!vivo) return;
     try {
-      _s.write('${jsonEncode(m)}\n');
+      _s.manda(utf8.encode('${jsonEncode(m)}\n'));
     } catch (_) {
       corta();
     }
@@ -104,7 +138,7 @@ class Cable {
     if (!vivo) return;
     vivo = false;
     _pulso.cancel();
-    _s.destroy();
+    _s.cierra();
     alCortar(this);
   }
 
@@ -115,9 +149,9 @@ class Cable {
     vivo = false;
     _pulso.cancel();
     try {
-      await _s.flush().timeout(const Duration(seconds: 1));
+      await _s.vacia().timeout(const Duration(seconds: 1));
     } catch (_) {}
-    _s.destroy();
+    _s.cierra();
     alCortar(this);
   }
 }
@@ -142,14 +176,15 @@ class Puerta {
       return;
     }
     _s = s;
-    s.listen(_llega, onError: (Object _) {}, onDone: () {
+    s.listen((x) => llega(ViaWifi(x)), onError: (Object _) {}, onDone: () {
       // El sistema puede cerrar la puerta si la app pasa un rato en segundo plano.
       if (!_cerrada) Timer(const Duration(seconds: 1), () => _cerrada ? null : abre(s.port).catchError((Object _) {}));
     });
   }
 
-  void _llega(Socket s) {
-    if (_cables.length > 30) return s.destroy();
+  /// Alguien llega, por donde sea.
+  void llega(Via s) {
+    if (_cerrada || _cables.length > 30) return s.cierra();
     final c = Cable(s, alLlegar: alLlegar, alCortar: (c) {
       _cables.remove(c);
       if (!_cerrada) alCortar(c);
@@ -168,13 +203,27 @@ class Puerta {
   }
 }
 
+/// No se puede entrar, y se sabe por qué: se le dice a quien juega.
+class NoSePuede implements Exception {
+  const NoSePuede(this.por);
+  final String por;
+}
+
+/// Quien abrió volverá: se sigue llamando un rato.
+class AunNo implements Exception {
+  const AunNo();
+}
+
 /// El móvil que entra: saluda, y si se corta vuelve a entrar solo.
 class Enlace {
-  Enlace(this.donde, this.puerto, {required this.saluda, required this.alLlegar, required this.alCambiar, this.paciencia = const Duration(seconds: 60)}) {
+  Enlace(InternetAddress donde, int puerto, {required Mensaje saluda, required void Function(Mensaje) alLlegar, required void Function() alCambiar, Duration paciencia = const Duration(seconds: 60)})
+      : this.por(() async => ViaWifi(await Socket.connect(donde, puerto, timeout: const Duration(seconds: 4))), saluda: saluda, alLlegar: alLlegar, alCambiar: alCambiar, paciencia: paciencia);
+
+  /// Entrar por otro camino. `llama` abre una vía nueva cada vez que hace falta.
+  Enlace.por(this.llama, {required this.saluda, required this.alLlegar, required this.alCambiar, this.paciencia = const Duration(seconds: 60)}) {
     _conecta();
   }
-  final InternetAddress donde;
-  final int puerto;
+  final Future<Via> Function() llama;
   final Mensaje saluda;
   final void Function(Mensaje) alLlegar;
   final void Function() alCambiar;
@@ -191,9 +240,15 @@ class Enlace {
 
   Future<void> _conecta() async {
     try {
-      final s = await Socket.connect(donde, puerto, timeout: const Duration(seconds: 4));
-      if (_muerto || cerrada != null) return s.destroy();
+      final s = await llama();
+      if (_muerto || cerrada != null) return s.cierra();
       _c = Cable(s, alLlegar: _oye, alCortar: (_) => _reintenta())..manda(saluda);
+    } on AunNo {
+      if (_muerto || cerrada != null) return;
+      if (_sin.elapsed > paciencia) return _cierra('Quien te ha invitado no está en el juego. Avísale y prueba otra vez.');
+      _t = Timer(const Duration(seconds: 3), _conecta);
+    } on NoSePuede catch (e) {
+      _dentro ? _reintenta() : _cierra(e.por);
     } catch (_) {
       _reintenta();
     }
@@ -294,7 +349,7 @@ class Hallada {
 Future<Hallada?> pregunta(InternetAddress a, int enPuerto, {Duration espera = const Duration(milliseconds: 700)}) async {
   try {
     final s = await Socket.connect(a, enPuerto, timeout: espera), r = Completer<Hallada?>();
-    final c = Cable(s, alCortar: (_) => r.isCompleted ? null : r.complete(), alLlegar: (_, m) {
+    final c = Cable(ViaWifi(s), alCortar: (_) => r.isCompleted ? null : r.complete(), alLlegar: (_, m) {
       if (m['t'] == 'soy' && !r.isCompleted) r.complete(Hallada(a, '${m['nombre']}', (m['cara'] as int).clamp(0, cuantasCaras - 1), m['cuantos'] as int, m['empezada'] as bool));
     })
       ..manda({'t': 'quien'});

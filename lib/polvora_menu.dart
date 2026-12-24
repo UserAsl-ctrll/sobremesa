@@ -197,18 +197,14 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             const SizedBox(height: 14),
             _tarjetaMovil(),
             const SizedBox(height: 14),
-            _Modo('alguien', 'Con alguien', 'En este móvil o cada cual en el suyo', const [('caballo', 0), ('caballo', 1)], () => _va(ConAlguienPantalla(memoria: m))),
+            _Modo('alguien', 'Con tu amigo', hayInternet ? 'Por internet, por Bluetooth o en este móvil' : 'Por Bluetooth, por la wifi o en este móvil', const [('caballo', 0), ('caballo', 1)], () => _va(ConAlguienPantalla(memoria: m))),
             const SizedBox(height: 12),
-            _tarjetaAventura(),
+            _Modo('retos', 'Retos', 'Acertijos, contrarreloj, mazmorra y aventura', const [('reloj', 0)], () => _va(RetosPantalla(memoria: m))),
             const SizedBox(height: 12),
-            _Modo('mazmorra', 'La mazmorra', MazmorraPantalla.resumen(m), const [('rey', 0)], () => _va(MazmorraPantalla(memoria: m))),
-            const SizedBox(height: 12),
-            _Modo('mas', 'Más', _hayHoy ? 'El combate de hoy, partidas cortas y escuela' : 'Partidas cortas, escuela y hallazgos', const [('peon', 0)], () => _va(MasPantalla(memoria: m))),
+            _Modo('mas', 'Más', _hallados(m).isEmpty ? 'Escuela' : 'Escuela y hallazgos', const [('peon', 0)], () => _va(MasPantalla(memoria: m))),
           ]),
         ),
       );
-
-  bool get _hayHoy => (AventuraPantalla.guardada(m)?.cap ?? 0) > 0;
 }
 
 /// La partida guardada en `k`, o una nueva. Pregunta si hay una a medias; sin respuesta, nada.
@@ -285,7 +281,7 @@ class _Fila extends StatelessWidget {
       ]);
 }
 
-/// Con otra persona: primero en qué tablero, luego en qué móvil.
+/// Con otra persona: por dónde se juega y, debajo, con qué reglas.
 class ConAlguienPantalla extends StatefulWidget {
   const ConAlguienPantalla({super.key, required this.memoria});
   final Memoria memoria;
@@ -297,23 +293,26 @@ class _ConAlguienPantallaState extends State<ConAlguienPantalla> with _Duelista 
   @override
   Memoria get m => widget.memoria;
 
-  Future<void> _red() async {
+  Future<void> _red(Camino c) async {
     if (!await _sabe() || !mounted) return;
-    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DueloEntrada(memoria: m)));
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DueloEntrada(memoria: m, camino: c)));
     Sonido.musica('musica');
   }
 
   @override
   Widget build(BuildContext context) => _Marco(
-        titulo: 'Con alguien',
+        titulo: 'Con tu amigo',
         partes: _partesDuelo(m),
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final c in Camino.hay) ...[
+              _Modo('red_${c.name}', c.nombre, c.sub, [(switch (c) { Camino.lejos => 'dama', Camino.cerca => 'alfil', Camino.wifi => 'torre' }, 0), (switch (c) { Camino.lejos => 'dama', Camino.cerca => 'alfil', Camino.wifi => 'torre' }, 1)], () => _red(c)),
+              const SizedBox(height: 12),
+            ],
             _Modo('duo', 'En este móvil', 'Cara a cara, con el móvil en medio', const [('caballo', 0), ('caballo', 1)], () => _abre('polvora_duo', () => _pequeno(m) ? Partida.duelo(personas: 2, partes: _partesDuelo(m)) : Partida.grande(personas: 2, partes: _partesDuelo(m)))),
             const SizedBox(height: 12),
-            _Modo('red', 'En dos móviles', 'En la misma wifi, sin internet', const [('torre', 0), ('torre', 1)], _red),
-            const SizedBox(height: 28),
+            const SizedBox(height: 16),
             _Reglamento(m, tablero: true, alCambiar: () => setState(() {})),
           ]),
         ),
@@ -341,7 +340,40 @@ mixin _Duelista<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// Lo que no hace falta de entrada: el combate de hoy, las partidas cortas y lo que se colecciona.
+/// Otras maneras de jugar tú solo, de la más corta a la más larga.
+class RetosPantalla extends StatefulWidget {
+  const RetosPantalla({super.key, required this.memoria});
+  final Memoria memoria;
+  @override
+  State<RetosPantalla> createState() => _RetosPantallaState();
+}
+
+class _RetosPantallaState extends State<RetosPantalla> {
+  Memoria get m => widget.memoria;
+  void _refresca() => mounted ? setState(() {}) : null;
+  Future<void> _va(Widget w) async {
+    toque('papel');
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => w));
+    _refresca();
+  }
+
+  @override
+  Widget build(BuildContext context) => _Marco(
+        titulo: 'Retos',
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+          for (final w in [
+            _Modo('cadena', 'Cadena de almas', CadenaPantalla.resumen(m), const [('caballo', 0)], () => _va(CadenaPantalla(memoria: m))),
+            ?_tarjetaHoy(),
+            _Modo('mazmorra', 'La mazmorra', MazmorraPantalla.resumen(m), const [('rey', 0)], () => _va(MazmorraPantalla(memoria: m))),
+            _Modo('duelos', 'Partidas cortas', 'Tableros pequeños: duelo a rondas y asalto', const [('torre', 1)], () => _va(DuelosPantalla(memoria: m))),
+            _tarjetaAventura(),
+          ])
+            Padding(padding: const EdgeInsets.only(bottom: 12), child: w),
+        ]),
+      );
+}
+
+/// Lo que no es jugar: aprender y lo que se colecciona.
 class MasPantalla extends StatefulWidget {
   const MasPantalla({super.key, required this.memoria});
   final Memoria memoria;
@@ -363,8 +395,6 @@ class _MasPantallaState extends State<MasPantalla> {
         titulo: 'Más',
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
           for (final w in [
-            ?_tarjetaHoy(),
-            _Modo('duelos', 'Partidas cortas', 'Tableros pequeños: duelo a rondas y asalto', const [('torre', 1)], () => _va(DuelosPantalla(memoria: m))),
             _Modo('escuela', 'Escuela', 'Cómo se mueve cada pieza, en un minuto', const [('peon', 0)], () => _escuela(context, m)),
             if (_hallados(m).isNotEmpty) _Modo('album', 'Hallazgos', '${_hallados(m).length} de ${Hazana.values.length} descubiertos', [(_hallados(m).last.dibujo, 0)], () => _va(AlbumPantalla(memoria: m))),
             _Modo('cuaderno', 'Cuaderno de pruebas', 'Para ver cómo le va a quien lo prueba', const [('cuaderno', 0)], () => _va(CuadernoPantalla(memoria: m))),

@@ -14,11 +14,15 @@ import 'package:sobremesa/aldea.dart';
 import 'package:sobremesa/aldea_mapa.dart';
 import 'package:sobremesa/aldea_reglas.dart' hide Viaje;
 import 'package:sobremesa/polvora.dart';
+import 'package:sobremesa/polvora_cadena_reglas.dart';
 import 'package:sobremesa/polvora_mazmorra_reglas.dart';
+import 'package:sobremesa/polvora_red.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 import 'package:sobremesa/polvora_viaje.dart';
 import 'package:sobremesa/poquer.dart' hide Partida;
 import 'package:sobremesa/portada.dart';
+import 'package:sobremesa/red.dart' as red;
+import 'package:sobremesa/red_lejos.dart';
 
 import 'ayuda.dart';
 import 'ayuda_aldea.dart';
@@ -129,12 +133,18 @@ void main() {
         await toca(t, 'nivel_movil');
         await foto(t, 'p_nivel');
         await toca(t, 'entendido');
+        servidorSalas = 'wss://ejemplo.invalid';
+        addTearDown(() => servidorSalas = '');
         await toca(t, 'alguien');
         await foto(t, 'p_alguien');
         Navigator.of(t.element(clave('duo'))).pop();
         await t.pumpAndSettle();
         await toca(t, 'mas');
         await foto(t, 'p_mas');
+        await t.tap(find.byTooltip('Volver'));
+        await t.pumpAndSettle();
+        await toca(t, 'retos');
+        await foto(t, 'p_retos');
         await toca(t, 'duelos');
         await foto(t, 'p_duelos');
         // La mazmorra: al entrar, con una carta en la mano, con un jefe, el mazo, el premio y los dos finales.
@@ -158,6 +168,25 @@ void main() {
           await foto(t, 'p_mazmorra_${k.name}');
         }
         await t.pumpWidget(const SizedBox());
+        // Cadena de almas: el menú, un nivel, sin salida y el contrarreloj acabado.
+        SharedPreferences.setMockInitialValues({'polvora_cadena': 21, 'polvora_cadena_crono': 7});
+        await pon(t, (m) => _app(CadenaPantalla(memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'p_cadena');
+        await toca(t, 'serie');
+        await foto(t, 'p_cadena_nivel');
+        final cadena = Cadena.nivel(21);
+        while (!cadena.atascada) {
+          final c = cadena.destinos.last;
+          await toca(t, 'c$c');
+          cadena.come(c);
+        }
+        await foto(t, 'p_cadena_sin');
+        final suya = await pon(t, (m) => const SizedBox(), tam: tam, letra: letra);
+        await t.pumpWidget(_app(CadenaJuego(memoria: suya, modo: ModoCadena.crono, segundos: 1)));
+        await foto(t, 'p_cadena_crono');
+        await t.pump(const Duration(seconds: 1));
+        await t.pumpAndSettle();
+        await foto(t, 'p_cadena_fin');
         SharedPreferences.setMockInitialValues({});
         // El tablero de 8 × 8: al empezar, con todo, poniendo una barrera, en jaque y al acabar.
         final g = Partida.grande(personas: 1, semilla: 4, partes: Parte.grande(0));
@@ -216,8 +245,15 @@ void main() {
           ..fase = Fase.tienda;
         await pon(t, (m) => _app(PolvoraJuego(partida: p, memoria: m, clave: 'polvora')), tam: tam, letra: letra);
         await foto(t, 'p_tienda');
-        await pon(t, (m) => _app(DueloEntrada(memoria: m)), tam: tam, letra: letra);
-        await foto(t, 'p_duelo');
+        for (final c in Camino.values) {
+          await pon(t, (m) => _app(DueloEntrada(key: UniqueKey(), memoria: m, camino: c)), tam: tam, letra: letra);
+          await foto(t, 'p_duelo_${c.name}');
+          await pon(t, (m) => _app(DueloPantalla(key: UniqueKey(), duelo: DueloAbierto(const red.Yo('identificador', 'Ana', 1)), memoria: m, camino: c, codigo: c == Camino.cerca ? null : 'BCDFGH')), tam: tam, letra: letra);
+          await foto(t, 'p_espera_${c.name}');
+        }
+        await pon(t, (m) => _app(const EscribeInvitacion()), tam: tam, letra: letra);
+        await t.enterText(clave('escribe'), 'ABCDEF');
+        await foto(t, 'p_invitacion');
         await pon(t, (m) => _app(AlbumPantalla(memoria: m)), tam: tam, letra: letra);
         await foto(t, 'p_album');
         await t.pumpWidget(const SizedBox());

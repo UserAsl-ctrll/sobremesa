@@ -1,13 +1,13 @@
 # Sobremesa
 
-Tres juegos en una app Flutter para Android e iOS. Sin cuentas, sin anuncios y sin servidor: el póker y los duelos de Pólvora entre móviles van por la wifi, de uno a otro.
+Tres juegos en una app Flutter para Android e iOS. Sin cuentas y sin anuncios. El póker entre móviles va por la wifi. Los duelos de Pólvora, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
 La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 ![Pantallas](docs/pantallas.png)
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas y partidas cortas en tableros pequeños | 1 contra el móvil, o 2, cada cual en el suyo o los dos en uno; a solas, también la aventura, la mazmorra, el combate de hoy y un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
 | **Empalizada** | Simulador de gobierno. Un valle entero en invierno, dieciocho personas con memoria, un muro y zombis fuera. Siempre hay una frase que dice qué pasa y un botón que lo hace. Vives entre ellas con tu propio personaje: hablas, prometes, regalas y te ganas a cada una, o te haces enemigos. Aprenden solas y hay animales. Tú llevas la economía y las decisiones gordas; la aldea crece sola, de cuatro tiendas a una villa de piedra. Democracia, dictadura o comunismo, facciones que se organizan solas, máquinas en las puertas, expediciones a las que puedes ir en persona y otras tres aldeas que puedes visitar, hasta la primavera. Lo que viven les cambia el carácter, cada cual entiende las noticias a su manera y tiene sus propios planes, y hasta cinco inviernos separados por años | 1 |
 | **Póker** | Se aprende jugando: ocho clases y consejos en plena partida. Seis tipos con fichas de mentira, mesa de fieltro y tomates que volar. Quien queda en último lugar paga prenda | 1 contra hasta cinco rivales de la app, sin internet; de 2 a 6 en un solo móvil que se pasa; o cada cual con el suyo en la misma wifi |
 
@@ -62,7 +62,9 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Tablero de 8 × 8: cuántas barreras (`cuantosMuros`), cuándo dan las doce (`doce`) y cuánto sube o baja el nivel (`Partida.ajusta`) | `lib/polvora_reglas.dart`; después, `dart run herramientas/polvora.dart grande 40` |
 | Menús de Pólvora | `lib/polvora_menu.dart` |
 | Letra, botones, cajas y decorados de todo lo que no es el tablero, a píxel como él | `lib/polvora_traje.dart`. Un icono nuevo son unas filas de letras más en `iconos`, en `lib/polvora_sprites.dart` |
-| La mazmorra: cartas (`Truco`), mazo de empezar (`inicial`), sótanos, vidas y dureza (`niveles`) | `lib/polvora_mazmorra_reglas.dart`, y después `dart run herramientas/mazmorra.dart`. La pantalla, `lib/polvora_mazmorra.dart` |
+| Por dónde viajan los mensajes entre móviles | Cada camino es una `Via`: la wifi, en `lib/red.dart`; internet, en `lib/red_lejos.dart`; Bluetooth, en `lib/red_cerca.dart`. El servidor de internet, `servidor/sala.js` |
+| Los acertijos de Pólvora: cómo se hacen y lo difíciles que son | `lib/polvora_cadena_reglas.dart`. La pantalla, `lib/polvora_cadena.dart` |
+| La mazmorra: cartas (`Truco`), quién baja, con qué mazo y qué maña (`Maestro`), encargos (`Encargo`), sótanos, vidas y dureza (`niveles`) | `lib/polvora_mazmorra_reglas.dart`, y después `dart run herramientas/mazmorra.dart`. La pantalla, `lib/polvora_mazmorra.dart` |
 | Cuánto se despista la app en cada nivel de Pólvora | `cabezas` y `Cabeza.para` en `lib/polvora_reglas.dart` |
 | Pantallas de la aventura | `lib/polvora_aventura.dart` |
 | Quién vuelve a ayudar o a vengarse (`Cuenta`), las apuestas (`encargo`), la crónica y las siguientes vueltas (`Viaje.otra`) | `lib/polvora_viaje.dart` |
@@ -81,7 +83,7 @@ Para añadir otro juego: sus reglas, su pantalla, una escena más en `Portada` y
 
 El móvil que abre la mesa (`Anfitrion`) reparte, lleva las reglas y escucha en el puerto 47113. Los demás (`Invitado`) mandan lo que tocan y reciben
 solo lo que su asiento puede ver (`Mesa.vista`), un JSON por línea. Las pantallas no saben cuál de los dos tienen delante: usan `Silla`.
-Para jugar por internet haría falta una tercera `Silla` y un servidor que haga de anfitrión.
+El póker va solo por la wifi.
 
 ### De dónde sale la profundidad de Pólvora
 
@@ -99,11 +101,18 @@ En la aventura es parecido:
 `Viaje.tino` va de 0 a 12: sube al ganar sin perder a nadie y baja con cada derrota. De él salen cuántas jugadas ve la app y cuánta gente trae, y desde 4, también lo que sabe hacer.
 Antes de cada combate se dice cómo van a jugar. La medida que hay que cuidar es cuántas veces gana a la primera quien empieza: ningún combate debería bajar de la mitad.
 
+Dejar una partida contra el móvil con ocho jugadas o más cuenta como perdida (`abandonoDesde`), y se avisa antes.
+
 ### Cómo está medida La mazmorra
 
 Un rey solo baja nueve sótanos con un mazo de cartas que mueven como las piezas. Todo está a la vista, así que lo que se mide es cuánto piensa quien juega.
-Con 160 bajadas simuladas en el primer nivel: a lo loco no sale nadie, mirando una carta sale el 3 %, y mirando dos, el 73 %. Los sótanos donde más se cae son el 6 y el 9, los de jefe.
-Cada vez que se sale, la siguiente bajada es más dura: en el último nivel, mirando dos cartas sale el 22 %. Son jugadores simulados, no personas.
+Con 80 bajadas simuladas del Rey sin trono en el primer nivel: a lo loco no sale nadie, mirando una carta sale el 3 %, y mirando dos, el 69 %. Los sótanos donde más se cae son el 6 y el 9, los de jefe.
+Cada vez que se sale, la siguiente bajada es más dura: en el último nivel, mirando dos cartas sale el 21 %, y con La Relojera, el 43 %. Son jugadores simulados, no personas.
+
+### Cómo se hacen los acertijos
+
+`Cadena.de` camina hacia delante dejando a alguien en cada parada, y se queda solo con los tableros que tienen una única solución. Con el mismo número sale siempre el mismo,
+así que no hay nada que guardar ni que descargar, y el de hoy es igual para todo el mundo. La dificultad se mide jugando al azar: en el nivel 4 sale el 47 % de las veces y en el 25, el 3 %.
 
 ### Probar Pólvora con alguien
 
@@ -120,12 +129,28 @@ La app no hace trampas: `valora` piensa con `Arena.ciega`, que no destapa el aza
 
 Para añadir un arma, una ley o un premio: un valor más en su `enum`, su caso en las reglas y su dibujo con el mismo nombre en `lib/polvora_sprites.dart`. El compilador avisa de lo que falte.
 
+### El servidor para jugar por internet
+
+`servidor/sala.js` es un Worker de Cloudflare con un Durable Object por sala. Junta a dos móviles por un código de seis letras y pasa lo que dice uno al otro: no sabe jugar ni guarda la partida.
+Las reglas siguen en el móvil de quien abre, igual que por la wifi. La sala se borra al cerrar el duelo o a las tres horas.
+
+```sh
+cd servidor && npx wrangler dev                                                # en este ordenador
+SALAS=ws://localhost:8787 flutter test test/polvora_lejos_test.dart            # las pruebas, contra él
+cd servidor && npx wrangler deploy                                             # publicarlo
+flutter build apk --dart-define=SALAS=wss://polvora-salas.TU-CUENTA.workers.dev   # la app, con su dirección
+```
+
+Sin `SALAS`, la app no enseña «Por internet».
+
 ### Cómo va un duelo de Pólvora en dos móviles
 
 Quien abre (`DueloAbierto`, puerto 47114) guarda la partida buena. Cada toque es una orden (`['mueve', 12, 7]`, `['compra', 3]`): `Partida.vale` dice si se puede
 y `Partida.hace` la cumple. Los dos móviles cumplen las mismas órdenes en el mismo orden y, como el azar sale de la semilla, llegan a la misma partida.
 La puja de cada cual no se reparte hasta que están las dos. Si uno se corta, al volver recibe la partida entera.
 Quien entra juega arriba en las reglas y se ve abajo en la pantalla: `Arena.vuelta` gira solo lo que se dibuja.
+
+Por Bluetooth, quien abre se anuncia (`Faro`) y quien entra se conecta al más cercano (`entraCerca`). Los mensajes se parten en trozos, porque caben pocas letras cada vez.
 
 Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un `Enlace` para quien entra. `Rastreador` busca partidas y lee códigos.
 
@@ -139,7 +164,7 @@ dart run herramientas/polvora.dart grande 40              # 8 × 8: cuánto gana
 dart run herramientas/polvora.dart profundidad             # opciones por turno, remontadas y recetas que se usan
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
 dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la primera, combate a combate, quien empieza (o normal, experto)
-dart run herramientas/mazmorra.dart 160 0                # La mazmorra: hasta dónde llega cada tipo de jugador, por nivel (0 a 3)
+dart run herramientas/mazmorra.dart 160 0 0              # La mazmorra: hasta dónde llega cada tipo de jugador, por nivel (0 a 3) y por quién baja (0 a 3)
 dart run herramientas/aldea.dart                          # cuánto dura la aldea con nueve formas de gobernar. Al final se puede poner suave, duro o cruel
 dart run herramientas/aldea.dart cronica 3                # la historia entera de una partida
 dart run herramientas/poquer.dart                         # cuánto gana la app al póker contra varias formas de jugar
