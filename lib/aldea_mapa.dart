@@ -308,6 +308,7 @@ class MapaPintor extends CustomPainter {
 
     // ---- Los árboles de cerca. Se apuntan ya: su sombra va debajo de todo y su copa, encima.
     final copas = <(Offset, double, int, int)>[], tocones = <(Offset, int)>[], piedras = <(Offset, int)>[], tu = deP(m.donde(Mundo.tu, a.yo.sitio)), buscada = a.persona(m.elegida);
+    final muro = [for (final q in a.muro) ondula(q.sitio, a.radio)];
     for (final (k, (x, y, talla)) in a.terreno.bosque.indexed) {
       final o = Offset(x, y);
       if (talla < 0 || !ve(o)) continue;
@@ -318,7 +319,7 @@ class MapaPintor extends CustomPainter {
         piedras.add((o, k));
       } else {
         // Donde se ha levantado algo, el árbol estorba: no se pinta.
-        if (mios && (a.casas.any((h) => (h.sitio.x - x).abs() < 2.7 && (h.sitio.y - y).abs() < 2.7) || a.muro.isNotEmpty && a.muro.any((q) => (q.sitio.x - x).abs() < 1.6 && (q.sitio.y - y).abs() < 1.6) || a.enCasa(Especie.gallina) + a.enCasa(Especie.cabra) > 0 && (Animales.corral.x - x).abs() < 1.9 && (Animales.corral.y - y).abs() < 2.7)) continue;
+        if (mios && (a.casas.any((h) => (h.sitio.x - x).abs() < 2.7 && (h.sitio.y - y).abs() < 2.7) || muro.any((q) => (q - o).distanceSquared < 4.6) || a.enCasa(Especie.gallina) + a.enCasa(Especie.cabra) > 0 && (Animales.corral.x - x).abs() < 1.9 && (Animales.corral.y - y).abs() < 2.7)) continue;
         copas.add((o, .56 + .12 * talla, m.valle.variante(x, y, k), k));
       }
     }

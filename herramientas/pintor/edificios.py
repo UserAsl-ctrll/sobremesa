@@ -264,7 +264,7 @@ def hoguera(L):
         if i!=1: tronco(L,cos(g)*2.05,sin(g)*2.05,1.35,.19,g+pi/2,i+3)
 def obra(L,k):
     """Un solar en obras, de 0 (recién trazado) a 3 (a falta de rematar)."""
-    a,b=2.8,2.75;rr=L.r;L.mancha(suave([(cos(g)*(a+.55)*rr.uniform(.93,1.08),sin(g)*(b+.5)*rr.uniform(.93,1.08)) for g in np.arange(16)*.3927]),(140,112,80),235,.08)
+    a,b=2.8,2.75;rr=L.r;L.mancha(suave([(cos(g)*(a+.55)*rr.uniform(.84,1.14),sin(g)*(b+.5)*rr.uniform(.84,1.14)) for g in np.arange(30)*.20944]),(150,124,92),205,.16)
     for _ in range(50): L.mancha(circ(rr.uniform(-a,a),rr.uniform(-b,b),rr.uniform(.02,.07)),(98,76,56),170)
     if k==0:
         [L.tinta(linea(p,q),.03,235,(232,214,170)) for p,q in (((-a,-b),(a,-b)),((a,-b),(a,b)),((a,b),(-a,b)),((-a,b),(-a,-b)))]

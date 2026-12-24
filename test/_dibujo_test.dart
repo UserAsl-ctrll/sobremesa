@@ -119,4 +119,35 @@ void main() {
       });
     });
   }
+  for (final (nombre, dia, hora, e, k) in [('s_granja', 2, 11.0, 15.0, Sitio.granja), ('s_barrio', 2, 11.0, 15.0, Sitio.barrio), ('s_hospital', 16, 11.0, 15.0, Sitio.hospital), ('s_cuartel', 2, 11.0, 15.0, Sitio.cuartel), ('s_faro', 2, 11.0, 15.0, Sitio.faro), ('s_horda', 20, 11.0, 30.0, null)]) {
+    testWidgets('sitio $nombre', (t) async {
+      await t.runAsync(() async {
+        await cargaLetras();
+        await Texturas.carga();
+        final a = Aldea(semilla: 5);
+        while (a.final_ == null && (k == null ? !(a.dia > 10 && a.zombis.length > 8 && a.zombis.where((z) => z.sitio.a(const Punto(28, 28)) < 18).length > 4) : a.dia < dia || a.hora < hora)) {
+          a.asuntos.isNotEmpty ? a.responde(0) : a.tic();
+        }
+        debugPrint('$nombre dia ${a.dia} hora ${a.hora} zombis ${a.zombis.length} ${a.final_}');
+        const s = Size(390, 844);
+        final m = Mundo(a, 3)..finura = 2;
+        debugPrint('zombis en ${a.zombis.map((z) => '${z.tipo.name} ${z.sitio.x.round()},${z.sitio.y.round()}').join(' ')}');
+        final v = m.valle;
+        m.vista = k == null ? deP(a.zombis.reduce((p, q) => p.sitio.a(const Punto(28, 28)) < q.sitio.a(const Punto(28, 28)) ? p : q).sitio) : v.sitio(k);
+        for (final (n, _) in a.lugares.indexed) {
+          a.marcas['visto$n'] = 1;
+        }
+        m.escala = e;
+        for (var j = 0; j < 30; j++) {
+          final g = ui.PictureRecorder();
+          MapaPintor(m, quieto: true).paint(Canvas(g), s);
+          g.endRecording().dispose();
+        }
+        await foto(nombre, 780, 1688, (c) {
+          c.scale(2);
+          MapaPintor(m, quieto: true).paint(c, s);
+        });
+      });
+    });
+  }
 }

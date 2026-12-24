@@ -2,7 +2,7 @@
     <!-- Para jugar al póker y a Pólvora entre móviles por la wifi. La app no se conecta a ningún servidor. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="Sobremesa"
+        android:label="${nombre}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

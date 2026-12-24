@@ -454,12 +454,11 @@ extension _Capas on MapaPintor {
       return l.isEmpty ? 0 : l.every((p) => p.hace == Hace.duerme) ? .4 : .95;
     }
 
+    // La noche multiplica: oscurece sin velar, así las sombras siguen siendo negras. Las luces aclaran esa capa y la templan.
     c
-      ..saveLayer(vista, Paint())
-      ..drawRect(vista, Paint()..color = const Color(0xFF14204A).withValues(alpha: .74 * n));
-    void luz(Offset o, double r, double f) => c.drawCircle(o, r, Paint()
-      ..blendMode = BlendMode.dstOut
-      ..shader = ui.Gradient.radial(o, r, [Colors.black.withValues(alpha: f), Colors.black.withValues(alpha: f * .62), Colors.transparent], const [0, .45, 1]));
+      ..saveLayer(vista, Paint()..blendMode = BlendMode.multiply)
+      ..drawRect(vista, Paint()..color = Color.lerp(Colors.white, const Color(0xFF43548F), n)!);
+    void luz(Offset o, double r, double f) => c.drawCircle(o, r, Paint()..shader = ui.Gradient.radial(o, r, [const Color(0xFFFFF4E2).withValues(alpha: f), const Color(0xFFFFE0B4).withValues(alpha: f * .62), const Color(0x00C98A5A)], const [0, .45, 1]));
     const casa = Offset(28, 28);
     final arde = a.madera > 0 && a.casas.any((x) => x.que == Edificio.hoguera && x.hecha);
     if (arde) luz(casa, 8.6 + .2 * sin(m.reloj * 7), .95);
