@@ -215,7 +215,7 @@ class Viaje {
     // Con algo que se estrena, la app también va con cuidado.
     final estrena = vuelta == 0 && cap == 0 && paso < 3, nuevo = p.nueva != null && vuelta == 0 && tino < 6, sabe = max(0, tino - 4);
     // Cada derrota quita un poco de peso al otro lado, y a quien gana siempre le ponen más.
-    final meta = estrena ? 0 : valor(banda) * (c.fuerza + .13 * sabe + (hecho < 4 ? -.12 * min(1, vuelta) : .04 * vuelta) + (p.dura ? .15 : 0) + (p.tipo == Tipo.jefe ? .06 * (tino - 6).clamp(-3, 1) : 0) - (nuevo ? .08 : 0) - .12 * min(3, intentos)) + cartuchos.length * .3 * sabe, tope = p.alto == 5 ? 7 : 9;
+    final meta = estrena ? 0 : valor(banda) * (c.fuerza + .13 * sabe + (hecho < 4 ? -.12 * min(1, vuelta) : .04 * vuelta) + (p.dura ? (cap == 0 ? -.1 : .15) : 0) + (p.tipo == Tipo.jefe ? .06 * (tino - 6).clamp(-3, 1) : 0) - (nuevo ? .08 : 0) - .12 * min(3, intentos)) + cartuchos.length * .3 * sabe, tope = p.alto == 5 ? 7 : 9;
     while (e.length < tope) {
       final falta = meta - valor(e), l = [for (final f in const [_p, _c, _a, _t]) if (f.valor <= falta && (f != _p || e.where((x) => x.f == _p).length < 5)) f];
       if (l.isEmpty) break;

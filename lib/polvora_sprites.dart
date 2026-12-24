@@ -817,6 +817,9 @@ const iconos = {
   // Los de la mazmorra.
   'llave': ['..tyyyt....', '.tyoooyt...', '.yo...oy...', '.yo...oy...', '.tyoooyt...', '..tyyyt....', '....y......', '....yyy....', '....y......', '....yyyy...', '....t......'],
   'corazon': ['...........', '.rrr...rrr.', 'rwwrr.rrrrr', 'rwrrrrrrrrr', 'rrrrrrrrrrr', 'rrrrrrrrrrq', '.rrrrrrrrq.', '..rrrrrrq..', '...rrrrq...', '....rrq....', '.....q.....'],
+  'reloj': ['..ooooooo..', '.oyyyyyyyo.', '..owwwwwo..', '..owtttwo..', '...owtwo...', '....oto....', '...owtwo...', '..owwtwwo..', '..owtttwo..', '.oyyyyyyyo.', '..ooooooo..'],
+  'engranaje': ['....yyy....', '.yy.yyy.yy.', '.yyyyyyyyt.', '..yyoooyt..', 'yyyo...oyyt', 'yyyo...oyyt', 'yyyo...oytt', '..yyoooyt..', '.yyyyyyyyt.', '.yt.yyt.tt.', '....ttt....'],
+  'escudo': ['.ccccccccc.', 'cwwwwwwwwwc', 'cwcccccccgc', 'cwccwwwccgc', 'cwccwwwccgc', 'cwccwwwccgc', 'cwcccwcccgc', '.cwcccccgc.', '..cwcccgc..', '...cwcgc...', '....ccc....'],
   // Los de los menús: once por once.
   'atras': ['...........', '....yy.....', '...yyy.....', '..yyy......', '.yyyyyyyyy.', 'yyyyyyyyyyt', '.yyyyyyyyyt', '..yyy.ttttt', '...yyy.....', '....yy.....', '.....t.....'],
   'adelante': ['...........', '.....yy....', '.....yyy...', '......yyy..', '.yyyyyyyyy.', '.yyyyyyyyyy', '.yyyyyyyyyt', '.ttttyyyt..', '.....yyyt..', '.....yyt...', '......t....'],

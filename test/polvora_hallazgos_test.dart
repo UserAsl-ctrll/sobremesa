@@ -8,6 +8,7 @@ import 'package:sobremesa/memoria.dart';
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_cuaderno.dart';
 import 'package:sobremesa/polvora_hazanas.dart';
+import 'package:sobremesa/polvora_escena.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 import 'package:sobremesa/polvora_viaje.dart';
 
@@ -210,6 +211,16 @@ void main() {
       await t.pumpAndSettle();
       expect(p.arena.bajas[0], 1);
       expect(t.takeException(), isNull);
+    });
+
+    test('el imán: gana la casilla buena que se roza, nunca la propia ni una lejana', () {
+      int a(double x, double y) => Escena.apunta(x, y, 5, 5, 20, {15, 21});
+      expect(a(.5, 3.5), 15);
+      expect(a(.9, 2.95), 15);
+      expect(a(.5, 4.1), 20);
+      expect(a(2.5, 2.5), 12);
+      expect(a(1.5, 5.1), 21);
+      expect(a(4, 9), -1);
     });
 
     testWidgets('tras perder se ve dónde se torció y se puede volver', (t) async {

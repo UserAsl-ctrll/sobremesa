@@ -12,6 +12,20 @@ int nivelDe(double tino) => 1 + tino.round().clamp(0, 11);
 /// La siguiente partida contra el móvil. Cada una abre una parte más del juego.
 Partida partidaGrande(Memoria m) => Partida.grande(personas: 1, tino: tinoDe(m), partes: Parte.grande(m.numero('polvora_grandes', 0)));
 
+/// Apunta una partida contra el móvil: quién gana, el nivel y lo que se abre. Devuelve el nivel de antes y el de ahora.
+/// Dejarla a medias cuenta como perderla, pero no abre nada nuevo.
+(int, int) apuntaGrande(Memoria m, Partida p) {
+  final antes = tinoDe(m), gana = p.arena.ganador == 0, k = gana ? 'polvora_gv' : 'polvora_gd';
+  ponTino(m, Partida.ajusta(antes, gana, p.arena.hechas));
+  m.ponNumero(k, m.numero(k, 0) + 1);
+  if (p.arena.ganador != null) m.ponNumero('polvora_grandes', m.numero('polvora_grandes', 0) + 1);
+  return (nivelDe(antes), nivelDe(tinoDe(m)));
+}
+
+/// Con menos jugadas no ha habido partida: se puede dejar sin que pase nada.
+const abandonoDesde = 8;
+bool cuentaDejarla(Partida p) => p.grande && p.personas == 1 && p.fase == Fase.juega && (p.arena.hechas >= abandonoDesde || p.arena.ganador != null);
+
 /// Lo que se estrena en la siguiente partida, si se estrena algo.
 Parte? estrenoDe(Memoria m) {
   final n = m.numero('polvora_grandes', 0);
@@ -209,7 +223,11 @@ Future<Partida?> _partidaDe(BuildContext context, Memoria m, String k, Partida F
     return nueva();
   }
   final sigue = await _preguntaSeguir(context, p);
-  return sigue == null ? null : (sigue ? p : nueva());
+  if (sigue == null) return null;
+  if (sigue) return p;
+  if (cuentaDejarla(p)) apuntaGrande(m, p);
+  m.guarda(k, null);
+  return nueva();
 }
 
 /// Un minuto de escuela, sin rival.

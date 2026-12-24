@@ -84,11 +84,86 @@ void main() {
       expect((m..acaba()).vida, Mazmorra.vidas - 1);
     });
 
+    test('las mañas: carta al primer muerto, mano larga, salto con premio y más mecha', () {
+      final d = _sala(mano: [Truco.cuchillo, Truco.cuchillo], rivales: [Rival(1, Ficha.peon, 32), Rival(2, Ficha.peon, 31)]);
+      d.juega(0, 32);
+      expect(d.mano.length, 2);
+      d.juega(0, 31);
+      expect(d.mano.length, 1);
+      expect(Mazmorra(1, 0, Maestro.estratega).mano.length, Mazmorra.enMano + 2);
+      final j = Mazmorra(1, 0, Maestro.jinete)
+        ..rey = 38
+        ..muros = {}
+        ..barriles = {}
+        ..mano = [Truco.salto]
+        ..rivales = [Rival(1, Ficha.peon, 25)];
+      j.juega(0, 25);
+      expect((j.rey, j.polvora), (25, Mazmorra.carga - 2 + 2));
+      expect(Mazmorra(1, 0, Maestro.relojera).mecha, Mazmorra(1).mecha + 1);
+      for (final x in Maestro.values) {
+        expect(x.mazo.length, 12, reason: x.nombre);
+      }
+    });
+
+    test('la reja cierra la trampilla hasta pisar el engranaje, y nadie la cruza', () {
+      final m = _sala(mano: [Truco.carrera, Truco.paso], rivales: [Rival(1, Ficha.torre, 8)])
+        ..rejas = {1, 3, 7, 8, 9}
+        ..engranaje = 32
+        ..rivales = [Rival(1, Ficha.torre, 14)];
+      expect(m.destinos(Truco.carrera), isNot(contains(8)));
+      expect(m.golpes(m.rivales.single), isNot(contains(8)));
+      m.juega(1, 32);
+      expect((m.rejas.length, m.engranaje), (0, -1));
+    });
+
+    test('un escudo del suelo aguanta hasta el primer golpe', () {
+      final m = _sala(mano: [Truco.paso], rivales: [Rival(1, Ficha.torre, 36)])..escudos = {37};
+      m.juega(0, 37);
+      expect((m.escudo, m.escudos.length), (true, 0));
+      m.acaba();
+      expect((m.escudo, m.vida, m.rasgunos), (false, Mazmorra.vidas, 0));
+    });
+
+    test('el encargo cumplido da dos premios', () {
+      for (final (golpes, premios) in const [(0, 2), (1, 1)]) {
+        final m = _sala(mano: [Truco.paso])
+          ..rey = 8
+          ..llave = true
+          ..encargo = Encargo.ileso
+          ..rasgunos = golpes;
+        m.juega(0, 2);
+        expect((m.momento, m.premios), (Momento.premio, premios));
+        for (var n = 0; n < premios; n++) {
+          expect(m.momento, Momento.premio);
+          m.elige(m.oferta.first);
+        }
+        expect((m.piso, m.momento), (1, Momento.juega));
+      }
+    });
+
+    test('todos los sótanos se pueden acabar a pie, también con reja', () {
+      for (var s = 1; s <= 60; s++) {
+        final m = Mazmorra(s, s % 4);
+        for (; m.piso < Mazmorra.sotanos - 1; m..momento = Momento.premio..premios = 1..elige(null)) {
+          expect(m.rejas.isNotEmpty, m.conRejas);
+          expect(m.rejas.contains(m.engranaje) || m.tapa(m.engranaje < 0 ? m.rey : m.engranaje), isFalse);
+          expect(m.rivales.where((r) => m.tapa(r.en)), isEmpty);
+        }
+      }
+    });
+
     test('lo que se marca en rojo es donde de verdad te dan', () {
       for (var s = 1; s <= 40; s++) {
-        final m = Mazmorra(s, s % 4), rojo = m.peligro;
+        final m = Mazmorra(s, s % 4);
+        if (s.isEven) {
+          m
+            ..momento = Momento.premio
+            ..premios = 1
+            ..elige(null);
+        }
+        final rojo = m.peligro;
         for (var i = 0; i < Mazmorra.casillas; i++) {
-          if (m.muros.contains(i) || m.barriles.contains(i) || m.quien(i) != null) continue;
+          if (m.tapa(i) || m.quien(i) != null) continue;
           final n = m.copia()..rey = i;
           expect((n..acaba()).vida < Mazmorra.vidas, rojo.contains(i), reason: 'semilla $s, casilla $i');
         }
@@ -114,7 +189,7 @@ void main() {
             }
             expect(m.cartas, antes);
           }
-          expect({for (final r in m.rivales) r.en, m.rey, ...m.muros, ...m.barriles}.length, m.rivales.length + 1 + m.muros.length + m.barriles.length, reason: 'semilla $s');
+          expect({for (final r in m.rivales) r.en, m.rey, ...m.muros, ...m.barriles, ...m.rejas}.length, m.rivales.length + 1 + m.muros.length + m.barriles.length + m.rejas.length, reason: 'semilla $s');
           final x = jsonEncode(m.aJson());
           expect(jsonEncode(Mazmorra.deJson(jsonDecode(x) as Map<String, dynamic>).aJson()), x);
         }
@@ -141,9 +216,36 @@ void main() {
     await toca(t, 'carta0');
     await toca(t, 'c2');
     expect(find.text('¿Qué te llevas?'), findsOneWidget);
+    // Sin un rasguño: el encargo da para dos.
+    await toca(t, 'oferta0');
     await toca(t, 'oferta0');
     final n = MazmorraPantalla.guardada(m2)!;
-    expect((n.piso, n.cartas), (1, x.cartas + 1));
+    expect((n.piso, n.cartas), (1, x.cartas + 2));
+  });
+
+  testWidgets('con el dedo: se lleva al rey y se gasta la carta barata; se lleva una carta y ataca', (t) async {
+    final x = _sala(mano: [Truco.carrera, Truco.paso, Truco.cuchillo], rivales: [Rival(1, Ficha.peon, 27)]);
+    SharedPreferences.setMockInitialValues({'polvora_mazmorra:a_medias': jsonEncode(x.aJson())});
+    final m = await pon(t, (m) => MaterialApp(home: MazmorraPantalla(memoria: m)));
+    await arrastra(t, 'c38', 'c32');
+    var y = MazmorraPantalla.guardada(m)!;
+    expect((y.rey, y.polvora, '${y.mano}'), (32, Mazmorra.carga - 1, '${[Truco.carrera, Truco.cuchillo]}'));
+    // Donde no llega ninguna, vuelve a su sitio.
+    await arrastra(t, 'c32', 'c0');
+    expect(MazmorraPantalla.guardada(m)!.rey, 32);
+    await arrastra(t, 'carta1', 'c27');
+    y = MazmorraPantalla.guardada(m)!;
+    expect((y.rey, y.rivales.length), (32, 0));
+  });
+
+  testWidgets('al llegar hondo se puede elegir quién baja', (t) async {
+    SharedPreferences.setMockInitialValues({'polvora_mazmorra_mejor': 5});
+    final m = await pon(t, (m) => MaterialApp(home: MazmorraPantalla(memoria: m)));
+    expect(find.text('Llega al sótano 7 para que baje.'), findsOneWidget);
+    await toca(t, 'quien_relojera');
+    expect(MazmorraPantalla.guardada(m), isNull);
+    await toca(t, 'quien_jinete');
+    expect(MazmorraPantalla.guardada(m)!.maestro, Maestro.jinete);
   });
 
   testWidgets('al caer se cuenta hasta dónde se ha llegado y se empieza otra', (t) async {

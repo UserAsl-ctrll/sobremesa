@@ -128,7 +128,7 @@ final capitulos = <Capitulo>[
       Parada(Tipo.pelea, 'El atajo', [
         ('', 'Un hueco entre dos tablas. Huele a oro y a problemas.'),
         ('Pipo', 'Voto por el oro.'),
-      ], barriles: 2, rival: [_p, _c, _c], dura: true, frase: 'Por aquí se paga.', despues: [('Pipo', '¿Veis? Siempre hay que votar por el oro.')]),
+      ], barriles: 2, rival: [_p, _p, _c], dura: true, frase: 'Por aquí se paga.', despues: [('Pipo', '¿Veis? Siempre hay que votar por el oro.')]),
     ],
     [
       Parada(Tipo.jefe, 'Los Mellizos', [

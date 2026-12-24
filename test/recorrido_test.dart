@@ -32,6 +32,7 @@ Mazmorra _enSotano(int semilla, int piso) {
   while (m.piso < piso) {
     m
       ..momento = Momento.premio
+      ..premios = 1
       ..elige(null);
   }
   return m;
@@ -137,7 +138,7 @@ void main() {
         await toca(t, 'duelos');
         await foto(t, 'p_duelos');
         // La mazmorra: al entrar, con una carta en la mano, con un jefe, el mazo, el premio y los dos finales.
-        for (final (k, x) in [('', Mazmorra(7)), ('_jefe', _enSotano(3, 2))]) {
+        for (final (k, x) in [('', Mazmorra(7)), ('_reja', _enSotano(3, 1)), ('_jefe', _enSotano(3, 2))]) {
           SharedPreferences.setMockInitialValues({'polvora_mazmorra:a_medias': jsonEncode(x.aJson())});
           await pon(t, (m) => _app(MazmorraPantalla(key: UniqueKey(), memoria: m)), tam: tam, letra: letra);
           await foto(t, 'p_mazmorra$k');
@@ -146,6 +147,9 @@ void main() {
         }
         await toca(t, 'mazo');
         await foto(t, 'p_mazmorra_mazo');
+        SharedPreferences.setMockInitialValues({'polvora_mazmorra_mejor': 6});
+        await pon(t, (m) => _app(MazmorraPantalla(key: UniqueKey(), memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'p_mazmorra_quien');
         for (final (k, x) in [(Momento.premio, 0), (Momento.muerto, 5), (Momento.libre, 8)]) {
           final n = _enSotano(3, x)..momento = k;
           if (k == Momento.premio) n.oferta = [Truco.reina, Truco.disparo, Truco.trago];

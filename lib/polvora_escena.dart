@@ -320,13 +320,14 @@ class Escena extends ChangeNotifier {
     }
     _letreros.removeWhere((l) => l.k >= 1);
     if (_dicho case (final x, final y, final t, final k)?) _dicho = k >= 1 ? null : (x, y, t, k + dt * .75);
+    _sigue(real);
     _temblor = max(0, _temblor - dt * 2.4);
     _fogonazo = max(0, _fogonazo - dt * 6);
     susto = max(0, susto - dt * 1.3);
     for (final b in [0, 1]) {
       vitores[b] = max(0, vitores[b] - dt * .9);
     }
-    if (_tareas.isEmpty && _chispas.isEmpty && _letreros.isEmpty && _dicho == null && _temblor == 0 && _fogonazo == 0 && susto == 0 && vitores[0] == 0 && vitores[1] == 0) _reloj.stop();
+    if (_cogida == null && _tareas.isEmpty && _chispas.isEmpty && _letreros.isEmpty && _dicho == null && _temblor == 0 && _fogonazo == 0 && susto == 0 && vitores[0] == 0 && vitores[1] == 0) _reloj.stop();
     notifyListeners();
   }
 
@@ -374,6 +375,9 @@ class Escena extends ChangeNotifier {
 
   /// La pieza que se está llevando, dónde va el dedo y sobre qué casilla.
   (int, double, double)? _cogida;
+
+  /// Dónde se ve: sigue al dedo con un poco de peso, y se inclina hacia donde va.
+  double _vx = 0, _vy = 0, _ladeo = 0, _alzada = 0;
   int _sobre = -1, _pulsada = -1;
 
   /// Casilla de la que se acaba de soltar una pieza que sí se mueve: su viaje empieza donde está el dedo.
@@ -390,20 +394,59 @@ class Escena extends ChangeNotifier {
     _pulsada = -1;
     _cogida = (i, x, y);
     _sobre = i;
+    _vx = _x(i) + .5;
+    _vy = _y(i) + .5;
+    _ladeo = _alzada = 0;
     _vibra(2);
+    _anda();
     notifyListeners();
   }
 
-  /// El dedo se mueve. Entrar en una casilla donde se puede ir se nota.
-  void lleva(double x, double y, bool Function(int) vale) {
+  /// La pieza va detrás del dedo. Encima de una casilla buena, la casilla tira de ella.
+  void _sigue(double dt) {
+    final c = _cogida;
+    if (c == null) return;
+    var x = c.$2, y = c.$3;
+    if (_sobre >= 0 && _iman) {
+      x += (_x(_sobre) + .5 - x) * .55;
+      y += (_y(_sobre) + .5 + _alza * .7 - y) * .55;
+    }
+    final k = 1 - exp(-dt * 26), dx = (x - _vx) * k;
+    _vx += dx;
+    _vy += (y - _vy) * k;
+    _alzada += (1 - _alzada) * (1 - exp(-dt * 20));
+    _ladeo += ((dt <= 0 ? 0.0 : dx / dt * .055).clamp(-.38, .38) - _ladeo) * (1 - exp(-dt * 14));
+  }
+
+  bool _iman = false;
+
+  /// La casilla que quiere quien lleva el dedo a `x`, `y`. Si roza una buena sin estar en otra buena ni en la suya, es esa.
+  static int apunta(double x, double y, int ancho, int alto, int de, Set<int> buenas) {
+    final i = x < 0 || y < 0 || x >= ancho || y >= alto ? -1 : y.floor() * ancho + x.floor();
+    if (buenas.contains(i) || i == de) return i;
+    var mejor = i, cerca = .82;
+    for (final b in buenas) {
+      final d = sqrt(pow(b % ancho + .5 - x, 2) + pow(b ~/ ancho + .5 - y, 2));
+      if (d < cerca) (mejor, cerca) = (b, d);
+    }
+    return mejor;
+  }
+
+  /// El dedo se mueve. Se nota al entrar en una casilla buena: más si hay a quien comer, y dos veces si allí hay peligro.
+  void lleva(double x, double y, Set<int> buenas, [Set<int> malas = const {}]) {
     final c = _cogida;
     if (c == null) return;
     _cogida = (c.$1, x, y);
-    final i = x < 0 || y < 0 || x >= ancho || y >= alto ? -1 : y.floor() * ancho + x.floor();
+    final i = apunta(x, y, ancho, alto, c.$1, buenas);
     if (i != _sobre) {
       _sobre = i;
-      if (i >= 0 && vale(i)) _vibra(1);
+      _iman = i != c.$1 && buenas.contains(i);
+      if (_iman) {
+        _vibra(_actores[i] != null ? 2 : 1);
+        if (malas.contains(i)) unawaited(espera(70).then((_) => _muerta || _sobre != i ? null : HapticFeedback.lightImpact()));
+      }
     }
+    _anda();
     notifyListeners();
   }
 
@@ -418,15 +461,16 @@ class Escena extends ChangeNotifier {
     final c = _cogida;
     _cogida = null;
     _sobre = -1;
+    _iman = false;
     if (c == null) return;
     final v = _actores[c.$1];
     if (v == null) return;
-    final x0 = v.x = c.$2 - .5, y0 = v.y = c.$3 - _alza - .5;
+    final x0 = v.x = _vx - .5, y0 = v.y = _vy - _alza * _alzada - .5;
     if (va) {
       _traida = c.$1;
       return notifyListeners();
     }
-    unawaited(_anima(150, (k) {
+    unawaited(_anima(190, (k) {
       final e = Curves.easeOutBack.transform(k);
       if (_actores[c.$1] == v) v..x = x0 + (_x(c.$1) - x0) * e..y = y0 + (_y(c.$1) - y0) * e;
     }));
@@ -1191,6 +1235,24 @@ class TableroPintor extends CustomPainter {
   /// Lo que hay entre el suelo y las piezas, para quien añada algo suyo al tablero.
   void bajo(Canvas c, double u) {}
 
+  /// Una flecha a píxeles de una casilla a otra. La del caballo dobla la esquina.
+  void camino(Canvas c, double u, int de, int a, Color k) {
+    final p = u / 16, q = Paint()..isAntiAlias = false, w = e.ancho;
+    final x0 = de % w + .5, y0 = de ~/ w + .5, x1 = a % w + .5, y1 = a ~/ w + .5, dx = (x1 - x0).abs(), dy = (y1 - y0).abs();
+    final puntos = dx == 0 || dy == 0 || dx == dy ? [(x0, y0), (x1, y1)] : [(x0, y0), dy > dx ? (x0, y1) : (x1, y0), (x1, y1)];
+    for (final (lado, color) in [(5, noche), (3, k)]) {
+      for (var n = 0; n < puntos.length - 1; n++) {
+        final (ax, ay) = puntos[n];
+        final (bx, by) = puntos[n + 1];
+        final pasos = (max((bx - ax).abs(), (by - ay).abs()) * 4).round();
+        for (var t = n == 0 ? 2 : 0; t <= pasos; t++) {
+          final x = (ax + (bx - ax) * t / pasos) * u, y = (ay + (by - ay) * t / pasos) * u;
+          c.drawRect(Rect.fromCenter(center: Offset(x, y), width: lado * p, height: lado * p), q..color = color);
+        }
+      }
+    }
+  }
+
   @override
   void paint(Canvas c, Size z) {
     final Lugar(:losa1, :losa2, canto: tierra) = lugares[lugar];
@@ -1292,7 +1354,8 @@ class TableroPintor extends CustomPainter {
     for (final (pieza, x, y, alfa) in e._estela) {
       _pieza(c, u, pieza, (x + .5) * u, (y + .5) * u - u * .04, alfa: alfa);
     }
-    // Por dónde anda el dedo.
+    // De dónde sale, el camino y por dónde anda el dedo.
+    if (e._cogida case (final j, _, _)? when e._iman) camino(c, u, j, e._sobre, (destinos[e._sobre] ?? false) ? sangre : hueso);
     if (e._cogida != null && e._sobre >= 0) {
       final i = e._sobre, r = Rect.fromLTWH(i % e.ancho * u, i ~/ e.ancho * u, u, u), va = destinos.containsKey(i) || zona.contains(i);
       caja(r.left, r.top, u, u, (va ? (destinos[i] ?? false ? sangre : cian) : gris).withValues(alpha: va ? .42 : .2));
@@ -1301,17 +1364,19 @@ class TableroPintor extends CustomPainter {
     double alturaDe(MapEntry<int, _Actor> x) => x.key == e._cogida?.$1 ? 99 : x.value.y;
     final orden = e._actores.entries.toList()..sort((a, b) => alturaDe(a).compareTo(alturaDe(b)));
     for (final MapEntry(key: i, value: a) in orden) {
-      if (e._cogida case (final j, final fx, final fy)? when j == i) {
-        // Va colgada del dedo, un poco más grande y con la sombra debajo.
+      if (e._cogida case (final j, _, _)? when j == i) {
+        // Va colgada del dedo, un poco más grande, con su sombra debajo, y en su casilla queda el hueco.
+        final fx = e._vx, fy = e._vy, l = 1 + .2 * e._alzada;
+        _pieza(c, u, a.pieza, (j % e.ancho + .5) * u, (j ~/ e.ancho + .5) * u - u * .04, alfa: .28);
         c.drawOval(Rect.fromCenter(center: Offset(fx * u, fy * u + u * .3), width: u * .6, height: u * .16), Paint()..color = const Color(0x880B0D2A));
-        _pieza(c, u, a.pieza, fx * u, (fy - Escena._alza) * u, sx: 1.18, sy: 1.18, nombre: e.nombra(a.pieza));
+        _pieza(c, u, a.pieza, fx * u, (fy - Escena._alza * e._alzada) * u, giro: e._ladeo, sx: l, sy: l, nombre: e.nombra(a.pieza));
         continue;
       }
       // Quien está elegido se levanta un poco. Los demás respiran, cada uno a su ritmo.
       final cae = e._cayendo[i] ?? 0, cy = (a.y + .5) * u + cae * u * 1.5, salto = a.salto + (sel == i && a.salto == 0 ? .1 : 0), baja = e._latido != null && (e._pulso + i * 5) % 8 < 4 ? 1 / 28 : 0;
       // En el mundo redondo, quien sale por un lado va entrando por el otro.
       for (final x in [a.x, if (e.redondo && a.x < 0) a.x + e.ancho, if (e.redondo && a.x > e.ancho - 1) a.x - e.ancho]) {
-        final miedo = avisos.contains(i) && a.salto == 0 && e._latido != null && (e._pulso + i).isEven ? d * .8 : 0.0;
+        final miedo = (avisos.contains(i) || e._iman && e._sobre == i) && a.salto == 0 && e._latido != null && (e._pulso + i).isEven ? d * .8 : 0.0;
         final fuera = max(0, max(-x, x - e.ancho + 1)), cx = (x + .5) * u + miedo, alfa = e.redondo ? a.alfa * max(0, 1 - fuera * 1.4) : a.alfa;
         if (alfa <= 0) continue;
         if (cae == 0) c.drawOval(Rect.fromCenter(center: Offset(cx, cy + u * .4), width: u * (esForzudo(a.pieza) ? .92 : .7) / (1 + salto), height: u * .16), Paint()..color = const Color(0x550B0D2A));

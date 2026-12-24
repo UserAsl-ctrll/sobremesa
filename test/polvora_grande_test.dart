@@ -247,4 +247,29 @@ void main() {
       expect(v.arena.hechas, 0);
     });
   });
+
+  group('Dejar una partida a medias', () {
+    Partida aMedias(int jugadas) {
+      final p = Partida.grande(personas: 1, semilla: 4, partes: Parte.grande(0)), z = Random(2);
+      while (p.arena.hechas < jugadas) {
+        final l = [for (final m in p.arena.jugadas) if (p.arena.juega(m).ganador == null) m];
+        p.aplica(l[z.nextInt(l.length)]);
+      }
+      return p;
+    }
+
+    for (final (n, pierde) in const [(abandonoDesde, true), (2, false)]) {
+      testWidgets('con $n jugadas ${pierde ? 'cuenta como derrota y baja el nivel' : 'no pasa nada'}', (t) async {
+        SharedPreferences.setMockInitialValues({'polvora_tino': 50, 'polvora_grandes': 4, 'polvora_grande:a_medias': jsonEncode(aMedias(n).aJson())});
+        final m = await pon(t, (m) => MaterialApp(home: PolvoraPantalla(memoria: m)));
+        await toca(t, 'grande');
+        expect(find.text('Si empiezas otra, esta cuenta como perdida.'), pierde ? findsOneWidget : findsNothing);
+        await toca(t, 'de_cero');
+        expect(m.numero('polvora_gd', 0), pierde ? 1 : 0);
+        expect(tinoDe(m), pierde ? lessThan(5) : 5);
+        // No abre nada nuevo.
+        expect(m.numero('polvora_grandes', 0), 4);
+      });
+    }
+  });
 }

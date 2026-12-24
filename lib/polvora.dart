@@ -8,7 +8,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart' show DragStartBehavior, DeviceGestureSettings;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -239,6 +239,7 @@ Future<bool?> _preguntaSeguir(BuildContext context, Partida antes) => showModalB
               Text('Tienes una partida a medias', style: tx(22, color: oro)),
               const SizedBox(height: 6),
               Text(antes.grande ? 'Lleváis ${antes.arena.hechas} jugadas.' : antes.duelo ? 'Vais ${antes.victorias[0]} a ${antes.victorias[1]}.' : 'Tablero ${antes.ronda + 1} de ${tableros.length}, dificultad ${dificultades[antes.nivel].toLowerCase()}.', style: tx(17)),
+              if (cuentaDejarla(antes) && antes.arena.ganador == null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Si empiezas otra, esta cuenta como perdida.', style: tx(17, color: _alerta))),
               const SizedBox(height: 16),
               BotonNoche('Seguir', () => Navigator.pop(x, true), key: const ValueKey('seguir')),
               const SizedBox(height: 10),
@@ -571,12 +572,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   void _cierra() {
     final g = p.arena.ganador!;
     if (_solo && p.fase == Fase.juega) {
-      final m = widget.memoria, antes = tinoDe(m);
-      ponTino(m, Partida.ajusta(antes, g == 0, p.arena.hechas));
-      m
-        ..ponNumero('polvora_grandes', m.numero('polvora_grandes', 0) + 1)
-        ..ponNumero(g == 0 ? 'polvora_gv' : 'polvora_gd', m.numero(g == 0 ? 'polvora_gv' : 'polvora_gd', 0) + 1);
-      _cambio = (nivelDe(antes), nivelDe(tinoDe(m)));
+      _cambio = apuntaGrande(widget.memoria, p);
     }
     p.cierra();
     if (!p.duelo && p.combate == null && g == 0) widget.memoria.gana('polvora', p.nivel, p.ronda + 1);
@@ -1250,8 +1246,11 @@ class _Ruedas extends CustomPainter {
 
 /// El tablero con sus casillas tocables. Lo usan la partida, la escuela y la repetición.
 class TableroTactil extends StatelessWidget {
-  const TableroTactil({super.key, required this.escena, required this.arena, required this.pintor, this.alTocar, this.voz, this.galeria, this.alCoger, this.alSoltar});
+  const TableroTactil({super.key, required this.escena, required this.arena, required this.pintor, this.alTocar, this.voz, this.galeria, this.alCoger, this.alSoltar, this.losas});
   final Escena escena;
+
+  /// Para saber desde fuera en qué casilla cae el dedo.
+  final GlobalKey? losas;
 
   /// Para llevar una pieza con el dedo: si esa se puede coger, y qué pasa al soltarla. -1 es fuera del tablero.
   final bool Function(int)? alCoger;
@@ -1271,9 +1270,10 @@ class TableroTactil extends StatelessWidget {
           // Las piezas asoman un poco por encima de la primera fila.
           SizedBox(height: u * .2),
           SizedBox(
+            key: losas,
             width: u * a.ancho,
             height: u * (a.alto + .2),
-            child: _dedo(u, Stack(clipBehavior: Clip.none, children: [
+            child: _dedo(context, u, Stack(clipBehavior: Clip.none, children: [
               Positioned(left: 0, top: 0, width: u * a.ancho, height: u * a.alto, child: RepaintBoundary(child: CustomPaint(painter: pintor))),
               if (alTocar case final f?)
                 for (var i = 0; i < a.tab.length; i++)
@@ -1289,7 +1289,7 @@ class TableroTactil extends StatelessWidget {
         ]);
       });
 
-  Widget _dedo(double u, Widget tablero) {
+  Widget _dedo(BuildContext context, double u, Widget tablero) {
     final coge = alCoger, suelta = alSoltar;
     if (coge == null || suelta == null) return tablero;
     int en(Offset o) => o.dx < 0 || o.dy < 0 || o.dx >= u * arena.ancho || o.dy >= u * arena.alto ? -1 : o.dy ~/ u * arena.ancho + o.dx ~/ u;
@@ -1297,7 +1297,10 @@ class TableroTactil extends StatelessWidget {
       if (escena.llevada case final i when i >= 0) suelta(i, escena.sobre);
     }
 
-    return Listener(
+    // La pieza sale con mover un poco el dedo: lo normal sería casi una casilla entera.
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 5)),
+      child: Listener(
       onPointerDown: (x) => escena.pulsa(en(x.localPosition)),
       onPointerUp: (_) => escena.pulsa(-1),
       onPointerCancel: (_) => escena.pulsa(-1),
@@ -1309,10 +1312,11 @@ class TableroTactil extends StatelessWidget {
           if (i < 0 || !coge(i)) return;
           escena.coge(i, x.localPosition.dx / u, x.localPosition.dy / u);
         },
-        onPanUpdate: (x) => escena.lleva(x.localPosition.dx / u, x.localPosition.dy / u, (i) => pintor.destinos.containsKey(i) || pintor.zona.contains(i)),
+        onPanUpdate: (x) => escena.lleva(x.localPosition.dx / u, x.localPosition.dy / u, {...pintor.destinos.keys, ...pintor.zona}, {for (final MapEntry(:key, :value) in pintor.destinos.entries) if (value) key}),
         onPanEnd: (_) => fin(),
         onPanCancel: fin,
         child: tablero,
+      ),
       ),
     );
   }
