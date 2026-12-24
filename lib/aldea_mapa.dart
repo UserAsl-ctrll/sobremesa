@@ -9,7 +9,6 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'aldea_bosque.dart';
@@ -36,7 +35,7 @@ Punto aP(Offset o) => Punto(o.dx, o.dy);
 const cortaValle = 9.0;
 
 /// Entre estos dos acercamientos se van los tejados.
-const _abreA = 30.0, _abreB = 40.0;
+const _abreA = 13.0, _abreB = 18.0;
 
 /// Lo que hay en un punto del valle: 'casa', 'lugar', 'vecina' o 'gracia', y su número.
 typedef Toque = (String, int);
@@ -281,6 +280,9 @@ void _pisado(Canvas c, Rect z, Aldea a, Tiempo e, bool fino) {
     ..drawPath(p, Texturas.de('tierra'))
     ..drawPath(p, Paint()..color = n ? const Color(0x59E4EDF5) : const Color(0x00000000))
     ..drawPath(p, raya(const Color(0xFF7D5A3C).withValues(alpha: .5), .045));
+  // Cuanto más crece la aldea, más piedra hay en sus calles.
+  final hechas = a.casas.where((h) => h.hecha).length;
+  empedrado(c, m, pisa, (.3 + hechas * .045).clamp(.3, 1.1));
 }
 
 class MapaPintor extends CustomPainter {
@@ -331,14 +333,15 @@ class MapaPintor extends CustomPainter {
       } else if (talla == 9) {
         piedra(k % variantesPiedra, nevado).pon(c, o, esc: .55);
       } else {
+        // Donde se ha levantado algo, el árbol estorba: no se pinta.
+        if (mios && (a.casas.any((h) => (h.sitio.x - x).abs() < 2.7 && (h.sitio.y - y).abs() < 2.7) || a.muro.isNotEmpty && a.muro.any((q) => (q.sitio.x - x).abs() < 1.1 && (q.sitio.y - y).abs() < 1.1))) continue;
         copas.add((o, .56 + .12 * talla, m.valle.variante(x, y, k), k));
       }
     }
     if (copas.isNotEmpty) {
       c.saveLayer(amplia, Paint()..color = const Color(0x5E000000));
-      final negro = Paint()..color = const Color(0xFF10142A);
-      for (final (o, r, _, _) in copas) {
-        c.drawOval(Rect.fromCenter(center: o + Offset(-r * .62, r * .56), width: r * 2.8, height: r * 2.7), negro);
+      for (final (o, r, v, _) in copas) {
+        sombraDeArbol(c, o, v, t, r);
       }
       c.restore();
     }
@@ -499,6 +502,7 @@ class MapaPintor extends CustomPainter {
     _lazos(c, a);
     _globos(c, a, e, ve);
     c.restore();
+    _vineta(c, s);
     _letreros(c, s);
     _cae(c, s, a, t);
   }

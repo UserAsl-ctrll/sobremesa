@@ -6,13 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sobremesa/aldea_bosque.dart';
 import 'package:sobremesa/aldea_casas.dart';
-import 'package:sobremesa/aldea_dibujos.dart' show Cara, abrigos;
+import 'package:sobremesa/aldea_colores.dart' hide nieve;
 import 'package:sobremesa/aldea_lugares.dart';
+import 'package:sobremesa/aldea_mapa.dart' hide Valle;
 import 'package:sobremesa/aldea_minions.dart';
 import 'package:sobremesa/aldea_pincel.dart';
 import 'package:sobremesa/aldea_trastos.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 import 'package:sobremesa/aldea_suelo.dart';
+
+import 'ayuda.dart';
 
 const T = '/tmp/claude-0/s/219635311933/scratchpad/a/';
 Future<void> foto(String n, int w, int h, void Function(Canvas) f) async {
@@ -23,6 +26,7 @@ Future<void> foto(String n, int w, int h, void Function(Canvas) f) async {
 }
 
 void main() {
+  test('nada', () {});
   testWidgets('bosque', (t) async {
     await t.runAsync(() async {
       await Texturas.carga();
@@ -130,6 +134,39 @@ void main() {
           if (i % 2 == 1 && i < 32) pieza(n, true).pon(c, Offset(14.5 + (i ~/ 2) % 6 * 5.9, 28.5 + (i ~/ 2) ~/ 6 * 4));
         }
       });
+    });
+  });
+  testWidgets('mapa', (t) async {
+    await t.runAsync(() async {
+      await cargaLetras();
+      await Texturas.carga();
+      Aldea hasta(int semilla, int dia, double hora) {
+        final a = Aldea(semilla: semilla);
+        while (a.dia < dia || a.hora < hora) {
+          a.asuntos.isNotEmpty ? a.responde(0) : a.tic();
+          if (a.final_ != null) break;
+        }
+        return a;
+      }
+      final a = hasta(3, 2, 11), b = hasta(3, 16, 11), n = hasta(3, 16, 22);
+      for (final (nombre, x, e, o) in [('m_lejos', a, 0.0, const Offset(28, 28)), ('m_aldea', a, 1.0, const Offset(28, 28)), ('m_cerca', a, 40.0, const Offset(27, 25)), ('m_nieve', b, 1.0, const Offset(28, 28)), ('m_nevlejos', b, 0.0, const Offset(28, 28)), ('m_noche', n, 1.0, const Offset(28, 28))]) {
+        const s = Size(390, 844);
+        final m = Mundo(x, 3)..vista = o..finura = 2;
+        m.escala = e == 0 ? m.delValle(s) : e == 1 ? m.justa(s) : e;
+        final w = Stopwatch()..start();
+        await foto(nombre, 780, 1688, (c) {
+          for (var k = 0; k < 12; k++) {
+            final g = ui.PictureRecorder();
+            MapaPintor(m, quieto: true).paint(Canvas(g), s);
+            g.endRecording().dispose();
+          }
+          c.scale(2);
+          final v = Stopwatch()..start();
+          MapaPintor(m, quieto: true).paint(c, s);
+          debugPrint('$nombre pinta ${v.elapsedMicroseconds / 1000} ms');
+        });
+        debugPrint('$nombre ${w.elapsedMilliseconds}');
+      }
     });
   });
 }

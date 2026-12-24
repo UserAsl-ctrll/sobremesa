@@ -17,10 +17,10 @@ const _piezas = <Sitio, List<(String, double, double)>>{
 };
 
 /// Las casas de otra aldea, alrededor de su plaza.
-const _barrioVecino = [('casa2', -4.4, -3.4), ('casa1', 4.4, -3.8), ('almacen', 4.6, 3.4), ('casa1', -4.6, 3.8), ('casa0', .2, -5.6), ('casa0', .4, 5.4)];
+const _barrioVecino = <(String, double, double)>[('casa2', -4.4, -3.4), ('casa1', 4.4, -3.8), ('almacen', 4.6, 3.4), ('casa1', -4.6, 3.8), ('casa0', .2, -5.6), ('casa0', .4, 5.4)];
 
 /// El lago y lo que asoma de las ruinas junto a casa.
-const _ruinasDeCasa = [('piso', 44.6, 4.2), ('casa', 51.8, 11.6), ('coche', 45.4, 12.4), ('caravana', 49.8, 5), ('contenedor', 41.4, 9.4)];
+const _ruinasDeCasa = <(String, double, double)>[('piso', 44.6, 4.2), ('casa', 51.8, 11.6), ('coche', 45.4, 12.4), ('caravana', 49.8, 5), ('contenedor', 41.4, 9.4)];
 
 // ---------------------------------------------------------------- Las curiosidades
 
@@ -432,26 +432,24 @@ extension _Capas on MapaPintor {
   /// Nubes bajas sobre lo que nadie ha visto todavía. Se apartan según se explora.
   void _niebla(Canvas c, Aldea a, Rect vista) {
     if (m.lejos) return;
-    const paso = 7.0;
+    const paso = 11.0;
     final z = vista.inflate(8), deriva = quieto ? 0.0 : m.reloj * .12;
     for (var j = (z.top / paso).floor(); j * paso < z.bottom; j++) {
       for (var i = (z.left / paso).floor(); i * paso < z.right; i++) {
-        final k = azarDe(i, j), o = Offset(i * paso + k * 5 + sin(deriva + k * 9) * 1.6, j * paso + azarDe(j, i) * 5 + cos(deriva * .8 + k * 7) * 1.1), ver = _oculto(a, o);
+        final k = azarDe(i, j), o = Offset(i * paso + k * 9 + sin(deriva + k * 9) * 1.6, j * paso + azarDe(j, i) * 9 + cos(deriva * .8 + k * 7) * 1.1), ver = _oculto(a, o);
         if (ver <= .02) continue;
-        _nube(((i + j * 3) % 4).abs()).pon(c, o, esc: 1 + k * .35, alfa: ver * .94);
+        _nube(((i + j * 3) % 4).abs()).pon(c, o, esc: 1.1 + k * .5, alfa: ver * (.2 + .5 * k));
       }
     }
   }
 
-  Estampa _nube(int k) => Estampa('nube$k', const Rect.fromLTRB(-9, -8, 9, 8), 14, (c) {
-        for (final (dy, color, blando) in const [(1.1, Color(0x552A3550), 1.6), (.3, Color(0xFFB9C7DA), .8), (0.0, Color(0xFFE6EDF5), .7), (-.7, Color(0xFFFAFCFE), .9)]) {
-          final p = Path(), menos = dy < 0 ? .7 : 1.0;
-          for (var i = 0; i < 9; i++) {
-            p.addOval(Rect.fromCircle(center: Offset(-4.6 + i * 1.15 + azarDe(i, k) * .8, (azarDe(k, i + 3) - .5) * 4 + dy), radius: (1.5 + azarDe(i * 3, k + 5) * 1.6) * menos));
-          }
-          c.drawPath(p, Paint()
-            ..color = color
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, blando));
+  /// Un jirón de niebla: motas grandes y blandas, sin borde.
+  Estampa _nube(int k) => Estampa('nube$k', const Rect.fromLTRB(-13, -10, 13, 10), 12, (c) {
+        for (var i = 0; i < 16; i++) {
+          final x = (azarDe(i, k) - .5) * 15, y = (azarDe(k + 5, i) - .5) * 8 + sin(x * .5 + k) * 1.6, r = 1.6 + azarDe(i * 3, k + 5) * 2.6;
+          c.drawCircle(Offset(x, y), r, Paint()
+            ..color = Colors.white.withValues(alpha: .3 + .3 * azarDe(k, i + 9))
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .42));
         }
       });
 
@@ -489,7 +487,7 @@ extension _Capas on MapaPintor {
       final k = lumbre(x), o = deP(x.sitio);
       if (k <= 0) continue;
       luz(o, x.que == Edificio.torre ? 4.4 : 2.9, .8 * k);
-      if (abre < .5 && x.que != Edificio.torre) luces.add((o, k));
+      if (abre < .5 && x.que != Edificio.torre && x.que != Edificio.tienda) luces.add((o, k));
     }
     if (a.muro.isNotEmpty) {
       for (final p in [Punto(28, a.muroA * 1.0), a.puertaSur, Punto(a.muroA * 1.0, 28), Punto(a.muroB * 1.0, 28)]) {
@@ -535,6 +533,9 @@ extension _Capas on MapaPintor {
       }
     }
   }
+
+  /// Los bordes de la pantalla, algo más oscuros: la vista se va al centro.
+  void _vineta(Canvas c, Size s) => c.drawRect(Offset.zero & s, Paint()..shader = ui.Gradient.radial(s.center(Offset.zero), s.longestSide * .62, const [Color(0x0010142A), Color(0x0010142A), Color(0x5210142A)], const [0, .55, 1]));
 
   // ---------------------------------------------------------------- Lo que va sobre el mapa, en puntos de pantalla
 

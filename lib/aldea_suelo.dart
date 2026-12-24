@@ -181,7 +181,7 @@ class Valle {
   }
 
   /// Aquí y allá, bosque de hoja ancha; hacia los bordes, abetos.
-  int variante(double x, double y, int k) => mancha(x * .06 + 20, y * .06) + (azarDe(k, 9) - .5) * .5 > .5 ? 5 + k % 4 : k % 5;
+  int variante(double x, double y, int k) => mancha(x * .06 + 20, y * .06) + (azarDe(k, 9) - .5) * .5 > .72 ? 5 + k % 4 : k % 5;
 
   // ---------------------------------------------------------------- Pintar
 
@@ -190,7 +190,7 @@ class Valle {
     final paso = fino ? .3 : .6, m = z.inflate(1.5), hierba = Texturas.de(e == Tiempo.primeras ? 'otono' : 'hierba');
     c.drawRect(m, hierba);
     // Aguadas de verde, claras y oscuras, para que ningún prado sea igual que otro.
-    for (final (sal, tope, color) in [(3.0, .6, const Color(0x2E14522A)), (31.0, .66, const Color(0x2E0E4A2C)), (60.0, .6, const Color(0x38D3EE74)), (90.0, .68, const Color(0x30E8F58E))]) {
+    for (final (sal, tope, color) in [(3.0, .55, const Color(0x3D14522A)), (31.0, .62, const Color(0x420E4A2C)), (60.0, .6, const Color(0x38D3EE74)), (90.0, .68, const Color(0x30E8F58E))]) {
       c.drawPath(contorno((x, y) => mancha(x * .16 + sal, y * .16) * .7 + mancha(x * .55 + sal, y * .55) * .3 - tope, m, paso * 1.6), Paint()..color = color);
     }
     if (e.nieve > 0) {
@@ -208,6 +208,7 @@ class Valle {
         ..drawPath(t, Texturas.de('tierra'))
         ..drawPath(t, Paint()..color = e.nevado ? const Color(0x4DE4EDF5) : const Color(0x00000000))
         ..drawPath(t, raya(const Color(0xFF7D5A3C).withValues(alpha: .55), .05));
+      if (fino) empedrado(c, m, camino, .5);
     }
     // ---- Agua
     final w = contorno(agua, m, paso);
@@ -222,6 +223,7 @@ class Valle {
         ..drawPath(w, raya(oscuro(helado ? const Color(0xFF7FA9C2) : const Color(0xFF14404E), .1).withValues(alpha: .55), .7))
         ..restore()
         ..drawPath(w, raya(helado ? const Color(0xFFF4FAFD) : const Color(0xFFBFE4E2), .09));
+      if (!helado) _olas(c, m);
       if (fino) c.drawPath(contorno((x, y) => agua(x, y) - .06 - .03 * mancha(x * .7, y * .7), m, paso), raya(Colors.white.withValues(alpha: .35), .05));
       if (helado) {
         final n = contorno((x, y) => min(agua(x, y) - .02, mancha(x * .2, y * .2) * .7 + mancha(x * .8, y * .8) * .3 - .62), m, paso);
@@ -260,8 +262,8 @@ class Valle {
     for (final (o, s, _, _) in rocas) {
       if (!hayRoca || roca(o.dx, o.dy) < .3) c.drawOval(Rect.fromCenter(center: o + Offset(-s * .28, s * .26), width: s * 2.05, height: s * 1.75), negro);
     }
-    for (final (o, s, _) in copas) {
-      c.drawOval(Rect.fromCenter(center: o + Offset(-s * .62, s * .56), width: s * 2.8, height: s * 2.7), negro);
+    for (final (o, s, v) in copas) {
+      sombraDeArbol(c, o, v, e, s);
     }
     c.restore();
     for (final (o, s, _, k) in rocas) {
@@ -277,6 +279,25 @@ class Valle {
       arbol(v, e).pon(c, o, esc: s);
     }
   }
+
+  /// Espuma: rizos largos que el viento lleva hacia la orilla.
+  void _olas(Canvas c, Rect m) => _rejilla(m.inflate(4), 5.5, 14, (x, y, a, k) {
+        final h = agua(x, y);
+        if (h < .1 || a > .55) return;
+        final l = 1.6 + 2.2 * azarDe(k, 5), g = .5 + azarDe(k, 6) * .7;
+        c.en(Offset(x, y), () {
+          final p = Path()
+            ..moveTo(-l, l * .22)
+            ..quadraticBezierTo(-l * .2, -l * .3, l, l * .1)
+            ..quadraticBezierTo(-l * .1, -l * .16, -l, l * .22);
+          c
+            ..drawPath(p, Paint()..color = const Color(0x80DDF3F2))
+            ..drawPath(p, raya(const Color(0x99F2FBFB), .05));
+          for (var i = 0; i < 5; i++) {
+            c.drawCircle(Offset(l * (.5 + azarDe(i, k) * .6), l * (.02 + .16 * azarDe(k, i))), .05 + .07 * azarDe(i + 2, k), Paint()..color = const Color(0xA6F2FBFB));
+          }
+        }, giro: g);
+      });
 
   /// Donde se vive: ahí no crece nada solo.
   bool enAldea(double x, double y) => (x - 28).abs() < 13.5 && (y - 28).abs() < 13.5;
@@ -343,5 +364,21 @@ class Losas {
       _hechas.remove(suyas[k])!.dispose();
     }
     return falta;
+  }
+}
+
+/// Piedras planas hundidas en la tierra de un sendero. `cuantas`, de 0 a 1; con 1, casi una calzada.
+void empedrado(Canvas c, Rect z, double Function(double x, double y) camino, double cuantas) {
+  for (var j = (z.top / .55).floor(); j * .55 < z.bottom; j++) {
+    for (var i = (z.left / .62).floor(); i * .62 < z.right; i++) {
+      final a = azarDe(i * 3, j * 7), o = Offset(i * .62 + (j.isEven ? .31 : 0) + a * .16, j * .55 + azarDe(j, i) * .14);
+      // Van a corros: aquí un trozo empedrado, allí tierra.
+      if (mancha(o.dx * .34 + 9, o.dy * .34) * .8 + a * .2 > cuantas || camino(o.dx, o.dy) < .32) continue;
+      final p = canto(o, .29 + .05 * a, .25 + .05 * a, i * 31 + j, n: 7, raro: .2, roma: .34), k = mezcla(const Color(0xFFA89A86), const Color(0xFFC3B7A2), a);
+      c
+        ..drawPath(p.shift(const Offset(-.03, .04)), Paint()..color = const Color(0x665A4330))
+        ..drawPath(p, Paint()..color = k)
+        ..drawPath(p, raya(const Color(0xFF6B5A4B).withValues(alpha: .7), .035));
+    }
   }
 }

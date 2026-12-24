@@ -33,8 +33,11 @@ const variantesArbol = 9;
 /// Un árbol visto desde arriba. Las variantes de 0 a 4 son de hoja ancha; el resto, abetos.
 Estampa arbol(int v, Tiempo t) => Estampa('arbol$v${t.index}', Rect.fromCircle(center: Offset.zero, radius: radioArbol * 1.2), 84, (c) => v < 5 ? _frondoso(c, v, t) : _abeto(c, v, t));
 
-const _verdes = [Color(0xFF2F7D3A), Color(0xFF3B8A34), Color(0xFF277052), Color(0xFF4A9238), Color(0xFF2A6A5C)];
-const _ocres = [Color(0xFFC8762B), Color(0xFF3B8A34), Color(0xFFB5532E), Color(0xFFD29B34), Color(0xFF2A6A5C)];
+const _verdes = [Color(0xFF217045), Color(0xFF2E7F3B), Color(0xFF1C5E58), Color(0xFF3F8A3C), Color(0xFF1F5866)];
+const _ocres = [Color(0xFF217045), Color(0xFFC8762B), Color(0xFF1C5E58), Color(0xFF3F8A3C), Color(0xFFB5532E)];
+
+/// La sombra de un árbol: su propia silueta, tumbada hacia el suroeste. Va dentro de una capa, para que no se sumen.
+void sombraDeArbol(Canvas c, Offset o, int v, Tiempo t, double esc) => arbol(v, t).pon(c, o + Offset(-esc * .5, esc * .46), esc: esc * 1.02, filtro: const ColorFilter.mode(Color(0xFF10142A), BlendMode.srcIn));
 
 Path _une(Iterable<Path> l) => l.reduce((a, b) => Path.combine(PathOperation.union, a, b));
 
@@ -88,17 +91,17 @@ Path _estrella(double r, int n, double g, double hondo, int z) {
 
 void _abeto(Canvas c, int v, Tiempo t) {
   const r = radioArbol * .95;
-  final k = [const Color(0xFF256047), const Color(0xFF2C6E48), const Color(0xFF1F5454), const Color(0xFF357548)][v - 5], n = 9 + v % 3;
-  final fuera = _estrella(r, n, v * .7, .66, v);
+  final k = [const Color(0xFF256047), const Color(0xFF2C6E48), const Color(0xFF1F5454), const Color(0xFF357548)][v - 5], n = 15 + v % 3;
+  final fuera = _estrella(r, n, v * .7, .78, v);
   c.bulto(fuera, oscuro(k, .32), grueso: .12, borde: 0);
   for (final (i, (rr, cc)) in [(.78, oscuro(k, .1)), (.56, k), (.34, claro(k, .18))].indexed) {
-    final d = Offset(.05, -.07) * (i + 1.0), p = _estrella(r * rr, n - i, v + i * .37, .62, v + i).shift(d);
+    final d = Offset(.05, -.07) * (i + 1.0), p = _estrella(r * rr, n - i * 2, v + i * .37, .74, v + i).shift(d);
     c
       ..drawPath(p.shift(const Offset(-.05, .07)), Paint()..color = oscuro(k, .5).withValues(alpha: .6))
       ..drawPath(p, Paint()..color = cc)
       ..drawPath(p, raya(oscuro(k, .55).withValues(alpha: .6), .025));
     if (t.nieve > 0) {
-      final q = _estrella(r * rr * (t.nevado ? .84 : .55), n - i, v + i * .37 + .1, .5, v + i + 4).shift(d + const Offset(.05, -.06));
+      final q = _estrella(r * rr * (t.nevado ? .84 : .55), n - i * 2, v + i * .37 + .1, .62, v + i + 4).shift(d + const Offset(.05, -.06));
       c
         ..drawPath(q.shift(const Offset(-.03, .04)), Paint()..color = const Color(0xFFA9C2D8))
         ..drawPath(q, Paint()..color = const Color(0xFFF3F8FC));
