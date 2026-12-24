@@ -131,7 +131,7 @@ extension Fuera on Aldea {
     for (final e in [...maquinas.entries]) {
       if (manos-- <= 0) return;
       final m = e.value, de = puestos[e.key];
-      if ((paso + e.key) % m.cada != 0 || m == Maquina.escorpion && madera < 1 || m == Maquina.canon && hierro < .25) continue;
+      if ((paso + e.key) % (tiene(Ventaja.catapulta) ? max(1, m.cada ~/ 2) : m.cada) != 0 || m == Maquina.escorpion && madera < 1 || m == Maquina.canon && hierro < .25) continue;
       // Nunca dentro del muro: ahí está la gente.
       final l = [for (final x in zombis) if (!dentro(x.sitio) && x.sitio.a(de) < m.alcance) x];
       if (l.isEmpty) continue;
@@ -168,7 +168,7 @@ extension Fuera on Aldea {
   double fuerzaDe(List<Persona> l) => l.fold(0.0, (n, p) => n + (.5 + .5 * max(p.sabe(Oficio.guardia), p.sabe(Oficio.explorador))) * (p.es(Rasgo.valiente) ? 1.25 : 1) * (p.salud / 100)) * (1 + mejorArma.dano * .22);
 
   /// Qué parte del peligro queda con esta gente: con más fuerza, menos.
-  double riesgo(int lugar, List<Persona> l) => (lugar < 0 ? .1 : lugares[lugar].sitio.peligro) * 2.4 / (1 + fuerzaDe(l));
+  double riesgo(int lugar, List<Persona> l) => (lugar < 0 ? .1 : lugares[lugar].sitio.peligro) * 2.4 / (1 + fuerzaDe(l)) * (tiene(Ventaja.mapa) ? .5 : 1);
 
   /// Por qué no se puede salir, o nada si se puede.
   String? pega(int lugar, Viaje v, List<Persona> l, {bool vas = false}) {
@@ -262,6 +262,7 @@ extension Fuera on Aldea {
           continue;
         }
         e.llegado = true;
+        if (e.lugar >= 0) marcas['visto${e.lugar}'] = dia;
         if (e.vas) {
           _llegas(e);
           continue;

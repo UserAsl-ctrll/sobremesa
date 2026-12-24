@@ -285,7 +285,7 @@ extension Trato on Aldea {
       } else {
         yo.destino = d;
         // A quien está en su barca se le llama desde la orilla.
-        if (yo.sitio.a(d) < (lago(d.x, d.y) < 1.05 ? 5 : 1.3)) {
+        if (yo.sitio.a(d) < (terreno.lago(d.x, d.y) < 1.05 ? 5 : 1.3)) {
           yo
             ..destino = null
             ..llegado = true;
@@ -320,7 +320,7 @@ extension Trato on Aldea {
   Punto _seco(Punto p) {
     const c = Punto(6.25, 49);
     var q = p;
-    for (var k = 0; k < 40 && lago(q.x, q.y) < 1.04; k++) {
+    for (var k = 0; k < 40 && terreno.lago(q.x, q.y) < 1.04; k++) {
       final d = max(.1, q.a(c));
       q = Punto((q.x + (q.x - c.x) / d * .4).clamp(.8, lado - .8), (q.y + (q.y - c.y) / d * .4 - (q.x < 2 ? .3 : 0)).clamp(.8, lado - .8));
     }

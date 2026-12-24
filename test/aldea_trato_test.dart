@@ -21,7 +21,7 @@ void main() {
     final faltan = {for (final t in temas) t.clave};
     final frases = <String>{};
     for (var s = 0; s < 60 && faltan.isNotEmpty; s++) {
-      final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], invierno: Invierno.values[s % 3]);
+      final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], invierno: Invierno.values[s % 3], fundada: true);
       for (var d = 2; d < 40 && a.final_ == null; d += 2) {
         hasta(a, d, r: s % 2, reparte: s % 4 != 0);
         if (s.isOdd) _charla(a, promete: s % 3 == 0);
@@ -69,7 +69,7 @@ void main() {
 
   test('nadie repite tema en diez días, y cada día se habla una vez', () {
     for (var s = 0; s < 12; s++) {
-      final a = Aldea(semilla: s);
+      final a = Aldea(semilla: s, fundada: true);
       final visto = <(int, String), int>{};
       while (a.final_ == null && a.dia < 30) {
         hasta(a, a.dia + 1);
@@ -88,7 +88,8 @@ void main() {
   test('hablar gana amistades; prometer y no cumplir hace enemigos, y siempre avisan', () {
     var amigos = 0, nada = 0, enemigos = 0, golpes = 0;
     for (var s = 0; s < 8; s++) {
-      final bien = Aldea(semilla: s), calla = Aldea(semilla: s), mal = Aldea(semilla: s);
+      Aldea nueva() => Aldea(semilla: s, fundada: true, invierno: Invierno.suave);
+      final bien = nueva(), calla = nueva(), mal = nueva();
       while (bien.dia < 24 && bien.final_ == null) {
         hasta(bien, bien.dia + 1);
         _charla(bien);
@@ -117,7 +118,7 @@ void main() {
   });
 
   test('una promesa cumplida da cariño y crédito; una rota los quita', () {
-    Aldea nueva() => Aldea(semilla: 4);
+    Aldea nueva() => Aldea(semilla: 4, fundada: true);
     final a = nueva(), p = a.adultos.firstWhere((p) => p.prefiere != p.oficio);
     a.promete(p, 'oficio', 3);
     a.asigna(p, p.prefiere);
@@ -135,7 +136,7 @@ void main() {
   });
 
   test('a quien va contra ti se le puede ganar otra vez, o vigilarle y pillarle', () {
-    final a = Aldea(semilla: 3);
+    final a = Aldea(semilla: 3, fundada: true);
     hasta(a, 4);
     final p = a.adultos.first..carino = -80;
     while (p.fase == 0) {
@@ -151,7 +152,7 @@ void main() {
     hasta(a, a.dia + 2);
     expect(p.fase, 0);
 
-    final b = Aldea(semilla: 3);
+    final b = Aldea(semilla: 3, fundada: true);
     hasta(b, 4);
     final q = b.adultos.first;
     for (var d = 0; d < 25 && !b.asuntos.any((x) => x.tipo == 'pillado'); d++) {
@@ -171,7 +172,7 @@ void main() {
   });
 
   test('tu figura anda, llega, ayuda y aprende; si te hieren, no mueres', () {
-    final a = Aldea(semilla: 2);
+    final a = Aldea(semilla: 2, fundada: true);
     a.ve(const Punto(24, 30));
     for (var k = 0; k < 20 && a.yo.destino != null; k++) {
       a.tic();
@@ -218,7 +219,7 @@ void main() {
     double rinde(bool aprende) {
       var n = 0.0, c = 0;
       for (var s = 0; s < 8; s++) {
-        final a = Aldea(semilla: s)..aprendiendo = aprende;
+        final a = Aldea(semilla: s, fundada: true)..aprendiendo = aprende;
         hasta(a, 20);
         for (final p in a.gente) {
           if (p.manera < 0 || !maneras.containsKey(p.oficio)) continue;
@@ -233,7 +234,7 @@ void main() {
   });
 
   test('la caza sale de la manada; sin ella bajan los lobos, y los perros los paran', () {
-    final a = Aldea(semilla: 7);
+    final a = Aldea(semilla: 7, fundada: true);
     hasta(a, 8);
     final antes = a.deEspecie(Especie.ciervo).length;
     a.caza = .1;
@@ -246,7 +247,7 @@ void main() {
   });
 
   test('a un animal del bosque se le gana con comida y paciencia', () {
-    final a = Aldea(semilla: 1), b = a.bichos.firstWhere((b) => b.especie == Especie.perro && !b.vive);
+    final a = Aldea(semilla: 1, fundada: true), b = a.bichos.firstWhere((b) => b.especie == Especie.perro && !b.vive);
     var dias = 0;
     while (!b.vive) {
       a.comida = 40;
@@ -262,7 +263,7 @@ void main() {
 
   test('si muere quien cuida de un perro, el perro guarda la tumba y luego elige a alguien', () {
     for (var s = 0; s < 6; s++) {
-      final a = Aldea(semilla: s), b = a.bichos.firstWhere((b) => b.especie == Especie.perro && b.vive), p = a.persona(b.dueno)!;
+      final a = Aldea(semilla: s, fundada: true), b = a.bichos.firstWhere((b) => b.especie == Especie.perro && b.vive), p = a.persona(b.dueno)!;
       p.salud = 0;
       a.tic();
       if (a.persona(p.id) != null) hasta(a, 2);
@@ -289,7 +290,7 @@ void main() {
   test('con cuarenta personas, la partida pesa menos de 45 KB, con el cerebro de cada una dentro', () {
     var mayor = 0;
     for (var s = 0; s < 10; s++) {
-      final a = Aldea(semilla: s, invierno: Invierno.suave);
+      final a = Aldea(semilla: s, invierno: Invierno.suave, fundada: true);
       while (a.dia < 39 && a.final_ == null) {
         hasta(a, a.dia + 1);
         _charla(a);

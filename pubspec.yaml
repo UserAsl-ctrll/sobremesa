@@ -26,10 +26,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  shaders:
+    - shaders/valle.frag
   assets:
     - assets/sonidos/
     - assets/caras/
     - assets/aldea/
+    - assets/valle/
   fonts:
     - family: Inter
       fonts:

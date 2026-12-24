@@ -1,154 +1,159 @@
-part of 'aldea_mapa.dart';
-
-/// Las curiosidades: cosas sin sentido que aparecen en la nieve, una por día. No dan nada ni quitan nada.
+/// Las curiosidades de Empalizada: cosas sin sentido que aparecen por el valle. No dan nada ni quitan nada.
 ///
-/// Para añadir una basta con otra línea en `gracias`. Siempre al final: el orden dice qué día sale y cuáles has visto ya.
+/// Las de `gracias` salen una por día cerca de casa; las de `graciasValle` están siempre, lejos. Para añadir una basta con otra línea.
+/// En `gracias`, siempre al final: el orden dice qué día sale y cuáles has visto ya.
+library;
+
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'aldea_bosque.dart';
+import 'aldea_minions.dart';
+import 'aldea_pincel.dart';
+import 'aldea_reglas.dart';
+
 class Gracia {
-  const Gracia(this.id, this.frase, this.figuras, {this.suelo, this.sitio, this.brilla = false});
+  const Gracia(this.id, this.frase, this.pinta, {this.sitio, this.brilla = false});
   final String id;
 
   /// Lo que se lee al tocarla.
   final String Function(Aldea) frase;
 
-  /// Lo que se ve en un momento dado: cada dibujo y dónde pone los pies, desde el centro. `tu` es hacia dónde estás.
-  final List<(ui.Image, Offset)> Function(double t, Aldea a, Offset tu) figuras;
+  /// La pinta alrededor de (0, 0), en casillas, en el momento `t`. `tu` es hacia dónde estás.
+  final void Function(Canvas c, double t, Aldea a, Offset tu) pinta;
 
-  /// Las marcas en la nieve, que no dan sombra.
-  final void Function(Lienzo)? suelo;
-
-  /// Su sitio, si no le vale uno cualquiera.
+  /// Su sitio, si no le vale uno cualquiera. Se escribe para el valle del derecho.
   final Punto Function(Aldea)? sitio;
 
   /// Se ve también a oscuras.
   final bool brilla;
 }
 
-final _cromos = <String, ui.Image>{};
-ui.Image _cromo(String id, List<String> f, [Color? tapa]) => _cromos[id] ??= () {
-      final l = Lienzo(f.map((x) => x.length).reduce(max) + 2, f.length + 2)..pon(f, 1, 1);
-      if (tapa == null) l.contorno();
-      return l.imagen();
-    }();
-List<String> _alReves(List<String> f) {
-  final w = f.map((x) => x.length).reduce(max);
-  return [for (final x in f) x.padRight(w, '.').split('').reversed.join()];
-}
-
-/// Las marcas se pintan en una hoja de 96 × 96, con el centro en medio.
-const _hojaX = 48, _hojaY = 48;
-const _marca = Color(0xFFC3D1DA);
-void _rastro(Lienzo l, double x0, double y0, double x1, double y1) {
-  final n = (Offset(x1 - x0, y1 - y0).distance / 4).floor();
+/// Huellas, de un sitio a otro.
+void _rastro(Canvas c, Offset a, Offset b) {
+  final d = b - a, n = (d.distance / .28).floor(), l = Offset(-d.dy, d.dx) / d.distance * .07;
   for (var k = 0; k <= n; k++) {
-    l.caja(_hojaX + x0 + (x1 - x0) * k / n + (k.isEven ? 0 : 1), _hojaY + y0 + (y1 - y0) * k / n + (k.isEven ? 0 : 2), 2, 1, _marca);
+    c.drawOval(Rect.fromCenter(center: a + d * (k / n) + (k.isEven ? l : -l), width: .11, height: .09), Paint()..color = const Color(0x40243050));
   }
 }
 
-const _pinguino = ['..kkkk....', '.kkkwkk...', '.kkwkkoo..', '.kkkkkk...', '.rrrrr....', 'kkwwwwk...', 'kkwwwwk.m.', 'kkwwwwkmMm', '.kwwwwkMlM', '.kkwwkkMlM', '..oo.oomMm'];
-const _yeti = ['...yyyy.......', '..yyyyyy......', '..wwwwwww.....', '..wkwkwww.....', '..wwdwwww...m.', '.wwwwwwwww.m..', 'wwwwwwwwwwm...', 'wwnwwwwwwMw...', 'wwnwwwwwm..w..', '.wwwwwww...w..', '.wwwnwww...w..', '..ddd.dd..kkkk'];
-const _helado = ['BBBBBBBBBBBB', 'BwwBBBBBBBBb', 'BwBBvvvvBBBb', 'BBBBvkvkBBBb', 'BBBBvvvvBBBb', 'BBBBdddvvvBb', 'BBBBdddBBBBb', 'BBBBdddvvvBb', 'BBBBdddBBBwb', 'BBBBdBdBBwwb', 'BBBBkBkBBBBb', 'bbbbbbbbbbbb'];
-const _sofa = ['..rrrrrrrr..', '.rrrrrrrrrr.', '.rrRrrrRrrr.', 'rrrrrrrrrrrr', 'rrRRRRRRRRrr', 'RRRRRRRRRRRR', '.m........m.'];
-const _tele = ['.k...k.', '..k.k..', 'mmmmmmm', 'mBwBBgm', 'mwBBwdm', 'mmmmmmm', '.m...m.'], _tele2 = ['.k...k.', '..k.k..', 'mmmmmmm', 'mwBwBgm', 'mBBwBdm', 'mmmmmmm', '.m...m.'];
-const _cartel = ['lllllllll', 'lkklklkkl', 'llklklkll', 'lkklklkkl', 'lllllllll', '....m....', '....m....'];
-const _ovni = ['......BBBB......', '.....BwBBBB.....', '...gggggggggg...', '.ggyggyggyggygg.', '...dddddddddd...'];
-const _clavado = ['b...b', 'b...b', 'bk.kb', '.d.d.', '.d.d.', '.ddd.', '.rrr.', '.rrr.'];
-List<String> _semaforo(bool pasa) => [
-      'ddddd', for (final (luz, k) in [(!pasa, 'r'), (false, 'y'), (pasa, 'v')]) ...[luz ? 'd$k$k${k}d' : 'dkkkd', luz ? 'd$k$k${k}d' : 'dkkkd'], 'ddddd', //
-      for (var n = 0; n < 6; n++) '..d..', '.ddd.',
-    ];
-
 final gracias = <Gracia>[
-  Gracia('ciervo', (_) => 'Te mira. Lleva así desde el martes.', (t, _, tu) => [(Gente.animal(Especie.ciervo, 0, paso: t % 6 > 5.7 ? 1 : 0, izquierda: tu.dx < 0), Offset.zero)], suelo: (l) => _rastro(l, -40, -18, -6, -1)),
-  Gracia('esqui', (_) => 'Pasó por los dos lados del árbol. A la vez.', (_, _, _) => [(Maquetas.arbol(2, false), const Offset(-10, -8)), (_cromo('clavado', _clavado), const Offset(26, 14))], suelo: (l) {
-    for (var k = -44; k < 24; k++) {
-      final y = k * .5 + 2, abre = 1.6 + 9 * exp(-pow((k + 10) / 8, 2));
-      l
-        ..punto(_hojaX + k, _hojaY + y - abre, _marca)
-        ..punto(_hojaX + k, _hojaY + y + abre, _marca);
-    }
+  Gracia('ciervo', (_) => 'Te mira. Lleva así desde el martes.', (c, t, _, tu) {
+    _rastro(c, const Offset(-3, -1.4), const Offset(-.5, -.1));
+    bicho(c, Offset.zero, Especie.ciervo, 0, giro: tu.direction, esc: 1.15);
   }),
-  Gracia('conejo', (_) => 'Dos orejas y una opinión sobre vuestra empalizada.', (t, _, _) {
+  Gracia('esqui', (_) => 'Pasó por los dos lados del árbol. A la vez.', (c, _, _, _) {
+    for (final s in const [-1.0, 1.0]) {
+      final p = Path();
+      for (var k = -30; k <= 20; k++) {
+        final x = k * .1, abre = .1 + .75 * exp(-pow((x + .8) / .6, 2)), o = Offset(x, x * .5 + s * abre);
+        k == -30 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
+      }
+      c.drawPath(p, raya(const Color(0x553A4A70), .07));
+    }
+    c
+      ..cosa(arbol(6, Tiempo.invierno), const Offset(-.8, -.4), esc: .62)
+      ..cosa('g_esquis', const Offset(2.3, 1.2));
+  }),
+  Gracia('conejo', (_) => 'Dos orejas y una opinión sobre vuestra empalizada.', (c, t, _, _) {
     final sale = t % 7 < 4.5;
-    return [(_cromo(sale ? 'orejas' : 'hoyo', sale ? const ['.x...x.', '.p...p.', '.x...x.', '.xxxxx.', '.xkxkx.', 'kkkkkkk', '.ddddd.'] : const ['.......', 'kkkkkkk', '.ddddd.']), Offset.zero)];
-  }, suelo: (l) => _rastro(l, 40, -18, 8, -3)),
-  Gracia('muneco', (a) => a.dia < 12 ? 'Un muñeco de nieve. Ayer estaba un poco más lejos.' : a.dia < 24 ? 'Cada mañana amanece más cerca. Nadie le ha visto andar.' : 'Ha llegado. No llama. Solo espera.', (_, _, _) => [(Dibujos.de('muneco'), Offset.zero)], sitio: (a) => Punto(29, a.muroB + 2.6 + max(0, 11 - a.dia * .45)), suelo: (l) => _rastro(l, -32, 16, -6, 3)),
-  Gracia('pinguino', (_) => 'Le vendieron un billete al Polo Sur. Pide hablar con alguien.', (t, _, _) => [(t % 5 < 2.5 ? _cromo('ping', _pinguino) : _cromo('pingi', _alReves(_pinguino)), Offset.zero)], suelo: (l) => _rastro(l, 42, 14, 8, 1)),
-  Gracia('sofa', (_) => 'SE VENDE. Poco uso. Motivo: fin del mundo.', (t, _, _) => [(_cromo('sofa', _sofa), const Offset(-13, 0)), ((t * 3).floor().isEven ? _cromo('tele', _tele) : _cromo('tele2', _tele2), const Offset(9, 7)), (_cromo('cartel', _cartel), const Offset(16, -8))]),
-  Gracia('yeti', (_) => 'No pica nada. Lleva desde 1987.', (t, _, _) => [(_cromo('yeti', _yeti), Offset(0, t % 4 < .3 ? 1 : 0))], sitio: (_) => const Punto(11.5, 51.5)),
-  Gracia('cabra', (_) => 'Sigue un rastro fresco. Es el suyo.', (t, _, _) {
+    _rastro(c, const Offset(2.6, -1.2), const Offset(.5, -.1));
+    c.cosa(sale ? 'g_hoyo1' : 'g_hoyo0', Offset.zero);
+  }),
+  Gracia('muneco', (a) => a.dia < 12 ? 'Un muñeco de nieve. Ayer estaba un poco más lejos.' : a.dia < 24 ? 'Cada mañana amanece más cerca. Nadie le ha visto andar.' : 'Ha llegado. No llama. Solo espera.', (c, _, _, _) => c.cosa('muneco', Offset.zero),
+      sitio: (a) => Punto(31.4, min(53, max(45.6, 53 - max(0, a.dia - 4) * .32)))),
+  Gracia('pinguino', (_) => 'Le vendieron un billete al Polo Sur. Pide hablar con alguien.', (c, t, _, _) {
+    _rastro(c, const Offset(2.7, .9), const Offset(.5, .2));
+    c
+      ..cosa('g_pinguino', Offset(0, sin(t * 2) * .02))
+      ..cosa('g_maleta', const Offset(.68, .22));
+  }),
+  Gracia('sofa', (_) => 'SE VENDE. Poco uso. Motivo: fin del mundo.', (c, t, _, _) {
+    c
+      ..cosa('g_sofa', const Offset(-.7, .2))
+      ..cosa('g_tele', const Offset(1.15, .5))
+      ..cosa('g_cartel', const Offset(.7, -1));
+    // La tele parpadea: alguien se dejó puesto el canal de la nieve.
+    c.drawCircle(const Offset(1.05, .5), .5 + .08 * sin(t * 9), Paint()..color = const Color(0x2299DDEE));
+  }),
+  Gracia('yeti', (_) => 'No pica nada. Lleva desde 1987.', (c, t, _, _) {
+    c.cosa('g_yeti', Offset(0, sin(t * 1.4) * .03));
+    final b = Offset(1.9, 1.95 + sin(t * 1.7) * .05);
+    c
+      ..linea(1.7, 1.15, b.dx, b.dy, const Color(0xFFF3EBDD), .025)
+      ..bulto(redondo(b, .1), const Color(0xFFD23B3B), grueso: .02, borde: .035);
+  }, sitio: (_) => const Punto(11.5, 51.2)),
+  Gracia('cabra', (_) => 'Sigue un rastro fresco. Es el suyo.', (c, t, _, _) {
+    for (var k = 0; k < 40; k++) {
+      final g = k * pi / 20;
+      c.drawOval(Rect.fromCenter(center: Offset(cos(g), sin(g) * .9) * (k.isEven ? 1.55 : 1.4), width: .11, height: .09), Paint()..color = const Color(0x40243050));
+    }
     final g = t * .5;
-    return [(Gente.animal(Especie.cabra, 0, paso: (t * 5).floor() % 2, izquierda: sin(g) > 0), Offset(cos(g) * 22, sin(g) * 20))];
-  }, suelo: (l) {
-    for (var k = 0; k < 34; k++) {
-      final g = k * pi / 17, r = k.isEven ? 22 : 20;
-      l.caja(_hojaX + cos(g) * r, _hojaY + sin(g) * r * .92, 2, 1, _marca);
-    }
+    bicho(c, Offset(cos(g), sin(g) * .9) * 1.47, Especie.cabra, 0, giro: g + pi / 2, anda: t * 8);
   }),
-  Gracia('helado', (_) => 'Congelado el primer día. Ha parpadeado. ¿No?', (t, _, _) => [(t % 8 > 7.7 ? _cromo('helado2', [for (final f in _helado) f.replaceAll('vkvk', 'vvvk')]) : _cromo('helado', _helado), Offset.zero)]),
-  Gracia('semaforo', (_) => 'El último semáforo. La gallina no piensa saltárselo.', (t, _, _) {
+  Gracia('helado', (_) => 'Congelado el primer día. Ha parpadeado. ¿No?', (c, t, _, _) {
+    c.cosa('g_helado', Offset.zero);
+    if (t % 8 > 7.7) c.drawCircle(const Offset(.14, 0), .16, Paint()..color = const Color(0x99B9E2F0));
+  }),
+  Gracia('semaforo', (_) => 'El último semáforo. La gallina no piensa saltárselo.', (c, t, _, _) {
     final f = t % 12, pasa = f > 7, x = pasa ? min(1.0, (f - 7) / 3) : 0.0;
-    return [(_cromo('sem$pasa', _semaforo(pasa)), const Offset(-15, -3)), (Gente.animal(Especie.gallina, 0, paso: pasa && x < 1 ? (t * 6).floor() % 2 : 0), Offset(-9 + x * 28, 4 + x * 2))];
-  }, suelo: (l) {
     for (var k = 0; k < 5; k++) {
-      l.caja(_hojaX - 3 + k * 5, _hojaY - 1, 3, 8, _marca);
+      c.drawRect(Rect.fromLTWH(-.6 + k * .42, -.3, .24, 1), Paint()..color = const Color(0xCCF4F1EA));
     }
+    c.cosa(pasa ? 'g_semaforo1' : 'g_semaforo0', const Offset(-1.15, -.3));
+    bicho(c, Offset(-.75 + x * 2.3, .2), Especie.gallina, 0, anda: pasa && x < 1 ? t * 12 : null);
   }, brilla: true),
-  Gracia('angel', (_) => 'Un ángel de nieve. El de al lado pesa trescientos kilos.', (_, _, _) => const [], suelo: (l) {
-    for (final (x, k) in const [(-24.0, 1.0), (14.0, 2.6)]) {
-      Color? tono(double u, double v) => u * u + v * v > .7 ? _marca : const Color(0xFFE6EDF1);
-      l
-        ..elipse(_hojaX + x - 4 * k, _hojaY - 1, 4 * k, 3 * k, tono)
-        ..elipse(_hojaX + x + 4 * k, _hojaY - 1, 4 * k, 3 * k, tono)
-        ..elipse(_hojaX + x, _hojaY + 4 * k, 3.4 * k, 3 * k, tono)
-        ..elipse(_hojaX + x, _hojaY - 3.4 * k, 1.5 * k, 1.4 * k, tono);
+  Gracia('angel', (_) => 'Un ángel de nieve. El de al lado pesa trescientos kilos.', (c, _, _, _) => c.pieza('g_angel', Offset.zero)),
+  Gracia('ovni', (a) => a.noche ? 'Prueban con la cabra. La cabra, tranquila.' : 'Un círculo perfecto. Esta noche, a mirar.', (c, t, a, _) {
+    for (final r in const [1.55, 1.05]) {
+      c.drawCircle(Offset.zero, r, raya(const Color(0x66506A3A), .24));
     }
-  }),
-  Gracia('ovni', (a) => a.noche ? 'Prueban con la cabra. La cabra, tranquila.' : 'Un círculo perfecto. Esta noche, a mirar.', (t, a, _) => a.noche ? [(_cromo('ovni', _ovni), Offset(sin(t) * 2, -34 + sin(t * 1.7) * 2)), (Gente.animal(Especie.cabra, 0), Offset(sin(t) * 2, -10 + sin(t * .9) * 7))] : const [], suelo: (l) {
-    l.elipse(_hojaX * 1.0, _hojaY * 1.0, 24, 23, (u, v) {
-      final d = u * u + v * v;
-      return d > .78 || d > .3 && d < .46 ? _marca : null;
-    });
+    if (!a.noche) return;
+    c.drawCircle(Offset.zero, 1.5 + sin(t * 3) * .05, Paint()..color = const Color(0x5999F5C8));
+    bicho(c, const Offset(0, .15), Especie.cabra, 0, giro: t * .6, esc: 1.1 + sin(t) * .12);
+    c.pieza('g_ovni', Offset(sin(t) * .2 + .9, -1.1 + sin(t * 1.7) * .15));
   }, brilla: true),
 ];
 
-final _hojas = <String, ui.Image>{};
-ui.Image? _hojaDe(Gracia g) => g.suelo == null ? null : _hojas[g.id] ??= () {
-      final l = Lienzo(_hojaX * 2, _hojaY * 2);
-      g.suelo!(l);
-      return l.imagen();
-    }();
+/// Las del valle entero. Su sitio, para el valle del derecho; se mueven a su aire.
+class GraciaValle {
+  const GraciaValle(this.sitio, this.frase, this.pinta);
+  final Offset sitio;
+  final String frase;
+  final void Function(Canvas c, double t) pinta;
+}
 
-/// Las que ya han salido, y dónde.
-List<(int, Gracia, Punto)> _aLaVista(Mundo m) => [
-      for (final (k, g) in gracias.indexed)
-        if (m.lejos || m.a.dia > k) (k, g, g.sitio?.call(m.a) ?? _claro(m.semilla, k)),
-    ];
-
-/// Un claro del bosque para la curiosidad `k`: sin árboles encima ni delante, fuera del muro más grande. Siempre el mismo.
-Punto _claro(int semilla, int k) => (_claros[semilla] ??= () {
-      final r = <Punto>[], bosque = bosqueDe(semilla);
-      for (var n = 0; n < gracias.length; n++) {
-        var mejor = const Punto(28, 46), nota = -1e9;
-        for (var i = 0; i < 260; i++) {
-          final g = (n * .618 + i * .0131) * 2 * pi, d = 17 + i * 7 % 23 * .6, p = Punto(28 + cos(g) * d, 28 + sin(g) * d);
-          if (p.x < 3 || p.y < 3 || p.x > 53 || p.y > 53 || p.x > 11.5 && p.x < 44.5 && p.y > 11.5 && p.y < 44.5) continue;
-          if (lago(p.x, p.y) < 1.35 || relieve(p.x, p.y) > 0 || relieve(p.x + 1.5, p.y + 1.5) > 0 || p.a(ruinas) < 9 || p.x > 38 && p.y < 18 || p.a(cantera) < 5 || p.a(const Punto(47, 47)) < 5.5 || (p.x - 28).abs() < 3.4 || p.y > 38 && p.x > 26 && p.x < 34 || (p.y - 28).abs() < 3) continue;
-          if (r.any((q) => q.a(p) < 6)) continue;
-          // Cuantos menos árboles lo tapen, mejor.
-          var malo = 0.0;
-          for (final (x, y, t) in bosque) {
-            if (t < 0) continue;
-            final u = (x - p.x).abs() * casilla, v = (y - p.y) * casilla;
-            if (u < 36 && v.abs() < 40) malo += u < 20 && v > -8 && v < 26 && t < 5 ? 5 : 1;
-          }
-          final gana_ = -malo * 3 - i * .01 - ((p.x - 28).abs() > 18 ? 1.5 : 0);
-          if (gana_ > nota) {
-            nota = gana_;
-            mejor = p;
-          }
-        }
-        r.add(mejor);
-      }
-      return r;
-    }())[k];
-final _claros = <int, List<Punto>>{};
+final graciasValle = <GraciaValle>[
+  GraciaValle(const Offset(8, -30), 'Un globo remendado. En la cesta, una nota: «Ahora vuelvo».', (c, t) {
+    final d = Offset(sin(t * .11) * 9, sin(t * .5) * .6 + cos(t * .07) * 3);
+    c
+      ..sombraDe('g_globo', d + const Offset(-4.4, 4.8), alfa: .4)
+      ..pieza('g_globo', d);
+  }),
+  GraciaValle(const Offset(-17, 46), 'El monstruo del lago. Alguien le ha tejido una bufanda.', (c, t) {
+    final s = (sin(t * .35) * 1.4 + .6).clamp(0.0, 1.0);
+    c
+      ..drawOval(Rect.fromCenter(center: Offset.zero, width: 6, height: 4.4), Paint()..color = const Color(0x66143E4E))
+      ..drawOval(Rect.fromCenter(center: Offset.zero, width: 6.2 + sin(t * 2) * .2, height: 4.6 + sin(t * 2) * .2), raya(const Color(0x8CFFFFFF), .1));
+    if (s < .05) return;
+    c.pieza('g_nessie', Offset(0, (1 - s) * .5), esc: .6 + .4 * s, alfa: s);
+  }),
+  GraciaValle(const Offset(-24, 62), 'Ensayan. El estreno es el día que se rompa el hielo.', (c, t) {
+    for (var k = 0; k < 3; k++) {
+      final g = t * .9 - k * .55;
+      c.cosa(k == 0 ? 'g_pinguino' : 'g_pinguino0', Offset(sin(g) * 4.4, sin(g * 2) * 1.8), esc: 1.7);
+    }
+  }),
+  GraciaValle(const Offset(-8, 82), 'Próxima parada: ninguna. Hay gente dentro, esperando.', (c, t) => c.cosa('l_tren', Offset.zero, giro: -.12)),
+  GraciaValle(const Offset(72, -13), 'Midió la bajada. La subida, no.', (c, t) {
+    for (final s in const [-.2, .2]) {
+      c.drawPath(
+          Path()
+            ..moveTo(s, 0)
+            ..quadraticBezierTo(s - 4, -4, s - 2, -9),
+          raya(const Color(0x66506080), .12));
+    }
+    c.cosa('g_esquis', Offset.zero, esc: 1.8);
+  }),
+];

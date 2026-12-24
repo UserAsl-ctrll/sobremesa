@@ -51,24 +51,24 @@ Future<void> abre(WidgetTester t, Aldea a, Size s, double letra) async {
 SitioPintor pintor(WidgetTester t) => t.widgetList<CustomPaint>(find.byType(CustomPaint)).map((c) => c.painter).whereType<SitioPintor>().single;
 
 /// Toca un punto del sitio, esté donde esté la cámara.
-Future<void> tocaSitio(WidgetTester t, Punto p, [double sube = 6]) async {
+Future<void> tocaSitio(WidgetTester t, Punto p) async {
   final e = pintor(t).m, s = t.getSize(clave('sitio'));
   e
     ..suelta = true
-    ..vista = iso(p);
+    ..vista = deP(p);
   await t.pump(const Duration(milliseconds: 50));
-  final o = (iso(p, sube) - e.vista) * e.escala + s.center(Offset.zero);
+  final o = (deP(p) - e.vista) * e.escala + s.center(Offset.zero);
   await t.tapAt(o);
   await t.pump(const Duration(milliseconds: 100));
 }
 
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023}));
 
   for (final (n, (s, letra)) in tamanos.indexed) {
     testWidgets('sales en persona, rebuscas y vuelves ($n)', (t) async {
-      final a = Aldea(semilla: 7, gobierno: Gobierno.democracia);
+      final a = Aldea(semilla: 7, gobierno: Gobierno.democracia, fundada: true, invierno: Invierno.suave);
       hasta(a, 5);
       a.asuntos.clear();
       a.expediciones.clear();
@@ -108,7 +108,7 @@ void main() {
       expect(clave('sitio'), findsOneWidget);
       final v = a.visita!..zombis.clear();
       // Andas, mandas a alguien y te pones a buscar.
-      await tocaSitio(t, const Punto(15.5, 16.5), 0);
+      await tocaSitio(t, const Punto(15.5, 16.5));
       expect(v.destino, isNotNull);
       await tocaSitio(t, v.rincones[3].sitio);
       expect(clave('barra_rincon'), findsOneWidget);
@@ -175,13 +175,13 @@ void main() {
       expect(v.rincones[0].hecho, isTrue);
       // Alguien que pasa dice algo.
       final otra = v.paseantes.first;
-      await tocaSitio(t, otra.sitio, 7);
+      await tocaSitio(t, otra.sitio);
       await foto(t, 'w_voz$n');
       final lider = o.paisanos.first;
       for (final p in [...o.paisanos, ...v.paseantes, ...a.tuya!.gente]) {
         if (p != lider) p.sitio = const Punto(20, 5);
       }
-      await tocaSitio(t, lider.sitio, 7);
+      await tocaSitio(t, lider.sitio);
       expect(v.aQuien == lider.id || clave('lider_hablar').evaluate().isNotEmpty, isTrue, reason: 'o vas, o ya estabas al lado');
       await pasa(t, 25, () => clave('lider_hablar').evaluate().isNotEmpty);
       await t.pump(const Duration(milliseconds: 400));

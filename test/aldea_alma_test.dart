@@ -25,7 +25,7 @@ Widget _app(Widget w) => RepaintBoundary(key: const ValueKey('foto'), child: Mat
 /// Una primavera sin nada que impida dejar pasar los años.
 Aldea _primavera() {
   for (var s = 0;; s++) {
-    final a = Aldea(semilla: s, invierno: Invierno.suave);
+    final a = Aldea(semilla: s, invierno: Invierno.suave, fundada: true);
     hasta(a, finInvierno);
     while (a.final_ == null && (a.asuntos.firstOrNull?.tipo != 'primavera' || a.frenaAnos != null) && a.dia < 45) {
       if (a.asuntos.firstOrNull?.tipo == 'primavera') break;
@@ -37,11 +37,11 @@ Aldea _primavera() {
 
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023}));
 
   for (final (n, (tam, letra)) in tamanos.indexed) {
     testWidgets('lo que piensan, lo que quieren y lo que se dice caben ($n)', (t) async {
-      final a = Aldea(semilla: 3);
+      final a = Aldea(semilla: 3, fundada: true);
       hasta(a, 16);
       while (a.hora < 18.6) {
         a.asuntos.isEmpty ? a.tic() : a.responde(0);

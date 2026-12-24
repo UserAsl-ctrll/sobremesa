@@ -10,7 +10,7 @@ import 'ayuda_aldea.dart';
 void main() {
   test('empieza con dieciocho personas, familias y oficios', () {
     for (var s = 0; s < 30; s++) {
-      final a = Aldea(semilla: s);
+      final a = Aldea(semilla: s, fundada: true);
       expect(a.gente.length, 18);
       expect(a.gente.map((p) => p.nombre).toSet().length, 18, reason: 'nombres repetidos');
       expect(a.gente.where((p) => p.pareja >= 0).length, 8);
@@ -25,7 +25,7 @@ void main() {
   });
 
   test('la misma semilla y las mismas decisiones dan la misma historia; otra semilla, otra', () {
-    final a = Aldea(semilla: 5), b = Aldea(semilla: 5), c = Aldea(semilla: 6);
+    final a = Aldea(semilla: 5, fundada: true), b = Aldea(semilla: 5, fundada: true), c = Aldea(semilla: 6, fundada: true);
     for (final x in [a, b, c]) {
       hasta(x, 15);
     }
@@ -35,7 +35,7 @@ void main() {
 
   test('se guarda y se recupera en cualquier momento', () {
     for (var s = 0; s < 12; s++) {
-      final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], invierno: Invierno.values[s ~/ 3 % 3]);
+      final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], invierno: Invierno.values[s ~/ 3 % 3], fundada: true);
       for (final d in [3, 9, 20, 34]) {
         hasta(a, d, r: s % 3);
         final b = Aldea.deJson(jsonDecode(foto(a)) as Map<String, dynamic>);
@@ -48,7 +48,7 @@ void main() {
 
   test('nada se sale de sus límites en ciento veinte inviernos', () {
     for (var s = 0; s < 120; s++) {
-      final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], invierno: Invierno.values[s ~/ 3 % 3]);
+      final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], invierno: Invierno.values[s ~/ 3 % 3], fundada: true);
       var antes = a.paso, ciclo = a.ciclo;
       while (a.final_ == null && a.dia < 45) {
         if (a.asuntos.isNotEmpty) {
@@ -99,14 +99,15 @@ void main() {
         }
         if (a.gobierno == Gobierno.comunismo) expect(a.ley(Ley.bienes), 0);
         expect(a.mentira.values.every((x) => x >= 0), isTrue);
-        final ids = a.gente.map((p) => p.id).toSet();
-        expect(ids.length, a.gente.length);
+        // También cuentan quienes están de viaje.
+        final ids = a.todos.map((p) => p.id).toSet();
+        expect(ids.length, a.todos.length);
         for (final p in a.gente) {
           for (final x in [p.salud, p.animo, p.apoyo, p.miedo, p.hambre]) {
             expect(x, inInclusiveRange(0, 100));
           }
           expect(p.pareja < 0 || ids.contains(p.pareja), isTrue);
-          expect(p.trato.keys.every(ids.contains), isTrue);
+          expect(p.trato.keys.where((k) => !ids.contains(k)), isEmpty);
           expect(p.recuerdos.length, lessThanOrEqualTo(14));
           expect(p.sitio.x, inInclusiveRange(-1, lado + 1));
           expect(p.sitio.y, inInclusiveRange(-1, lado + 1));
@@ -116,7 +117,7 @@ void main() {
   });
 
   test('las razones que se enseñan son las que mandan en el apoyo', () {
-    final a = Aldea(semilla: 2);
+    final a = Aldea(semilla: 2, fundada: true);
     final p = a.adultos.first, antes = a.razonesApoyo(p).fold(0.0, (n, x) => n + x.$2);
     a.recuerda(p, 'Una prueba', apoyo: -20);
     final l = a.razonesApoyo(p);
@@ -135,12 +136,12 @@ void main() {
   test('en democracia la asamblea decide; en dictadura, no', () {
     var pierde = 0, gana = 0;
     for (var s = 0; s < 20; s++) {
-      final a = Aldea(semilla: s), n = a.aFavor(Ley.jornada, 2).length, r = a.propone(Ley.jornada, 2)!;
+      final a = Aldea(semilla: s, fundada: true), n = a.aFavor(Ley.jornada, 2).length, r = a.propone(Ley.jornada, 2)!;
       expect(r.$1, n);
       expect(r.$1 + r.$2, a.votan);
       expect(a.ley(Ley.jornada), r.$1 > r.$2 ? 2 : 1);
       r.$1 > r.$2 ? gana++ : pierde++;
-      final b = Aldea(semilla: s, gobierno: Gobierno.dictadura);
+      final b = Aldea(semilla: s, gobierno: Gobierno.dictadura, fundada: true);
       expect(b.propone(Ley.jornada, 2), isNull);
       expect(b.ley(Ley.jornada), 2);
     }
@@ -148,7 +149,7 @@ void main() {
   });
 
   test('en dictadura el apoyo que se ve incluye el miedo, salvo con informantes', () {
-    final a = Aldea(semilla: 4, gobierno: Gobierno.dictadura);
+    final a = Aldea(semilla: 4, gobierno: Gobierno.dictadura, fundada: true);
     for (final p in a.gente) {
       p
         ..miedo = 60
@@ -161,7 +162,7 @@ void main() {
 
   test('gana quien sale en las urnas, y perder acaba el mandato o rompe la democracia', () {
     for (final r in [0, 1]) {
-      final a = Aldea(semilla: 8);
+      final a = Aldea(semilla: 8, fundada: true);
       hasta(a, cadaEleccion);
       while (a.asuntos.isEmpty || a.asuntos.first.tipo != 'eleccion') {
         for (final p in a.gente) {
@@ -178,7 +179,7 @@ void main() {
 
   test('solo se descubre lo que ya es posible', () {
     for (var s = 0; s < 10; s++) {
-      final a = Aldea(semilla: s), vistos = <Invento>[];
+      final a = Aldea(semilla: s, fundada: true), vistos = <Invento>[];
       while (a.final_ == null && a.dia < 40) {
         if (a.asuntos.isNotEmpty) a.responde(0);
         if (a.paso % 144 == 0) economia(a, guardias: 5);
@@ -197,7 +198,7 @@ void main() {
   test('hay de todo: levantamientos, guerras, bodas, nacimientos, plagas y primaveras', () {
     final visto = <String>{};
     for (var s = 0; s < 60; s++) {
-      final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3]);
+      final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], fundada: true);
       if (s % 4 == 1) a.leyes[Ley.jornada] = 2;
       hasta(a, 42, r: s % 4);
       final t = a.cronica.map((x) => x.$2).join('\n');
@@ -210,7 +211,7 @@ void main() {
 
   /// Una aldea con una facción ya montada.
   (Aldea, Faccion) con(Bando b, {Gobierno g = Gobierno.democracia}) {
-    final a = Aldea(semilla: 3, gobierno: g), l = a.adultos.take(4).toList();
+    final a = Aldea(semilla: 3, gobierno: g, fundada: true, invierno: Invierno.suave), l = a.adultos.take(4).toList();
     for (final p in l) {
       p.bando = b;
     }
@@ -221,7 +222,7 @@ void main() {
   test('las facciones nacen solas, de gente que piensa parecido', () {
     var n = 0;
     for (var s = 0; s < 15; s++) {
-      final a = Aldea(semilla: s);
+      final a = Aldea(semilla: s, fundada: true, invierno: Invierno.suave);
       hasta(a, 9);
       for (final f in a.facciones) {
         final l = a.miembros(f.bando);
@@ -236,6 +237,11 @@ void main() {
   test('una promesa cumplida une, y una rota se paga', () {
     for (final cumple in [true, false]) {
       final (a, f) = con(Bando.libres);
+      for (final p in a.miembros(Bando.libres)) {
+        p
+          ..libertad = .95
+          ..orden = .1;
+      }
       final l = a.desea(Bando.libres)!, p = a.jefe(f)!;
       f
         ..promesa = l.$1.index * 10 + l.$2
@@ -266,7 +272,7 @@ void main() {
   });
 
   test('en comunismo vota un consejo de oficios y los bienes no se discuten', () {
-    final a = Aldea(semilla: 4, gobierno: Gobierno.comunismo);
+    final a = Aldea(semilla: 4, gobierno: Gobierno.comunismo, fundada: true);
     expect(a.electores.map((p) => p.oficio).toSet().length, a.electores.length);
     final r = a.propone(Ley.jornada, 2)!;
     expect(r.$1 + r.$2, a.electores.length);
@@ -278,7 +284,7 @@ void main() {
   test('con miedo se miente en las cuentas, y contar el almacén lo destapa', () {
     var mienten = 0;
     for (var s = 0; s < 12; s++) {
-      final a = Aldea(semilla: s, gobierno: Gobierno.comunismo)..plan = Plan('comida', 9999, 3, true);
+      final a = Aldea(semilla: s, gobierno: Gobierno.comunismo, fundada: true)..plan = Plan('comida', 9999, 3, true);
       while (a.plan != null && a.final_ == null) {
         for (final p in a.gente) {
           p.miedo = 90;
@@ -296,7 +302,7 @@ void main() {
 
   test('perder el congreso acaba el mandato o llena el calabozo', () {
     for (final r in [0, 1]) {
-      final a = Aldea(semilla: 8, gobierno: Gobierno.comunismo);
+      final a = Aldea(semilla: 8, gobierno: Gobierno.comunismo, fundada: true);
       while (a.asuntos.isEmpty || a.asuntos.first.tipo != 'congreso') {
         for (final p in a.gente) {
           p
@@ -313,7 +319,7 @@ void main() {
   });
 
   test('una partida guardada con la versión anterior se puede seguir', () {
-    final a = Aldea(semilla: 5);
+    final a = Aldea(semilla: 5, fundada: true);
     hasta(a, 6);
     final j = jsonDecode(foto(a)) as Map<String, dynamic>..['v'] = 1;
     for (final x in ['inv_', 'fa', 'pl', 'me', 'md', 'ex']) {
@@ -331,7 +337,7 @@ void main() {
 
   test('ningún texto lleva rayas ni huecos sin rellenar', () {
     for (var s = 0; s < 20; s++) {
-      final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], invierno: Invierno.values[s ~/ 3 % 3]), l = <String>[];
+      final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], invierno: Invierno.values[s ~/ 3 % 3], fundada: true), l = <String>[];
       while (a.final_ == null && a.dia < 40) {
         for (final x in a.asuntos) {
           l.addAll([x.titulo, x.texto, for (final (p, q) in x.opciones) '$p $q']);
@@ -339,7 +345,7 @@ void main() {
         if (a.asuntos.isNotEmpty) a.responde(s % 3 % a.asuntos.first.opciones.length);
         if (a.paso % 144 == 0) economia(a);
         a.tic();
-        l.addAll([a.espera, if (a.ahora case final p?) '${p.texto} ${p.boton}']);
+        l.addAll([a.esperando, if (a.ahora case final p?) '${p.texto} ${p.boton}']);
       }
       l.addAll(a.cronica.map((x) => x.$2));
       for (final t in l) {
@@ -349,7 +355,7 @@ void main() {
   });
 
   /// Una aldea con sitio y despensa para mandar gente fuera.
-  Aldea lista(int semilla, [Gobierno g = Gobierno.democracia]) => Aldea(semilla: semilla, gobierno: g)
+  Aldea lista(int semilla, [Gobierno g = Gobierno.democracia]) => Aldea(semilla: semilla, gobierno: g, fundada: true)
     ..ajusta(Sector.defensa, 3)
     ..comida = 300
     ..madera = 300
@@ -361,7 +367,7 @@ void main() {
   }
 
   test('cada partida tiene su mapa, con siete sitios y tres aldeas de gobiernos distintos', () {
-    final a = Aldea(semilla: 1), b = Aldea(semilla: 2);
+    final a = Aldea(semilla: 1, fundada: true), b = Aldea(semilla: 2, fundada: true);
     expect(a.lugares.length, Sitio.values.length);
     expect({for (final v in a.vecinas) v.gobierno}, hasLength(3));
     expect({for (final v in a.vecinas) v.nombre}, hasLength(3));

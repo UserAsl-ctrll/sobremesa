@@ -1,11 +1,10 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/aldea.dart';
-import 'package:sobremesa/aldea_maqueta.dart';
+import 'package:sobremesa/aldea_mapa.dart';
 import 'package:sobremesa/aldea_reglas.dart';
 
 import 'ayuda.dart';
@@ -24,7 +23,7 @@ Future<void> pulsa(WidgetTester t, String s) async {
 
 /// Una aldea ya vivida, en el primer momento sin nada pendiente.
 Aldea vivida(int semilla, int dia, [Gobierno g = Gobierno.democracia]) {
-  final a = Aldea(semilla: semilla, gobierno: g);
+  final a = Aldea(semilla: semilla, gobierno: g, fundada: true);
   while (a.dia < dia || a.asuntos.isNotEmpty) {
     if (a.asuntos.isNotEmpty) {
       a.responde(0);
@@ -33,6 +32,7 @@ Aldea vivida(int semilla, int dia, [Gobierno g = Gobierno.democracia]) {
       a.tic();
     }
   }
+  a.ningunaVentaja();
   return a;
 }
 
@@ -60,7 +60,7 @@ final Map<String, String> asuntos = () {
 
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023}));
 
   for (final (tam, letra) in tamanos) {
     testWidgets('todo cabe en ${tam.width.toInt()}×${tam.height.toInt()} con letra $letra', (t) async {
@@ -141,6 +141,10 @@ void main() {
     final p1 = a.paso;
     await t.pump(const Duration(seconds: 2));
     expect(a.paso, p1);
+    await pulsa(t, 'primero_comida');
+    expect(a.prioridades, [Sector.comida]);
+    await pulsa(t, 'primero_comida');
+    await pulsa(t, 'abre_esfuerzo');
     final antes = a.enSector(Sector.saber).length;
     for (var i = 0; i < 4; i++) {
       if (a.esfuerzo[Sector.saber]! < 4) await pulsa(t, 'saber_mas');
@@ -162,7 +166,7 @@ void main() {
   });
 
   testWidgets('tocar a alguien en el mapa abre su barra y su ficha, y la dictadura calla sus motivos', (t) async {
-    final a = Aldea(semilla: 3, gobierno: Gobierno.dictadura);
+    final a = Aldea(semilla: 3, gobierno: Gobierno.dictadura, fundada: true);
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
     final p = a.adultos.first..sitio = const Punto(28, 33);
     for (final q in a.gente) {
@@ -170,7 +174,7 @@ void main() {
     }
     await baja(t);
     final m = mundoDe(t);
-    await t.tapAt(t.getRect(k('mapa')).center + (iso(const Punto(28, 33), 6) - m.vista) * m.escala);
+    await t.tapAt(t.getRect(k('mapa')).center + (deP(const Punto(28, 33)) - m.vista) * m.escala);
     await t.pumpAndSettle();
     expect(k('barra_persona'), findsOneWidget);
     await pulsa(t, 'trato_ficha');
@@ -182,10 +186,10 @@ void main() {
 
   for (final (tam, letra) in tamanos) {
     testWidgets('se anda, se habla, se promete y se regala en ${tam.width.toInt()} con letra $letra', (t) async {
-      final a = Aldea(semilla: 3)..comida = 200..madera = 200;
+      final a = Aldea(semilla: 3, fundada: true)..comida = 200..madera = 200;
       await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
-      final r = t.getRect(k('mapa')), e = max(1, min(r.width, r.height * .8) / 350).roundToDouble();
-      Offset en(Punto p, [double alto = 0]) => r.center + (iso(p, alto) - mundoDe(t).vista) * e;
+      final r = t.getRect(k('mapa'));
+      Offset en(Punto p) => r.center + (deP(p) - mundoDe(t).vista) * mundoDe(t).escala;
       await baja(t);
       Future<void> pasa(bool Function() f, [int n = 120]) async {
         for (var i = 0; i < n && !f(); i++) {
@@ -220,7 +224,7 @@ void main() {
         aparta();
         await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
         await baja(t);
-        await t.tapAt(en(const Punto(28, 32), 6));
+        await t.tapAt(en(const Punto(28, 32)));
         await t.pump();
         expect(k('barra_persona'), findsOneWidget);
         expect(t.takeException(), isNull);
@@ -254,7 +258,7 @@ void main() {
   }
 
   testWidgets('lo prometido y quien va contra ti encabezan Gente, y se le puede vigilar', (t) async {
-    final a = Aldea(semilla: 3), p = a.adultos.first..fase = 2;
+    final a = Aldea(semilla: 3, fundada: true), p = a.adultos.first..fase = 2;
     p.carino = -60;
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: const Size(320, 568));
     await manda(t, 'panel_gente');
@@ -267,7 +271,7 @@ void main() {
   });
 
   testWidgets('votar una ley enseña el resultado y sale al volver a entrar', (t) async {
-    final a = Aldea(semilla: 3), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
+    final a = Aldea(semilla: 3, fundada: true), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)));
     await manda(t, 'panel_economia');
     await t.pumpAndSettle();
     await pulsa(t, 'abre_jornada');

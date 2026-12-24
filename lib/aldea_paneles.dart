@@ -14,13 +14,14 @@ Future<void> _panelEconomia(BuildContext context, Aldea a) {
       final libres = a.adultos.where((p) => p.oficio == null).length;
       return [
         if (dicho != null) _dicho(dicho!),
-        for (final s in Sector.values) ...[_sector(a, s, pinta), Container(height: 1, color: Tono.linea)],
+        ..._loPrimero(a, pinta),
+        _Pliego('esfuerzo', 'Afinar', 'Cuánto se vuelca la gente en cada cosa', [for (final s in Sector.values) ...[_sector(a, s, pinta), Container(height: 1, color: Tono.linea)]], dibujo: const Icono('i_oficio', 28)),
         _palanca('reserva', const Icono('i_lena', 30), 'Leña que no se toca', a.reserva == 0 ? 'Toda se puede gastar' : 'Se guarda para ${reservas[a.reserva]} días', a.reserva, reservas.length - 1, (n) {
           a.reserva = n;
           pinta();
         }),
         const SizedBox(height: 6),
-        Text('Tú marcas cuánto se vuelca la aldea en cada cosa. Quién hace qué lo arreglan entre ellos.${libres > 0 ? ' ${libres == 1 ? 'Una persona adulta no puede' : '$libres personas adultas no pueden'} trabajar ahora.' : ''}', style: ax(Letra.nota, color: pizarra)),
+        Text('Quién hace qué lo arreglan entre ellos.${libres > 0 ? ' ${libres == 1 ? 'Una persona adulta no puede' : '$libres personas adultas no pueden'} trabajar ahora.' : ''}', style: ax(Letra.nota, color: pizarra)),
         const SizedBox(height: 8),
         if (a.historia.length > 2)
           _Pliego('curva', 'Lo que hay guardado', 'Comida ${a.comidaVista.round()} · Madera ${a.maderaVista.round()}', [_Curva([...a.historia, (a.comidaVista.round(), a.maderaVista.round(), a.gente.length)])], dibujo: const Icono('i_comida', 28)),
@@ -430,7 +431,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
             const SizedBox(height: 10),
             Boton('Pedírselo', a.puedeProponerle(p) ? () => di(a.proponle(p, o).$2) : null, key: const ValueKey('pideselo'), sub: a.puedeProponerle(p) ? 'Puede decir que no. Si acepta, irá de buena gana diez días' : 'Ya se lo has pedido hace poco'),
             const SizedBox(height: 8),
-            Boton('Mandárselo', () => di(a.ordena(p, o)), key: const ValueKey('mandaselo'), fuerte: false, sub: 'Irá seguro. Y no se le olvidará'),
+            Boton('Mandárselo', () => di(a.obliga(p, o)), key: const ValueKey('mandaselo'), fuerte: false, sub: 'Irá seguro. Y no se le olvidará'),
           ], viva: true)
         else if (!cambia)
           Boton('Cambiar de oficio', () {
@@ -449,7 +450,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
                     toque();
                     return pinta();
                   }
-                  o == p.oficio ? di('Sigue en ${o.nombre.toLowerCase()}.') : di(a.ordena(p, o));
+                  o == p.oficio ? di('Sigue en ${o.nombre.toLowerCase()}.') : di(a.obliga(p, o));
                 }, key: ValueKey('a_${o.name}'), fuerte: p.oficio == o),
               ),
           ]),

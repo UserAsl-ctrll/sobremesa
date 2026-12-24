@@ -1,5 +1,6 @@
 /// Mide Empalizada: juega muchos inviernos con formas de gobernar muy distintas y cuenta qué pasa.
 /// Uso: dart run herramientas/aldea.dart [segundos] [forma] [suave|duro|cruel]   (sin forma, todas)
+///      dart run herramientas/aldea.dart fundacion|hordas|ventajas|plagas|tramas [segundos] [forma]
 ///      dart run herramientas/aldea.dart cronica [semilla] [forma]: la historia entera de una partida.
 library;
 
@@ -131,8 +132,69 @@ void _trata(Aldea a, {bool promete = false, int cuantas = 6}) {
 
 final dichas = <String>{}, temasVistos = <String, int>{};
 
+/// Lo que haría quien juega bien: pone delante lo que falta, pide obras y refuerza antes de una horda.
+void _estratega(Aldea a) {
+  final comida = a.comidaVista / max(1, a.gastoComida), lena = a.maderaVista / max(1, a.gastoMadera), pronto = a.diaInv % 7 > 4 || a.diaInv % 7 == 0;
+  final quiere = {
+    if (comida < 3) Sector.comida,
+    if (lena < 3) Sector.calor,
+    if (a.gente.where((p) => p.enferma).length > 3) Sector.cuidados,
+    if (!a.fundando) Sector.defensa,
+    if (pronto || a.alRaso.isNotEmpty || a.fundando) Sector.obras,
+    if (comida < 6) Sector.comida,
+    if (lena < 6) Sector.calor,
+    Sector.obras,
+    Sector.saber,
+  }.take(2).toList();
+  if (a.prioridades.join() != quiere.join()) {
+    for (final s in [...a.prioridades]) {
+      a.prioriza(s);
+    }
+    quiere.reversed.forEach(a.prioriza);
+  }
+  if (a.pedido == null && !a.fundando) {
+    final l = a.opcionesObra, x = [
+      if (a.alRaso.isNotEmpty) ...l.where((p) => p.que == Edificio.tienda || p.que == Edificio.cabana),
+      ...l.where((p) => p.muro),
+      ...l.where((p) => p.que == Edificio.torre),
+      ...l,
+    ];
+    if (x.isNotEmpty) a.pide(x.first);
+  }
+  _sale(a);
+  _corteja(a);
+  if (a.puedeFiesta && comida > 4) a.fiesta();
+}
+
+/// Lo que haría con las órdenes: la bandera donde aprietan, brea donde se juntan y la campana si entran.
+void _manda(Aldea a) {
+  final l = a.zombis;
+  if (l.isEmpty) return;
+  // Los que ya están en el muro o dentro mandan más que los que aún vienen.
+  Zombi? peor;
+  var n = 0;
+  for (final x in l) {
+    final d = x.sitio.a(centro);
+    if (d > a.radio + 8) continue;
+    final k = l.where((y) => y.sitio.a(x.sitio) < 3.5).length + (a.dentro(x.sitio) ? 6 : 0);
+    if (k > n) {
+      n = k;
+      peor = x;
+    }
+  }
+  if (peor == null) return;
+  if (a.bandera == null || a.bandera!.a(peor.sitio) > 5) a.ordena(Orden.bandera, peor.sitio);
+  if (a.pegaOrden(Orden.fuego) == null && a.madera > 12) {
+    final junto = l.where((x) => x.sitio.a(peor!.sitio) < a.radioFuego).length;
+    if ((junto > 2 || peor.tipo.vida > 9) && !a.gente.any((p) => p.sitio.a(peor!.sitio) < a.radioFuego)) a.ordena(Orden.fuego, peor.sitio);
+  }
+  if (a.pegaOrden(Orden.campana) == null && (l.where((x) => a.dentro(x.sitio)).length > 2 || l.length > 26)) a.ordena(Orden.campana, peor.sitio);
+}
+
 typedef Forma = ({Gobierno g, void Function(Aldea) dia, int Function(Aldea, Asunto) responde});
 final formas = <String, Forma>{
+  // Quien prioriza, pide obras, elige ventajas y usa las órdenes.
+  'estratega': (g: Gobierno.democracia, dia: _estratega, responde: (x, a) => switch (a.tipo) { 'protesta' => 1, 'forasteros' => x.comida > x.gastoComida * 2 ? 1 : 2, _ => x.prudente(a) }),
   // Quien no sabe nada: pulsa el botón «Ahora» cuando lo hay, y en los asuntos, la respuesta recomendada.
   'solo el botón': (g: Gobierno.democracia, dia: (_) {}, responde: (x, a) => x.prudente(a)),
   'viajero': (g: Gobierno.democracia, dia: (a) {
@@ -417,7 +479,7 @@ void _conciencia(List<String> x) {
               if (modo == 'pedir') {
                 if (!a.proponle(p, o).$1) dijeronNo++;
               } else {
-                a.ordena(p, o);
+                a.obliga(p, o);
               }
             }
           }
@@ -451,13 +513,123 @@ void _conciencia(List<String> x) {
   }
 }
 
-Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int dias = finInvierno + 2, void Function(Aldea)? mira}) {
+/// La ventaja que se está midiendo, o ninguna; y lo que elegiría quien ya ha jugado.
+Ventaja? probada;
+var sinVentajas = false;
+const _mejores = ['herramientas', 'madrugon', 'perros', 'semillas', 'mantas', 'gallinas', 'escopeta', 'botiquin', 'corneta', 'mapa', 'escudos', 'zanja', 'punteria', 'cepos', 'hiedra', 'rumor', 'estacas', 'clavos', 'brea', 'espinas', 'catapulta', 'hielo', 'verbena', 'venganza', 'olla', 'rebrote', 'literas', 'abono', 'bolsillos', 'banderas', 'cebo', 'luto'];
+
+/// Cuándo se acaba de fundar, cuánta gente se pierde en el camino y qué hito tarda más.
+void _fundacion(List<String> x) {
+  final n = x.length > 1 ? x[1] : 'solo el botón', r = Stopwatch()..start(), dias = <int, int>{}, ultimo = <String, List<double>>{};
+  soloBoton = n == 'solo el botón';
+  var partidas = 0, muertes = 0, enteras = 0, madera = 0.0, comida = 0.0;
+  while (r.elapsedMilliseconds < (x.isEmpty ? 30 : int.parse(x[0])) * 1000) {
+    final vistos = <String>{};
+    final a = _juega(++partidas, formas[n]!, dias: 8, tras: (a) {
+      for (final h in a.hitos) {
+        if (h.hecho && vistos.add(h.id)) ultimo.putIfAbsent(h.id, () => []).add(a.paso / pasosPorDia + 1);
+      }
+    }, mira: (a) {
+      if (a.dia != 5) return;
+      muertes += a.muertos;
+      if (a.muertos == 0) enteras++;
+      madera += a.madera;
+      comida += a.comida;
+    });
+    dias.update(a.marcas['fundada'] ?? 99, (n) => n + 1, ifAbsent: () => 1);
+  }
+  String q(List<double> l, double k) => ((l..sort())[(l.length * k).floor().clamp(0, l.length - 1)]).toStringAsFixed(1);
+  stdout.writeln('$n: $partidas partidas. Fundada el día ${{for (final d in dias.keys.toList()..sort()) d: '${100 * dias[d]! ~/ partidas} %'}}. Antes del día 5 mueren ${(muertes / partidas).toStringAsFixed(2)}; sin muertes, el ${100 * enteras ~/ partidas} %. El día 5: madera ${madera ~/ partidas}, comida ${comida ~/ partidas}\n   ${ultimo.entries.map((e) => '${e.key} ${q(e.value, .1)}/${q(e.value, .5)}/${q(e.value, .9)}').join(', ')}');
+}
+
+/// Juega las mismas partidas cambiando una sola cosa, y compara.
+void _compara(List<String> x, List<(String, void Function(), bool Function(Aldea))> casos) {
+  final seg = x.isEmpty ? 50 : int.parse(x[0]), n = x.length > 1 ? x[1] : 'solo el botón', r = Stopwatch()..start();
+  soloBoton = n == 'solo el botón';
+  for (final (k, (nombre, pon, vale)) in casos.indexed) {
+    var i = 0, partidas = 0, llegan = 0, muertes = 0;
+    pon();
+    while (r.elapsedMilliseconds < seg * 1000 * (k + 1) / casos.length) {
+      i++;
+      if (!vale(Aldea(semilla: i))) continue;
+      final a = _juega(i, formas[n]!);
+      partidas++;
+      if (a.final_ == null) llegan++;
+      muertes += a.muertos;
+    }
+    stdout.writeln('$nombre: $partidas partidas, llega el ${(100 * llegan / max(1, partidas)).toStringAsFixed(1)} %, mueren ${(muertes / max(1, partidas)).toStringAsFixed(1)}');
+  }
+}
+
+/// Lo que cuesta cada horda: cuántos vienen, cuánto muro se comen y cuánta gente cae, por plaga y por día.
+void _hordas(List<String> x) {
+  final n = x.length > 1 ? x[1] : 'solo el botón', r = Stopwatch()..start(), m = <String, List<double>>{};
+  soloBoton = n == 'solo el botón';
+  var partidas = 0, llegan = 0;
+  while (r.elapsedMilliseconds < (x.isEmpty ? 50 : int.parse(x[0])) * 1000) {
+    var antes = 0, muro = 0.0, dentro = 0, noches = 0;
+    double vida(Aldea a) => a.muro.fold(0.0, (n, t) => n + t.vida) / a.muro.length;
+    final a = _juega(++partidas, formas[n]!, tras: (a) {
+      if (a.diaInv % 7 == 0 && a.paso % pasosPorDia == 66) {
+        antes = a.muertos;
+        muro = vida(a);
+        dentro = noches = 0;
+      }
+      if (a.diaInv % 7 <= 1 && a.ataque) {
+        noches++;
+        dentro = max(dentro, a.zombis.where((z) => a.dentro(z.sitio)).length);
+      }
+      if (a.dia > 6 && a.diaInv % 7 == 1 && a.paso % pasosPorDia == 6 * 8) {
+        final l = m.putIfAbsent('${a.plaga.name} ${a.diaInv - 1}', () => [0, 0, 0, 0, 0, 0]);
+        l[0]++;
+        l[1] += a.marcas['eran'] ?? 0;
+        l[2] += muro - vida(a);
+        l[3] += dentro;
+        l[4] += a.muertos - antes;
+        l[5] += noches / 6;
+      }
+    });
+    if (a.final_ == null) llegan++;
+  }
+  stdout.writeln('$n: $partidas partidas, llega el ${100 * llegan ~/ partidas} %');
+  for (final k in m.keys.toList()..sort((a, b) => a.split(' ')[0] != b.split(' ')[0] ? a.compareTo(b) : int.parse(a.split(' ')[1]) - int.parse(b.split(' ')[1]))) {
+    final l = m[k]!, c = l[0];
+    stdout.writeln('   $k (${c.round()}): vienen ${(l[1] / c).toStringAsFixed(1)}, muro −${(100 * l[2] / c).toStringAsFixed(1)} %, entran ${(l[3] / c).toStringAsFixed(1)}, mueren ${(l[4] / c).toStringAsFixed(2)}, duran ${(l[5] / c).toStringAsFixed(1)} h');
+  }
+}
+
+/// Hasta dónde llega cada historia, y si le da tiempo a acabar.
+void _tramas(List<String> x) {
+  final n = x.length > 1 ? x[1] : 'solo el botón', r = Stopwatch()..start(), m = {for (final t in Trama.values) t: [0, 0, 0, 0, 0]};
+  soloBoton = n == 'solo el botón';
+  for (var i = 1; r.elapsedMilliseconds < (x.isEmpty ? 50 : int.parse(x[0])) * 1000; i++) {
+    final a = _juega(i, formas[n]!), l = m[a.trama]!;
+    l[0]++;
+    if (a.final_ != null) continue;
+    l[1]++;
+    if (a.tramaAcabada) l[2]++;
+    l[3] += a.pistas['cumplidos'] ?? 0;
+    l[4] += a.pistas['sueltos'] ?? 0;
+  }
+  m.forEach((t, l) => stdout.writeln('${t.nombre}: ${l[0]} partidas, llega el ${100 * l[1] ~/ max(1, l[0])} %; de esas, acaban la historia el ${100 * l[2] ~/ max(1, l[1])} %, cumplen ${(l[3] / max(1, l[1])).toStringAsFixed(1)} encargos y salen ${(l[4] / max(1, l[1])).toStringAsFixed(1)} sueltos'));
+}
+
+Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int dias = finInvierno + 2, void Function(Aldea)? mira, void Function(Aldea)? tras}) {
   final a = Aldea(semilla: semilla, gobierno: f.g, invierno: invierno)..aprendiendo = aprende
     ..pensando = piensa
     ..cerebros = cerebros
     ..conciencia = cerebros;
   var ya = 0;
+  final sinHacer = identical(f.dia, formas['no hace nada']!.dia), manda = f.dia == _estratega;
+  if (probada case final v?) {
+    a.oferta = [v];
+    a.coge(v);
+  }
+  if (sinHacer) a.ningunaVentaja();
   while (a.final_ == null && a.dia < dias) {
+    if (a.oferta.isNotEmpty) sinHacer || probada != null || sinVentajas ? a.ningunaVentaja() : a.coge(manda ? a.oferta.reduce((x, y) => _mejores.indexOf(x.name) <= _mejores.indexOf(y.name) ? x : y) : a.oferta.first);
+    if (manda && a.paso % 6 == 0) [...a.perdidos].forEach(a.busca);
+    if (manda && a.ataque && a.paso % 2 == 0) _manda(a);
     if (a.asuntos.isNotEmpty) {
       a.responde(f.responde(a, a.asuntos.first).clamp(0, a.asuntos.first.opciones.length - 1));
     } else if (a.dia != ya) {
@@ -482,6 +654,7 @@ Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int
       }
     }
     a.tic();
+    tras?.call(a);
   }
   return a;
 }
@@ -494,6 +667,18 @@ void main(List<String> x) {
   if (x.lastOrNull == 'sin') {
     cerebros = false;
     x = x.sublist(0, x.length - 1);
+  }
+  if (x.firstOrNull == 'fundacion') return _fundacion(x.sublist(1));
+  if (x.firstOrNull == 'hordas') return _hordas(x.sublist(1));
+  if (x.firstOrNull == 'tramas') return _tramas(x.sublist(1));
+  if (x.firstOrNull == 'plagas') return _compara(x.sublist(1), [for (final p in Plaga.values) (p.nombre, () {}, (a) => a.plaga == p)]);
+  // Con `ventajas [segundos] [forma] [desde] [cuántas]` se mide un trozo de la lista cada vez.
+  if (x.firstOrNull == 'ventajas') {
+    final l = Ventaja.values.skip(x.length > 3 ? int.parse(x[3]) : 0).take(x.length > 4 ? int.parse(x[4]) : 99);
+    return _compara(x.sublist(1), [
+      ('ninguna', () => sinVentajas = true, (_) => true),
+      for (final v in l) (v.nombre, () => probada = v, (_) => true),
+    ]);
   }
   if (x.firstOrNull == 'cerebro') return _cerebro(x.sublist(1));
   if (x.firstOrNull == 'conciencia') return _conciencia(x.sublist(1));

@@ -25,6 +25,7 @@ void hasta(Aldea a, int dia, {int r = 0, bool reparte = true}) {
       if (reparte && a.paso % pasosPorDia == 0) economia(a, guardias: 4);
       a.tic();
     }
+    if (a.oferta.isNotEmpty) a.ningunaVentaja();
   }
 }
 
