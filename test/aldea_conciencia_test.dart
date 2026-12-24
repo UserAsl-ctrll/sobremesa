@@ -9,7 +9,7 @@ import 'package:sobremesa/aldea_reglas.dart';
 import 'ayuda_aldea.dart';
 
 Aldea _dia(int d, {int semilla = 5}) {
-  final a = Aldea(semilla: semilla, invierno: Invierno.suave);
+  final a = Aldea(semilla: semilla, invierno: Invierno.suave, fundada: true);
   hasta(a, d);
   a.asuntos.clear();
   return a;
@@ -34,7 +34,7 @@ void _noches(Aldea a, int n, [void Function()? cada]) {
 void main() {
   test('a quien le mandas se da cuenta, y al resto no', () {
     var saben = 0, van = 0, otros = 0, gente = 0;
-    for (var s = 0; s < 6; s++) {
+    for (var s = 0; s < 12; s++) {
       final a = _dia(5, semilla: s), p = _libre(a), o = _otro(p);
       a.obliga(p, o);
       expect(p.recuerdos.last.texto, startsWith('Le mandaste a'));

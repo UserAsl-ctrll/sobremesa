@@ -11,7 +11,7 @@ import 'ayuda_aldea.dart';
 
 /// Una aldea en el día 5, y tú de camino. Con `aldea`, a ver a una vecina; si no, a unas ruinas.
 Aldea sale({int semilla = 7, int lugar = 1, int aldea = -1, int gente = 2, Gobierno g = Gobierno.democracia, double trato = 30, double riqueza = 60}) {
-  final a = Aldea(semilla: semilla, gobierno: g);
+  final a = Aldea(semilla: semilla, gobierno: g, fundada: true);
   hasta(a, 5);
   while (a.asuntos.isNotEmpty) {
     a.responde(0);
@@ -100,7 +100,7 @@ void main() {
 
   test('en todos los sitios se llega andando a cada rincón y se acaba saliendo', () {
     for (var s = 0; s < 10; s++) {
-      for (var i = 0; i < Aldea(semilla: s, gobierno: Gobierno.democracia).lugares.length; i++) {
+      for (var i = 0; i < Aldea(semilla: s, gobierno: Gobierno.democracia, fundada: true).lugares.length; i++) {
         final a = sale(semilla: s, lugar: i);
         llega(a);
         final v = a.visita!..zombis.clear();
@@ -137,7 +137,9 @@ void main() {
       for (var n = 0; n < 4000 && a.visita != null && a.asuntos.where((x) => x.tipo == 'sitio_caes').isEmpty; n++) {
         v.ruido = 100;
         for (final p in a.tuya!.gente) {
-          p.sitio = const Punto(1, 1);
+          p
+            ..sitio = const Punto(1, 1)
+            ..salud = 100;
         }
         a.asuntos.isNotEmpty ? a.responde(0) : a.ticSitio();
         if (a.asuntos.where((x) => x.tipo == 'sitio_cae').isNotEmpty) fail('el grupo estaba lejos');
@@ -330,7 +332,7 @@ void main() {
     expect(a.expediciones.length, 2);
     hasta(a, 12);
     expect(a.gente, isNotEmpty);
-    expect(jsonDecode(foto(a)), containsPair('v', 7));
+    expect(jsonDecode(foto(a)), containsPair('v', 8));
   });
 }
 

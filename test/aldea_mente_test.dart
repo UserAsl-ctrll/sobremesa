@@ -8,7 +8,7 @@ import 'ayuda_aldea.dart';
 
 /// Una aldea que ya ha vivido, sin nada pendiente.
 Aldea vivida(int semilla, int dia, {Gobierno g = Gobierno.democracia, Invierno i = Invierno.suave}) {
-  final a = Aldea(semilla: semilla, gobierno: g, invierno: i);
+  final a = Aldea(semilla: semilla, gobierno: g, invierno: i, fundada: true);
   hasta(a, dia);
   expect(a.final_, isNull, reason: 'la semilla $semilla no llega al día $dia');
   return a..asuntos.clear();
@@ -17,7 +17,7 @@ Aldea vivida(int semilla, int dia, {Gobierno g = Gobierno.democracia, Invierno i
 /// Busca una semilla que llegue viva a la primavera.
 Aldea enPrimavera([int desde = 0]) {
   for (var s = desde;; s++) {
-    final a = Aldea(semilla: s, invierno: Invierno.suave);
+    final a = Aldea(semilla: s, invierno: Invierno.suave, fundada: true);
     while (a.final_ == null && !(a.asuntos.isNotEmpty && a.asuntos.first.tipo == 'primavera')) {
       if (a.asuntos.isNotEmpty) {
         a.responde(0);
@@ -37,7 +37,7 @@ void main() {
   test('lo que se vive cambia a la gente, siempre con un porqué, y nunca de golpe', () {
     var giros = 0, movidos = 0, gente = 0;
     for (var s = 0; s < 12; s++) {
-      final a = Aldea(semilla: s, invierno: Invierno.suave);
+      final a = Aldea(semilla: s, invierno: Invierno.suave, fundada: true);
       hasta(a, 38);
       for (final p in a.gente) {
         gente++;
@@ -61,7 +61,7 @@ void main() {
   });
 
   test('sin mente, nadie cambia ni se propone nada: la diferencia sale de ahí', () {
-    final a = Aldea(semilla: 4, invierno: Invierno.suave)..pensando = false;
+    final a = Aldea(semilla: 4, invierno: Invierno.suave, fundada: true)..pensando = false;
     hasta(a, 30);
     expect(a.gente.every((p) => p.giros.isEmpty && p.afan == null && [0, 1, 2].every((k) => a.movido(p, k) == 0)), isTrue);
     expect(a.arraigos.values.every((x) => x == 0), isTrue);
@@ -128,7 +128,7 @@ void main() {
     final vistos = <Afan>{};
     var logros = 0;
     for (var s = 0; s < 10; s++) {
-      final a = Aldea(semilla: s, invierno: Invierno.suave);
+      final a = Aldea(semilla: s, invierno: Invierno.suave, fundada: true);
       for (var d = 4; d < 38 && a.final_ == null; d++) {
         hasta(a, d);
         vistos.addAll([for (final p in a.gente) if (p.afan case final x?) x.que]);
@@ -250,6 +250,6 @@ void main() {
     final d = a.dia;
     hasta(a, d + 6);
     expect(a.dia, greaterThan(d));
-    expect(jsonDecode(foto(a)), containsPair('v', 7));
+    expect(jsonDecode(foto(a)), containsPair('v', 8));
   });
 }

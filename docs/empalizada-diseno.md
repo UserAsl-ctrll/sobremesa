@@ -7,14 +7,14 @@ El código manda: si este documento y el código no dicen lo mismo, se corrige e
 ## Seis ideas que lo deciden todo
 
 1. **Se mira antes que se lee.** Si algo pasa en la aldea, se ve en el mapa: quién duerme al raso, cuánta leña hay, qué muro falta. El panel lo explica después.
-2. **Tú gobiernas, ellos viven.** Un botón solo existe si la decisión es de quien gobierna: economía, leyes, máquinas, expediciones y respuestas. Las casas, el muro y las relaciones se enseñan, no se mandan.
+2. **Tú gobiernas, ellos viven.** Un botón solo existe si la decisión es de quien gobierna: economía, leyes, máquinas, expediciones y respuestas. Tú dices qué obra va primero; el sitio, las manos y las relaciones son cosa suya.
 3. **Siempre se dice qué falta.** Nada aparece bloqueado sin su porqué: «Faltan 12 de madera», «Se puede volver a tratar el día 9».
 4. **Tu tiempo es la moneda.** Hablar, ayudar y regalar gastan el día, y nadie llega a todo el mundo. Una enemistad siempre avisa antes de hacer daño.
 5. **Un significado, un color.** El naranja es lo elegido o lo que toca hacer. El rojo es peligro. El verde es lo que está en vigor o va bien.
 
 6. **Siempre hay un botón.** Quien no sabe qué hacer lee una frase y pulsa. Lo demás está detrás de «Más», para cuando apetezca.
 
-7. **El píxel es del mapa.** El mundo se dibuja en píxel; lo que se lee y se pulsa, no. Menús, fichas, caras y conversaciones van con letra limpia, dibujos suaves y esquinas redondas.
+7. **El detalle es del mapa.** El mundo está pintado y lleno de cosas; lo que se lee y se pulsa, no. Menús, fichas, caras y conversaciones van en hojas lisas, con letra limpia y esquinas redondas.
 
 ## Auditoría
 
@@ -32,7 +32,7 @@ Lo que había antes de la 0.19 y lo que se hizo.
 
 ### Color
 
-Están en `lib/aldea_piezas.dart` (`Tono` y las constantes de arriba) y en `lib/aldea_dibujos.dart` (los que comparte con el mapa).
+Están en `lib/aldea_piezas.dart` (`Tono` y las constantes de arriba) y en `lib/aldea_colores.dart` (los que comparte con el mapa).
 
 | Nombre | Para qué | Contraste con su letra |
 |---|---|---|
@@ -70,7 +70,7 @@ Dos familias: **Fraunces**, con su remate blando, para lo que se nombra (`titulo
 ### Dibujos
 
 - `Icono` reparte: lo que manda (cerrar, más, parar) es un trazo; las cosas (comida, leña, leyes) son dibujos de `assets/aldea`, de Fluent Emoji (Microsoft, licencia MIT). Uno nuevo es un archivo `.webp` de 112 × 112 con el nombre que se le pida.
-- `Retrato` (`lib/aldea_retrato.dart`) dibuja a cada persona con trazos: piel, pelo, edad, gorro del oficio y lo que siente. Es la misma que se ve en el mapa. En las conversaciones, parpadea.
+- `Retrato` (`lib/aldea_retrato.dart`) dibuja a cada persona con trazos: piel, pelo, edad, gorro del oficio y lo que siente. En el mapa esa persona es una ficha con su mismo pelo y el color de su oficio. En las conversaciones, parpadea.
 
 ### Movimiento en los menús
 
@@ -100,6 +100,11 @@ Dos familias: **Fraunces**, con su remate blando, para lo que se nombra (`titulo
 | Punto rojo de «Más» | Ahí dentro hay algo que atender. No se usa para novedades | – |
 | `_TarjetaAhora` | Abajo, siempre: qué pasa y el botón que lo hace. Sin nada urgente, «Dejar pasar el rato» corre hasta que haga falta alguien | normal, urgente (fondo de aviso), bienvenida |
 | `_BarraSitio` | Un sitio del valle: qué hay, cuánto peligro y el mejor equipo ya hecho. «Elegir» abre el panel entero | se puede, no se puede y por qué, ya hay gente fuera |
+| `_Meta` | Arriba, bajo las cifras: lo que se persigue ahora y cuánto falta. Al tocarlo salen la fundación, la horda, la historia y las cartas | con barra, sin barra |
+| `_Cartas` | Elegir una ventaja de tres, al empezar y tras cada horda. El tiempo se para | – |
+| `_tresOrdenes` | Bandera, fuego y campana, solo si hay horda o se la ve venir | lista, elegida («Toca en el mapa dónde»), cargando |
+| `_BarraDe` | Lo que se toca en el mapa: un edificio, el muro o quien se ha perdido. Qué es, qué hace y un botón | – |
+| `_Consejo` | Una explicación corta la primera vez que algo pasa (`_consejos`). Se releen en «Cómo se juega» | – |
 | `_educa` | «Bien hecho» y «Así no» | solo sale si esa persona ha hecho hoy algo por su cuenta |
 
 Todas las que se pulsan se anuncian como botón, dicen si están elegidas y admiten letra al 150 %. Las pruebas abren cada panel en cuatro tamaños de pantalla, desde 320×568.
@@ -113,86 +118,82 @@ Todas las que se pulsan se anuncian como botón, dicen si están elegidas y admi
 
 ## El mundo
 
-### Nieve, tinta y poco más
+### Un mapa pintado, visto desde arriba
 
-El mapa se mira desde muy lejos y casi todo es papel en blanco.
+El valle parece un mapa de batalla pintado a mano, mirado a 90 grados. **Sin tejados:** siempre se ve lo que hay dentro. Una casilla de las reglas son dos cuadros de esos mapas, y no se dibuja ninguna cuadrícula.
 
-- **Tres tintas:** `papelMapa`, `sombraMapa` y `negroMapa`. Árboles, casas, muro, ruinas y trastos pasan solos por ellas (`entinta`, en `lib/aldea_dibujos.dart`): se dibujan con su color de siempre y el mapa los pinta en blanco y negro.
-- **El color es para lo vivo:** gente, animales, fuego, ventanas encendidas y curiosidades. También el rojo de cruces y banderas. Así se encuentra a cualquiera de un vistazo.
-- **El vacío se respeta.** En la nieve solo hay motas, huellas y sombras. Los árboles van a corros, con claros entre medias.
-- **Dentro de las casas hay color:** al acercarse y quitar el tejado, se nota que ahí se vive.
-- **En primavera vuelve el color** a todo: prado, abetos, roca, tejados y agua. Es el premio.
+Todo el arte es propio. Imita una manera de pintar; no copia ni calca ningún mapa.
+
+| Qué | Cómo se hace | Dónde |
+|---|---|---|
+| Casas, muro, árboles, vehículos, trastos, fichas y animales | Imágenes que pinta un programa en Python: color, luz, tinta y sombra | `herramientas/pintor` → `assets/valle` |
+| Hierba, tierra, piedra, agua, roca y nieve | Un sombreador mezcla dos texturas según el terreno de cada partida | `shaders/valle.frag`, `lib/aldea_suelo.dart` |
+| En qué orden y con qué luz | Suelo, sombras, objetos, fichas, copas, noche y luces | `lib/aldea_mapa.dart`, `lib/aldea_capas.dart` |
+
+Cada pieza son hasta tres imágenes: el dibujo, su sombra (`_s`) y la nieve que le cae encima (`_n`). `lib/aldea_pincel.dart` las pone: `c.cosa('carro1', o)` pinta la sombra, la pieza y, si toca, la nieve. `test/aldea_piezas_test.dart` comprueba que no falta ninguna.
+
+El suelo se guarda en trozos ya hechos (`Losas`): solo se calcula lo que aparece. Si un móvil no puede con el sombreador, se queda con colores lisos y los mismos contornos.
+
+### Cambiar o añadir una pieza
+
+1. En `herramientas/pintor`, una función que la dibuja: `edificios.py`, `trastos.py`, `lugares.py` o `fichas.py`.
+2. Una línea en `hornea.py`.
+3. `python3 hornea.py nombre` la pinta sola. Hacen falta `skia-python`, `numpy`, `scipy` y `pillow`.
 
 ### El valle
 
-Hay dos mapas en uno, y se pasa de uno a otro con el botón de la lupa, con dos dedos o tocando la aldea.
+Es un solo mapa: se aleja hasta ver el valle entero (`Mundo.delValle`) y se acerca hasta la aldea (`Mundo.justa`), con la lupa, con dos dedos o tocando. Cada partida tiene su terreno (`Terreno`): el lago, los cerros y los sitios cambian de lado. Lo que nadie ha pisado sale con niebla.
 
-- **De lejos** (`lib/aldea_valle.dart` y `lib/aldea_lejos.dart`): el valle entero, en tres terrazas separadas por paredones, con río, lago, bosques y caminos. Un píxel del valle son cuatro del mapa de cerca (`vecesValle`). El terreno se calcula una vez y se guarda como imagen: pintarlo cuesta menos que la vista de cerca.
-- **Lo que se mueve** se pinta encima: gente como puntos de color, expediciones por su camino y la horda, que se ve venir desde el mediodía. Si viene por fuera de la pantalla, una flecha roja dice por dónde.
-- **De cerca**, la aldea de siempre. Entre los dos se funden (`cortaValle`).
-- Los nombres de los sitios van en letra normal, por encima de todo, para que se lean a cualquier distancia.
+- **Lo que se mueve:** expediciones por su camino, barcas en el agua y la horda, que se ve venir desde el mediodía. Si viene por fuera de la pantalla, una flecha roja dice por dónde.
+- **Los perdidos** tienen un bocadillo amarillo por encima de los árboles. Verde, si ya va alguien.
+- Los nombres de los sitios van en letra normal, por encima de todo.
 
 ### Curiosidades
 
-Cosas sin sentido que aparecen en la nieve, una por día los primeros doce días: un pingüino con maleta, un sofá en venta, un muñeco que cada mañana está más cerca. Se tocan, sueltan una frase y se cuentan. No dan ni quitan nada: son para mirar. Están en `lib/aldea_gracias.dart`. En el valle hay otras cinco, en `graciasValle` (`lib/aldea_lejos.dart`).
+Cosas sin sentido, una por día los primeros doce días: un pingüino con maleta, un sofá en venta, un muñeco que cada mañana está más cerca. Se tocan, sueltan una frase y se cuentan. No dan ni quitan nada. Están en `lib/aldea_gracias.dart`, también las del valle.
 
-### Perspectiva
+### Luz y estaciones
 
-De entrada se ve el valle (`Mundo.delValle`); de cerca, la aldea entera con el bosque alrededor (`Mundo.justa`). La escala se ajusta a puntos enteros de la pantalla, para que ningún píxel salga más gordo que otro.
-
-La cámara mira a 80 grados del suelo, casi desde arriba (`grados`, en `lib/aldea_maqueta.dart`). Una casilla son 16 × 16 píxeles y la altura se ve a menos de un tercio (`alza`): lo justo para que cada casa enseñe el alero y la puerta. Con 90 grados todo serían tejados; con menos de 75 las casas se tapan. Cambiar `grados` mueve el mapa entero.
-
-A esa altura un edificio se conoce por su tejado, así que cada uno tiene el suyo: la carpa redonda de la tienda, la cruz de la enfermería, la chimenea y la rueda del taller, los troncos del almacén.
-
-### Luz
-
-- La luz viene del nordeste y siempre está baja. La pared sur va clara y la este, en sombra.
-- La sombra la decide `sol(hora)`: pálida, de borde duro y siempre larga, hacia abajo y a la izquierda; más al amanecer y al atardecer. Todas van en una capa, así que no se suman.
-- De noche solo se ve lo que alumbra algo: el fuego, los faroles y las ventanas. Junto al fuego, la sombra de cada persona huye de él.
-- Una ventana se enciende si dentro hay alguien. Cuando todos duermen queda el rescoldo.
+- La luz viene del nordeste. Las sombras caen todas al mismo lado y van en una capa, así que no se suman.
+- De noche el mapa se tiñe de azul y solo guarda su color lo que alumbra algo: el fuego, los faroles y las casas con gente.
+- Se empieza en otoño, la nieve cuaja poco a poco y en primavera vuelve el verde. Es el premio.
 
 ### Edificios
 
-| Nivel | Se nota en | Materiales |
-|---|---|---|
-| 1 | Una planta | Troncos, tablas o lona |
-| 2 | Un piso más, con sus ventanas | Entramado de vigas y cal |
-| 3 | Otra silueta: silo, dientes de sierra, azotea, cúpula o torreón | Piedra y ladrillo |
-
-La silueta de cada edificio se reconoce sin color, porque en el mapa no lo tiene.
-
-De lejos se ve el tejado. A partir de `cerca` se va borrando y se ve el interior, con una cama para cada persona que vive allí.
+Cada uno se reconoce por su planta y por lo que tiene dentro: la cruz y las camillas de la enfermería, los sacos del almacén, el banco del taller, los pupitres de la escuela. Con cada nivel gana cuartos y cambia de material: tablas, troncos y piedra. La cabaña tiene tres variantes. Donde no caben los cuartos nuevos se usa la planta estrecha (`_estrecha`). Una obra pasa por cuatro fases.
 
 ### Muro
 
-Empalizada, troncos dobles con pasarela, y piedra con almenas. Mejora tramo a tramo, así que durante días conviven dos muros. La guardia sube a la pasarela cuando la hay.
+Empalizada, troncos dobles y piedra. Mejora tramo a tramo, así que durante días conviven dos muros. Los tramos dañados se ven astillados y los rotos dejan hueco.
 
 ### Gente
 
-Cada persona mide unos 12 píxeles de alto: cabeza grande, cuerpo corto y el equipo a la espalda. El sombrero y el equipo dicen el oficio; el pañuelo, la facción. Está en `lib/aldea_gente.dart`, con los retratos y los animales.
+Fichas vistas desde arriba: pelo o gorro, hombros del color del oficio y la herramienta en la mano. El pañuelo dice la facción. Quien es menor es más pequeño. Tú llevas aro dorado y corona, y nadie más. La cara, en grande, sale en la ficha y al hablar.
 
-Hay cinco caras (`Cara`): normal, alegre, triste, enfadada y asustada. La decide `caraDe(p)`, y es la misma en el mapa y en el retrato de 40×40.
-
-Tú llevas capucha del color que elijas y una flecha encima. Eres la única figura con flecha.
-
-Al tocar a alguien se dibujan sus lazos: verde y corazón, rosa y pareja, rojo y corazón roto. Donde hay mucha gente junta solo salen algunos bocadillos; el de quien te busca sale siempre.
-
-| Postura | Para qué |
-|---|---|
-| `pie` | Andar (4 pasos), esperar, apuntar |
-| `golpea` | Todo lo que lleva herramienta: 4 fases, subir, caer, dar y volver |
-| `agachada` | Rebuscar, cuidar, cocinar, acechar |
-| `sentada` | El fuego y la escuela |
-
-Un gesto se compone de tres cosas: la postura, lo que salta (astillas, chispas, agua) y lo que cambia alrededor (el árbol tiembla y cae, la boya se hunde). Están en `_gestoDe`, en `lib/aldea_escena.dart`.
-
-Dormir tiene dos dibujos: en cama, con manta, y al raso, en saco junto al fuego.
+Un gesto se compone de tres cosas: la postura (`Pose`), lo que salta (astillas, chispas, agua) y lo que cambia alrededor (el árbol tiembla y cae). Están en `_gestoDe`, en `lib/aldea_escena.dart`.
 
 ### Movimiento
 
 - Nada se mueve porque sí: si algo se mueve, alguien está haciendo algo.
 - Un golpe dura entre 0,7 y 1,3 segundos. Lo que salta se apaga antes del siguiente.
+- Lo que cambia se nota: una casa terminada levanta polvo y dice su nombre; un hinchado que revienta sacude la vista.
 - Si el móvil pide menos movimiento, se quitan nieve, humo y zetas.
+
+## Cómo va una partida
+
+1. **Fundar** (`aldea_fundacion`): tú, cuatro minions y un claro. Cinco pasos: fuego, encontrar al resto, almacén, techo y muro. Con el botón se tarda de 4 a 6 días.
+2. **Cartas** (`aldea_ventajas`): una de tres al empezar y otra tras cada horda. Hay 31.
+3. **Hordas** (`aldea_hordas`): cada siete días, con una plaga distinta por partida (muertos, setas o bichos), cada una con su manía y su jefe.
+4. **Historia** (`aldea_trama`): una de cuatro por partida, con encargos y decisiones que vuelven.
+
+Medido con `herramientas/aldea.dart`, de 40 a 86 partidas por casilla:
+
+| Llega a primavera | Suave | Duro | Cruel |
+|---|---|---|---|
+| Solo pulsando el botón | 95 % | 50 % | 22 % |
+| Jugando bien | 100 % | 95 % | 78 % |
+
+La perilla es `oleada`, en `aldea_hordas`.
 
 ## Salir de casa
 
@@ -206,7 +207,7 @@ El motor de las visitas (`Visita`) no sabe nada de la pantalla: `ticSitio` avanz
 
 ## Lo que pasa por dentro
 
-Seis sistemas, cada uno en su archivo. No hay ningún modelo de lenguaje en el móvil: son tablas escritas a mano y sumas que se pueden leer.
+Siete sistemas, cada uno en su archivo. No hay ningún modelo de lenguaje en el móvil: son tablas escritas a mano y sumas que se pueden leer.
 
 1. **La mente** (`aldea_mente`): lo que se recuerda deja huella. De noche se asienta en lo que valora cada cual (libertad, igualdad, orden) y, si empuja mucho, le da la vuelta a un rasgo. Siempre con un porqué que se enseña.
 2. **Los hechos** (`aldea_hechos`): un hecho tiene varias lecturas. Cada persona se queda con la que mejor encaja con lo que valora, su carácter, su miedo y lo que siente por ti. Luego la cuenta junto al fuego.
@@ -249,8 +250,12 @@ Cómo se enseña:
 
 | Quiero añadir… | Dónde |
 |---|---|
-| Un edificio | Una línea en `Edificio` (`aldea_datos`), un caso en `_levanta` y en `interior`, y su altura en `_altos` (`aldea_edificios`). Por qué lo querría la gente, en `proyectos` (`aldea_evolucion`) |
-| Un oficio | Una línea en `Oficio`, su sector en `_de` y su puesto en `_tajo` (`aldea_evolucion`), su ropa (`aldea_gente`), su gorro en `_gorro` (`aldea_retrato`) y su gesto en `_gestoDe` (`aldea_escena`) |
+| Un edificio | Una línea en `Edificio` (`aldea_datos`), su dibujo en `herramientas/pintor` y su nombre en `casa` (`aldea_casas`). Por qué lo querría la gente, en `proyectos` (`aldea_evolucion`) |
+| Una ventaja | Una línea en `Ventaja` (`aldea_ventajas`), su efecto con `tiene(…)` donde toque y su icono, `assets/aldea/v_….webp` |
+| Un consejo | Una línea al final de `_consejos` (`aldea_mando`): cuándo sale y qué dice |
+| Una clase de criatura | Una línea en `Muerto`, cuánto sale en cada `Plaga` (`aldea_datos`), lo que hace en `_mueve1` (`aldea_hordas`) y su ficha en `fichas.py` |
+| Una historia | Un valor en `Trama` y su lista de capítulos en `aldea_trama` |
+| Un oficio | Una línea en `Oficio`, su sector en `_de` y su puesto en `_tajo` (`aldea_evolucion`), su color y su gorro en el mapa (`aldea_minions`), su gorro en `_gorro` (`aldea_retrato`) y su gesto en `_gestoDe` (`aldea_escena`) |
 | Un sector de la economía | Una línea en `Sector`. El mando sale solo |
 | Una ley | Una línea en `Ley`. Si es de dinero, también en `_leyesEconomia` (`aldea_paneles`) |
 | Un tema de conversación | Una entrada en `temas` (`aldea_charla`): cuándo le pasa, qué dice y qué puedes contestar. Con `promete`, la respuesta queda apuntada. La prueba «cada tema se puede abrir» lo comprueba sola |
@@ -264,22 +269,22 @@ Cómo se enseña:
 | Una conclusión que puedan sacar | Una línea en `Cree`: qué piensa, qué recuerdos la prueban y cuáles la desmienten |
 | Un icono | Un `.webp` de 112 × 112 en `assets/aldea` y su nombre en `Icono('…')` |
 | Una curiosidad | Otra `Gracia` al final de `gracias` (`lib/aldea_gracias.dart`): su frase, sus dibujos y, si quiere, sus marcas en la nieve. El sitio se busca solo. Siempre al final: el orden guarda cuáles se han visto |
-| Un sitio al que ir | Una línea en `Sitio` (`aldea_datos`) y sus seis rincones en `_parajes` (`aldea_visita`): nombre, dónde está y cuánto se tarda. El dibujo de cada rincón, un caso en `_parajea` (`aldea_parajes`) |
+| Un sitio al que ir | Una línea en `Sitio` (`aldea_datos`) y sus seis rincones en `_parajes` (`aldea_visita`): nombre, dónde está y cuánto se tarda. El dibujo de cada rincón, en `herramientas/pintor/lugares.py` |
 | Algo que pasa al rebuscar | Un caso en `_caso`, con su asunto `sitio_…`, y su respuesta en `_respondeSitio` (`aldea_visita`) |
 | Una conversación de otra aldea | Una entrada en `temasAjenos` (`aldea_ajena`), igual que las de casa. La clave empieza por `j_` |
 | Una escena de otra aldea | Una entrada en `escenasAjenas` (`aldea_ajena`): cuándo toca, qué cuenta y qué hace cada respuesta |
-| Un animal | Una línea en `Especie`, lo que hace en `Animales` (`aldea_animales`) y su dibujo en `Gente.animal` (`aldea_gente`) |
+| Un animal | Una línea en `Especie`, lo que hace en `Animales` (`aldea_animales`) y su dibujo en `herramientas/pintor/fichas.py` |
 | Una manera de trabajar | Su nombre en `maneras` (`aldea_aprende`). Cuál funciona mejor lo sortea cada aldea |
 | Un paso de «Ahora» | Una función en `_pasos` (`aldea_guia`), en su sitio según lo que urja: cuándo toca, qué frase, qué botón y qué hace. Después, `dart run herramientas/aldea.dart 40 "solo el botón"` |
 | Una idea que pueda tener la gente | Una línea en `Idea`, sus pesos en `_instinto`, dónde se hace en `_haceIdea` y lo que da en `_vive` (`aldea_cerebro`) |
-| Algo gracioso en el valle | Otra `GraciaValle` al final de `graciasValle` (`aldea_lejos`) |
+| Algo gracioso en el valle | Otra al final de `graciasValle` (`aldea_gracias`) |
 | Un color | Un nombre en `Tono`. Nunca dentro de un panel |
 
 ## Sí y no
 
 | Sí | No |
 |---|---|
-| Decir quién pide una obra y por qué | Un botón de «construir» |
+| Decir quién pide una obra, por qué y qué cuesta | Colocar cada casa a mano |
 | Enseñar la reserva como un montón que crece | Un número flotando sobre el mapa |
 | Avisar con el botón que lo arregla: «Más gente a por leña» | «Error: sin constructores» |
 | Dibujos, nombres y textos propios | Copiar los de otro juego |

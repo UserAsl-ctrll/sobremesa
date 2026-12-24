@@ -15,7 +15,7 @@ void main() {
     const todo = ['dos pisos', 'tres pisos', 'doble', 'piedra', 'pueblo', 'villa'];
     // Los tres pisos salen en una de cada seis partidas: se juega hasta verlo todo.
     for (var s = 0; s < 14 || s < 50 && !visto.containsAll(todo); s++) {
-      final a = Aldea(semilla: s, invierno: Invierno.suave);
+      final a = Aldea(semilla: s, invierno: Invierno.suave, fundada: true);
       hasta(a, 42);
       final t = a.cronica.map((x) => x.$2).toList();
       primeras.add(t.where((x) => x.startsWith('Empieza la obra')).take(4).map((x) => x.split('.').first).join());
@@ -35,7 +35,7 @@ void main() {
   });
 
   test('no se toca la reserva de leña para construir, y sin nadie en Obras no se empieza nada', () {
-    final a = Aldea(semilla: 3)..reserva = 3;
+    final a = Aldea(semilla: 3, fundada: true)..reserva = 3;
     a.madera = a.gastoMadera * 7 + 10;
     expect(a.maderaLibre, closeTo(10, .001));
     final antes = a.casas.length;
@@ -50,7 +50,7 @@ void main() {
 
   test('subir un sector le da más manos, y nadie cambia a quien tú has puesto', () {
     for (var s = 0; s < 20; s++) {
-      final a = Aldea(semilla: s);
+      final a = Aldea(semilla: s, fundada: true);
       for (final x in Sector.values) {
         a.ajusta(x, 1);
         final antes = a.enSector(x).length;
@@ -74,7 +74,7 @@ void main() {
   test('cada cual tiene su cama, las familias duermen juntas y quien no tiene casa duerme al raso', () {
     var raso = 0;
     for (var s = 0; s < 30; s++) {
-      final a = Aldea(semilla: s);
+      final a = Aldea(semilla: s, fundada: true);
       hasta(a, 2 + s % 9);
       for (var k = 0; k < 12; k++) {
         a.asuntos.isEmpty ? a.tic() : a.responde(0);
@@ -99,7 +99,7 @@ void main() {
 
   test('de madrugada, quien duerme está en su cama', () {
     for (var s = 0; s < 12; s++) {
-      final a = Aldea(semilla: s);
+      final a = Aldea(semilla: s, fundada: true);
       hasta(a, 5);
       while (a.final_ == null && !(a.hora > 3 && a.hora < 4)) {
         a.asuntos.isEmpty ? a.tic() : a.responde(0);
@@ -113,7 +113,7 @@ void main() {
 
   test('nadie se queda atascado ni cruza el muro, el lago o una casa ajena', () {
     for (var s = 0; s < 12; s++) {
-      final a = Aldea(semilla: s);
+      final a = Aldea(semilla: s, fundada: true);
       final quieto = <int, int>{};
       while (a.final_ == null && a.dia < 16) {
         final antes = {for (final p in a.gente) p.id: p.sitio}, meta = {for (final p in a.gente) p.id: p.destino};
@@ -136,21 +136,21 @@ void main() {
   });
 
   test('los árboles caen de verdad, la carga llega al almacén y el bosque vuelve', () {
-    final a = Aldea(semilla: 7)..ajusta(Sector.calor, 4);
+    final a = Aldea(semilla: 7, fundada: true)..ajusta(Sector.calor, 4);
     hasta(a, 8, reparte: false);
     expect(a.talados.length, greaterThan(3));
-    final l = bosqueDe(7);
+    final l = a.terreno.bosque;
     for (final k in a.talados.keys) {
       expect(l[k].$3, lessThan(9), reason: 'las piedras no se talan');
     }
-    final viejo = a.talados.keys.first;
+    final viejo = a.talados.entries.firstWhere((e) => e.value < 9999 && !a.dentro(Punto(l[e.key].$1, l[e.key].$2))).key;
     a.talados[viejo] = a.dia - 40;
     hasta(a, a.dia + 1, reparte: false);
     expect(a.talados.containsKey(viejo), isFalse);
   });
 
   test('cuando no caben, ensanchan el muro y nadie se queda fuera', () {
-    final a = Aldea(semilla: 2, invierno: Invierno.suave);
+    final a = Aldea(semilla: 2, invierno: Invierno.suave, fundada: true);
     for (var k = a.casas.length; k < parcelasDentro; k++) {
       final libre = [for (var i = 0; i < parcelasDentro; i++) if (!a.casas.any((c) => c.parcela == i)) i].first;
       a.casas.add(Casa(Edificio.tienda, libre));

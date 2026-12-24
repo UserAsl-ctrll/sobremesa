@@ -3,13 +3,6 @@ part of 'aldea_reglas.dart';
 /// Lo que la aldea hace por su cuenta: quién trabaja en qué, qué se levanta, cómo crece el muro, quién vive dónde y qué bosque queda.
 /// Quien gobierna solo reparte esfuerzo entre sectores y dice cuánta leña no se toca.
 
-/// El valle de las partidas antiguas, para los dibujos que todavía no miran el terreno de cada una.
-final _viejo = Terreno(1, -1);
-double lago(double x, double y) => _viejo.lago(x, y);
-double relieve(double x, double y) => _viejo.relieve(x, y);
-const cerros = Terreno.cerros;
-List<(double, double, int)> bosqueDe(int semilla) => Terreno(semilla, -1).bosque;
-
 /// El centro de cada cama, respecto al de la casa. De la séptima en adelante son literas de arriba.
 const catres = [Punto(-.87, -1.05), Punto(-.87, -.35), Punto(-.87, .35), Punto(.82, -1.05), Punto(.82, -.35), Punto(.82, .35)];
 const _catresTienda = [Punto(-.5, -.5), Punto(-.5, .2), Punto(.5, -.5), Punto(.5, .2)];

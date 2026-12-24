@@ -55,8 +55,9 @@ extension Hordas on Aldea {
 
   // ---------------------------------------------------------------- Lo que viene
 
-  /// Cuántos vienen esta noche. Atrae la gente, y cada vez son más.
-  int get oleada => diaInv < 3 ? 0 : ((1 + min(diaInv, finInvierno) * .3 + gente.length * .07) * fuerza * plaga.cuantos * (tiene(Ventaja.cebo) ? 1.2 : 1)).floor();
+  /// Cuántos vienen esta noche. Atrae la gente, y cada vez son más. Es la perilla de la dificultad: con esto, en invierno duro llega a
+  /// primavera nueve de cada diez veces quien juega bien, y la mitad quien solo pulsa el botón (`herramientas/aldea.dart`).
+  int get oleada => diaInv < 3 ? 0 : ((2 + min(diaInv, finInvierno) * .63 + gente.length * .15) * fuerza * plaga.cuantos * (tiene(Ventaja.cebo) ? 1.2 : 1)).floor();
 
   /// Cada siete días viene una horda.
   bool get _horda => diaInv % (prueba == Prueba.hordas ? 5 : 7) == 0;

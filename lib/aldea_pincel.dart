@@ -252,7 +252,11 @@ ColorFilter tinte(Color k) => ColorFilter.mode(k, BlendMode.modulate);
 
 extension Pincel on Canvas {
   /// Una pieza pintada, y su sombra. Las sombras van todas juntas en una capa (`capaDeSombras`), para que no se sumen.
-  void pieza(String n, Offset o, {double esc = 1, double giro = 0, bool vuelta = false, double alfa = 1, ColorFilter? filtro}) => Estampa.pieza(n)?.pon(this, o, esc: esc, giro: giro, vuelta: vuelta, alfa: alfa, filtro: filtro);
+  void pieza(String n, Offset o, {double esc = 1, double giro = 0, bool vuelta = false, double alfa = 1, ColorFilter? filtro}) {
+    final e = Estampa.pieza(n);
+    e == null ? Estampa.faltan.add(n) : e.pon(this, o, esc: esc, giro: giro, vuelta: vuelta, alfa: alfa, filtro: filtro);
+  }
+
   void sombraDe(String n, Offset o, {double esc = 1, double alfa = 1}) => Estampa.sombraDe(n)?.pon(this, o, esc: esc, alfa: alfa);
 
   /// Una pieza suelta, con su sombra debajo. La sombra cae siempre hacia el mismo lado, aunque la pieza esté girada.
@@ -327,6 +331,9 @@ class Estampa {
   /// Las piezas pintadas que vienen en `assets/valle`: el dibujo y la sombra que echan en el suelo.
   static final _piezas = <String, Estampa>{}, _sombras = <String, Estampa>{};
   static Iterable<String> get nombres => _piezas.keys;
+
+  /// Las que se han pedido y no están. Con todo cargado, ninguna: lo mira `test/aldea_piezas_test.dart`.
+  static final faltan = <String>{};
   static Estampa? pieza(String n) => _piezas[n];
   static Estampa? sombraDe(String n) => _sombras[n];
 

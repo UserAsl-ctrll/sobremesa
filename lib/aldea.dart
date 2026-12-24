@@ -133,7 +133,7 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
                                 padding: const EdgeInsets.all(20),
                                 decoration: _hoja(papel, sombra: 5, curva: 28),
                                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                  Text('Dieciocho personas, un muro y tú al mando', style: ax(Letra.cabecera)),
+                                  Text('Un claro en el bosque, cuatro minions y tú al mando', style: ax(Letra.cabecera)),
                                   const SizedBox(height: 6),
                                   Text(record == 0 ? 'Gobierna la aldea hasta la primavera.' : veces > 0 ? 'Primaveras alcanzadas: $veces. Tu mandato más largo: $record días.' : 'Tu mandato más largo: $record días.', style: ax(Letra.texto, color: pizarra)),
                                   const SizedBox(height: 14),

@@ -68,7 +68,7 @@ void main() {
 
   for (final (n, (s, letra)) in tamanos.indexed) {
     testWidgets('sales en persona, rebuscas y vuelves ($n)', (t) async {
-      final a = Aldea(semilla: 7, gobierno: Gobierno.democracia, fundada: true);
+      final a = Aldea(semilla: 7, gobierno: Gobierno.democracia, fundada: true, invierno: Invierno.suave);
       hasta(a, 5);
       a.asuntos.clear();
       a.expediciones.clear();
