@@ -33,10 +33,10 @@ Estampa porDentro(Edificio e, int nivel, [int z = 0]) => Estampa('dentro${e.name
 
 // ---------------------------------------------------------------- Tejados
 
-enum _Techo { teja, tabla, paja, pizarra, lona }
+enum Techo { teja, tabla, paja, pizarra, lona }
 
 /// Un tejado a dos aguas. La cumbrera va a lo ancho o a lo alto; la cara que mira al norte o al este va al sol.
-void _agua2(Canvas c, Rect r, Color k, _Techo m, {bool tumbada = true, bool nevado = false, double alto = 1, int z = 0}) {
+void dosAguas(Canvas c, Rect r, Color k, Techo m, {bool tumbada = true, bool nevado = false, double alto = 1, int z = 0}) {
   final p = Path()..addRRect(RRect.fromRectAndRadius(r, const Radius.circular(.07)));
   c
     ..sombrea(p, alto)
@@ -48,33 +48,33 @@ void _agua2(Canvas c, Rect r, Color k, _Techo m, {bool tumbada = true, bool neva
   final b = tumbada ? Rect.fromLTRB(r.left, r.center.dy, r.right, r.bottom) : Rect.fromLTRB(r.left, r.top, r.center.dx, r.bottom);
   for (final (cara, color) in [(a, sol), (b, umbria)]) {
     c.drawRect(cara, Paint()..color = color);
-    final hilada = switch (m) { _Techo.teja => .17, _Techo.pizarra => .2, _Techo.tabla => .26, _ => .2 };
+    final hilada = switch (m) { Techo.teja => .17, Techo.pizarra => .2, Techo.tabla => .26, _ => .2 };
     final fondo = tumbada ? cara.height : cara.width, largo = tumbada ? cara.width : cara.height;
     // Las filas van de la cumbrera al alero, y cada una pisa a la siguiente.
     for (var i = 0; i * hilada < fondo; i++) {
       final q = i * hilada;
       double en(double d) => tumbada ? (cara == a ? r.center.dy - d : r.center.dy + d) : (cara == a ? r.center.dx + d : r.center.dx - d);
       final x0 = en(q), x1 = en(q + hilada);
-      if (m == _Techo.paja) {
+      if (m == Techo.paja) {
         for (var j = 0.0; j < largo; j += .09) {
           final u = (tumbada ? r.left : r.top) + j + azarDe(i, j * 9) * .06, t = azarDe(j * 11, i + z), col = t < .4 ? oscuro(color, .16) : claro(color, .18 * t);
           c.drawLine(tumbada ? Offset(u, x0) : Offset(x0, u), tumbada ? Offset(u + .03, x1 + (x1 - x0) * .4) : Offset(x1 + (x1 - x0) * .4, u + .03), raya(col, .04));
         }
         continue;
       }
-      final ancho = switch (m) { _Techo.teja => .2, _Techo.pizarra => .3, _ => .9 };
+      final ancho = switch (m) { Techo.teja => .2, Techo.pizarra => .3, _ => .9 };
       for (var j = -(i.isOdd ? ancho / 2 : 0.0); j < largo; j += ancho) {
         final t = azarDe(i * 3 + z, (j * 20).round()), u = (tumbada ? r.left : r.top) + j;
         final q = tumbada ? Rect.fromLTRB(u, min(x0, x1), u + ancho, max(x0, x1)) : Rect.fromLTRB(min(x0, x1), u, max(x0, x1), u + ancho);
         if (t < .28) c.drawRect(q, Paint()..color = oscuro(color, .13));
         if (t > .8) c.drawRect(q, Paint()..color = claro(color, .14));
-        if (m == _Techo.teja) {
+        if (m == Techo.teja) {
           c.drawArc(tumbada ? Rect.fromLTWH(u, x1 - .06, ancho, .12) : Rect.fromLTWH(x1 - .06, u, .12, ancho), tumbada ? (cara == a ? pi : 0) : (cara == a ? -pi / 2 : pi / 2), pi, false, raya(oscuro(color, .42), .024));
         } else {
           c.drawLine(tumbada ? Offset(u, x0) : Offset(x0, u), tumbada ? Offset(u, x1) : Offset(x1, u), raya(oscuro(color, .45), .022));
         }
       }
-      if (m != _Techo.teja) c.drawLine(tumbada ? Offset(r.left, x1) : Offset(x1, r.top), tumbada ? Offset(r.right, x1) : Offset(x1, r.bottom), raya(oscuro(color, .5), .026));
+      if (m != Techo.teja) c.drawLine(tumbada ? Offset(r.left, x1) : Offset(x1, r.top), tumbada ? Offset(r.right, x1) : Offset(x1, r.bottom), raya(oscuro(color, .5), .026));
     }
   }
   if (nevado) {
@@ -110,7 +110,7 @@ void _agua2(Canvas c, Rect r, Color k, _Techo m, {bool tumbada = true, bool neva
     ..drawPath(p, raya(tinta, .07));
 }
 
-void _tiro(Canvas c, Offset o, bool nevado, {double l = .34}) {
+void tiro(Canvas c, Offset o, bool nevado, {double l = .34}) {
   final p = cuadro(o.dx - l / 2, o.dy - l / 2, l, l, .04);
   c
     ..sombrea(p, .55)
@@ -173,23 +173,23 @@ void _tejado(Canvas c, Edificio e, int nivel, bool nevado, int z) {
     case Edificio.cabana:
       final k = _tejas[z % 3], tumbada = z % 2 == 0;
       _entrada(c, b);
-      if (nivel == 3) _agua2(c, Rect.fromLTRB(-a - .1, -b * .35, a + .1, b * .75), claro(k, .06), _Techo.teja, nevado: nevado, alto: 1.1, z: z + 3);
+      if (nivel == 3) dosAguas(c, Rect.fromLTRB(-a - .1, -b * .35, a + .1, b * .75), claro(k, .06), Techo.teja, nevado: nevado, alto: 1.1, z: z + 3);
       if (nivel >= 2) {
-        _agua2(c, r, k, _Techo.teja, tumbada: tumbada, nevado: nevado, alto: .7 + nivel * .4, z: z);
-        _agua2(c, tumbada ? Rect.fromLTRB(-.6, -b * .1, .6, b + .24) : Rect.fromLTRB(-a * .1, -.62, a + .24, .62), claro(k, .05), _Techo.teja, tumbada: !tumbada, nevado: nevado, alto: .3, z: z + 1);
+        dosAguas(c, r, k, Techo.teja, tumbada: tumbada, nevado: nevado, alto: .7 + nivel * .4, z: z);
+        dosAguas(c, tumbada ? Rect.fromLTRB(-.6, -b * .1, .6, b + .24) : Rect.fromLTRB(-a * .1, -.62, a + .24, .62), claro(k, .05), Techo.teja, tumbada: !tumbada, nevado: nevado, alto: .3, z: z + 1);
       } else {
-        _agua2(c, r, k, _Techo.teja, tumbada: tumbada, nevado: nevado, alto: 1, z: z);
+        dosAguas(c, r, k, Techo.teja, tumbada: tumbada, nevado: nevado, alto: 1, z: z);
       }
-      _tiro(c, tiroDe(e, nivel)!, nevado);
+      tiro(c, tiroDe(e, nivel)!, nevado);
     case Edificio.almacen:
       _entrada(c, b);
       if (nivel == 3) {
-        _agua2(c, r, const Color(0xFF8C6A48), _Techo.tabla, tumbada: false, nevado: nevado, alto: 1.4);
+        dosAguas(c, r, const Color(0xFF8C6A48), Techo.tabla, tumbada: false, nevado: nevado, alto: 1.4);
         for (final x in [-.85, .85]) {
-          _cono(c, Offset(x, -.5), .8, const Color(0xFF7F8AA0), nevado, 1.8);
+          enPunta(c, Offset(x, -.5), .8, const Color(0xFF7F8AA0), nevado, 1.8);
         }
       } else {
-        _agua2(c, r, nivel == 1 ? const Color(0xFFD9AE58) : const Color(0xFFA9824F), nivel == 1 ? _Techo.paja : _Techo.tabla, tumbada: false, nevado: nevado, alto: 1.1);
+        dosAguas(c, r, nivel == 1 ? const Color(0xFFD9AE58) : const Color(0xFFA9824F), nivel == 1 ? Techo.paja : Techo.tabla, tumbada: false, nevado: nevado, alto: 1.1);
         // El ventanuco por donde se sube el grano.
         c.en(const Offset(.7, .2), () {
           c.sombrea(cuadro(-.24, -.28, .48, .56), .3);
@@ -203,16 +203,16 @@ void _tejado(Canvas c, Edificio e, int nivel, bool nevado, int z) {
       c.en(Offset(a + .34, b * .55), () => barril(c, r: .25));
     case Edificio.taller:
       _entrada(c, b);
-      _agua2(c, r, const Color(0xFF5E6C86), _Techo.pizarra, nevado: nevado, alto: 1.1);
-      if (nivel >= 2) _agua2(c, Rect.fromLTRB(-a * .15, -b - .1, a * .75, b * .2), const Color(0xFF6E7E9A), _Techo.pizarra, tumbada: false, nevado: nevado, alto: .5, z: 2);
-      _tiro(c, tiroDe(e, nivel)!, nevado, l: .5);
-      if (nivel == 3) _tiro(c, const Offset(-.2, -.95), nevado, l: .42);
-      _rueda(c, Offset(a * .5, b * .55), .42, const Color(0xFFE0A33C));
+      dosAguas(c, r, const Color(0xFF5E6C86), Techo.pizarra, nevado: nevado, alto: 1.1);
+      if (nivel >= 2) dosAguas(c, Rect.fromLTRB(-a * .15, -b - .1, a * .75, b * .2), const Color(0xFF6E7E9A), Techo.pizarra, tumbada: false, nevado: nevado, alto: .5, z: 2);
+      tiro(c, tiroDe(e, nivel)!, nevado, l: .5);
+      if (nivel == 3) tiro(c, const Offset(-.2, -.95), nevado, l: .42);
+      rueda(c, Offset(a * .5, b * .55), .42, const Color(0xFFE0A33C));
     case Edificio.enfermeria:
       _entrada(c, b);
-      _agua2(c, r, const Color(0xFFE9E4DA), _Techo.tabla, nevado: false, alto: 1, tumbada: false);
-      if (nivel >= 2) _agua2(c, Rect.fromLTRB(-a - .2, -b * .55, a + .2, b * .3), const Color(0xFFF3EFE6), _Techo.tabla, nevado: false, alto: .4, z: 3);
-      if (tiroDe(e, nivel) case final o?) _tiro(c, o, nevado);
+      dosAguas(c, r, const Color(0xFFE9E4DA), Techo.tabla, nevado: false, alto: 1, tumbada: false);
+      if (nivel >= 2) dosAguas(c, Rect.fromLTRB(-a - .2, -b * .55, a + .2, b * .3), const Color(0xFFF3EFE6), Techo.tabla, nevado: false, alto: .4, z: 3);
+      if (tiroDe(e, nivel) case final o?) tiro(c, o, nevado);
       final cruz = Path()
         ..addRect(const Rect.fromLTWH(-.17, -.58, .34, 1.16))
         ..addRect(const Rect.fromLTWH(-.58, -.17, 1.16, .34)), k = Path.combine(PathOperation.union, Path()..addRect(const Rect.fromLTWH(-.17, -.58, .34, 1.16)), cruz);
@@ -220,11 +220,11 @@ void _tejado(Canvas c, Edificio e, int nivel, bool nevado, int z) {
         ..drawCircle(Offset.zero, .74, Paint()..color = const Color(0xFFFDFBF6))
         ..drawCircle(Offset.zero, .74, raya(tinta, .045))
         ..bulto(k, const Color(0xFFD03A3A), grueso: .05, borde: .035);
-      if (nevado) _copos(c, r, z);
+      if (nevado) copos(c, r, z);
     case Edificio.escuela:
       _entrada(c, b);
-      _agua2(c, r, const Color(0xFF3F8A72), _Techo.teja, nevado: nevado, alto: 1.1, z: 1);
-      if (nivel >= 2) _agua2(c, Rect.fromLTRB(a * .1, -b - .1, a + .25, b + .1), const Color(0xFF4B9A80), _Techo.teja, tumbada: false, nevado: nevado, alto: .5, z: 5);
+      dosAguas(c, r, const Color(0xFF3F8A72), Techo.teja, nevado: nevado, alto: 1.1, z: 1);
+      if (nivel >= 2) dosAguas(c, Rect.fromLTRB(a * .1, -b - .1, a + .25, b + .1), const Color(0xFF4B9A80), Techo.teja, tumbada: false, nevado: nevado, alto: .5, z: 5);
       // El campanario.
       c.en(Offset(-a * .35, 0), () {
         final p = cuadro(-.4, -.4, .8, .8);
@@ -250,7 +250,7 @@ void _tejado(Canvas c, Edificio e, int nivel, bool nevado, int z) {
         poste(c, Offset(x * a, y * b), .19, nevado: nevado, z: (x + y * 2).round() + 4);
       }
       // Un cobertizo pequeño, y la bandera.
-      _cono(c, Offset.zero, a * .72, nivel == 3 ? const Color(0xFF5E6C86) : const Color(0xFFA6473F), nevado, .5, lados: 4);
+      enPunta(c, Offset.zero, a * .72, nivel == 3 ? const Color(0xFF5E6C86) : const Color(0xFFA6473F), nevado, .5, lados: 4);
       tronco(c, Offset(a * .1, b), Offset(a * .1, b + .55), .05);
       c.en(Offset(a * .74, -b * .74), () => c.bulto(cuadro(-.12, -.16, .24, .32), const Color(0xFFE7B23F), grueso: .03, borde: .03));
     case Edificio.huerto:
@@ -266,7 +266,7 @@ void _tejado(Canvas c, Edificio e, int nivel, bool nevado, int z) {
           ..linea(-a, 0, a, 0, const Color(0xFFEAF6F6), .1)
           ..linea(-a * .8, -b * .8, -a * .3, -b * .25, Colors.white70, .06)
           ..drawPath(p, raya(tinta, .06));
-        if (nevado) _copos(c, r, z);
+        if (nevado) copos(c, r, z);
       } else {
         _dentro(c, e, nivel, z);
       }
@@ -284,12 +284,12 @@ void _tejado(Canvas c, Edificio e, int nivel, bool nevado, int z) {
         c.linea(x, -.58, x, .58, hierroK, .07);
       }
       c.linea(-.58, 0, .58, 0, hierroK, .07);
-      if (nevado) _copos(c, r, z);
+      if (nevado) copos(c, r, z);
   }
 }
 
 /// Un tejado en punta, visto desde arriba: gajos que van del borde al centro.
-void _cono(Canvas c, Offset o, double r, Color k, bool nevado, double alto, {int lados = 10}) {
+void enPunta(Canvas c, Offset o, double r, Color k, bool nevado, double alto, {int lados = 10}) {
   final g0 = lados == 4 ? pi / 4 : 0.0, rr = lados == 4 ? r * 1.35 : r;
   Offset en(int i, [double e = 1]) => o + Offset.fromDirection(g0 + i / lados * 2 * pi, rr * e);
   final p = Path()..addPolygon([for (var i = 0; i < lados; i++) en(i)], true);
@@ -309,7 +309,7 @@ void _cono(Canvas c, Offset o, double r, Color k, bool nevado, double alto, {int
     ..bulto(redondo(o, .08), const Color(0xFFE7B23F), grueso: .02, borde: .03);
 }
 
-void _rueda(Canvas c, Offset o, double r, Color k) => c.en(o, () {
+void rueda(Canvas c, Offset o, double r, Color k) => c.en(o, () {
       var p = redondo(Offset.zero, r * .78);
       for (var i = 0; i < 8; i++) {
         final q = Path()..addRect(Rect.fromCenter(center: Offset(r * .8, 0), width: r * .4, height: r * .3));
@@ -321,7 +321,7 @@ void _rueda(Canvas c, Offset o, double r, Color k) => c.en(o, () {
         ..bulto(p, k, grueso: .05, borde: .045);
     });
 
-void _copos(Canvas c, Rect r, int z) {
+void copos(Canvas c, Rect r, int z) {
   for (var i = 0; i < 6; i++) {
     final o = Offset(r.left + r.width * (.12 + .76 * azarDe(i, z)), r.top + r.height * (.1 + .8 * azarDe(z, i + 3)));
     if (o.distance < .85) continue;
@@ -341,7 +341,7 @@ void _cuarto(Canvas c, double a, double b, Color suelo, {bool piedra = false}) {
   // La sombra que echan las paredes hacia dentro.
   c.drawPath(Path.combine(PathOperation.difference, cuadro(-a, -b, a * 2, b * 2), cuadro(-a - .28, -b + .3, a * 2 - .12, b * 2)), Paint()..color = const Color(0x3A1A1430));
   const w = .1;
-  void pared(Offset p, Offset q) => piedra ? _sillares(c, p, q) : tronco(c, p, q, w, const Color(0xFF86603F));
+  void pared(Offset p, Offset q) => piedra ? sillares(c, p, q) : tronco(c, p, q, w, const Color(0xFF86603F));
   pared(Offset(-a, -b), Offset(a, -b));
   pared(Offset(-a, -b), Offset(-a, b));
   pared(Offset(a, -b), Offset(a, b));
@@ -353,7 +353,7 @@ void _cuarto(Canvas c, double a, double b, Color suelo, {bool piedra = false}) {
   _entrada(c, b + .1);
 }
 
-void _sillares(Canvas c, Offset p, Offset q) {
+void sillares(Canvas c, Offset p, Offset q) {
   final d = q - p, n = max(1, (d.distance / .3).round());
   c.en(p, () {
     for (var i = 0; i < n; i++) {
@@ -402,12 +402,12 @@ void _dentro(Canvas c, Edificio e, int nivel, int z) {
       pon(-.8, -b + .22, () => chimenea(c));
       pon(-.72, -.35, () => yunque(c));
       pon(.7, -.95, () => mesa(c, w: 1.1, h: .5, puesta: false));
-      pon(.5, -.95, () => _rueda(c, Offset.zero, .16, const Color(0xFFE0A33C)));
+      pon(.5, -.95, () => rueda(c, Offset.zero, .16, const Color(0xFFE0A33C)));
       pon(.95, -.9, () => c.linea(-.1, .05, .12, -.06, hierroK, .06));
       pon(.95, .35, () => estante(c, w: .8), pi / 2);
       pon(-.95, .75, () => barril(c, r: .22, k: const Color(0xFF4E6C86)));
       pon(.15, .3, () => caja(c, l: .44));
-      if (nivel == 3) pon(0, -.1, () => _rueda(c, Offset.zero, .3, hierroK));
+      if (nivel == 3) pon(0, -.1, () => rueda(c, Offset.zero, .3, hierroK));
     case Edificio.enfermeria:
       _cuarto(c, a, b, const Color(0xFFD8CDB8), piedra: nivel == 3);
       for (final o in catres.take(min(6, 3 + nivel))) {

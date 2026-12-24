@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sobremesa/aldea_bosque.dart';
 import 'package:sobremesa/aldea_casas.dart';
 import 'package:sobremesa/aldea_dibujos.dart' show Cara, abrigos;
+import 'package:sobremesa/aldea_lugares.dart';
 import 'package:sobremesa/aldea_minions.dart';
 import 'package:sobremesa/aldea_pincel.dart';
 import 'package:sobremesa/aldea_trastos.dart';
@@ -113,6 +114,20 @@ void main() {
         for (final (i, e) in Especie.values.indexed) {
           animal(c, Offset(1.0 + i * 2.2, 12.8), e, i, anda: null);
           animal(c, Offset(2.0 + i * 2.2, 14.0), e, i + 1, giro: 2.4, anda: 1.2);
+        }
+      });
+    });
+  });
+  testWidgets('lugares', (t) async {
+    await t.runAsync(() async {
+      await Texturas.carga();
+      await foto('lugares', 1920, 1536, (c) {
+        c.scale(40);
+        c.drawRect(const Rect.fromLTWH(0, 0, 48, 25.6), Texturas.de('hierba'));
+        c.drawRect(const Rect.fromLTWH(0, 25.6, 48, 24), Texturas.de('nieve'));
+        for (final (i, n) in ['piso','casa','coche','garaje','caravana','granero','silo','casita','tractor','pozo','gallinas','hospital','farmacia','tiendita','ambulancia','contenedor','tiendas','biblioteca','quiosco','autobus','estatua','barracon','torreta','camion','iglu','focas','cueva','varada','secadero','faro','plaza_democracia','plaza_dictadura','plaza_comunismo','arcos'].indexed) {
+          pieza(n, i >= 32).pon(c, Offset(3.2 + i % 8 * 5.9, 3.1 + i ~/ 8 * 6.2));
+          if (i % 2 == 1 && i < 32) pieza(n, true).pon(c, Offset(14.5 + (i ~/ 2) % 6 * 5.9, 28.5 + (i ~/ 2) ~/ 6 * 4));
         }
       });
     });
