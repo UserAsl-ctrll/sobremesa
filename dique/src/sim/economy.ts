@@ -9,6 +9,7 @@ import { mark } from './chronicle.ts';
 import { gives, twist } from './drift.ts';
 import { rule } from './rules.ts';
 import { REACH, WET, basin, depthAt, millOf, soil, waterOf } from './hydro.ts';
+import { LEND, holds, larder } from './thirst.ts';
 import { plea, townOf, wanted } from './trade.ts';
 
 export const runs = (b: Building) => b.tier > 0 && b.mode === 'on';
@@ -194,7 +195,9 @@ export function needs(s: State, bk = books(s)): Need[] {
     if (b.site) for (const r of Object.keys(b.site.need) as Res[]) want(b, r, b.site.need[r]!, b.tier ? 0.9 : 1, undefined, true);
     if (!runs(b)) continue;
     const k = KIND[b.kind];
-    for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if ((q === k.recipes![0] || b.kind === 'digester') && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * 5), b.kind === 'bakery' || b.kind === 'purifier' || b.kind === 'clinic' ? 1.35 : 1);
+    for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if ((q === k.recipes![0] || b.kind === 'digester') && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * (b.kind === 'bakery' ? 10 : 5)), b.kind === 'bakery' || b.kind === 'purifier' || b.kind === 'clinic' ? 1.35 : 1);
+    // Nobody crosses the city for three litres: a cistern waits for a full load.
+    if (b.kind === 'cistern') { if (holds(b) - has(b.stock, 'water') >= 10) want(b, 'water', holds(b), 0.8, 'makers'); want(b, 'meals', larder(s, b), 1.3); }
     for (const r of k.sells ?? []) if (!produces(b, r)) want(b, r, GOAL, r === 'rations' ? 0.3 : 1.3);
     if (b.kind === 'tower') want(b, 'ammo', 14, 0.9);
     if (b.kind === 'command') { want(b, 'rations', 20, 0.4); want(b, 'parts', 12, 0.35); }
@@ -205,7 +208,9 @@ export function needs(s: State, bk = books(s)): Need[] {
   return l;
 }
 export function spare(s: State, b: Building, r: Res, bk = books(s)): number {
-  const k = KIND[b.kind], store = b.kind === 'pile' || b.kind === 'command' || b.kind === 'warehouse' || (b.kind === 'dock' && !feeds(s, b, r));
+  const k = KIND[b.kind], store = b.kind === 'pile' || b.kind === 'command' || b.kind === 'warehouse' || b.kind === 'cistern' || (b.kind === 'dock' && !feeds(s, b, r));
+  // The meals put by in a cistern are for its neighbours.
+  if (b.kind === 'cistern' && r !== 'water') return 0;
   if (b.tier === 0 || b.mode === 'quarantine' || (!store && !produces(b, r) && !gives(b, r))) return 0;
   return has(b.stock, r) - (bk.out.get(key(b.id, r)) ?? 0) - b.floor - (k.sells?.includes(r) ? 8 : 0) - (b.kind === 'dock' && ships(s, b, r) ? Math.min(has(b.stock, r), asked(s, b, r)) : 0);
 }
@@ -233,7 +238,8 @@ export function plan(s: State, free: (Citizen | Cart)[], give: (m: Citizen | Car
     for (const q of l) {
       if (q.n < 1) continue;
       for (const f of src.get(q.res)!) {
-        if (f === q.b || (q.b.kind === 'dock' && !q.b.site && !onward(s, f, q.b, q.res))) continue;
+        // What a cistern keeps is for those around it.
+        if (f === q.b || (f.kind === 'cistern' && far(f, q.b) > LEND) || (q.b.kind === 'dock' && !q.b.site && !onward(s, f, q.b, q.res))) continue;
         const maker = f.kind === 'pile' || produces(f, q.res), have = spare(s, f, q.res, bk);
         if (have < 1 || (q.only === 'makers' && (!maker || (f.kind !== 'pile' && have < 14)))) continue;
         const n = Math.floor(Math.min(cap, q.n, have)), d = far(m, f) + far(f, q.b);

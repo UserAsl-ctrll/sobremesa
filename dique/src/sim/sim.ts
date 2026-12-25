@@ -1,4 +1,5 @@
 /** The heart: one step of time, and everything the player can order. No screen in sight. */
+import { rains } from './thirst.ts';
 import { BASIC, CAUSES, DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, VITAL, WALLS, type Bag, type Cause, type Kind, type Res } from './data.ts';
 import { cannotUpgrade, heap, people, upgrade } from './agents.ts';
 import { batteryMax, foodDays, waterDays, grid, pipes, press, prices, produce } from './economy.ts';
@@ -44,7 +45,7 @@ export function step(s: State) {
   if (t % 150 === 75) drifts(s);
   // The city upriver has land of its own, and nobody looks at it closely enough.
   if (s.towns.length) { if (t % 60 === 0) grow(s); if (t % 120 === 60) tend(s); }
-  if (t % 30 === 0) { staff(s); health(s); wear(s); passAway(s); }
+  if (t % 30 === 0) { rains(s); staff(s); health(s); wear(s); passAway(s); }
   if (t % 60 === 0) for (let i = 0; i < N * N; i++) if (s.traffic[i]) s.traffic[i] = s.traffic[i] < 0.05 ? 0 : s.traffic[i] * 0.965;
   if (t % 10 === 0) { for (const f of [s.flowIn, s.flowOut]) for (const r of Object.keys(f) as Res[]) f[r]! *= 1 - 10 / DAY; s.floats = s.floats.filter((f) => t - f.t < 40); }
   if (t % DAY === Math.floor(DAY / 3)) payday(s);

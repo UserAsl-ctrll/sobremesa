@@ -36,7 +36,8 @@ export function around(b: { x: number; y: number; w: number; h: number }, f: (i:
   for (let y = b.y; y < b.y + b.h; y++) { f(at(b.x - 1, y)); f(at(b.x + b.w, y)); }
 }
 /** How well a pump draws: half the basin is enough, and under a third it runs dry fast; sea water has to be filtered first. */
-export function waterOf(s: State, b: Building): number { const r = basin(s, b); if (r < 0) return 0.5; const l = s.canal.level[r]; return Math.min(1, 0.35 + 0.013 * l, 0.023 * l); }
+export const draw = (l: number) => Math.min(1, 0.35 + 0.013 * l, 0.023 * l);
+export function waterOf(s: State, b: Building): number { const r = basin(s, b); return r < 0 ? 0.5 : draw(s.canal.level[r]); }
 /** Part of its power that reaches a mill. Those on the same basin share what runs by. */
 export function millOf(s: State, b: Building): number {
   const r = basin(s, b); if (r < 0) return 0;
@@ -61,15 +62,18 @@ const wet = new WeakMap<State, number[]>();
 export function pools(s: State): number[] { let l = wet.get(s); if (!l) { l = []; for (let i = 0; i < N * N; i++) if (s.flood[i] > 0) l.push(i); wet.set(s, l); } return l; }
 const gain = new Float32Array(N * N);
 
+/** The canal coming down its four steps for `dt` ticks, with so many pumps drinking from each. */
+export function fall(s: State, c: Pick<State['canal'], 'level' | 'gate' | 'flow'>, pumps: number[], dt = 1) {
+  let come = (inflow(s) * dt) / DAY;
+  for (let r = 0; r < 4; r++) {
+    const L = c.level[r] / 100, go = Math.min(L * REACH[r].cap, ((OUT[+(r > 0)][c.gate[r]] * (r ? Math.min(1.4, L) : Math.min(1, L / 0.2)) + Math.max(0, L - 1) * WEIR) * dt) / DAY);
+    c.level[r] = Math.max(0, c.level[r] + ((come - go - (pumps[r] * 4 * dt) / DAY) / REACH[r].cap) * 100);
+    c.flow[r] += ((go * DAY) / dt - c.flow[r]) * Math.min(1, 0.05 * dt); come = go;
+  }
+}
 /** One tick of the canal and, every few, of what is loose on the ground. Returns the tiles that have just dried. */
 export function water(s: State): number[] {
-  const c = s.canal; let come = inflow(s) / DAY;
-  for (let r = 0; r < 4; r++) {
-    const L = c.level[r] / 100, pumps = s.buildings.reduce((n, b) => n + +(b.kind === 'pump' && b.eff > 0 && basin(s, b) === r), 0);
-    const go = Math.min((c.level[r] / 100) * REACH[r].cap, (OUT[+(r > 0)][c.gate[r]] * (r ? Math.min(1.4, L) : Math.min(1, L / 0.2)) + Math.max(0, L - 1) * WEIR) / DAY);
-    c.level[r] = Math.max(0, c.level[r] + ((come - go - (pumps * 4) / DAY) / REACH[r].cap) * 100);
-    c.flow[r] += (go * DAY - c.flow[r]) * 0.05; come = go;
-  }
+  fall(s, s.canal, REACH.map((_, r) => s.buildings.reduce((n, b) => n + +(b.kind === 'pump' && b.eff > 0 && basin(s, b) === r), 0)));
   return s.tick % BEAT ? [] : spread(s);
 }
 function spread(s: State): number[] {

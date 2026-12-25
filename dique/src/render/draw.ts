@@ -1,5 +1,6 @@
 /** Paints the world. It reads the simulation and never writes to it. */
 import { scars, seam, wallMax } from '../sim/scars.ts';
+import { holds } from '../sim/thirst.ts';
 import { driftOf, turned as turned_, turning } from '../sim/drift.ts';
 import { TINT, plates, shadeOf, stele, type Plate } from './scars.ts';
 import { covers } from '../sim/repair.ts';
@@ -101,8 +102,8 @@ export class Renderer {
   spriteOf(s: State, b: Building): Sprite {
     const v = this.cam.view, k = KIND[b.kind];
     if (b.tier === 0) { const q = Math.round((b.site!.progress / b.site!.work) * 4) / 4; return sprite(`site${b.w}${b.h}${q}`, v, b.w, b.h, 60, (p) => scaffold(p, b.w, b.h, q)); }
-    const bio = b.tier >= 3 ? Math.round(b.bio / 25) * 25 : 0, up = !!b.site, st = turned_(b) ? 2 : turning(b) ? 1 : 0, dr = st ? b.drift!.id : '';
-    return sprite(`${b.kind}${b.tier}${bio}${up}${b.turned}${dr}${st}`, v, b.w + (b.kind === 'dock' ? 1 : 0), b.h, k.away ? 100 : 72, (p) => { building(b.turned ? turned(p) : p, b.kind, b.tier, bio, k.w, k.h, v === 'iso', dr, st); if (up) scaffold(p, b.w, b.h, 0.5, false); });
+    const bio = b.tier >= 3 ? Math.round(b.bio / 25) * 25 : 0, up = !!b.site, st = turned_(b) ? 2 : turning(b) ? 1 : 0, dr = st ? b.drift!.id : '', full = b.kind === 'cistern' ? Math.round(Math.min(1, has(b.stock, 'water') / holds(b)) * 5) / 5 : 0;
+    return sprite(`${b.kind}${b.tier}${bio}${up}${b.turned}${dr}${st}${full}`, v, b.w + (b.kind === 'dock' ? 1 : 0), b.h, k.away ? 100 : 72, (p) => { building(b.turned ? turned(p) : p, b.kind, b.tier, bio, k.w, k.h, v === 'iso', dr, st, full); if (up) scaffold(p, b.w, b.h, 0.5, false); });
   }
   private diamond(color: string, line = false) { return diamond(this.cam.view, color, line); }
   /** Height under a point: flat on its tile, sloping on ramps and steps. */

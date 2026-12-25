@@ -84,3 +84,4 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 /* What each sense has to reach is marked over its bar. */
 .need > i { position: relative; } .need > i > u { position: absolute; top: 0; bottom: 0; background: #ffffff1f; } .need u.lo { border-left: 2px solid #fff; } .need u.hi { border-right: 2px solid #fff; } .need.off > i > i { opacity: 0.45; } .need > small { display: block; margin-top: 3px; }
+#side .ahead { display: block; width: 100%; height: auto; margin: 6px 0; } #side .ahead text { font-weight: 600; stroke: none; } #side .ahead rect { stroke: none; }

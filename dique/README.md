@@ -240,6 +240,16 @@ Medido con el robot de siempre, que ni refuerza ni levanta recuerdos, 12 ciudade
 
 Midiéndolo apareció un fallo viejo que mató a una ciudad entera: un montón de material cerraba la única entrada de una tienda, y quien la veía con agua se rendía sin probar otra. Ahora los montones nunca tapan la última entrada (`heap`) y la gente sigue buscando (`decide`).
 
+## El agua guardada y la que viene
+
+`thirst.ts`. La sed mataba más que los ataques, y casi siempre a quien vivía fuera del muro con las puertas cerradas.
+
+- **El depósito** (`cistern`) guarda agua limpia, recoge la lluvia (`rain` en `SEASONS`, y mucho más con temporal) y surte a las tiendas de cerca. Se bebe de él gratis, pero cuenta como si estuviera más lejos (`FARTHER`), para no quitar clientes.
+- **Si cerca vive gente que se queda fuera**, guarda también tres comidas para cada persona (`larder`). Quién se queda fuera lo dice `cutOff`: a qué casas no se llega con todas las puertas cerradas. No está escrito a mano, depende de tu muro.
+- **La previsión** (`forecast`) hace correr el canal de verdad seis días por delante con `fall`, la misma función que lo mueve en el juego. Si se cambia el canal, la previsión cambia sola.
+- **Las compuertas** (`sluices`): prueba las dieciséis posiciones y propone una solo si es claramente mejor, para no marear.
+- **En el límite, nadie espera a un mostrador:** quien se muere de sed o de hambre toma lo que haya en un almacén, aunque no pueda pagar.
+
 ## Edificios que cambian
 
 Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.

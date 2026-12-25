@@ -1,8 +1,9 @@
 /** The screen around the map: what is on it, and what each touch means. It gives orders to the simulation and never changes it by hand. */
+import { forecast, turnTo } from '../sim/thirst.ts';
 import { clear, mend, raise } from '../sim/repair.ts';
 import { DAY, KIND, N, ROADS, TIERS, TOPICS, WALLS, type Bag, type Kind, type Res } from '../sim/data.ts';
 import { foodDays, waterDays } from '../sim/economy.ts';
-import { goals, tips, type Tip } from '../sim/advisor.ts';
+import { goals, tips, type Tip, sluiceText } from '../sim/advisor.ts';
 import { seasonOf, hourOf, dayOf, hours } from '../sim/time.ts';
 import { SEASONS } from '../sim/data.ts';
 import { ESCORT, defend, goOut, harbor, pass, raid } from '../sim/sea.ts';
@@ -123,7 +124,7 @@ export class UI {
     const s = this.s, l = new Set<string>();
     if (s.groups.some((g) => g.phase === 'ask' || g.phase === 'strike')) l.add('people');
     if (s.corp?.offer || (known(s) && s.pact!.ask) || s.towns.some((t) => t.ask && !t.ask.yes)) l.add('world');
-    if (coming(s).length || s.foes.length || mouldy(s).length) l.add('wild'); if (s.surge) l.add('canal'); if (unsettled(s).some((b) => !turned(b)!.good)) l.add('zones'); if (forgotten(s).some((q) => !q.done)) l.add('memory'); return l;
+    if (coming(s).length || s.foes.length || mouldy(s).length) l.add('wild'); if (s.surge || forecast(s).days < 3) l.add('canal'); if (unsettled(s).some((b) => !turned(b)!.good)) l.add('zones'); if (forgotten(s).some((q) => !q.done)) l.add('memory'); return l;
   }
   /** The chosen tab may be past the edge of the screen. */
   private shift() { requestAnimationFrame(() => document.querySelector('.tabs .on')?.scrollIntoView({ inline: 'center', block: 'nearest' })); }
@@ -293,6 +294,8 @@ export class UI {
       case 'ration': s.policy[o.zone].ration = +v as 0 | 1 | 2; break;
       case 'repair': s.policy[o.zone].repair = +v; break;
       case 'sluice0': case 'sluice1': case 'sluice2': case 'sluice3': if (jammed(s, +a[6])) { why = 'Está atrancada: hay que esperar a que la arreglen'; break; } s.canal.gate[+a[6]] = +v as 0 | 1 | 2; play('place'); break;
+      case 'gates': turnTo(s, `set${v}`); play('place'); break;
+      case 'tankat': { const q = get(s, +v); this.setTool('cistern'); if (q) this.go(q.x, q.y); break; }
       case 'sluices': s.canal.gate = [2, 2, 2, 2]; play('place'); break;
       case 'gate': setGate(s, i, +v); play('place'); break;
       case 'rewall': lay(s, 'wall', i, +v); break;
@@ -321,7 +324,7 @@ export class UI {
     else if (t.order === 'mend') { const why = mend(s); if (why) this.toast(why, 'bad'); else play('place'); }
     else if (t.order === 'bridge') { rebridge(s); play('place'); }
     else if (t.order === 'spill') { s.canal.gate = [2, 2, 2, 2]; play('place'); this.toast('Compuertas abiertas', 'good'); return this.draw(true); }
-    else if (t.order) { s.canal.gate[+t.order[4]] = t.order.startsWith('free') ? 1 : 0; play('place'); }
+    else if (t.order?.startsWith('set')) { const what = sluiceText(s, [...t.order.slice(3)].map(Number)); turnTo(s, t.order); play('place'); this.toast(what, 'good'); }
     if (t.build) this.setTool(t.build === 'wall' ? 'wall1' : t.build); else if (t.panel) { this.panel = t.panel; this.pick = null; }
     if (t.x !== undefined) this.go(t.x, t.y!);
   }

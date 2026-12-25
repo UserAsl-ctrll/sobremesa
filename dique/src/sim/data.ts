@@ -29,14 +29,14 @@ export const RES_INFO: Record<Res, { name: string; price: number; color: string 
 };
 
 export const SEASONS = [
-  { name: 'Primavera', solar: 0.85, wind: 0.9, water: 1, growth: 1.2, mud: 1.5, cold: 0 },
-  { name: 'Verano', solar: 1.15, wind: 0.5, water: 0.55, growth: 1, mud: 1, cold: 0 },
-  { name: 'Otoño', solar: 0.7, wind: 1.15, water: 1, growth: 1.05, mud: 1.6, cold: 0.4 },
-  { name: 'Invierno', solar: 0.42, wind: 1.2, water: 0.9, growth: 0.45, mud: 1.2, cold: 1 },
+  { name: 'Primavera', solar: 0.85, wind: 0.9, water: 1, rain: 8, growth: 1.2, mud: 1.5, cold: 0 },
+  { name: 'Verano', solar: 1.15, wind: 0.5, water: 0.55, rain: 0, growth: 1, mud: 1, cold: 0 },
+  { name: 'Otoño', solar: 0.7, wind: 1.15, water: 1, rain: 10, growth: 1.05, mud: 1.6, cold: 0.4 },
+  { name: 'Invierno', solar: 0.42, wind: 1.2, water: 0.9, rain: 6, growth: 0.45, mud: 1.2, cold: 1 },
 ] as const;
 
 export interface Recipe { in: Bag; out: Bag; ticks: number }
-export type Kind = 'command' | 'mill' | 'habitat' | 'pump' | 'purifier' | 'greenhouse' | 'bakery' | 'depot' | 'market' | 'clinic' | 'solar' | 'turbine' | 'battery' | 'generator' | 'quarry' | 'scrapyard' | 'mixer' | 'cellfab' | 'foundry' | 'digester' | 'armory' | 'warehouse' | 'dock' | 'tower' | 'pile' | TownKind | RigKind;
+export type Kind = 'command' | 'mill' | 'habitat' | 'pump' | 'purifier' | 'greenhouse' | 'bakery' | 'cistern' | 'depot' | 'market' | 'clinic' | 'solar' | 'turbine' | 'battery' | 'generator' | 'quarry' | 'scrapyard' | 'mixer' | 'cellfab' | 'foundry' | 'digester' | 'armory' | 'warehouse' | 'dock' | 'tower' | 'pile' | TownKind | RigKind;
 /** Villages on the islands to the east. They are drawn and touched like a building, but nobody here builds, mends or attacks them. */
 /** From here to the east, everything belongs to others. */
 export const ABROAD = 100;
@@ -60,6 +60,7 @@ export const KIND: Record<Kind, KindDef> = {
   greenhouse: k({ name: 'Invernadero', text: 'Biomasa a partir de agua cruda. Depende de la estación', w: 3, h: 2, cost: { concrete: 10, scrap: 6 }, group: 'Agua y comida', slots: 1, power: 1, recipes: [{ in: { rawWater: 2 }, out: { biomass: 4 }, ticks: 50 }] }),
   bakery: k({ name: 'Cocina', text: 'Comidas de verdad. Sin luz o sin agua, saca raciones', w: 2, h: 2, cost: { concrete: 10, parts: 2 }, group: 'Agua y comida', slots: 2, power: 3, recipes: [{ in: { biomass: 4, water: 2 }, out: { meals: 4 }, ticks: 55 }, { in: { biomass: 5 }, out: { rations: 4 }, ticks: 55 }], sells: ['meals', 'rations'], business: true }),
   depot: k({ name: 'Fuente', text: 'Vende agua limpia', w: 2, h: 2, cost: { concrete: 8 }, group: 'Agua y comida', slots: 0, power: 0.5, sells: ['water'], business: true }),
+  cistern: k({ name: 'Depósito de agua', text: 'Guarda agua limpia y recoge la lluvia. Fuera del muro guarda también comida', w: 2, h: 2, cost: { concrete: 12, scrap: 4 }, group: 'Agua y comida', signal: 0.5 }),
   market: k({ name: 'Mercado', text: 'Agua, comidas y raciones en un solo sitio', w: 3, h: 2, cost: { concrete: 12, scrap: 6 }, group: 'Vida', slots: 1, power: 1, sells: ['meals', 'rations', 'water'], business: true, signal: 2 }),
   clinic: k({ name: 'Clínica', text: 'Prepara botiquines y cura', w: 2, h: 2, cost: { concrete: 12, parts: 3 }, group: 'Vida', slots: 1, power: 2, recipes: [{ in: { biomass: 2, water: 1 }, out: { medkits: 1 }, ticks: 140 }], sells: ['medkits'], business: true }),
   solar: k({ name: 'Placas solares', text: 'Hasta 7 kW a mediodía. Se gastan con el tiempo', w: 2, h: 2, cost: { cells: 2, concrete: 3 }, group: 'Energía', gen: 7, signal: 0.5 }),
@@ -84,7 +85,7 @@ export const KIND: Record<Kind, KindDef> = {
   platform: k({ name: 'Meridiano', text: 'Una torre blanca en mitad del mar. Las luces no se apagan nunca', w: 4, h: 4, cost: {}, group: '', signal: 0, away: true }),
 };
 
-const MALE = /^(invernadero|aerogenerador|digestor|mercado|taller|desguace|almacén|muelle|generador)/;
+const MALE = /^(invernadero|aerogenerador|digestor|mercado|taller|desguace|almacén|muelle|generador|depósito)/;
 export const male = (k: Kind) => MALE.test(KIND[k].name.toLowerCase());
 /** «la bomba», «el taller de piezas», «las viviendas». */
 export const the = (k: Kind) => { const n = KIND[k].name.toLowerCase(); return `${/^(viviendas|placas)/.test(n) ? 'las' : male(k) ? 'el' : 'la'} ${n}`; };
