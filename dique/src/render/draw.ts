@@ -11,7 +11,8 @@ import { impacts, shots } from '../sim/threat.ts';
 import { pressure, windOf } from '../sim/economy.ts';
 import { Camera, LIFT, project } from './camera.ts';
 import { PIECE_H, PIECE_W, piece, pieceAt, sheet, shore, slope } from './ground.ts';
-import { LIVE, ROOF_MILL, barge, building, cart, fence, rock, scaffold, sluice, stairs, tree, turned, wall } from './models.ts';
+import { friend, nameOf } from '../sim/trade.ts';
+import { LIVE, ROOF_MILL, barge, building, cart, fence, rock, scaffold, skiff, sluice, stairs, tree, turned, wall } from './models.ts';
 import { rgb, sprite, type Painter, type RGB, type Sprite } from './paint.ts';
 import { FIG, crown, diamond, figure, wire, type Pose } from './sprites.ts';
 
@@ -49,7 +50,7 @@ export class Renderer {
     this.cam.view = this.cam.view === 'iso' ? 'top' : 'iso';
   }
   /** Remembers where everyone was, to move them smoothly between two steps. */
-  mark(s: State) { this.was.clear(); for (const l of [s.citizens, s.carts, s.barges, s.foes]) for (const m of l) this.was.set(m.id, [m.x, m.y]); }
+  mark(s: State) { this.was.clear(); for (const l of [s.citizens, s.carts, s.barges, s.skiffs, s.foes]) for (const m of l) this.was.set(m.id, [m.x, m.y]); }
 
   private sync(s: State) {
     const d = D(s), season = seasonOf(s);
@@ -79,7 +80,7 @@ export class Renderer {
     const v = this.cam.view, k = KIND[b.kind];
     if (b.tier === 0) { const q = Math.round((b.site!.progress / b.site!.work) * 4) / 4; return sprite(`site${b.w}${b.h}${q}`, v, b.w, b.h, 60, (p) => scaffold(p, b.w, b.h, q)); }
     const bio = b.tier >= 3 ? Math.round(b.bio / 25) * 25 : 0, up = !!b.site;
-    return sprite(`${b.kind}${b.tier}${bio}${up}${b.turned}`, v, b.w + (b.kind === 'dock' ? 1 : 0), b.h, 72, (p) => { building(b.turned ? turned(p) : p, b.kind, b.tier, bio, k.w, k.h, v === 'iso'); if (up) scaffold(p, b.w, b.h, 0.5, false); });
+    return sprite(`${b.kind}${b.tier}${bio}${up}${b.turned}`, v, b.w + (b.kind === 'dock' ? 1 : 0), b.h, k.away ? 100 : 72, (p) => { building(b.turned ? turned(p) : p, b.kind, b.tier, bio, k.w, k.h, v === 'iso'); if (up) scaffold(p, b.w, b.h, 0.5, false); });
   }
   private diamond(color: string, line = false) { return diamond(this.cam.view, color, line); }
   /** Height under a point: flat on its tile, sloping on ramps and steps. */
@@ -96,7 +97,7 @@ export class Renderer {
     this.sync(s);
     g.imageSmoothingEnabled = false;
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    g.fillStyle = '#2C5566'; g.fillRect(0, 0, cam.w, cam.h);
+    g.fillStyle = '#1B6D8A'; g.fillRect(0, 0, cam.w, cam.h);
     g.setTransform(Z, 0, 0, Z, -L * Z, -T * Z);
     const R = L + cam.w / Z, B = T + cam.h / Z, on = (x: number, y: number, m = 40) => x > L - m && x < R + m && y > T - m && y < B + m + (iso ? 60 : 0);
     // ---- Ground
@@ -170,13 +171,14 @@ export class Renderer {
         if (look.pick?.type === 'citizen' && look.pick.id === c.id) { g.fillStyle = '#F2A900'; const o = Math.round(Math.sin(now / 180)); g.fillRect(px - 2, py - 25 + o, 5, 2); g.fillRect(px - 1, py - 23 + o, 3, 1); g.fillRect(px, py - 22 + o, 1, 1); }
       } });
     }
-    const vehicle = (m: Mover | State['barges'][number], make: (p: Painter, l: RGB | null) => void, name: string, load: Res | undefined, dx: number, dy: number, lift = 0) => {
+    const vehicle = (m: Mover | State['barges'][number] | State['skiffs'][number], make: (p: Painter, l: RGB | null) => void, name: string, load: Res | undefined, dx: number, dy: number, lift = 0) => {
       const [x, y] = this.place(s, m, k), e = m.path.length ? Math.abs(X(m.path[0]) - m.x) >= Math.abs(Y(m.path[0]) - m.y) : true, q = sprite(`${name}${e}${load}`, v, 3, 3, 30, (P) => make(e ? P : turned(P), load ? rgb(RES_INFO[load].color) : null)), p = project(v, x - (e ? dx : dy) / 16, y - (e ? dy : dx) / 16, this.z(s, x, y) + lift);
-      if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => stand(q, Math.round(p[0]), Math.round(p[1]) + (name === 'barge' && !look.still ? Math.round(Math.sin(now / 700)) : 0)) });
+      if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => stand(q, Math.round(p[0]), Math.round(p[1]) + (name !== 'cart' && !look.still ? Math.round(Math.sin(now / 700)) : 0)) });
     };
     for (const c of s.carts) vehicle(c, cart, 'cart', c.carry?.res, 8, 8);
     // In a lock the barge goes up or down with the water.
     for (const c of s.barges) vehicle(c, barge, 'barge', (Object.keys(c.cargo) as Res[])[0], 22, 8, c.phase === 'lock' && c.path.length && v === 'iso' ? (s.elev[c.path[0]] - s.elev[at(Math.round(c.x), Math.round(c.y))]) * (1 - c.wait / LOCK) : 0);
+    for (const c of s.skiffs) vehicle(c, skiff, 'skiff', (Object.keys(c.bag) as Res[])[0], 13, 5);
     for (const f of s.foes) { const [x, y] = this.place(s, f, k), p = project(v, x, y, this.z(s, x, y)); if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => { g.drawImage(wire(f.profile, look.still ? 0 : Math.floor(now / 90 + f.id) % 6, v), Math.round(p[0]) - 14, Math.round(p[1]) - 24); if (f.hp < f.maxHp) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - 7, p[1] + 5, 14, 3); g.fillStyle = '#FF5A4E'; g.fillRect(p[0] - 6, p[1] + 6, 12 * Math.max(0, f.hp / f.maxHp), 1); } } }); }
     REACH.forEach((q, r) => { const x = q.edge, y = 52, p = project(v, x - 0.5, y - 1.5, q.e); if (on(p[0], p[1], 70)) move.push({ r: row(x, y + 1), f: () => stand(sprite(`sluice${s.canal.gate[r]}`, v, 1, 3, 60, (P) => sluice(P, s.canal.gate[r])), p[0], p[1]) }); });
     // A group plants its flag beside what it complains about.
@@ -284,6 +286,11 @@ export class Renderer {
     // The stops of the barge that is open, in order.
     const chosen = pick?.type === 'barge' ? s.barges.find((c) => c.id === pick.id) : undefined;
     chosen?.stops.forEach((t, i) => { const b = get(s, t.dock); if (!b || chosen.stops.findIndex((q) => q.dock === t.dock) !== i) return; const n = chosen.stops.map((q, k) => (q.dock === t.dock ? k + 1 : 0)).filter(Boolean).join(' · '), [x, top] = this.banner(s, at(b.x, b.y)), y = top + (waiting(s, b) ? 0 : 36 * d), w = (n.length * 8 + 18) * d; g.fillStyle = '#1C1F24'; g.fillRect(x - w / 2 - 2 * d, y - 43 * d, w + 4 * d, 28 * d); g.fillStyle = '#F6F3EA'; g.fillRect(x - w / 2, y - 41 * d, w, 24 * d); g.fillStyle = '#1C1F24'; g.fillText(n, x, y - 28 * d); });
+    // The villages by name, and which ones wait for an answer.
+    for (const t of s.towns) {
+      const b = get(s, t.id)!, q = this.spriteOf(s, b), v = this.cam.view, p = project(v, b.x - 0.5, b.y - 0.5, s.elev[at(b.x, b.y)]), x = (p[0] - q.ox + q.img.width / 2 - this.cam.left) * this.cam.zoom, y = (p[1] - q.oy - this.cam.top) * this.cam.zoom - (chosen ? 52 : 16) * d, n = nameOf(t), w = (n.length * 8 + 16) * d, call = t.ask ? !t.ask.yes : s.skiffs.some((g) => g.town === t.id && g.people > 0 && !g.yes);
+      g.fillStyle = '#1C1F24'; g.fillRect(x - w / 2 - 2 * d, y - 12 * d, w + 4 * d, 24 * d); g.fillStyle = call ? '#F2A900' : friend(t) ? '#CFF2B0' : '#EAEAE6'; g.fillRect(x - w / 2, y - 10 * d, w, 20 * d); g.fillStyle = '#1C1F24'; g.fillText(n, x, y + d);
+    }
     // How many barges wait at a dock.
     for (const b of docks(s)) { const n = waiting(s, b); if (!n) continue; const [x, y] = this.banner(s, at(b.x, b.y)); g.fillStyle = '#1C1F24'; g.fillRect(x - 32 * d, y - 13 * d, 64 * d, 26 * d); g.fillStyle = '#F2A900'; g.fillRect(x - 30 * d, y - 11 * d, 60 * d, 22 * d); g.fillStyle = '#1C1F24'; g.fillText(`cola ${n}`, x, y + d); }
     g.textBaseline = 'alphabetic';
@@ -311,6 +318,7 @@ export class Renderer {
     for (const c of s.citizens) { const b = get(s, c.target); if (!c.path.length && b && (c.act === 'rest' || c.act === 'work')) continue; try_('citizen', c, 8); }
     for (const c of s.carts) try_('cart', c, 4);
     for (const c of s.barges) try_('barge', c, 4);
+    for (const c of s.skiffs) { const p = project(v, c.x, c.y, 0); if (Math.hypot(p[0] - px, p[1] - 8 - py) < Math.min(d, 14)) return { type: 'building', id: c.town }; }
     if (best && d < 9) return best;
     const l = [...s.buildings].sort((a, b) => b.x + b.y + (b.w + b.h) / 2 - a.x - a.y - (a.w + a.h) / 2);
     for (const b of l) { const p = project(v, b.x - 0.5, b.y - 0.5, s.elev[at(b.x, b.y)]), q = this.spriteOf(s, b), x = Math.floor(px - p[0] + q.ox), y = Math.floor(py - p[1] + q.oy); if (x >= 0 && y >= 0 && x < q.img.width && y < q.img.height && q.mask[y * q.img.width + x]) return { type: 'building', id: b.id }; }

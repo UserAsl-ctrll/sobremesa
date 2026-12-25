@@ -81,8 +81,8 @@ Un robot juega 25 días; el año tiene 24. Seis mapas, los mismos en cada fila:
 
 | | Aguantan | Mueren |
 |---|---|---|
-| Sigue los consejos, sin ataques | 6 de 6 | 0 a 6 |
-| Sigue los consejos, con ataques | 5 de 6 | 11 a 41 |
+| Sigue los consejos, sin ataques | 6 de 6 | 1 a 9 |
+| Sigue los consejos, con ataques | 5 de 6 | 9 a 52 |
 | No toca nada, con ataques | 0 de 6 | todas las personas |
 
 Lo que lo sostiene:
@@ -109,6 +109,23 @@ Todo en `boats.ts`. Cada barcaza da vueltas a sus paradas (`stops`, de dos a sei
 
 Cuánto cambia, con 16 personas en la playa y las puertas cerradas cinco días, en cuatro partidas: a pie, con su mercado, mueren 82; con la barcaza, 8. Con las puertas abiertas dan casi lo mismo, y ahorra el mercado. En el año entero, siguiendo los consejos (6 partidas en calma y 6 con ataques, 25 días), aguantan 11 de 12, igual que antes de las barcazas.
 
+## Las aldeas
+
+Tres islas con gente que no es tuya. `trade.ts` tiene las cuentas del trueque y `towns.ts` lo que les pasa. Qué da y qué busca cada una está en `TOWNS`, en `data.ts`; añadir otra es una entrada allí, un modelo en `models.ts` y su isla en `isles`, en `world.ts`.
+
+| | Da | Busca | Si es amiga |
+|---|---|---|---|
+| **Varadero**, un carguero encallado | Chatarra, piezas | Agua, biomasa, botiquines | Si te rompen el muro, manda piezas |
+| **Farallón**, un faro | Células, conductores | Comida, agua, hormigón | Avisa de por dónde vendrá el próximo ataque |
+| **Almadraba**, un pueblo de pescadores | Comida, biomasa | Piezas, chatarra, hormigón, botiquines | Si te quedas sin comida, manda la suya |
+
+- **Trueque sin dinero.** Lo que dejas cuenta como crédito y te llevas lo que valga. Pagan más por lo que más les falta, y mejor cuanto más se fían.
+- **Piden ayuda.** Prometer y llegar da confianza; prometer y no llegar quita más que decir que no. Si nadie llega, parte de su gente huye a tu muelle, y puedes acogerla o no. La tuya se acuerda.
+- **Lo de casa, primero** (`KEEP` y `short`): no sale agua ni comida si queda para menos de un día. Lo que espera en el muelle vuelve a ser de casa cuando nadie lo quiere.
+- **Una barcaza comercia con una sola aldea.** Por una promesa hace una parada más, y al acabar vuelve sola a lo suyo.
+
+Lo que cuesta, con el robot del año entero en seis mapas: en calma mueren 31 personas tratando con las aldeas y 25 sin tratar con ellas; con ataques, 123 y 124. La primera versión costaba 69: la única barcaza se iba al mar y el barrio de la playa, que bebía de ella, se quedaba sin agua. Por eso existen las dos últimas reglas y el consejo de hacer otra barcaza.
+
 ## La amenaza se cambia entera
 
 `threat.ts` define `ThreatAdapter` (`spawnVectors`, `attractionSignals`, `attackProfiles`, `onImpact`). Lo que hay ahora son muñecos de prueba de alambre. `useThreat(otro)` los sustituye sin tocar nada más.
@@ -117,5 +134,5 @@ Cuánto cambia, con 16 personas en la playa y las puertas cerradas cinco días, 
 
 - El agua cruda va por tubería invisible, según la presión. Todo lo demás se lleva a mano, en carro o en barcaza.
 - Dentro de un tramo del canal el nivel es el mismo en todas partes. Fuera de él, el agua sí corre casilla a casilla.
-- Las barcazas no chocan entre ellas ni las atacan.
+- Las barcazas no chocan entre ellas ni las atacan. A las aldeas tampoco las ataca nadie.
 - El enfado sale de cada persona. Los grupos no pelean entre ellos: compiten por lo mismo, tus manos y tu caja.

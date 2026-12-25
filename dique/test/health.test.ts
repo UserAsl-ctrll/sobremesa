@@ -41,5 +41,5 @@ test('dark kitchens need light, not more kitchens; empty ones need hands', () =>
 });
 test('a broken chain is told before it bites, and every death has a cause', () => {
   const s = calm(); s.buildings = s.buildings.filter((b) => b.kind !== 'quarry'); assert.ok(tips(s).some((t) => t.id === 'lostquarry' && t.build === 'quarry'));
-  const c = s.citizens[0]; c.health = 0.1; c.thirst = 100; run(s, 60); assert.equal(s.died.thirst, 1); assert.equal(s.dead, 1);
+  const c = s.citizens[0]; c.x = 62; c.y = 82; c.path = []; c.health = 0.1; c.thirst = 100; run(s, 60); assert.equal(s.died.thirst, 1); assert.equal(s.dead, 1);
 });

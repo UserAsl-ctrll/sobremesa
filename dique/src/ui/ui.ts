@@ -6,6 +6,8 @@ import { seasonOf, hourOf, dayOf, hours } from '../sim/time.ts';
 import { SEASONS } from '../sim/data.ts';
 import { begin, build, downgrade, fleet as buyFleet, lay, load, requisition, rebridge, salvage, save, setGate, shutAll, storm, upgrade } from '../sim/sim.ts';
 import { addStop, dropStop, ferry, toggleGood } from '../sim/boats.ts';
+import { admit, reply, trade } from '../sim/towns.ts';
+import { townOf } from '../sim/trade.ts';
 import { answer } from '../sim/groups.ts';
 import { surge } from '../sim/flood.ts';
 import { reachOf } from '../sim/hydro.ts';
@@ -62,7 +64,7 @@ export class UI {
     const t = tips(s).find((q) => (this.hush.get(q.id) ?? 0) < s.tick) ?? null, g = goals(s).find((q) => !q.done); this.tip = t && (t.urg >= 58 || !g) ? t : null;
     for (const q of goals(s)) if (q.done && !this.won.has(q.id)) { this.won.add(q.id); this.toast(`Hecho: ${q.text.toLowerCase()}`, 'good'); play('good'); }
     const quiet = this.intro || this.tool.t !== 'none' || this.palette;
-    this.set('tip', quiet ? '' : this.tip ? `<div class="card ${this.tip.urg > 75 ? 'hot' : ''}"><p>${esc(this.tip.text)}.</p>${this.tip.do ? button('tip', this.tip.do, { kind: 'main' }) : ''}${button('hush', '✕', { v: this.tip.id, title: 'Quitar aviso' })}</div>` : g ? `<div class="card"><p><b>${g.text}</b>${esc(g.why)}</p>${g.build || g.x !== undefined ? button('goal', 'Vamos', { v: g.id, kind: 'main' }) : ''}</div>` : '');
+    this.set('tip', quiet ? '' : this.tip ? `<div class="card ${this.tip.urg > 75 ? 'hot' : ''}"><p>${esc(this.tip.text)}.</p>${this.tip.do ? button('tip', this.tip.do, { kind: 'main' }) : ''}${button('hush', '✕', { v: this.tip.id, title: 'Quitar aviso' })}</div>` : g ? `<div class="card"><p><b>${g.text}</b>${esc(g.why)}</p>${g.build || g.see || g.x !== undefined ? button('goal', 'Vamos', { v: g.id, kind: 'main' }) : ''}</div>` : '');
     this.set('rail', ([['economy', 'Economía'], ['fleet', 'Transporte'], ['people', 'Gente'], ['lab', 'Laboratorio']] as const).map(([k, n]) => button('panel', `${icon(k)}<span>${n}</span>`, { v: k, on: this.panel === k, title: n })).join('') + button('layers', `${icon('layers')}<span>Capas</span>`, { on: this.layers || this.over !== 'none', title: 'Capas del mapa' }) + button('sound', `${icon(muted ? 'mute' : 'sound')}<span>Sonido</span>`, { title: muted ? 'Poner sonido' : 'Quitar sonido' }) + (this.layers ? `<div class="pop">${OVER.map(([k, n]) => button('over', n, { v: k, on: this.over === k })).join('')}</div>` : ''));
     this.set('bar', button('palette', `${icon('build')}<span>Construir</span>`, { on: this.palette || this.tool.t !== 'none', title: 'Construir (B)', kind: 'main' }) + button('panel', `${icon('zones')}<span>Barrios</span>`, { v: 'zones', on: this.panel === 'zones', title: 'Barrios' }) + '<i></i>' + [0, 1, 2, 5].map((v) => button('speed', v ? `${v}×` : icon('pause'), { v, on: this.speed === v, title: v ? `Velocidad ${v}` : 'Pausa (espacio)' })).join('') + '<i></i>' + button('view', this.r.cam.view === 'iso' ? '60°' : '90°', { title: 'Girar la cámara (Tab)' }));
     this.set('pal', this.palette ? this.choose() : this.tool.t !== 'none' && this.panel !== 'zones' ? this.using() : '');
@@ -126,7 +128,7 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- Orders from buttons
-  private act(a: string, v: string) {
+  private act(a: string, v: string): void {
     const s = this.s, o = this.open, b = this.pick?.type === 'building' ? get(s, this.pick.id) : undefined, i = this.pick?.type === 'tile' ? this.pick.id : -1, keep = o.sure; let why = ''; o.sure = '';
     if (a !== 'tip') play('tap');
     switch (a) {
@@ -146,7 +148,7 @@ export class UI {
       case 'over': case 'overlay': this.over = this.over === v ? 'none' : (v as Overlay); this.layers = false; break;
       case 'sound': mute(!muted); phone?.ask({ t: 'mute', v: muted }); break;
       case 'hush': this.hush.set(v, s.tick + DAY / 2); break;
-      case 'goal': { const g = goals(s).find((q) => q.id === v); if (g?.x !== undefined) this.go(g.x, g.y!); if (g?.build) this.setTool(g.build === 'wall' ? 'wall1' : g.build); break; }
+      case 'goal': { const g = goals(s).find((q) => q.id === v); if (g?.see) return this.act('see', `${g.see}`); if (g?.x !== undefined) this.go(g.x, g.y!); if (g?.build) this.setTool(g.build === 'wall' ? 'wall1' : g.build); break; }
       case 'tip': this.tipDo(); break;
       case 'spot': { const [x, y] = v.split(',').map(Number); if (x >= 0) this.go(x, y); break; }
       case 'see': { const q = get(s, +v); if (q) { this.choosePick({ type: 'building', id: q.id }); this.go(q.x + q.w / 2, q.y + q.h / 2); } break; }
@@ -159,9 +161,12 @@ export class UI {
       case 'route': case 'good': case 'addstop': case 'unstop': case 'ferry': {
         const g = s.barges.find((q) => q.id === this.pick?.id); if (!g) break;
         if (a === 'route') g.on = !g.on; else if (a === 'good') why = toggleGood(g, o.stop, v as Res); else if (a === 'ferry') why = ferry(s, g);
-        else if (a === 'unstop') { dropStop(g, +v); o.stop = -1; } else { why = addStop(g, +v); if (!why) o.stop = g.stops.length - 1; }
+        else if (a === 'unstop') { const t = townOf(s, g.stops[+v]?.dock); if (t) why = trade(s, g, t); else dropStop(g, +v); o.stop = -1; } else { why = addStop(g, +v); if (!why) o.stop = g.stops.length - 1; }
         break;
       }
+      case 'trade': { const [q, z] = v.split(','), g = s.barges.find((c) => c.id === +q), t = townOf(s, +z); if (g && t) { why = trade(s, g, t); if (!why) play('good'); o.stop = -1; } break; }
+      case 'help': case 'nohelp': { const t = townOf(s, +v); if (t) { reply(s, t, a === 'help'); play(a === 'help' ? 'good' : 'bad'); } break; }
+      case 'admit': case 'turn away': { const g = s.skiffs.find((c) => c.id === +v); if (g) { admit(s, g, a === 'admit'); play(a === 'admit' ? 'good' : 'bad'); } break; }
       case 'yes': case 'half': case 'no': { const w = answer(s, +v, a); if (w) this.toast(w, 'bad'); else play(a === 'no' ? 'bad' : 'good'); break; }
       case 'listen': if (listen(s)) play('good'); break;
       case 'disperse': disperse(s); play('bad'); break;
@@ -199,6 +204,7 @@ export class UI {
     if (t.order === 'ferry') { const g = s.barges.find((q) => q.id === t.barge); if (g) { ferry(s, g); play('good'); } }
     if (t.order === 'stop') { const g = s.barges.find((q) => q.id === t.barge), why = g ? addStop(g, t.see!) : ''; if (why) this.toast(why, 'bad'); else play('good'); }
     if (t.barge) return this.act('barge', `${t.barge}`); if (t.see) return this.act('see', `${t.see}`);
+    if (t.order === 'barge') return this.act('fleet', 'barge');
     if (t.order === 'close') { shutAll(s); play('place'); }
     else if (t.order === 'open') { for (let i = 0; i < N * N; i++) if (s.gate[i]) { s.gate[i] = 1; D(s).dirty.add(i); } play('place'); }
     else if (t.order === 'ward') return this.act('ward', '');

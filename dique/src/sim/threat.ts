@@ -79,11 +79,11 @@ export function hurtBuilding(s: State, b: Building, dmg: number) {
 }
 function goal(s: State, f: Foe): Building | null {
   let best: Building | null = null, v = -1e9;
-  for (const b of s.buildings) { if (b.kind === 'pile') continue; const e = adapter.attraction(s, b) * 9 - Math.hypot(b.x - f.x, b.y - f.y); if (e > v) { v = e; best = b; } }
+  for (const b of s.buildings) { if (b.kind === 'pile' || KIND[b.kind].away) continue; const e = adapter.attraction(s, b) * 9 - Math.hypot(b.x - f.x, b.y - f.y); if (e > v) { v = e; best = b; } }
   return best;
 }
 export function threats(s: State) {
-  if (s.autoWaves && s.tick >= s.nextWave && !s.foes.length) { launch(s, Math.round(s.waveSize)); s.waveSize = Math.min(30, s.waveSize * 1.18 + signature(s) / 60); s.nextWave = s.tick + DAY * 3; }
+  if (s.autoWaves && s.tick >= s.nextWave && !s.foes.length) { launch(s, Math.round(s.waveSize), s.side); s.side = Math.floor(next(s) * 3); s.waveSize = Math.min(30, s.waveSize * 1.18 + signature(s) / 60); s.nextWave = s.tick + DAY * 3; }
   if (!s.foes.length) return;
   for (const f of s.foes) {
     const p = adapter.profiles[f.profile];

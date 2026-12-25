@@ -1,5 +1,6 @@
 /** What everything looks like. A building is a few rounded modules plus what hangs from them. 16 units per tile. */
 import type { Kind } from '../sim/data.ts';
+import { hash } from '../sim/rng.ts';
 import { GREENS, Painter, mix, rgb, shade, type Mark, type RGB } from './paint.ts';
 
 const C = { white: rgb('#ECE8DC'), amber: rgb('#EFA522'), orange: rgb('#E4602A'), conc: rgb('#B9B3A6'), raw: rgb('#C6BFB0'), slate: rgb('#565C62'), dark: rgb('#2D3238'), wood: rgb('#9C6B41'), wood2: rgb('#7E5433'), sun: rgb('#27406B'), sun2: rgb('#3C5F96'), line: rgb('#B8C6D6'), water: rgb('#4FB4BE'), rust: rgb('#9A5A38'), soil: rgb('#6B4A33'), red: rgb('#C8413A'), glow: rgb('#FFDF94'), metal: rgb('#9AA2A6'), hull: rgb('#DDD8CC') };
@@ -63,6 +64,34 @@ const make: Record<Kind, (p: P, t: number, w: number, d: number) => Part[]> = {
   warehouse: (p, t) => { const a = box(p, 2, 3, 0, 44, 25, 20, C.white, [bay('L', 5, 16, 15), bay('L', 24, 12, 13), visor('R', 5, 11, 13), hazard('L', 38, 0, 5)], 5); solar(p, 4, 5, 20, t > 1 ? 27 : 14, 20, 6); unit(p, 36, 8, 20, C.amber); crate(p, 9, 27, 0, 5); crate(p, 26, 27, 0, 4); return [a]; },
   dock: (p) => { p.add({ u: 0, v: 0, z: 0, w: 32, d: 32, h: 1, c: C.raw, worn: 2, top: (a, b) => (a % 16 === 0 || b % 11 === 0 ? shade(C.raw, 0.75) : null) }); const a = box(p, 2, 3, 1, 15, 18, 14, C.orange, [bay('L', 3, 9, 11), port('R', 6, 6)], 4); solar(p, 3, 4, 15, 13, 15, 3); p.add({ u: 24, v: 5, z: 1, w: 3, d: 3, h: 26, c: C.amber }); p.add({ u: 20, v: 6, z: 26, w: 22, d: 1.5, h: 2, c: C.amber }); p.line(39, 6, 26, 39, 6, 14, C.dark); crate(p, 36, 4, 8, 6); crate(p, 5, 24, 1); crate(p, 12, 25, 1, 5); barrel(p, 24, 23, C.slate, 1); return [a]; },
   tower: (p) => { box(p, 3, 3, 0, 10, 10, 34, C.conc, [port('L', 3, 14), port('R', 3, 22), hazard('L', 0, 0, 10)], 1, 2); p.add({ u: 0, v: 0, z: 34, w: 16, d: 16, h: 2, c: C.conc, r: 2 }); box(p, 1, 1, 36, 14, 14, 9, C.white, [{ f: 'L', a: 1, z: 2, w: 12, h: 5, c: rgb('#4A6674'), lit: C.glow }, { f: 'R', a: 1, z: 2, w: 12, h: 5, c: rgb('#4A6674'), lit: C.glow }], 2); p.add({ u: 0, v: 0, z: 45, w: 16, d: 16, h: 2, c: C.white, r: 3 }); mast(p, 8, 8, 47, 6); return []; },
+  // A freighter that ran aground and broke in two: homes in the bridge, and the bow already half sold.
+  wreck: (p) => {
+    const W = 78, D = 26, red = rgb('#7E3B2C'), hull = rgb('#4A5A63'), deck = rgb('#8A5A41'), plate = (a: number, z: number, r: boolean): RGB | null => (z < 5 ? shade(red, r ? 0.75 : 1) : a % 11 === 0 || z === 11 ? shade(hull, 0.72) : hash(a >> 1, z >> 1, 6) < 0.13 ? shade(C.rust, r ? 0.75 : 1) : null);
+    const bow = (a: number, b: number) => a >= 0 && b >= 0 && b < D && a < 34 - Math.max(0, Math.abs(b - 12) - 3) * 1.5;
+    p.add({ u: 0, v: 3, z: 0, w: 38, d: D, h: 17, c: hull, r: 5, worn: 3, side: plate, top: (a, b) => (b < 2 || b > D - 3 || a < 2 ? null : a % 6 === 0 ? shade(deck, 0.7) : deck) });
+    p.add({ u: 44, v: 2, z: 0, w: 34, d: D, h: 15, c: hull, ins: bow, worn: 3, rise: (a) => a * 0.16 - 2, side: plate, top: (a, b) => (b < 2 || b > D - 3 ? null : a < 9 ? (a % 3 === 0 ? C.metal : C.dark) : a % 6 === 0 ? shade(deck, 0.7) : deck) });
+    for (const v of [8, 15, 22]) p.line(38, v, 8 + (v % 5), 43, v, 6, C.rust, 2);
+    const a = box(p, 3, 6, 17, 15, 19, 20, C.white, [visor('L', 2, 13, 12), door('L', 4), visor('R', 3, 13, 14), port('R', 5, 5), port('R', 12, 5)], 3, 2); solar(p, 4, 8, 37, 13, 14, 4); p.add({ u: 19, v: 8, z: 17, w: 6, d: 6, h: 17, c: C.orange, r: 3, side: (_a, z) => (z > 11 && z < 14 ? C.white : null) });
+    p.add({ u: 27, v: 7, z: 17, w: 9, d: 8, h: 7, c: C.amber, r: 1, worn: 2, marks: [door('L', 0)] }); p.add({ u: 26, v: 18, z: 17, w: 10, d: 8, h: 6, c: rgb('#3E7F8C'), r: 1, worn: 2 }); garden(p, 58, 9, 21, 14, 12);
+    p.add({ u: 49, v: 12, z: 15, w: 2, d: 2, h: 32, c: C.amber }); p.line(50, 13, 46, 72, 13, 40, C.amber, 2); p.line(50, 13, 47, 40, 13, 42, C.amber, 2); p.line(70, 13, 40, 70, 13, 28, C.dark); p.add({ u: 67, v: 11, z: 24, w: 6, d: 5, h: 4, c: C.rust, worn: 3 });
+    crate(p, 40, 28, 0, 5); crate(p, 46, 29, 0, 4); barrel(p, 34, 30, C.orange); barrel(p, 28, 31, C.slate); return [a];
+  },
+  // The last lamp still burning, with its people around it.
+  lighthouse: (p) => {
+    p.add({ u: 1, v: 1, z: 0, w: 46, d: 45, h: 3, c: C.conc, r: 9, worn: 2 }); const band = (_a: number, z: number, r: boolean): RGB | null => (Math.floor(z / 11) % 2 ? shade(C.red, r ? 0.72 : 1) : null);
+    p.add({ u: 7, v: 6, z: 3, w: 18, d: 18, h: 6, c: C.conc, r: 8, worn: 2 }); p.add({ u: 9, v: 8, z: 9, w: 14, d: 14, h: 22, c: C.white, r: 7, side: band, worn: 1, marks: [door('L', 3)] }); p.add({ u: 10, v: 9, z: 31, w: 12, d: 12, h: 23, c: C.white, r: 6, side: (a, z, r) => band(a, z + 22, r), worn: 1 });
+    p.add({ u: 7, v: 6, z: 54, w: 18, d: 18, h: 2, c: C.slate, r: 9 }); p.add({ u: 12, v: 11, z: 56, w: 8, d: 8, h: 9, c: C.glow, r: 4, side: (a) => (a % 4 === 0 ? C.dark : C.glow), marks: [{ f: 'L', a: 1, z: 1, w: 6, h: 7, c: C.glow, lit: C.glow }, { f: 'R', a: 1, z: 1, w: 6, h: 7, c: C.glow, lit: C.glow }] }); p.add({ u: 10, v: 9, z: 65, w: 12, d: 12, h: 4, c: C.red, r: 6, rise: (a, b) => Math.max(0, 5 - Math.hypot(a - 5.5, b - 5.5)) });
+    const a = box(p, 27, 5, 3, 18, 16, 15, C.white, [door('L', 5), visor('R', 2, 7, 12), port('L', 13, 6)], 4), b = box(p, 5, 28, 3, 20, 15, 13, C.amber, [visor('L', 3, 6, 14), port('R', 5, 5)], 4); solar(p, 28, 6, 18, 16, 14, 5); solar(p, 6, 29, 16, 18, 13, 4); solar(p, 28, 27, 3, 17, 15, 7); crate(p, 26, 42, 3, 4); return [a, b];
+  },
+  // Houses on stilts around a smokehouse, with the nets out to dry.
+  fishery: (p) => {
+    p.add({ u: 1, v: 2, z: 0, w: 62, d: 44, h: 5, c: C.wood2, r: 2, thin: 2, top: (a, b) => (b % 4 === 0 ? shade(C.wood, 0.65) : shade(C.wood, 0.9 + hash(a >> 3, b >> 2, 4) * 0.25)) }); for (let u = 3; u < 62; u += 9) p.add({ u, v: 44, z: 0, w: 2, d: 2, h: 5, c: C.wood2 }); for (let v = 4; v < 44; v += 9) p.add({ u: 61, v, z: 0, w: 2, d: 2, h: 5, c: C.wood2 });
+    const hut = (u: number, v: number, w: number, d: number, h: number, c: RGB, roof: RGB, m: Mark[]) => { p.add({ u, v, z: 5, w, d, h, c, r: 1, worn: 2, marks: m, side: (a) => (a % 4 === 0 ? shade(c, 0.78) : null) }); p.add({ u: u - 1, v: v - 1, z: 5 + h, w: w + 2, d: d + 2, h: 0, c: roof, thin: 2, rise: (_a, b) => (Math.min(b, d + 1 - b) * 0.75), top: (a, b) => (b % 3 === 0 ? shade(roof, 0.75) : a % 7 === 0 ? shade(roof, 0.86) : roof) }); return { u, v, z: 5, w, d, h }; };
+    const a = hut(4, 5, 17, 14, 13, rgb('#5FA0A8'), rgb('#A5402F'), [door('L', 5), port('R', 5, 5)]), b = hut(25, 4, 15, 14, 12, C.white, rgb('#C7772E'), [door('L', 4), port('R', 5, 5)]), c = hut(45, 6, 15, 15, 15, C.orange, rgb('#6E6962'), [bay('L', 2, 10, 11), port('R', 5, 6)]);
+    p.add({ u: 55, v: 9, z: 24, w: 3, d: 3, h: 10, c: C.slate, r: 1 });
+    for (const u of [6, 18, 30]) p.add({ u, v: 34, z: 5, w: 1, d: 1, h: 14, c: C.wood2 }); for (let z = 8; z < 18; z++) for (let u = 7; u < 30; u++) if ((u + z) % 3 === 0 || (u - z + 60) % 4 === 0) p.put(u, 34, z + Math.round(Math.abs(((u - 6) % 12) - 6) * 0.4) - 2, rgb('#3E6F78'), 1);
+    p.line(6, 34, 18, 30, 34, 18, C.wood2); for (let k = 0; k < 6; k++) p.add({ u: 38 + (k % 3) * 5, v: 30 + (k > 2 ? 6 : 0), z: 5, w: 4, d: 4, h: 4, c: k % 2 ? rgb('#8FB7C4') : C.wood, r: 1 }); barrel(p, 55, 28, C.water, 5); barrel(p, 55, 35, C.orange, 5); solar(p, 26, 5, 20, 13, 10, 3); return [a, b, c];
+  },
   pile: (p) => { crate(p, 2, 2, 0, 7); crate(p, 9, 6, 0, 5); p.add({ u: 3, v: 10, z: 0, w: 6, d: 4, h: 3, c: C.rust, r: 1 }); return []; },
 };
 /** The building with what its tier adds: raw concrete first, sun on the roof at three, green all over at four. */
@@ -133,6 +162,13 @@ export function cart(p: P, load: RGB | null) {
   for (const [a, b] of [[2, 3], [11, 3], [2, 11], [11, 11]]) p.add({ u: a, v: b, z: 0, w: 3, d: 2, h: 4, c: C.dark, r: 1 });
   p.add({ u: 0, v: 4, z: 3, w: 16, d: 8, h: 4, c: C.amber, r: 1, marks: [hazard('R', 0, 0, 8, 2)] }); p.add({ u: 11, v: 4, z: 7, w: 5, d: 8, h: 6, c: C.white, r: 1, marks: [{ f: 'R', a: 1, z: 2, w: 6, h: 3, c: C.dark, lit: C.glow }] });
   if (load) p.add({ u: 1, v: 5, z: 7, w: 9, d: 6, h: 5, c: load, r: 1 });
+}
+/** What people from the villages sail in: a small boat with a patched sail. */
+export function skiff(p: P, load: RGB | null) {
+  const L = 26, W = 11, hull = (a: number, b: number) => a >= 0 && b >= 0 && b < W && a < L - Math.max(0, Math.abs(b - 5)) * 1.5 && a > Math.max(0, Math.abs(b - 5) - 3) * 2;
+  p.add({ u: 0, v: 0, z: 0, w: L, d: W, h: 5, c: rgb('#3E7F8C'), ins: hull, top: (a, b) => (b < 2 || b > W - 3 ? null : a % 5 === 0 ? C.wood2 : C.wood) }); p.add({ u: 11, v: 5, z: 5, w: 1, d: 1, h: 26, c: C.wood2 });
+  p.add({ u: 4, v: 5, z: 9, w: 7, d: 1, h: 19, c: C.white, side: (a, z) => (z > 5 && z < 11 && a > 1 && a < 5 ? C.orange : z % 7 === 0 ? shade(C.white, 0.8) : z > 2.6 * a + 2 ? null : null) });
+  if (load) p.add({ u: 14, v: 2, z: 5, w: 6, d: 6, h: 5, c: load, r: 1 }); else for (const [u, v, c] of [[14, 3, C.orange], [18, 6, C.amber], [6, 7, C.slate]] as [number, number, RGB][]) { p.add({ u, v, z: 5, w: 3, d: 3, h: 5, c, r: 1 }); p.add({ u, v, z: 10, w: 3, d: 3, h: 3, c: rgb('#C98F63'), r: 1 }); }
 }
 export function barge(p: P, load: RGB | null) {
   const L = 44, W = 15, bow = (a: number, b: number) => a >= 0 && b >= 0 && b < W && a < L - Math.max(0, Math.abs(b - 7) - 1) * 1.7;

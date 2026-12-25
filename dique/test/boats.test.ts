@@ -27,7 +27,7 @@ test('what a stop picks up is what goes on board', () => {
 });
 test('the share is even for the stops ahead', () => {
   const g = { ...calm().barges[0], stops: [{ dock: 1, take: ['water' as const] }, { dock: 2, take: [] }, { dock: 3, take: [] }], at: 1, cargo: { water: 21 } };
-  assert.deepEqual(share(g), { water: 11 }); assert.deepEqual(share({ ...g, at: 2 }), { water: 21 }); assert.deepEqual(share({ ...g, at: 0 }), {});
+  assert.deepEqual(share(calm(), g), { water: 11 }); assert.deepEqual(share(calm(), { ...g, at: 2 }), { water: 21 }); assert.deepEqual(share(calm(), { ...g, at: 0 }), {});
 });
 test('one berth, a queue, and first come first served', () => {
   const s = calm(), home = s.buildings.find((b) => b.kind === 'command')!; Object.assign(home.stock, { parts: 60, scrap: 80 });

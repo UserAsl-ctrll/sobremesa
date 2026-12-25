@@ -5,12 +5,14 @@ import { batteryMax, foodDays, waterDays, grid, pipes, press, prices, produce } 
 import { lost, river, surge } from './flood.ts';
 import { angry, beds, blockade, health, remember, society, zoneOf } from './society.ts';
 import { boats } from './boats.ts';
+import { friend, townOf } from './trade.ts';
+import { towns } from './towns.ts';
 import { groups } from './groups.ts';
 import { nextSize } from './hydro.ts';
 import { D, SEA, X, Y, add, at, float, get, has, isWater, newBarge, note, say, spend, unregister, use, type Barge, type Building, type Citizen, type State } from './state.ts';
 import { ruin, threats } from './threat.ts';
 import { dayOf, hourOf, seasonOf } from './time.ts';
-import { cannotPlace, person, place, newWorld } from './world.ts';
+import { ABROAD, cannotPlace, isles, person, place, newWorld } from './world.ts';
 import { int, next } from './rng.ts';
 
 export function step(s: State) {
@@ -20,7 +22,7 @@ export function step(s: State) {
   grid(s);
   river(s); press(s);
   produce(s, () => 1);
-  people(s); boats(s);
+  people(s); boats(s); towns(s);
   threats(s);
   if (s.shut && !s.foes.length && t % 20 === 0) reopen(s);
   if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); groups(s); }
@@ -93,13 +95,13 @@ function dawn(s: State) {
     for (let k = 0; k < n; k++) person(s, 62, 78);
     say(s, n === 1 ? 'Llega una persona nueva' : `Llegan ${n} personas nuevas`, 'good', 62, 78);
   }
-  for (const [k, ok, text] of [['week', d > 7, 'Una semana en pie'], ['forty', s.citizens.length >= 40, 'Ya son cuarenta'], ['green', s.buildings.filter((b) => b.tier === 4).length >= 3, 'Tres vergeles'], ['year', d > 24, 'Un año entero']] as const) if (ok && !s.done.includes(k)) { s.done.push(k); say(s, `Logro: ${text}`, 'good'); }
+  for (const [k, ok, text] of [['week', d > 7, 'Una semana en pie'], ['forty', s.citizens.length >= 40, 'Ya son cuarenta'], ['green', s.buildings.filter((b) => b.tier === 4).length >= 3, 'Tres vergeles'], ['year', d > 24, 'Un año entero'], ['friends', s.towns.filter(friend).length > 1, 'Dos aldeas amigas']] as const) if (ok && !s.done.includes(k)) { s.done.push(k); say(s, `Logro: ${text}`, 'good'); }
 }
 export function storm(s: State) {
   s.storm = DAY * 0.6; surge(s, 0.35, Math.round(nextSize(s) * 0.7));
   say(s, 'Temporal: menos sol, más viento y mar brava', 'bad');
   // The surge reaches low ground near the sea unless there is a wall in front.
-  for (const b of [...s.buildings]) for (let d = 1; d < 9; d++) {
+  for (const b of [...s.buildings]) if (!KIND[b.kind].away) for (let d = 1; d < 9; d++) {
     const i = at(Math.min(N - 1, b.x + b.w - 1 + d), b.y);
     if (s.wall[i]) break;
     if (s.ground[i] === SEA && s.elev[at(b.x, b.y)] <= 2) { b.hp = Math.max(1, b.hp - 60); float(s, b.x, b.y, 'Oleaje', 'bad'); break; }
@@ -142,6 +144,7 @@ export function build(s: State, kind: Kind, x: number, y: number, turned = false
   return '';
 }
 export function lay(s: State, what: 'road' | 'wall' | 'gate' | 'raze', i: number, tier: number): string {
+  if (X(i) >= ABROAD) return 'Esa isla es de otros';
   if (D(s).occ[i]) return 'Ya hay un edificio';
   const wet = isWater(s, i);
   if (wet && what !== 'road' && what !== 'raze') return 'Aquí hay agua';
@@ -171,7 +174,7 @@ export function setGate(s: State, i: number, v: number) {
 }
 /** Pulls it down and leaves half of what it cost, plus what it held, on the ground. */
 export function salvage(s: State, b: Building): string {
-  if (b.kind === 'command') return 'La casa común no se toca';
+  if (b.kind === 'command' || KIND[b.kind].away) return b.kind === 'command' ? 'La casa común no se toca' : 'No es nuestra';
   const back: Bag = {};
   if (b.tier > 0) for (const c of [KIND[b.kind].cost, ...UPGRADE.slice(2, b.tier + 1)]) for (const r of Object.keys(c) as Res[]) back[r] = has(back, r) + c[r]! / 2;
   for (const r of Object.keys(back) as Res[]) { const n = Math.floor(back[r]!); if (n) { add(b.stock, r, n); spend(s, r, -n); } }
@@ -181,7 +184,7 @@ export function salvage(s: State, b: Building): string {
 /** Steps back one tier: half of what the last one cost comes out. */
 export function downgrade(s: State, b: Building): string {
   if (b.site && b.tier > 0) { for (const r of Object.keys(b.site.got) as Res[]) add(b.stock, r, b.site.got[r]!); b.site = null; return ''; }
-  if (b.tier < 2) return 'No puede bajar más';
+  if (b.tier < 2 || KIND[b.kind].away) return 'No puede bajar más';
   for (const r of Object.keys(UPGRADE[b.tier]) as Res[]) { const n = Math.floor(UPGRADE[b.tier][r]! / 2); if (n) { add(b.stock, r, n); spend(s, r, -n); } }
   b.tier--; if (b.tier < 3) b.bio = 0; D(s).version++;
   return '';
@@ -210,7 +213,7 @@ export function fleet(s: State, what: 'cart' | 'barge'): string {
   if (what === 'barge' && docks.length < 2) return 'Hacen falta dos muelles';
   for (const r of Object.keys(need) as Res[]) use(s, h.stock, r, need[r]!);
   if (what === 'cart') s.carts.push({ id: s.id++, x: h.x + 1, y: h.y + h.h, path: [], face: 1, moving: false, carry: null, task: null, charge: 100, charging: false });
-  else { const g = s.barges[0]; s.barges.push(newBarge(s.id++, g.x, g.y, g.stops.map((t) => ({ dock: t.dock, take: [...t.take] })))); }
+  else { const g = s.barges[0]; s.barges.push(newBarge(s.id++, g.x, g.y, g.stops.filter((t) => !townOf(s, t.dock)).map((t) => ({ dock: t.dock, take: [...t.take] })))); }
   return '';
 }
 
@@ -239,6 +242,8 @@ export function load(text: string): State {
   o.groups ??= []; o.quiet ??= {}; o.forced ??= -DAY * 9; o.spill ??= -9999; o.died ??= {}; for (const c of o.citizens) { c.group ??= 0; c.immune ??= 0; }
   // Barges that only went from one dock to another.
   o.barges = o.barges.map((g: Barge & { from?: number; to?: number }) => (g.stops ? g : { ...newBarge(g.id, g.x, g.y, [{ dock: g.from!, take: [...BASIC] }, { dock: g.to!, take: [] }]), cargo: g.cargo, on: g.on, at: +(Object.keys(g.cargo).length > 0) }));
+  // Games saved before there was anyone across the sea.
+  if (!o.towns) { o.towns = []; o.skiffs = []; o.side = o.seed % 3; o.news = o.tick + DAY * 2; isles(o); }
   return o as State;
 }
 

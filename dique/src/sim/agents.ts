@@ -4,7 +4,7 @@ import { drop, nearest, plan, runs, spare, take, vends } from './economy.ts';
 import { gathered } from './groups.ts';
 import { cost, route, type Walker } from './path.ts';
 import { FEVER, angry, policyOf, remember, zoneOf } from './society.ts';
-import { D, X, Y, add, at, float, get, has, inside, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type State, type Work } from './state.ts';
+import { D, X, Y, add, at, float, get, has, inside, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type Skiff, type State, type Work } from './state.ts';
 import { hourOf, nightOf, seasonOf } from './time.ts';
 import { next } from './rng.ts';
 import { place } from './world.ts';
@@ -12,7 +12,7 @@ import { place } from './world.ts';
 export const near = (m: { x: number; y: number }, b: { x: number; y: number; w?: number; h?: number }, r = 1.6) => m.x > b.x - r && m.y > b.y - r && m.x < b.x + (b.w ?? 1) - 1 + r && m.y < b.y + (b.h ?? 1) - 1 + r;
 
 /** One step along the path. Returns false when the way has been cut. */
-export function walk(s: State, m: Mover | Barge, who: Walker, pace = 1): boolean {
+export function walk(s: State, m: Mover | Barge | Skiff, who: Walker, pace = 1): boolean {
   m.moving = m.path.length > 0;
   if (!m.moving) return true;
   const i = m.path[0], tx = X(i), ty = Y(i), c = cost(s, i, who);
@@ -205,6 +205,7 @@ export function finish(s: State, b: Building) {
 export function cannotUpgrade(b: Building): string {
   if (b.site) return 'Ya está en obras';
   if (b.kind === 'pile') return 'Es material suelto';
+  if (KIND[b.kind].away) return 'No es nuestra';
   if (b.tier >= 4) return 'No puede mejorar más';
   if (b.tier === 3 && b.bio < 60) return `Tiene que crecer el verde: ${Math.round(b.bio)} de 60`;
   return '';

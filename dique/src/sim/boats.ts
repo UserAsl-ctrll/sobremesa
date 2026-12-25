@@ -7,13 +7,14 @@ import { near, walk } from './agents.ts';
 import { FED, feeds, pile, stored } from './economy.ts';
 import { REACH, around, basin, reachOf, surging } from './hydro.ts';
 import { route } from './path.ts';
-import { X, Y, add, get, has, isWater, type Barge, type Building, type State } from './state.ts';
+import { buy, buys, nameOf, sell, townOf, wanted } from './trade.ts';
+import { X, Y, add, get, has, isWater, type Barge, type Building, type State, type Town } from './state.ts';
 
 /** How much fits, how long it waits for more, how long a lock takes, the water it spends and the least it needs to float. */
 export const HOLD = 60, PATIENCE = 400, LOCK = 80, SPEND = 2, SHALLOW = 20;
 
 export const docks = (s: State) => s.buildings.filter((b) => b.kind === 'dock' && b.tier > 0);
-export const berths = (b: Building) => (b.tier >= 3 ? 2 : 1);
+export const berths = (b: Building) => (b.tier >= 3 || KIND[b.kind].away ? 2 : 1);
 /** Water right by a dock. */
 export function berth(s: State, b: Building): number { let r = -1; around(b, (i) => { if (r < 0 && isWater(s, i)) r = i; }); return r; }
 export const laden = (g: Barge) => Object.values(g.cargo).reduce((n, v) => n + v, 0);
@@ -22,12 +23,13 @@ const stopOf = (s: State, g: Barge) => get(s, g.stops[g.at]?.dock);
 const tied = (s: State, b: Building) => s.barges.filter((q) => q.phase === 'dock' && q.stops[q.at]?.dock === b.id && (q.on || (laden(q) > 0 && !q.stuck)));
 const queue = (s: State, b: Building) => s.barges.filter((q) => q.phase === 'queue' && q.stops[q.at]?.dock === b.id).sort((p, q) => q.wait - p.wait || p.id - q.id);
 
-/** What a barge leaves here: an even part for each stop until the next one that picks up the same thing. */
-export function share(g: Barge): Bag {
-  const l = g.stops, out: Bag = {};
+/** What a barge leaves here: an even part for each stop until the next one that picks up the same thing. A village takes what it wants, no more. */
+export function share(s: State, g: Barge): Bag {
+  const l = g.stops, out: Bag = {}, here = townOf(s, l[g.at].dock);
   for (const r of Object.keys(g.cargo) as Res[]) {
     if (l[g.at].take.includes(r)) continue;
-    let k = 1; while (k < l.length && !l[(g.at + k) % l.length].take.includes(r)) k++;
+    if (here) { const n = Math.min(g.cargo[r]!, wanted(here, r)); if (n >= 1) out[r] = n; continue; }
+    let k = 1; for (let j = 1; j < l.length && !l[(g.at + j) % l.length].take.includes(r); j++) { const t = townOf(s, l[(g.at + j) % l.length].dock); k += +(!t || wanted(t, r) >= 1); }
     out[r] = Math.ceil(g.cargo[r]! / k);
   }
   return out;
@@ -56,7 +58,7 @@ function sail(s: State, g: Barge) {
   const line = queue(s, b), place = g.phase === 'queue' ? line.indexOf(g) : line.length, free = berths(b) - tied(s, b).length;
   if (g.phase === 'queue') { g.wait++; if (place < free) { g.phase = 'sail'; g.wait = 0; } return; }
   if (!g.path.length) {
-    if (near(g, b, 2.5)) { if (place >= free) { g.phase = 'queue'; g.wait = 0; } else { g.phase = 'dock'; g.wait = 0; g.stuck = ''; g.leave = share(g); } return; }
+    if (near(g, b, 2.5)) { if (place >= free) { g.phase = 'queue'; g.wait = 0; } else { g.phase = 'dock'; g.wait = 0; g.stuck = ''; g.leave = share(s, g); } return; }
     if (g.wait > 0) { g.wait--; return; }
     const p = route(s, g.x, g.y, b.x, b.y, b.w, b.h, 'boat'); if (!p) { g.stuck = 'way'; g.wait = 60; return; }
     g.path = p; if (!p.length) return;
@@ -77,6 +79,7 @@ function pass(s: State, g: Barge) {
 }
 function moor(s: State, g: Barge, b: Building) {
   g.wait++; if (s.tick % 6) return;
+  const t = townOf(s, b.id); if (t) return swap(s, g, t);
   const off = (Object.keys(g.leave) as Res[]).find((r) => has(g.leave, r) > 0 && has(g.cargo, r) > 0);
   g.stuck = off && stored(b) >= KIND.dock.store! ? 'full' : '';
   if (off && !g.stuck) { const n = Math.min(3, g.cargo[off]!, g.leave[off]!); add(g.cargo, off, -n); if (has(g.cargo, off) <= 0) delete g.cargo[off]; add(g.leave, off, -n); add(b.stock, off, n); g.wait = 0; return; }
@@ -84,9 +87,20 @@ function moor(s: State, g: Barge, b: Building) {
   if (!g.on) { if (!g.stuck && laden(g) > 0) g.leave = { ...g.cargo }; return; }
   // A dock with no room left does not hold a barge for ever.
   if (g.stuck && g.wait > PATIENCE) return cast(g, g.at + 1);
-  const n = laden(g), take = g.stops[g.at].take.filter((r) => has(b.stock, r) - b.floor >= 1 && room(s, g, r) >= 1).sort((p, q) => has(g.cargo, p) - has(g.cargo, q))[0];
+  const n = laden(g), list = g.stops[g.at].take, take = list.filter((r) => has(b.stock, r) - b.floor >= 1 && room(s, g, r) >= 1).sort((p, q) => has(g.cargo, p) - has(g.cargo, q))[0];
   if (take && n < HOLD) { const k = Math.min(3, HOLD - n, Math.floor(room(s, g, take)), Math.floor(has(b.stock, take) - b.floor)); add(b.stock, take, -k); add(g.cargo, take, k); return; }
-  if (n >= HOLD || !g.stops[g.at].take.length || g.wait > PATIENCE) cast(g, g.at + 1);
+  // It waits for more only while someone further on has room for it, and the fuller it is the sooner it leaves.
+  if (n >= HOLD || g.wait > PATIENCE * (1 - n / HOLD) || !list.some((r) => room(s, g, r) >= 1)) cast(g, g.at + 1);
+}
+/** At a village: first what they want, then what they give for it. */
+function swap(s: State, g: Barge, t: Town) {
+  g.stuck = '';
+  const off = (Object.keys(g.leave) as Res[]).find((r) => has(g.leave, r) >= 1 && has(g.cargo, r) >= 1 && wanted(t, r) >= 1);
+  if (off) { add(g.leave, off, -3); sell(s, t, g.cargo, off, 3); return; }
+  g.leave = {};
+  const n = laden(g), r = g.on && n < HOLD ? g.stops[g.at].take.filter((q) => buys(t, q) >= 1 && room(s, g, q) >= 1).sort((p, q) => has(g.cargo, p) - has(g.cargo, q))[0] : undefined;
+  if (r) { buy(s, t, g.cargo, r, Math.min(3, Math.floor(HOLD - n), Math.floor(room(s, g, r)))); return; }
+  cast(g, g.at + 1);
 }
 /** Off to a stop. */
 function cast(g: Barge, at: number) { g.at = g.stops.length ? at % g.stops.length : 0; g.phase = g.phase === 'lock' ? 'lock' : 'sail'; if (g.phase !== 'lock') { g.path = []; g.wait = 0; } g.leave = {}; }
@@ -115,9 +129,9 @@ export function toggleGood(g: Barge, k: number, r: Res): string {
 /** Clean water and meals from the stop nearest home to all the others, for whoever lives far away. Asked again, it stops. */
 export function ferry(s: State, g: Barge): string {
   if (g.stops.some((t) => FED.every((r) => t.take.includes(r)))) { for (const t of g.stops) t.take = t.take.filter((r) => !FED.includes(r)); return ''; }
-  const h = s.buildings.find((b) => b.kind === 'command'), far = (t: Barge['stops'][number]) => { const b = get(s, t.dock); return b && h ? Math.abs(b.x - h.x) + Math.abs(b.y - h.y) : 999; };
+  const h = s.buildings.find((b) => b.kind === 'command'), far = (t: Barge['stops'][number]) => { const b = get(s, t.dock); return b && h && !KIND[b.kind].away ? Math.abs(b.x - h.x) + Math.abs(b.y - h.y) : 999; };
   const home = [...g.stops].sort((p, q) => far(p) - far(q))[0]; if (!home) return 'Necesita dos muelles';
-  for (const t of g.stops) { const own = t.dock === home.dock; t.take = GOODS.filter((r) => (FED.includes(r) ? own : t.take.includes(r))); }
+  for (const t of g.stops) if (!townOf(s, t.dock)) { const own = t.dock === home.dock; t.take = GOODS.filter((r) => (FED.includes(r) ? own : t.take.includes(r))); }
   return '';
 }
 /** Water and meals on the docks where some barge leaves them. */
@@ -128,6 +142,7 @@ export const ferried = (s: State) => docks(s).filter((b) => feeds(s, b, 'water')
 const NAMED: [Kind, string][] = [['quarry', 'de la cantera'], ['scrapyard', 'del desguace'], ['command', 'de casa'], ['warehouse', 'de casa'], ['greenhouse', 'de la huerta']];
 /** A name anyone can place on the map: by the basin of the canal or by what stands beside it. */
 export function dockName(s: State, b: Building): string {
+  const t = townOf(s, b.id); if (t) return nameOf(t);
   const call = (d: Building) => {
     const r = basin(s, d); if (r >= 0) return r ? `del ${REACH[r].name.toLowerCase()}` : 'de la presa';
     let best = 'de la orilla', top = 15; for (const [k, n] of NAMED) for (const q of s.buildings) if (q.kind === k && q.tier) { const l = Math.abs(q.x - d.x) + Math.abs(q.y - d.y); if (l < top) { top = l; best = n; } }
@@ -142,8 +157,9 @@ const WHY: Record<Exclude<Barge['stuck'], ''>, string> = {
 };
 export function doing(s: State, g: Barge): string {
   if (g.stuck) return WHY[g.stuck];
-  const b = stopOf(s, g), n = b ? dockName(s, b).replace('Muelle', 'muelle') : '';
+  const b = stopOf(s, g), t = b && townOf(s, b.id), n = b ? dockName(s, b).replace('Muelle', 'muelle') : '';
   if (g.phase === 'lock') return 'Cambia de nivel en la compuerta';
+  if (t) return g.phase === 'queue' ? `Espera su turno en ${n}` : g.phase === 'sail' ? `Va a ${n}` : `Hace trueque en ${n}`;
   if (g.phase === 'queue') return `Hace cola en el ${n}`;
   if (g.phase === 'sail') return `Va al ${n}`;
   return (Object.keys(g.leave) as Res[]).some((r) => has(g.leave, r) > 0 && has(g.cargo, r) > 0) ? `Descarga en el ${n}` : g.on ? `Carga en el ${n}` : `Parada en el ${n}`;

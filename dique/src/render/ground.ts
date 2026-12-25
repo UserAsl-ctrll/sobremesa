@@ -19,7 +19,7 @@ export function shore(s: State): Uint8Array {
   let d = shores.get(s.ground); if (d) return d;
   d = new Uint8Array(N * N).fill(20); let l: number[] = [];
   for (let i = 0; i < N * N; i++) if (s.ground[i] < CANAL) { d[i] = 0; l.push(i); }
-  for (let n = 1; n < 20 && l.length; n++) { const m: number[] = []; for (const i of l) for (const j of [i + 1, i - 1, i + N, i - N]) if (j >= 0 && j < N * N && d[j] > n) { d[j] = n; m.push(j); } l = m; }
+  for (let n = 1; n < 20 && l.length; n++) { const m: number[] = []; for (const i of l) for (const j of [i + 1, i - 1, i + N, i - N]) if (j >= 0 && j < N * N && Math.abs((j % N) - (i % N)) < 2 && d[j] > n) { d[j] = n; m.push(j); } l = m; }
   shores.set(s.ground, d); return d;
 }
 /** Height of a street between two steps, in tiles, so that ramps are slopes. */

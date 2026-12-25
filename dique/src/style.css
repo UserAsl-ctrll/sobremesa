@@ -51,7 +51,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
 @media (min-width: 1180px) { #rail > button { padding-right: 16px; } } @media (max-width: 1179px) { #rail span { display: none; } #toasts { margin-top: 130px; } }
 @media (max-width: 900px) {
   #top { right: 64px; display: grid; grid-template-columns: repeat(4, 1fr); } #top button { padding: 4px 8px; border-bottom: 1px solid var(--line); min-width: 0; } #top small { overflow: hidden; text-overflow: ellipsis; } #top span { display: none; } #top b { font-size: 15px; }
-  #tip { right: 64px; top: calc(max(10px, var(--st, env(safe-area-inset-top))) + 108px); } .card { flex-wrap: wrap; } .card p { flex-basis: 70%; } .drawer #tip { display: none; }
+  #tip { right: 64px; top: calc(max(10px, var(--st, env(safe-area-inset-top))) + 108px); } .card { flex-wrap: wrap; } .card p { flex-basis: min(70%, 190px); } .drawer #tip { display: none; }
   #bar span { display: none; } #bar i { margin: 8px 1px; } #bar button { padding: 0 8px; } #toasts { width: calc(100vw - 20px); margin-top: 200px; }
   #side { top: auto; left: 0; width: auto; height: 52vh; height: 52dvh; border: 0; border-top: 1px solid var(--line); border-radius: 10px 10px 0 0; } .drawer #rail { right: 10px; } .drawer #bar, .drawer #pal { display: none; } @keyframes slide { from { transform: translateY(30px); opacity: 0; } } .pop { top: 170px; }
 }

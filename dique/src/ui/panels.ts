@@ -1,14 +1,16 @@
 /** What each panel says. Everything is read from the state; every button names an order that ui.ts carries out. */
-import { CAUSES, DAY, GATES, GOODS, KIND, MEMORY, RES, RES_INFO, ROADS, SEASONS, TIERS, TOPICS, UNREST, UPGRADE, WALLS, ZONES, type Cause, type Kind, type Res } from '../sim/data.ts';
+import { CAUSES, DAY, GATES, GOODS, KIND, MEMORY, RES, RES_INFO, ROADS, SEASONS, TIERS, TOPICS, TOWNS, UNREST, UPGRADE, WALLS, ZONES, type Cause, type Kind, type Res } from '../sim/data.ts';
 import { cannotUpgrade } from '../sim/agents.ts';
 import { daily, trace } from '../sim/advisor.ts';
-import { batteryMax, needs, powerNeed, pressure, stored, SOIL } from '../sim/economy.ts';
+import { batteryMax, needs, powerNeed, pressure, short, stored, SOIL } from '../sim/economy.ts';
 import { REACH, SLUICE, inflow, outlook, soil, surging, users, basin } from '../sim/hydro.ts';
 import { angry, causes, fever, listenCost, remedy, policyOf, weight, zoneOf } from '../sim/society.ts';
 import { HOLD, berths, dockName, docks, doing, ferried, laden, waiting } from '../sim/boats.ts';
 import { ASKS, members, met, progress, speaker, strikers, trustNeeded, wants, way } from '../sim/groups.ts';
+import { feeder, left, mood, serves } from '../sim/towns.ts';
+import { buys, charges, friend, gives, nameOf, pays, plea, townOf, wanted, wants as lacks } from '../sim/trade.ts';
 import { FLEET } from '../sim/sim.ts';
-import { CANAL, FERTILE, PAVE, ROCK, RUINS, SEA, X, Y, get, has, isWater, total, type Barge, type Building, type Citizen, type Group, type State } from '../sim/state.ts';
+import { CANAL, FERTILE, PAVE, ROCK, RUINS, SEA, X, Y, get, has, isWater, total, type Barge, type Building, type Citizen, type Group, type State, type Town } from '../sim/state.ts';
 import { dayOf, seasonOf, hours } from '../sim/time.ts';
 import { signature } from '../sim/threat.ts';
 import { bag, bar, button, choice, dot, esc, head, num, part, pct, slider, stepper } from './kit.ts';
@@ -65,22 +67,37 @@ export function fleet(s: State): string {
     + part('Lo que más se espera', l.length ? `<ul class="list">${l.map((q) => `<li><button data-a="see" data-v="${q.b.id}">${dot(q.res)}<span>${num(q.n)} ${low(RES_INFO[q.res].name)}</span><em>para ${low(KIND[q.b.kind].name)}</em></button></li>`).join('')}</ul>` : '<p class="dim">Todo servido.</p>')
     + part('Carros', `<ul class="list">${s.carts.map((c, i) => `<li><button data-a="cart" data-v="${c.id}"><span>Carro ${i + 1}</span><b>${num(c.charge)} %</b><em>${c.charging ? 'Cargando' : c.carry ? `Lleva ${num(c.carry.n)} ${low(RES_INFO[c.carry.res].name)}` : c.task ? 'Va a recoger' : 'Libre'}</em></button></li>`).join('')}</ul><div class="row">${button('fleet', 'Hacer un carro', { v: 'cart' })}<small>${bag(FLEET.cart)}</small></div>`)
     + part('Barcazas', `<ul class="list">${s.barges.map((g, i) => `<li><button data-a="barge" data-v="${g.id}"><span>Barcaza ${i + 1}</span><b>${num(Object.values(g.cargo).reduce((a, b) => a + b, 0))}/60</b><em>${doing(s, g)}</em></button></li>`).join('')}</ul><div class="row">${button('fleet', 'Hacer una barcaza', { v: 'barge' })}<small>${bag(FLEET.barge)}</small></div>`)
+    + part('Aldeas', `<ul class="list">${s.towns.map((t) => `<li><button data-a="see" data-v="${t.id}"><span>${nameOf(t)}</span><b>${num(t.trust)} %</b><em class="${t.ask && !t.ask.yes ? 'neg' : ''}">${t.ask ? `Piden ${low(RES_INFO[plea(t)!.res].name)}. Quedan ${left(s, t.ask.until)}` : s.barges.some((g) => serves(g, t)) ? 'Hacéis trueque' : mood(t)}</em></button></li>`).join('')}</ul>`)
     + part('Calles', `<p>Rojo: atasco. Una avenida deja pasar el doble de rápido que un camino.</p><div class="row">${button('overlay', 'Ver el tráfico', { v: 'traffic' })}${button('tool', 'Trazar calzada', { v: 'road2' })}</div>`);
 }
 /** A barge: what it does, its round and, for the stop that is open, what it picks up there. */
 function barge(s: State, g: Barge, o: Open): string {
   const l = docks(s), far = g.stops.some((t) => t.take.includes('water') && t.take.includes('meals'));
   const stop = (t: Barge['stops'][number], k: number) => {
-    const b = get(s, t.dock); if (!b) return '';
+    const b = get(s, t.dock); if (!b) return ''; const v = townOf(s, b.id), list = v ? gives(v) : GOODS;
     const open = o.stop === k, sum = t.take.length > 3 ? `${t.take.length} cosas` : t.take.map((r) => low(RES_INFO[r].name)).join(', ');
     return `<li><button data-a="stop" data-v="${k}" aria-expanded="${open}" class="${g.at === k ? 'here' : ''}"><i class="nth">${k + 1}</i><span>${dockName(s, b)}<em>${sum ? `Recoge ${sum}` : 'Solo descarga'}</em></span></button>`
-      + (open ? `<div class="stop"><h4>Qué recoge aquí</h4><div class="goods">${GOODS.map((r) => `<button data-a="good" data-v="${r}" class="${t.take.includes(r) ? 'on' : ''}" aria-pressed="${t.take.includes(r)}">${dot(r)}${RES_INFO[r].name}</button>`).join('')}</div><p class="dim">Lo que no recoge aquí y lleva a bordo, lo deja.</p><div class="row">${button('see', 'Ver el muelle', { v: b.id })}${g.stops.length > 2 ? button('unstop', 'Quitar parada', { v: k, kind: 'warn' }) : ''}</div></div>` : '') + '</li>';
+      + (open ? `<div class="stop"><h4>Qué recoge aquí</h4><div class="goods">${list.map((r) => `<button data-a="good" data-v="${r}" class="${t.take.includes(r) ? 'on' : ''}" aria-pressed="${t.take.includes(r)}">${dot(r)}${RES_INFO[r].name}</button>`).join('')}</div><p class="dim">${v ? 'A cambio les deja lo que buscan y tú tengas de sobra' : 'Lo que no recoge aquí y lleva a bordo, lo deja'}.</p><div class="row">${button('see', v ? 'Ver la aldea' : 'Ver el muelle', { v: b.id })}${g.stops.length > 2 ? button('unstop', 'Quitar parada', { v: k, kind: 'warn' }) : ''}</div></div>` : '') + '</li>';
   };
   const ends = [g.stops[0]?.dock, g.stops[g.stops.length - 1]?.dock], more = g.stops.length < 6 ? l.filter((b) => !ends.includes(b.id)) : [];
   return head(`Barcaza ${s.barges.indexOf(g) + 1}`, doing(s, g))
-    + part('Ruta', `<ol class="list route">${g.stops.map(stop).join('')}</ol>` + (more.length ? `<h4>Añadir una parada</h4><div class="row">${more.map((b) => button('addstop', dockName(s, b), { v: b.id })).join('')}</div>` : '') + `<div class="opt">${button('tool', 'Construir otro muelle', { v: 'dock' })}<small>También vale en el canal: la barcaza pasa las compuertas si no están abiertas del todo</small></div>`)
+    + part('Ruta', `<ol class="list route">${g.stops.map(stop).join('')}</ol>` + (more.length ? `<h4>Añadir una parada</h4><div class="row">${more.map((b) => button('addstop', dockName(s, b), { v: b.id })).join('')}</div>` : '') + `<h4>Ir a una aldea</h4><div class="row">${s.towns.filter((t) => !serves(g, t)).map((t) => button('trade', nameOf(t), { v: `${g.id},${t.id}` })).join('')}</div><div class="opt">${button('tool', 'Construir otro muelle', { v: 'dock' })}<small>También vale en el canal: la barcaza pasa las compuertas si no están abiertas del todo</small></div>`)
     + part('Órdenes', `<div class="opt">${button('ferry', far ? 'Lleva agua y comida' : 'Llevar agua y comida', { on: far })}<small>${far ? `La gente las compra en el muelle. Allí quedan ${num(ferried(s))}` : 'Quien viva lejos podrá comprarlas en el muelle, también con las puertas cerradas'}</small></div><div class="opt">${button('route', g.on ? 'Dejarla en puerto' : 'Volver a la ruta', { on: !g.on })}<small>${g.on ? 'Descarga y no sale más' : 'Ahora no recoge nada'}</small></div>`)
     + part('Carga', bar('A bordo', laden(g) / HOLD, false, `${num(laden(g))} de ${HOLD}`) + bag(g.cargo));
+}
+/** A village: what it asks, what it swaps, and which barge goes there. */
+function village(s: State, t: Town): string {
+  const q = TOWNS[t.kind], p = plea(t), g = s.skiffs.find((z) => z.town === t.id && z.people > 0), beds = s.buildings.reduce((n, b) => n + (b.tier ? KIND[b.kind].beds ?? 0 : 0), 0) - s.citizens.length, on = s.barges.find((z) => serves(z, t));
+  const ask = p && t.ask ? `<article class="crowd" style="--flag:#F2A900"><h4>Piden ayuda<b>${left(s, t.ask.until)}</b></h4><p class="say">«${p.voice}.»</p>${bar(`${RES_INFO[p.res].name} que ha llegado`, t.ask.got / p.n, t.ask.yes, `${num(t.ask.got)} de ${p.n}`)}`
+    + (t.ask.yes ? `<p class="dim">${short(s, p.res, true) ? `En casa queda muy poco de ${low(RES_INFO[p.res].name)}: no sale nada hasta que haya más` : on ? `${doing(s, on)}. Hasta entonces, ${low(RES_INFO[p.res].name)} es un regalo: no cuenta para el trueque` : 'Ninguna barcaza va allí'}.</p>`
+      : `<div class="opt">${button('help', 'Prometer ayuda', { v: t.id, kind: 'main' })}<small>Una barcaza irá hasta allí. Si llega a tiempo, no lo olvidan. Si no, tampoco</small></div><div class="opt">${button('nohelp', 'No podemos', { v: t.id })}<small>Algunos dejarán la aldea y vendrán a tu muelle</small></div>`) + '</article>' : '';
+  const come = g ? `<article class="crowd" style="--flag:#7CC4D8"><h4>Vienen a tu muelle<b>${g.people}</b></h4><p>Huyen ${g.from}.${g.sick ? ' Alguien viene con fiebre.' : ''} ${beds >= g.people ? `Tienes ${beds} camas libres` : `Solo tienes ${Math.max(0, beds)} camas libres: el resto dormirá al raso`}.</p>`
+    + (g.yes ? '<p class="dim">Les has dicho que sí.</p>' : `<div class="opt">${button('admit', 'Acogerlos', { v: g.id, kind: 'main' })}<small>${g.people} bocas más y ${g.people * 2} manos más</small></div><div class="opt">${button('turn away', 'Que sigan su camino', { v: g.id })}<small>Tu gente lo verá desde el muelle</small></div>`) + '</article>' : '';
+  const best = lacks(t).filter((r) => !short(s, r)).sort((a, b) => wanted(t, b) * pays(t, b) - wanted(t, a) * pays(t, a))[0] ?? lacks(t)[0];
+  return head(nameOf(t), mood(t)) + `<p class="lead">${KIND[t.kind].text}.</p>` + (ask || come ? part('Ahora', ask + come) : '')
+    + part('Trueque', `<h4>Te dan</h4><ul class="list">${gives(t).map((r) => `<li class="flat">${dot(r)}<span>${RES_INFO[r].name}<small>10 por ${num((10 * charges(t, r)) / pays(t, best))} de ${low(RES_INFO[best].name)}</small></span><b>${num(Math.floor(has(t.stock, r)))}</b></li>`).join('')}</ul><h4>Buscan</h4><ul class="list">${lacks(t).map((r) => `<li class="flat">${dot(r)}<span>${RES_INFO[r].name}${short(s, r) ? '<small>En casa no sobra: no se manda</small>' : ''}</span><b>${wanted(t, r)}</b></li>`).join('')}</ul>${t.owed > 1 ? `<p class="pos">Te deben ${gives(t).map((r) => [Math.floor(t.owed / charges(t, r)), r] as const).filter(([n]) => n >= 1).map(([n, r]) => `${n} de ${low(RES_INFO[r].name)}`).join(' o ') || 'un poco'}. ${gives(t).some((r) => buys(t, r) >= 1) ? 'Lo recoge la próxima barcaza' : 'Ahora no les queda nada que dar'}.</p>` : ''}`)
+    + part('Quién va', s.barges.map((z, k) => `<div class="opt">${button('trade', serves(z, t) ? `Que la barcaza ${k + 1} deje de venir` : `Mandar la barcaza ${k + 1}`, { v: `${z.id},${t.id}`, on: serves(z, t), kind: on ? undefined : 'main' })}<small>${serves(z, t) ? doing(s, z) : feeder(s, z) ? '<span class="neg">Hay quien bebe de lo que lleva: esperarán más</span>' : `Ahora hace ${z.stops.length} paradas. Con una más tardará más en volver a cada muelle`}</small></div>`).join('') || '<p>No tienes ninguna barcaza.</p>') .replace(/$/, '')
+    + part('Confianza', bar('Se fían de ti', t.trust / 100, t.trust < 25) + `<p class="${friend(t) ? 'pos' : 'dim'}">${friend(t) ? '' : 'Desde el 65 %: '}${friend(t) ? q.friend : q.friend[0].toLowerCase() + q.friend.slice(1)}.</p><p class="dim">Sube con el trueque y, sobre todo, ayudando a tiempo. Cuanta más hay, mejor es el cambio.</p>`);
 }
 /** Which barges call at a dock. */
 function calls(s: State, b: Building): string {
@@ -136,6 +153,7 @@ export function inspect(s: State, q: NonNullable<Pick>, o: Open): string {
   return tile(s, q.id);
 }
 function house(s: State, b: Building, o: Open): string {
+  const v = townOf(s, b.id); if (v) return village(s, v);
   const k = KIND[b.kind], no = cannotUpgrade(b), next = TIERS[Math.min(4, b.tier + 1)], who = s.citizens.filter((c) => c.work === b.id), live = s.citizens.filter((c) => c.home === b.id);
   const site = b.site ? part(b.tier ? `Mejorando a ${low(TIERS[b.site.to].name)}` : 'En obras', (Object.keys(b.site.need) as Res[]).map((r) => bar(RES_INFO[r].name, has(b.site!.got, r) / b.site!.need[r]!, false, `${num(has(b.site!.got, r))} de ${b.site!.need[r]}`)).join('') + bar('Obra', b.site.progress / b.site.work, false)) : '';
   const work = b.tier > 0 && k.recipes && b.kind !== 'pile' ? part('Producción', (b.why ? chain(s, b) : `<p class="pos">Al ${pct(b.eff)}</p>`) + recipes(b.kind)) : '';

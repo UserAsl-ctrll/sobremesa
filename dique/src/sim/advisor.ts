@@ -1,8 +1,10 @@
 /** Says what is wrong, where it starts and what to do about it. It only reads. */
 import { DAY, KIND, RES_INFO, TOPICS, UNREST, WALLS, type Kind, type Recipe, type Res } from './data.ts';
-import { batteryMax, light, narrow, produces, runs, foodDays, waterDays, vends } from './economy.ts';
+import { batteryMax, light, narrow, produces, runs, foodDays, waterDays, short, vends } from './economy.ts';
 
 import { dockName, docks, doing, waiting } from './boats.ts';
+import { feeder, left, serves, warned } from './towns.ts';
+import { nameOf, plea } from './trade.ts';
 import { members, met, strikers, wants, way } from './groups.ts';
 import { lost } from './flood.ts';
 import { remedy } from './society.ts';
@@ -11,7 +13,7 @@ import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, type Building, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | `hold${number}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | `hold${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -79,9 +81,20 @@ export function tips(s: State): Tip[] {
     const pier = docks(s).find((d) => Math.abs(d.x - out.home.x) + Math.abs(d.y - out.home.y) < 16), g = pier && s.barges.find((q) => q.stops.some((t) => t.dock === pier.id));
     add({ id: `far${out.home.id}${!!g}`, urg: 57, text: `${out.n} personas viven a ${out.d} casillas del agua. Alguien no llegará`, ...(g ? { do: 'Llevársela en barcaza', order: 'ferry' as const, barge: g.id } : { do: 'Un mercado allí', build: 'market' as const }), x: out.home.x, y: out.home.y });
   }
+  // The villages: who asks, who is on the way, and what a friend can see from up there.
+  for (const t of s.towns) if (t.ask) {
+    const p = plea(t)!, on = s.barges.some((g) => serves(g, t)), what = `${p.n} de ${RES_INFO[p.res].name.toLowerCase()}`, end = (t.ask.until - s.tick) / DAY;
+    if (!t.ask.yes) add({ id: `plea${t.id}${t.ask.until}`, urg: 61, text: `${nameOf(t)} pide ${what}. Quedan ${left(s, t.ask.until)}`, do: 'Contestar', see: t.id });
+    else if (short(s, p.res, true) || !on || end < 0.7) add({ id: `vow${t.id}${t.ask.until}`, urg: end < 0.7 ? 70 : 58, text: `Prometiste ${what} a ${nameOf(t)}. ${short(s, p.res, true) ? 'En casa no queda bastante para mandarlo' : on ? `Quedan ${left(s, t.ask.until)}` : 'Ninguna barcaza va allí'}`, do: 'Ver', see: t.id });
+  }
+  const boat = s.skiffs.find((g) => g.people > 0 && !g.yes); if (boat) add({ id: `boat${boat.id}`, urg: boat.phase === 'wait' ? 73 : 61, text: `${boat.people} personas ${boat.phase === 'wait' ? 'esperan en tu muelle' : 'vienen en barca'}. Huyen ${boat.from}`, do: 'Contestar', see: boat.town });
+  const side = warned(s); if (side >= 0) add({ id: `warn${s.nextWave}`, urg: 60, text: `Farallón avisa: en ${hours((s.nextWave - s.tick) / DAY)} vendrán por ${['el sur', 'el norte', 'la playa'][side]}`, do: 'Ver', ...[{ x: 62, y: 78 }, { x: 62, y: 38 }, { x: 82, y: 76 }][side] });
   // Barges: one that cannot go on, a queue, and a far shop that could be served by water.
   const held = s.barges.find((g) => g.on && (g.stuck === 'open' || g.stuck === 'way' || g.stuck === 'dry' || g.stuck === 'route'));
   if (held && !s.surge) add({ id: `boat${held.id}${held.stuck}`, urg: 56, text: `Barcaza parada. ${doing(s, held)}`, ...(held.stuck === 'open' || held.stuck === 'dry' ? { do: 'Ver las compuertas', panel: 'canal' as const } : { do: 'Ver la ruta', barge: held.id }), x: held.x, y: held.y });
+  // One barge cannot do both: whoever lives off it goes thirsty while it is at sea.
+  const torn = s.barges.length === 1 && s.barges[0].on && s.towns.some((t) => serves(s.barges[0], t)) && feeder(s, s.barges[0]);
+  if (torn) add({ id: 'torn', urg: 59, text: 'La barcaza que da de beber a un barrio se va al mar', do: 'Hacer otra', order: 'barge' });
   const idle = docks(s).find((b) => s.barges.length && !s.barges.some((g) => g.stops.some((t) => t.dock === b.id)));
   if (idle) { const g = s.barges.find((q) => q.stops.length < 6); if (g) add({ id: `idle${idle.id}`, urg: 55, text: `Ninguna barcaza para en el ${dockName(s, idle).replace('Muelle', 'muelle')}`, do: 'Añadirlo a la ruta', order: 'stop', barge: g.id, see: idle.id }); }
   const jam = docks(s).find((b) => waiting(s, b) > 1); if (jam) add({ id: `jam${jam.id}`, urg: 46, text: `${waiting(s, jam)} barcazas hacen cola en el ${dockName(s, jam).replace('Muelle', 'muelle')}`, do: 'Ver el muelle', see: jam.id });
@@ -109,7 +122,7 @@ function remote(s: State): { home: Building; n: number; d: number } | null {
 }
 
 /** A first path, for whoever has just arrived. Each one is done when the world says so, however you got there. */
-export interface Goal { id: string; text: string; why: string; build?: Kind | 'wall'; done: boolean; x?: number; y?: number }
+export interface Goal { id: string; text: string; why: string; build?: Kind | 'wall'; done: boolean; see?: number; x?: number; y?: number }
 export function goals(s: State): Goal[] {
   const has2 = (k: Kind, n: number) => s.buildings.filter((b) => b.kind === k && b.tier > 0).length >= n;
   const night = s.nextWave - s.tick, soon = s.autoWaves && night > 0 ? ` Vienen en ${hours(night / DAY)}.` : '';
@@ -119,6 +132,7 @@ export function goals(s: State): Goal[] {
     { id: 'bakery', text: 'Levanta una segunda cocina', why: 'Con una no hay plato para todos: tira de reservas.', build: 'bakery', done: has2('bakery', 2) },
     { id: 'digester', text: 'Levanta un digestor', why: 'La depuradora deja lodo. Si rebosa, enferma a todos.', build: 'digester', done: has2('digester', 1) },
     { id: 'pump', text: 'Pon una segunda bomba', why: 'Mejor en otro tramo: cada uno se seca por su cuenta.', build: 'pump', done: has2('pump', 2), x: 72, y: 55 },
+    ...(s.towns.length ? [{ id: 'trade', text: 'Haz trueque con una aldea', why: 'En las islas les falta lo que a ti te sobra.', done: s.towns.some((t) => t.traded > 0), see: s.towns[0].id }] : []),
     { id: 'green', text: 'Convierte tres edificios en vergel', why: 'Gastan menos, aguantan más y calman a la gente.', done: s.buildings.filter((b) => b.tier === 4).length >= 3 },
     { id: 'year', text: 'Aguanta un año entero', why: 'Veinticuatro días, con su invierno.', done: s.tick > DAY * 24 },
   ];

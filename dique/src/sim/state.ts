@@ -1,4 +1,4 @@
-import { N, type AskId, type Bag, type Cause, type Kind, type MemoryKind, type Res, type Topic } from './data.ts';
+import { N, type AskId, type Bag, type Cause, type Kind, type MemoryKind, type Res, type Topic, type TownKind } from './data.ts';
 
 export interface Site { to: number; need: Bag; got: Bag; progress: number; work: number }
 export interface Building {
@@ -40,6 +40,10 @@ export interface Barge { id: number; x: number; y: number; path: number[]; face:
   /** What is still to be left at this stop, and why it does not move. */
   leave: Bag; stuck: '' | 'route' | 'way' | 'open' | 'surge' | 'dry' | 'lock' | 'full' }
 export const newBarge = (id: number, x: number, y: number, stops: Barge['stops']): Barge => ({ id, x, y, path: [], face: 1, moving: false, cargo: {}, stops, at: 0, phase: 'sail', lock: 0, wait: 0, leave: {}, stuck: '', on: true });
+/** A village: `id` is its building. `owed` is what it owes you, `stock` what it can give now and `want` what it would still take. */
+export interface Town { id: number; kind: TownKind; trust: number; folk: number; owed: number; stock: Bag; want: Bag; ask: { k: number; got: number; until: number; yes: boolean; sent?: number } | null; helped: number; traded: number }
+/** A small boat from a village, with people who flee or with a gift. */
+export interface Skiff { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; town: number; dock: number; people: number; sick: boolean; from: string; bag: Bag; phase: 'come' | 'wait' | 'back'; until: number; yes: boolean }
 export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number }
 /** Work on a tile: a road, a wall, a gate or a repair. */
 export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze'; i: number; tier: number; by: number }
@@ -49,7 +53,7 @@ export interface LogLine { t: number; text: string; tone: 'good' | 'bad' | 'info
 export interface State {
   v: 1; seed: number; rng: number; tick: number; id: number;
   elev: Uint8Array; ground: Uint8Array; tree: Uint8Array; road: Uint8Array; wall: Uint8Array; wallHp: Float32Array; gate: Uint8Array; zone: Uint8Array; traffic: Float32Array;
-  buildings: Building[]; citizens: Citizen[]; carts: Cart[]; barges: Barge[]; foes: Foe[]; works: Work[];
+  buildings: Building[]; citizens: Citizen[]; carts: Cart[]; barges: Barge[]; towns: Town[]; skiffs: Skiff[]; foes: Foe[]; works: Work[];
   treasury: number; tax: number; subsidy: number; cap: number; wage: number;
   crew: { haul: number; build: number; guard: number };
   /** One set of rules per district, in the order of ZONES. */
@@ -64,6 +68,8 @@ export interface State {
   /** When sludge last reached the street. */
   spill: number;
   surge: { from: number; until: number; size: number } | null; surges: number;
+  /** Which side the next raid comes from, and when a village may have news again. */
+  side: number; news: number;
   storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number } | null;
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
   legitimacy: number;

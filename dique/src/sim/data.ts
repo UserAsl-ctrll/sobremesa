@@ -34,12 +34,16 @@ export const SEASONS = [
 ] as const;
 
 export interface Recipe { in: Bag; out: Bag; ticks: number }
-export type Kind = 'command' | 'mill' | 'habitat' | 'pump' | 'purifier' | 'greenhouse' | 'bakery' | 'depot' | 'market' | 'clinic' | 'solar' | 'turbine' | 'battery' | 'generator' | 'quarry' | 'scrapyard' | 'mixer' | 'cellfab' | 'foundry' | 'digester' | 'armory' | 'warehouse' | 'dock' | 'tower' | 'pile';
+export type Kind = 'command' | 'mill' | 'habitat' | 'pump' | 'purifier' | 'greenhouse' | 'bakery' | 'depot' | 'market' | 'clinic' | 'solar' | 'turbine' | 'battery' | 'generator' | 'quarry' | 'scrapyard' | 'mixer' | 'cellfab' | 'foundry' | 'digester' | 'armory' | 'warehouse' | 'dock' | 'tower' | 'pile' | TownKind;
+/** Villages on the islands to the east. They are drawn and touched like a building, but nobody here builds, mends or attacks them. */
+export type TownKind = 'wreck' | 'lighthouse' | 'fishery';
 export interface KindDef {
   name: string; text: string; w: number; h: number; cost: Bag; group: 'Agua y comida' | 'Energía' | 'Industria' | 'Vida' | 'Defensa' | '';
   slots: number; power: number; recipes?: Recipe[]; sells?: Res[]; business?: boolean; store?: number; beds?: number; gen?: number; signal: number;
   /** Where it can go: next to water, by the canal, on rock or on ruins. */
   needs?: 'water' | 'canal' | 'rock' | 'ruins';
+  /** It belongs to someone else. */
+  away?: true;
 }
 const k = (d: Partial<KindDef> & Pick<KindDef, 'name' | 'text' | 'w' | 'h' | 'cost' | 'group'>): KindDef => ({ slots: 0, power: 0, signal: 1, ...d });
 
@@ -69,7 +73,33 @@ export const KIND: Record<Kind, KindDef> = {
   dock: k({ name: 'Muelle', text: 'Donde cargan y descargan las barcazas', w: 2, h: 2, cost: { concrete: 10, scrap: 6 }, group: 'Industria', store: 200, needs: 'water' }),
   tower: k({ name: 'Torre', text: 'Dispara a siete casillas. Gasta munición', w: 1, h: 1, cost: { concrete: 8, parts: 2 }, group: 'Defensa', power: 0.5, signal: 0.5 }),
   pile: k({ name: 'Montón', text: 'Material suelto. Se recoge solo', w: 1, h: 1, cost: {}, group: '' }),
+  wreck: k({ name: 'Varadero', text: 'Viven en un carguero encallado y lo desguazan para vender lo que sale', w: 5, h: 2, cost: {}, group: '', signal: 0, away: true }),
+  lighthouse: k({ name: 'Farallón', text: 'Cuidan el último faro encendido y hacen placas con lo que trae el mar', w: 3, h: 3, cost: {}, group: '', signal: 0, away: true }),
+  fishery: k({ name: 'Almadraba', text: 'Casas sobre pilotes, redes y ahumaderos. Les sobra pescado', w: 4, h: 3, cost: {}, group: '', signal: 0, away: true }),
 };
+
+/** One thing a village may ask for in a hurry, and what happens if it does not get there. */
+interface Plea { res: Res; n: number; voice: string; from: string; sick?: true }
+interface TownInfo { x: number; y: number; /** What it can give and what it uses up in a day. */ gives: Bag; wants: Bag; pleas: Plea[]; /** What a friend does. */ friend: string; /** What it sends when you need it. */ aid?: Bag }
+/** To add a village: one entry here, its KIND, and its look in render/models.ts. */
+export const TOWNS: Record<TownKind, TownInfo> = {
+  wreck: {
+    x: 106, y: 66, gives: { scrap: 26, parts: 5 }, wants: { water: 18, biomass: 14, medkits: 1 }, friend: 'Si te rompen el muro, mandan piezas y chatarra', aid: { parts: 8, scrap: 14 },
+    pleas: [{ res: 'water', n: 24, voice: 'Se ha roto la desaladora. Bebemos lo que gotea del casco', from: 'de la sed' }, { res: 'medkits', n: 3, voice: 'Una plancha se ha venido abajo con cuatro debajo', from: 'del derrumbe', sick: true }],
+  },
+  lighthouse: {
+    x: 109, y: 34, gives: { cells: 1.6, conductors: 8 }, wants: { meals: 9, water: 10, concrete: 5 }, friend: 'Desde arriba lo ven todo: avisan de por dónde vendrá la próxima intrusión',
+    pleas: [{ res: 'meals', n: 16, voice: 'Tres semanas de mala mar. Quedan dos sacos y somos muchos', from: 'del hambre' }, { res: 'concrete', n: 18, voice: 'El mar se come la roca. Si cae el faro, cae todo', from: 'del mar' }],
+  },
+  fishery: {
+    x: 108, y: 99, gives: { meals: 16, biomass: 14 }, wants: { parts: 4, scrap: 16, concrete: 6, medkits: 1 }, friend: 'Si os quedáis sin comida, mandan una barca con lo que tengan', aid: { meals: 26 },
+    pleas: [{ res: 'medkits', n: 3, voice: 'Empezó con una tos. Ya son nueve casas cerradas', from: 'de la fiebre', sick: true }, { res: 'parts', n: 8, voice: 'Los motores no arrancan y las redes siguen ahí fuera', from: 'del hambre' }],
+  },
+};
+/** What always stays at home, however much another village may want it. Water and meals are counted in days. */
+export const KEEP: Bag = { water: 1, meals: 1, biomass: 24, concrete: 16, medkits: 3, parts: 10, scrap: 16 };
+/** The trust that turns a village into a friend. */
+export const FRIEND = 65;
 
 /** What a barge can carry, and what the first one brings from the quarry. Raw water goes by pipe. */
 export const GOODS: Res[] = RES.filter((r) => r !== 'rawWater'), BASIC: Res[] = ['stone', 'ore', 'scrap', 'conductors', 'biomass'];
@@ -132,6 +162,8 @@ export const MEMORY = {
   kept: { text: 'Cumpliste lo que pidió', w: -14, half: 4 },
   passed: { text: 'Pidió algo y le dieron largas', w: 6, half: 2 },
   broken: { text: 'Le prometiste algo y no cumpliste', w: 13, half: 5 },
+  welcome: { text: 'Abriste la puerta a quien huía', w: -6, half: 3 },
+  turned: { text: 'Dejaste a gente en el mar', w: 7, half: 3 },
 } as const;
 export type MemoryKind = keyof typeof MEMORY;
 

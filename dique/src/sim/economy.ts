@@ -1,9 +1,10 @@
 /** Light, production, prices and who carries what to where. */
-import { DAY, KIND, RES, RES_INFO, SEASONS, TIERS, VITAL, type Kind, type Recipe, type Res } from './data.ts';
-import { add, at, float, get, has, make, move, note, say, total, use, type Building, type Cart, type Citizen, type State, type Task } from './state.ts';
+import { DAY, KEEP, KIND, RES, RES_INFO, SEASONS, TIERS, VITAL, type Kind, type Recipe, type Res } from './data.ts';
+import { add, at, float, get, has, make, move, note, say, total, use, type Building, type Cart, type Citizen, type State, type Task, type Town } from './state.ts';
 import { seasonOf, sunOf } from './time.ts';
 import { noise } from './rng.ts';
 import { REACH, WET, basin, depthAt, millOf, soil, waterOf } from './hydro.ts';
+import { plea, townOf, wanted } from './trade.ts';
 
 export const runs = (b: Building) => b.tier > 0 && b.mode === 'on';
 export const produces = (b: Building, r: Res) => !!KIND[b.kind].recipes?.some((q) => q.out[r]);
@@ -139,14 +140,31 @@ function books(s: State): Books {
   for (const c of [...s.citizens, ...s.carts]) if (c.task) { if (c.task.to) sum(inc, key(c.task.to, c.task.res), c.task.n); if (!c.task.got) sum(out, key(c.task.from, c.task.res), c.task.n); }
   return { inc, out };
 }
-/** Whether some barge picks this up here. What waits for it on the dock is not for anyone else. */
+/** Whether some barge picks this up here. What waits for it on the dock is not for anyone else, while somebody further on still wants it. */
 export const ships = (s: State, b: Building, r: Res) => s.barges.some((g) => g.on && g.stops.some((t) => t.dock === b.id && t.take.includes(r)));
+/** What there is of something at home. What waits on a dock is already half gone. */
+export const homely = (s: State, r: Res) => s.buildings.reduce((n, b) => n + (b.kind === 'dock' ? 0 : has(b.stock, r)), 0);
+/** Whether home is too short of something to send it away. For a promise you go further. */
+export function short(s: State, r: Res, promised = false): boolean {
+  const k = (KEEP[r] ?? 8) * (promised ? 0.6 : 1); return homely(s, r) < k * (r === 'water' ? s.citizens.length * 1.9 : r === 'meals' ? s.citizens.length * 1.7 : 1);
+}
+/** What can still be sent to them without leaving home short. */
+export const owes = (s: State, t: Town, r: Res) => (short(s, r, !!t.ask?.yes && plea(t)!.res === r) ? 0 : wanted(t, r));
 export const FED: Res[] = ['water', 'meals'];
+/** The dock closest to the common house. What lands there is carried into town like anything else. */
+export function port(s: State): Building | undefined {
+  const h = s.buildings.find((b) => b.kind === 'command'); let best: Building | undefined, d = 1e9;
+  for (const b of s.buildings) if (b.kind === 'dock' && b.tier > 0) { const e = h ? far(b, h) : 0; if (e < d) { d = e; best = b; } }
+  return best;
+}
 /** Whether some barge leaves this here to be eaten or drunk. People buy it at the dock itself, with nobody to carry it. */
-export const feeds = (s: State, b: Building, r: Res) => b.kind === 'dock' && FED.includes(r) && !ships(s, b, r) && s.barges.some((g) => g.on && g.stops.some((t) => t.dock === b.id) && g.stops.some((t) => t.take.includes(r)));
+export const feeds = (s: State, b: Building, r: Res) => b.kind === 'dock' && FED.includes(r) && !ships(s, b, r) && s.barges.some((g) => g.on && g.stops.some((t) => t.dock === b.id) && g.stops.some((t) => t.take.includes(r))) && port(s) !== b;
+/** The villages that what waits here is for. */
+const abroad = (s: State, b: Building, r: Res) => s.towns.filter((z) => wanted(z, r) >= 1 && s.barges.some((g) => g.on && g.stops.some((t) => t.dock === b.id && t.take.includes(r)) && g.stops.some((t) => t.dock === z.id && !t.take.includes(r))));
 /** How much of one thing is kept at a dock. Food and water, only for those who live around it: the rest would be missed in town. */
 export function pile(s: State, b: Building, r: Res): number {
-  if (!FED.includes(r)) return 60;
+  const t = KIND[b.kind].away && townOf(s, b.id); if (t) return owes(s, t, r);
+  if (!FED.includes(r) || b === port(s)) return 60;
   return Math.min(60, 8 + 2 * s.citizens.reduce((n, c) => { const h = get(s, c.home); return n + +(!!h && far(h, b) < 20); }, 0));
 }
 /** What the barges that call here are going to leave further on. */
@@ -170,15 +188,15 @@ export function needs(s: State, bk = books(s)): Need[] {
     if (b.kind === 'tower') want(b, 'ammo', 14, 0.9);
     if (b.kind === 'command') { want(b, 'rations', 20, 0.4); want(b, 'parts', 12, 0.35); }
     // A dock only asks for what a barge is going to take away.
-    if (b.kind === 'dock') { if (stored(b) < k.store!) for (const r of RES) if (ships(s, b, r)) want(b, r, asked(s, b, r), FED.includes(r) ? 0.9 : 0.5, 'makers'); }
+    if (b.kind === 'dock') { if (stored(b) < k.store!) for (const r of RES) if (ships(s, b, r)) { const t = abroad(s, b, r), vow = t.some((z) => z.ask?.yes && plea(z)!.res === r); want(b, r, asked(s, b, r), vow ? 1 : FED.includes(r) && !t.length ? 0.9 : 0.5, t.length ? undefined : 'makers'); } }
     else if (k.store && stored(b) < k.store) for (const r of RES) if (r !== 'rawWater') want(b, r, r === 'sludge' ? 30 : 60, 0.22, 'makers');
   }
   return l;
 }
 export function spare(s: State, b: Building, r: Res, bk = books(s)): number {
-  const k = KIND[b.kind], store = b.kind === 'pile' || b.kind === 'command' || b.kind === 'warehouse' || (b.kind === 'dock' && !ships(s, b, r) && !feeds(s, b, r));
+  const k = KIND[b.kind], store = b.kind === 'pile' || b.kind === 'command' || b.kind === 'warehouse' || (b.kind === 'dock' && !feeds(s, b, r));
   if (b.tier === 0 || b.mode === 'quarantine' || (!store && !produces(b, r))) return 0;
-  return has(b.stock, r) - (bk.out.get(key(b.id, r)) ?? 0) - b.floor - (k.sells?.includes(r) ? 8 : 0);
+  return has(b.stock, r) - (bk.out.get(key(b.id, r)) ?? 0) - b.floor - (k.sells?.includes(r) ? 8 : 0) - (b.kind === 'dock' && ships(s, b, r) ? Math.min(has(b.stock, r), asked(s, b, r)) : 0);
 }
 const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
