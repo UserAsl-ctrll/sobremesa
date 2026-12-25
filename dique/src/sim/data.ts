@@ -71,6 +71,9 @@ export const KIND: Record<Kind, KindDef> = {
   pile: k({ name: 'Montón', text: 'Material suelto. Se recoge solo', w: 1, h: 1, cost: {}, group: '' }),
 };
 
+/** What a barge can carry, and what the first one brings from the quarry. Raw water goes by pipe. */
+export const GOODS: Res[] = RES.filter((r) => r !== 'rawWater'), BASIC: Res[] = ['stone', 'ore', 'scrap', 'conductors', 'biomass'];
+
 /** What people die of. The first that fits is the one that counts. */
 export const CAUSES = { thirst: 'de sed', hunger: 'de hambre', fever: 'de fiebre', cold: 'de frío', blow: 'por un golpe' } as const;
 export type Cause = keyof typeof CAUSES;

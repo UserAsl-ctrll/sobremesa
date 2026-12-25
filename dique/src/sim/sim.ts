@@ -1,12 +1,13 @@
 /** The heart: one step of time, and everything the player can order. No screen in sight. */
-import { CAUSES, DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, VITAL, WALLS, type Bag, type Cause, type Kind, type Res } from './data.ts';
+import { BASIC, CAUSES, DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, VITAL, WALLS, type Bag, type Cause, type Kind, type Res } from './data.ts';
 import { cannotUpgrade, heap, people, upgrade } from './agents.ts';
 import { batteryMax, foodDays, waterDays, grid, pipes, press, prices, produce } from './economy.ts';
 import { lost, river, surge } from './flood.ts';
 import { angry, beds, blockade, health, remember, society, zoneOf } from './society.ts';
+import { boats } from './boats.ts';
 import { groups } from './groups.ts';
 import { nextSize } from './hydro.ts';
-import { D, SEA, X, Y, add, at, float, get, has, isWater, note, say, spend, unregister, use, type Building, type Citizen, type State } from './state.ts';
+import { D, SEA, X, Y, add, at, float, get, has, isWater, newBarge, note, say, spend, unregister, use, type Barge, type Building, type Citizen, type State } from './state.ts';
 import { ruin, threats } from './threat.ts';
 import { dayOf, hourOf, seasonOf } from './time.ts';
 import { cannotPlace, person, place, newWorld } from './world.ts';
@@ -19,7 +20,7 @@ export function step(s: State) {
   grid(s);
   river(s); press(s);
   produce(s, () => 1);
-  people(s);
+  people(s); boats(s);
   threats(s);
   if (s.shut && !s.foes.length && t % 20 === 0) reopen(s);
   if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); groups(s); }
@@ -209,7 +210,7 @@ export function fleet(s: State, what: 'cart' | 'barge'): string {
   if (what === 'barge' && docks.length < 2) return 'Hacen falta dos muelles';
   for (const r of Object.keys(need) as Res[]) use(s, h.stock, r, need[r]!);
   if (what === 'cart') s.carts.push({ id: s.id++, x: h.x + 1, y: h.y + h.h, path: [], face: 1, moving: false, carry: null, task: null, charge: 100, charging: false });
-  else { const b = { ...s.barges[0], id: s.id++, cargo: {}, path: [], phase: 'load' as const, wait: 0, on: true }; s.barges.push(b); }
+  else { const g = s.barges[0]; s.barges.push(newBarge(s.id++, g.x, g.y, g.stops.map((t) => ({ dock: t.dock, take: [...t.take] })))); }
   return '';
 }
 
@@ -236,6 +237,8 @@ export function load(text: string): State {
   o.canal ??= { level: [o.pond ?? 70, 60, 60, 60], gate: [o.sluice ?? 1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] }; o.surge ??= null; o.surges ??= 0; o.shut ??= null; delete o.pond; delete o.sluice; o.flood = dense(o.flood ?? []);
   // Games saved before groups existed.
   o.groups ??= []; o.quiet ??= {}; o.forced ??= -DAY * 9; o.spill ??= -9999; o.died ??= {}; for (const c of o.citizens) { c.group ??= 0; c.immune ??= 0; }
+  // Barges that only went from one dock to another.
+  o.barges = o.barges.map((g: Barge & { from?: number; to?: number }) => (g.stops ? g : { ...newBarge(g.id, g.x, g.y, [{ dock: g.from!, take: [...BASIC] }, { dock: g.to!, take: [] }]), cargo: g.cargo, on: g.on, at: +(Object.keys(g.cargo).length > 0) }));
   return o as State;
 }
 

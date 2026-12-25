@@ -65,3 +65,5 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
 /* The canal from the side */
 #side .canal * { stroke-width: inherit; stroke: none; } #side .canal path { stroke: #59626b; stroke-width: 2; } #side .canal text { font-weight: 600; }
 .canal { display: block; width: 100%; height: auto; margin: 4px 0 8px; background: #1f2328; padding: 8px 6px 4px; box-sizing: border-box; }
+.route > li > button { align-items: flex-start; } .route span em { text-align: left; max-width: none; } .goods button { align-items: center; } .nth { font-style: normal; min-width: 24px; line-height: 22px; text-align: center; background: #2c2f36; font-weight: 700; } .here .nth { background: var(--amber); color: #1c1f24; } .stop { padding: 0 0 12px 32px; } .stop h4 { margin: 4px 0 8px; } .goods { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+.list .goods button { border: 1px solid #3a3e46; padding: 6px 8px; } .list .goods .on { background: var(--amber); color: #1c1f24; border-color: var(--amber); font-weight: 700; } .list .stop .row button { width: auto; padding: 6px 12px; border: 1px solid #3a3e46; }

@@ -1,6 +1,6 @@
-/** People, carts and barges: what each one decides, and every step they take. */
+/** People and carts: what each one decides, and every step they take. */
 import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, type Res } from './data.ts';
-import { drop, nearest, plan, runs, spare, take } from './economy.ts';
+import { drop, nearest, plan, runs, spare, take, vends } from './economy.ts';
 import { gathered } from './groups.ts';
 import { cost, route, type Walker } from './path.ts';
 import { FEVER, angry, policyOf, remember, zoneOf } from './society.ts';
@@ -9,7 +9,7 @@ import { hourOf, nightOf, seasonOf } from './time.ts';
 import { next } from './rng.ts';
 import { place } from './world.ts';
 
-const near = (m: { x: number; y: number }, b: { x: number; y: number; w?: number; h?: number }, r = 1.6) => m.x > b.x - r && m.y > b.y - r && m.x < b.x + (b.w ?? 1) - 1 + r && m.y < b.y + (b.h ?? 1) - 1 + r;
+export const near = (m: { x: number; y: number }, b: { x: number; y: number; w?: number; h?: number }, r = 1.6) => m.x > b.x - r && m.y > b.y - r && m.x < b.x + (b.w ?? 1) - 1 + r && m.y < b.y + (b.h ?? 1) - 1 + r;
 
 /** One step along the path. Returns false when the way has been cut. */
 export function walk(s: State, m: Mover | Barge, who: Walker, pace = 1): boolean {
@@ -18,7 +18,7 @@ export function walk(s: State, m: Mover | Barge, who: Walker, pace = 1): boolean
   const i = m.path[0], tx = X(i), ty = Y(i), c = cost(s, i, who);
   if (c === Infinity) { m.path = []; m.moving = false; return false; }
   const here = at(Math.round(m.x), Math.round(m.y)), r = who === 'boat' ? 1 : Math.min(s.road[here], 5), d = D(s);
-  let v = (who === 'boat' ? 0.09 : ROADS[r].speed) * pace;
+  let v = (who === 'boat' ? 0.14 : ROADS[r].speed) * pace;
   if (who !== 'boat') { if (r < 2) v /= Math.sqrt(SEASONS[seasonOf(s)].mud); if (d.crowd[i] > 3) v *= 0.6; if (d.block[i]) v *= 0.25; if (s.flood[here] > 0.05) v /= 1 + s.flood[here] * 5; }
   const dx = tx - m.x, dy = ty - m.y, l = Math.hypot(dx, dy);
   // Which way they face on screen: right is east or south-east.
@@ -56,7 +56,7 @@ function shop(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal'): { b: Buildi
   for (const r of SELL[what]) for (const b of s.buildings) {
     if (!runs(b) || has(b.stock, r) < unit(s, c)) continue;
     const free = b.kind === 'command' && r === 'rations';
-    if (!KIND[b.kind].sells?.includes(r) && !free) continue;
+    if (!free && !vends(s, b, r)) continue;
     const p = free ? 0 : finalPrice(s, b, r, c);
     if (p > c.cash) continue;
     const e = Math.abs(b.x - c.x) + Math.abs(b.y - c.y) + p * 3 + (r === 'rations' ? (free ? 30 : 16) : 0);
@@ -68,12 +68,12 @@ function buy(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal', b: Building):
   const n = unit(s, c), r = SELL[what].find((q) => has(b.stock, q) >= n && (b.kind === 'command' || finalPrice(s, b, q, c) <= c.cash));
   if (!r) return false;
   if (b.kind !== 'command') {
-    const q = policyOf(s, c), p = (b.prices[r] ?? RES_INFO[r].price) * n;
-    if (q.ration === 2) { const g = Math.min(p, Math.max(0, s.treasury)); s.treasury -= g; b.cash += g; }
+    const q = policyOf(s, c), p = (b.prices[r] ?? RES_INFO[r].price) * n, till = (v: number) => { if (KIND[b.kind].business) b.cash += v; else s.treasury += v; };
+    if (q.ration === 2) { const g = Math.min(p, Math.max(0, s.treasury)); s.treasury -= g; till(g); }
     else {
       const sub = s.treasury > 20 ? s.subsidy : 0, tax = s.tax + q.tax, own = p * (1 + tax) * (1 - sub);
       // The shop always gets its price; the till covers the subsidy and keeps the tax.
-      c.cash -= own; b.cash += p; s.treasury += own - p;
+      c.cash -= own; till(p); s.treasury += own - p;
       if (p / n > RES_INFO[r].price * 1.7) remember(s, c, 'priceShock');
     }
     note(s, b, `Despacha ${RES_INFO[r].name.toLowerCase()}`, p);
@@ -279,7 +279,7 @@ function live(s: State, c: Citizen) {
         if (b.kind === 'pump') { use(s, b.stock, 'rawWater', 1); c.thirst = Math.max(0, c.thirst - 55); if (next(s) < 0.3 && c.immune < s.tick) c.sick = 100; }
         else if (!buy(s, c, c.act, b)) { if (c.act !== 'heal') remember(s, c, 'stockout'); }
         // One trip for both, if the same place has them.
-        else { if (KIND[b.kind].sells?.includes('water')) fill(s, c, 'drink', b); if (KIND[b.kind].sells?.includes('meals')) fill(s, c, 'eat', b); }
+        else { if (vends(s, b, 'water')) fill(s, c, 'drink', b); if (vends(s, b, 'meals')) fill(s, c, 'eat', b); }
       }
       return stop(c);
     case 'rest':
@@ -329,7 +329,6 @@ export function people(s: State) {
   for (const c of s.citizens) if (c.act === 'work' && !c.path.length) { const b = get(s, c.target); if (b) b.present += angry(c) && s.unrest.stage >= 2 ? 0.5 : 1; }
   for (const c of s.citizens) live(s, c);
   for (const c of s.carts) roll(s, c);
-  for (const g of s.barges) sail(s, g);
   if (s.tick % 5 === 0) {
     const calm = !s.foes.length, night = nightOf(s);
     plan(s, s.citizens.filter((c) => c.job === 'haul' && c.act === 'idle' && !c.path.length && !c.carry && calm && c.wait <= s.tick && c.thirst < 62 && c.hunger < 68 && c.fatigue < (night ? 45 : 84) && !(c.sick > 40)).slice(0, 6), (m, t) => {
@@ -356,22 +355,4 @@ function roll(s: State, c: Cart) {
     c.charging = true;
     if (base && near(c, base, 2)) { if (s.grid.ratio > 0.8) c.charge += 0.35; if (c.charge >= 100) { c.charge = 100; c.charging = false; } } else if (!base || !goTo(s, c, base, 'cart')) c.charging = false;
   }
-}
-function sail(s: State, g: Barge) {
-  if (!g.on && g.phase === 'load') return;
-  const a = get(s, g.from), b = get(s, g.to);
-  if (!a || !b) { g.path = []; return; }
-  const n = Object.values(g.cargo).reduce((x, y) => x + y, 0), to = (d: Building) => { g.path = route(s, g.x, g.y, d.x, d.y, d.w, d.h, 'boat') ?? []; };
-  if (g.path.length) { walk(s, g, 'boat', s.storm > 0 ? 0.6 : 1); return; }
-  g.moving = false;
-  const taken = (d: Building) => s.barges.some((q) => q !== g && !q.path.length && q.phase !== 'queue' && near(q, d, 2.5));
-  if (g.phase === 'load') {
-    if (!near(g, a, 2.5)) return to(a);
-    if (s.tick % 8 === 0) for (const r of ['stone', 'ore', 'scrap', 'conductors', 'biomass'] as Res[]) if (has(a.stock, r) >= 1 && n < 60) { const k = Math.min(2, Math.floor(has(a.stock, r))); add(a.stock, r, -k); add(g.cargo, r, k); break; }
-    g.wait++;
-    if (n >= 60 || (g.wait > 500 && n >= 12)) { g.phase = 'go'; g.wait = 0; to(b); }
-  } else if (g.phase === 'go' || g.phase === 'queue') { if (taken(b)) { g.phase = 'queue'; return; } g.phase = 'unload'; if (!near(g, b, 2.5)) to(b); }
-  else if (g.phase === 'unload') {
-    if (s.tick % 8 === 0) { const r = (Object.keys(g.cargo) as Res[])[0]; if (r) { const k = Math.min(3, g.cargo[r]!); add(g.cargo, r, -k); add(b.stock, r, k); } else { g.phase = 'back'; to(a); } }
-  } else { g.phase = 'load'; g.wait = 0; }
 }

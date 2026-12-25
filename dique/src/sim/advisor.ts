@@ -1,7 +1,8 @@
 /** Says what is wrong, where it starts and what to do about it. It only reads. */
 import { DAY, KIND, RES_INFO, TOPICS, UNREST, WALLS, type Kind, type Recipe, type Res } from './data.ts';
-import { batteryMax, light, narrow, produces, runs, foodDays, waterDays } from './economy.ts';
+import { batteryMax, light, narrow, produces, runs, foodDays, waterDays, vends } from './economy.ts';
 
+import { dockName, docks, doing, waiting } from './boats.ts';
 import { members, met, strikers, wants, way } from './groups.ts';
 import { lost } from './flood.ts';
 import { remedy } from './society.ts';
@@ -10,7 +11,7 @@ import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, type Building, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | `hold${number}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | `hold${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -72,7 +73,18 @@ export function tips(s: State): Tip[] {
     if (dam) add({ id: 'pond', urg: 58, text: `La presa está al ${Math.round(c.level[0])} %`, do: 'Cerrarla', order: 'hold0' });
     else if (r) add({ id: `low${r}`, urg: 58, text: `${REACH[r].name}: solo un ${Math.round(c.level[r])} % de agua para las bombas`, do: 'Retener el agua', order: `hold${r}` });
   }
-  const out = remote(s); if (out) add({ id: `far${out.home.id}`, urg: 57, text: `${out.n} personas viven a ${out.d} casillas del agua. Alguien no llegará`, do: 'Un mercado allí', build: 'market', x: out.home.x, y: out.home.y });
+  const out = remote(s);
+  if (out) {
+    // With a dock close by, a barge does it and no new shop is needed.
+    const pier = docks(s).find((d) => Math.abs(d.x - out.home.x) + Math.abs(d.y - out.home.y) < 16), g = pier && s.barges.find((q) => q.stops.some((t) => t.dock === pier.id));
+    add({ id: `far${out.home.id}${!!g}`, urg: 57, text: `${out.n} personas viven a ${out.d} casillas del agua. Alguien no llegará`, ...(g ? { do: 'Llevársela en barcaza', order: 'ferry' as const, barge: g.id } : { do: 'Un mercado allí', build: 'market' as const }), x: out.home.x, y: out.home.y });
+  }
+  // Barges: one that cannot go on, a queue, and a far shop that could be served by water.
+  const held = s.barges.find((g) => g.on && (g.stuck === 'open' || g.stuck === 'way' || g.stuck === 'dry' || g.stuck === 'route'));
+  if (held && !s.surge) add({ id: `boat${held.id}${held.stuck}`, urg: 56, text: `Barcaza parada. ${doing(s, held)}`, ...(held.stuck === 'open' || held.stuck === 'dry' ? { do: 'Ver las compuertas', panel: 'canal' as const } : { do: 'Ver la ruta', barge: held.id }), x: held.x, y: held.y });
+  const idle = docks(s).find((b) => s.barges.length && !s.barges.some((g) => g.stops.some((t) => t.dock === b.id)));
+  if (idle) { const g = s.barges.find((q) => q.stops.length < 6); if (g) add({ id: `idle${idle.id}`, urg: 55, text: `Ninguna barcaza para en el ${dockName(s, idle).replace('Muelle', 'muelle')}`, do: 'Añadirlo a la ruta', order: 'stop', barge: g.id, see: idle.id }); }
+  const jam = docks(s).find((b) => waiting(s, b) > 1); if (jam) add({ id: `jam${jam.id}`, urg: 46, text: `${waiting(s, jam)} barcazas hacen cola en el ${dockName(s, jam).replace('Muelle', 'muelle')}`, do: 'Ver el muelle', see: jam.id });
   const ill = s.citizens.filter((c) => c.sick > 0).length;
   if (ill > 3 && ill > s.citizens.length * 0.12) { const r = remedy(s); add({ id: 'fever', urg: 69, ...r, text: `${ill} personas con fiebre. ${r.text}` }); }
   const gone = lost(s); if (gone.length) add({ id: 'bridge', urg: 68, text: 'El agua se llevó un puente', do: 'Rehacerlo', order: 'bridge', x: X(gone[0]), y: Y(gone[0]) });
@@ -88,7 +100,7 @@ export function tips(s: State): Tip[] {
 
 /** The home that is worst placed to buy water, if it is a real walk. */
 function remote(s: State): { home: Building; n: number; d: number } | null {
-  const shops = s.buildings.filter((b) => KIND[b.kind].sells?.includes('water')); let top: { home: Building; n: number; d: number } | null = null;
+  const shops = s.buildings.filter((b) => vends(s, b, 'water')); let top: { home: Building; n: number; d: number } | null = null;
   for (const home of s.buildings) if (KIND[home.kind].beds && home.tier > 0) {
     const d = Math.min(...shops.map((b) => Math.abs(b.x - home.x) + Math.abs(b.y - home.y))), n = s.citizens.filter((c) => c.home === home.id).length;
     if (n && d > 30 && d < 999 && d > (top?.d ?? 0)) top = { home, n, d };

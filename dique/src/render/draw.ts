@@ -4,7 +4,9 @@ import { hash } from '../sim/rng.ts';
 import { CANAL, D, PAVE, ROCK, SEA, X, Y, at, get, has, inside, type Building, type Mover, type State } from '../sim/state.ts';
 import { angry } from '../sim/society.ts';
 import { seasonOf, sunOf } from '../sim/time.ts';
+import { LOCK, berth, docks, waiting } from '../sim/boats.ts';
 import { REACH, millOf, outlook, reachOf } from '../sim/hydro.ts';
+import { route } from '../sim/path.ts';
 import { impacts, shots } from '../sim/threat.ts';
 import { pressure, windOf } from '../sim/economy.ts';
 import { Camera, LIFT, project } from './camera.ts';
@@ -168,12 +170,13 @@ export class Renderer {
         if (look.pick?.type === 'citizen' && look.pick.id === c.id) { g.fillStyle = '#F2A900'; const o = Math.round(Math.sin(now / 180)); g.fillRect(px - 2, py - 25 + o, 5, 2); g.fillRect(px - 1, py - 23 + o, 3, 1); g.fillRect(px, py - 22 + o, 1, 1); }
       } });
     }
-    const vehicle = (m: Mover | State['barges'][number], make: (p: Painter, l: RGB | null) => void, name: string, load: Res | undefined, dx: number, dy: number) => {
-      const [x, y] = this.place(s, m, k), e = m.path.length ? Math.abs(X(m.path[0]) - m.x) >= Math.abs(Y(m.path[0]) - m.y) : true, q = sprite(`${name}${e}${load}`, v, 3, 3, 30, (P) => make(e ? P : turned(P), load ? rgb(RES_INFO[load].color) : null)), p = project(v, x - (e ? dx : dy) / 16, y - (e ? dy : dx) / 16, name === 'barge' ? 0 : this.z(s, x, y));
+    const vehicle = (m: Mover | State['barges'][number], make: (p: Painter, l: RGB | null) => void, name: string, load: Res | undefined, dx: number, dy: number, lift = 0) => {
+      const [x, y] = this.place(s, m, k), e = m.path.length ? Math.abs(X(m.path[0]) - m.x) >= Math.abs(Y(m.path[0]) - m.y) : true, q = sprite(`${name}${e}${load}`, v, 3, 3, 30, (P) => make(e ? P : turned(P), load ? rgb(RES_INFO[load].color) : null)), p = project(v, x - (e ? dx : dy) / 16, y - (e ? dy : dx) / 16, this.z(s, x, y) + lift);
       if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => stand(q, Math.round(p[0]), Math.round(p[1]) + (name === 'barge' && !look.still ? Math.round(Math.sin(now / 700)) : 0)) });
     };
     for (const c of s.carts) vehicle(c, cart, 'cart', c.carry?.res, 8, 8);
-    for (const c of s.barges) vehicle(c, barge, 'barge', (Object.keys(c.cargo) as Res[])[0], 22, 8);
+    // In a lock the barge goes up or down with the water.
+    for (const c of s.barges) vehicle(c, barge, 'barge', (Object.keys(c.cargo) as Res[])[0], 22, 8, c.phase === 'lock' && c.path.length && v === 'iso' ? (s.elev[c.path[0]] - s.elev[at(Math.round(c.x), Math.round(c.y))]) * (1 - c.wait / LOCK) : 0);
     for (const f of s.foes) { const [x, y] = this.place(s, f, k), p = project(v, x, y, this.z(s, x, y)); if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => { g.drawImage(wire(f.profile, look.still ? 0 : Math.floor(now / 90 + f.id) % 6, v), Math.round(p[0]) - 14, Math.round(p[1]) - 24); if (f.hp < f.maxHp) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - 7, p[1] + 5, 14, 3); g.fillStyle = '#FF5A4E'; g.fillRect(p[0] - 6, p[1] + 6, 12 * Math.max(0, f.hp / f.maxHp), 1); } } }); }
     REACH.forEach((q, r) => { const x = q.edge, y = 52, p = project(v, x - 0.5, y - 1.5, q.e); if (on(p[0], p[1], 70)) move.push({ r: row(x, y + 1), f: () => stand(sprite(`sluice${s.canal.gate[r]}`, v, 1, 3, 60, (P) => sluice(P, s.canal.gate[r])), p[0], p[1]) }); });
     // A group plants its flag beside what it complains about.
@@ -224,7 +227,7 @@ export class Renderer {
       for (let i = 0; i < (snow ? 60 : 150); i++) { const w = cam.w / Z, h = cam.h / Z, sp = snow ? 14 : 260, x = (hash(i, 1, 5) * w + (snow ? Math.sin(now / 900 + i) * 6 : -now / 9)) % w, y = (hash(i, 2, 5) * h + (now / 1000) * sp) % h; g.fillRect(Math.round(L + (x < 0 ? x + w : x)), Math.round(T + y), 1, snow ? 1 : 5); }
       g.globalAlpha = 1;
     }
-    this.words(s, k); this.counts(s);
+    this.words(s, k); this.counts(s, look.pick);
     if (s.tick - s.alarm < 40 && s.alarm && s.foes.length) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5 * (0.5 + 0.5 * Math.sin(now / 120)); g.strokeStyle = '#E8442A'; g.lineWidth = 8 * this.dpr; g.strokeRect(0, 0, cam.w, cam.h); g.globalAlpha = 1; }
     if (this.old && now - this.turned < 260) { g.setTransform(1, 0, 0, 1, 0, 0); const a = (now - this.turned) / 260; g.globalAlpha = 1 - a; const y = cam.h * 0.5 * a * 0.25; g.drawImage(this.old, 0, -y, cam.w, cam.h + y * 2); g.globalAlpha = 1; } else this.old = null;
     this.ms = performance.now() - t0;
@@ -235,8 +238,19 @@ export class Renderer {
     const put = (x: number, y: number, c = '#F2A900', a = 0.9) => { const p = project(v, x, y, s.elev[at(x, y)]); tile(p[0], p[1], c, a * 0.4); tile(p[0], p[1], c, a, true); };
     if (q.type === 'building') { const b = get(s, q.id); if (b) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) put(x, y); }
     else if (q.type === 'tile') put(X(q.id), Y(q.id));
-    else { const m = [...s.citizens, ...s.carts, ...s.barges].find((c) => c.id === q.id); if (m) { for (const i of m.path) { const p = project(v, X(i), Y(i), s.elev[i]); this.ctx.fillStyle = '#F2A900'; this.ctx.fillRect(p[0] - 1, p[1] - 1, 3, 2); } if (q.type !== 'citizen') put(Math.round(m.x), Math.round(m.y)); } }
+    else { const m = [...s.citizens, ...s.carts, ...s.barges].find((c) => c.id === q.id); if (m) { for (const i of m.path) { const p = project(v, X(i), Y(i), s.elev[i]); this.ctx.fillStyle = '#F2A900'; this.ctx.fillRect(p[0] - 1, p[1] - 1, 3, 2); } if (q.type !== 'citizen') put(Math.round(m.x), Math.round(m.y)); if ('stops' in m) this.round(s, m); } }
   }
+  /** The whole round of a barge: a dotted line through its docks. */
+  private round(s: State, b: State['barges'][number]) {
+    const v = this.cam.view, key = b.stops.map((t) => t.dock).join() + D(s).version, l = b.stops.map((t) => get(s, t.dock)).filter((q): q is Building => !!q);
+    if (this.way.key !== key) {
+      const path: number[] = [];
+      l.forEach((a, i) => { const z = l[(i + 1) % l.length], from = berth(s, a); if (from >= 0 && z !== a) path.push(...(route(s, X(from), Y(from), z.x, z.y, z.w, z.h, 'boat') ?? [])); });
+      this.way = { key, path };
+    }
+    this.way.path.forEach((i, k) => { const p = project(v, X(i), Y(i), s.elev[i]); this.ctx.fillStyle = '#1C1F24'; this.ctx.fillRect(p[0] - 2, p[1] - 2, 5, 4); this.ctx.fillStyle = '#F6F3EA'; this.ctx.fillRect(p[0] - 1, p[1] - 1, 3, 2); });
+  }
+  private way: { key: string; path: number[] } = { key: '', path: [] };
   private badge(x: number, y: number, c: string) { const g = this.ctx; g.fillStyle = '#1C1F24'; g.fillRect(x - 4, y - 5, 8, 9); g.fillStyle = c; g.fillRect(x - 3, y - 4, 6, 7); g.fillStyle = '#1C1F24'; g.fillRect(x - 1, y - 3, 2, 3); g.fillRect(x - 1, y + 1, 2, 1); }
   /** Smoke, blades and sparks: small proof that something is running. */
   private alive(s: State, b: Building, x: number, y: number, t: number, look: Look) {
@@ -260,13 +274,18 @@ export class Renderer {
     for (let i = 0; i < w; i++) { const d = Math.round(Math.sin(t - i * 0.55) * (i / w) * 2.2), e = i > w - 4 ? Math.abs(i - w + 2) + 1 : 0; g.fillStyle = '#1C1F24'; g.fillRect(x + 1 + i, y - h + d - 1, 2, deep + 2 - e); g.fillStyle = c; g.fillRect(x + 1 + i, y - h + d, 1, deep - e); }
   }
   /** How many stand under each flag. */
-  private counts(s: State) {
+  private counts(s: State, pick: Pick) {
     const g = this.ctx, d = this.dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.font = `700 ${14 * d}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const q of s.groups) {
       const [x, y] = this.banner(s, q.site), n = String(s.citizens.filter((c) => c.group === q.id).length), w = (n.length * 9 + 14) * d, c = TOPICS[q.topic].color;
       g.fillStyle = '#1C1F24'; g.fillRect(x - w / 2 - 2 * d, y - 13 * d, w + 4 * d, 26 * d); g.fillStyle = c; g.fillRect(x - w / 2, y - 11 * d, w, 22 * d); g.fillStyle = '#1C1F24'; g.fillText(n, x, y + d);
       if (q.phase === 'strike' || q.phase === 'ask') { g.fillStyle = q.phase === 'strike' ? '#E8442A' : '#F2A900'; g.fillRect(x + w / 2 - 3 * d, y - 16 * d, 8 * d, 8 * d); }
     }
+    // The stops of the barge that is open, in order.
+    const chosen = pick?.type === 'barge' ? s.barges.find((c) => c.id === pick.id) : undefined;
+    chosen?.stops.forEach((t, i) => { const b = get(s, t.dock); if (!b || chosen.stops.findIndex((q) => q.dock === t.dock) !== i) return; const n = chosen.stops.map((q, k) => (q.dock === t.dock ? k + 1 : 0)).filter(Boolean).join(' · '), [x, top] = this.banner(s, at(b.x, b.y)), y = top + (waiting(s, b) ? 0 : 36 * d), w = (n.length * 8 + 18) * d; g.fillStyle = '#1C1F24'; g.fillRect(x - w / 2 - 2 * d, y - 43 * d, w + 4 * d, 28 * d); g.fillStyle = '#F6F3EA'; g.fillRect(x - w / 2, y - 41 * d, w, 24 * d); g.fillStyle = '#1C1F24'; g.fillText(n, x, y - 28 * d); });
+    // How many barges wait at a dock.
+    for (const b of docks(s)) { const n = waiting(s, b); if (!n) continue; const [x, y] = this.banner(s, at(b.x, b.y)); g.fillStyle = '#1C1F24'; g.fillRect(x - 32 * d, y - 13 * d, 64 * d, 26 * d); g.fillStyle = '#F2A900'; g.fillRect(x - 30 * d, y - 11 * d, 60 * d, 22 * d); g.fillStyle = '#1C1F24'; g.fillText(`cola ${n}`, x, y + d); }
     g.textBaseline = 'alphabetic';
   }
   private banner(s: State, i: number): [number, number] { const p = this.cam.screen(X(i), Y(i), s.elev[i]), iso = this.cam.view === 'iso'; return [p[0], p[1] - (iso ? 36 : 12) * this.cam.zoom - 16 * this.dpr]; }

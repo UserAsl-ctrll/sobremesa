@@ -38,6 +38,13 @@ async function run([w, h, d]) {
   const k = await p.evaluate(() => { for (let i = 0; i < 160; i++) { const x = innerWidth / 2 + ((i % 10) - 5) * 20, y = innerHeight / 2 + ((i / 10 | 0) - 8) * 20, q = dique.r.hit(dique.ui.s, x * dique.r.dpr, y * dique.r.dpr); if (q?.type === 'sluice' && document.elementFromPoint(x, y)?.tagName === 'CANVAS') return [x, y]; } return null; });
   if (!k) return no('no hay compuerta que tocar'); else { await p.touchscreen.tap(k[0], k[1]); if (!(await p.evaluate(() => dique.ui.panel === 'canal'))) no('tocar la compuerta no abre el canal'); }
   await check('canal'); await p.tap('#side [data-a=sluices]'); if (await p.evaluate(() => dique.ui.s.canal.gate.join()) !== '2,2,2,2') no('las cuatro compuertas no se abren'); await check('canal-abierto'); await p.evaluate(() => dique.back());
+  // A barge: open its round, tap a stop, change what it picks up, take water to the beach.
+  await p.evaluate(() => dique.ui.act('barge', String(dique.ui.s.barges[0].id))); await p.waitForTimeout(80); await check('barcaza'); await p.tap('#side [data-a=stop][data-v="0"]'); await check('parada');
+  await p.tap('#side [data-a=good][data-v=ore]'); if (await p.evaluate(() => dique.ui.s.barges[0].stops[0].take.includes('ore'))) no('no deja de recoger mineral');
+  // A dock on the canal, already built.
+  await p.evaluate(() => { const u = dique.ui, s = u.s, n = s.buildings.length, pick = u.pick, panel = u.panel; for (let y = 48; y < 58; y++) for (let x = 68; x < 78; x++) if (s.buildings.length === n) { u.tool = { t: 'build', kind: 'dock' }; u.hover = y * 128 + x; u.use(); } const b = s.buildings.at(-1); if (b.kind === 'dock') { b.tier = 2; b.site = null; } u.tool = { t: 'none' }; u.pick = pick; u.panel = panel; u.draw(true); });
+  await p.tap('#side [data-a=addstop]'); if (await p.evaluate(() => dique.ui.s.barges[0].stops.length) !== 3) no('no añade la parada'); await check('tres-paradas'); await p.tap('#side [data-a=unstop]'); if (await p.evaluate(() => dique.ui.s.barges[0].stops.length) !== 2) no('no quita la parada');
+  await p.tap('#side [data-a=ferry]'); if (!(await p.evaluate(() => dique.ui.s.barges[0].stops.some((t) => t.take.includes('water'))))) no('no lleva agua'); await check('reparto'); await p.evaluate(() => dique.back());
   await p.tap('#bar [data-v=zones]'); await check('zones'); await p.evaluate(() => dique.back());
   await p.waitForTimeout(80); await p.tap('[data-a=palette]'); for (let g = 0; g < 6; g++) { await p.evaluate((q) => dique.ui.act('group', String(q)), g); if (!g || g === 5) await check(`pal${g}`); }
   await p.evaluate(() => dique.ui.act('tool', 'road2')); await check('tool'); await p.evaluate(() => dique.back());

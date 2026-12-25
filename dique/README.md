@@ -98,17 +98,24 @@ Lo que lo sostiene:
 
 `health` y `fever`, en `society.ts`, con todos los números en `FEVER`. Viene del lodo en la calle, del contagio de cerca, del frío en casa y de comer solo raciones. En cama se cura en un día y quita mucha menos salud; pasarla protege ocho días. El panel Gente dice de dónde viene hoy y qué ayudaría más (`remedy`), y lleva la cuenta de qué ha muerto cada cual.
 
+## Las barcazas
+
+Todo en `boats.ts`. Cada barcaza da vueltas a sus paradas (`stops`, de dos a seis). En cada una **deja lo que no recoge allí**, a partes iguales con las paradas que quedan, y carga lo que le hayas marcado. No hay más reglas:
+
+- **Cola.** En un muelle cabe una, y desde reforzado, dos. Las demás esperan por orden de llegada y el mapa dice cuántas.
+- **Las compuertas son esclusas.** Pasar gasta agua del tramo de arriba. Abierta del todo no se puede, ni en plena riada, ni con el canal casi seco. Quien abre todo para la riada se queda un rato sin barcos por el canal.
+- **El muelle vende.** Donde una barcaza deja agua o comida, la gente las compra allí mismo y lo cobra la caja. Por mar se llega aunque las puertas estén cerradas.
+- **No sobra.** Solo carga lo que cabe en las paradas que vienen: hasta 60 de cada material, y agua y comida según cuánta gente viva cerca (`pile`). Nadie lleva a un muelle lo que ya está más cerca de su destino (`onward`).
+
+Cuánto cambia, con 16 personas en la playa y las puertas cerradas cinco días, en cuatro partidas: a pie, con su mercado, mueren 82; con la barcaza, 8. Con las puertas abiertas dan casi lo mismo, y ahorra el mercado. En el año entero, siguiendo los consejos (6 partidas en calma y 6 con ataques, 25 días), aguantan 11 de 12, igual que antes de las barcazas.
+
 ## La amenaza se cambia entera
 
 `threat.ts` define `ThreatAdapter` (`spawnVectors`, `attractionSignals`, `attackProfiles`, `onImpact`). Lo que hay ahora son muñecos de prueba de alambre. `useThreat(otro)` los sustituye sin tocar nada más.
 
 ## Simplificado a propósito en esta entrega
 
-- El agua cruda va por tubería invisible, según la presión. Todo lo demás se lleva a mano, en carro o en gabarra.
+- El agua cruda va por tubería invisible, según la presión. Todo lo demás se lleva a mano, en carro o en barcaza.
 - Dentro de un tramo del canal el nivel es el mismo en todas partes. Fuera de él, el agua sí corre casilla a casilla.
-- Hay una ruta de gabarras, entre el muelle y la cantera.
+- Las barcazas no chocan entre ellas ni las atacan.
 - El enfado sale de cada persona. Los grupos no pelean entre ellos: compiten por lo mismo, tus manos y tu caja.
-
-## Entrega 2
-
-1. **Barcos con ruta:** varias paradas, cola en el muelle, carga elegida por parada.

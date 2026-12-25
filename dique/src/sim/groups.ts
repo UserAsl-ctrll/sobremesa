@@ -4,7 +4,7 @@
  * To add a demand: its id in data.ts, one entry in ASKS here, and its place in the list of a topic.
  */
 import { DAY, KIND, N, TOPICS, VITAL, type AskId, type Kind, type Topic } from './data.ts';
-import { foodDays, narrow, waterDays } from './economy.ts';
+import { FED, foodDays, narrow, vends, waterDays } from './economy.ts';
 import { hours } from './time.ts';
 import { gaps, wallShare } from './world.ts';
 
@@ -35,7 +35,7 @@ const more = (r: 'water' | 'meals') => (s: State): Way => { const k = narrow(s, 
 const pct = (v: number) => `${Math.round(v * 100)} %`, whole = (v: number) => String(Math.round(v)), up = (s: State, l: Kind[]) => s.buildings.filter((b) => b.tier > 0 && l.includes(b.kind)).length;
 const sludge = (s: State) => s.buildings.reduce((n, b) => (b.kind === 'purifier' ? Math.max(n, has(b.stock, 'sludge')) : n), 0);
 const curfews = (s: State, what: 'curfew' | 'ration') => s.policy.filter((p) => (what === 'curfew' ? p.curfew : p.ration === 1)).length;
-const close = (s: State, x: number, y: number) => s.buildings.some((b) => b.tier > 0 && b.mode === 'on' && KIND[b.kind].sells?.some((r) => r === 'water' || r === 'meals') && Math.abs(b.x - x) + Math.abs(b.y - y) < 16);
+const close = (s: State, x: number, y: number) => s.buildings.some((b) => b.tier > 0 && b.mode === 'on' && FED.some((r) => vends(s, b, r)) && Math.abs(b.x - x) + Math.abs(b.y - y) < 16);
 /** Where these people live or work with nowhere to eat or drink within reach. */
 function far(s: State, l: Citizen[]): Building | null {
   const n = new Map<Building, number>();

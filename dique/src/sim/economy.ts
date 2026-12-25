@@ -139,6 +139,19 @@ function books(s: State): Books {
   for (const c of [...s.citizens, ...s.carts]) if (c.task) { if (c.task.to) sum(inc, key(c.task.to, c.task.res), c.task.n); if (!c.task.got) sum(out, key(c.task.from, c.task.res), c.task.n); }
   return { inc, out };
 }
+/** Whether some barge picks this up here. What waits for it on the dock is not for anyone else. */
+export const ships = (s: State, b: Building, r: Res) => s.barges.some((g) => g.on && g.stops.some((t) => t.dock === b.id && t.take.includes(r)));
+export const FED: Res[] = ['water', 'meals'];
+/** Whether some barge leaves this here to be eaten or drunk. People buy it at the dock itself, with nobody to carry it. */
+export const feeds = (s: State, b: Building, r: Res) => b.kind === 'dock' && FED.includes(r) && !ships(s, b, r) && s.barges.some((g) => g.on && g.stops.some((t) => t.dock === b.id) && g.stops.some((t) => t.take.includes(r)));
+/** How much of one thing is kept at a dock. Food and water, only for those who live around it: the rest would be missed in town. */
+export function pile(s: State, b: Building, r: Res): number {
+  if (!FED.includes(r)) return 60;
+  return Math.min(60, 8 + 2 * s.citizens.reduce((n, c) => { const h = get(s, c.home); return n + +(!!h && far(h, b) < 20); }, 0));
+}
+/** What the barges that call here are going to leave further on. */
+const asked = (s: State, b: Building, r: Res) => { const ids = new Set<number>(); for (const g of s.barges) if (g.on && g.stops.some((t) => t.dock === b.id && t.take.includes(r))) for (const t of g.stops) if (!t.take.includes(r)) ids.add(t.dock); let n = 0; for (const id of ids) { const z = get(s, id); if (z) n += Math.max(0, pile(s, z, r) - has(z.stock, r)); } return Math.min(40, n); };
+export const vends = (s: State, b: Building, r: Res) => !!KIND[b.kind].sells?.includes(r) || feeds(s, b, r);
 export const stored = (b: Building) => Object.values(b.stock).reduce((n, v) => n + v, 0);
 
 export function needs(s: State, bk = books(s)): Need[] {
@@ -156,13 +169,14 @@ export function needs(s: State, bk = books(s)): Need[] {
     for (const r of k.sells ?? []) if (!produces(b, r)) want(b, r, GOAL, r === 'rations' ? 0.3 : 1.3);
     if (b.kind === 'tower') want(b, 'ammo', 14, 0.9);
     if (b.kind === 'command') { want(b, 'rations', 20, 0.4); want(b, 'parts', 12, 0.35); }
-    if (b.kind === 'dock' && s.barges.some((g) => g.on && g.from === b.id)) for (const r of ['stone', 'ore', 'scrap', 'conductors'] as Res[]) want(b, r, 40, 0.5, 'makers');
-    else if (k.store && stored(b) < k.store) for (const r of RES) if (r !== 'rawWater') want(b, r, b.kind === 'dock' ? 0 : r === 'sludge' ? 30 : 60, 0.22, 'makers');
+    // A dock only asks for what a barge is going to take away.
+    if (b.kind === 'dock') { if (stored(b) < k.store!) for (const r of RES) if (ships(s, b, r)) want(b, r, asked(s, b, r), FED.includes(r) ? 0.9 : 0.5, 'makers'); }
+    else if (k.store && stored(b) < k.store) for (const r of RES) if (r !== 'rawWater') want(b, r, r === 'sludge' ? 30 : 60, 0.22, 'makers');
   }
   return l;
 }
 export function spare(s: State, b: Building, r: Res, bk = books(s)): number {
-  const k = KIND[b.kind], store = b.kind === 'pile' || b.kind === 'command' || b.kind === 'warehouse' || (b.kind === 'dock' && !s.barges.some((g) => g.on && g.from === b.id));
+  const k = KIND[b.kind], store = b.kind === 'pile' || b.kind === 'command' || b.kind === 'warehouse' || (b.kind === 'dock' && !ships(s, b, r) && !feeds(s, b, r));
   if (b.tier === 0 || b.mode === 'quarantine' || (!store && !produces(b, r))) return 0;
   return has(b.stock, r) - (bk.out.get(key(b.id, r)) ?? 0) - b.floor - (k.sells?.includes(r) ? 8 : 0);
 }
@@ -173,6 +187,11 @@ export function nearest(s: State, x: number, y: number, r: Res, n: number): Buil
   let best: Building | null = null, d = 1e9;
   for (const b of s.buildings) if (spare(s, b, r, bk) >= n) { const e = far(b, { x, y }); if (e < d) { d = e; best = b; } }
   return best;
+}
+/** Nobody carries to a dock what is already closer to where the barge would leave it. */
+function onward(s: State, f: Building, b: Building, r: Res): boolean {
+  const d = far(f, b);
+  return s.barges.some((g) => g.on && g.stops.some((t) => t.dock === b.id && t.take.includes(r)) && g.stops.some((t) => { const z = get(s, t.dock); return !!z && !t.take.includes(r) && far(f, z) > d; }));
 }
 /** The best errand for each free pair of hands: what is most missed, less how far it is. */
 export function plan(s: State, free: (Citizen | Cart)[], give: (m: Citizen | Cart, t: Task) => void) {
@@ -185,7 +204,7 @@ export function plan(s: State, free: (Citizen | Cart)[], give: (m: Citizen | Car
     for (const q of l) {
       if (q.n < 1) continue;
       for (const f of src.get(q.res)!) {
-        if (f === q.b) continue;
+        if (f === q.b || (q.b.kind === 'dock' && !q.b.site && !onward(s, f, q.b, q.res))) continue;
         const maker = f.kind === 'pile' || produces(f, q.res), have = spare(s, f, q.res, bk);
         if (have < 1 || (q.only === 'makers' && (!maker || (f.kind !== 'pile' && have < 14)))) continue;
         const n = Math.floor(Math.min(cap, q.n, have)), d = far(m, f) + far(f, q.b);

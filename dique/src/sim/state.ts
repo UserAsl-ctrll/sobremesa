@@ -33,7 +33,13 @@ export interface Citizen extends Mover {
 /** People who remember the same thing and want one thing. `n` is how much of it; `lead` speaks for them; `site` is where their flag stands and `place` where they work, when that is the matter. */
 export interface Group { id: number; topic: Topic; ask: AskId; n: number; half: boolean; phase: 'ask' | 'promise' | 'pact' | 'strike'; since: number; until: number; held: number; lead: number; site: number; place?: Kind }
 export interface Cart extends Mover { charge: number; charging: boolean }
-export interface Barge { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; cargo: Bag; from: number; to: number; phase: 'load' | 'go' | 'unload' | 'back' | 'queue'; wait: number; on: boolean }
+export interface Barge { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; cargo: Bag;
+  /** Where it goes round, and what it picks up at each place. */
+  stops: { dock: number; take: Res[] }[]; at: number;
+  phase: 'sail' | 'queue' | 'dock' | 'lock'; lock: number; wait: number; on: boolean;
+  /** What is still to be left at this stop, and why it does not move. */
+  leave: Bag; stuck: '' | 'route' | 'way' | 'open' | 'surge' | 'dry' | 'lock' | 'full' }
+export const newBarge = (id: number, x: number, y: number, stops: Barge['stops']): Barge => ({ id, x, y, path: [], face: 1, moving: false, cargo: {}, stops, at: 0, phase: 'sail', lock: 0, wait: 0, leave: {}, stuck: '', on: true });
 export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number }
 /** Work on a tile: a road, a wall, a gate or a repair. */
 export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze'; i: number; tier: number; by: number }

@@ -1,8 +1,8 @@
 /** The land, and the outpost already living on it when you arrive. */
-import { DAY, KIND, N, NAMES, WALLS, ZONES, type Bag, type Kind } from './data.ts';
+import { BASIC, DAY, KIND, N, NAMES, WALLS, ZONES, type Bag, type Kind } from './data.ts';
 import { boxes } from './path.ts';
 import { hash, int, next, noise } from './rng.ts';
-import { CANAL, D, FERTILE, PAVE, ROCK, RUINS, SEA, at, isWater, register, type Building, type Citizen, type State } from './state.ts';
+import { CANAL, D, FERTILE, PAVE, ROCK, RUINS, SEA, at, isWater, newBarge, register, type Building, type Citizen, type State } from './state.ts';
 
 /** The outpost sits on three terraces that step down to a quay, with a canal falling through the middle. x goes down to the sea. */
 const T = { x0: 44, y0: 38, x1: 87, y1: 77 }, STREETS = [45, 58], LEVEL = [12, 8, 4, 1];
@@ -143,7 +143,7 @@ export function newWorld(seed: number): State {
   for (const i of [at(62, 74), at(62, 40)]) { s.wall[i] = 2; s.wallHp[i] = WALLS[2].hp; s.gate[i] = 1; }
   const paint = (x0: number, y0: number, x1: number, y1: number, z: number) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!isWater(s, at(x, y))) s.zone[at(x, y)] = z; };
   paint(45, 41, 67, 50, 1); paint(45, 59, 55, 73, 1); paint(56, 54, 67, 62, 4); paint(64, 63, 67, 70, 3); paint(68, 41, 78, 73, 2); paint(79, 44, 86, 68, 5); paint(44, 74, 87, 74, 7); paint(44, 40, 87, 40, 7);
-  s.barges.push({ id: s.id++, x: 86, y: 101, path: [], face: 1, moving: false, cargo: {}, from: d2.id, to: d1.id, phase: 'load', wait: 0, on: true });
+  s.barges.push(newBarge(s.id++, 86, 101, [{ dock: d2.id, take: [...BASIC] }, { dock: d1.id, take: [] }]));
   for (let k = 0; k < 28; k++) { let x = 0, y = 0; do { x = 47 + int(s, 30); y = 44 + int(s, 20); } while (D(s).occ[at(x, y)] || s.wall[at(x, y)] || isWater(s, at(x, y))); person(s, x, y); }
   for (const [x, y] of [[63, 58], [76, 58]]) s.carts.push({ id: s.id++, x, y, path: [], face: 1, moving: false, carry: null, task: null, charge: 70 + int(s, 30), charging: false });
   return s;
