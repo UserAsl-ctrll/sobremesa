@@ -3,7 +3,7 @@ export const N = 128, CHUNK = 16;
 /** 10 ticks are one second at 1x. A day is two minutes. */
 export const DAY = 1200, SEASON_DAYS = 6;
 
-export const RES = ['scrap', 'stone', 'biomass', 'rawWater', 'ore', 'conductors', 'concrete', 'water', 'cells', 'biofuel', 'rations', 'meals', 'parts', 'medkits', 'ammo', 'sludge'] as const;
+export const RES = ['scrap', 'stone', 'biomass', 'rawWater', 'ore', 'conductors', 'concrete', 'water', 'cells', 'biofuel', 'rations', 'meals', 'parts', 'medkits', 'ammo', 'sludge', 'tainted', 'cores'] as const;
 export type Res = (typeof RES)[number];
 export type Bag = Partial<Record<Res, number>>;
 
@@ -24,6 +24,8 @@ export const RES_INFO: Record<Res, { name: string; price: number; color: string 
   medkits: { name: 'Botiquines', price: 8, color: '#D8545A' },
   ammo: { name: 'Munición', price: 4, color: '#B5653A' },
   sludge: { name: 'Lodo', price: 0, color: '#5E5A3C' },
+  tainted: { name: 'Biomasa contaminada', price: 0, color: '#9BB03A' },
+  cores: { name: 'Núcleos de sifón', price: 20, color: '#B9A6FF' },
 };
 
 export const SEASONS = [
@@ -70,7 +72,7 @@ export const KIND: Record<Kind, KindDef> = {
   mixer: k({ name: 'Hormigonera', text: 'Chatarra y piedra, hechas hormigón', w: 2, h: 2, cost: { scrap: 10, stone: 10 }, group: 'Industria', slots: 1, power: 4, recipes: [{ in: { scrap: 2, stone: 2 }, out: { concrete: 4 }, ticks: 60 }], signal: 3 }),
   foundry: k({ name: 'Taller de piezas', text: 'Piezas para reparar y mejorar', w: 2, h: 2, cost: { concrete: 12 }, group: 'Industria', slots: 1, power: 4, recipes: [{ in: { scrap: 2, ore: 1 }, out: { parts: 2 }, ticks: 80 }], business: true, signal: 3 }),
   cellfab: k({ name: 'Fábrica de células', text: 'Para levantar placas y arreglar las gastadas', w: 2, h: 2, cost: { concrete: 14, parts: 6 }, group: 'Industria', slots: 1, power: 5, recipes: [{ in: { ore: 2, conductors: 2 }, out: { cells: 1 }, ticks: 110 }], signal: 2 }),
-  digester: k({ name: 'Digestor', text: 'Lodo y biomasa, hechos combustible', w: 2, h: 2, cost: { concrete: 10, parts: 2 }, group: 'Industria', slots: 1, power: 1, recipes: [{ in: { sludge: 2, biomass: 2 }, out: { biofuel: 2 }, ticks: 80 }], signal: 2 }),
+  digester: k({ name: 'Digestor', text: 'Hace combustible con lodo y biomasa, y limpia la biomasa contaminada', w: 2, h: 2, cost: { concrete: 10, parts: 2 }, group: 'Industria', slots: 1, power: 1, recipes: [{ in: { sludge: 2, biomass: 2 }, out: { biofuel: 2 }, ticks: 80 }, { in: { tainted: 3 }, out: { biomass: 3, biofuel: 1 }, ticks: 80 }], signal: 2 }),
   armory: k({ name: 'Armería', text: 'Munición para las torres', w: 2, h: 2, cost: { concrete: 12, parts: 4 }, group: 'Defensa', slots: 1, power: 2, recipes: [{ in: { parts: 1, scrap: 1 }, out: { ammo: 6 }, ticks: 90 }], business: true, signal: 2 }),
   warehouse: k({ name: 'Almacén', text: 'Guarda lo que sobra, cerca de donde hace falta', w: 3, h: 2, cost: { concrete: 12 }, group: 'Industria', store: 320 }),
   dock: k({ name: 'Muelle', text: 'Donde cargan y descargan las barcazas', w: 2, h: 2, cost: { concrete: 10, scrap: 6 }, group: 'Industria', store: 200, needs: 'water' }),

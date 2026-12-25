@@ -2,6 +2,7 @@
 import { DAY, KEEP, KIND, RES, RES_INFO, SEASONS, TIERS, VITAL, type Kind, type Recipe, type Res } from './data.ts';
 import { add, at, float, get, has, make, move, note, say, total, use, type Building, type Cart, type Citizen, type State, type Task, type Town } from './state.ts';
 import { seasonOf, sunOf } from './time.ts';
+import { dim, quiet, siphons } from './wild.ts';
 import { POWER, rents } from './valley.ts';
 import { noise } from './rng.ts';
 import { mark } from './chronicle.ts';
@@ -41,13 +42,15 @@ export function powerNeed(s: State, b: Building): number {
 }
 export function grid(s: State) {
   const sun = sunOf(s) * SEASONS[seasonOf(s)].solar * (s.storm > 0 ? 0.3 : 1) * +!s.blackout, wind = windOf(s) * +!s.blackout, max = batteryMax(s);
+  const gloom = siphons(s), dark = gloom.length || quiet(s) ? s.buildings.filter((b) => dim(s, b, gloom)) : [];
   let solar = 0, air = 0, demand = 0;
   for (const b of s.buildings) {
-    if (runs(b) && b.kind === 'solar') solar += KIND.solar.gen! * sun * (b.cond / 100) * TIERS[b.tier].eff;
+    if (b.spore && b.kind !== 'greenhouse') { /* Under the spores nothing shines. */ }
+    else if (runs(b) && b.kind === 'solar') solar += KIND.solar.gen! * sun * (b.cond / 100) * TIERS[b.tier].eff;
     else if (runs(b) && b.kind === 'mill') { b.eff = millOf(s, b); air += KIND.mill.gen! * b.eff * TIERS[b.tier].eff; }
     else if (runs(b) && b.kind === 'turbine') air += KIND.turbine.gen! * wind * TIERS[b.tier].eff;
     else if (runs(b) && b.tier >= 3 && b.kind !== 'battery') solar += b.w * b.h * 0.35 * sun;
-    demand += powerNeed(s, b);
+    if (!dark.includes(b)) demand += powerNeed(s, b);
   }
   let supply = solar + air + (rents(s, 'grid') && !s.blackout ? POWER : 0), burn = 0, left = supply - demand;
   s.battery = Math.min(s.battery, max);
@@ -64,6 +67,7 @@ export function grid(s: State) {
   }
   let rest = supply;
   for (let p = 5; p >= 0; p--) for (const b of s.buildings) if (b.priority * 2 + +VITAL.includes(b.kind) === p) {
+    if (dark.includes(b)) { b.power = 0; continue; }
     const n = powerNeed(s, b);
     if (n === 0) { b.power = runs(b) && KIND[b.kind].power ? (rest > 0 ? 1 : 0) : 1; continue; }
     b.power = Math.max(0, Math.min(1, rest / n)); rest -= Math.min(rest, n);
@@ -78,6 +82,7 @@ function pick(b: Building): Recipe | null {
   if (!l) return null;
   // With no light or water, the kitchen falls back to rations.
   if (b.kind === 'bakery') b.recipe = (b.power < 0.3 || has(b.stock, 'water') < 2) && has(b.stock, 'biomass') >= 5 && has(b.stock, 'meals') < 4 ? 1 : 0;
+  if (b.kind === 'digester') b.recipe = +(has(b.stock, 'tainted') >= 3);
   return l[b.recipe] ?? l[0];
 }
 export function produce(s: State, slow: (id: number) => number) {
@@ -88,8 +93,8 @@ export function produce(s: State, slow: (id: number) => number) {
     if (!runs(b)) { b.eff = 0; b.why = b.tier === 0 ? '' : b.mode === 'pause' ? 'En pausa' : 'En cuarentena'; continue; }
     const lack = (Object.keys(q.in) as Res[]).find((r) => has(b.stock, r) < q.in[r]!), full = (Object.keys(q.out) as Res[]).find((r) => r !== 'sludge' && has(b.stock, r) >= OUT_CAP);
     // Machines keep turning slowly while whoever runs them is out for lunch.
-    const labor = !k.slots ? 1 : b.staff ? 0.35 + 0.65 * Math.min(1, b.present / k.slots) : 0, light = b.recipe === 1 || !k.power ? 1 : b.power;
-    b.why = depthAt(s, b) > WET ? 'Inundado' : lack ? `Falta ${RES_INFO[lack].name.toLowerCase()}` : full ? `Lleno de ${RES_INFO[full].name.toLowerCase()}` : light < 0.15 ? 'Sin luz' : labor === 0 ? 'Sin nadie' : '';
+    const labor = !k.slots ? 1 : b.staff ? 0.35 + 0.65 * Math.min(1, b.present / k.slots) : 0, light = (b.recipe === 1 && b.kind === 'bakery') || !k.power ? 1 : b.power;
+    b.why = depthAt(s, b) > WET ? 'Inundado' : b.spore ? 'Esporas' : lack ? `Falta ${RES_INFO[lack].name.toLowerCase()}` : full ? `Lleno de ${RES_INFO[full].name.toLowerCase()}` : light < 0.15 ? 'Sin luz' : labor === 0 ? 'Sin nadie' : '';
     if (b.why) { b.eff = 0; continue; }
     let e = labor * light * TIERS[b.tier].eff * b.throttle * slow(b.id);
     if (PIPED.has(b.kind)) e *= 0.45 + 0.55 * pressure(s, b);
@@ -188,7 +193,7 @@ export function needs(s: State, bk = books(s)): Need[] {
     if (b.site) for (const r of Object.keys(b.site.need) as Res[]) want(b, r, b.site.need[r]!, b.tier ? 0.9 : 1, undefined, true);
     if (!runs(b)) continue;
     const k = KIND[b.kind];
-    for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if (q === k.recipes![0] && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * 5), b.kind === 'bakery' || b.kind === 'purifier' || b.kind === 'clinic' ? 1.35 : 1);
+    for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if ((q === k.recipes![0] || b.kind === 'digester') && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * 5), b.kind === 'bakery' || b.kind === 'purifier' || b.kind === 'clinic' ? 1.35 : 1);
     for (const r of k.sells ?? []) if (!produces(b, r)) want(b, r, GOAL, r === 'rations' ? 0.3 : 1.3);
     if (b.kind === 'tower') want(b, 'ammo', 14, 0.9);
     if (b.kind === 'command') { want(b, 'rations', 20, 0.4); want(b, 'parts', 12, 0.35); }

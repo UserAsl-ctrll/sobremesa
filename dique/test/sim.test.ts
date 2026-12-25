@@ -5,7 +5,8 @@ import { GAPS, newWorld, cannotPlace } from '../src/sim/world.ts';
 import { build, downgrade, lay, load, requisition, salvage, save, setGate, step, upgrade } from '../src/sim/sim.ts';
 import { at, cashTotal, has, isWater, total, D, type State } from '../src/sim/state.ts';
 import { route } from '../src/sim/path.ts';
-import { launch, synthetic, threat, useThreat } from '../src/sim/threat.ts';
+import { launch, threat, useThreat } from '../src/sim/threat.ts';
+import { synthetic } from './dummies.ts';
 import { disperse, listen, remember } from '../src/sim/society.ts';
 
 const run = (s: State, n: number) => { for (let k = 0; k < n; k++) step(s); return s; };
@@ -20,7 +21,7 @@ test('the outpost starts alive and whole, with any seed', () => {
     const camp = s.buildings.find((b) => b.kind === 'quarry')!;
     assert.ok(route(s, 62, 58, camp.x, camp.y, 2, 2), `semilla ${seed}: no se llega a la cantera`);
     const d = s.buildings.filter((b) => b.kind === 'dock'); assert.ok(route(s, s.barges[0].x, s.barges[0].y, d[0].x, d[0].y, 2, 2, 'boat'), `semilla ${seed}: el canal está cortado`);
-    for (const v of synthetic.spawnVectors(s)) assert.ok(route(s, v.x, v.y, 58, 54, 3, 3, 'foe'), `semilla ${seed}: nadie puede llegar desde ${v.x},${v.y}`);
+    for (const v of synthetic.spawnVectors(s, '')) assert.ok(route(s, v.x, v.y, 58, 54, 3, 3, 'foe'), `semilla ${seed}: nadie puede llegar desde ${v.x},${v.y}`);
     books(s);
   }
 });
@@ -60,8 +61,8 @@ test('a stronger wall holds longer, and any adapter can attack', () => {
     for (let i = 0; i < s.wall.length; i++) if (s.wall[i]) { s.wall[i] = t; s.wallHp[i] = WALLS[t].hp; }
     seal(s, t); launch(s, 14, 0); let k = 0; while (k < 1100 && !(s.wave?.breaches)) { step(s); k++; } return k;
   };
-  const weak = holds(1), strong = holds(3); assert.ok(strong > weak + 60, `${weak} y ${strong}`);
-  const old = threat(); let hits = 0;
+  const old = threat(); useThreat(synthetic); const weak = holds(1), strong = holds(3); assert.ok(strong > weak + 60, `${weak} y ${strong}`);
+  let hits = 0;
   useThreat({ ...synthetic, id: 'propio', compose: (n) => Array(n).fill('WallBreaker'), onImpact: () => { hits++; } });
   const s = newWorld(2); seal(s, 2); launch(s, 6, 0); run(s, 900); useThreat(old); assert.ok(hits > 0);
 });

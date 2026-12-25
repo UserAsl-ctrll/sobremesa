@@ -1,6 +1,7 @@
 /** A* over the grid, in eight directions. One call answers "how do I get next to this rectangle". */
 import { N, ROADS, SEASONS } from './data.ts';
 import { D, X, Y, at, inside, isWater, type State } from './state.ts';
+import { reachOf } from './hydro.ts';
 import { hourOf, seasonOf } from './time.ts';
 
 // 64 bits on purpose: with 32, rounding made a long way look shorter than itself and the search never ended.
@@ -23,7 +24,8 @@ function pop(): number {
   return top;
 }
 
-export type Walker = 'person' | 'cart' | 'foe' | 'boat';
+export type Walker = 'person' | 'cart' | 'foe' | 'boat' | 'climb' | 'wade';
+const wild = (who: Walker) => who === 'foe' || who === 'climb' || who === 'wade';
 export function gateShut(s: State, i: number): boolean {
   const v = s.gate[i];
   if (!v) return false;
@@ -35,8 +37,10 @@ export function cost(s: State, i: number, who: Walker, season = SEASONS[seasonOf
   const d = D(s);
   if (who === 'boat') return isWater(s, i) ? 1 : Infinity;
   const r = s.road[i];
+  if (who === 'climb' && !isWater(s, i)) return (d.occ[i] ? 4 : 1) + (s.wallHp[i] > 0 ? 3 : 0);
+  if (who === 'wade' && isWater(s, i)) return 1;
   if (isWater(s, i) && r !== 4) return Infinity;
-  if (who === 'foe') return (d.occ[i] ? 14 : 1) + s.flood[i] * 10 + (s.wallHp[i] > 0 && s.gate[i] !== 1 && s.gate[i] !== 2 ? 6 + s.wallHp[i] / 12 : 0);
+  if (wild(who)) return (d.occ[i] ? 14 : 1) + s.flood[i] * 10 + (s.wallHp[i] > 0 && s.gate[i] !== 1 && s.gate[i] !== 2 ? 6 + s.wallHp[i] / 12 : 0);
   if (d.occ[i]) return Infinity;
   if (s.wallHp[i] > 0 && (!s.gate[i] || gateShut(s, i))) return Infinity;
   let c: number = ROADS[r].cost;
@@ -69,7 +73,7 @@ export function boxes(s: State, x: number, y: number, w: number, h: number): boo
 }
 /** From (sx, sy) to any tile touching the rectangle. With `into`, to the tile itself. Null when there is no way. */
 export function route(s: State, sx: number, sy: number, x: number, y: number, w: number, h: number, who: Walker = 'person', into = false): number[] | null {
-  const start = at(Math.round(sx), Math.round(sy)), season = SEASONS[seasonOf(s)], min = who === 'boat' || who === 'foe' ? 1 : 0.55;
+  const start = at(Math.round(sx), Math.round(sy)), season = SEASONS[seasonOf(s)], min = who === 'boat' || wild(who) ? 1 : 0.55;
   const done = (i: number) => {
     const u = X(i), v = Y(i), dx = u < x ? x - u : u >= x + w ? u - x - w + 1 : 0, dy = v < y ? y - v : v >= y + h ? v - y - h + 1 : 0;
     return into ? dx + dy === 0 : dx + dy === 1 || (dx + dy === 0 && who !== 'person' && who !== 'cart');
@@ -91,7 +95,9 @@ export function route(s: State, sx: number, sy: number, x: number, y: number, w:
       if (c === Infinity) continue;
       const up = who === 'boat' ? 0 : climb(s, i, j);
       // A drop needs a ramp, or wooden steps that no cart can take.
-      if (up > (who === 'cart' ? 1 : 2) && !(who !== 'cart' && up < 6 && k < 4 && (s.road[i] === 5 || s.road[j] === 5))) continue;
+      // From one basin to the next only through an open sluice.
+      if (who === 'wade' && up <= 4 && (isWater(s, i) || isWater(s, j))) { const a = reachOf(s, i), b = reachOf(s, j); if (a !== b && isWater(s, i) && isWater(s, j) && !s.canal.gate[a < 0 ? b : b < 0 ? a : Math.min(a, b)]) continue; }
+      else if (up > (who === 'cart' ? 1 : 2) && !(who !== 'cart' && up < 6 && k < 4 && (s.road[i] === 5 || s.road[j] === 5))) continue;
       if (k > 3 && (cost(s, at(a, v), who, season) === Infinity || cost(s, at(u, b), who, season) === Infinity)) continue;
       const n = base + (k > 3 ? 1.4 : 1) * c + up * 1.2;
       if (stamp[j] === run && g[j] <= n + 1e-6) continue;

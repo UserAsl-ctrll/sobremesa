@@ -4,6 +4,7 @@ import { boxes } from './path.ts';
 import { firstLife } from './valley.ts';
 import { hash, int, next, noise } from './rng.ts';
 import { CANAL, D, FERTILE, PAVE, ROCK, RUINS, SEA, at, isWater, newBarge, register, type Building, type Citizen, type State } from './state.ts';
+import { fresh } from './wild.ts';
 
 /** The outpost sits on three terraces that step down to a quay, with a canal falling through the middle. x goes down to the sea. */
 const T = { x0: 44, y0: 38, x1: 87, y1: 77 }, STREETS = [45, 58], LEVEL = [12, 8, 4, 1];
@@ -50,7 +51,7 @@ export function blank(seed: number): State {
   return {
     v: 1, seed, rng: seed | 0, tick: Math.floor(DAY * 0.3), id: 1,
     elev: new Uint8Array(n), ground: new Uint8Array(n), tree: new Uint8Array(n), road: new Uint8Array(n), wall: new Uint8Array(n), wallHp: new Float32Array(n), gate: new Uint8Array(n), zone: new Uint8Array(n), traffic: new Float32Array(n), life: new Uint8Array(n), green: 0, chapter: 0, tend: true, free: false, corp: null,
-    buildings: [], citizens: [], carts: [], barges: [], towns: [], skiffs: [], side: seed % 3, news: DAY * 4.6, raiders: [], prowl: DAY * 7, front: 0, harbor: false, foes: [], works: [], fallen: [], holes: [],
+    buildings: [], citizens: [], carts: [], barges: [], towns: [], skiffs: [], side: seed % 3, news: DAY * 4.6, raiders: [], prowl: DAY * 7, front: 0, harbor: false, foes: [], omen: null, wild: fresh(), works: [], fallen: [], holes: [],
     treasury: 900, tax: 0.12, subsidy: 0, cap: 2, wage: 9, crew: { haul: 9, build: 3, guard: 3 },
     policy: ZONES.map(() => ({ curfew: false, ration: 0 as const, tax: 0, repair: 1 })),
     battery: 6000, grid: { supply: 0, demand: 0, solar: 0, wind: 0, burn: 0, ratio: 1 },
