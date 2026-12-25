@@ -21,7 +21,10 @@ export interface Building {
 /** A building that was lost to an attack, kept where it stood. `share` is how much of its main product it made. */
 export interface Fallen { id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; t: number; share: number }
 export type Job = 'haul' | 'build' | 'guard' | 'work';
-export interface Memory { kind: MemoryKind; t: number; n: number }
+/** `told` is who they heard it from, if they were not there; `by` is the entry of the chronicle it comes from. */
+export interface Memory { kind: MemoryKind; t: number; n: number; told?: string; by?: number }
+/** A line of the chronicle. `why` is the entry that caused it, or 0. */
+export interface Entry { id: number; t: number; tag: string; text: string; tone: 'info' | 'good' | 'bad'; why: number; x: number; y: number; n?: number }
 export interface Task { kind: 'haul'; from: number; to: number; res: Res; n: number; got: boolean }
 export interface Mover { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; carry: { res: Res; n: number } | null; task: Task | null }
 export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store' | 'meet' | 'board';
@@ -37,7 +40,7 @@ export interface Citizen extends Mover {
   aboard?: number;
 }
 /** People who remember the same thing and want one thing. `n` is how much of it; `lead` speaks for them; `site` is where their flag stands and `place` where they work, when that is the matter. */
-export interface Group { id: number; topic: Topic; ask: AskId; n: number; half: boolean; phase: 'ask' | 'promise' | 'pact' | 'strike'; since: number; until: number; held: number; lead: number; site: number; place?: Kind }
+export interface Group { id: number; topic: Topic; ask: AskId; n: number; half: boolean; phase: 'ask' | 'promise' | 'pact' | 'strike'; since: number; until: number; held: number; lead: number; site: number; place?: Kind; /** The law they want gone, and their entry in the chronicle. */ law?: string; ev?: number }
 export interface Cart extends Mover { charge: number; charging: boolean }
 export interface Barge { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; cargo: Bag;
   /** Where it goes round, and what it picks up at each place. */
@@ -86,9 +89,13 @@ export interface State {
   side: number; news: number;
   /** When raiders may come again, when a storm seen coming will break (0 if none), and whether the barges keep to the coast. */
   prowl: number; front: number; harbor: boolean;
-  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number } | null;
+  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; ev?: number } | null;
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
   legitimacy: number;
+  /** Laws in force (`ev` is their entry in the chronicle), the one being voted on, who decides, until when nothing can be changed, and what each current thinks of you. */
+  laws: { id: string; since: number; ev: number }[]; bill: { id: string; at: number } | null; charter: string; settle: number; trust: Record<string, number>;
+  /** What happened and why, and the field notes it has earned. */
+  chron: Entry[]; notes: string[];
   /** Groups, when each topic may gather again, and when force was last used. */
   groups: Group[]; quiet: Partial<Record<Topic, number>>; forced: number;
   /** Everything ever made and ever used up, so the books can be checked. */

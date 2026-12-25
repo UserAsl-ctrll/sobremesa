@@ -15,6 +15,10 @@ import { ruin, threats } from './threat.ts';
 import { dayOf, hourOf, seasonOf } from './time.ts';
 import { ABROAD, cannotPlace, isles, person, place, newWorld } from './world.ts';
 import { int, next } from './rng.ts';
+import { died, mark, watch } from './chronicle.ts';
+import { politics, toll } from './politics.ts';
+import { CHARTERS, LAWS, rule } from './rules.ts';
+import { rumors } from './rumor.ts';
 
 export function step(s: State) {
   if (s.lost) return;
@@ -26,12 +30,14 @@ export function step(s: State) {
   people(s); boats(s); towns(s); atSea(s);
   threats(s);
   if (s.shut && !s.foes.length && t % 20 === 0) reopen(s);
-  if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); groups(s); }
+  if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); politics(s); groups(s); watch(s); }
+  if (t % 30 === 15) rumors(s);
   if (t % 30 === 0) { staff(s); health(s); wear(s); passAway(s); }
   if (t % 60 === 0) for (let i = 0; i < N * N; i++) if (s.traffic[i]) s.traffic[i] = s.traffic[i] < 0.05 ? 0 : s.traffic[i] * 0.965;
   if (t % 10 === 0) { for (const f of [s.flowIn, s.flowOut]) for (const r of Object.keys(f) as Res[]) f[r]! *= 1 - 10 / DAY; s.floats = s.floats.filter((f) => t - f.t < 40); }
   if (t % DAY === Math.floor(DAY / 3)) payday(s);
   if (t % DAY === Math.floor(DAY / 4)) dawn(s);
+  if (t % DAY === Math.floor(DAY / 2)) toll(s);
   if (s.front && t >= s.front) { s.front = 0; storm(s); }
   if (s.blackout > 0 && --s.blackout === 0) say(s, 'Vuelve la luz', 'good');
   if (s.storm > 0 && --s.storm === 0) say(s, 'Pasa el temporal', 'good');
@@ -94,14 +100,14 @@ function dawn(s: State) {
   // The thaw and the autumn rains bring the river down. The first one comes early and small.
   if (d === 3) surge(s, 0.4, 220); else if (d > 5 && q % 2 === 0 && next(s) < 0.28) surge(s);
   if (free > 0 && s.legitimacy > 55 && foodDays(s) > 1 && waterDays(s) > 0.6 && s.unrest.stage < 3) {
-    const n = Math.min(free, 1 + int(s, s.legitimacy > 75 ? 3 : 2));
+    const n = Math.min(free, Math.round((1 + int(s, s.legitimacy > 75 ? 3 : 2)) * rule(s, 'growth')));
     for (let k = 0; k < n; k++) person(s, 62, 78);
     say(s, n === 1 ? 'Llega una persona nueva' : `Llegan ${n} personas nuevas`, 'good', 62, 78);
   }
   for (const [k, ok, text] of [['week', d > 7, 'Una semana en pie'], ['forty', s.citizens.length >= 40, 'Ya son cuarenta'], ['green', s.buildings.filter((b) => b.tier === 4).length >= 3, 'Tres vergeles'], ['year', d > 24, 'Un año entero'], ['friends', s.towns.filter(friend).length > 1, 'Dos aldeas amigas']] as const) if (ok && !s.done.includes(k)) { s.done.push(k); say(s, `Logro: ${text}`, 'good'); }
 }
 export function storm(s: State) {
-  s.storm = DAY * 0.6; surge(s, 0.35, Math.round(nextSize(s) * 0.7));
+  mark(s, 'storm', 'Llega un temporal', 'bad'); s.storm = DAY * 0.6; surge(s, 0.35, Math.round(nextSize(s) * 0.7));
   say(s, 'Temporal: menos sol, más viento y mar brava', 'bad');
   // The surge reaches low ground near the sea unless there is a wall in front.
   for (const b of [...s.buildings]) if (!KIND[b.kind].away) for (let d = 1; d < 9; d++) {
@@ -119,7 +125,7 @@ function wear(s: State) {
     if (b.kind === 'pile') { if (Object.values(b.stock).every((n) => n < 0.01)) { s.buildings.splice(s.buildings.indexOf(b), 1); unregister(s, b); } continue; }
     if (b.tier === 0) continue;
     if (b.kind === 'solar') b.cond = Math.max(0, b.cond - 3.2 * k * (s.storm > 0 ? 3 : 1));
-    if (b.tier >= 3 && !b.site) { const z = b.bio; b.bio = Math.min(100, b.bio + 11 * growth * k); if (z < 60 && b.bio >= 60 && b.tier === 3) say(s, `${KIND[b.kind].name}: ya puede ser vergel`, 'good', b.x, b.y); }
+    if (b.tier >= 3 && !b.site) { const z = b.bio; b.bio = Math.min(100, b.bio + 11 * growth * rule(s, 'bio') * k); if (z < 60 && b.bio >= 60 && b.tier === 3) say(s, `${KIND[b.kind].name}: ya puede ser vergel`, 'good', b.x, b.y); }
     // Left alone, the green breaks the concrete.
     if (b.tier === 4 && b.bio >= 100) b.hp = Math.max(1, b.hp - 12 * k);
     else if (b.tier === 1) b.hp = Math.max(b.maxHp * 0.4, b.hp - 5 * k);
@@ -132,7 +138,8 @@ function passAway(s: State) {
     s.treasury += c.cash; s.dead++; s.died[cause] = (s.died[cause] ?? 0) + 1;
     s.citizens.splice(s.citizens.indexOf(c), 1);
     say(s, `Muere ${c.name}, ${CAUSES[cause]}`, 'bad', Math.round(c.x), Math.round(c.y));
-    for (const q of s.citizens) if (q.home === c.home || q.work === c.work && c.work) remember(s, q, 'death');
+    const ev = died(s, cause, CAUSES[cause], Math.round(c.x), Math.round(c.y));
+    for (const q of s.citizens) if (q.home === c.home || q.work === c.work && c.work) remember(s, q, 'death', ev);
   }
   if (!s.citizens.length) { s.lost = true; say(s, 'No queda nadie', 'bad'); }
 }
@@ -241,6 +248,8 @@ export function load(text: string): State {
   o.wallHp = dense(o.wallHp); o.traffic = dense(o.traffic);
   // Games saved before ruins were remembered. It goes first: raising the villages below already asks for them.
   o.fallen ??= []; o.holes ??= [];
+  // Games saved before there were laws. One written by hand since then may also be gone from the data.
+  o.laws = (o.laws ?? []).filter((l: { id: string }) => LAWS.some((q) => q.id === l.id)); o.bill ??= null; if (o.bill && !LAWS.some((q) => q.id === o.bill.id)) o.bill = null; if (!CHARTERS.some((q) => q.id === o.charter)) o.charter = CHARTERS[0].id; o.settle ??= 0; o.trust ??= {}; o.chron ??= []; o.notes ??= [];
   // Games saved before the canal had four basins.
   o.canal ??= { level: [o.pond ?? 70, 60, 60, 60], gate: [o.sluice ?? 1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] }; o.surge ??= null; o.surges ??= 0; o.shut ??= null; delete o.pond; delete o.sluice; o.flood = dense(o.flood ?? []);
   // Games saved before groups existed.

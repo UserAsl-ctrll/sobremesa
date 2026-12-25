@@ -3,6 +3,8 @@ import { DAY, KEEP, KIND, RES, RES_INFO, SEASONS, TIERS, VITAL, type Kind, type 
 import { add, at, float, get, has, make, move, note, say, total, use, type Building, type Cart, type Citizen, type State, type Task, type Town } from './state.ts';
 import { seasonOf, sunOf } from './time.ts';
 import { noise } from './rng.ts';
+import { mark } from './chronicle.ts';
+import { rule } from './rules.ts';
 import { REACH, WET, basin, depthAt, millOf, soil, waterOf } from './hydro.ts';
 import { plea, townOf, wanted } from './trade.ts';
 
@@ -33,7 +35,8 @@ export function powerNeed(s: State, b: Building): number {
   if (!runs(b)) return 0;
   const k = KIND[b.kind], base = k.power + (b.kind === 'habitat' ? SEASONS[seasonOf(s)].cold * 1.2 : 0);
   const idle = k.recipes && b.eff === 0 && b.why !== 'Sin luz' ? 0.2 : 1;
-  return base * (b.tier >= 3 ? 0.6 : 1) * idle * (k.recipes ? 0.3 + 0.7 * b.throttle : 1);
+  const law = b.kind === 'habitat' ? rule(s, 'homes') : k.group === 'Industria' ? Math.min(1, rule(s, 'industry')) : 1;
+  return base * law * (b.tier >= 3 ? 0.6 : 1) * idle * (k.recipes ? 0.3 + 0.7 * b.throttle : 1);
 }
 export function grid(s: State) {
   const sun = sunOf(s) * SEASONS[seasonOf(s)].solar * (s.storm > 0 ? 0.3 : 1) * +!s.blackout, wind = windOf(s) * +!s.blackout, max = batteryMax(s);
@@ -91,6 +94,7 @@ export function produce(s: State, slow: (id: number) => number) {
     if (PIPED.has(b.kind)) e *= 0.45 + 0.55 * pressure(s, b);
     if (b.kind === 'greenhouse') e *= season.growth * (1 + SOIL * soil(s, b.x, b.y, b.w, b.h));
     if (b.kind === 'pump') e *= waterOf(s, b);
+    e *= b.kind === 'greenhouse' ? rule(s, 'farm') : b.kind === 'pump' || b.kind === 'purifier' ? rule(s, 'water') : k.group === 'Industria' || b.kind === 'armory' ? rule(s, 'industry') : 1;
     b.eff = e; b.cycle += e / q.ticks;
     if (b.cycle < 1) continue;
     b.cycle -= 1;
@@ -98,7 +102,7 @@ export function produce(s: State, slow: (id: number) => number) {
     for (const r of Object.keys(q.out) as Res[]) make(s, b.stock, r, q.out[r]!);
     const top = (Object.keys(q.out) as Res[])[0];
     if (top && ['concrete', 'meals', 'parts', 'cells', 'medkits', 'ammo'].includes(top)) float(s, b.x + b.w / 2, b.y, `+${q.out[top]} ${RES_INFO[top].name}`, 'good');
-    if (has(b.stock, 'sludge') > 30) { use(s, b.stock, 'sludge', 10); float(s, b.x, b.y, 'Vierte lodo', 'bad'); say(s, 'La depuradora vierte lodo: enferma a la gente. Falta un digestor', 'bad', b.x, b.y); s.unrest.calm = 0; s.spill = s.tick; }
+    if (has(b.stock, 'sludge') > 30) { use(s, b.stock, 'sludge', 10); float(s, b.x, b.y, 'Vierte lodo', 'bad'); say(s, 'La depuradora vierte lodo: enferma a la gente. Falta un digestor', 'bad', b.x, b.y); s.unrest.calm = 0; if (!spilled(s)) mark(s, 'spill', 'El lodo llega a la calle', 'bad', 0, b.x, b.y); s.spill = s.tick; }
   }
 }
 export const spilled = (s: State) => s.tick - s.spill < DAY;
@@ -117,7 +121,7 @@ export function pipes(s: State) {
 const GOAL = 24;
 export function prices(s: State) {
   for (const b of s.buildings) for (const r of KIND[b.kind].sells ?? []) {
-    const base = RES_INFO[r].price, want = base * Math.min(s.cap, Math.max(0.8, 1 + ((GOAL / 2 - has(b.stock, r)) / GOAL) * 2.4));
+    const base = RES_INFO[r].price, want = base * Math.min(s.cap, rule(s, 'price') * Math.max(0.8, 1 + ((GOAL / 2 - has(b.stock, r)) / GOAL) * 2.4));
     b.prices[r] = (b.prices[r] ?? base) * 0.7 + want * 0.3;
   }
 }

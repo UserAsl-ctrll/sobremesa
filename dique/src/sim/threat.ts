@@ -6,6 +6,8 @@ import { DAY, KIND } from './data.ts';
 import { route } from './path.ts';
 import { heap } from './agents.ts';
 import { fell } from './repair.ts';
+import { lately, mark } from './chronicle.ts';
+import { rule } from './rules.ts';
 import { remember } from './society.ts';
 import { D, X, Y, at, float, get, has, isWater, say, unregister, use, type Building, type Foe, type State } from './state.ts';
 import { next } from './rng.ts';
@@ -39,6 +41,7 @@ export const threat = () => adapter;
 /** Noise, light and heat of the whole place. The bigger it is, the bigger what comes. */
 export const signature = (s: State) => Math.round(s.buildings.reduce((n, b) => n + (b.tier > 0 ? adapter.attraction(s, b) : 0), 0) + s.grid.burn * 0.6);
 
+const SIDES = ['sur', 'norte', 'lado de la playa'];
 export function launch(s: State, size: number, side = Math.floor(next(s) * 3)) {
   const v = adapter.spawnVectors(s), o = v[side % v.length];
   let k = 0;
@@ -48,9 +51,9 @@ export function launch(s: State, size: number, side = Math.floor(next(s) * 3)) {
     const q = adapter.profiles[p];
     s.foes.push({ id: s.id++, x, y, hp: q.hp, maxHp: q.hp, profile: p, path: [], repath: 0, hit: 0, born: s.tick, goal: 0 });
   }
-  s.wave = { killed: 0, breaches: 0, total: s.foes.length };
+  s.wave = { killed: 0, breaches: 0, total: s.foes.length, ev: mark(s, 'wave', `Atacan ${s.foes.length} por el ${SIDES[side % 3]}`, 'bad', 0, o.x, o.y) };
   s.alarm = s.tick;
-  say(s, `Intrusión por el ${['sur', 'norte', 'lado de la playa'][side % 3]}`, 'bad', o.x, o.y);
+  say(s, `Intrusión por el ${SIDES[side % 3]}`, 'bad', o.x, o.y);
 }
 export function strike(s: State, i: number, dmg: number) {
   if (s.wallHp[i] <= 0) return;
@@ -63,7 +66,8 @@ export function strike(s: State, i: number, dmg: number) {
   s.wallHp[i] = 0; s.wall[i] = 0; s.gate[i] = 0;
   if (s.wave) s.wave.breaches++;
   float(s, X(i), Y(i), 'Brecha', 'bad'); say(s, 'Han abierto una brecha', 'bad', X(i), Y(i));
-  for (const c of s.citizens) if (Math.abs(c.x - X(i)) + Math.abs(c.y - Y(i)) < 16) remember(s, c, 'breach');
+  const ev = lately(s, ['breach'], 0.3) || mark(s, 'breach', 'Abren una brecha en el muro', 'bad', s.wave?.ev ?? 0, X(i), Y(i));
+  for (const c of s.citizens) if (Math.abs(c.x - X(i)) + Math.abs(c.y - Y(i)) < 16) remember(s, c, 'breach', ev);
 }
 export function ruin(s: State, b: Building) {
   const bag = { ...b.stock };
@@ -86,7 +90,7 @@ function goal(s: State, f: Foe): Building | null {
   return best;
 }
 export function threats(s: State) {
-  if (s.autoWaves && s.tick >= s.nextWave && !s.foes.length) { launch(s, Math.round(s.waveSize), s.side); s.side = Math.floor(next(s) * 3); s.nextWave = s.tick + DAY * 3; }
+  if (s.autoWaves && s.tick >= s.nextWave && !s.foes.length) { launch(s, Math.round(s.waveSize * rule(s, 'attract')), s.side); s.side = Math.floor(next(s) * 3); s.nextWave = s.tick + DAY * 3; }
   if (!s.foes.length) return;
   for (const f of s.foes) {
     const p = adapter.profiles[f.profile];
@@ -115,7 +119,7 @@ export function threats(s: State) {
     const w = s.wave; s.wave = null;
     // Those who found nothing to take come back with more. Those who did, with the same: a city that has been hit gets room to stand up again.
     if (s.autoWaves && !w.fell) s.waveSize = Math.min(30, s.waveSize * 1.18 + signature(s) / 60);
-    if (!w.breaches) for (const c of s.citizens) remember(s, c, 'held');
+    if (!w.breaches) { const ev = mark(s, 'held', 'El muro aguanta', 'good', w.ev ?? 0); for (const c of s.citizens) remember(s, c, 'held', ev); }
     say(s, w.fell ? `${w.fell === 1 ? 'Un edificio' : `${w.fell} edificios`} en ruinas. El próximo ataque no será mayor` : w.breaches ? `Rechazados con ${w.breaches === 1 ? 'una brecha' : `${w.breaches} brechas`}` : 'El muro ha aguantado', w.fell ? 'bad' : w.breaches ? 'info' : 'good');
   }
 }

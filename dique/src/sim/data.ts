@@ -166,11 +166,14 @@ export const MEMORY = {
   robbed: { text: 'Se llevaron la carga', w: 3, half: 2 },
   escort: { text: 'La escolta volvió', w: -7, half: 3 },
   turned: { text: 'Dejaste a gente en el mar', w: 7, half: 3 },
+  lawBad: { text: 'Le impusieron una ley que no quiere', w: 6, half: 3 },
+  lawGood: { text: 'Salió la ley que quería', w: -6, half: 3 },
+  command: { text: 'Vive bajo mando de emergencia', w: 5, half: 6 },
 } as const;
 export type MemoryKind = keyof typeof MEMORY;
 
 /** Who gathers, and around what. Those who remember the same things end up under the same flag. `asks` go in order: the first one still open is what they want. */
-export type AskId = 'ration' | 'water' | 'food' | 'near' | 'aid' | 'cap' | 'till' | 'wage' | 'power' | 'gaps' | 'mend' | 'guard' | 'curfew' | 'force' | 'beds' | 'clean' | 'kits' | 'dam';
+export type AskId = 'ration' | 'water' | 'food' | 'near' | 'aid' | 'cap' | 'till' | 'wage' | 'power' | 'gaps' | 'mend' | 'guard' | 'curfew' | 'force' | 'beds' | 'clean' | 'kits' | 'dam' | 'repeal' | 'civil';
 interface TopicInfo { name: string; color: string; kinds: MemoryKind[]; asks: AskId[]; near: Kind[]; voice: string }
 export const TOPICS = {
   food: { name: 'Los de la cola', color: '#F2C14E', kinds: ['hunger', 'stockout', 'ration'], asks: ['ration', 'water', 'food', 'near', 'aid'], near: ['bakery', 'depot', 'command'], voice: 'Mi hija ya cuenta hasta cien. Aprendió haciendo cola' },
@@ -182,6 +185,7 @@ export const TOPICS = {
   roof: { name: 'Los del raso', color: '#E39A6F', kinds: ['homeless'], asks: ['beds'], near: ['habitat', 'command'], voice: 'Las estrellas están muy bien. Una noche' },
   river: { name: 'Los del barro', color: '#5FB3A1', kinds: ['flood'], asks: ['dam', 'beds'], near: ['pump', 'command'], voice: 'He barrido el río de mi cocina con una escoba' },
   loss: { name: 'Las sillas vacías', color: '#F3B7C3', kinds: ['death'], asks: ['clean', 'kits', 'water', 'food'], near: ['clinic', 'command'], voice: 'Seguimos poniendo su plato' },
+  law: { name: 'Los del no', color: '#E07A5F', kinds: ['lawBad', 'command'], asks: ['civil', 'repeal'], near: ['command'], voice: 'Firmaron por mí. Yo no estaba' },
 } as const satisfies Record<string, TopicInfo>;
 export type Topic = keyof typeof TOPICS;
 

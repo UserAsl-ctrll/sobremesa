@@ -77,6 +77,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
 .route > li > button { align-items: flex-start; } .route span em { text-align: left; max-width: none; } .goods button { align-items: center; } .nth { font-style: normal; min-width: 24px; line-height: 22px; text-align: center; background: #2c2f36; font-weight: 700; } .here .nth { background: var(--amber); color: #1c1f24; } .stop { padding: 0 0 12px 32px; } .stop h4 { margin: 4px 0 8px; } .goods { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
 .list .goods button { border: 1px solid #3a3e46; padding: 6px 8px; } .list .goods .on { background: var(--amber); color: #1c1f24; border-color: var(--amber); font-weight: 700; } .list .stop .row button { width: auto; padding: 6px 12px; border: 1px solid #3a3e46; }
 @media (min-width: 901px) { .drawer #toasts { left: calc(50% - 178px); } }
+/* Laws: the name on its own line, and the buttons inside an open law look like buttons. */
+.list button span > small, .flat span > small { display: block; }
+.list .dag button { width: 100%; margin-top: 8px; padding: 8px 12px; justify-content: center; border: 1px solid #3a3e46; } .list .dag button.main { background: var(--amber); color: #1b1503; border-color: var(--amber); }
+.opt > h4, .cur > h4 { font-size: 15px; color: var(--text); } .cur + .cur { margin-top: 18px; } .cur > h4 small { font-weight: 400; } .opt + .opt { margin-top: 18px; }
+.opt small + button { margin-top: 8px; } @media (max-width: 900px) { .drawer #toasts { margin-top: 108px; } }
 
 </style>
 </head>
@@ -316,7 +321,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     welcome: { text: "Abriste la puerta a quien huía", w: -6, half: 3 },
     robbed: { text: "Se llevaron la carga", w: 3, half: 2 },
     escort: { text: "La escolta volvió", w: -7, half: 3 },
-    turned: { text: "Dejaste a gente en el mar", w: 7, half: 3 }
+    turned: { text: "Dejaste a gente en el mar", w: 7, half: 3 },
+    lawBad: { text: "Le impusieron una ley que no quiere", w: 6, half: 3 },
+    lawGood: { text: "Salió la ley que quería", w: -6, half: 3 },
+    command: { text: "Vive bajo mando de emergencia", w: 5, half: 6 }
   };
   var TOPICS = {
     food: { name: "Los de la cola", color: "#F2C14E", kinds: ["hunger", "stockout", "ration"], asks: ["ration", "water", "food", "near", "aid"], near: ["bakery", "depot", "command"], voice: "Mi hija ya cuenta hasta cien. Aprendió haciendo cola" },
@@ -327,7 +335,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     street: { name: "Las ventanas abiertas", color: "#9ED27A", kinds: ["curfew"], asks: ["curfew", "force"], near: ["command"], voice: "Vivimos detrás de un muro. No hace falta otro" },
     roof: { name: "Los del raso", color: "#E39A6F", kinds: ["homeless"], asks: ["beds"], near: ["habitat", "command"], voice: "Las estrellas están muy bien. Una noche" },
     river: { name: "Los del barro", color: "#5FB3A1", kinds: ["flood"], asks: ["dam", "beds"], near: ["pump", "command"], voice: "He barrido el río de mi cocina con una escoba" },
-    loss: { name: "Las sillas vacías", color: "#F3B7C3", kinds: ["death"], asks: ["clean", "kits", "water", "food"], near: ["clinic", "command"], voice: "Seguimos poniendo su plato" }
+    loss: { name: "Las sillas vacías", color: "#F3B7C3", kinds: ["death"], asks: ["clean", "kits", "water", "food"], near: ["clinic", "command"], voice: "Seguimos poniendo su plato" },
+    law: { name: "Los del no", color: "#E07A5F", kinds: ["lawBad", "command"], asks: ["civil", "repeal"], near: ["command"], voice: "Firmaron por mí. Yo no estaba" }
   };
   var UNREST = [
     { name: "Calma", at: 0, text: "Nadie levanta la voz" },
@@ -518,20 +527,20 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     for (let v = y - 1; v <= y + h; v++) for (let u = x - 1; u <= x + w; u++) {
       const from2 = at(u, v);
       if (!inside(u, v) || !free(from2) || ok.has(from2)) continue;
-      const seen2 = /* @__PURE__ */ new Set([from2]), go = [from2];
-      while (go.length && seen2.size < 90) {
+      const seen3 = /* @__PURE__ */ new Set([from2]), go = [from2];
+      while (go.length && seen3.size < 90) {
         const i = go.pop();
         for (let k2 = 0; k2 < 4; k2++) {
           const a = X(i) + DX[k2], b = Y(i) + DY[k2], j = at(a, b);
-          if (!inside(a, b) || seen2.has(j) || !free(j)) continue;
+          if (!inside(a, b) || seen3.has(j) || !free(j)) continue;
           const up2 = climb(s, i, j);
           if (up2 > 2 && !(up2 < 6 && (s.road[i] === 5 || s.road[j] === 5))) continue;
-          seen2.add(j);
+          seen3.add(j);
           go.push(j);
         }
       }
-      if (seen2.size < 90) return true;
-      for (const i of seen2) ok.add(i);
+      if (seen3.size < 90) return true;
+      for (const i of seen3) ok.add(i);
     }
     if (!ok.size) return true;
     const next2 = /* @__PURE__ */ new Set();
@@ -726,6 +735,13 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       wave: null,
       unrest: { stage: 0, share: 0, hold: 0, site: -1, calm: 0 },
       legitimacy: 70,
+      laws: [],
+      bill: null,
+      charter: "assembly",
+      settle: 0,
+      trust: {},
+      chron: [],
+      notes: [],
       groups: [],
       quiet: {},
       forced: -DAY * 9,
@@ -997,6 +1013,195 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     return b ? a / b : 1;
   };
 
+  // src/data/notes.json
+  var notes_default = [
+    { id: "water", on: "short:water", title: "Cincuenta litros", text: "Una persona necesita entre 50 y 100 litros de agua al día para beber, cocinar y lavarse, según la OMS. Beber es lo de menos: son dos o tres." },
+    { id: "spare", on: "fell:", title: "Dos pequeñas mejor que una grande", text: "Lo que solo existe una vez es lo que te hunde. Las redes que aguantan reparten: dos bombas medianas en sitios distintos sobreviven a lo que tumba una grande." },
+    { id: "strike", on: "strike", title: "La primera huelga", text: "La más antigua que se conserva por escrito es egipcia, de hacia 1157 a. C. Quienes excavaban las tumbas de los faraones se sentaron porque no llegaba el grano con el que cobraban." },
+    { id: "nile", on: "surge", title: "Lo que deja el agua", text: "El Nilo inundó sus campos cada verano durante milenios y dejó un limo que los abonaba gratis. Desde la presa de Asuán, en 1970, ese limo se queda detrás del muro y hay que comprar abono." },
+    { id: "pump", on: "dead:fever", title: "La manivela de Broad Street", text: "En 1854 John Snow apuntó en un mapa de Londres cada muerte por cólera. Todas rodeaban la misma bomba. Quitaron la manivela. Mirar dónde pasa algo ya es media cura." },
+    { id: "sludge", on: "spill", title: "El lodo es comida de otro", text: "Sin aire, unas bacterias se comen el lodo y sueltan metano, que arde y mueve generadores. Es lo que hace tu digestor. El residuo de uno es el combustible de otro." },
+    { id: "rest", on: "law:fallow", title: "La tierra también duerme", text: "Repetir el mismo cultivo gasta siempre lo mismo del suelo. Turnarlo con legumbres devuelve el nitrógeno: lo sacan del aire unas bacterias que viven en sus raíces." },
+    { id: "court", on: "law:", title: "Un tribunal en la puerta", text: "En Valencia, las disputas por el agua de riego las juzgan los propios regantes, en voz alta y sin papeles, los jueves en la puerta de la catedral. Llevan siglos." },
+    { id: "rome", on: "charter:command", title: "Seis meses como mucho", text: "En la república romana, ante un peligro grave se nombraba un dictador con todo el poder y fecha de salida: seis meses. El problema nunca fue nombrarlo. Fue que se marchara." },
+    { id: "prices", on: "group:prices", title: "El tope de Diocleciano", text: "En el año 301, Roma puso precio máximo a más de mil cosas. Un autor de la época cuenta que lo que pasó fue que desaparecieron de los mercados. Un tope sin género detrás vacía el estante." },
+    { id: "candle", on: "dark", title: "La luz no espera", text: "La corriente se gasta en el mismo instante en que se hace. Por eso una red necesita algo que guarde: baterías, agua en alto o alguien que apague a tiempo." }
+  ];
+
+  // src/sim/chronicle.ts
+  var NOTES = notes_default;
+  var MOST = 160;
+  function mark(s, tag2, text, tone2 = "info", why = 0, x = -1, y = -1) {
+    const id = s.id++;
+    s.chron.push({ id, t: s.tick, tag: tag2, text, tone: tone2, why, x, y });
+    if (s.chron.length > MOST) s.chron.shift();
+    for (const n of NOTES) if (tag2.startsWith(n.on) && !s.notes.includes(n.id)) {
+      s.notes.push(n.id);
+      break;
+    }
+    return id;
+  }
+  function lately(s, tags, days) {
+    for (let k2 = s.chron.length - 1; k2 >= 0 && s.tick - s.chron[k2].t < DAY * days; k2--) if (tags.some((t) => s.chron[k2].tag.startsWith(t))) return s.chron[k2].id;
+    return 0;
+  }
+  var first = (s, ...l) => {
+    for (const [t, d] of l) {
+      const id = lately(s, t, d);
+      if (id) return id;
+    }
+    return 0;
+  };
+  function short(s, r, name, sellers2, poor) {
+    if (sellers2.some((b) => has(b.stock, r) >= 1)) return lately(s, [`denied:${r}`], 1) || mark(s, `denied:${r}`, poor ? `Hay quien no puede pagar ${name}` : `Queda ${name.split(" ")[1]}, pero la tienda está parada`, "bad", poor ? lately(s, ["law", "charter:guilds", "sour:ledger"], 3) : lately(s, ["strike", "dark"], 0.7));
+    const old = lately(s, [`short:${r}`], 1);
+    if (old) return old;
+    const why = r === "water" ? first(s, [["fell:pump", "fell:purifier", "fell:depot"], 3], [["dark"], 0.7], [["strike"], 0.7]) : first(s, [["fell:greenhouse", "fell:bakery"], 3], [["short:water"], 1], [["dark"], 0.7], [["law:fallow"], 4], [["strike"], 0.7]);
+    return mark(s, `short:${r}`, `Se acaba ${name} en las tiendas`, "bad", why);
+  }
+  function watch(s) {
+    if (s.grid.ratio < 0.35 && s.tick > DAY / 4 && !lately(s, ["dark"], 1)) mark(s, "dark", s.blackout ? "Apagón general" : "La ciudad se queda casi sin luz", "bad", s.blackout ? 0 : first(s, [["fell:solar", "fell:turbine", "fell:mill", "fell:battery", "fell:generator"], 3], [["storm"], 1]));
+  }
+  function died(s, cause, text, x, y) {
+    var _a2;
+    const old = s.chron.find((q) => q.tag === `dead:${cause}` && s.tick - q.t < DAY);
+    if (old) {
+      old.n = ((_a2 = old.n) != null ? _a2 : 1) + 1;
+      old.text = `Mueren ${old.n} personas ${text}`;
+      return old.id;
+    }
+    const why = cause === "thirst" ? first(s, [["short:water", "denied:water"], 2], [["fell:pump", "fell:purifier"], 3]) : cause === "hunger" ? first(s, [["short:meals", "denied:meals"], 2], [["fell:greenhouse", "fell:bakery"], 3]) : cause === "fever" ? first(s, [["spill"], 2], [["law:port", "law:open"], 5]) : cause === "cold" ? lately(s, ["dark"], 2) : lately(s, ["wave"], 1);
+    return mark(s, `dead:${cause}`, `Muere una persona ${text}`, "bad", why, x, y);
+  }
+  var find = (s, id) => s.chron.find((q) => q.id === id);
+  function chainOf(s, id) {
+    const l = [];
+    let e = find(s, id);
+    while (e && l.length < 7) {
+      l.unshift(e);
+      e = e.why && e.why !== e.id ? find(s, e.why) : void 0;
+    }
+    return l;
+  }
+  function stories(s, most2 = 5) {
+    var _a2, _b2;
+    const used = new Set(s.chron.map((q) => q.why)), l = /* @__PURE__ */ new Map();
+    for (const q of s.chron) if (q.why && !used.has(q.id)) {
+      const c = chainOf(s, q.id);
+      if (c.length > 1 && c.length >= ((_b2 = (_a2 = l.get(c[0].id)) == null ? void 0 : _a2.length) != null ? _b2 : 0)) l.set(c[0].id, c);
+    }
+    return [...l.values()].sort((a, b) => b.at(-1).t - a.at(-1).t).slice(0, most2);
+  }
+
+  // src/data/charters.json
+  var charters_default = [
+    { id: "assembly", name: "Asamblea", text: "Cada ley se vota y tarda medio día. Lo que se vota se cumple", votes: "all", hours: 12, settle: 12, cost: 0, comply: 0.15, max: 4, mods: {}, sours: {} },
+    { id: "experts", name: "Carta técnica", text: "Deciden los números, al momento. Todo rinde más y a la gente le escuece que no le pregunten", votes: "none", hours: 0, settle: 18, cost: 6, comply: 0, max: 5, mods: { industry: 1.08, water: 1.08, farm: 1.05 }, sours: { dock: 14, green: 8 } },
+    { id: "guilds", name: "Pacto de gremios", text: "Votan solo quienes producen y venden. El comercio vuela y los precios suben", votes: ["cable", "dock", "ledger"], hours: 4, settle: 18, cost: 4, comply: 0.05, max: 4, mods: { barge: 1.2, industry: 1.06, price: 1.15 }, sours: { green: 12, silt: 6 } },
+    { id: "command", name: "Mando de emergencia", text: "Una orden y se cumple, hoy mismo. Cada día que dura, la gente lo apunta", votes: "none", hours: 0, settle: 0, cost: 10, comply: 0.6, max: 6, mods: { build: 1.25, talk: 1.3 }, sours: { dock: 10, green: 10, ledger: 8, silt: 4 }, daily: "command" }
+  ];
+
+  // src/data/currents.json
+  var currents_default = [
+    { id: "silt", name: "Gente del Limo", color: "#C99A6B", text: "Levantan diques y se fían de lo que pesa", kinds: ["pump", "purifier", "mixer", "quarry"], jobs: ["build"], wish: { what: "wall", good: 0.85, text: "Quieren el muro entero" }, love: { text: "Echan horas en las obras", mods: { build: 1.25 } }, hate: { text: "Las obras van a desgana", mods: { build: 0.7 } } },
+    { id: "green", name: "Coro Verde", color: "#6FA35A", text: "Curar la tierra primero. Lo demás viene solo", kinds: ["greenhouse", "digester", "clinic", "bakery"], jobs: [], wish: { what: "green", good: 0.2, text: "Quieren ver edificios con verde" }, love: { text: "Cuidan los bancales como suyos", mods: { farm: 1.12 } }, hate: { text: "El huerto se riega tarde y mal", mods: { farm: 0.86 } } },
+    { id: "cable", name: "Frente del Cable", color: "#F2C14E", text: "Sin corriente no hay ciudad que valga", kinds: ["foundry", "cellfab", "armory", "generator"], jobs: [], wish: { what: "light", good: 0.95, text: "Quieren luz para todo" }, love: { text: "Los talleres afinan las máquinas", mods: { industry: 1.12 } }, hate: { text: "Los talleres trabajan a medio gas", mods: { industry: 0.82 } } },
+    { id: "dock", name: "La Dársena", color: "#7CC4D8", text: "Todo lo que comes lo ha cargado alguien", kinds: ["dock", "scrapyard"], jobs: ["haul"], wish: { what: "wage", good: 10, text: "Quieren cobrar 10 al día" }, love: { text: "Cargan sin que nadie se lo pida", mods: { haul: 1.08, barge: 1.15 } }, hate: { text: "Las barcazas salen cuando les parece", mods: { haul: 0.92, barge: 0.65 } } },
+    { id: "ledger", name: "El Libro Pálido", color: "#D9D3C3", text: "Lo que no se apunta no existe", kinds: ["market", "depot", "warehouse"], jobs: [], wish: { what: "cap", good: 1.7, text: "Quieren el tope de precio en ×1,7 o más" }, love: { text: "Las tiendas ajustan los precios", mods: { price: 0.92 } }, hate: { text: "Las tiendas cobran de más", mods: { price: 1.18 } } }
+  ];
+
+  // src/data/laws.json
+  var laws_default = [
+    { id: "quota", group: "Tierra y agua", name: "Cupo de agua", text: "La industria bebe lo justo y el resto va a las casas y al huerto", upkeep: 0, mods: { water: 1.15, industry: 0.8 }, likes: { green: 2, silt: 1, cable: -2 }, loophole: "De noche alguien abre la llave del taller" },
+    { id: "fallow", group: "Tierra y agua", name: "Descanso de la tierra", text: "Cada bancal para una temporada. Da menos y todo crece más sano", upkeep: 0, mods: { farm: 0.88, bio: 1.8, fever: 0.8 }, likes: { green: 2, silt: 1, ledger: -2 }, loophole: "Siembran en el bancal que toca dejar" },
+    { id: "seeds", group: "Tierra y agua", name: "Semillas de todos", text: "Un banco común en vez de comprarlas cada año", upkeep: 14, mods: { farm: 1.18 }, likes: { green: 2, dock: 1, ledger: -2 }, loophole: "Las mejores no llegan al banco" },
+    { id: "long", group: "Trabajo", name: "Turno largo", text: "Dos horas más al día. Se hace más y se descansa peor", upkeep: 0, mods: { industry: 1.25, water: 1.15, tired: 1.2 }, likes: { cable: 1, ledger: 2, dock: -2, silt: -1 }, loophole: "Fichan y se van" },
+    { id: "short", group: "Trabajo", name: "Media jornada", text: "Menos horas para todos. Se hace menos y se vive mejor", upkeep: 0, mods: { industry: 0.88, tired: 0.7 }, likes: { dock: 2, silt: 1, cable: -1, ledger: -2 }, loophole: "Hay quien se queda para quedar bien" },
+    { id: "brigade", group: "Trabajo", name: "Brigada de obra", text: "Quien lleva cosas echa una mano en las obras", upkeep: 10, mods: { build: 1.6, haul: 0.92 }, likes: { silt: 2, dock: -1 }, loophole: "Llegan cuando ya está hecho" },
+    { id: "port", group: "Comercio", name: "Puerto franco", text: "Nadie abre las cajas en el muelle. Todo va más rápido, lo bueno y lo malo", upkeep: 0, mods: { barge: 1.3, price: 0.95, fever: 1.3 }, likes: { dock: 2, ledger: 1, green: -2 }, loophole: "Siempre hay alguien que quiere mirar" },
+    { id: "fair", group: "Comercio", name: "Precio vigilado", text: "Alguien apunta lo que cobra cada tienda", upkeep: 8, mods: { price: 0.82 }, likes: { dock: 1, silt: 1, ledger: -2 }, loophole: "El precio bueno está debajo del mostrador" },
+    { id: "open", group: "Convivencia", name: "Puerta abierta", text: "Se acoge a quien llegue. Más manos y más platos que llenar", upkeep: 0, mods: { growth: 2, fever: 1.15 }, likes: { dock: 2, green: 1, silt: -2 }, loophole: "En la puerta preguntan de dónde vienes" },
+    { id: "bed", group: "Convivencia", name: "Al primer síntoma, a casa", text: "Con fiebre no se trabaja ni se hace cola", upkeep: 6, mods: { fever: 0.5, industry: 0.94 }, likes: { green: 1, silt: 1, cable: -1 }, loophole: "Tosen hacia dentro" },
+    { id: "dark", group: "Convivencia", name: "Noches a oscuras", text: "Una vela por casa. Desde fuera cuesta más vernos", upkeep: 0, mods: { homes: 0.35, attract: 0.8, talk: 1.5 }, likes: { cable: 2, green: 1, ledger: -2 }, loophole: "Mantas en las ventanas y luz detrás" },
+    { id: "voice", group: "Convivencia", name: "Un solo altavoz", text: "Las noticias salen de la casa común y de ningún otro sitio", upkeep: 6, mods: { talk: 0.25 }, likes: { cable: 1, ledger: 1, dock: -2, green: -1 }, loophole: "En la cola se sigue hablando bajito" }
+  ];
+
+  // src/sim/rules.ts
+  var KNOBS = {
+    farm: { name: "Huerto", up: true },
+    water: { name: "Agua", up: true },
+    industry: { name: "Industria", up: true },
+    build: { name: "Obras", up: true },
+    haul: { name: "Acarreo", up: true },
+    barge: { name: "Barcazas", up: true },
+    bio: { name: "Verde", up: true },
+    growth: { name: "Gente nueva", up: true },
+    homes: { name: "Luz que gastan las casas", up: false },
+    tired: { name: "Cansancio", up: false },
+    price: { name: "Precios", up: false },
+    fever: { name: "Contagios", up: false },
+    attract: { name: "Tamaño de los ataques", up: false },
+    talk: { name: "Rumores", up: null }
+  };
+  var LAWS = laws_default;
+  var CHARTERS = charters_default;
+  var CURRENTS = currents_default;
+  var lawOf = (id) => LAWS.find((l) => l.id === id);
+  var currentOf = (id) => CURRENTS.find((c) => c.id === id);
+  var charter = (s) => {
+    var _a2;
+    return (_a2 = CHARTERS.find((c) => c.id === s.charter)) != null ? _a2 : CHARTERS[0];
+  };
+  var active = (s, id) => s.laws.some((l) => l.id === id);
+  function leans(s, c) {
+    var _a2, _b2;
+    const k2 = c.job === "work" ? (_a2 = get(s, c.work)) == null ? void 0 : _a2.kind : void 0;
+    return ((_b2 = CURRENTS.find((q) => k2 ? q.kinds.includes(k2) : q.jobs.includes(c.job))) != null ? _b2 : CURRENTS[c.id % CURRENTS.length]).id;
+  }
+  var trust = (s, id) => {
+    var _a2;
+    return (_a2 = s.trust[id]) != null ? _a2 : 55;
+  };
+  var LOVE = 70;
+  var HATE = 30;
+  function shares(s) {
+    const n = Object.fromEntries(CURRENTS.map((c) => [c.id, 0]));
+    for (const c of s.citizens) n[leans(s, c)] += 1 / Math.max(1, s.citizens.length);
+    return n;
+  }
+  function comply(s, l, part2 = shares(s)) {
+    const against = Object.keys(l.likes).reduce((n, k2) => {
+      var _a2;
+      return n + (l.likes[k2] < 0 ? (_a2 = part2[k2]) != null ? _a2 : 0 : 0);
+    }, 0);
+    return Math.max(0.15, Math.min(1, 0.3 + s.legitimacy / 200 + 0.15 * Math.min(1, s.crew.guard / 4) + charter(s).comply - 0.35 * against));
+  }
+  var seen = /* @__PURE__ */ new WeakMap();
+  var stale = (s) => {
+    seen.delete(s);
+  };
+  function knobs(s) {
+    const old = seen.get(s);
+    if ((old == null ? void 0 : old.t) === s.tick) return old.m;
+    const m = Object.fromEntries(Object.keys(KNOBS).map((k2) => [k2, 1])), turn = (q, how = 1) => {
+      for (const k2 of Object.keys(q)) m[k2] *= 1 + (q[k2] - 1) * how;
+    };
+    turn(charter(s).mods);
+    const part2 = shares(s);
+    for (const l of s.laws) {
+      const q = lawOf(l.id);
+      if (q) turn(q.mods, comply(s, q, part2));
+    }
+    for (const c of CURRENTS) {
+      const v = trust(s, c.id);
+      if (v >= LOVE) turn(c.love.mods);
+      else if (v <= HATE) turn(c.hate.mods);
+    }
+    seen.set(s, { t: s.tick, m });
+    return m;
+  }
+  var rule = (s, k2) => knobs(s)[k2];
+
   // src/sim/hydro.ts
   var REACH = [
     { name: "Presa", gate: "Compuerta de la presa", e: 13, cap: 100, edge: 43 },
@@ -1102,9 +1307,9 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         if (j < 0 || j >= N * N) continue;
         const r = reachOf(s, j), sea2 = s.ground[j] === SEA || r < 0 && s.ground[j] === CANAL;
         if (!sea2 && r < 0 && dam(s, j)) continue;
-        const low2 = h - (sea2 ? 0 : r >= 0 ? s.elev[j] + c.level[r] / 100 : s.elev[j] + f[j]);
-        if (low2 < 0.01) continue;
-        const q = Math.min(left2, d * 0.24, low2 * 0.24);
+        const low3 = h - (sea2 ? 0 : r >= 0 ? s.elev[j] + c.level[r] / 100 : s.elev[j] + f[j]);
+        if (low3 < 0.01) continue;
+        const q = Math.min(left2, d * 0.24, low3 * 0.24);
         left2 -= q;
         if (r >= 0) c.level[r] += q * TILE / REACH[r].cap * 100;
         else if (!sea2) give(j, q);
@@ -1138,11 +1343,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     });
     return Math.max(0, Math.min(1, d));
   }
-  var seen = /* @__PURE__ */ new WeakMap();
+  var seen2 = /* @__PURE__ */ new WeakMap();
   var nextSize = (s) => Math.min(900, 300 + 45 * s.surges);
   function outlook(s) {
     var _a2, _b2, _c;
-    const key3 = [s.canal.gate.join(""), Math.floor(s.tick / 60), (_a2 = s.surge) == null ? void 0 : _a2.from, D(s).version, s.works.length, (_b2 = s.surge) == null ? void 0 : _b2.size].join(), old = seen.get(s.elev);
+    const key3 = [s.canal.gate.join(""), Math.floor(s.tick / 60), (_a2 = s.surge) == null ? void 0 : _a2.from, D(s).version, s.works.length, (_b2 = s.surge) == null ? void 0 : _b2.size].join(), old = seen2.get(s.elev);
     if ((old == null ? void 0 : old.key) === key3) return old.o;
     const real = !!s.surge, g2 = (_c = s.surge) != null ? _c : { from: s.tick, until: s.tick + DAY / 2, size: nextSize(s) }, depth = new Float32Array(N * N), hit = /* @__PURE__ */ new Set();
     const t = { ...s, flood: s.flood.slice(), canal: { ...s.canal, level: [...s.canal.level], flow: [...s.canal.flow] }, surge: g2 }, end2 = g2.until + DAY * 0.15;
@@ -1156,7 +1361,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
     }
     const o = { depth, hit: [...hit], real };
-    seen.set(s.elev, { key: key3, o });
+    seen2.set(s.elev, { key: key3, o });
     return o;
   }
   var WET = 0.1;
@@ -1237,7 +1442,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     if (!runs(b)) return 0;
     const k2 = KIND[b.kind], base2 = k2.power + (b.kind === "habitat" ? SEASONS[seasonOf(s)].cold * 1.2 : 0);
     const idle = k2.recipes && b.eff === 0 && b.why !== "Sin luz" ? 0.2 : 1;
-    return base2 * (b.tier >= 3 ? 0.6 : 1) * idle * (k2.recipes ? 0.3 + 0.7 * b.throttle : 1);
+    const law = b.kind === "habitat" ? rule(s, "homes") : k2.group === "Industria" ? Math.min(1, rule(s, "industry")) : 1;
+    return base2 * law * (b.tier >= 3 ? 0.6 : 1) * idle * (k2.recipes ? 0.3 + 0.7 * b.throttle : 1);
   }
   function grid(s) {
     const sun = sunOf(s) * SEASONS[seasonOf(s)].solar * (s.storm > 0 ? 0.3 : 1) * +!s.blackout, wind = windOf(s) * +!s.blackout, max = batteryMax(s);
@@ -1319,6 +1525,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       if (PIPED.has(b.kind)) e *= 0.45 + 0.55 * pressure(s, b);
       if (b.kind === "greenhouse") e *= season.growth * (1 + SOIL * soil(s, b.x, b.y, b.w, b.h));
       if (b.kind === "pump") e *= waterOf(s, b);
+      e *= b.kind === "greenhouse" ? rule(s, "farm") : b.kind === "pump" || b.kind === "purifier" ? rule(s, "water") : k2.group === "Industria" || b.kind === "armory" ? rule(s, "industry") : 1;
       b.eff = e;
       b.cycle += e / q.ticks;
       if (b.cycle < 1) continue;
@@ -1332,6 +1539,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         float(s, b.x, b.y, "Vierte lodo", "bad");
         say(s, "La depuradora vierte lodo: enferma a la gente. Falta un digestor", "bad", b.x, b.y);
         s.unrest.calm = 0;
+        if (!spilled(s)) mark(s, "spill", "El lodo llega a la calle", "bad", 0, b.x, b.y);
         s.spill = s.tick;
       }
     }
@@ -1349,7 +1557,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   function prices(s) {
     var _a2, _b2;
     for (const b of s.buildings) for (const r of (_a2 = KIND[b.kind].sells) != null ? _a2 : []) {
-      const base2 = RES_INFO[r].price, want = base2 * Math.min(s.cap, Math.max(0.8, 1 + (GOAL / 2 - has(b.stock, r)) / GOAL * 2.4));
+      const base2 = RES_INFO[r].price, want = base2 * Math.min(s.cap, rule(s, "price") * Math.max(0.8, 1 + (GOAL / 2 - has(b.stock, r)) / GOAL * 2.4));
       b.prices[r] = ((_b2 = b.prices[r]) != null ? _b2 : base2) * 0.7 + want * 0.3;
     }
   }
@@ -1380,27 +1588,27 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   }
   var ships = (s, b, r) => s.barges.some((g2) => g2.on && g2.stops.some((t) => t.dock === b.id && t.take.includes(r)));
   var homely = (s, r) => s.buildings.reduce((n, b) => n + (b.kind === "dock" ? 0 : has(b.stock, r)), 0);
-  function short(s, r, promised = false) {
+  function short2(s, r, promised = false) {
     var _a2;
     const k2 = ((_a2 = KEEP[r]) != null ? _a2 : 8) * (promised ? 0.6 : 1);
     return homely(s, r) < k2 * (r === "water" ? s.citizens.length * 1.9 : r === "meals" ? s.citizens.length * 1.7 : 1);
   }
   var owes = (s, t, r) => {
     var _a2;
-    return short(s, r, !!((_a2 = t.ask) == null ? void 0 : _a2.yes) && plea(t).res === r) ? 0 : wanted(t, r);
+    return short2(s, r, !!((_a2 = t.ask) == null ? void 0 : _a2.yes) && plea(t).res === r) ? 0 : wanted(t, r);
   };
   var FED = ["water", "meals"];
   function port(s) {
     const h = s.buildings.find((b) => b.kind === "command");
-    let best, d = 1e9;
+    let best2, d = 1e9;
     for (const b of s.buildings) if (b.kind === "dock" && b.tier > 0) {
       const e = h ? far(b, h) : 0;
       if (e < d) {
         d = e;
-        best = b;
+        best2 = b;
       }
     }
-    return best;
+    return best2;
   }
   var feeds = (s, b, r) => b.kind === "dock" && FED.includes(r) && !ships(s, b, r) && s.barges.some((g2) => g2.on && g2.stops.some((t) => t.dock === b.id) && g2.stops.some((t) => t.take.includes(r))) && port(s) !== b;
   var abroad = (s, b, r) => s.towns.filter((z) => wanted(z, r) >= 1 && s.barges.some((g2) => g2.on && g2.stops.some((t) => t.dock === b.id && t.take.includes(r)) && g2.stops.some((t) => t.dock === z.id && !t.take.includes(r))));
@@ -1474,15 +1682,15 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   var far = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
   function nearest(s, x, y, r, n) {
     const bk = books(s);
-    let best = null, d = 1e9;
+    let best2 = null, d = 1e9;
     for (const b of s.buildings) if (spare(s, b, r, bk) >= n) {
       const e = far(b, { x, y });
       if (e < d) {
         d = e;
-        best = b;
+        best2 = b;
       }
     }
-    return best;
+    return best2;
   }
   function onward(s, f, b, r) {
     const d = far(f, b);
@@ -1498,7 +1706,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     for (const r of RES) src.set(r, s.buildings.filter((b) => spare(s, b, r, bk) >= 1));
     for (const m of free) {
       const cap = "charge" in m ? 36 : 10;
-      let best = null, top = -45;
+      let best2 = null, top = -45;
       for (const q of l) {
         if (q.n < 1) continue;
         for (const f of src.get(q.res)) {
@@ -1510,13 +1718,13 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
           const v = q.urg * 60 + (q.b.priority - 1) * 25 + n / cap * 14 - d * 0.6;
           if (v > top) {
             top = v;
-            best = { need: q, from: f, n };
+            best2 = { need: q, from: f, n };
           }
         }
       }
-      if (!best) continue;
-      const t = { kind: "haul", from: best.from.id, to: best.need.b.id, res: best.need.res, n: best.n, got: false }, a = key2(t.from, t.res), b = key2(t.to, t.res);
-      best.need.n -= t.n;
+      if (!best2) continue;
+      const t = { kind: "haul", from: best2.from.id, to: best2.need.b.id, res: best2.need.res, n: best2.n, got: false }, a = key2(t.from, t.res), b = key2(t.to, t.res);
+      best2.need.n -= t.n;
       bk.out.set(a, ((_a2 = bk.out.get(a)) != null ? _a2 : 0) + t.n);
       bk.inc.set(b, ((_b2 = bk.inc.get(b)) != null ? _b2 : 0) + t.n);
       give(m, t);
@@ -1578,12 +1786,14 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     var _a2;
     return s.policy[zoneOf(s, (_a2 = get(s, c.home)) != null ? _a2 : c)];
   };
-  function remember(s, c, kind) {
+  function remember(s, c, kind, by = 0) {
     const m = c.memory.find((x) => x.kind === kind);
     if (m) {
+      delete m.told;
+      if (by) m.by = by;
       m.n = Math.min(4, m.n * 0.5 ** ((s.tick - m.t) / DAY / MEMORY[kind].half) + 1);
       m.t = s.tick;
-    } else c.memory.unshift({ kind, t: s.tick, n: 1 });
+    } else c.memory.unshift(by ? { kind, t: s.tick, n: 1, by } : { kind, t: s.tick, n: 1 });
     c.memory.sort((a, b) => b.t - a.t);
     if (c.memory.length > 10) c.memory.pop();
   }
@@ -1627,16 +1837,17 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     if (u.stage >= 4 && u.site < 0) u.site = busiest(s);
     if (u.stage < 4) u.site = -1;
     const top = causes(s)[0];
+    if (u.stage >= 4 && to >= u.stage) mark(s, "riot", u.stage > 4 ? "Estalla un motín" : "Cortan la calle", "bad", lately(s, ["strike", "group", "short", "dead", "law"], 2), u.site < 0 ? -1 : X(u.site), u.site < 0 ? -1 : Y(u.site));
     if (to >= u.stage && u.stage > 0) say(s, `${UNREST[u.stage].name}${top ? `: ${MEMORY[top.kind].text.toLowerCase()}` : ""}`, "bad", u.site < 0 ? -1 : X(u.site), u.site < 0 ? -1 : Y(u.site));
     else say(s, `Baja la tensión: ${UNREST[u.stage].name.toLowerCase()}`, "good");
   }
   function busiest(s) {
-    let best = at(62, 60), v = 0;
+    let best2 = at(62, 60), v = 0;
     for (let i = 0; i < s.traffic.length; i++) if (s.traffic[i] > v && s.road[i] && !s.wall[i]) {
       v = s.traffic[i];
-      best = i;
+      best2 = i;
     }
-    return best;
+    return best2;
   }
   function blockade(s) {
     const d = D(s), u = s.unrest;
@@ -1710,6 +1921,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       if (c.sick <= 0 && c.immune < s.tick) {
         let p = FEVER.always + (bad ? FEVER.sludge : 0) + c.exposure * FEVER.cold + (((_a2 = c.memory[0]) == null ? void 0 : _a2.kind) === "ration" ? FEVER.rations : 0);
         for (const q of ill) if (q !== c && close(q, c) && zoneOf(s, q) !== 6) p += FEVER.near;
+        p *= rule(s, "fever");
         if (next(s) < p) {
           c.sick = 100;
           float(s, c.x, c.y, "Enferma", "bad");
@@ -1727,7 +1939,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
       if (c.exposure > 80) c.health -= 0.8;
       if (!c.sick && c.hunger < 70 && c.thirst < 70) c.health = Math.min(100, c.health + 1.2);
-      if (home2 && home2.power < 0.2 && next(s) < 0.05) remember(s, c, "blackout");
+      if (home2 && home2.power < 0.2 && next(s) < 0.05) remember(s, c, "blackout", lately(s, ["dark"], 1));
       if (home2 && home2.tier === 4 && next(s) < 0.012) remember(s, c, "garden");
     }
   }
@@ -1735,6 +1947,159 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     var _a2;
     return n + (b.tier > 0 && b.mode !== "quarantine" ? (_a2 = KIND[b.kind].beds) != null ? _a2 : 0 : 0);
   }, 0);
+
+  // src/sim/politics.ts
+  var WISH = {
+    wall: wallShare,
+    light: (s) => s.grid.ratio,
+    wage: (s) => s.wage,
+    cap: (s) => s.cap,
+    green: (s) => {
+      const l = s.buildings.filter((b) => b.tier > 0 && b.kind !== "pile" && !KIND[b.kind].away);
+      return l.filter((b) => b.tier >= 3).length / Math.max(1, l.length);
+    }
+  };
+  var granted = (s, c) => WISH[c.wish.what](s) >= c.wish.good - 1e-6;
+  function mood(s, c) {
+    var _a2;
+    const likes = s.laws.reduce((n, l) => {
+      var _a3, _b2;
+      return n + ((_b2 = (_a3 = lawOf(l.id)) == null ? void 0 : _a3.likes[c.id]) != null ? _b2 : 0);
+    }, 0);
+    return Math.max(0, Math.min(100, 48 + likes * 11 + (granted(s, c) ? 12 : -6) + (s.legitimacy - 60) * 0.3 - ((_a2 = charter(s).sours[c.id]) != null ? _a2 : 0)));
+  }
+  function vote(s, l) {
+    const c = charter(s), part2 = shares(s), l2 = CURRENTS.filter((q) => c.votes === "all" || Array.isArray(c.votes) && c.votes.includes(q.id));
+    const says = (q) => {
+      var _a2;
+      const k2 = (_a2 = l.likes[q.id]) != null ? _a2 : 0, v = trust(s, q.id);
+      return k2 > 0 || (k2 === 0 ? v >= 45 : v >= 80);
+    };
+    const all = l2.reduce((n, q) => n + part2[q.id], 0), yes = l2.filter(says);
+    return { yes: all ? yes.reduce((n, q) => n + part2[q.id], 0) / all : 1, for: yes.map((q) => q.id), against: l2.filter((q) => !says(q)).map((q) => q.id) };
+  }
+  function propose(s, id) {
+    const l = lawOf(id), c = charter(s);
+    if (!l) return "Esa ley no existe";
+    if (active(s, id)) return "Ya está en vigor";
+    if (s.settle > s.tick) return "Acaba de cambiar quién decide. Hay que esperar un poco";
+    if (s.bill) return `Aún se está votando «${lawOf(s.bill.id).name}»`;
+    if (s.laws.length >= c.max) return `Con ${c.name.toLowerCase()} no caben más de ${c.max} leyes`;
+    if (!c.hours) {
+      enact(s, l);
+      return "";
+    }
+    s.bill = { id, at: s.tick + DAY * c.hours / 24 };
+    say(s, `Se discute «${l.name}»`, "info");
+    return "";
+  }
+  function enact(s, l) {
+    const ev = mark(s, `law:${l.id}`, `Se aprueba «${l.name}»`, "info", charter(s).votes === "none" ? lately(s, ["charter"], 30) : 0);
+    s.laws.push({ id: l.id, since: s.tick, ev });
+    stale(s);
+    feel(s, l, ev, 1);
+    say(s, `Entra en vigor «${l.name}»`, "good");
+  }
+  function feel(s, l, ev, from2) {
+    var _a2;
+    for (const c of s.citizens) {
+      const k2 = (_a2 = l.likes[leans(s, c)]) != null ? _a2 : 0;
+      if (Math.abs(k2) >= from2) remember(s, c, k2 > 0 ? "lawGood" : "lawBad", ev);
+    }
+  }
+  function repeal(s, id) {
+    const q = s.laws.find((l) => l.id === id);
+    if (!q) return "No está en vigor";
+    s.laws = s.laws.filter((l) => l !== q);
+    stale(s);
+    mark(s, "repeal", `Se quita «${lawOf(id).name}»`, "info", q.ev);
+    for (const c of s.citizens) for (const m of c.memory) if (m.kind === "lawBad" && m.by === q.ev) m.n *= 0.4;
+    if (s.tick - q.since < DAY) for (const c of CURRENTS) s.trust[c.id] = Math.max(0, trust(s, c.id) - 5);
+    say(s, `Se quita «${lawOf(id).name}»`, "info");
+    return "";
+  }
+  function charterTo(s, id) {
+    const c = CHARTERS.find((q) => q.id === id);
+    if (!c) return "No existe";
+    if (c.id === s.charter) return "Ya se decide así";
+    if (s.settle > s.tick) return "El último cambio aún no se ha asentado";
+    const was = s.charter;
+    s.charter = c.id;
+    s.bill = null;
+    s.settle = s.tick + DAY * c.settle / 24;
+    s.legitimacy = Math.max(0, s.legitimacy - c.cost);
+    stale(s);
+    const ev = mark(s, `charter:${c.id}`, `Ahora decide: ${c.name.toLowerCase()}`, c.daily ? "bad" : "info", c.id === "command" ? lately(s, ["wave", "riot", "strike", "short"], 1) : 0);
+    for (const q of s.citizens) if (c.daily) remember(s, q, c.daily, ev);
+    else if (was === "command") remember(s, q, "heard");
+    while (s.laws.length > c.max) repeal(s, s.laws.at(-1).id);
+    say(s, `Ahora decide: ${c.name.toLowerCase()}`, c.daily ? "bad" : "info");
+    return "";
+  }
+  function politics(s) {
+    var _a2, _b2, _c;
+    for (const c of CURRENTS) {
+      const old = trust(s, c.id), v = old + (mood(s, c) - old) * (20 / DAY) * 0.7;
+      s.trust[c.id] = v;
+      const worst3 = () => [...s.laws].sort((a, b) => {
+        var _a3, _b3;
+        return ((_a3 = lawOf(a.id).likes[c.id]) != null ? _a3 : 0) - ((_b3 = lawOf(b.id).likes[c.id]) != null ? _b3 : 0);
+      })[0], sore = worst3();
+      if (old > HATE && v <= HATE) {
+        mark(s, `sour:${c.id}`, `${c.name}: ${c.hate.text.toLowerCase()}`, "bad", (sore && ((_a2 = lawOf(sore.id).likes[c.id]) != null ? _a2 : 0) < 0 ? sore.ev : 0) || lately(s, ["charter"], 8));
+        say(s, `${c.name} se planta: ${c.hate.text.toLowerCase()}`, "bad");
+      }
+      if (old < LOVE && v >= LOVE) {
+        mark(s, `sweet:${c.id}`, `${c.name}: ${c.love.text.toLowerCase()}`, "good", (_c = (_b2 = s.laws.find((l) => {
+          var _a3;
+          return ((_a3 = lawOf(l.id).likes[c.id]) != null ? _a3 : 0) > 0;
+        })) == null ? void 0 : _b2.ev) != null ? _c : 0);
+        say(s, `${c.name} está contigo: ${c.love.text.toLowerCase()}`, "good");
+      }
+    }
+    if (s.bill && s.tick >= s.bill.at) {
+      const l = lawOf(s.bill.id), v = vote(s, l);
+      s.bill = null;
+      if (v.yes >= 0.5) enact(s, l);
+      else {
+        mark(s, "nolaw", `No sale «${l.name}»`, "info");
+        say(s, `No sale «${l.name}»: solo la quiere el ${Math.round(v.yes * 100)} %`, "bad");
+      }
+    }
+  }
+  function toll(s) {
+    for (const q of [...s.laws]) {
+      const l = lawOf(q.id);
+      if (!l) {
+        s.laws = s.laws.filter((z) => z !== q);
+        continue;
+      }
+      if (s.treasury < l.upkeep) {
+        s.laws = s.laws.filter((z) => z !== q);
+        mark(s, "repeal", `«${l.name}» decae: no hay con qué pagarla`, "bad", q.ev);
+        say(s, `«${l.name}» decae: no hay con qué pagarla`, "bad");
+        stale(s);
+        continue;
+      }
+      s.treasury -= l.upkeep;
+      s.cashOut += l.upkeep;
+      if (s.tick - q.since > DAY / 2) feel(s, l, q.ev, 2);
+    }
+    const d = charter(s).daily;
+    if (d) {
+      const ev = lately(s, ["charter"], 99);
+      for (const c of s.citizens) remember(s, c, d, ev);
+    }
+  }
+  function hated(s, l) {
+    var _a2, _b2;
+    const n = /* @__PURE__ */ new Map();
+    for (const c of l) for (const m of c.memory) if (m.kind === "lawBad") {
+      const q = s.laws.find((z) => z.ev === m.by);
+      if (q) n.set(q.id, ((_a2 = n.get(q.id)) != null ? _a2 : 0) + 1);
+    }
+    return (_b2 = [...n].sort((a, b) => b[1] - a[1])[0]) == null ? void 0 : _b2[0];
+  }
 
   // src/sim/groups.ts
   var more = (r) => (s) => {
@@ -1754,8 +2119,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       const b = get(s, id);
       if (b && !close2(s, b.x, b.y)) n.set(b, ((_a2 = n.get(b)) != null ? _a2 : 0) + 1);
     }
-    const best = [...n].sort((a, b) => b[1] - a[1] || a[0].id - b[0].id)[0];
-    return best && best[1] >= 2 ? best[0] : null;
+    const best2 = [...n].sort((a, b) => b[1] - a[1] || a[0].id - b[0].id)[0];
+    return best2 && best2[1] >= 2 ? best2[0] : null;
   }
   var ASKS = {
     ration: { text: () => "que quites la media ración", now: (s) => curfews(s, "ration"), full: () => 0, half: (n) => n, low: true, pact: true, days: 1, show: whole, do: { text: "Cambiar el reparto", panel: "zones" } },
@@ -1775,6 +2140,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     beds: { text: (n) => `${n} camas`, now: beds, full: (s) => s.citizens.length, half: (n) => n - 3, days: 2.5, show: whole, do: { text: "Más viviendas", build: "habitat" } },
     clean: { fits: (s) => sludge(s) > 25, text: (n) => `menos de ${n} de lodo en la depuradora`, now: sludge, full: () => 15, half: () => 25, low: true, days: 2.5, show: whole, do: { text: "Construir digestor", build: "digester" } },
     dam: { fits: (s) => s.canal.level[0] > 60, text: (n) => `que la presa no pase del ${n} %`, now: (s) => s.canal.level[0], full: () => 60, half: () => 80, low: true, pact: true, days: 1.5, show: (v) => `${Math.round(v)} %`, do: { text: "Ver el canal", panel: "canal" } },
+    repeal: { text: (_, g2) => (g2 == null ? void 0 : g2.law) ? `que quites «${lawOf(g2.law).name}»` : "que quites una ley", now: (s, g2) => g2 ? +(!!g2.law && active(s, g2.law)) : +(s.laws.length > 0), full: () => 0, half: (n) => n, low: true, pact: true, days: 1, fits: (s, l) => !!hated(s, l), show: whole, do: { text: "Ver las leyes", panel: "laws" } },
+    civil: { text: () => "que dejes el mando de emergencia", now: (s) => +(s.charter === "command"), full: () => 0, half: (n) => n, low: true, pact: true, days: 1, show: whole, do: { text: "Ver quién decide", panel: "laws" } },
     kits: { text: (n) => `${n} botiquines guardados`, now: (s) => s.buildings.reduce((n, b) => n + has(b.stock, "medkits"), 0), full: () => 3, half: () => 2, days: 2.5, show: whole, do: { text: "Clínica", build: "clinic" } }
   };
   var members = (s, g2) => s.citizens.filter((c) => c.group === g2.id);
@@ -1801,16 +2168,16 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   var pain = (s, c, t) => c.memory.reduce((n, m) => n + (TOPICS[t].kinds.includes(m.kind) ? weight(s, m) : 0), 0);
   var worst = (s, c) => {
     var _a2;
-    let best = null, v = JOIN;
+    let best2 = null, v = JOIN;
     for (const t of KEYS) {
       if (((_a2 = s.quiet[t]) != null ? _a2 : 0) > s.tick) continue;
       const p = pain(s, c, t);
       if (p >= v) {
         v = p;
-        best = t;
+        best2 = t;
       }
     }
-    return best;
+    return best2;
   };
   var willing = (s, c) => {
     var _a2;
@@ -1843,7 +2210,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   }
   var tell = (s, g2, text, tone2) => say(s, `${TOPICS[g2.topic].name}: ${text}`, tone2, X(g2.site), Y(g2.site));
   function strike(s, g2, kind) {
-    var _a2;
+    var _a2, _b2;
     const l = members(s, g2);
     for (const c of l) {
       remember(s, c, kind);
@@ -1853,6 +2220,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         c.task = null;
       }
     }
+    g2.ev = mark(s, "strike", `Huelga: «${TOPICS[g2.topic].name}»`, "bad", (_b2 = g2.ev) != null ? _b2 : 0, X(g2.site), Y(g2.site));
     g2.phase = "strike";
     g2.since = s.tick;
     g2.until = s.tick + DAY / 2;
@@ -1898,7 +2266,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     return "";
   }
   function groups(s) {
-    var _a2, _b2, _c, _d;
+    var _a2, _b2, _c, _d, _e, _f, _g;
     for (const c of s.citizens) if (c.group && !s.groups.some((g2) => g2.id === c.group)) {
       c.group = 0;
       if (c.act === "meet") {
@@ -1929,7 +2297,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       });
       if (!id) continue;
       const work = id === "near" ? far2(s, l) : null, by = (_b2 = work != null ? work : TOPICS[t].near.map((k2) => s.buildings.find((q) => q.kind === k2 && q.tier > 0)).find((q) => !!q)) != null ? _b2 : s.buildings[0];
-      const g2 = { id: s.id++, topic: t, ask: id, n: ASKS[id].full(s), half: false, phase: "ask", since: s.tick, until: s.tick + DAY, held: 0, lead: 0, site: spot(s, by), place: work == null ? void 0 : work.kind };
+      const g2 = { id: s.id++, topic: t, ask: id, n: ASKS[id].full(s), half: false, phase: "ask", since: s.tick, until: s.tick + DAY, held: 0, lead: 0, site: spot(s, by), place: work == null ? void 0 : work.kind, law: id === "repeal" ? hated(s, l) : void 0 };
+      const from2 = /* @__PURE__ */ new Map();
+      for (const c of l) for (const m of c.memory) if (m.by && TOPICS[t].kinds.includes(m.kind)) from2.set(m.by, ((_c = from2.get(m.by)) != null ? _c : 0) + 1);
+      g2.ev = mark(s, `group:${t}`, `${l.length} personas se juntan: «${TOPICS[t].name}»`, "info", (_e = (_d = [...from2].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]) == null ? void 0 : _d[0]) != null ? _e : 0, X(g2.site), Y(g2.site));
       s.groups.push(g2);
       for (const c of l) c.group = g2.id;
       tell(s, g2, `${l.length} personas piden ${wants2(g2)}`, "bad");
@@ -1937,7 +2308,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     for (const g2 of [...s.groups]) {
       const l = members(s, g2), a = ASKS[g2.ask], ok = met(s, g2);
-      if (!l.some((c) => c.id === g2.lead)) g2.lead = (_d = (_c = [...l].sort((p, q) => pain(s, q, g2.topic) - pain(s, p, g2.topic) || p.id - q.id)[0]) == null ? void 0 : _c.id) != null ? _d : 0;
+      if (!l.some((c) => c.id === g2.lead)) g2.lead = (_g = (_f = [...l].sort((p, q) => pain(s, q, g2.topic) - pain(s, p, g2.topic) || p.id - q.id)[0]) == null ? void 0 : _f.id) != null ? _g : 0;
       if (l.length < (g2.phase === "ask" ? 3 : 1)) {
         end(s, g2, 1);
         continue;
@@ -1975,7 +2346,9 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
   }
   function keep(s, g2) {
-    for (const c of members(s, g2)) remember(s, c, "kept");
+    var _a2;
+    const ev = mark(s, "kept", `Cumples lo prometido a «${TOPICS[g2.topic].name}»`, "good", (_a2 = g2.ev) != null ? _a2 : 0, X(g2.site), Y(g2.site));
+    for (const c of members(s, g2)) remember(s, c, "kept", ev);
     tell(s, g2, "cumples y guardan la bandera", "good");
     end(s, g2, 3);
   }
@@ -2119,7 +2492,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       return;
     }
     g2.stuck = "";
-    walk(s, g2, "boat", s.storm > 0 ? 0.6 : 1);
+    walk(s, g2, "boat", (s.storm > 0 ? 0.6 : 1) * rule(s, "barge"));
   }
   function pass(s, g2) {
     if (--g2.wait > 0) return;
@@ -2250,15 +2623,15 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     const call = (d) => {
       const r = basin(s, d);
       if (r >= 0) return r ? `del ${REACH[r].name.toLowerCase()}` : "de la presa";
-      let best = "de la orilla", top = 15;
+      let best2 = "de la orilla", top = 15;
       for (const [k3, n2] of NAMED) for (const q of s.buildings) if (q.kind === k3 && q.tier) {
         const l = Math.abs(q.x - d.x) + Math.abs(q.y - d.y);
         if (l < top) {
           top = l;
-          best = n2;
+          best2 = n2;
         }
       }
-      return best;
+      return best2;
     };
     const n = call(b), same = s.buildings.filter((q) => q.kind === "dock" && call(q) === n), k2 = same.indexOf(b);
     return `Muelle ${n}${k2 > 0 ? ` ${k2 + 1}` : ""}`;
@@ -2298,6 +2671,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   };
   var adapter = synthetic;
   var signature = (s) => Math.round(s.buildings.reduce((n, b) => n + (b.tier > 0 ? adapter.attraction(s, b) : 0), 0) + s.grid.burn * 0.6);
+  var SIDES = ["sur", "norte", "lado de la playa"];
   function launch(s, size, side = Math.floor(next(s) * 3)) {
     const v = adapter.spawnVectors(s), o = v[side % v.length];
     let k2 = 0;
@@ -2308,12 +2682,12 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       const q = adapter.profiles[p];
       s.foes.push({ id: s.id++, x, y, hp: q.hp, maxHp: q.hp, profile: p, path: [], repath: 0, hit: 0, born: s.tick, goal: 0 });
     }
-    s.wave = { killed: 0, breaches: 0, total: s.foes.length };
+    s.wave = { killed: 0, breaches: 0, total: s.foes.length, ev: mark(s, "wave", `Atacan ${s.foes.length} por el ${SIDES[side % 3]}`, "bad", 0, o.x, o.y) };
     s.alarm = s.tick;
-    say(s, `Intrusión por el ${["sur", "norte", "lado de la playa"][side % 3]}`, "bad", o.x, o.y);
+    say(s, `Intrusión por el ${SIDES[side % 3]}`, "bad", o.x, o.y);
   }
   function strike2(s, i, dmg) {
-    var _a2;
+    var _a2, _b2, _c;
     if (s.wallHp[i] <= 0) return;
     s.wallHp[i] -= s.gate[i] === 5 ? dmg * 0.5 : dmg;
     (_a2 = adapter.onImpact) == null ? void 0 : _a2.call(adapter, s, i, dmg);
@@ -2329,7 +2703,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     if (s.wave) s.wave.breaches++;
     float(s, X(i), Y(i), "Brecha", "bad");
     say(s, "Han abierto una brecha", "bad", X(i), Y(i));
-    for (const c of s.citizens) if (Math.abs(c.x - X(i)) + Math.abs(c.y - Y(i)) < 16) remember(s, c, "breach");
+    const ev = lately(s, ["breach"], 0.3) || mark(s, "breach", "Abren una brecha en el muro", "bad", (_c = (_b2 = s.wave) == null ? void 0 : _b2.ev) != null ? _c : 0, X(i), Y(i));
+    for (const c of s.citizens) if (Math.abs(c.x - X(i)) + Math.abs(c.y - Y(i)) < 16) remember(s, c, "breach", ev);
   }
   function ruin(s, b) {
     const bag2 = { ...b.stock };
@@ -2357,21 +2732,21 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     ruin(s, b);
   }
   function goal(s, f) {
-    let best = null, v = -1e9;
+    let best2 = null, v = -1e9;
     for (const b of s.buildings) {
       if (b.kind === "pile" || KIND[b.kind].away) continue;
       const e = adapter.attraction(s, b) * 9 - Math.hypot(b.x - f.x, b.y - f.y);
       if (e > v) {
         v = e;
-        best = b;
+        best2 = b;
       }
     }
-    return best;
+    return best2;
   }
   function threats(s) {
-    var _a2, _b2;
+    var _a2, _b2, _c;
     if (s.autoWaves && s.tick >= s.nextWave && !s.foes.length) {
-      launch(s, Math.round(s.waveSize), s.side);
+      launch(s, Math.round(s.waveSize * rule(s, "attract")), s.side);
       s.side = Math.floor(next(s) * 3);
       s.nextWave = s.tick + DAY * 3;
     }
@@ -2441,7 +2816,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       const w = s.wave;
       s.wave = null;
       if (s.autoWaves && !w.fell) s.waveSize = Math.min(30, s.waveSize * 1.18 + signature(s) / 60);
-      if (!w.breaches) for (const c of s.citizens) remember(s, c, "held");
+      if (!w.breaches) {
+        const ev = mark(s, "held", "El muro aguanta", "good", (_c = w.ev) != null ? _c : 0);
+        for (const c of s.citizens) remember(s, c, "held", ev);
+      }
       say(s, w.fell ? `${w.fell === 1 ? "Un edificio" : `${w.fell} edificios`} en ruinas. El próximo ataque no será mayor` : w.breaches ? `Rechazados con ${w.breaches === 1 ? "una brecha" : `${w.breaches} brechas`}` : "El muro ha aguantado", w.fell ? "bad" : w.breaches ? "info" : "good");
     }
   }
@@ -2674,7 +3052,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     return "";
   }
   var left = (s, until) => hours(Math.max(0.04, (until - s.tick) / DAY));
-  var mood = (t) => friend(t) ? "Sois amigos" : t.trust < 25 ? "No se fían de ti" : t.trust < 50 ? "Os vais conociendo" : "Se fían de ti";
+  var mood2 = (t) => friend(t) ? "Sois amigos" : t.trust < 25 ? "No se fían de ti" : t.trust < 50 ? "Os vais conociendo" : "Se fían de ti";
   var warned = (s) => s.autoWaves && !s.foes.length && s.nextWave - s.tick < DAY * 1.2 && s.towns.some((t) => t.kind === "lighthouse" && friend(t)) ? s.side : -1;
 
   // src/sim/sea.ts
@@ -3114,7 +3492,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     return q.ration === 2 ? 0 : p * (1 + s.tax + q.tax) * (1 - (s.treasury > 20 ? s.subsidy : 0));
   }
   function shop(s, c, what) {
-    let best = null, v = 1e9;
+    let best2 = null, v = 1e9;
     const boycott = s.unrest.stage >= 3 && angry(c) && (what === "eat" ? c.hunger : c.thirst) < 75;
     if (boycott) return null;
     for (const r of SELL[what]) for (const b of s.buildings) {
@@ -3126,10 +3504,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       const e = Math.abs(b.x - c.x) + Math.abs(b.y - c.y) + p * 3 + (r === "rations" ? free ? 30 : 16 : 0);
       if (e < v) {
         v = e;
-        best = { b, r };
+        best2 = { b, r };
       }
     }
-    return best;
+    return best2;
   }
   function buy2(s, c, what, b) {
     var _a2;
@@ -3246,14 +3624,14 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     var _a2, _b2;
     const busy = /* @__PURE__ */ new Map();
     for (const q of s.citizens) if (q !== c && (q.act === "build" || q.act === "fix")) busy.set(q.target, ((_a2 = busy.get(q.target)) != null ? _a2 : 0) + 1);
-    let best = 0, top = -1e9;
+    let best2 = 0, top = -1e9;
     const see = (id, x, y, v, room3 = 1) => {
       var _a3;
       if (((_a3 = busy.get(id)) != null ? _a3 : 0) >= room3) return;
       const e = v - (Math.abs(x - c.x) + Math.abs(y - c.y)) * 0.7;
       if (e > top) {
         top = e;
-        best = id;
+        best2 = id;
       }
     };
     const g2 = c.job === "guard" ? 40 : 0;
@@ -3276,7 +3654,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       if (ok(r, n)) see(w.id, X(w.i), Y(w.i), 62 - g2);
     }
     for (const i of hurt2(s)) if (ok(Object.keys(WALLS[s.wall[i]].cost)[0], 1)) see(-i - 1, X(i), Y(i), 34 + g2 + s.policy[s.zone[i]].repair * 15);
-    return best;
+    return best2;
   }
   var hurtAt = /* @__PURE__ */ new WeakMap();
   function hurt2(s) {
@@ -3317,7 +3695,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     if (b == null ? void 0 : b.site) {
       const t = b.site;
-      t.progress += angry(c) && s.unrest.stage >= 2 ? 0.5 : 1;
+      t.progress += (angry(c) && s.unrest.stage >= 2 ? 0.5 : 1) * rule(s, "build");
       if (t.progress >= t.work) finish(s, b);
       return;
     }
@@ -3340,6 +3718,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       add(s.flowOut, r, t.got[r]);
     }
     if (b.raised) {
+      mark(s, `up:${b.kind}`, `Vuelve a funcionar: ${the(b.kind)}`, "good", lately(s, [`fell:${b.kind}`], 8), b.x, b.y);
       delete b.raised;
       b.priority = Math.min(1, b.priority);
     }
@@ -3367,6 +3746,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     return true;
   }
   var clean = (s, b) => b.kind !== "pump" && !townOf(s, b.id) && !vends(s, b, "water") && has(b.stock, "water") >= 1;
+  var dear = (s, c, l) => l.some((r) => sellers(s, r).some((b) => runs(b) && has(b.stock, r) >= 1 && finalPrice(s, b, r, c) > c.cash));
+  var sellers = (s, r) => s.buildings.filter((b) => b.tier > 0 && !townOf(s, b.id) && vends(s, b, r));
   function decide(s, c) {
     var _a2, _b2, _c, _d, _e, _f;
     c.path = [];
@@ -3422,7 +3803,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         }
         const v = w === "drink" ? c.thirst : c.hunger;
         if (w !== "heal" && v > 60 && s.tick - ((_b2 = (_a2 = c.memory.find((m) => m.kind === "stockout")) == null ? void 0 : _a2.t) != null ? _b2 : -DAY) > DAY / 4) {
-          remember(s, c, "stockout");
+          remember(s, c, "stockout", w === "drink" ? short(s, "water", "el agua", sellers(s, "water"), dear(s, c, ["water"])) : short(s, "meals", "la comida", [...sellers(s, "meals"), ...sellers(s, "rations").map((q2) => ({ stock: { meals: has(q2.stock, "rations") } }))], dear(s, c, ["meals", "rations"])));
           if (next(s) < 0.4) float(s, c.x, c.y, w === "drink" ? "Sin agua" : "Sin comida", "bad");
         }
         if (w === "drink" && v > 85) {
@@ -3496,10 +3877,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     var _a2;
     c.hunger = Math.min(100, c.hunger + 78 / DAY);
     c.thirst = Math.min(100, c.thirst + 88 / DAY);
-    if (c.act !== "rest" || c.path.length) c.fatigue = Math.min(100, c.fatigue + (c.act === "idle" ? 60 : 100) / DAY);
+    if (c.act !== "rest" || c.path.length) c.fatigue = Math.min(100, c.fatigue + (c.act === "idle" ? 60 : 100) * rule(s, "tired") / DAY);
     if (sails(s, c)) return;
     if (c.path.length) {
-      const slow = (c.fatigue > 92 ? 0.7 : 1) * (c.sick > 0 ? 0.75 : 1) * (c.act === "flee" ? 1.4 : 1);
+      const slow = (c.fatigue > 92 ? 0.7 : 1) * (c.sick > 0 ? 0.75 : 1) * (c.act === "flee" ? 1.4 : 1) * (c.job === "haul" ? rule(s, "haul") : 1);
       if (!walk(s, c, "person", slow)) {
         if ((_a2 = c.task) == null ? void 0 : _a2.got) c.act = "store";
         else decide(s, c);
@@ -3690,7 +4071,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       D(s).dirty.add(i);
     }
     const g2 = s.surge;
-    if (g2 && s.tick === g2.from) say(s, "La riada entra en la presa", "bad", 40, 52);
+    if (g2 && s.tick === g2.from) {
+      mark(s, "surge", "Entra una riada", "bad", lately(s, ["storm"], 1), 40, 52);
+      say(s, "La riada entra en la presa", "bad", 40, 52);
+    }
     if (g2 && s.tick >= g2.until) {
       s.surge = null;
       say(s, "Pasa la riada", "good");
@@ -3724,7 +4108,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
       if (KIND[b.kind].beds) {
         for (const q of s.citizens) if (q.home === b.id && next(s) < 0.3) {
-          remember(s, q, "flood");
+          remember(s, q, "flood", lately(s, ["surge"], 2));
           if (q.sick <= 0 && next(s) < 0.02) q.sick = 100;
         }
       }
@@ -3742,26 +4126,26 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
   }
   function snap(s, from2) {
-    const seen2 = /* @__PURE__ */ new Set(), go = [from2];
+    const seen3 = /* @__PURE__ */ new Set(), go = [from2];
     let bank = -1;
     while (go.length) {
       const i = go.pop();
-      if (seen2.has(i)) continue;
+      if (seen3.has(i)) continue;
       if (!isWater(s, i)) {
         if (s.road[i] && bank < 0) bank = i;
         continue;
       }
       if (s.road[i] !== 4) continue;
-      seen2.add(i);
+      seen3.add(i);
       go.push(i + 1, i - 1, i + N, i - N);
     }
-    for (const i of seen2) {
+    for (const i of seen3) {
       s.road[i] = 0;
       D(s).dirty.add(i);
       s.canal.broken.push(i);
     }
     if (bank >= 0) {
-      for (const m of [...s.citizens, ...s.carts]) if (seen2.has(at(Math.round(m.x), Math.round(m.y)))) {
+      for (const m of [...s.citizens, ...s.carts]) if (seen3.has(at(Math.round(m.x), Math.round(m.y)))) {
         m.x = X(bank);
         m.y = Y(bank);
         m.path = [];
@@ -3776,6 +4160,45 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     float(s, X(from2), Y(from2), "¡El puente!", "bad");
   }
   var lost = (s) => s.canal.broken.filter((i) => s.road[i] !== 4 && !s.works.some((w) => w.i === i));
+
+  // src/sim/rumor.ts
+  var TOLD = ["priceShock", "stockout", "breach", "death", "curfew", "flood", "wage", "broken", "kept", "held", "turned", "welcome", "escort", "lawBad", "lawGood", "command"];
+  var LOUD = 4;
+  var CHANCE = 0.035;
+  var best = (s, c) => {
+    let q, v = LOUD;
+    for (const m of c.memory) {
+      const w = Math.abs(weight(s, m));
+      if (w >= v && TOLD.includes(m.kind)) {
+        v = w;
+        q = m;
+      }
+    }
+    return q;
+  };
+  function rumors(s) {
+    const l = s.citizens, p = CHANCE * rule(s, "talk");
+    for (const c of l) {
+      if (c.act === "rest" || c.act === "flee" || next(s) >= p) continue;
+      const m = best(s, c);
+      if (!m) continue;
+      const o = l.find((q) => q !== c && q.act !== "rest" && Math.abs(q.x - c.x) + Math.abs(q.y - c.y) < 3 && !q.memory.some((z) => z.kind === m.kind));
+      if (!o) continue;
+      o.memory.unshift({ kind: m.kind, t: s.tick, n: Math.min(1, m.n * (0.25 + next(s) * 0.45)), told: c.name, by: m.by });
+      if (o.memory.length > 10) o.memory.pop();
+    }
+  }
+  function talk(s) {
+    var _a2;
+    const n = /* @__PURE__ */ new Map();
+    for (const c of s.citizens) for (const m of c.memory) if (TOLD.includes(m.kind) && s.tick - m.t < DAY * 4) {
+      const q = (_a2 = n.get(m.kind)) != null ? _a2 : { lived: 0, told: 0 };
+      if (m.told) q.told++;
+      else q.lived++;
+      n.set(m.kind, q);
+    }
+    return [...n].map(([kind, q]) => ({ kind, ...q })).filter((q) => q.told).sort((a, b) => b.told - a.told || MEMORY[b.kind].w - MEMORY[a.kind].w);
+  }
 
   // src/sim/sim.ts
   function step(s) {
@@ -3797,8 +4220,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       prices(s);
       blockade(s);
       society(s);
+      politics(s);
       groups(s);
+      watch(s);
     }
+    if (t % 30 === 15) rumors(s);
     if (t % 30 === 0) {
       staff(s);
       health(s);
@@ -3814,6 +4240,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     if (t % DAY === Math.floor(DAY / 3)) payday(s);
     if (t % DAY === Math.floor(DAY / 4)) dawn(s);
+    if (t % DAY === Math.floor(DAY / 2)) toll(s);
     if (s.front && t >= s.front) {
       s.front = 0;
       storm(s);
@@ -3877,7 +4304,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
   }
   function payday(s) {
-    let short2 = 0;
+    let short3 = 0;
     for (const c of s.citizens) {
       const b = get(s, c.work), shop2 = b && KIND[b.kind].business ? b : null, w = s.wage, zone = s.policy[zoneOf(s, get(s, c.home))], tax = Math.min(0.6, s.tax + zone.tax);
       let got = 0;
@@ -3891,13 +4318,13 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
       if (!got) {
         remember(s, c, "wage");
-        short2++;
+        short3++;
         continue;
       }
       c.cash += got * (1 - tax);
       s.treasury += got * tax;
     }
-    if (short2) say(s, `${short2} personas se quedan sin cobrar`, "bad");
+    if (short3) say(s, `${short3} personas se quedan sin cobrar`, "bad");
     for (const b of s.buildings) if (KIND[b.kind].business && b.cash > 120) {
       const k2 = (b.cash - 120) * 0.6;
       b.cash -= k2;
@@ -3920,7 +4347,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     if (d === 3) surge(s, 0.4, 220);
     else if (d > 5 && q % 2 === 0 && next(s) < 0.28) surge(s);
     if (free > 0 && s.legitimacy > 55 && foodDays(s) > 1 && waterDays(s) > 0.6 && s.unrest.stage < 3) {
-      const n = Math.min(free, 1 + int(s, s.legitimacy > 75 ? 3 : 2));
+      const n = Math.min(free, Math.round((1 + int(s, s.legitimacy > 75 ? 3 : 2)) * rule(s, "growth")));
       for (let k2 = 0; k2 < n; k2++) person(s, 62, 78);
       say(s, n === 1 ? "Llega una persona nueva" : `Llegan ${n} personas nuevas`, "good", 62, 78);
     }
@@ -3930,6 +4357,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
   }
   function storm(s) {
+    mark(s, "storm", "Llega un temporal", "bad");
     s.storm = DAY * 0.6;
     surge(s, 0.35, Math.round(nextSize(s) * 0.7));
     say(s, "Temporal: menos sol, más viento y mar brava", "bad");
@@ -3957,7 +4385,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       if (b.kind === "solar") b.cond = Math.max(0, b.cond - 3.2 * k2 * (s.storm > 0 ? 3 : 1));
       if (b.tier >= 3 && !b.site) {
         const z = b.bio;
-        b.bio = Math.min(100, b.bio + 11 * growth * k2);
+        b.bio = Math.min(100, b.bio + 11 * growth * rule(s, "bio") * k2);
         if (z < 60 && b.bio >= 60 && b.tier === 3) say(s, `${KIND[b.kind].name}: ya puede ser vergel`, "good", b.x, b.y);
       }
       if (b.tier === 4 && b.bio >= 100) b.hp = Math.max(1, b.hp - 12 * k2);
@@ -3974,7 +4402,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       s.died[cause] = ((_a2 = s.died[cause]) != null ? _a2 : 0) + 1;
       s.citizens.splice(s.citizens.indexOf(c), 1);
       say(s, `Muere ${c.name}, ${CAUSES[cause]}`, "bad", Math.round(c.x), Math.round(c.y));
-      for (const q of s.citizens) if (q.home === c.home || q.work === c.work && c.work) remember(s, q, "death");
+      const ev = died(s, cause, CAUSES[cause], Math.round(c.x), Math.round(c.y));
+      for (const q of s.citizens) if (q.home === c.home || q.work === c.work && c.work) remember(s, q, "death", ev);
     }
     if (!s.citizens.length) {
       s.lost = true;
@@ -4039,11 +4468,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     for (const i of lost(s)) lay(s, "road", i, 2);
   }
   function setGate(s, i, v) {
-    const seen2 = /* @__PURE__ */ new Set(), go = [i];
+    const seen3 = /* @__PURE__ */ new Set(), go = [i];
     while (go.length) {
       const k2 = go.pop();
-      if (seen2.has(k2) || !s.gate[k2]) continue;
-      seen2.add(k2);
+      if (seen3.has(k2) || !s.gate[k2]) continue;
+      seen3.add(k2);
       s.gate[k2] = v;
       D(s).dirty.add(k2);
       go.push(k2 + 1, k2 - 1, k2 + N, k2 - N);
@@ -4151,7 +4580,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     return JSON.stringify(o);
   }
   function load3(text) {
-    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u;
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A;
     const o = JSON.parse(text);
     if ((o == null ? void 0 : o.v) !== 1 || !Array.isArray(o.elev) || !Array.isArray(o.citizens)) throw new Error("Esto no es una partida de Dique");
     for (const k2 of ARRAYS) o[k2] = unpack(o[k2]);
@@ -4159,21 +4588,29 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     o.traffic = dense(o.traffic);
     (_a2 = o.fallen) != null ? _a2 : o.fallen = [];
     (_b2 = o.holes) != null ? _b2 : o.holes = [];
-    (_e = o.canal) != null ? _e : o.canal = { level: [(_c = o.pond) != null ? _c : 70, 60, 60, 60], gate: [(_d = o.sluice) != null ? _d : 1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] };
-    (_f = o.surge) != null ? _f : o.surge = null;
-    (_g = o.surges) != null ? _g : o.surges = 0;
-    (_h = o.shut) != null ? _h : o.shut = null;
+    o.laws = ((_c = o.laws) != null ? _c : []).filter((l) => LAWS.some((q) => q.id === l.id));
+    (_d = o.bill) != null ? _d : o.bill = null;
+    if (o.bill && !LAWS.some((q) => q.id === o.bill.id)) o.bill = null;
+    if (!CHARTERS.some((q) => q.id === o.charter)) o.charter = CHARTERS[0].id;
+    (_e = o.settle) != null ? _e : o.settle = 0;
+    (_f = o.trust) != null ? _f : o.trust = {};
+    (_g = o.chron) != null ? _g : o.chron = [];
+    (_h = o.notes) != null ? _h : o.notes = [];
+    (_k = o.canal) != null ? _k : o.canal = { level: [(_i = o.pond) != null ? _i : 70, 60, 60, 60], gate: [(_j = o.sluice) != null ? _j : 1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] };
+    (_l = o.surge) != null ? _l : o.surge = null;
+    (_m = o.surges) != null ? _m : o.surges = 0;
+    (_n = o.shut) != null ? _n : o.shut = null;
     delete o.pond;
     delete o.sluice;
-    o.flood = dense((_i = o.flood) != null ? _i : []);
-    (_j = o.groups) != null ? _j : o.groups = [];
-    (_k = o.quiet) != null ? _k : o.quiet = {};
-    (_l = o.forced) != null ? _l : o.forced = -DAY * 9;
-    (_m = o.spill) != null ? _m : o.spill = -9999;
-    (_n = o.died) != null ? _n : o.died = {};
+    o.flood = dense((_o = o.flood) != null ? _o : []);
+    (_p = o.groups) != null ? _p : o.groups = [];
+    (_q = o.quiet) != null ? _q : o.quiet = {};
+    (_r = o.forced) != null ? _r : o.forced = -DAY * 9;
+    (_s = o.spill) != null ? _s : o.spill = -9999;
+    (_t = o.died) != null ? _t : o.died = {};
     for (const c of o.citizens) {
-      (_o = c.group) != null ? _o : c.group = 0;
-      (_p = c.immune) != null ? _p : c.immune = 0;
+      (_u = c.group) != null ? _u : c.group = 0;
+      (_v = c.immune) != null ? _v : c.immune = 0;
     }
     o.barges = o.barges.map((g2) => g2.stops ? g2 : { ...newBarge(g2.id, g2.x, g2.y, [{ dock: g2.from, take: [...BASIC] }, { dock: g2.to, take: [] }]), cargo: g2.cargo, on: g2.on, at: +(Object.keys(g2.cargo).length > 0) });
     if (!o.towns) {
@@ -4183,11 +4620,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       o.news = o.tick + DAY * 2;
       isles(o);
     }
-    (_q = o.raiders) != null ? _q : o.raiders = [];
-    (_r = o.prowl) != null ? _r : o.prowl = o.tick + DAY * 3;
-    (_s = o.front) != null ? _s : o.front = 0;
-    (_t = o.harbor) != null ? _t : o.harbor = false;
-    for (const g2 of o.barges) (_u = g2.escort) != null ? _u : g2.escort = 0;
+    (_w = o.raiders) != null ? _w : o.raiders = [];
+    (_x = o.prowl) != null ? _x : o.prowl = o.tick + DAY * 3;
+    (_y = o.front) != null ? _y : o.front = 0;
+    (_z = o.harbor) != null ? _z : o.harbor = false;
+    for (const g2 of o.barges) (_A = g2.escort) != null ? _A : g2.escort = 0;
     return o;
   }
   function begin(seed) {
@@ -4254,6 +4691,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     if (b.kind === "pile" || !b.tier) return;
     const f = { id: s.id++, kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, turned: b.turned, tier: b.tier, t: s.tick, share: share2(s, b) };
     s.fallen.push(f);
+    mark(s, `fell:${b.kind}`, `${down(b.kind)}. ${did(f)}`, "bad", s.wave ? lately(s, ["breach", "wave"], 1) : 0, b.x, b.y);
     say(s, `${down(b.kind, true)}. ${did(f)}`, "bad", b.x, b.y);
   }
   function raise(s, id, hurry = true) {
@@ -5520,8 +5958,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     edge(s, i) {
       const x = X(i), y = Y(i);
       if (x < 44 || x > 86 || y < 41 || y > 73 || s.ground[i] >= PAVE || s.road[i] || D(s).occ[i] || s.wall[i]) return 0;
-      const low2 = (j) => s.elev[i] - s.elev[j] > 2 && s.road[j] !== 5 && s.ground[j] !== CANAL;
-      return low2(i + 1) ? 1 : low2(i + N) ? 2 : 0;
+      const low3 = (j) => s.elev[i] - s.elev[j] > 2 && s.road[j] !== 5 && s.ground[j] !== CANAL;
+      return low3(i + 1) ? 1 : low3(i + N) ? 2 : 0;
     }
     spriteOf(s, b) {
       const v = this.cam.view, k2 = KIND[b.kind];
@@ -6129,12 +6567,12 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         const p = this.banner(s, q.site);
         if (Math.abs(p[0] - sx) < 24 * this.dpr && sy > p[1] - 22 * this.dpr && sy < p[1] + Math.max(24 * this.dpr, 24 * this.cam.zoom)) return { type: "group", id: q.id };
       }
-      let best = null, d = slack;
+      let best2 = null, d = slack;
       const try_ = (type, m, up2) => {
         const p = project(v, m.x, m.y, this.z(s, m.x, m.y)), e = Math.hypot(p[0] - px, p[1] - (v === "iso" ? up2 : 0) - py);
         if (e < d) {
           d = e;
-          best = { type, id: m.id };
+          best2 = { type, id: m.id };
         }
       };
       for (const c of s.citizens) {
@@ -6150,13 +6588,13 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         const p = project(v, c.x, c.y, 0);
         if (Math.hypot(p[0] - px, p[1] - 8 - py) < Math.min(d, 14)) return { type: "building", id: c.town };
       }
-      if (best && d < 9) return best;
+      if (best2 && d < 9) return best2;
       const l = [...s.buildings].sort((a, b) => b.x + b.y + (b.w + b.h) / 2 - a.x - a.y - (a.w + a.h) / 2);
       for (const b of l) {
         const p = project(v, b.x - 0.5, b.y - 0.5, s.elev[at(b.x, b.y)]), q = this.spriteOf(s, b), x = Math.floor(px - p[0] + q.ox), y = Math.floor(py - p[1] + q.oy);
         if (x >= 0 && y >= 0 && x < q.img.width && y < q.img.height && q.mask[y * q.img.width + x]) return { type: "building", id: b.id };
       }
-      if (best) return best;
+      if (best2) return best2;
       for (let r = 0; r < REACH.length; r++) {
         const q = this.cam.screen(REACH[r].edge + 0.3, 52, REACH[r].e + (v === "iso" ? 2 : 0)), w = Math.max(22 * this.dpr, 20 * this.cam.zoom);
         if (Math.abs(q[0] - sx) < w && Math.abs(q[1] - sy) < w) return { type: "sluice", id: r };
@@ -6172,11 +6610,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   // src/sim/advisor.ts
   function trace(s, b) {
     var _a2, _b2, _c, _d, _e;
-    const l = [], seen2 = /* @__PURE__ */ new Set();
+    const l = [], seen3 = /* @__PURE__ */ new Set();
     let now2 = b;
-    while (now2 && !seen2.has(now2.id)) {
+    while (now2 && !seen3.has(now2.id)) {
       const here = now2;
-      seen2.add(here.id);
+      seen3.add(here.id);
       l.push({ b: here, why: here.why });
       const q = (_c = (_a2 = KIND[here.kind].recipes) == null ? void 0 : _a2[here.recipe]) != null ? _c : (_b2 = KIND[here.kind].recipes) == null ? void 0 : _b2[0];
       const res = (_e = q && Object.keys(q.in).find((r) => has(here.stock, r) < q.in[r])) != null ? _e : (_d = KIND[here.kind].sells) == null ? void 0 : _d.find((r) => !produces(here, r) && has(here.stock, r) < 1);
@@ -6272,7 +6710,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     for (const t of s.towns) if (t.ask) {
       const p = plea(t), on = s.barges.some((g2) => serves(g2, t)), what = `${p.n} de ${RES_INFO[p.res].name.toLowerCase()}`, end2 = (t.ask.until - s.tick) / DAY;
       if (!t.ask.yes) add2({ id: `plea${t.id}${t.ask.until}`, urg: 61, text: `${nameOf(t)} pide ${what}. Quedan ${left(s, t.ask.until)}`, do: "Contestar", see: t.id });
-      else if (short(s, p.res, true) || !on || end2 < 0.7) add2({ id: `vow${t.id}${t.ask.until}`, urg: end2 < 0.7 ? 70 : 58, text: `Prometiste ${what} a ${nameOf(t)}. ${short(s, p.res, true) ? "En casa no queda bastante para mandarlo" : on ? `Quedan ${left(s, t.ask.until)}` : "Ninguna barcaza va allí"}`, do: "Ver", see: t.id });
+      else if (short2(s, p.res, true) || !on || end2 < 0.7) add2({ id: `vow${t.id}${t.ask.until}`, urg: end2 < 0.7 ? 70 : 58, text: `Prometiste ${what} a ${nameOf(t)}. ${short2(s, p.res, true) ? "En casa no queda bastante para mandarlo" : on ? `Quedan ${left(s, t.ask.until)}` : "Ninguna barcaza va allí"}`, do: "Ver", see: t.id });
     }
     const boat = s.skiffs.find((g2) => g2.people > 0 && !g2.yes);
     if (boat) add2({ id: `boat${boat.id}`, urg: boat.phase === "wait" ? 73 : 61, text: `${boat.people} personas ${boat.phase === "wait" ? "esperan en tu muelle" : "vienen en barca"}. Huyen ${boat.from}`, do: "Contestar", see: boat.town });
@@ -6304,6 +6742,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     if (s.treasury < s.citizens.length * s.wage * 0.5) add2({ id: "cash", urg: 60, text: "La caja no llega para los sueldos de mañana", do: "Ajustar", panel: "economy" });
     const worn = s.buildings.filter((b) => b.kind === "solar" && b.tier > 0 && b.cond < 55);
     if (worn.length > 1 && !count(s, "cellfab") && !s.buildings.some((b) => has(b.stock, "cells") >= 1)) add2({ id: "cells", urg: 44, text: `${worn.length} placas gastadas y no hay células`, do: "Fábrica de células", build: "cellfab", x: worn[0].x, y: worn[0].y });
+    const sour = CURRENTS.find((c) => trust(s, c.id) <= HATE + 6);
+    if (sour) add2({ id: `sour${sour.id}`, urg: 57, text: trust(s, sour.id) <= HATE ? `${sour.name}: ${sour.hate.text.toLowerCase()}` : `${sour.name} está a punto de plantarse`, do: "Ver las leyes", panel: "laws" });
     const none = s.buildings.filter((b) => b.why === "Sin nadie" && b.staff === 0).length;
     if (none > 1) add2({ id: "hands", urg: 38, text: `${none} edificios sin nadie dentro`, do: "Repartir manos", panel: "people" });
     return l.sort((a, b) => b.urg - a.urg);
@@ -6328,6 +6768,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       { id: "digester", text: "Levanta un digestor", why: "La depuradora deja lodo. Si rebosa, enferma a todos.", build: "digester", done: has2("digester", 1) },
       { id: "pump", text: "Pon una segunda bomba", why: "Mejor en otro tramo: cada uno se seca por su cuenta.", build: "pump", done: has2("pump", 2), x: 72, y: 55 },
       ...s.towns.length ? [{ id: "trade", text: "Haz trueque con una aldea", why: "En las islas les falta lo que a ti te sobra.", done: s.towns.some((t) => t.traded > 0), see: s.towns[0].id }] : [],
+      { id: "law", text: "Aprueba tu primera ley", why: "Mira antes quién la votaría y a quién molesta.", panel: "laws", done: s.laws.length > 0 || s.chron.some((q) => q.tag.startsWith("law:")) },
       { id: "green", text: "Convierte tres edificios en vergel", why: "Gastan menos, aguantan más y calman a la gente.", done: s.buildings.filter((b) => b.tier === 4).length >= 3 },
       { id: "year", text: "Aguanta un año entero", why: "Veinticuatro días, con su invierno.", done: s.tick > DAY * 24 }
     ];
@@ -6360,6 +6801,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     economy: "M3 16V9h3v7M8 16V4h3v12M13 16v-5h3v5",
     fleet: "M2 5h9v7H2zM11 8h4l2 2v2h-6M5 15a1 1 0 100-3 1 1 0 000 3M14 15a1 1 0 100-3 1 1 0 000 3",
     people: "M6 8a2 2 0 100-4 2 2 0 000 4M13 9a2 2 0 100-4 2 2 0 000 4M2 15c0-3 2-5 4-5s4 2 4 5M11 15c0-2 1-4 3-4s3 2 3 4",
+    laws: "M9.5 3v13M5 16h9M3 6h13M3 6l-1.5 5h4L4 6M15 6l-1.500 5h4L16 6",
     lab: "M7 3h5M8 3v5l-4 7h11l-4-7V3",
     zones: "M3 3h5v5H3zM11 3h5v5h-5zM3 11h5v5H3zM11 11h5v5h-5z",
     layers: "M9 3l7 4-7 4-7-4zM2 11l7 4 7-4",
@@ -6370,8 +6812,63 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   };
   var icon = (k2) => `<svg viewBox="0 0 19 19" aria-hidden="true"><path d="${P[k2]}"/></svg>`;
 
+  // src/ui/laws.ts
+  var low = (t) => t[0].toLowerCase() + t.slice(1);
+  var and = (l) => l.join(", ").replace(/, ([^,]*)$/, " y $1");
+  var chips = (m, how = 1) => Object.keys(m).map((k2) => {
+    const v = Math.round((m[k2] - 1) * how * 100), up2 = KNOBS[k2].up;
+    return v ? `<span class="res ${up2 === null ? "" : v > 0 === up2 ? "pos" : "neg"}">${KNOBS[k2].name} ${v > 0 ? "+" : "−"}${Math.abs(v)} %</span>` : "";
+  }).join("");
+  var tag = (id) => {
+    const c = currentOf(id);
+    return `<span class="res"><i class="dot" style="background:${c.color}"></i>${c.name}</span>`;
+  };
+  var sides = (l) => {
+    const f = Object.keys(l.likes).filter((k2) => l.likes[k2] > 0), a = Object.keys(l.likes).filter((k2) => l.likes[k2] < 0);
+    return (f.length ? `<p>A favor: ${f.map(tag).join("")}</p>` : "") + (a.length ? `<p>En contra: ${a.map(tag).join("")}</p>` : "");
+  };
+  function decides(s, sure) {
+    const now2 = charter(s), wait = s.settle > s.tick, open = sure === "charter" || sure.startsWith("to-");
+    const card = CHARTERS.filter((c) => c !== now2).map((c) => `<div class="opt">${button("charter", sure === `to-${c.id}` ? `Sí, que decida: ${low(c.name)}` : c.name, { v: c.id, kind: sure === `to-${c.id}` ? c.daily ? "warn" : "main" : void 0, off: wait })}<small>${c.text}. Hasta ${c.max} leyes.</small>${Object.keys(c.mods).length ? `<p>${chips(c.mods)}</p>` : ""}<small>${c.cost ? `Cuesta ${c.cost} puntos de apoyo` : "No cuesta apoyo"}${c.settle ? ` y ${c.settle} h sin poder aprobar nada` : ""}. ${Object.keys(c.sours).length ? `Molesta a ${and(Object.keys(c.sours).map((k2) => currentOf(k2).name))}` : "No molesta a nadie"}</small></div>`).join("");
+    return part("Quién decide", `<p><b>${now2.name}.</b> ${now2.text}.</p>${Object.keys(now2.mods).length ? `<p>${chips(now2.mods)}</p>` : ""}${wait ? `<p class="dim">El cambio se asienta en ${hours((s.settle - s.tick) / DAY)}. Hasta entonces no se aprueba nada.</p>` : ""}${button("charters", open ? "Dejarlo como está" : "Cambiar quién decide")}${open ? card : ""}`);
+  }
+  function current(s, c, share3) {
+    const v = trust(s, c.id), hot = v <= HATE, good = v >= LOVE;
+    return `<div class="cur"><h4><i class="dot" style="background:${c.color}"></i>${c.name} <small>${pct2(share3)} de la gente</small></h4>${bar("Se fían de ti", v / 100, hot)}<p class="${hot ? "neg" : good ? "pos" : "dim"}">${hot ? c.hate.text : good ? c.love.text : c.text}.</p>${hot || good ? `<p>${chips((hot ? c.hate : c.love).mods)}</p>` : ""}<p class="dim">${c.wish.text}${granted(s, c) ? ": lo tienen" : ""}.</p></div>`;
+  }
+  function inForce(s, l, part_) {
+    const k2 = comply(s, l, part_);
+    return `<div class="opt"><h4>${l.name}</h4>${bar("Se cumple", k2, k2 < 0.6)}<p>${chips(l.mods, k2)}</p>${k2 < 0.6 ? `<p class="neg">${l.loophole}.</p>` : ""}<small>${l.upkeep ? `Cuesta ${l.upkeep} al día. ` : ""}Se cumple más con apoyo y con guardias</small>${button("repeal", "Quitar la ley", { v: l.id })}</div>`;
+  }
+  function offer(s, l, open) {
+    const c = charter(s), v = vote(s, l), full = s.laws.length >= c.max, off = !!s.bill || full || s.settle > s.tick;
+    const why = s.bill ? "Hay otra en votación" : full ? `No caben más de ${c.max}. Quita una antes` : s.settle > s.tick ? "Aún se asienta el último cambio" : "";
+    return `<li><button data-a="law" data-v="${l.id}" aria-expanded="${open}"><span>${l.name}<small>${l.text}</small></span></button>${open ? `<div class="dag"><p>${chips(l.mods)}</p>${sides(l)}${c.votes === "none" ? '<p class="dim">No se vota: entra en vigor hoy.</p>' : `<p class="${v.yes >= 0.5 ? "pos" : "neg"}">Ahora la votaría el ${pct2(v.yes)}. ${v.yes >= 0.5 ? "Saldría" : "No saldría"}.</p>`}${l.upkeep ? `<p>Cuesta ${l.upkeep} al día.</p>` : ""}${button("propose", c.votes === "none" ? "Ordenarla" : "Proponerla", { v: l.id, kind: "main", off })}${why ? `<p class="dim">${why}.</p>` : ""}</div>` : ""}</li>`;
+  }
+  function laws(s, open, sure) {
+    const c = charter(s), n = shares(s), left2 = LAWS.filter((l) => {
+      var _a2;
+      return !active(s, l.id) && ((_a2 = s.bill) == null ? void 0 : _a2.id) !== l.id;
+    }), groups2 = [...new Set(LAWS.map((l) => l.group))];
+    const b = s.bill && lawOf(s.bill.id), v = b && vote(s, b);
+    return head2("Leyes", `${c.name} · ${s.laws.length} de ${c.max} en vigor`) + (b && v ? part("Se está votando", `<div class="opt"><h4>${b.name}</h4>${bar("Votarían que sí", v.yes, v.yes < 0.5)}<p>Se cierra en ${hours((s.bill.at - s.tick) / DAY)}. Hace falta la mitad.</p>${v.against.length ? `<p>Dirían que no: ${v.against.map(tag).join("")}</p>` : ""}</div>`) : "") + (s.laws.length ? part("En vigor", s.laws.map((l) => inForce(s, lawOf(l.id), n)).join("")) : "") + part("Qué puedes proponer", groups2.map((g2) => {
+      const l = left2.filter((q) => q.group === g2);
+      return l.length ? `<h4>${g2}</h4><ul class="list">${l.map((q) => offer(s, q, open === q.id)).join("")}</ul>` : "";
+    }).join("")) + part("Corrientes <small>lo que piensa cada oficio</small>", CURRENTS.map((q) => current(s, q, n[q.id])).join("")) + decides(s, sure);
+  }
+  function story(s, when2) {
+    const l = stories(s);
+    if (!l.length) return "";
+    return part("Por qué ha pasado", l.map((q) => `<ol class="chain">${q.map((e) => `<li><button data-a="spot" data-v="${e.x},${e.y}"><span class="${e.tone === "bad" ? "neg" : e.tone === "good" ? "pos" : ""}">${esc(e.text)}</span><em>${when2(e.t)}</em></button></li>`).join("")}</ol>`).join(""));
+  }
+  function notes(s, open) {
+    const l = NOTES.filter((n) => s.notes.includes(n.id));
+    if (!l.length) return "";
+    return part(`Notas de campo <small>${num(l.length)} de ${NOTES.length}</small>`, `<ul class="list">${l.map((n) => `<li><button data-a="note" data-v="${n.id}" aria-expanded="${open === n.id}"><span>${n.title}</span></button>${open === n.id ? `<div class="dag"><p>${n.text}</p></div>` : ""}</li>`).join("")}</ul>`);
+  }
+
   // src/ui/panels.ts
-  var low = (t) => t.toLowerCase();
+  var low2 = (t) => t.toLowerCase();
   var when = (s, t) => {
     const d = (s.tick - t) / DAY;
     return d < 0.04 ? "ahora" : `hace ${hours(d)}`;
@@ -6390,7 +6887,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   }
   function economy(s, o) {
     const stuck = s.buildings.filter((b) => b.tier > 0 && b.why && !b.why.startsWith("Lleno") && b.why !== "En pausa" && KIND[b.kind].recipes && b.kind !== "generator").sort((a, b) => b.priority - a.priority).slice(0, 3);
-    const f = low(o.find), rows = RES.filter((r) => !f || low(RES_INFO[r].name).includes(f)).map((r) => {
+    const f = low2(o.find), rows = RES.filter((r) => !f || low2(RES_INFO[r].name).includes(f)).map((r) => {
       const a = has(s.flowIn, r), z = has(s.flowOut, r), d = a - z, n = total(s, r), left2 = d < -0.5 && n > 0 ? n / -d : 99;
       const open = o.res === r ? `<div class="dag">${Object.keys(KIND).filter((k2) => {
         var _a2;
@@ -6420,7 +6917,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   }
   function fleet2(s) {
     const l = needs(s).sort((a, b) => b.urg - a.urg).filter((q) => q.urg > 0.5).slice(0, 4), t = s.citizens.filter((c) => c.job === "haul" && (c.act === "haul" || c.carry)).length;
-    return head2("Transporte", `${t} de ${s.crew.haul} personas llevan algo ahora`) + part("Manos", crew(s)) + part("Lo que más se espera", l.length ? `<ul class="list">${l.map((q) => `<li><button data-a="see" data-v="${q.b.id}">${dot(q.res)}<span>${num(q.n)} ${low(RES_INFO[q.res].name)}</span><em>para ${low(KIND[q.b.kind].name)}</em></button></li>`).join("")}</ul>` : '<p class="dim">Todo servido.</p>') + part("Carros", `<ul class="list">${s.carts.map((c, i) => `<li><button data-a="cart" data-v="${c.id}"><span>Carro ${i + 1}</span><b>${num(c.charge)} %</b><em>${c.charging ? "Cargando" : c.carry ? `Lleva ${num(c.carry.n)} ${low(RES_INFO[c.carry.res].name)}` : c.task ? "Va a recoger" : "Libre"}</em></button></li>`).join("")}</ul><div class="row">${button("fleet", "Hacer un carro", { v: "cart" })}<small>${bag(FLEET.cart)}</small></div>`) + part("Barcazas", `<ul class="list">${s.barges.map((g2, i) => `<li><button data-a="barge" data-v="${g2.id}"><span>Barcaza ${i + 1}</span><b>${num(Object.values(g2.cargo).reduce((a, b) => a + b, 0))}/60</b><em>${doing(s, g2)}</em></button></li>`).join("")}</ul><div class="row">${button("fleet", "Hacer una barcaza", { v: "barge" })}<small>${bag(FLEET.barge)}</small></div>`) + part("Aldeas", `<ul class="list">${s.towns.map((t2) => `<li><button data-a="see" data-v="${t2.id}"><span>${nameOf(t2)}</span><b>${num(t2.trust)} %</b><em class="${t2.ask && !t2.ask.yes ? "neg" : ""}">${t2.ask ? `Piden ${low(RES_INFO[plea(t2).res].name)}. Quedan ${left(s, t2.ask.until)}` : s.barges.some((g2) => serves(g2, t2)) ? "Hacéis trueque" : mood(t2)}</em></button></li>`).join("")}</ul>`) + part("Calles", `<p>Rojo: atasco. Una avenida deja pasar el doble de rápido que un camino.</p><div class="row">${button("overlay", "Ver el tráfico", { v: "traffic" })}${button("tool", "Trazar calzada", { v: "road2" })}</div>`);
+    return head2("Transporte", `${t} de ${s.crew.haul} personas llevan algo ahora`) + part("Manos", crew(s)) + part("Lo que más se espera", l.length ? `<ul class="list">${l.map((q) => `<li><button data-a="see" data-v="${q.b.id}">${dot(q.res)}<span>${num(q.n)} ${low2(RES_INFO[q.res].name)}</span><em>para ${low2(KIND[q.b.kind].name)}</em></button></li>`).join("")}</ul>` : '<p class="dim">Todo servido.</p>') + part("Carros", `<ul class="list">${s.carts.map((c, i) => `<li><button data-a="cart" data-v="${c.id}"><span>Carro ${i + 1}</span><b>${num(c.charge)} %</b><em>${c.charging ? "Cargando" : c.carry ? `Lleva ${num(c.carry.n)} ${low2(RES_INFO[c.carry.res].name)}` : c.task ? "Va a recoger" : "Libre"}</em></button></li>`).join("")}</ul><div class="row">${button("fleet", "Hacer un carro", { v: "cart" })}<small>${bag(FLEET.cart)}</small></div>`) + part("Barcazas", `<ul class="list">${s.barges.map((g2, i) => `<li><button data-a="barge" data-v="${g2.id}"><span>Barcaza ${i + 1}</span><b>${num(Object.values(g2.cargo).reduce((a, b) => a + b, 0))}/60</b><em>${doing(s, g2)}</em></button></li>`).join("")}</ul><div class="row">${button("fleet", "Hacer una barcaza", { v: "barge" })}<small>${bag(FLEET.barge)}</small></div>`) + part("Aldeas", `<ul class="list">${s.towns.map((t2) => `<li><button data-a="see" data-v="${t2.id}"><span>${nameOf(t2)}</span><b>${num(t2.trust)} %</b><em class="${t2.ask && !t2.ask.yes ? "neg" : ""}">${t2.ask ? `Piden ${low2(RES_INFO[plea(t2).res].name)}. Quedan ${left(s, t2.ask.until)}` : s.barges.some((g2) => serves(g2, t2)) ? "Hacéis trueque" : mood2(t2)}</em></button></li>`).join("")}</ul>`) + part("Calles", `<p>Rojo: atasco. Una avenida deja pasar el doble de rápido que un camino.</p><div class="row">${button("overlay", "Ver el tráfico", { v: "traffic" })}${button("tool", "Trazar calzada", { v: "road2" })}</div>`);
   }
   function barge2(s, g2, o) {
     var _a2, _b2;
@@ -6429,7 +6926,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       const b = get(s, t.dock);
       if (!b) return "";
       const v = townOf(s, b.id), list = v ? gives(v) : GOODS;
-      const open = o.stop === k2, sum = t.take.length > 3 ? `${t.take.length} cosas` : t.take.map((r) => low(RES_INFO[r].name)).join(", ");
+      const open = o.stop === k2, sum = t.take.length > 3 ? `${t.take.length} cosas` : t.take.map((r) => low2(RES_INFO[r].name)).join(", ");
       return `<li><button data-a="stop" data-v="${k2}" aria-expanded="${open}" class="${g2.at === k2 ? "here" : ""}"><i class="nth">${k2 + 1}</i><span>${dockName(s, b)}<em>${sum ? `Recoge ${sum}` : "Solo descarga"}</em></span></button>` + (open ? `<div class="stop"><h4>Qué recoge aquí</h4><div class="goods">${list.map((r) => `<button data-a="good" data-v="${r}" class="${t.take.includes(r) ? "on" : ""}" aria-pressed="${t.take.includes(r)}">${dot(r)}${RES_INFO[r].name}</button>`).join("")}</div><p class="dim">${v ? "A cambio les deja lo que buscan y tú tengas de sobra" : "Lo que no recoge aquí y lleva a bordo, lo deja"}.</p><div class="row">${button("see", v ? "Ver la aldea" : "Ver el muelle", { v: b.id })}${g2.stops.length > 2 ? button("unstop", "Quitar parada", { v: k2, kind: "warn" }) : ""}</div></div>` : "") + "</li>";
     };
     const ends = [(_a2 = g2.stops[0]) == null ? void 0 : _a2.dock, (_b2 = g2.stops[g2.stops.length - 1]) == null ? void 0 : _b2.dock], more2 = g2.stops.length < 6 ? l.filter((b) => !ends.includes(b.id)) : [];
@@ -6441,10 +6938,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       var _a3;
       return n + (b.tier ? (_a3 = KIND[b.kind].beds) != null ? _a3 : 0 : 0);
     }, 0) - s.citizens.length, on = s.barges.find((z) => serves(z, t));
-    const ask = p && t.ask ? `<article class="crowd" style="--flag:#F2A900"><h4>Piden ayuda<b>${left(s, t.ask.until)}</b></h4><p class="say">«${p.voice}.»</p>${bar(`${RES_INFO[p.res].name} que ha llegado`, t.ask.got / p.n, t.ask.yes, `${num(t.ask.got)} de ${p.n}`)}` + (t.ask.yes ? `<p class="dim">${short(s, p.res, true) ? `En casa queda muy poco de ${low(RES_INFO[p.res].name)}: no sale nada hasta que haya más` : on ? `${doing(s, on)}. Hasta entonces, ${low(RES_INFO[p.res].name)} es un regalo: no cuenta para el trueque` : "Ninguna barcaza va allí"}.</p>` : `<div class="opt">${button("help", "Prometer ayuda", { v: t.id, kind: "main" })}<small>Una barcaza irá hasta allí. Si llega a tiempo, no lo olvidan. Si no, tampoco</small></div><div class="opt">${button("nohelp", "No podemos", { v: t.id })}<small>Algunos dejarán la aldea y vendrán a tu muelle</small></div>`) + "</article>" : "";
+    const ask = p && t.ask ? `<article class="crowd" style="--flag:#F2A900"><h4>Piden ayuda<b>${left(s, t.ask.until)}</b></h4><p class="say">«${p.voice}.»</p>${bar(`${RES_INFO[p.res].name} que ha llegado`, t.ask.got / p.n, t.ask.yes, `${num(t.ask.got)} de ${p.n}`)}` + (t.ask.yes ? `<p class="dim">${short2(s, p.res, true) ? `En casa queda muy poco de ${low2(RES_INFO[p.res].name)}: no sale nada hasta que haya más` : on ? `${doing(s, on)}. Hasta entonces, ${low2(RES_INFO[p.res].name)} es un regalo: no cuenta para el trueque` : "Ninguna barcaza va allí"}.</p>` : `<div class="opt">${button("help", "Prometer ayuda", { v: t.id, kind: "main" })}<small>Una barcaza irá hasta allí. Si llega a tiempo, no lo olvidan. Si no, tampoco</small></div><div class="opt">${button("nohelp", "No podemos", { v: t.id })}<small>Algunos dejarán la aldea y vendrán a tu muelle</small></div>`) + "</article>" : "";
     const come = g2 ? `<article class="crowd" style="--flag:#7CC4D8"><h4>Vienen a tu muelle<b>${g2.people}</b></h4><p>Huyen ${g2.from}.${g2.sick ? " Alguien viene con fiebre." : ""} ${beds2 >= g2.people ? `Tienes ${beds2} camas libres` : `Solo tienes ${Math.max(0, beds2)} camas libres: el resto dormirá al raso`}.</p>` + (g2.yes ? '<p class="dim">Les has dicho que sí.</p>' : `<div class="opt">${button("admit", "Acogerlos", { v: g2.id, kind: "main" })}<small>${g2.people} bocas más y ${g2.people * 2} manos más</small></div><div class="opt">${button("turn away", "Que sigan su camino", { v: g2.id })}<small>Tu gente lo verá desde el muelle</small></div>`) + "</article>" : "";
-    const best = (_a2 = wants(t).filter((r) => !short(s, r)).sort((a, b) => wanted(t, b) * pays(t, b) - wanted(t, a) * pays(t, a))[0]) != null ? _a2 : wants(t)[0];
-    return head2(nameOf(t), mood(t)) + `<p class="lead">${KIND[t.kind].text}.</p>` + (ask || come ? part("Ahora", ask + come) : "") + part("Trueque", `<h4>Te dan</h4><ul class="list">${gives(t).map((r) => `<li class="flat">${dot(r)}<span>${RES_INFO[r].name}<small>10 por ${num(10 * charges(t, r) / pays(t, best))} de ${low(RES_INFO[best].name)}</small></span><b>${num(Math.floor(has(t.stock, r)))}</b></li>`).join("")}</ul><h4>Buscan</h4><ul class="list">${wants(t).map((r) => `<li class="flat">${dot(r)}<span>${RES_INFO[r].name}${short(s, r) ? "<small>En casa no sobra: no se manda</small>" : ""}</span><b>${wanted(t, r)}</b></li>`).join("")}</ul>${t.owed > 1 ? `<p class="pos">Te deben ${gives(t).map((r) => [Math.floor(t.owed / charges(t, r)), r]).filter(([n]) => n >= 1).map(([n, r]) => `${n} de ${low(RES_INFO[r].name)}`).join(" o ") || "un poco"}. ${gives(t).some((r) => buys(t, r) >= 1) ? "Lo recoge la próxima barcaza" : "Ahora no les queda nada que dar"}.</p>` : ""}`) + part("Quién va", s.barges.map((z, k2) => `<div class="opt">${button("trade", serves(z, t) ? `Que la barcaza ${k2 + 1} deje de venir` : `Mandar la barcaza ${k2 + 1}`, { v: `${z.id},${t.id}`, on: serves(z, t), kind: on ? void 0 : "main" })}<small>${serves(z, t) ? doing(s, z) : feeder(s, z) ? '<span class="neg">Hay quien bebe de lo que lleva: esperarán más</span>' : `Ahora hace ${z.stops.length} paradas. Con una más tardará más en volver a cada muelle`}</small></div>`).join("") || "<p>No tienes ninguna barcaza.</p>").replace(/$/, "") + part("Confianza", bar("Se fían de ti", t.trust / 100, t.trust < 25) + `<p class="${friend(t) ? "pos" : "dim"}">${friend(t) ? "" : "Desde el 65 %: "}${friend(t) ? q.friend : q.friend[0].toLowerCase() + q.friend.slice(1)}.</p><p class="dim">Sube con el trueque y, sobre todo, ayudando a tiempo. Cuanta más hay, mejor es el cambio.</p>`);
+    const best2 = (_a2 = wants(t).filter((r) => !short2(s, r)).sort((a, b) => wanted(t, b) * pays(t, b) - wanted(t, a) * pays(t, a))[0]) != null ? _a2 : wants(t)[0];
+    return head2(nameOf(t), mood2(t)) + `<p class="lead">${KIND[t.kind].text}.</p>` + (ask || come ? part("Ahora", ask + come) : "") + part("Trueque", `<h4>Te dan</h4><ul class="list">${gives(t).map((r) => `<li class="flat">${dot(r)}<span>${RES_INFO[r].name}<small>10 por ${num(10 * charges(t, r) / pays(t, best2))} de ${low2(RES_INFO[best2].name)}</small></span><b>${num(Math.floor(has(t.stock, r)))}</b></li>`).join("")}</ul><h4>Buscan</h4><ul class="list">${wants(t).map((r) => `<li class="flat">${dot(r)}<span>${RES_INFO[r].name}${short2(s, r) ? "<small>En casa no sobra: no se manda</small>" : ""}</span><b>${wanted(t, r)}</b></li>`).join("")}</ul>${t.owed > 1 ? `<p class="pos">Te deben ${gives(t).map((r) => [Math.floor(t.owed / charges(t, r)), r]).filter(([n]) => n >= 1).map(([n, r]) => `${n} de ${low2(RES_INFO[r].name)}`).join(" o ") || "un poco"}. ${gives(t).some((r) => buys(t, r) >= 1) ? "Lo recoge la próxima barcaza" : "Ahora no les queda nada que dar"}.</p>` : ""}`) + part("Quién va", s.barges.map((z, k2) => `<div class="opt">${button("trade", serves(z, t) ? `Que la barcaza ${k2 + 1} deje de venir` : `Mandar la barcaza ${k2 + 1}`, { v: `${z.id},${t.id}`, on: serves(z, t), kind: on ? void 0 : "main" })}<small>${serves(z, t) ? doing(s, z) : feeder(s, z) ? '<span class="neg">Hay quien bebe de lo que lleva: esperarán más</span>' : `Ahora hace ${z.stops.length} paradas. Con una más tardará más en volver a cada muelle`}</small></div>`).join("") || "<p>No tienes ninguna barcaza.</p>").replace(/$/, "") + part("Confianza", bar("Se fían de ti", t.trust / 100, t.trust < 25) + `<p class="${friend(t) ? "pos" : "dim"}">${friend(t) ? "" : "Desde el 65 %: "}${friend(t) ? q.friend : q.friend[0].toLowerCase() + q.friend.slice(1)}.</p><p class="dim">Sube con el trueque y, sobre todo, ayudando a tiempo. Cuanta más hay, mejor es el cambio.</p>`);
   }
   var SURE = (v) => v > 70 ? '<b class="pos">Debería bastar.</b>' : v > 15 ? "<b>Irá justo y habrá heridos.</b>" : '<b class="neg">No van a poder.</b>';
   function raider2(s, r) {
@@ -6470,17 +6967,22 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     const n = s.citizens.filter((c) => c.sick > 0).length, safe = s.citizens.filter((c) => c.immune >= s.tick).length, l = fever(s), r = remedy(s), dead = Object.keys(CAUSES).filter((k2) => s.died[k2]).sort((a, b) => s.died[b] - s.died[a]);
     return part("Salud", `<p>${n ? `${n === 1 ? "Una persona tiene" : `${n} personas tienen`} fiebre. En cama se cura en un día` : "Nadie tiene fiebre"}.${safe ? ` ${safe === 1 ? "Una ya la pasó y está" : `${safe} ya la pasaron y están`} a salvo unos días.` : ""}</p>` + (n && l.length ? `<h4>De dónde viene</h4>${l.map((q) => bar(FROM[q.why], q.share, q === l[0])).join("")}<div class="opt">${r.order ? button(r.order, r.do) : button("tool", r.do, { v: r.build })}<small>${r.text}</small></div>` : "") + (dead.length ? `<h4>De qué han muerto</h4><ul class="list">${dead.map((k2) => `<li class="flat"><span>${CAUSES[k2][0].toUpperCase()}${CAUSES[k2].slice(1)}</span><b>${s.died[k2]}</b></li>`).join("")}</ul>` : ""));
   }
+  function mouths(s) {
+    const l = talk(s).slice(0, 4);
+    if (!l.length) return "";
+    return part("De boca en boca", `<ul class="list">${l.map((q) => `<li class="flat"><span>${MEMORY[q.kind].text}<small>${q.lived === 1 ? "Lo vivió 1" : `Lo vivieron ${q.lived}`}, ${q.told === 1 ? "1 lo sabe" : `${q.told} lo saben`} de oídas</small></span></li>`).join("")}</ul>`);
+  }
   function people2(s) {
     const u = s.unrest, l = causes(s), cost2 = listenCost(s), top = [...s.citizens].sort((a, b) => b.grief - a.grief).slice(0, 8), bad = l.filter((c) => c.w > 0).slice(0, 4), good = l.filter((c) => c.w < 0).slice(-2);
-    return head2("Gente", `${s.citizens.length} personas · ${s.dead ? `${s.dead} muertes` : "nadie ha muerto"}`) + (s.groups.length ? part("Qué piden", [...s.groups].sort((a, b) => RANK[a.phase] - RANK[b.phase]).map((g2) => crowd(s, g2)).join("")) : "") + sick(s) + part("Apoyo", bar("Te apoyan", s.legitimacy / 100, s.legitimacy < 50) + `<ol class="ladder">${UNREST.map((q, i) => `<li class="${i === u.stage ? "on" : ""}">${q.name}</li>`).join("")}</ol><p>${UNREST[u.stage].text}.${u.stage ? ` Tiene motivos el ${pct2(u.share)}.` : ""}</p>`) + part("Qué recuerdan", (bad.length ? `<ul class="list">${bad.map((c) => `<li class="flat"><span>${MEMORY[c.kind].text}</span><b>${c.n}</b></li>`).join("")}</ul>` : '<p class="dim">Nada que reprochar.</p>') + (good.length ? `<p class="pos">A favor: ${good.map((c) => `${low(MEMORY[c.kind].text)} (${c.n})`).join(", ")}.</p>` : "")) + part("Qué puedes hacer", `<div class="opt">${button("listen", "Escuchar y compensar", { off: !cost2 || s.treasury < cost2, kind: "main" })}<small>${cost2 ? `Cuesta ${cost2}. Baja el enfado de verdad` : "Nadie lo necesita ahora"}</small></div><div class="opt">${button("disperse", "Disolver a la fuerza", { off: u.stage < 2, kind: "warn" })}<small>Gratis y funciona hoy. Lo recordarán seis días</small></div>`) + part("Manos", crew(s)) + part("Quién está peor", `<ul class="list">${top.map((c) => `<li><button data-a="who" data-v="${c.id}"><span>${c.name}</span><b class="${angry(c) ? "neg" : ""}">${num(c.grief)}</b><em>${c.memory[0] ? MEMORY[c.memory[0].kind].text : ""}</em></button></li>`).join("")}</ul>`);
+    return head2("Gente", `${s.citizens.length} personas · ${s.dead ? `${s.dead} muertes` : "nadie ha muerto"}`) + (s.groups.length ? part("Qué piden", [...s.groups].sort((a, b) => RANK[a.phase] - RANK[b.phase]).map((g2) => crowd(s, g2)).join("")) : "") + sick(s) + part("Apoyo", bar("Te apoyan", s.legitimacy / 100, s.legitimacy < 50) + `<ol class="ladder">${UNREST.map((q, i) => `<li class="${i === u.stage ? "on" : ""}">${q.name}</li>`).join("")}</ol><p>${UNREST[u.stage].text}.${u.stage ? ` Tiene motivos el ${pct2(u.share)}.` : ""}</p>`) + part("Qué recuerdan", (bad.length ? `<ul class="list">${bad.map((c) => `<li class="flat"><span>${MEMORY[c.kind].text}</span><b>${c.n}</b></li>`).join("")}</ul>` : '<p class="dim">Nada que reprochar.</p>') + (good.length ? `<p class="pos">A favor: ${good.map((c) => `${low2(MEMORY[c.kind].text)} (${c.n})`).join(", ")}.</p>` : "")) + mouths(s) + part("Qué puedes hacer", `<div class="opt">${button("listen", "Escuchar y compensar", { off: !cost2 || s.treasury < cost2, kind: "main" })}<small>${cost2 ? `Cuesta ${cost2}. Baja el enfado de verdad` : "Nadie lo necesita ahora"}</small></div><div class="opt">${button("disperse", "Disolver a la fuerza", { off: u.stage < 2, kind: "warn" })}<small>Gratis y funciona hoy. Lo recordarán seis días</small></div>`) + part("Manos", crew(s)) + part("Quién está peor", `<ul class="list">${top.map((c) => `<li><button data-a="who" data-v="${c.id}"><span>${c.name}</span><b class="${angry(c) ? "neg" : ""}">${num(c.grief)}</b><em>${c.memory[0] ? MEMORY[c.memory[0].kind].text : ""}</em></button></li>`).join("")}</ul>`);
   }
   function lab(s, o) {
     return head2("Laboratorio", "Fuerza lo que quieras y mira qué se rompe") + part("Estación", choice("season", SEASONS.map((q) => q.name), seasonOf(s), "Estación") + `<p class="dim">Sol ×${num(SEASONS[seasonOf(s)].solar, 2)} · viento ×${num(SEASONS[seasonOf(s)].wind, 2)} · canal ×${num(SEASONS[seasonOf(s)].water, 2)} · cosecha ×${num(SEASONS[seasonOf(s)].growth, 2)}</p>`) + part("Desastres", `<div class="row">${button("storm", s.storm ? `Temporal: ${hours(s.storm / DAY)}` : "Temporal", { off: s.storm > 0 })}${button("surge", s.surge ? "Riada en marcha" : "Riada", { off: !!s.surge })}${button("raid", s.raiders.length ? "Saqueadores en el mar" : "Saqueadores", { off: s.raiders.length > 0 })}${button("blackout", s.blackout ? `Apagón: ${hours(s.blackout / DAY)}` : "Apagón", { off: s.blackout > 0 })}</div>`) + part("Oleada de prueba", slider("size", "Cuántos", o.size, 2, 40, 1, String(o.size)) + choice("side", ["Sur", "Norte", "Playa"], o.side, "Por dónde") + `<div class="row">${button("wave", "Lanzar", { kind: "main" })}${button("auto", s.autoWaves ? "Oleadas solas: sí" : "Oleadas solas: no", { on: s.autoWaves })}</div><p class="dim">Muñecos de alambre: rompemuros, enjambre y asedio. Buscan ruido, luz y calor. Tu señal ahora es ${signature(s)}.${s.autoWaves && s.nextWave > s.tick ? ` La próxima, en ${hours((s.nextWave - s.tick) / DAY)}.` : ""}</p>`) + part("Partida", `<div class="row"><input type="number" data-a="seed" value="${s.seed}" min="1" max="999999" aria-label="Semilla del mapa">${button("new", o.sure === "new" ? "¿Seguro? Se pierde esta" : "Mundo nuevo", { kind: o.sure === "new" ? "warn" : void 0 })}</div><div class="row">${button("copy", "Copiar partida")}${button("loader", "Pegar partida", { on: o.load })}</div>${o.load ? `<textarea data-a="text" rows="3" placeholder="Pega aquí el texto copiado" aria-label="Texto de la partida"></textarea>${button("load", "Cargar", { kind: "main" })}` : ""}${o.note ? `<p role="status">${esc(o.note)}</p>` : '<p class="dim">Se guarda sola en este aparato cada medio minuto.</p>'}`);
   }
-  var log = (s) => head2(`Día ${dayOf(s)}`, daily(s)) + part("Qué ha pasado", !s.log.length ? '<p class="dim">Nada todavía. Cuando pase algo, tócalo aquí y te llevo.</p>' : `<ul class="list">${s.log.slice(0, 40).map((l) => `<li><button data-a="spot" data-v="${l.x},${l.y}" class="${l.tone}"><span>${esc(l.text)}</span><em>${when(s, l.t)}</em></button></li>`).join("")}</ul>`);
+  var log = (s, o) => head2(`Día ${dayOf(s)}`, daily(s)) + story(s, (t) => when(s, t)) + notes(s, o.fact) + part("Qué ha pasado", !s.log.length ? '<p class="dim">Nada todavía. Cuando pase algo, tócalo aquí y te llevo.</p>' : `<ul class="list">${s.log.slice(0, 40).map((l) => `<li><button data-a="spot" data-v="${l.x},${l.y}" class="${l.tone}"><span>${esc(l.text)}</span><em>${when(s, l.t)}</em></button></li>`).join("")}</ul>`);
   function zones(s, o) {
     const p = s.policy[o.zone], n = s.citizens.filter((c) => zoneOf(s, get(s, c.home)) === o.zone).length;
-    return head2("Barrios", "Pinta el suelo y pon normas a quien viva ahí") + part("Qué pintas", `<div class="zones">${ZONES.map((z, i) => button("zone", `<i class="dot" style="background:${z.color || "#5A626B"}"></i>${i ? z.name : "Borrar"}`, { v: i, on: i === o.zone })).join("")}</div>`) + (o.zone ? part(`Normas en ${low(ZONES[o.zone].name)}`, `<p class="dim">${n ? `Viven aquí ${n} personas` : "No vive nadie aquí"}.</p><div class="row">${button("curfew", p.curfew ? "Toque de queda: sí" : "Toque de queda: no", { on: p.curfew })}</div>${o.zone === 6 ? "<p>Quien tenga fiebre aquí no contagia a nadie. Pinta la clínica y sus casas.</p>" : ""}<p class="dim">De 21 a 6 h nadie sale. Quien necesite comprar lo recordará.</p><h4>Reparto</h4>` + choice("ration", ["Normal", "Media ración", "Gratis"], p.ration, "Reparto") + slider("ztax", "Impuesto añadido", p.tax * 100, -20, 40, 5, `${p.tax > 0 ? "+" : ""}${pct2(p.tax)}`) + "<h4>Reparar aquí</h4>" + choice("repair", ["Al final", "Normal", "Primero"], p.repair, "Prioridad de reparación")) : "");
+    return head2("Barrios", "Pinta el suelo y pon normas a quien viva ahí") + part("Qué pintas", `<div class="zones">${ZONES.map((z, i) => button("zone", `<i class="dot" style="background:${z.color || "#5A626B"}"></i>${i ? z.name : "Borrar"}`, { v: i, on: i === o.zone })).join("")}</div>`) + (o.zone ? part(`Normas en ${low2(ZONES[o.zone].name)}`, `<p class="dim">${n ? `Viven aquí ${n} personas` : "No vive nadie aquí"}.</p><div class="row">${button("curfew", p.curfew ? "Toque de queda: sí" : "Toque de queda: no", { on: p.curfew })}</div>${o.zone === 6 ? "<p>Quien tenga fiebre aquí no contagia a nadie. Pinta la clínica y sus casas.</p>" : ""}<p class="dim">De 21 a 6 h nadie sale. Quien necesite comprar lo recordará.</p><h4>Reparto</h4>` + choice("ration", ["Normal", "Media ración", "Gratis"], p.ration, "Reparto") + slider("ztax", "Impuesto añadido", p.tax * 100, -20, 40, 5, `${p.tax > 0 ? "+" : ""}${pct2(p.tax)}`) + "<h4>Reparar aquí</h4>" + choice("repair", ["Al final", "Normal", "Primero"], p.repair, "Prioridad de reparación")) : "");
   }
   function inspect(s, q, o) {
     var _a2, _b2, _c, _d;
@@ -6498,7 +7000,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     if (q.type === "cart") {
       const c = s.carts.find((x) => x.id === q.id);
-      return c ? head2("Carro", c.charging ? "Cargando junto a la casa común" : c.path.length ? "De camino" : "Parado") + part("Batería", bar("Carga", c.charge / 100, c.charge < 25)) + part("Lleva", c.carry ? bag({ [c.carry.res]: c.carry.n }) : '<p class="dim">Nada.</p>') + (c.task ? part("Encargo", `<p>${num(c.task.n)} ${low(RES_INFO[c.task.res].name)}: de ${low(KIND[(_b2 = (_a2 = get(s, c.task.from)) == null ? void 0 : _a2.kind) != null ? _b2 : "pile"].name)} a ${low(KIND[(_d = (_c = get(s, c.task.to)) == null ? void 0 : _c.kind) != null ? _d : "pile"].name)}</p>`) : "") : "";
+      return c ? head2("Carro", c.charging ? "Cargando junto a la casa común" : c.path.length ? "De camino" : "Parado") + part("Batería", bar("Carga", c.charge / 100, c.charge < 25)) + part("Lleva", c.carry ? bag({ [c.carry.res]: c.carry.n }) : '<p class="dim">Nada.</p>') + (c.task ? part("Encargo", `<p>${num(c.task.n)} ${low2(RES_INFO[c.task.res].name)}: de ${low2(KIND[(_b2 = (_a2 = get(s, c.task.from)) == null ? void 0 : _a2.kind) != null ? _b2 : "pile"].name)} a ${low2(KIND[(_d = (_c = get(s, c.task.to)) == null ? void 0 : _c.kind) != null ? _d : "pile"].name)}</p>`) : "") : "";
     }
     if (q.type === "raider") {
       const r = s.raiders.find((x) => x.id === q.id);
@@ -6519,23 +7021,23 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     const v = townOf(s, b.id);
     if (v) return village(s, v);
     const k2 = KIND[b.kind], no = cannotUpgrade(b), next2 = TIERS[Math.min(4, b.tier + 1)], who = s.citizens.filter((c) => c.work === b.id), live2 = s.citizens.filter((c) => c.home === b.id);
-    const site = b.site ? part(b.tier ? `Mejorando a ${low(TIERS[b.site.to].name)}` : "En obras", Object.keys(b.site.need).map((r) => bar(RES_INFO[r].name, has(b.site.got, r) / b.site.need[r], false, `${num(has(b.site.got, r))} de ${b.site.need[r]}`)).join("") + bar("Obra", b.site.progress / b.site.work, false)) : "";
+    const site = b.site ? part(b.tier ? `Mejorando a ${low2(TIERS[b.site.to].name)}` : "En obras", Object.keys(b.site.need).map((r) => bar(RES_INFO[r].name, has(b.site.got, r) / b.site.need[r], false, `${num(has(b.site.got, r))} de ${b.site.need[r]}`)).join("") + bar("Obra", b.site.progress / b.site.work, false)) : "";
     const work = b.tier > 0 && k2.recipes && b.kind !== "pile" ? part("Producción", (b.why ? chain(s, b) : `<p class="pos">Al ${pct2(b.eff)}</p>`) + recipes(b.kind)) : "";
-    const facts = [k2.slots && b.tier ? `${b.staff} de ${k2.slots} puestos` : "", k2.beds ? `${live2.length} de ${k2.beds} camas` : "", k2.power && b.tier ? `${num(powerNeed(s, b), 1)} kW, le llega el ${pct2(b.power)}` : "", b.tier && ["purifier", "greenhouse", "bakery", "clinic"].includes(b.kind) ? `presión del ${pct2(pressure(s, b))}` : "", b.kind === "battery" ? `Entre todas guardan el ${pct2(s.battery / Math.max(1, batteryMax(s)))}` : "", k2.store ? `${num(stored(b))} guardadas de ${k2.store}` : "", b.kind === "greenhouse" && soil(s, b.x, b.y, b.w, b.h) ? `tierra buena: +${Math.round(SOIL * 100 * soil(s, b.x, b.y, b.w, b.h))} % de cosecha` : "", b.kind === "mill" && b.tier ? `da ${num(k2.gen * b.eff * TIERS[b.tier].eff, 1)} kW` : "", b.kind === "pump" ? basin(s, b) < 0 ? "bebe del mar: saca la mitad" : `bebe del ${low(REACH[basin(s, b)].name).replace("presa", "embalse")}, al ${num(s.canal.level[basin(s, b)])} %` : ""].filter(Boolean);
+    const facts = [k2.slots && b.tier ? `${b.staff} de ${k2.slots} puestos` : "", k2.beds ? `${live2.length} de ${k2.beds} camas` : "", k2.power && b.tier ? `${num(powerNeed(s, b), 1)} kW, le llega el ${pct2(b.power)}` : "", b.tier && ["purifier", "greenhouse", "bakery", "clinic"].includes(b.kind) ? `presión del ${pct2(pressure(s, b))}` : "", b.kind === "battery" ? `Entre todas guardan el ${pct2(s.battery / Math.max(1, batteryMax(s)))}` : "", k2.store ? `${num(stored(b))} guardadas de ${k2.store}` : "", b.kind === "greenhouse" && soil(s, b.x, b.y, b.w, b.h) ? `tierra buena: +${Math.round(SOIL * 100 * soil(s, b.x, b.y, b.w, b.h))} % de cosecha` : "", b.kind === "mill" && b.tier ? `da ${num(k2.gen * b.eff * TIERS[b.tier].eff, 1)} kW` : "", b.kind === "pump" ? basin(s, b) < 0 ? "bebe del mar: saca la mitad" : `bebe del ${low2(REACH[basin(s, b)].name).replace("presa", "embalse")}, al ${num(s.canal.level[basin(s, b)])} %` : ""].filter(Boolean);
     return head2(b.kind === "dock" ? dockName(s, b) : place2(s, b), b.tier ? TIERS[b.tier].name : "Plano") + `<p class="lead">${k2.text}.</p>${facts.length ? `<p>${facts.join(" · ")}</p>` : ""}` + site + work + part("Estado", bar("Aguante", b.hp / b.maxHp, b.hp < b.maxHp * 0.5) + (b.kind === "solar" ? bar("Placas", b.cond / 100, b.cond < 55) : "") + (b.tier >= 3 ? bar("Verde", b.bio / 100, b.bio >= 99, `${num(b.bio)} %`) + (b.tier === 4 ? '<p class="dim">Si llega al 100 % agrieta el hormigón. Lo podan solos si hay manos libres para construir.</p>' : "") : "")) + part("Dentro", bag(b.stock)) + (b.kind === "dock" && b.tier ? calls(s, b) : "") + (k2.business && b.tier ? part("Negocio", `<p>En caja ${num(b.cash)}</p>${((_a2 = k2.sells) != null ? _a2 : []).map((r) => {
       var _a3;
       return `<p>${dot(r)}${RES_INFO[r].name}: ${num((_a3 = b.prices[r]) != null ? _a3 : RES_INFO[r].price, 1)} <span class="dim">normal ${num(RES_INFO[r].price, 1)}</span></p>`;
-    }).join("")}${b.ledger.length ? `<ul class="list">${b.ledger.slice(0, 4).map((l) => `<li class="flat"><span>${l.text}</span><b class="${l.cash < 0 ? "neg" : "pos"}">${l.cash > 0 ? "+" : ""}${num(l.cash)}</b></li>`).join("")}</ul>` : ""}${k2.sells ? `<div class="opt">${button("requisition", "Requisar")}<small>Va a la casa común. Quien trabaja aquí lo recordará</small></div>` : ""}`) : "") + (b.kind === "pile" ? "" : part("Órdenes", "<h4>Prioridad de luz, manos y material</h4>" + choice("priority", ["Baja", "Normal", "Alta"], b.priority, "Prioridad") + (b.tier ? "<h4>Funcionamiento</h4>" + choice("mode", ["En marcha", "Pausa", "Cuarentena"], ["on", "pause", "quarantine"].indexOf(b.mode), "Funcionamiento") : "") + (k2.recipes && b.tier ? slider("throttle", "Ritmo", b.throttle * 100, 20, 100, 10, pct2(b.throttle)) : "") + (b.tier && (k2.recipes || k2.store) ? slider("floor", "Guardar siempre aquí", b.floor, 0, 60, 5, num(b.floor), "Nadie se lleva lo que quede por debajo") : "") + (b.tier ? button("pin", b.pin ? "Reparar primero: sí" : "Reparar primero: no", { on: b.pin }) : ""))) + (b.kind === "pile" ? "" : part("Mejorar", (b.tier < 4 && !b.site ? `<div class="opt">${button("upgrade", `Subir a ${low(next2.name)}`, { off: !!no, kind: "main" })}<small>${no || `${bag(UPGRADE[b.tier + 1])}${next2.text}`}</small></div>` : b.site && b.tier ? button("downgrade", "Dejar la mejora") : b.tier === 4 ? '<p class="dim">No puede mejorar más.</p>' : "") + (b.tier > 1 && !b.site ? `<div class="opt">${button("downgrade", `Volver a ${low(TIERS[b.tier - 1].name)}`)}<small>Devuelve la mitad de lo que costó</small></div>` : "") + (b.kind === "command" ? "" : `<div class="opt">${button("salvage", o.sure === `raze${b.id}` ? "Sí, derribar" : "Derribar", { kind: "warn" })}<small>Queda la mitad del material y todo lo de dentro</small></div>`))) + (who.length ? part("Trabajan aquí", `<div class="row">${who.map((c) => button("who", c.name, { v: c.id })).join("")}</div>`) : "");
+    }).join("")}${b.ledger.length ? `<ul class="list">${b.ledger.slice(0, 4).map((l) => `<li class="flat"><span>${l.text}</span><b class="${l.cash < 0 ? "neg" : "pos"}">${l.cash > 0 ? "+" : ""}${num(l.cash)}</b></li>`).join("")}</ul>` : ""}${k2.sells ? `<div class="opt">${button("requisition", "Requisar")}<small>Va a la casa común. Quien trabaja aquí lo recordará</small></div>` : ""}`) : "") + (b.kind === "pile" ? "" : part("Órdenes", "<h4>Prioridad de luz, manos y material</h4>" + choice("priority", ["Baja", "Normal", "Alta"], b.priority, "Prioridad") + (b.tier ? "<h4>Funcionamiento</h4>" + choice("mode", ["En marcha", "Pausa", "Cuarentena"], ["on", "pause", "quarantine"].indexOf(b.mode), "Funcionamiento") : "") + (k2.recipes && b.tier ? slider("throttle", "Ritmo", b.throttle * 100, 20, 100, 10, pct2(b.throttle)) : "") + (b.tier && (k2.recipes || k2.store) ? slider("floor", "Guardar siempre aquí", b.floor, 0, 60, 5, num(b.floor), "Nadie se lleva lo que quede por debajo") : "") + (b.tier ? button("pin", b.pin ? "Reparar primero: sí" : "Reparar primero: no", { on: b.pin }) : ""))) + (b.kind === "pile" ? "" : part("Mejorar", (b.tier < 4 && !b.site ? `<div class="opt">${button("upgrade", `Subir a ${low2(next2.name)}`, { off: !!no, kind: "main" })}<small>${no || `${bag(UPGRADE[b.tier + 1])}${next2.text}`}</small></div>` : b.site && b.tier ? button("downgrade", "Dejar la mejora") : b.tier === 4 ? '<p class="dim">No puede mejorar más.</p>' : "") + (b.tier > 1 && !b.site ? `<div class="opt">${button("downgrade", `Volver a ${low2(TIERS[b.tier - 1].name)}`)}<small>Devuelve la mitad de lo que costó</small></div>` : "") + (b.kind === "command" ? "" : `<div class="opt">${button("salvage", o.sure === `raze${b.id}` ? "Sí, derribar" : "Derribar", { kind: "warn" })}<small>Queda la mitad del material y todo lo de dentro</small></div>`))) + (who.length ? part("Trabajan aquí", `<div class="row">${who.map((c) => button("who", c.name, { v: c.id })).join("")}</div>`) : "");
   }
   var DOES = { idle: "No tiene nada que hacer", eat: "Va a comer", drink: "Va a beber", rest: "Descansa", heal: "Va a la clínica", work: "Trabaja", haul: "Lleva cosas", build: "Construye", fix: "Repara", protest: "Corta la calle", riot: "Rompe cosas", meet: "Está con su grupo", board: "Escolta una barcaza", flee: "Huye", store: "Guarda lo que lleva" };
   var JOB = { haul: "Lleva cosas", build: "Construye y repara", guard: "Guardia", work: "Trabaja" };
   function person2(s, c) {
     const b = get(s, c.work), h = get(s, c.home), p = policyOf(s, c);
     const g2 = s.groups.find((q) => q.id === c.group);
-    return head2(c.name, `${b ? `${KIND[b.kind].name}` : JOB[c.job]} · ${DOES[c.act]}`) + (g2 ? `<div class="opt">${button("panel", `${g2.lead === c.id ? "Habla por" : "Está con"} ${low(TOPICS[g2.topic].name[0])}${TOPICS[g2.topic].name.slice(1)}`, { v: "people" })}</div>` : "") + part("Cómo está", bar("Hambre", c.hunger / 100, c.hunger > 70) + bar("Sed", c.thirst / 100, c.thirst > 70) + bar("Cansancio", c.fatigue / 100, c.fatigue > 85) + bar("Salud", c.health / 100, c.health < 50) + (c.sick > 0 ? '<p class="neg">Tiene fiebre.</p>' : "") + (c.exposure > 20 ? '<p class="neg">Pasa frío en casa.</p>' : "")) + part(`Qué recuerda <small>enfado ${num(c.grief)}</small>`, c.memory.length ? `<ul class="list">${c.memory.map((m) => {
+    return head2(c.name, `${b ? `${KIND[b.kind].name}` : JOB[c.job]} · ${DOES[c.act]}`) + (g2 ? `<div class="opt">${button("panel", `${g2.lead === c.id ? "Habla por" : "Está con"} ${low2(TOPICS[g2.topic].name[0])}${TOPICS[g2.topic].name.slice(1)}`, { v: "people" })}</div>` : "") + part("Cómo está", bar("Hambre", c.hunger / 100, c.hunger > 70) + bar("Sed", c.thirst / 100, c.thirst > 70) + bar("Cansancio", c.fatigue / 100, c.fatigue > 85) + bar("Salud", c.health / 100, c.health < 50) + (c.sick > 0 ? '<p class="neg">Tiene fiebre.</p>' : "") + (c.exposure > 20 ? '<p class="neg">Pasa frío en casa.</p>' : "")) + part(`Qué recuerda <small>enfado ${num(c.grief)}</small>`, c.memory.length ? `<ul class="list">${c.memory.map((m) => {
       const w = weight(s, m);
-      return `<li class="flat"><span>${MEMORY[m.kind].text}<em>${when(s, m.t)}</em></span><b class="${w < 0 ? "pos" : "neg"}">${w > 0 ? "+" : ""}${num(w)}</b></li>`;
-    }).join("")}</ul>` : '<p class="dim">Nada todavía.</p>') + part("Vida", `<p>Lleva ${num(c.cash)} encima.</p><p>${h ? `Vive en ${low(place2(s, h))}${zoneOf(s, h) ? `, barrio de ${low(ZONES[zoneOf(s, h)].name)}` : ""}` : "No tiene casa"}.</p>${p.curfew ? '<p class="neg">Con toque de queda.</p>' : ""}<div class="row">${h ? button("see", "Ver su casa", { v: h.id }) : ""}${b ? button("see", "Ver su trabajo", { v: b.id }) : ""}${button("follow", "Seguir", { v: c.id })}</div>`);
+      return `<li class="flat"><span>${MEMORY[m.kind].text}<em>${m.told ? `se lo contó ${m.told}, ` : ""}${when(s, m.t)}</em></span><b class="${w < 0 ? "pos" : "neg"}">${w > 0 ? "+" : ""}${num(w)}</b></li>`;
+    }).join("")}</ul>` : '<p class="dim">Nada todavía.</p>') + part("Vida", `<p>Lleva ${num(c.cash)} encima.</p><p>${h ? `Vive en ${low2(place2(s, h))}${zoneOf(s, h) ? `, barrio de ${low2(ZONES[zoneOf(s, h)].name)}` : ""}` : "No tiene casa"}.</p>${p.curfew ? '<p class="neg">Con toque de queda.</p>' : ""}<div class="row">${h ? button("see", "Ver su casa", { v: h.id }) : ""}${b ? button("see", "Ver su trabajo", { v: b.id }) : ""}${button("follow", "Seguir", { v: c.id })}</div>`);
   }
   var LAND = { 0: "Hierba", 1: "Playa", [ROCK]: "Roca", [FERTILE]: "Tierra buena", [RUINS]: "Ruinas", [PAVE]: "Muelle", [CANAL]: "Canal", [SEA]: "Mar" };
   var GATE_TEXT = ["Pasa todo el mundo, también lo que venga de fuera", "Se pasa más despacio. No frena a los intrusos", "De noche no pasa nadie", "No pasa nadie", "No pasa nadie y aguanta el doble. Hay que volver a abrirla"];
@@ -6543,8 +7045,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     var _a2;
     const w = s.wall[i], g2 = s.gate[i], job = s.works.find((q) => q.i === i);
     if (g2) return head2("Puerta", GATES[g2 - 1]) + part("Quién pasa", `<div class="col">${GATES.map((t, k2) => button("gate", t, { v: k2 + 1, on: g2 === k2 + 1 })).join("")}</div><p>${GATE_TEXT[g2 - 1]}.</p>`) + part("Estado", bar("Aguante", s.wallHp[i] / WALLS[w].hp, s.wallHp[i] < WALLS[w].hp * 0.5));
-    if (w) return head2(WALLS[w].name, `Tramo ${X(i)}, ${Y(i)}`) + part("Estado", bar("Aguante", s.wallHp[i] / WALLS[w].hp, s.wallHp[i] < WALLS[w].hp * 0.5, `${num(s.wallHp[i])} de ${WALLS[w].hp}`)) + part("Órdenes", `<div class="col">${w < 3 ? button("rewall", `Subir a ${low(WALLS[w + 1].name)}`, { v: w + 1, kind: "main" }) : ""}${button("regate", "Poner una puerta aquí")}${button("unwall", "Quitar este tramo", { kind: "warn" })}</div><p class="dim">Para muchos tramos a la vez, usa Construir, Defensa.</p>`);
-    return head2((_a2 = LAND[s.ground[i]]) != null ? _a2 : "Terreno", `${X(i)}, ${Y(i)} · altura ${s.elev[i]}`) + (s.road[i] ? part("Calle", `<p>${ROADS[s.road[i]].name}. Tráfico: ${s.traffic[i] > 16 ? "atascada" : s.traffic[i] > 7 ? "mucho" : s.traffic[i] > 1 ? "normal" : "casi nada"}.</p>`) : "") + (job ? part("Pendiente", `<p>Espera manos y material.</p>${button("unwork", "Cancelar")}`) : "") + `<p class="lead">${isWater(s, i) ? "Aquí solo cabe un puente." : s.ground[i] === ROCK ? "Sirve para una cantera." : s.ground[i] === RUINS ? "Sirve para un desguace." : "Se puede construir."}</p>${s.zone[i] ? `<p>Barrio: ${low(ZONES[s.zone[i]].name)}</p>` : ""}`;
+    if (w) return head2(WALLS[w].name, `Tramo ${X(i)}, ${Y(i)}`) + part("Estado", bar("Aguante", s.wallHp[i] / WALLS[w].hp, s.wallHp[i] < WALLS[w].hp * 0.5, `${num(s.wallHp[i])} de ${WALLS[w].hp}`)) + part("Órdenes", `<div class="col">${w < 3 ? button("rewall", `Subir a ${low2(WALLS[w + 1].name)}`, { v: w + 1, kind: "main" }) : ""}${button("regate", "Poner una puerta aquí")}${button("unwall", "Quitar este tramo", { kind: "warn" })}</div><p class="dim">Para muchos tramos a la vez, usa Construir, Defensa.</p>`);
+    return head2((_a2 = LAND[s.ground[i]]) != null ? _a2 : "Terreno", `${X(i)}, ${Y(i)} · altura ${s.elev[i]}`) + (s.road[i] ? part("Calle", `<p>${ROADS[s.road[i]].name}. Tráfico: ${s.traffic[i] > 16 ? "atascada" : s.traffic[i] > 7 ? "mucho" : s.traffic[i] > 1 ? "normal" : "casi nada"}.</p>`) : "") + (job ? part("Pendiente", `<p>Espera manos y material.</p>${button("unwork", "Cancelar")}`) : "") + `<p class="lead">${isWater(s, i) ? "Aquí solo cabe un puente." : s.ground[i] === ROCK ? "Sirve para una cantera." : s.ground[i] === RUINS ? "Sirve para un desguace." : "Se puede construir."}</p>${s.zone[i] ? `<p>Barrio: ${low2(ZONES[s.zone[i]].name)}</p>` : ""}`;
   }
 
   // src/ui/ui.ts
@@ -6569,7 +7071,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       __publicField(this, "over", "none");
       __publicField(this, "layers", false);
       __publicField(this, "follow", 0);
-      __publicField(this, "open", { find: "", res: null, sure: "", zone: 1, size: 10, side: 0, load: false, note: "", stop: -1 });
+      __publicField(this, "open", { law: "", fact: "", find: "", res: null, sure: "", zone: 1, size: 10, side: 0, load: false, note: "", stop: -1 });
       __publicField(this, "hover", -1);
       __publicField(this, "line", -1);
       __publicField(this, "seen", 0);
@@ -6644,8 +7146,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         play("good");
       }
       const quiet = this.intro || this.tool.t !== "none" || this.palette;
-      this.set("tip", quiet ? "" : this.tip ? `<div class="card ${this.tip.urg > 75 ? "hot" : ""}"><p>${esc(this.tip.text)}.</p>${this.tip.do ? button("tip", this.tip.do, { kind: "main" }) : ""}${button("hush", "✕", { v: this.tip.id, title: "Quitar aviso" })}</div>` : g2 ? `<div class="card"><p><b>${g2.text}</b>${esc(g2.why)}</p>${g2.build || g2.see || g2.x !== void 0 ? button("goal", "Vamos", { v: g2.id, kind: "main" }) : ""}</div>` : "");
-      this.set("rail", [["economy", "Economía"], ["fleet", "Transporte"], ["people", "Gente"], ["lab", "Laboratorio"]].map(([k2, n]) => button("panel", `${icon(k2)}<span>${n}</span>`, { v: k2, on: this.panel === k2, title: n })).join("") + button("layers", `${icon("layers")}<span>Capas</span>`, { on: this.layers || this.over !== "none", title: "Capas del mapa" }) + button("sound", `${icon(muted ? "mute" : "sound")}<span>Sonido</span>`, { title: muted ? "Poner sonido" : "Quitar sonido" }) + (this.layers ? `<div class="pop">${OVER.map(([k2, n]) => button("over", n, { v: k2, on: this.over === k2 })).join("")}</div>` : ""));
+      this.set("tip", quiet ? "" : this.tip ? `<div class="card ${this.tip.urg > 75 ? "hot" : ""}"><p>${esc(this.tip.text)}.</p>${this.tip.do ? button("tip", this.tip.do, { kind: "main" }) : ""}${button("hush", "✕", { v: this.tip.id, title: "Quitar aviso" })}</div>` : g2 ? `<div class="card"><p><b>${g2.text}</b>${esc(g2.why)}</p>${g2.build || g2.panel || g2.see || g2.x !== void 0 ? button("goal", "Vamos", { v: g2.id, kind: "main" }) : ""}</div>` : "");
+      this.set("rail", [["economy", "Economía"], ["fleet", "Transporte"], ["people", "Gente"], ["laws", "Leyes"], ["lab", "Laboratorio"]].map(([k2, n]) => button("panel", `${icon(k2)}<span>${n}</span>`, { v: k2, on: this.panel === k2, title: n })).join("") + button("layers", `${icon("layers")}<span>Capas</span>`, { on: this.layers || this.over !== "none", title: "Capas del mapa" }) + button("sound", `${icon(muted ? "mute" : "sound")}<span>Sonido</span>`, { title: muted ? "Poner sonido" : "Quitar sonido" }) + (this.layers ? `<div class="pop">${OVER.map(([k2, n]) => button("over", n, { v: k2, on: this.over === k2 })).join("")}</div>` : ""));
       this.set("bar", button("palette", `${icon("build")}<span>Construir</span>`, { on: this.palette || this.tool.t !== "none", title: "Construir (B)", kind: "main" }) + button("panel", `${icon("zones")}<span>Barrios</span>`, { v: "zones", on: this.panel === "zones", title: "Barrios" }) + "<i></i>" + [0, 1, 2, 5].map((v) => button("speed", v ? `${v}×` : icon("pause"), { v, on: this.speed === v, title: v ? `Velocidad ${v}` : "Pausa (espacio)" })).join("") + "<i></i>" + button("view", this.r.cam.view === "iso" ? "60°" : "90°", { title: "Girar la cámara (Tab)" }));
       this.set("pal", this.palette ? this.choose() : this.tool.t !== "none" && this.panel !== "zones" ? this.using() : "");
       let p = "";
@@ -6655,7 +7157,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       else if (this.panel === "lab") p = lab(s, o);
       else if (this.panel === "zones") p = zones(s, o);
       else if (this.panel === "canal") p = canal(s);
-      else if (this.panel === "log") p = log(s);
+      else if (this.panel === "log") p = log(s, o);
+      else if (this.panel === "laws") p = laws(s, o.law, o.sure);
       else if (this.panel === "pick" && this.pick) p = inspect(s, this.pick, o);
       if (this.panel === "pick" && !p) {
         this.panel = null;
@@ -6869,6 +7372,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
           break;
         case "goal": {
           const g2 = goals(s).find((q) => q.id === v);
+          if (g2 == null ? void 0 : g2.panel) {
+            this.panel = g2.panel;
+            this.pick = null;
+          }
           if (g2 == null ? void 0 : g2.see) return this.act("see", `${g2.see}`);
           if ((g2 == null ? void 0 : g2.x) !== void 0) this.go(g2.x, g2.y);
           if (g2 == null ? void 0 : g2.build) this.setTool(g2.build === "wall" ? "wall1" : g2.build);
@@ -6882,6 +7389,32 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
           if (x >= 0) this.go(x, y);
           break;
         }
+        case "law":
+          o.law = o.law === v ? "" : v;
+          break;
+        case "note":
+          o.fact = o.fact === v ? "" : v;
+          break;
+        case "propose":
+          why = propose(s, v);
+          if (!why) {
+            play("place");
+            o.law = "";
+          }
+          break;
+        case "repeal":
+          why = repeal(s, v);
+          break;
+        case "charters":
+          o.sure = keep3 === "charter" || keep3.startsWith("to-") ? "" : "charter";
+          break;
+        case "charter":
+          if (keep3 !== `to-${v}`) o.sure = `to-${v}`;
+          else {
+            why = charterTo(s, v);
+            if (!why) play("place");
+          }
+          break;
         case "ruin": {
           const f = s.fallen.find((q) => q.id === +v);
           if (f) {
@@ -7512,7 +8045,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
 
   // src/main.ts
   var STEP2 = 0.1;
-  var MOST = 12;
+  var MOST2 = 12;
   function start(from2) {
     var _a2, _b2, _c;
     let s = null, saved = false;
@@ -7558,7 +8091,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
       ui.steer(dt);
       r.cam.glide(dt);
-      acc = Math.min(STEP2 * MOST, acc + dt * (ui.intro ? 1 : ui.speed));
+      acc = Math.min(STEP2 * MOST2, acc + dt * (ui.intro ? 1 : ui.speed));
       if (acc >= STEP2) {
         let n = 0;
         while (acc >= STEP2) {

@@ -1,0 +1,6 @@
+[
+  { "id": "assembly", "name": "Asamblea", "text": "Cada ley se vota y tarda medio día. Lo que se vota se cumple", "votes": "all", "hours": 12, "settle": 12, "cost": 0, "comply": 0.15, "max": 4, "mods": {}, "sours": {} },
+  { "id": "experts", "name": "Carta técnica", "text": "Deciden los números, al momento. Todo rinde más y a la gente le escuece que no le pregunten", "votes": "none", "hours": 0, "settle": 18, "cost": 6, "comply": 0, "max": 5, "mods": { "industry": 1.08, "water": 1.08, "farm": 1.05 }, "sours": { "dock": 14, "green": 8 } },
+  { "id": "guilds", "name": "Pacto de gremios", "text": "Votan solo quienes producen y venden. El comercio vuela y los precios suben", "votes": ["cable", "dock", "ledger"], "hours": 4, "settle": 18, "cost": 4, "comply": 0.05, "max": 4, "mods": { "barge": 1.2, "industry": 1.06, "price": 1.15 }, "sours": { "green": 12, "silt": 6 } },
+  { "id": "command", "name": "Mando de emergencia", "text": "Una orden y se cumple, hoy mismo. Cada día que dura, la gente lo apunta", "votes": "none", "hours": 0, "settle": 0, "cost": 10, "comply": 0.6, "max": 6, "mods": { "build": 1.25, "talk": 1.3 }, "sours": { "dock": 10, "green": 10, "ledger": 8, "silt": 4 }, "daily": "command" }
+]

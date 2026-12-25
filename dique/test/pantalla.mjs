@@ -25,7 +25,11 @@ async function run([w, h, d]) {
   if ((await sent())[0] !== 'ready') no('no avisa de que está lista');
   await p.evaluate(() => diqueStart({ save: null, muted: true, top: 30, bottom: 20 })); await p.waitForTimeout(500); await check('hola');
   await p.tap('[data-a=start]'); await check('mapa');
-  for (const k of ['economy', 'fleet', 'people', 'lab']) { await p.tap(`#rail [data-v=${k}]`); await check(k); if (!(await p.evaluate(() => dique.back()))) no(`atrás no cierra ${k}`); await p.waitForTimeout(60); }
+  for (const k of ['economy', 'fleet', 'people', 'laws', 'lab']) { await p.tap(`#rail [data-v=${k}]`); await check(k); if (!(await p.evaluate(() => dique.back()))) no(`atrás no cierra ${k}`); await p.waitForTimeout(60); }
+  // A law, from the list to being in force, and the story of an attack.
+  await p.tap('#rail [data-v=laws]'); await p.waitForTimeout(120); await p.tap('#side [data-a=law]'); await check('ley'); await p.tap('#side [data-a=propose]'); await check('voto'); if (!(await p.evaluate(() => dique.ui.s.bill))) no('no se vota');
+  await p.evaluate(() => { const s = dique.ui.s; s.bill.at = s.tick; }); await p.waitForFunction(() => dique.ui.s.laws.length, null, { timeout: 8000 }).catch(() => no('la ley no sale')); await check('en-vigor');
+  await p.evaluate(() => { dique.ui.act('charters', ''); }); await check('quien-decide'); await p.evaluate(() => { const u = dique.ui, q = u.s.laws[0]; if (q) u.act('repeal', q.id); if (u.s.laws.length) throw Error('no se quita'); dique.back(); }); await p.waitForTimeout(80);
   // Two groups: the notice, the answers and the flag on the map.
   await p.evaluate(() => { const s = dique.ui.s; s.autoWaves = false; s.citizens.forEach((c, i) => { if (i < 18) c.memory = [{ kind: i < 9 ? 'priceShock' : 'blackout', t: s.tick, n: 4 }]; }); }); await p.waitForFunction(() => dique.ui.s.groups.length > 1, null, { timeout: 9000 });
   await p.waitForTimeout(400); await check('aviso'); const over = await p.evaluate(() => { const a = document.querySelector('#tip .card')?.getBoundingClientRect(), l = [...document.querySelectorAll('.toast')].map((q) => q.getBoundingClientRect()); return a && l.some((q) => q.top < a.bottom && q.bottom > a.top); }); if (over) no('una noticia tapa el aviso');

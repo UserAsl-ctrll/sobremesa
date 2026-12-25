@@ -18,6 +18,7 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 | Carpeta | Qué hace | Qué no hace nunca |
 |---|---|---|
 | `src/sim` | Reglas. `data.ts` tiene todos los números y recetas; `sim.ts` da un paso | Tocar la pantalla, el reloj o `Math.random` |
+| `src/data` | Leyes, formas de decidir, corrientes y notas de campo, en JSON | Llevar código |
 | `src/render` | Pinta un estado. `paint.ts` esculpe piezas, `models.ts` las define, `ground.ts` el suelo, `draw.ts` lo junta | Cambiar el estado |
 | `src/ui` | Paneles y controles | Aplicar reglas: solo da órdenes a `sim` |
 | `src/phone.ts` | Lo que se le pide al móvil cuando va dentro de la app. En un navegador no hace nada | |
@@ -50,6 +51,40 @@ pide → contestas → promesa → cumplida (o trato, que debe durar tres días)
 - **Añadir una petición:** su nombre en `AskId` y en la lista de un tema (`data.ts`), y una entrada en `ASKS` (`groups.ts`).
 
 Medido con robots, 12 partidas de 13 días con el muro cerrado: sin contestar nunca, 168 muertes y 56 % de apoyo; prometiendo y cumpliendo, 119 y 73 %.
+
+## Leyes y corrientes
+
+Las reglas chocan entre sí, no hay sucesos escritos: una ley mueve números, los números mueven a la gente, y la gente se junta, se planta o te apoya.
+
+- **Una ley son mandos** (`rules.ts`). Cada mando (`KNOBS`) es un número por el que multiplica el resto de la simulación, y 1 no cambia nada. `rule(s, 'farm')` da el producto de todo lo que está en vigor.
+- **Se cumple a medias** (`comply`). Depende del apoyo, de las guardias, de cómo se aprobó y de cuánta gente está en contra. Al 60 % de cumplimiento, la ley hace el 60 % de su efecto.
+- **Cinco corrientes.** Cada persona se inclina por la de su trabajo, así que cambiar oficios cambia la política. Por encima del 70 % de confianza ayudan; por debajo del 30 % se plantan y se nota en el trabajo.
+- **Cuatro formas de decidir**: asamblea, carta técnica, pacto de gremios y mando de emergencia. Cambian quién vota, cuánto tarda, cuántas leyes caben y a quién molesta.
+- **Los del no.** Si a bastante gente le pesa la misma ley, se junta y pide que la quites (`repeal`). Va por el mismo camino que cualquier otro grupo.
+
+**Añadir una ley** es una entrada más en `src/data/laws.json`:
+
+```json
+{ "id": "siesta", "group": "Trabajo", "name": "Siesta", "text": "Se para a la hora de más calor", "upkeep": 0,
+  "mods": { "tired": 0.8, "industry": 0.93 }, "likes": { "silt": 1, "ledger": -1 }, "loophole": "Unos paran y otros no" }
+```
+
+`npm run build` y las pruebas la revisan y dicen en castellano qué está mal. No hay que tocar código, salvo que haga falta un mando nuevo: su línea en `KNOBS` y un `rule(s, 'mando')` donde importe.
+
+Medido con un robot que sigue los consejos, 25 días con ataques, 24 ciudades y ninguna ley puesta:
+
+| | Muertes | Ciudades que caen | Vivos al final |
+|---|---|---|---|
+| Antes de las corrientes | 492 | 2 | 796 |
+| Con corrientes, rumores y crónica | 390 | 1 | 859 |
+
+Cada ley se probó sola en 6 ciudades durante 20 días. Son pocas para ordenarlas, pero bastan para ver las que hunden la ciudad: «Turno largo» tumbaba 2 de 6 y se suavizó. En 12 ciudades nuevas no cae ninguna, y mueren 169 personas frente a 155 sin leyes.
+
+## Rumores y crónica
+
+- **De boca en boca** (`rumor.ts`). Quien ha vivido algo fuerte se lo cuenta a quien tiene cerca. Llega cambiado, pesa menos y guarda quién lo contó (`told`). Vivirlo en persona borra el rumor.
+- **La crónica** (`chronicle.ts`) apunta qué pasó y qué lo causó (`why`). La causa no se adivina: la pone quien escribe la entrada, o viaja en el recuerdo de la gente (`by`). El panel la enseña de la primera causa a la última. Se guardan las 160 últimas.
+- **Notas de campo** (`notes.json`). Datos de verdad que se ganan al vivir algo parecido.
 
 ## El agua
 
@@ -177,3 +212,5 @@ La guardia que está en el mar falta en el muro. El panel avisa si no habrá vue
 - Dentro de un tramo del canal el nivel es el mismo en todas partes. Fuera de él, el agua sí corre casilla a casilla.
 - Las barcazas no chocan entre ellas ni se hunden. Los saqueadores solo atacan en el mar: nunca desembarcan.
 - El enfado sale de cada persona. Los grupos no pelean entre ellos: compiten por lo mismo, tus manos y tu caja.
+- Las aldeas del mar todavía no siguen las mismas reglas que tu ciudad: no tienen edificios, leyes ni corrientes propias.
+- Los muros se rompen y se levantan, pero no les queda marca. La tierra se cansa y se abona, sin más capas.

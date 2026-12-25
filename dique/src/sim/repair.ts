@@ -4,6 +4,7 @@
  */
 import { DAY, KIND, RES_INFO, TIERS, UPGRADE, VITAL, WALLS, type Bag, type Kind, type Res } from './data.ts';
 import { cannotPlace, place } from './world.ts';
+import { lately, mark } from './chronicle.ts';
 import { lay } from './sim.ts';
 import { D, has, say, type Building, type Fallen, type State } from './state.ts';
 
@@ -51,7 +52,7 @@ export function price(f: Fallen): Bag {
 export function fell(s: State, b: Building) {
   if (b.kind === 'pile' || !b.tier) return;
   const f: Fallen = { id: s.id++, kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, turned: b.turned, tier: b.tier, t: s.tick, share: share(s, b) };
-  s.fallen.push(f); say(s, `${down(b.kind, true)}. ${did(f)}`, 'bad', b.x, b.y);
+  s.fallen.push(f); mark(s, `fell:${b.kind}`, `${down(b.kind)}. ${did(f)}`, 'bad', s.wave ? lately(s, ['breach', 'wave'], 1) : 0, b.x, b.y); say(s, `${down(b.kind, true)}. ${did(f)}`, 'bad', b.x, b.y);
 }
 /** Puts it back where it was and as it was. In a hurry, it gets material and hands before anything else until it is up. Returns why it cannot be done, or nothing. */
 export function raise(s: State, id: number, hurry = true): string {

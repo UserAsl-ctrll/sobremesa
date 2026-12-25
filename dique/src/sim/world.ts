@@ -55,7 +55,7 @@ export function blank(seed: number): State {
     battery: 6000, grid: { supply: 0, demand: 0, solar: 0, wind: 0, burn: 0, ratio: 1 },
     canal: { level: [70, 60, 60, 60], gate: [1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] }, flood: new Float32Array(n), head: 1, surge: null, surges: 0, shut: null, spill: -9999,
     storm: 0, blackout: 0, seasonShift: 0, autoWaves: true, nextWave: DAY * 4.9, waveSize: 5, alarm: 0, wave: null,
-    unrest: { stage: 0, share: 0, hold: 0, site: -1, calm: 0 }, legitimacy: 70, groups: [], quiet: {}, forced: -DAY * 9,
+    unrest: { stage: 0, share: 0, hold: 0, site: -1, calm: 0 }, legitimacy: 70, laws: [], bill: null, charter: 'assembly', settle: 0, trust: {}, chron: [], notes: [], groups: [], quiet: {}, forced: -DAY * 9,
     made: {}, used: {}, cashIn: 900, cashOut: 0, flowIn: {}, flowOut: {}, dead: 0, born: 0, died: {},
     log: [], floats: [], done: [], lost: false,
   };

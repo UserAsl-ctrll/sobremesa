@@ -9,6 +9,9 @@ import { hours } from './time.ts';
 import { gaps, wallShare } from './world.ts';
 
 
+import { mark } from './chronicle.ts';
+import { hated } from './politics.ts';
+import { active, lawOf } from './rules.ts';
 import { beds, remember, weight } from './society.ts';
 import { D, X, Y, at, get, has, inside, isWater, say, type Building, type Citizen, type Group, type State } from './state.ts';
 
@@ -30,7 +33,7 @@ export interface Ask {
   /** The way to get it done. */
   do: Way | ((s: State) => Way);
 }
-interface Way { text: string; build?: Kind | 'wall'; panel?: 'economy' | 'people' | 'zones' | 'canal' }
+interface Way { text: string; build?: Kind | 'wall'; panel?: 'economy' | 'people' | 'zones' | 'canal' | 'laws' }
 const more = (r: 'water' | 'meals') => (s: State): Way => { const k = narrow(s, r); return k ? { text: `Construir ${KIND[k].name.toLowerCase()}`, build: k } : { text: 'Repartir manos', panel: 'people' }; };
 const pct = (v: number) => `${Math.round(v * 100)} %`, whole = (v: number) => String(Math.round(v)), up = (s: State, l: Kind[]) => s.buildings.filter((b) => b.tier > 0 && l.includes(b.kind)).length;
 const sludge = (s: State) => s.buildings.reduce((n, b) => (b.kind === 'purifier' ? Math.max(n, has(b.stock, 'sludge')) : n), 0);
@@ -61,6 +64,8 @@ export const ASKS: Record<AskId, Ask> = {
   beds: { text: (n) => `${n} camas`, now: beds, full: (s) => s.citizens.length, half: (n) => n - 3, days: 2.5, show: whole, do: { text: 'Más viviendas', build: 'habitat' } },
   clean: { fits: (s) => sludge(s) > 25, text: (n) => `menos de ${n} de lodo en la depuradora`, now: sludge, full: () => 15, half: () => 25, low: true, days: 2.5, show: whole, do: { text: 'Construir digestor', build: 'digester' } },
   dam: { fits: (s) => s.canal.level[0] > 60, text: (n) => `que la presa no pase del ${n} %`, now: (s) => s.canal.level[0], full: () => 60, half: () => 80, low: true, pact: true, days: 1.5, show: (v) => `${Math.round(v)} %`, do: { text: 'Ver el canal', panel: 'canal' } },
+  repeal: { text: (_, g) => (g?.law ? `que quites «${lawOf(g.law).name}»` : 'que quites una ley'), now: (s, g) => (g ? +(!!g.law && active(s, g.law)) : +(s.laws.length > 0)), full: () => 0, half: (n) => n, low: true, pact: true, days: 1, fits: (s, l) => !!hated(s, l), show: whole, do: { text: 'Ver las leyes', panel: 'laws' } },
+  civil: { text: () => 'que dejes el mando de emergencia', now: (s) => +(s.charter === 'command'), full: () => 0, half: (n) => n, low: true, pact: true, days: 1, show: whole, do: { text: 'Ver quién decide', panel: 'laws' } },
   kits: { text: (n) => `${n} botiquines guardados`, now: (s) => s.buildings.reduce((n, b) => n + has(b.stock, 'medkits'), 0), full: () => 3, half: () => 2, days: 2.5, show: whole, do: { text: 'Clínica', build: 'clinic' } },
 };
 
@@ -105,6 +110,7 @@ const tell = (s: State, g: Group, text: string, tone: 'good' | 'bad' | 'info') =
 function strike(s: State, g: Group, kind: 'passed' | 'broken') {
   const l = members(s, g);
   for (const c of l) { remember(s, c, kind); if (!c.carry && !c.task?.got) { c.act = 'idle'; c.path = []; c.task = null; } }
+  g.ev = mark(s, 'strike', `Huelga: «${TOPICS[g.topic].name}»`, 'bad', g.ev ?? 0, X(g.site), Y(g.site));
   g.phase = 'strike'; g.since = s.tick; g.until = s.tick + DAY / 2; g.held = 0;
 }
 function promise(s: State, g: Group) {
@@ -149,7 +155,10 @@ export function groups(s: State) {
     const id = TOPICS[t].asks.find((q) => { const a = ASKS[q], n = a.full(s), v = a.now(s); return (a.low ? v > n : v < n) && (!a.fits || a.fits(s, l)); });
     if (!id) continue;
     const work = id === 'near' ? far(s, l) : null, by = work ?? TOPICS[t].near.map((k) => s.buildings.find((q) => q.kind === k && q.tier > 0)).find((q) => !!q) ?? s.buildings[0];
-    const g: Group = { id: s.id++, topic: t, ask: id, n: ASKS[id].full(s), half: false, phase: 'ask', since: s.tick, until: s.tick + DAY, held: 0, lead: 0, site: spot(s, by), place: work?.kind };
+    const g: Group = { id: s.id++, topic: t, ask: id, n: ASKS[id].full(s), half: false, phase: 'ask', since: s.tick, until: s.tick + DAY, held: 0, lead: 0, site: spot(s, by), place: work?.kind, law: id === 'repeal' ? hated(s, l) : undefined };
+    // What brought them together is in their own memory.
+    const from = new Map<number, number>(); for (const c of l) for (const m of c.memory) if (m.by && (TOPICS[t].kinds as readonly string[]).includes(m.kind)) from.set(m.by, (from.get(m.by) ?? 0) + 1);
+    g.ev = mark(s, `group:${t}`, `${l.length} personas se juntan: «${TOPICS[t].name}»`, 'info', [...from].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0, X(g.site), Y(g.site));
     s.groups.push(g); for (const c of l) c.group = g.id;
     tell(s, g, `${l.length} personas piden ${wants(g)}`, 'bad');
     break;
@@ -178,7 +187,8 @@ export function groups(s: State) {
   }
 }
 function keep(s: State, g: Group) {
-  for (const c of members(s, g)) remember(s, c, 'kept');
+  const ev = mark(s, 'kept', `Cumples lo prometido a «${TOPICS[g.topic].name}»`, 'good', g.ev ?? 0, X(g.site), Y(g.site));
+  for (const c of members(s, g)) remember(s, c, 'kept', ev);
   tell(s, g, 'cumples y guardan la bandera', 'good');
   end(s, g, 3);
 }

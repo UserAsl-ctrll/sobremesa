@@ -3,15 +3,17 @@ import { DAY, KIND, MEMORY, SEASONS, UNREST, type Kind, type MemoryKind } from '
 import { D, X, Y, at, float, get, say, type Citizen, type State } from './state.ts';
 import { seasonOf } from './time.ts';
 import { next } from './rng.ts';
+import { rule } from './rules.ts';
+import { lately, mark } from './chronicle.ts';
 import { light, spilled } from './economy.ts';
 
 export const zoneOf = (s: State, b: { x: number; y: number } | undefined) => (b ? s.zone[at(Math.round(b.x), Math.round(b.y))] : 0);
 export const policyOf = (s: State, c: Citizen) => s.policy[zoneOf(s, get(s, c.home) ?? c)];
 
-export function remember(s: State, c: Citizen, kind: MemoryKind) {
+export function remember(s: State, c: Citizen, kind: MemoryKind, by = 0) {
   const m = c.memory.find((x) => x.kind === kind);
   // The same thing again does not add up in full: it wears less each time, but it stays fresh.
-  if (m) { m.n = Math.min(4, m.n * 0.5 ** ((s.tick - m.t) / DAY / MEMORY[kind].half) + 1); m.t = s.tick; } else c.memory.unshift({ kind, t: s.tick, n: 1 });
+  if (m) { delete m.told; if (by) m.by = by; m.n = Math.min(4, m.n * 0.5 ** ((s.tick - m.t) / DAY / MEMORY[kind].half) + 1); m.t = s.tick; } else c.memory.unshift(by ? { kind, t: s.tick, n: 1, by } : { kind, t: s.tick, n: 1 });
   c.memory.sort((a, b) => b.t - a.t);
   if (c.memory.length > 10) c.memory.pop();
 }
@@ -47,6 +49,7 @@ export function society(s: State) {
   if (u.stage >= 4 && u.site < 0) u.site = busiest(s);
   if (u.stage < 4) u.site = -1;
   const top = causes(s)[0];
+  if (u.stage >= 4 && to >= u.stage) mark(s, 'riot', u.stage > 4 ? 'Estalla un motín' : 'Cortan la calle', 'bad', lately(s, ['strike', 'group', 'short', 'dead', 'law'], 2), u.site < 0 ? -1 : X(u.site), u.site < 0 ? -1 : Y(u.site));
   if (to >= u.stage && u.stage > 0) say(s, `${UNREST[u.stage].name}${top ? `: ${MEMORY[top.kind].text.toLowerCase()}` : ''}`, 'bad', u.site < 0 ? -1 : X(u.site), u.site < 0 ? -1 : Y(u.site));
   else say(s, `Baja la tensión: ${UNREST[u.stage].name.toLowerCase()}`, 'good');
 }
@@ -122,6 +125,7 @@ export function health(s: State) {
     if (c.sick <= 0 && c.immune < s.tick) {
       let p = FEVER.always + (bad ? FEVER.sludge : 0) + c.exposure * FEVER.cold + (c.memory[0]?.kind === 'ration' ? FEVER.rations : 0);
       for (const q of ill) if (q !== c && close(q, c) && zoneOf(s, q) !== 6) p += FEVER.near;
+      p *= rule(s, 'fever');
       if (next(s) < p) { c.sick = 100; float(s, c.x, c.y, 'Enferma', 'bad'); }
     }
     // In bed it passes twice as fast and takes far less out of you.
@@ -129,7 +133,7 @@ export function health(s: State) {
     if (c.hunger >= 100 || c.thirst >= 100) { c.health -= 1.6; if (next(s) < 0.1) remember(s, c, 'hunger'); }
     if (c.exposure > 80) c.health -= 0.8;
     if (!c.sick && c.hunger < 70 && c.thirst < 70) c.health = Math.min(100, c.health + 1.2);
-    if (home && home.power < 0.2 && next(s) < 0.05) remember(s, c, 'blackout');
+    if (home && home.power < 0.2 && next(s) < 0.05) remember(s, c, 'blackout', lately(s, ['dark'], 1));
     if (home && home.tier === 4 && next(s) < 0.012) remember(s, c, 'garden');
   }
 }

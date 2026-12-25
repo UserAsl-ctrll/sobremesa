@@ -15,10 +15,12 @@ import { FLEET } from '../sim/sim.ts';
 import { CANAL, FERTILE, PAVE, ROCK, RUINS, SEA, X, Y, get, has, isWater, total, type Barge, type Building, type Citizen, type Fallen, type Group, type Raider, type State, type Town } from '../sim/state.ts';
 import { dayOf, seasonOf, hours } from '../sim/time.ts';
 import { signature } from '../sim/threat.ts';
+import { talk } from '../sim/rumor.ts';
+import { notes, story } from './laws.ts';
 import { bag, bar, button, choice, dot, esc, head, num, part, pct, slider, stepper } from './kit.ts';
 import type { Pick } from '../render/draw.ts';
 
-export interface Open { find: string; res: Res | null; sure: string; zone: number; size: number; side: number; load: boolean; note: string; stop: number }
+export interface Open { law: string; fact: string; find: string; res: Res | null; sure: string; zone: number; size: number; side: number; load: boolean; note: string; stop: number }
 const low = (t: string) => t.toLowerCase();
 const when = (s: State, t: number) => { const d = (s.tick - t) / DAY; return d < 0.04 ? 'ahora' : `hace ${hours(d)}`; };
 const place = (s: State, b: Building) => { const same = s.buildings.filter((q) => q.kind === b.kind); return same.length > 1 ? `${KIND[b.kind].name} ${same.indexOf(b) + 1}` : KIND[b.kind].name; };
@@ -136,11 +138,16 @@ function sick(s: State): string {
     + (n && l.length ? `<h4>De dónde viene</h4>${l.map((q) => bar(FROM[q.why], q.share, q === l[0])).join('')}<div class="opt">${r.order ? button(r.order, r.do) : button('tool', r.do, { v: r.build })}<small>${r.text}</small></div>` : '')
     + (dead.length ? `<h4>De qué han muerto</h4><ul class="list">${dead.map((k) => `<li class="flat"><span>${CAUSES[k][0].toUpperCase()}${CAUSES[k].slice(1)}</span><b>${s.died[k]}</b></li>`).join('')}</ul>` : ''));
 }
+/** What goes from mouth to mouth. */
+function mouths(s: State): string {
+  const l = talk(s).slice(0, 4); if (!l.length) return '';
+  return part('De boca en boca', `<ul class="list">${l.map((q) => `<li class="flat"><span>${MEMORY[q.kind].text}<small>${q.lived === 1 ? 'Lo vivió 1' : `Lo vivieron ${q.lived}`}, ${q.told === 1 ? '1 lo sabe' : `${q.told} lo saben`} de oídas</small></span></li>`).join('')}</ul>`);
+}
 export function people(s: State): string {
   const u = s.unrest, l = causes(s), cost = listenCost(s), top = [...s.citizens].sort((a, b) => b.grief - a.grief).slice(0, 8), bad = l.filter((c) => c.w > 0).slice(0, 4), good = l.filter((c) => c.w < 0).slice(-2);
   return head('Gente', `${s.citizens.length} personas · ${s.dead ? `${s.dead} muertes` : 'nadie ha muerto'}`) + (s.groups.length ? part('Qué piden', [...s.groups].sort((a, b) => RANK[a.phase] - RANK[b.phase]).map((g) => crowd(s, g)).join('')) : '') + sick(s) + part('Apoyo', bar('Te apoyan', s.legitimacy / 100, s.legitimacy < 50) + `<ol class="ladder">${UNREST.map((q, i) => `<li class="${i === u.stage ? 'on' : ''}">${q.name}</li>`).join('')}</ol><p>${UNREST[u.stage].text}.${u.stage ? ` Tiene motivos el ${pct(u.share)}.` : ''}</p>`)
     + part('Qué recuerdan', (bad.length ? `<ul class="list">${bad.map((c) => `<li class="flat"><span>${MEMORY[c.kind].text}</span><b>${c.n}</b></li>`).join('')}</ul>` : '<p class="dim">Nada que reprochar.</p>') + (good.length ? `<p class="pos">A favor: ${good.map((c) => `${low(MEMORY[c.kind].text)} (${c.n})`).join(', ')}.</p>` : ''))
-    + part('Qué puedes hacer', `<div class="opt">${button('listen', 'Escuchar y compensar', { off: !cost || s.treasury < cost, kind: 'main' })}<small>${cost ? `Cuesta ${cost}. Baja el enfado de verdad` : 'Nadie lo necesita ahora'}</small></div><div class="opt">${button('disperse', 'Disolver a la fuerza', { off: u.stage < 2, kind: 'warn' })}<small>Gratis y funciona hoy. Lo recordarán seis días</small></div>`)
+    + mouths(s) + part('Qué puedes hacer', `<div class="opt">${button('listen', 'Escuchar y compensar', { off: !cost || s.treasury < cost, kind: 'main' })}<small>${cost ? `Cuesta ${cost}. Baja el enfado de verdad` : 'Nadie lo necesita ahora'}</small></div><div class="opt">${button('disperse', 'Disolver a la fuerza', { off: u.stage < 2, kind: 'warn' })}<small>Gratis y funciona hoy. Lo recordarán seis días</small></div>`)
     + part('Manos', crew(s)) + part('Quién está peor', `<ul class="list">${top.map((c) => `<li><button data-a="who" data-v="${c.id}"><span>${c.name}</span><b class="${angry(c) ? 'neg' : ''}">${num(c.grief)}</b><em>${c.memory[0] ? MEMORY[c.memory[0].kind].text : ''}</em></button></li>`).join('')}</ul>`);
 }
 export function lab(s: State, o: Open): string {
@@ -149,7 +156,7 @@ export function lab(s: State, o: Open): string {
     + part('Oleada de prueba', slider('size', 'Cuántos', o.size, 2, 40, 1, String(o.size)) + choice('side', ['Sur', 'Norte', 'Playa'], o.side, 'Por dónde') + `<div class="row">${button('wave', 'Lanzar', { kind: 'main' })}${button('auto', s.autoWaves ? 'Oleadas solas: sí' : 'Oleadas solas: no', { on: s.autoWaves })}</div><p class="dim">Muñecos de alambre: rompemuros, enjambre y asedio. Buscan ruido, luz y calor. Tu señal ahora es ${signature(s)}.${s.autoWaves && s.nextWave > s.tick ? ` La próxima, en ${hours((s.nextWave - s.tick) / DAY)}.` : ''}</p>`)
     + part('Partida', `<div class="row"><input type="number" data-a="seed" value="${s.seed}" min="1" max="999999" aria-label="Semilla del mapa">${button('new', o.sure === 'new' ? '¿Seguro? Se pierde esta' : 'Mundo nuevo', { kind: o.sure === 'new' ? 'warn' : undefined })}</div><div class="row">${button('copy', 'Copiar partida')}${button('loader', 'Pegar partida', { on: o.load })}</div>${o.load ? `<textarea data-a="text" rows="3" placeholder="Pega aquí el texto copiado" aria-label="Texto de la partida"></textarea>${button('load', 'Cargar', { kind: 'main' })}` : ''}${o.note ? `<p role="status">${esc(o.note)}</p>` : '<p class="dim">Se guarda sola en este aparato cada medio minuto.</p>'}`);
 }
-export const log = (s: State): string => head(`Día ${dayOf(s)}`, daily(s)) + part('Qué ha pasado', !s.log.length ? '<p class="dim">Nada todavía. Cuando pase algo, tócalo aquí y te llevo.</p>' : `<ul class="list">${s.log.slice(0, 40).map((l) => `<li><button data-a="spot" data-v="${l.x},${l.y}" class="${l.tone}"><span>${esc(l.text)}</span><em>${when(s, l.t)}</em></button></li>`).join('')}</ul>`);
+export const log = (s: State, o: Open): string => head(`Día ${dayOf(s)}`, daily(s)) + story(s, (t) => when(s, t)) + notes(s, o.fact) + part('Qué ha pasado', !s.log.length ? '<p class="dim">Nada todavía. Cuando pase algo, tócalo aquí y te llevo.</p>' : `<ul class="list">${s.log.slice(0, 40).map((l) => `<li><button data-a="spot" data-v="${l.x},${l.y}" class="${l.tone}"><span>${esc(l.text)}</span><em>${when(s, l.t)}</em></button></li>`).join('')}</ul>`);
 
 export function zones(s: State, o: Open): string {
   const p = s.policy[o.zone], n = s.citizens.filter((c) => zoneOf(s, get(s, c.home)) === o.zone).length;
@@ -195,7 +202,7 @@ function person(s: State, c: Citizen): string {
   return head(c.name, `${b ? `${KIND[b.kind].name}` : JOB[c.job]} · ${DOES[c.act]}`)
     + (g ? `<div class="opt">${button('panel', `${g.lead === c.id ? 'Habla por' : 'Está con'} ${low(TOPICS[g.topic].name[0])}${TOPICS[g.topic].name.slice(1)}`, { v: 'people' })}</div>` : '')
     + part('Cómo está', bar('Hambre', c.hunger / 100, c.hunger > 70) + bar('Sed', c.thirst / 100, c.thirst > 70) + bar('Cansancio', c.fatigue / 100, c.fatigue > 85) + bar('Salud', c.health / 100, c.health < 50) + (c.sick > 0 ? '<p class="neg">Tiene fiebre.</p>' : '') + (c.exposure > 20 ? '<p class="neg">Pasa frío en casa.</p>' : ''))
-    + part(`Qué recuerda <small>enfado ${num(c.grief)}</small>`, c.memory.length ? `<ul class="list">${c.memory.map((m) => { const w = weight(s, m); return `<li class="flat"><span>${MEMORY[m.kind].text}<em>${when(s, m.t)}</em></span><b class="${w < 0 ? 'pos' : 'neg'}">${w > 0 ? '+' : ''}${num(w)}</b></li>`; }).join('')}</ul>` : '<p class="dim">Nada todavía.</p>')
+    + part(`Qué recuerda <small>enfado ${num(c.grief)}</small>`, c.memory.length ? `<ul class="list">${c.memory.map((m) => { const w = weight(s, m); return `<li class="flat"><span>${MEMORY[m.kind].text}<em>${m.told ? `se lo contó ${m.told}, ` : ''}${when(s, m.t)}</em></span><b class="${w < 0 ? 'pos' : 'neg'}">${w > 0 ? '+' : ''}${num(w)}</b></li>`; }).join('')}</ul>` : '<p class="dim">Nada todavía.</p>')
     + part('Vida', `<p>Lleva ${num(c.cash)} encima.</p><p>${h ? `Vive en ${low(place(s, h))}${zoneOf(s, h) ? `, barrio de ${low(ZONES[zoneOf(s, h)].name)}` : ''}` : 'No tiene casa'}.</p>${p.curfew ? '<p class="neg">Con toque de queda.</p>' : ''}<div class="row">${h ? button('see', 'Ver su casa', { v: h.id }) : ''}${b ? button('see', 'Ver su trabajo', { v: b.id }) : ''}${button('follow', 'Seguir', { v: c.id })}</div>`);
 }
 const LAND: Record<number, string> = { 0: 'Hierba', 1: 'Playa', [ROCK]: 'Roca', [FERTILE]: 'Tierra buena', [RUINS]: 'Ruinas', [PAVE]: 'Muelle', [CANAL]: 'Canal', [SEA]: 'Mar' };

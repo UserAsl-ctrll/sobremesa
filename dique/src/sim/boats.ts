@@ -2,6 +2,7 @@
  * Barges. Each one goes round its stops in order. At every stop it leaves its share of what it carries and picks up
  * what that stop is told to give. On the canal it goes through the sluices, which work as locks.
  */
+import { rule } from './rules.ts';
 import { GOODS, KIND, type Bag, type Kind, type Res } from './data.ts';
 import { near, walk } from './agents.ts';
 import { FED, feeds, pile, stored } from './economy.ts';
@@ -70,7 +71,7 @@ function sail(s: State, g: Barge) {
   if (place >= free && g.path.length <= 3 + 3 * place) { g.phase = 'queue'; g.wait = 0; return; }
   const r = sill(s, Math.round(g.y) * 128 + Math.round(g.x), g.path[0]);
   if (r >= 0) { g.stuck = barred(s, g, r); if (!g.stuck) { g.phase = 'lock'; g.lock = r; g.wait = LOCK; } return; }
-  g.stuck = ''; walk(s, g, 'boat', s.storm > 0 ? 0.6 : 1);
+  g.stuck = ''; walk(s, g, 'boat', (s.storm > 0 ? 0.6 : 1) * rule(s, 'barge'));
 }
 /** Inside a lock: it fills or empties with water from the basin above. */
 function pass(s: State, g: Barge) {

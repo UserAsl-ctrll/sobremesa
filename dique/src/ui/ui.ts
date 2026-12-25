@@ -21,10 +21,12 @@ import type { Look, Overlay, Pick, Renderer } from '../render/draw.ts';
 import { LIFT } from '../render/camera.ts';
 import { mute, muted, play, wake } from '../audio.ts';
 import { phone } from '../phone.ts';
+import { charterTo, propose, repeal } from '../sim/politics.ts';
+import { laws } from './laws.ts';
 import { bag, button, esc, icon, num, pct } from './kit.ts';
 import { canal, economy, fleet, inspect, lab, log, people, zones, type Open } from './panels.ts';
 
-type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'log' | 'pick' | null;
+type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'log' | 'pick' | null;
 type Tool = { t: 'none' } | { t: 'build'; kind: Kind } | { t: 'road' | 'wall'; tier: number } | { t: 'gate' | 'raze' | 'zone' };
 const GROUPS = ['Agua y comida', 'Energía', 'Industria', 'Vida', 'Defensa', 'Calles'] as const;
 const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios']];
@@ -34,7 +36,7 @@ const $ = (q: string) => document.querySelector(q) as HTMLElement;
 export class UI {
   s: State; speed = 1; pace = 1; intro = true;
   panel: Panel = null; pick: Pick = null; tool: Tool = { t: 'none' }; turned = false; palette = false; group = 0; over: Overlay = 'none'; layers = false; follow = 0;
-  open: Open = { find: '', res: null, sure: '', zone: 1, size: 10, side: 0, load: false, note: '', stop: -1 };
+  open: Open = { law: '', fact: '', find: '', res: null, sure: '', zone: 1, size: 10, side: 0, load: false, note: '', stop: -1 };
   private hover = -1; private line = -1; private seen = 0; private html: Record<string, string> = {}; private tip: Tip | null = null; private hush = new Map<string, number>(); private won = new Set<string>(); private toasts: { el: HTMLElement; t: number }[] = [];
   still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   constructor(public r: Renderer, s: State, public saved: boolean) { this.s = s; this.won = new Set(goals(s).filter((g) => g.done).map((g) => g.id)); this.seen = s.log.length ? s.tick : 0; this.listen(); this.draw(true); }
@@ -66,12 +68,12 @@ export class UI {
     const t = tips(s).find((q) => (this.hush.get(q.id) ?? 0) < s.tick) ?? null, g = goals(s).find((q) => !q.done); this.tip = t && (t.urg >= 58 || !g) ? t : null;
     for (const q of goals(s)) if (q.done && !this.won.has(q.id)) { this.won.add(q.id); this.toast(`Hecho: ${q.text.toLowerCase()}`, 'good'); play('good'); }
     const quiet = this.intro || this.tool.t !== 'none' || this.palette;
-    this.set('tip', quiet ? '' : this.tip ? `<div class="card ${this.tip.urg > 75 ? 'hot' : ''}"><p>${esc(this.tip.text)}.</p>${this.tip.do ? button('tip', this.tip.do, { kind: 'main' }) : ''}${button('hush', '✕', { v: this.tip.id, title: 'Quitar aviso' })}</div>` : g ? `<div class="card"><p><b>${g.text}</b>${esc(g.why)}</p>${g.build || g.see || g.x !== undefined ? button('goal', 'Vamos', { v: g.id, kind: 'main' }) : ''}</div>` : '');
-    this.set('rail', ([['economy', 'Economía'], ['fleet', 'Transporte'], ['people', 'Gente'], ['lab', 'Laboratorio']] as const).map(([k, n]) => button('panel', `${icon(k)}<span>${n}</span>`, { v: k, on: this.panel === k, title: n })).join('') + button('layers', `${icon('layers')}<span>Capas</span>`, { on: this.layers || this.over !== 'none', title: 'Capas del mapa' }) + button('sound', `${icon(muted ? 'mute' : 'sound')}<span>Sonido</span>`, { title: muted ? 'Poner sonido' : 'Quitar sonido' }) + (this.layers ? `<div class="pop">${OVER.map(([k, n]) => button('over', n, { v: k, on: this.over === k })).join('')}</div>` : ''));
+    this.set('tip', quiet ? '' : this.tip ? `<div class="card ${this.tip.urg > 75 ? 'hot' : ''}"><p>${esc(this.tip.text)}.</p>${this.tip.do ? button('tip', this.tip.do, { kind: 'main' }) : ''}${button('hush', '✕', { v: this.tip.id, title: 'Quitar aviso' })}</div>` : g ? `<div class="card"><p><b>${g.text}</b>${esc(g.why)}</p>${g.build || g.panel || g.see || g.x !== undefined ? button('goal', 'Vamos', { v: g.id, kind: 'main' }) : ''}</div>` : '');
+    this.set('rail', ([['economy', 'Economía'], ['fleet', 'Transporte'], ['people', 'Gente'], ['laws', 'Leyes'], ['lab', 'Laboratorio']] as const).map(([k, n]) => button('panel', `${icon(k)}<span>${n}</span>`, { v: k, on: this.panel === k, title: n })).join('') + button('layers', `${icon('layers')}<span>Capas</span>`, { on: this.layers || this.over !== 'none', title: 'Capas del mapa' }) + button('sound', `${icon(muted ? 'mute' : 'sound')}<span>Sonido</span>`, { title: muted ? 'Poner sonido' : 'Quitar sonido' }) + (this.layers ? `<div class="pop">${OVER.map(([k, n]) => button('over', n, { v: k, on: this.over === k })).join('')}</div>` : ''));
     this.set('bar', button('palette', `${icon('build')}<span>Construir</span>`, { on: this.palette || this.tool.t !== 'none', title: 'Construir (B)', kind: 'main' }) + button('panel', `${icon('zones')}<span>Barrios</span>`, { v: 'zones', on: this.panel === 'zones', title: 'Barrios' }) + '<i></i>' + [0, 1, 2, 5].map((v) => button('speed', v ? `${v}×` : icon('pause'), { v, on: this.speed === v, title: v ? `Velocidad ${v}` : 'Pausa (espacio)' })).join('') + '<i></i>' + button('view', this.r.cam.view === 'iso' ? '60°' : '90°', { title: 'Girar la cámara (Tab)' }));
     this.set('pal', this.palette ? this.choose() : this.tool.t !== 'none' && this.panel !== 'zones' ? this.using() : '');
     let p = '';
-    if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
+    if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s, o); else if (this.panel === 'laws') p = laws(s, o.law, o.sure); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
     if (this.panel === 'pick' && !p) { this.panel = null; this.pick = null; }
     const typing = document.activeElement as HTMLInputElement | null, busy = !force && typing && $('#side').contains(typing) && ['range', 'number', 'search', 'textarea'].includes(typing.type);
     if (!busy) this.set('side', p ? `<div class="scroll">${p}</div>` : '');
@@ -150,9 +152,15 @@ export class UI {
       case 'over': case 'overlay': this.over = this.over === v ? 'none' : (v as Overlay); this.layers = false; break;
       case 'sound': mute(!muted); phone?.ask({ t: 'mute', v: muted }); break;
       case 'hush': this.hush.set(v, s.tick + DAY / 2); break;
-      case 'goal': { const g = goals(s).find((q) => q.id === v); if (g?.see) return this.act('see', `${g.see}`); if (g?.x !== undefined) this.go(g.x, g.y!); if (g?.build) this.setTool(g.build === 'wall' ? 'wall1' : g.build); break; }
+      case 'goal': { const g = goals(s).find((q) => q.id === v); if (g?.panel) { this.panel = g.panel; this.pick = null; } if (g?.see) return this.act('see', `${g.see}`); if (g?.x !== undefined) this.go(g.x, g.y!); if (g?.build) this.setTool(g.build === 'wall' ? 'wall1' : g.build); break; }
       case 'tip': this.tipDo(); break;
       case 'spot': { const [x, y] = v.split(',').map(Number); if (x >= 0) this.go(x, y); break; }
+      case 'law': o.law = o.law === v ? '' : v; break;
+      case 'note': o.fact = o.fact === v ? '' : v; break;
+      case 'propose': why = propose(s, v); if (!why) { play('place'); o.law = ''; } break;
+      case 'repeal': why = repeal(s, v); break;
+      case 'charters': o.sure = keep === 'charter' || keep.startsWith('to-') ? '' : 'charter'; break;
+      case 'charter': if (keep !== `to-${v}`) o.sure = `to-${v}`; else { why = charterTo(s, v); if (!why) play('place'); } break;
       case 'ruin': { const f = s.fallen.find((q) => q.id === +v); if (f) { this.choosePick({ type: 'fallen', id: f.id }); this.go(f.x + f.w / 2, f.y + f.h / 2); } break; }
       case 'raise': { const [id, slow] = v.split(','), f = s.fallen.find((q) => q.id === +id); why = raise(s, +id, !slow); if (!why && f) { play('place'); this.toast(slow ? `${KIND[f.kind].name}: a la cola` : `${KIND[f.kind].name}: material y manos, lo primero`, 'good'); this.panel = this.pick = null; } break; }
       case 'clear': if (keep !== `clear${v}`) o.sure = `clear${v}`; else { clear(s, +v); this.panel = this.pick = null; } break;
