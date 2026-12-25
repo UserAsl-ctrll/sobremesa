@@ -65,6 +65,6 @@ test('every topic can be asked and answered, the money adds up, and old games st
 });
 test('advice follows the step that fails: no more of what is already piling up', () => {
   const s = begin(7), pump = s.buildings.find((b) => b.kind === 'pump')!; assert.equal(narrow(s, 'water') === 'pump' || narrow(s, 'water') === 'purifier', true);
-  s.buildings.find((b) => b.kind === 'command')!.stock.rawWater = 90; assert.equal(narrow(s, 'water'), 'purifier');
+  const pure = s.buildings.find((b) => b.kind === 'purifier')!; Object.assign(pure, { staff: 1, power: 1 }); pure.stock.rawWater = 0; Object.assign(pump, { staff: 1, power: 1 }); assert.equal(narrow(s, 'water'), 'pump'); pure.stock.rawWater = 14; assert.equal(narrow(s, 'water'), 'purifier');
   ruin(s, pump); assert.equal(narrow(s, 'water'), 'pump'); assert.equal(tips(s)[0].build, 'pump');
 });

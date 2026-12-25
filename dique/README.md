@@ -77,13 +77,26 @@ Edificios dañados por una riada, media de 3 partidas:
 
 ## Aguantar el año
 
-Un robot que sigue los consejos del juego, 12 partidas de 25 días (el año tiene 24): 8 llegan al final, 5 de 6 sin ataques y 3 de 6 con ellos. Se pierden entre 20 y 51 personas, sobre todo por sed y fiebre: el margen es estrecho.
+Un robot juega 25 días; el año tiene 24. Seis mapas, los mismos en cada fila:
 
-Tres reglas lo sostienen:
+| | Aguantan | Mueren |
+|---|---|---|
+| Sigue los consejos, sin ataques | 6 de 6 | 0 a 6 |
+| Sigue los consejos, con ataques | 5 de 6 | 11 a 41 |
+| No toca nada, con ataques | 0 de 6 | todas las personas |
 
-- **Nada se construye tapando el paso** (`boxes`, en `path.ts`): ni una calle, ni un rincón, ni la puerta del vecino.
-- **A igual prioridad, las manos van primero al agua y a la comida.**
+Lo que lo sostiene:
+
+- **Nada se construye tapando el paso** (`boxes`, en `path.ts`): ni una calle, ni un rincón, ni la puerta del vecino. Quien esté justo donde sube una casa sale de ella (`out`, en `agents.ts`).
+- **A igual prioridad, las manos y la luz van primero a lo vital** (`VITAL`, en `data.ts`): agua, comida y clínica.
+- **Un viaje basta.** Quien llega a la tienda compra hasta quedar bien, y nadie se acuesta con sed si hay una abierta.
+- **El consejo señala el atasco real** (`narrow`, en `economy.ts`): si las cocinas están a oscuras pide luz, y si están vacías pide manos.
+- **Las cadenas largas avisan al romperse:** sin cantera no hay mineral, sin mineral no hay piezas y sin piezas no hay bombas.
 - **Las puertas que se cierran por un ataque se abren solas al acabar.**
+
+## La fiebre
+
+`health` y `fever`, en `society.ts`, con todos los números en `FEVER`. Viene del lodo en la calle, del contagio de cerca, del frío en casa y de comer solo raciones. En cama se cura en un día y quita mucha menos salud; pasarla protege ocho días. El panel Gente dice de dónde viene hoy y qué ayudaría más (`remedy`), y lleva la cuenta de qué ha muerto cada cual.
 
 ## La amenaza se cambia entera
 

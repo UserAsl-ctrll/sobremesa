@@ -3,7 +3,7 @@
  * ask → you answer → promise → pact or kept. No answer, a refusal or a broken promise → strike.
  * To add a demand: its id in data.ts, one entry in ASKS here, and its place in the list of a topic.
  */
-import { DAY, KIND, N, TOPICS, type AskId, type Kind, type Topic } from './data.ts';
+import { DAY, KIND, N, TOPICS, VITAL, type AskId, type Kind, type Topic } from './data.ts';
 import { foodDays, narrow, waterDays } from './economy.ts';
 import { hours } from './time.ts';
 import { gaps, wallShare } from './world.ts';
@@ -31,7 +31,7 @@ export interface Ask {
   do: Way | ((s: State) => Way);
 }
 interface Way { text: string; build?: Kind | 'wall'; panel?: 'economy' | 'people' | 'zones' | 'canal' }
-const more = (r: 'water' | 'meals') => (s: State): Way => { const k = narrow(s, r); return { text: `Construir ${KIND[k].name.toLowerCase()}`, build: k }; };
+const more = (r: 'water' | 'meals') => (s: State): Way => { const k = narrow(s, r); return k ? { text: `Construir ${KIND[k].name.toLowerCase()}`, build: k } : { text: 'Repartir manos', panel: 'people' }; };
 const pct = (v: number) => `${Math.round(v * 100)} %`, whole = (v: number) => String(Math.round(v)), up = (s: State, l: Kind[]) => s.buildings.filter((b) => b.tier > 0 && l.includes(b.kind)).length;
 const sludge = (s: State) => s.buildings.reduce((n, b) => (b.kind === 'purifier' ? Math.max(n, has(b.stock, 'sludge')) : n), 0);
 const curfews = (s: State, what: 'curfew' | 'ration') => s.policy.filter((p) => (what === 'curfew' ? p.curfew : p.ration === 1)).length;
@@ -80,7 +80,7 @@ const pain = (s: State, c: Citizen, t: Topic) => c.memory.reduce((n, m) => n + (
 /** What weighs most on someone, leaving out what has just been argued over. */
 const worst = (s: State, c: Citizen): Topic | null => { let best: Topic | null = null, v = JOIN; for (const t of KEYS) { if ((s.quiet[t] ?? 0) > s.tick) continue; const p = pain(s, c, t); if (p >= v) { v = p; best = t; } } return best; };
 /** The sick stay home, so a gathering does not spread it, and nobody strikes against their neighbours' water, food or health. */
-const willing = (s: State, c: Citizen) => c.sick <= 0 && !ESSENTIAL.includes(get(s, c.work)?.kind as Kind);
+const willing = (s: State, c: Citizen) => c.sick <= 0 && !VITAL.includes(get(s, c.work)?.kind as Kind);
 /** How many hands a strike takes away. */
 export const strikers = (s: State, g: Group) => members(s, g).filter((c) => willing(s, c)).length;
 /** Why the people of a group have stopped what they were doing, if they have: a strike, or the first hours, when they talk it over. */
@@ -89,7 +89,6 @@ export function gathered(s: State, c: Citizen): Group | null {
   if (!g || (g.phase !== 'strike' && (g.phase !== 'ask' || s.tick - g.since > DAY / 7))) return null;
   return willing(s, c) ? g : null;
 }
-const ESSENTIAL: Kind[] = ['pump', 'purifier', 'greenhouse', 'bakery', 'clinic'];
 
 /** Open ground beside what they complain about. */
 function spot(s: State, b: Building): number {

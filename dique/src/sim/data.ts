@@ -71,6 +71,13 @@ export const KIND: Record<Kind, KindDef> = {
   pile: k({ name: 'Montón', text: 'Material suelto. Se recoge solo', w: 1, h: 1, cost: {}, group: '' }),
 };
 
+/** What people die of. The first that fits is the one that counts. */
+export const CAUSES = { thirst: 'de sed', hunger: 'de hambre', fever: 'de fiebre', cold: 'de frío', blow: 'por un golpe' } as const;
+export type Cause = keyof typeof CAUSES;
+
+/** Water, food and health. At the same priority they get hands and light before anything else, and nobody strikes there. */
+export const VITAL: Kind[] = ['pump', 'purifier', 'greenhouse', 'bakery', 'clinic'];
+
 /** T0 to T4. The first four are ordered by hand; T4 also needs the green to have grown. */
 export const TIERS = [
   { name: 'Plano', eff: 0, text: 'Faltan material y manos' },

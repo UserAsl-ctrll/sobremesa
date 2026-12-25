@@ -1,15 +1,16 @@
 /** Says what is wrong, where it starts and what to do about it. It only reads. */
 import { DAY, KIND, RES_INFO, TOPICS, UNREST, WALLS, type Kind, type Recipe, type Res } from './data.ts';
-import { batteryMax, narrow, produces, runs, foodDays, waterDays } from './economy.ts';
+import { batteryMax, light, narrow, produces, runs, foodDays, waterDays } from './economy.ts';
 
 import { members, met, strikers, wants, way } from './groups.ts';
 import { lost } from './flood.ts';
+import { remedy } from './society.ts';
 import { REACH, outlook, surging, users } from './hydro.ts';
 import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, type Building, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | `hold${number}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | `hold${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -31,7 +32,8 @@ export function trace(s: State, b: Building): { b?: Building; res?: Res; why: st
   return l;
 }
 export const count = (s: State, k: Kind) => s.buildings.filter((b) => b.kind === k).length;
-const another = (k: Kind) => ({ do: `Otra ${KIND[k].name.toLowerCase()}`.replace('Otra invernadero', 'Otro invernadero'), build: k });
+const MALE = /^(invernadero|aerogenerador|digestor|mercado|taller)/;
+const another = (s: State, k: Kind | null) => { if (!k) return { do: 'Repartir manos', panel: 'people' as const }; const n = KIND[k].name.toLowerCase(); return { do: `${!count(s, k) ? 'Construir' : MALE.test(n) ? 'Otro' : 'Otra'} ${n}`, build: k }; };
 export const openGate = (s: State) => s.gate.some((g) => g > 0 && g < 3);
 const planned = (s: State) => s.works.filter((w) => w.what === 'wall').length;
 
@@ -54,10 +56,12 @@ export function tips(s: State): Tip[] {
     else if (g.phase === 'strike') add({ id, urg: 63 + share * 25, text: `${name}: ${strikers(s, g)} personas no trabajan. Piden ${wants(g)}`, do: 'Contestar', panel: 'people', x, y });
     else if (g.phase === 'promise' && !met(s, g)) { const a = way(s, g), left = (g.until - s.tick) / DAY; add({ id, urg: left < 0.6 ? 74 : 59, text: `Prometiste ${wants(g)}. Quedan ${hours(left)}`, do: a.text, build: a.build, panel: a.panel }); }
   }
-  for (const k of ['pump', 'purifier', 'bakery'] as Kind[]) if (!count(s, k)) add({ id: `lost${k}`, urg: 97, text: `No queda ninguna ${KIND[k].name.toLowerCase()} en pie`, do: 'Levantar otra', build: k });
-  if (wd < 0.6) { const p = s.buildings.find((b) => b.kind === 'depot') ?? s.buildings.find((b) => b.kind === 'purifier'), r = p && trace(s, p).at(-1); add({ id: 'water', urg: wd < 0.25 ? 95 : 66, text: `Queda agua para ${hours(wd)}${r?.b && r.why ? `. ${KIND[r.b.kind].name}: ${r.why.toLowerCase()}` : ''}`, ...another(narrow(s, 'water')) }); }
-  if (fd < 1) add({ id: 'food', urg: fd < 0.3 ? 92 : 64, text: `Queda comida para ${hours(fd)}`, ...another(narrow(s, 'meals')) });
-  if (s.grid.ratio < 0.7) add({ id: 'light', urg: 62, text: s.blackout ? 'Apagón general' : `Luz solo para el ${Math.round(s.grid.ratio * 100)} %. Lo primero que se para es lo menos urgente`, do: 'Más luz', build: count(s, 'battery') < 4 ? 'battery' : 'turbine' });
+  for (const k of ['pump', 'purifier', 'greenhouse', 'bakery'] as Kind[]) if (!count(s, k)) add({ id: `lost${k}`, urg: 97, text: `No queda ${MALE.test(KIND[k].name.toLowerCase()) ? 'ningún' : 'ninguna'} ${KIND[k].name.toLowerCase()} en pie`, ...another(s, k) });
+  // The long chains: nothing stops the day they break, and a week later there is no way to mend a pump.
+  for (const [k, text] of [['quarry', 'Sin cantera no hay mineral, y sin mineral no hay piezas'], ['foundry', 'Sin taller no hay piezas para reparar'], ['scrapyard', 'Sin desguace se acaba la chatarra'], ['mixer', 'Sin hormigonera no se puede construir']] as [Kind, string][]) if (!count(s, k)) add({ id: `lost${k}`, urg: 67, text, ...another(s, k) });
+  if (wd < 0.6) { const p = s.buildings.find((b) => b.kind === 'depot') ?? s.buildings.find((b) => b.kind === 'purifier'), r = p && trace(s, p).at(-1); add({ id: 'water', urg: wd < 0.25 ? 95 : 66, text: `Queda agua para ${hours(wd)}${r?.b && r.why ? `. ${KIND[r.b.kind].name}: ${r.why.toLowerCase()}` : ''}`, ...another(s, narrow(s, 'water')) }); }
+  if (fd < 1) add({ id: 'food', urg: fd < 0.3 ? 92 : 64, text: `Queda comida para ${hours(fd)}`, ...another(s, narrow(s, 'meals')) });
+  if (s.grid.ratio < 0.7) add({ id: 'light', urg: 62, text: s.blackout ? 'Apagón general' : `Luz solo para el ${Math.round(s.grid.ratio * 100)} %. Lo primero que se para es lo menos urgente`, ...another(s, light(s)) });
   else if (max && s.battery < max * 0.12 && s.grid.solar < 1) add({ id: 'bat', urg: 50, text: 'La batería no llega al amanecer', do: 'Batería', build: 'battery' });
   if (s.surge) {
     // The sluices can only do so much. When they are all open, what is left is a wall along the bank.
@@ -68,6 +72,9 @@ export function tips(s: State): Tip[] {
     if (dam) add({ id: 'pond', urg: 58, text: `La presa está al ${Math.round(c.level[0])} %`, do: 'Cerrarla', order: 'hold0' });
     else if (r) add({ id: `low${r}`, urg: 58, text: `${REACH[r].name}: solo un ${Math.round(c.level[r])} % de agua para las bombas`, do: 'Retener el agua', order: `hold${r}` });
   }
+  const out = remote(s); if (out) add({ id: `far${out.home.id}`, urg: 57, text: `${out.n} personas viven a ${out.d} casillas del agua. Alguien no llegará`, do: 'Un mercado allí', build: 'market', x: out.home.x, y: out.home.y });
+  const ill = s.citizens.filter((c) => c.sick > 0).length;
+  if (ill > 3 && ill > s.citizens.length * 0.12) { const r = remedy(s); add({ id: 'fever', urg: 69, ...r, text: `${ill} personas con fiebre. ${r.text}` }); }
   const gone = lost(s); if (gone.length) add({ id: 'bridge', urg: 68, text: 'El agua se llevó un puente', do: 'Rehacerlo', order: 'bridge', x: X(gone[0]), y: Y(gone[0]) });
   const sludge = s.buildings.find((b) => has(b.stock, 'sludge') > 20);
   if (sludge && !count(s, 'digester')) add({ id: 'sludge', urg: 48, text: 'El lodo se acumula y va a enfermar a la gente', do: 'Digestor', build: 'digester', x: sludge.x, y: sludge.y });
@@ -77,6 +84,16 @@ export function tips(s: State): Tip[] {
   const none = s.buildings.filter((b) => b.why === 'Sin nadie' && b.staff === 0).length;
   if (none > 1) add({ id: 'hands', urg: 38, text: `${none} edificios sin nadie dentro`, do: 'Repartir manos', panel: 'people' });
   return l.sort((a, b) => b.urg - a.urg);
+}
+
+/** The home that is worst placed to buy water, if it is a real walk. */
+function remote(s: State): { home: Building; n: number; d: number } | null {
+  const shops = s.buildings.filter((b) => KIND[b.kind].sells?.includes('water')); let top: { home: Building; n: number; d: number } | null = null;
+  for (const home of s.buildings) if (KIND[home.kind].beds && home.tier > 0) {
+    const d = Math.min(...shops.map((b) => Math.abs(b.x - home.x) + Math.abs(b.y - home.y))), n = s.citizens.filter((c) => c.home === home.id).length;
+    if (n && d > 30 && d < 999 && d > (top?.d ?? 0)) top = { home, n, d };
+  }
+  return top;
 }
 
 /** A first path, for whoever has just arrived. Each one is done when the world says so, however you got there. */

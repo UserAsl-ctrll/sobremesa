@@ -3,8 +3,8 @@ import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, t
 import { drop, nearest, plan, runs, spare, take } from './economy.ts';
 import { gathered } from './groups.ts';
 import { cost, route, type Walker } from './path.ts';
-import { angry, policyOf, remember, zoneOf } from './society.ts';
-import { D, X, Y, add, at, float, get, has, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type State, type Work } from './state.ts';
+import { FEVER, angry, policyOf, remember, zoneOf } from './society.ts';
+import { D, X, Y, add, at, float, get, has, inside, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type State, type Work } from './state.ts';
 import { hourOf, nightOf, seasonOf } from './time.ts';
 import { next } from './rng.ts';
 import { place } from './world.ts';
@@ -26,7 +26,13 @@ export function walk(s: State, m: Mover | Barge, who: Walker, pace = 1): boolean
   if (l <= v) { m.x = tx; m.y = ty; m.path.shift(); if (who !== 'boat') s.traffic[i] += who === 'cart' ? 2 : 1; } else { m.x += (dx / l) * v; m.y += (dy / l) * v; }
   return true;
 }
+/** Whoever is standing where a house has just gone up steps out of it. */
+function out(s: State, m: Mover, who: Walker) {
+  const x = Math.round(m.x), y = Math.round(m.y); if (!D(s).occ[at(x, y)]) return;
+  for (let r = 1; r < 7; r++) for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) if (Math.max(Math.abs(u), Math.abs(v)) === r && inside(x + u, y + v) && cost(s, at(x + u, y + v), who) < Infinity) { m.x = x + u; m.y = y + v; return; }
+}
 function goTo(s: State, m: Mover, b: { x: number; y: number; w?: number; h?: number }, who: Walker = 'person'): boolean {
+  if (who !== 'boat') out(s, m, who);
   const p = route(s, m.x, m.y, b.x, b.y, b.w ?? 1, b.h ?? 1, who);
   m.path = p ?? []; m.moving = !!p?.length;
   return !!p;
@@ -74,7 +80,7 @@ function buy(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal', b: Building):
   }
   use(s, b.stock, r, n);
   if (r === 'water') c.thirst = Math.max(0, c.thirst - 62 * (n < 1 ? 0.65 : 1));
-  else if (r === 'medkits') { c.sick = Math.max(0, c.sick - 70); c.health = Math.min(100, c.health + 35); }
+  else if (r === 'medkits') { c.sick = Math.max(0, c.sick - 70); if (!c.sick) c.immune = s.tick + FEVER.immune; c.health = Math.min(100, c.health + 35); }
   else { c.hunger = Math.max(0, c.hunger - (r === 'meals' ? 62 : 45) * (n < 1 ? 0.65 : 1)); remember(s, c, r === 'meals' ? 'meal' : 'ration'); }
   return true;
 }
@@ -116,6 +122,11 @@ function craft(s: State, id: number): Craft | null {
   if (b.hp < b.maxHp * 0.85) return { ...b, res: 'parts', n: 1, time: 40, done: () => { b.hp = Math.min(b.maxHp, b.hp + 60); } };
   if (b.tier === 4 && b.bio > 96) return { ...b, res: null, n: 0, time: 70, done: () => { b.bio = 62; float(s, b.x, b.y, 'Podado', 'good'); } };
   return null;
+}
+/** Nobody walks across town for one sip: they buy until they have had enough. */
+const ENOUGH = 38;
+function fill(s: State, c: Citizen, what: 'eat' | 'drink', b: Building) {
+  for (let k = 0; k < 3 && (what === 'eat' ? c.hunger : c.thirst) > ENOUGH; k++) if (!buy(s, c, what, b)) return;
 }
 export function heap(s: State, x: number, y: number, bag: Bag) {
   // The nearest free tile takes it.
@@ -214,12 +225,14 @@ function decide(s: State, c: Citizen) {
   if (s.foes.length && c.job === 'guard' && c.fatigue < 95) { const f = s.foes[c.id % s.foes.length], g = get(s, f.goal); const p = route(s, c.x, c.y, Math.round(f.x), Math.round(f.y), 1, 1); c.path = p ? p.slice(0, Math.max(0, p.length - 3)) : []; if (!p && g) goTo(s, c, g); c.act = 'idle'; c.wait = s.tick + 15; return; }
   const want: [Citizen['act'], number][] = [
     ['drink', (c.thirst / 100) ** 2 * 1.5], ['eat', (c.hunger / 100) ** 2 * 1.4], ['heal', c.sick > 0 ? 0.6 : 0],
-    ['rest', (c.fatigue / 100) ** 2 * (night ? 2.6 : 0.95) + (shut ? 3 : 0)], ['work', c.sick > 40 ? 0.12 : night && c.fatigue > 45 ? 0.2 : 0.42],
+    ['rest', (c.fatigue / 100) ** 2 * (night ? 2.6 : 0.95) + (shut ? 3 : 0) + (c.sick > 0 ? 0.35 : 0)], ['work', c.sick > 40 ? 0.12 : night && c.fatigue > 45 ? 0.2 : 0.42],
   ];
   if (s.unrest.stage >= 4 && angry(c)) want.push([s.unrest.stage >= 5 ? 'riot' : 'protest', Math.min(0.8, 0.38 + c.grief / 110)]);
   const g = c.group ? gathered(s, c) : null;
   if (g) want.push(['meet', g.phase === 'strike' ? 0.75 : 0.46]);
   want.sort((a, b) => b[1] - a[1]);
+  // Nobody goes to bed thirsty with a shop open.
+  if (want[0][0] === 'rest' && !shut) { if (c.hunger > 55) want.unshift(['eat', 9]); if (c.thirst > 45) want.unshift(['drink', 9]); }
   for (const [w] of want) {
     if (w === 'drink' || w === 'eat' || w === 'heal') {
       if (shut) { remember(s, c, 'curfew'); continue; }
@@ -263,17 +276,16 @@ function live(s: State, c: Citizen) {
   switch (c.act) {
     case 'eat': case 'drink': case 'heal':
       if (b && near(c, b)) {
-        if (b.kind === 'pump') { use(s, b.stock, 'rawWater', 1); c.thirst = Math.max(0, c.thirst - 55); if (next(s) < 0.3) c.sick = 100; }
-        else if (!buy(s, c, c.act, b) && c.act !== 'heal') remember(s, c, 'stockout');
+        if (b.kind === 'pump') { use(s, b.stock, 'rawWater', 1); c.thirst = Math.max(0, c.thirst - 55); if (next(s) < 0.3 && c.immune < s.tick) c.sick = 100; }
+        else if (!buy(s, c, c.act, b)) { if (c.act !== 'heal') remember(s, c, 'stockout'); }
         // One trip for both, if the same place has them.
-        else if (c.act === 'drink' && c.hunger > 45 && KIND[b.kind].sells?.includes('meals')) buy(s, c, 'eat', b);
-        else if (c.act === 'eat' && c.thirst > 45 && KIND[b.kind].sells?.includes('water')) buy(s, c, 'drink', b);
+        else { if (KIND[b.kind].sells?.includes('water')) fill(s, c, 'drink', b); if (KIND[b.kind].sells?.includes('meals')) fill(s, c, 'eat', b); }
       }
       return stop(c);
     case 'rest':
       c.fatigue = Math.max(0, c.fatigue - (b ? 300 : 190) / DAY);
       if (s.foes.length && !b) return stop(c);
-      if (c.thirst > 88 || c.hunger > 92 || c.fatigue < 3 || (!nightOf(s) && c.fatigue < 22)) { const p = policyOf(s, c), h = hourOf(s); if (!(p.curfew && (h >= 21 || h < 6)) || c.thirst > 95) stop(c); }
+      if (c.thirst > 88 || c.hunger > 92 || (c.sick <= 0 && (c.fatigue < 3 || (!nightOf(s) && c.fatigue < 22))) || (c.sick > 0 && c.thirst > 60)) { const p = policyOf(s, c), h = hourOf(s); if (!(p.curfew && (h >= 21 || h < 6)) || c.thirst > 95) stop(c); }
       return;
     case 'work': if (!b || !runs(b) || s.tick > c.until || c.thirst > 80 || c.hunger > 85) stop(c); return;
     case 'haul': {

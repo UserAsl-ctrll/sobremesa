@@ -53,10 +53,10 @@ export function blank(seed: number): State {
     treasury: 900, tax: 0.12, subsidy: 0, cap: 2, wage: 9, crew: { haul: 9, build: 3, guard: 3 },
     policy: ZONES.map(() => ({ curfew: false, ration: 0 as const, tax: 0, repair: 1 })),
     battery: 6000, grid: { supply: 0, demand: 0, solar: 0, wind: 0, burn: 0, ratio: 1 },
-    canal: { level: [70, 60, 60, 60], gate: [1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] }, flood: new Float32Array(n), head: 1, surge: null, surges: 0, shut: null,
+    canal: { level: [70, 60, 60, 60], gate: [1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] }, flood: new Float32Array(n), head: 1, surge: null, surges: 0, shut: null, spill: -9999,
     storm: 0, blackout: 0, seasonShift: 0, autoWaves: true, nextWave: DAY * 4.9, waveSize: 5, alarm: 0, wave: null,
     unrest: { stage: 0, share: 0, hold: 0, site: -1, calm: 0 }, legitimacy: 70, groups: [], quiet: {}, forced: -DAY * 9,
-    made: {}, used: {}, cashIn: 900, cashOut: 0, flowIn: {}, flowOut: {}, dead: 0, born: 0,
+    made: {}, used: {}, cashIn: 900, cashOut: 0, flowIn: {}, flowOut: {}, dead: 0, born: 0, died: {},
     log: [], floats: [], done: [], lost: false,
   };
 }
@@ -101,7 +101,7 @@ export function place(s: State, kind: Kind, x: number, y: number, tier = 0, turn
 export function person(s: State, x: number, y: number): Citizen {
   const c: Citizen = {
     id: s.id++, x, y, path: [], face: 1, moving: false, carry: null, task: null, name: NAMES[int(s, NAMES.length)], job: 'work', home: 0, work: 0, cash: 40,
-    hunger: next(s) * 40, thirst: next(s) * 40, fatigue: next(s) * 30, exposure: 0, health: 100, sick: 0, memory: [], act: 'idle', target: 0, until: 0, wait: 0, grief: 0, group: 0,
+    hunger: next(s) * 40, thirst: next(s) * 40, fatigue: next(s) * 30, exposure: 0, health: 100, sick: 0, immune: 0, memory: [], act: 'idle', target: 0, until: 0, wait: 0, grief: 0, group: 0,
   };
   s.cashIn += c.cash; s.citizens.push(c); s.born++;
   return c;

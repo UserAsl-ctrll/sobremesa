@@ -1,4 +1,4 @@
-import { N, type AskId, type Bag, type Kind, type MemoryKind, type Res, type Topic } from './data.ts';
+import { N, type AskId, type Bag, type Cause, type Kind, type MemoryKind, type Res, type Topic } from './data.ts';
 
 export interface Site { to: number; need: Bag; got: Bag; progress: number; work: number }
 export interface Building {
@@ -24,6 +24,8 @@ export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' |
 export interface Citizen extends Mover {
   name: string; job: Job; home: number; work: number; cash: number;
   hunger: number; thirst: number; fatigue: number; exposure: number; health: number; sick: number;
+  /** Until when a past fever protects them. */
+  immune: number;
   memory: Memory[]; act: Act; target: number; until: number; wait: number; grief: number;
   /** The group this person stands with, or 0. */
   group: number;
@@ -53,6 +55,8 @@ export interface State {
   flood: Float32Array; head: number;
   /** Gates as they were before they were shut in a hurry. They go back on their own. */
   shut: [number, number][] | null;
+  /** When sludge last reached the street. */
+  spill: number;
   surge: { from: number; until: number; size: number } | null; surges: number;
   storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number } | null;
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
@@ -61,7 +65,7 @@ export interface State {
   groups: Group[]; quiet: Partial<Record<Topic, number>>; forced: number;
   /** Everything ever made and ever used up, so the books can be checked. */
   made: Bag; used: Bag; cashIn: number; cashOut: number;
-  flowIn: Bag; flowOut: Bag; dead: number; born: number;
+  flowIn: Bag; flowOut: Bag; dead: number; born: number; died: Partial<Record<Cause, number>>;
   log: LogLine[]; floats: Float[]; done: string[]; lost: boolean;
 }
 

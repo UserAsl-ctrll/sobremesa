@@ -170,6 +170,7 @@ export class UI {
       case 'loader': o.load = !o.load; o.note = ''; break;
       case 'load': try { this.replace(load((document.querySelector('[data-a="text"]') as HTMLTextAreaElement).value)); this.toast('Partida cargada', 'good'); } catch { o.note = 'Ese texto no es una partida de Dique. Cópialo entero y prueba otra vez.'; } break;
       case 'zone': o.zone = +v; break;
+      case 'ward': o.zone = 6; this.panel = 'zones'; this.pick = null; this.palette = this.layers = false; this.tool = { t: 'zone' }; break;
       case 'curfew': s.policy[o.zone].curfew = !s.policy[o.zone].curfew; break;
       case 'ration': s.policy[o.zone].ration = +v as 0 | 1 | 2; break;
       case 'repair': s.policy[o.zone].repair = +v; break;
@@ -190,6 +191,7 @@ export class UI {
     const t = this.tip, s = this.s; if (!t) return; play('tap');
     if (t.order === 'close') { shutAll(s); play('place'); }
     else if (t.order === 'open') { for (let i = 0; i < N * N; i++) if (s.gate[i]) { s.gate[i] = 1; D(s).dirty.add(i); } play('place'); }
+    else if (t.order === 'ward') return this.act('ward', '');
     else if (t.order === 'bridge') { rebridge(s); play('place'); }
     else if (t.order === 'spill') { s.canal.gate = [2, 2, 2, 2]; play('place'); this.toast('Compuertas abiertas', 'good'); return this.draw(true); }
     else if (t.order) { s.canal.gate[+t.order[4]] = 0; play('place'); }

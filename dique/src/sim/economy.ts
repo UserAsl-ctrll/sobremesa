@@ -1,9 +1,9 @@
 /** Light, production, prices and who carries what to where. */
-import { DAY, KIND, RES, RES_INFO, SEASONS, TIERS, type Kind, type Recipe, type Res } from './data.ts';
+import { DAY, KIND, RES, RES_INFO, SEASONS, TIERS, VITAL, type Kind, type Recipe, type Res } from './data.ts';
 import { add, at, float, get, has, make, move, note, say, total, use, type Building, type Cart, type Citizen, type State, type Task } from './state.ts';
 import { seasonOf, sunOf } from './time.ts';
 import { noise } from './rng.ts';
-import { WET, depthAt, millOf, soil, waterOf } from './hydro.ts';
+import { REACH, WET, basin, depthAt, millOf, soil, waterOf } from './hydro.ts';
 
 export const runs = (b: Building) => b.tier > 0 && b.mode === 'on';
 export const produces = (b: Building, r: Res) => !!KIND[b.kind].recipes?.some((q) => q.out[r]);
@@ -58,7 +58,7 @@ export function grid(s: State) {
     supply += burn;
   }
   let rest = supply;
-  for (let p = 2; p >= 0; p--) for (const b of s.buildings) if (b.priority === p) {
+  for (let p = 5; p >= 0; p--) for (const b of s.buildings) if (b.priority * 2 + +VITAL.includes(b.kind) === p) {
     const n = powerNeed(s, b);
     if (n === 0) { b.power = runs(b) && KIND[b.kind].power ? (rest > 0 ? 1 : 0) : 1; continue; }
     b.power = Math.max(0, Math.min(1, rest / n)); rest -= Math.min(rest, n);
@@ -97,11 +97,10 @@ export function produce(s: State, slow: (id: number) => number) {
     for (const r of Object.keys(q.out) as Res[]) make(s, b.stock, r, q.out[r]!);
     const top = (Object.keys(q.out) as Res[])[0];
     if (top && ['concrete', 'meals', 'parts', 'cells', 'medkits', 'ammo'].includes(top)) float(s, b.x + b.w / 2, b.y, `+${q.out[top]} ${RES_INFO[top].name}`, 'good');
-    if (has(b.stock, 'sludge') > 30) { use(s, b.stock, 'sludge', 10); float(s, b.x, b.y, 'Vierte lodo', 'bad'); say(s, 'La depuradora vierte lodo: enferma a la gente. Falta un digestor', 'bad', b.x, b.y); s.unrest.calm = 0; spill.set(s, s.tick); }
+    if (has(b.stock, 'sludge') > 30) { use(s, b.stock, 'sludge', 10); float(s, b.x, b.y, 'Vierte lodo', 'bad'); say(s, 'La depuradora vierte lodo: enferma a la gente. Falta un digestor', 'bad', b.x, b.y); s.unrest.calm = 0; s.spill = s.tick; }
   }
 }
-const spill = new WeakMap<State, number>();
-export const spilled = (s: State) => s.tick - (spill.get(s) ?? -9999) < DAY;
+export const spilled = (s: State) => s.tick - s.spill < DAY;
 
 /** Raw water travels by pipe, as far as the pressure takes it. Everything else goes on someone's back. */
 export function pipes(s: State) {
@@ -153,7 +152,7 @@ export function needs(s: State, bk = books(s)): Need[] {
     if (b.site) for (const r of Object.keys(b.site.need) as Res[]) want(b, r, b.site.need[r]!, b.tier ? 0.9 : 1, undefined, true);
     if (!runs(b)) continue;
     const k = KIND[b.kind];
-    for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if (q === k.recipes![0] && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * 5), b.kind === 'bakery' || b.kind === 'purifier' ? 1.35 : 1);
+    for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if (q === k.recipes![0] && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * 5), b.kind === 'bakery' || b.kind === 'purifier' || b.kind === 'clinic' ? 1.35 : 1);
     for (const r of k.sells ?? []) if (!produces(b, r)) want(b, r, GOAL, r === 'rations' ? 0.3 : 1.3);
     if (b.kind === 'tower') want(b, 'ammo', 14, 0.9);
     if (b.kind === 'command') { want(b, 'rations', 20, 0.4); want(b, 'parts', 12, 0.35); }
@@ -221,9 +220,21 @@ export function drop(s: State, m: Citizen | Cart, to: Building, from?: Building)
 /** How long the stores would last with nobody making more. */
 export const foodDays = (s: State) => s.buildings.reduce((n, b) => n + has(b.stock, 'meals') + has(b.stock, 'rations') * 0.7, 0) / Math.max(1, s.citizens.length * 1.7);
 export const waterDays = (s: State) => s.buildings.reduce((n, b) => n + has(b.stock, 'water'), 0) / Math.max(1, s.citizens.length * 1.9);
-/** Which step holds back food or water: there is no use in more of what is already piling up. */
-export function narrow(s: State, r: 'water' | 'meals'): Kind {
+/** The best next source of light: water that nobody uses, then panels that need cells, then somewhere to keep it, then wind. */
+export function light(s: State): Kind {
+  const has2 = (k: Kind, n: number) => s.buildings.filter((b) => b.kind === k).length >= n;
+  if (REACH.some((_, r) => r && s.canal.flow[r] > 20 && !s.buildings.some((b) => b.kind === 'mill' && basin(s, b) === r))) return 'mill';
+  if (!has2('cellfab', 1) && s.buildings.filter((b) => b.kind === 'solar' && b.tier > 0 && b.cond < 55).length > 1) return 'cellfab';
+  return has2('battery', 4) ? 'turbine' : 'battery';
+}
+/** Which step holds back food or water: there is no use in more of what is already piling up. Nothing, when all it lacks is hands. */
+export function narrow(s: State, r: 'water' | 'meals'): Kind | null {
+  const stuck = (k: Kind): Kind | null => {
+    const l = s.buildings.filter((b) => b.kind === k && runs(b)), n = l.length || 1;
+    if (l.filter((b) => b.power < 0.6).length / n >= 0.5) return light(s);
+    return l.length && l.filter((b) => !b.staff).length / n >= 0.5 ? null : k;
+  };
   const none = (k: Kind) => !s.buildings.some((b) => b.kind === k && b.tier > 0);
-  if (r === 'water') return none('pump') || total(s, 'rawWater') <= 30 && !none('purifier') ? 'pump' : 'purifier';
-  return none('bakery') ? 'bakery' : total(s, 'biomass') < 40 ? 'greenhouse' : waterDays(s) < 0.4 ? narrow(s, 'water') : 'bakery';
+  if (r === 'water') { const l = s.buildings.filter((b) => b.kind === 'purifier' && runs(b)); return none('pump') || l.filter((b) => has(b.stock, 'rawWater') < 8).length / (l.length || 1) >= 0.5 && l.length ? stuck('pump') : stuck('purifier'); }
+  return none('bakery') ? 'bakery' : total(s, 'biomass') < 40 ? stuck('greenhouse') : waterDays(s) < 0.4 ? narrow(s, 'water') : stuck('bakery');
 }

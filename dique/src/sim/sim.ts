@@ -1,5 +1,5 @@
 /** The heart: one step of time, and everything the player can order. No screen in sight. */
-import { DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, WALLS, type Bag, type Kind, type Res } from './data.ts';
+import { CAUSES, DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, VITAL, WALLS, type Bag, type Cause, type Kind, type Res } from './data.ts';
 import { cannotUpgrade, heap, people, upgrade } from './agents.ts';
 import { batteryMax, foodDays, waterDays, grid, pipes, press, prices, produce } from './economy.ts';
 import { lost, river, surge } from './flood.ts';
@@ -34,7 +34,6 @@ export function step(s: State) {
 
 // ---------------------------------------------------------------- Who does what
 
-const TABLE: Kind[] = ['pump', 'purifier', 'greenhouse', 'bakery'];
 /** Hands go where the player asked; the rest fill the workplaces, first the ones with priority. */
 export function staff(s: State) {
   const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), wantB = s.crew.build, wantG = s.crew.guard;
@@ -44,15 +43,15 @@ export function staff(s: State) {
     while (k > n) { const c = l.filter((q) => q.job === j && !q.carry).pop(); if (!c) break; c.job = 'work'; c.act = 'idle'; c.path = []; c.task = null; k--; }
     while (k < n) { const c = l.find((q) => q.job === 'work' && !q.work) ?? l.find((q) => q.job === 'work'); if (!c) break; c.job = j; c.work = 0; if (c.act === 'work' || c.act === 'idle') { c.act = 'idle'; c.path = []; } k++; }
   }
-  // At the same priority, whatever puts water and food on the table goes first.
-  const rank = (b: Building) => b.priority * 2 + +TABLE.includes(b.kind), open = s.buildings.filter((b) => KIND[b.kind].slots && b.tier > 0 && b.mode === 'on').sort((a, b) => rank(b) - rank(a) || a.id - b.id);
+  // At the same priority, whatever puts water and food on the table, or heals, goes first.
+  const rank = (b: Building) => b.priority * 2 + +VITAL.includes(b.kind), open = s.buildings.filter((b) => KIND[b.kind].slots && b.tier > 0 && b.mode === 'on').sort((a, b) => rank(b) - rank(a) || a.id - b.id);
   for (const c of l) if (c.work && (c.job !== 'work' || !open.some((b) => b.id === c.work))) c.work = 0;
   for (const b of open) {
     const have = l.filter((c) => c.work === b.id);
     for (let k = have.length; k < KIND[b.kind].slots; k++) {
       const idle = l.filter((q) => q.job === 'work' && !q.work);
       // With nobody free, an important place takes hands from a lesser one.
-      const c = idle.sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0] ?? (b.priority > 0 ? l.find((q) => { const w = get(s, q.work); return w && rank(w) < rank(b) && (l.filter((z) => z.work === q.work).length > 1 || w.priority === 0 || (w.kind === 'market' && TABLE.includes(b.kind))); }) : undefined);
+      const c = idle.sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0] ?? (b.priority > 0 ? l.find((q) => { const w = get(s, q.work); return w && rank(w) < rank(b) && (l.filter((z) => z.work === q.work).length > 1 || w.priority === 0 || (w.kind === 'market' && VITAL.includes(b.kind))); }) : undefined);
       if (!c) break;
       c.work = b.id; if (c.act === 'work') { c.act = 'idle'; c.path = []; }
     }
@@ -123,9 +122,10 @@ function wear(s: State) {
 function passAway(s: State) {
   for (const c of s.citizens.filter((q) => q.health <= 0)) {
     if (c.carry) heap(s, Math.round(c.x), Math.round(c.y), { [c.carry.res]: c.carry.n });
-    s.treasury += c.cash; s.dead++;
+    const cause: Cause = c.thirst >= 100 ? 'thirst' : c.hunger >= 100 ? 'hunger' : c.sick > 0 ? 'fever' : c.exposure > 80 ? 'cold' : 'blow';
+    s.treasury += c.cash; s.dead++; s.died[cause] = (s.died[cause] ?? 0) + 1;
     s.citizens.splice(s.citizens.indexOf(c), 1);
-    say(s, `Muere ${c.name}`, 'bad', Math.round(c.x), Math.round(c.y));
+    say(s, `Muere ${c.name}, ${CAUSES[cause]}`, 'bad', Math.round(c.x), Math.round(c.y));
     for (const q of s.citizens) if (q.home === c.home || q.work === c.work && c.work) remember(s, q, 'death');
   }
   if (!s.citizens.length) { s.lost = true; say(s, 'No queda nadie', 'bad'); }
@@ -235,7 +235,7 @@ export function load(text: string): State {
   // Games saved before the canal had four basins.
   o.canal ??= { level: [o.pond ?? 70, 60, 60, 60], gate: [o.sluice ?? 1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] }; o.surge ??= null; o.surges ??= 0; o.shut ??= null; delete o.pond; delete o.sluice; o.flood = dense(o.flood ?? []);
   // Games saved before groups existed.
-  o.groups ??= []; o.quiet ??= {}; o.forced ??= -DAY * 9; for (const c of o.citizens) c.group ??= 0;
+  o.groups ??= []; o.quiet ??= {}; o.forced ??= -DAY * 9; o.spill ??= -9999; o.died ??= {}; for (const c of o.citizens) { c.group ??= 0; c.immune ??= 0; }
   return o as State;
 }
 
