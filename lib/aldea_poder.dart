@@ -484,6 +484,7 @@ extension Poder on Aldea {
           return 'El congreso acaba entre aplausos.';
         }
         if (i == 0) {
+          causa = Causa.congreso;
           final_ = 'El congreso te retira la confianza el día ${cuando(dia)} y dejas el cargo. El consejo se queda al mando de ${gente.length} personas vivas.';
           return final_!;
         }

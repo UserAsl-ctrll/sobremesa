@@ -675,6 +675,44 @@ Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int
   return a;
 }
 
+/// Cuántas historias distintas salen, qué leyendas se alcanzan y cuántas cicatrices quedan. `cronicas [segundos]`.
+void _cronicas(List<String> x) {
+  final seg = x.isEmpty ? 50 : int.parse(x.first), r = Stopwatch()..start(), van = ['solo el botón', 'estratega', 'demócrata atento', ...formas.keys.where((k) => k != 'no hace nada')];
+  final titulos = <String, int>{}, pueblos = <String, int>{}, textos = <String>{}, leyendas = <Leyenda, int>{}, marcas = <Marca, int>{};
+  var n = 0, abiertas = 0, quedan = 0, vencen = 0, consuelo = 0, conMarca = 0, largo = 0;
+  while (r.elapsedMilliseconds < seg * 1000) {
+    final k = van[n % van.length], f = formas[k]!, hay = <(int, Marca, int)>{};
+    soloBoton = k == 'solo el botón';
+    final a = _juega(500 + n++, f, tras: (a) {
+      if (a.paso % 24 != 0) return;
+      for (final p in a.gente) {
+        if (p.herida case final h?) hay.add((p.id, h.que, h.dia));
+      }
+    });
+    final c = a.cronicaFinal, l = [for (final p in a.todos) ...p.marcas];
+    titulos.update(c.titulo, (v) => v + 1, ifAbsent: () => 1);
+    pueblos.update(c.pueblo, (v) => v + 1, ifAbsent: () => 1);
+    textos.add(c.frases.join(' '));
+    largo = max(largo, c.frases.join(' ').length);
+    for (final y in c.leyendas) {
+      leyendas.update(y, (v) => v + 1, ifAbsent: () => 1);
+    }
+    for (final (_, m, _) in hay) {
+      marcas.update(m, (v) => v + 1, ifAbsent: () => 1);
+    }
+    abiertas += hay.length;
+    quedan += l.length;
+    vencen += l.where((c) => !c.duele).length;
+    conMarca += l.isEmpty ? 0 : 1;
+    consuelo += [for (final p in a.gente) ...p.recuerdos].where((r) => r.texto.contains('vino cuando peor')).length;
+    if (n < 9) stdout.writeln('\n[$k] ${c.titulo} — ${c.pueblo}\n  ${c.frases.join('\n  ')}\n  «${c.epitafio}»');
+  }
+  String orden(Map<Object, int> m) => (m.entries.toList()..sort((a, b) => b.value - a.value)).take(24).map((e) => '${e.key is Enum ? (e.key as Enum).name : e.key} ${e.value}').join(', ');
+  stdout.writeln('\n$n partidas: ${titulos.length} títulos, ${pueblos.length} aldeas, ${textos.length} historias distintas (la más larga, $largo letras)');
+  stdout.writeln('títulos: ${orden(titulos)}\naldeas: ${orden(pueblos)}\nleyendas: ${orden(leyendas)}');
+  stdout.writeln('heridas por partida ${(abiertas / n).toStringAsFixed(1)}, cicatrices ${(quedan / n).toStringAsFixed(1)}, superadas ${(vencen / n).toStringAsFixed(1)}, con consuelo ${(consuelo / n).toStringAsFixed(1)}; partidas con alguna cicatriz ${100 * conMarca ~/ n} %\nheridas: ${orden(marcas)}');
+}
+
 void main(List<String> x) {
   if (const {'alpaso', 'desatiende'}.contains(x.lastOrNull)) {
     alPaso = true;
@@ -706,6 +744,7 @@ void main(List<String> x) {
   if (x.firstOrNull == 'trato') return _miden(x.sublist(1));
   if (x.firstOrNull == 'mente') return _mente(x.sublist(1));
   if (x.firstOrNull == 'anos') return _anos(x.sublist(1));
+  if (x.firstOrNull == 'cronicas') return _cronicas(x.sublist(1));
   if (x.firstOrNull == 'cronica') {
     final a = _juega(x.length > 1 ? int.parse(x[1]) : 1, formas[x.length > 2 ? x[2] : 'demócrata atento']!, mira: (a) {
       stdout.writeln('día ${a.dia}: ${a.gente.length} personas (${a.gente.where((p) => p.enferma).length} enfermas), comida ${a.comida.round()} (+${(a.ayer['comida'] ?? 0).round()} −${a.gastoComida.round()}), ${a.etapa.name} ${a.desarrollo}, techo ${a.techo}, al raso ${a.alRaso.length}, piedra ${a.piedra.round()}, madera ${a.madera.round()} (+${(a.ayer['madera'] ?? 0).round()} −${a.gastoMadera.round()}), hierro ${a.hierro.round()}, medicina ${a.medicina.round()}, caza ${(a.caza * 100).round()} %, saber ${a.saber.toStringAsFixed(1)}, apoyo ${a.apoyoReal.round()}, ánimo ${a.animo.round()}, muro ${(a.muro.fold(0.0, (n, t) => n + t.vida.clamp(0, 1)) / a.muro.length * 100).round()} % | ${[for (final o in Oficio.values) if (a.cuantos(o) > 0) '${o.name} ${a.cuantos(o)}'].join(' ')}');

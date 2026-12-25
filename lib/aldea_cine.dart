@@ -4,7 +4,7 @@ part of 'aldea.dart';
 
 const _iconoToma = {
   Toma.casa: 'm_casa', Toma.horda: 'i_calavera', Toma.boda: 'amor', Toma.nace: 'v_brote', Toma.muere: 'i_tumba', Toma.marcha: 'v_bolsillo', Toma.caso: 'i_puerta', //
-  Toma.jefe: 'v_calavera', Toma.mando: 'i_ley', Toma.anos: 'i_luna', Toma.villa: 'm_aldea', Toma.muro: 'v_estaca', Toma.juntos: 'i_gente', //
+  Toma.jefe: 'v_calavera', Toma.mando: 'i_ley', Toma.anos: 'i_luna', Toma.villa: 'm_aldea', Toma.muro: 'v_estaca', Toma.juntos: 'i_gente', Toma.supera: 'fiesta', //
 };
 const _sonidoToma = {Toma.casa: 'obra', Toma.muro: 'obra', Toma.horda: 'cuerno', Toma.muere: 'pena', Toma.marcha: 'pena', Toma.jefe: 'hallazgo', Toma.boda: 'hallazgo', Toma.nace: 'hallazgo', Toma.villa: 'hallazgo', Toma.caso: 'campana'};
 
@@ -202,7 +202,7 @@ class _AldeaCineState extends State<AldeaCine> with SingleTickerProviderStateMix
     );
   }
 
-  static Cara _caraEn(Toma q) => switch (q) { Toma.boda || Toma.nace || Toma.juntos => Cara.alegre, Toma.muere || Toma.marcha => Cara.triste, _ => Cara.normal };
+  static Cara _caraEn(Toma q) => switch (q) { Toma.boda || Toma.nace || Toma.juntos || Toma.supera => Cara.alegre, Toma.muere || Toma.marcha => Cara.triste, _ => Cara.normal };
 
   // ---------------------------------------------------------------- El cartel
 

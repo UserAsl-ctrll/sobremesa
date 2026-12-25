@@ -177,7 +177,7 @@ extension Evolucion on Aldea {
       while (cuantos(o) < quiere(o) && pon(o, 1, enSilencio: true)) {}
     }
     // Cambios de puesto que convienen a los dos.
-    double vale(Persona p, Oficio o) => p.sabe(o) + (p.prefiere == o ? .5 : 0);
+    double vale(Persona p, Oficio o) => p.sabe(o) + (p.prefiere == o ? .5 : 0) + _querencia(p, o);
     final l = [for (final p in gente) if (p.oficio != null && !p.fijo) p];
     for (final p in l) {
       for (final q in l) {

@@ -207,7 +207,7 @@ class _TarjetaApuro extends StatelessWidget {
     return _Aviso(
       dibujo: q != null ? _sello(q, 40, fondo: papel) : Icono(o.icono, 40),
       titulo: q == null ? o.titulo : '${q.nombre}: ${o.titulo[0].toLowerCase()}${o.titulo.substring(1)}',
-      texto: o.texto,
+      texto: o.dice?.call(a, q) ?? o.texto,
       alCerrar: alCerrar,
       dentro: [
         const SizedBox(height: 8),
@@ -223,7 +223,7 @@ class _TarjetaApuro extends StatelessWidget {
   }
 
   Widget _cara(Persona p, double c, Apuro o) {
-    final gesto = c > .74 ? 'bien' : c < .5 ? (p.es(o.frena) && o.frena == Rasgo.miedoso ? 'miedo' : 'mal') : null;
+    final gesto = a.pesaEn(p, x.clave) != null ? 'miedo' : c > .74 ? 'bien' : c < .5 ? (p.es(o.frena) && o.frena == Rasgo.miedoso ? 'miedo' : 'mal') : null;
     return Draggable<int>(
       data: p.id,
       onDragStarted: () => alCoger(true),

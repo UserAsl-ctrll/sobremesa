@@ -28,7 +28,7 @@ class Pendiente {
 
 /// Un apuro: quién lo hace bien, a quién le cuesta y qué pasa en cada caso.
 class Apuro {
-  const Apuro(this.icono, this.titulo, this.texto, {required this.horas, required this.oficio, required this.anima, required this.frena, required this.donde, required this.bien, required this.mal, required this.nada, this.si, this.otro});
+  const Apuro(this.icono, this.titulo, this.texto, {required this.horas, required this.oficio, required this.anima, required this.frena, required this.donde, required this.bien, required this.mal, required this.nada, this.si, this.otro, this.dice});
   final String icono, titulo, texto;
 
   /// Lo que se puede tardar en mandar a alguien.
@@ -44,12 +44,13 @@ class Apuro {
 
   /// A quién le pasa.
   final Persona? Function(Aldea a)? otro;
+
+  /// El texto, cuando depende de a quién le pasa.
+  final String Function(Aldea a, Persona? q)? dice;
 }
 
-/// Lo que se hace daño quien va y le sale mal. Nadie muere de un apuro.
-void _golpe(Persona p, double n) => p.salud = max(min(p.salud, 22), p.salud - n);
-
 final apuros = <String, Apuro>{
+  'herida': _apuroHerida,
   'tejado': Apuro('i_obra', 'Cruje un tejado', 'La nieve pesa demasiado. Alguien tiene que subir a quitarla.',
       horas: 7, oficio: Oficio.constructor, anima: Rasgo.trabajador, frena: Rasgo.miedoso, si: (a) => !a.verde && a.diaInv > 4, //
       donde: (a, _) {
@@ -58,7 +59,7 @@ final apuros = <String, Apuro>{
       },
       bien: (a, p, _) => 'baja la nieve a paladas y el tejado aguanta.',
       mal: (a, p, _) {
-        _golpe(p, 20);
+        a._golpe(p, 20, 'Se cayó de un tejado');
         return 'resbala y baja con toda la nieve. El tejado aguanta. Su tobillo, no.';
       },
       nada: (a, _) => 'Se hunde parte de un tejado. Remendarlo cuesta ${a._pierde('madera', 9)} de madera.'),
@@ -69,7 +70,7 @@ final apuros = <String, Apuro>{
         return 'saca las redes. Con peces.';
       },
       mal: (a, p, _) {
-        _golpe(p, 16);
+        a._golpe(p, 16, 'Cayó al agua helada');
         return 'acaba en el agua hasta la cintura. Las redes, en el fondo.';
       },
       nada: (a, _) => 'El lago se queda las redes, y con ellas ${a._pierde('comida', 5)} raciones.'),
@@ -77,7 +78,7 @@ final apuros = <String, Apuro>{
       horas: 3, oficio: Oficio.lenador, anima: Rasgo.valiente, frena: Rasgo.vago, si: (a) => a.madera > 20, donde: (a, _) => a._junto(despensa), //
       bien: (a, p, _) => 'lo apaga a pisotones. Y luego baila un poco, por si acaso.',
       mal: (a, p, _) {
-        _golpe(p, 14);
+        a._golpe(p, 14, 'Se quemó las manos');
         return 'lo apaga, con las manos quemadas. Se pierden ${a._pierde('madera', 6)} de madera.';
       },
       nada: (a, _) => 'Arde un montón de leña. Se pierden ${a._pierde('madera', 16)} de madera.'),
@@ -88,7 +89,7 @@ final apuros = <String, Apuro>{
         return 'le mira a los ojos y no parpadea. El lobo se va primero.';
       },
       mal: (a, p, _) {
-        _golpe(p, 22);
+        a._golpe(p, 22, 'Le mordió un lobo');
         return 'vuelve con un mordisco en el brazo. El lobo, con un jamón.';
       },
       nada: (a, _) => 'El lobo cena antes que nadie: faltan ${a._pierde('comida', 8)} raciones.'),
@@ -105,7 +106,7 @@ final apuros = <String, Apuro>{
         return 'lo clava tan hondo que ese tronco ya no se mueve en la vida.';
       },
       mal: (a, p, _) {
-        _golpe(p, 12);
+        a._golpe(p, 12, 'Se machacó la mano');
         return 'se da en el pulgar. El tronco sigue bailando, pero menos.';
       },
       nada: (a, _) {
@@ -122,7 +123,7 @@ final apuros = <String, Apuro>{
         return 'vuelve tirando del trineo: 8 de madera, 6 raciones y 2 de hierro.';
       },
       mal: (a, p, _) {
-        _golpe(p, 18);
+        a._golpe(p, 18, 'Le asaltaron en el bosque');
         return 'encuentra el trineo vacío, y a quien lo vació. Vuelve corriendo.';
       },
       nada: (a, _) => 'El trineo ya no está. Había huellas de botas alrededor.'),
@@ -141,7 +142,7 @@ final apuros = <String, Apuro>{
         return 'encuentra un farol, una mochila y 3 medicinas. A nadie más.';
       },
       mal: (a, p, _) {
-        p.animo = max(0, p.animo - 10);
+        a.recuerda(p, 'Se perdió en el bosque', animo: -10);
         return 'da vueltas hasta perderse. Era la luna en el hielo.';
       },
       nada: (a, _) => 'La luz del bosque hoy no se ha encendido.'),
@@ -152,7 +153,7 @@ final apuros = <String, Apuro>{
         return 'trae un jabalí: 10 raciones. Ya le ha puesto nombre.';
       },
       mal: (a, p, _) {
-        _golpe(p, 16);
+        a._golpe(p, 16, 'Le coceó un jabalí');
         return 'suelta el cepo sin querer. El jabalí se despide de una coz.';
       },
       nada: (a, _) => 'Los cuervos han llegado antes al cepo.'),
@@ -277,7 +278,7 @@ extension Apuros on Aldea {
   /// Lo bien que lo haría, de 0 a 1. Cuenta el oficio, el carácter y cómo está hoy.
   double cuadra(Pendiente x, Persona p) {
     final o = apuros[x.clave]!, q = persona(x.otro);
-    return (.42 + (p.oficio == o.oficio ? .3 : .14 * p.sabe(o.oficio).clamp(0, 1)) + (p.es(o.anima) ? .22 : 0) - (p.es(o.frena) ? .28 : 0) + (p.salud - 70) / 300 + (p.animo - 50) / 400 + (q == null ? 0 : p.con(q.id) / 250)).clamp(.08, .96);
+    return (.42 + (p.oficio == o.oficio ? .3 : .14 * p.sabe(o.oficio).clamp(0, 1)) + (p.es(o.anima) ? .22 : 0) - (p.es(o.frena) ? .28 : 0) + (p.salud - 70) / 300 + (p.animo - 50) / 400 + (q == null ? 0 : p.con(q.id) / 250) + _temple(p, x.clave)).clamp(.08, .96);
   }
 
   /// Cuatro caras: las dos que mejor lo harían, quien está más cerca y alguien más.
@@ -296,6 +297,10 @@ extension Apuros on Aldea {
     x.quien = p.id;
     p.destino = null;
     if (porSuCuenta) return '${p.nombre} va por su cuenta.';
+    if (pesaEn(p, x.clave) != null) {
+      recuerda(p, 'Le mandaste a donde menos quería ir', apoyo: -3, animo: -3);
+      return '${p.nombre} traga saliva y va. Si sale bien, dejará de tener miedo.';
+    }
     if (p.es(apuros[x.clave]!.frena)) {
       recuerda(p, 'Le mandaste a donde menos quería ir', apoyo: -3, animo: -3);
       return '${p.nombre} va, pero no le hace ninguna gracia.';
@@ -333,14 +338,18 @@ extension Apuros on Aldea {
     p.destino = null;
     cuenta('${p.nombre} ${(sale ? o.bien : o.mal)(this, p, q)}', gordo: true);
     recuerda(p, sale ? 'Contaste conmigo y salió bien' : 'Contaste conmigo y salió mal', apoyo: sale ? 4 : 0, animo: sale ? 6 : -4);
-    if (sale) _carino(p, 3);
+    if (sale) {
+      _carino(p, 3);
+      _vuelve(p, x.clave);
+    }
     _globo(p, sale ? 'fiesta' : 'mal', 3);
   }
 
   /// De vez en cuando pasa algo: como mucho uno a la vez, de día y sin hordas cerca.
   void _surge() {
-    if (fundando || dia < 2 || hora < 8 || hora > 17 || fuera || hordaCerca != null || dia < (marcas['apuro'] ?? 0) || pendientes.isNotEmpty || !_pasa(.22)) return;
-    final l = apuros.keys.where((k) => k != ultimoApuro && (apuros[k]!.si?.call(this) ?? true)).toList();
+    if (fundando || dia < 2 || hora < 8 || hora > 17 || fuera || hordaCerca != null || dia < (marcas['apuro'] ?? 0) - (_herido == null ? 0 : 1) || pendientes.isNotEmpty || !_pasa(.22)) return;
+    // Una herida abierta no espera a que le toque.
+    final l = _herido != null ? ['herida'] : apuros.keys.where((k) => k != ultimoApuro && k != 'herida' && (apuros[k]!.si?.call(this) ?? true)).toList();
     if (l.isEmpty) return;
     final k = _uno(l), o = apuros[k]!, q = o.otro?.call(this);
     if (o.otro != null && q == null) return;
@@ -352,6 +361,12 @@ extension Apuros on Aldea {
   }
 
   // ---------------------------------------------------------------- Ayudas
+
+  /// Lo que se hace daño quien va y le sale mal. Nadie muere de un apuro.
+  void _golpe(Persona p, double n, String que) {
+    p.salud = max(min(p.salud, 22), p.salud - n);
+    recuerda(p, que, animo: -6);
+  }
 
   Punto _delante(Casa c) => Punto(c.sitio.x, c.sitio.y + 1.9);
   Punto _junto(Punto p) => Punto(p.x + 1.4, p.y + 1.2);

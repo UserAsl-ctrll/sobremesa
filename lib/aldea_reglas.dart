@@ -21,6 +21,8 @@ part 'aldea_anos.dart';
 part 'aldea_aprende.dart';
 part 'aldea_caso.dart';
 part 'aldea_charla.dart';
+part 'aldea_cicatrices.dart';
+part 'aldea_cronica.dart';
 part 'aldea_evolucion.dart';
 part 'aldea_fundacion.dart';
 part 'aldea_hechos.dart';
@@ -177,6 +179,10 @@ class Persona {
   final Map<Rasgo, (double, String)> nervio = {};
   List<(int, Rasgo, Rasgo, String)> giros = [];
 
+  /// Lo que le dejó huella para siempre, tres como mucho, y lo que todavía está abierto.
+  List<Cicatriz> marcas = [];
+  Cicatriz? herida;
+
   /// Lo que se ha propuesto, hasta cuándo descansa después, cuándo cambió por última vez y qué día nació aquí (-1, vino de fuera).
   Proposito? afan;
   int descansa = 0, giro = -99, nacida = -1;
@@ -222,6 +228,7 @@ class Persona {
         't': {for (final e in trato.entries) '${e.key}': e.value.roundToDouble()}, 'm': {for (final e in mana.entries) e.key.name: _corta(e.value)}, 're': [for (final r in recuerdos) r.aJson()], 'rb': rebelde, 'bd': bando?.name, 'hg': huelga, 'ho': [hogar, plaza], 'fj': fijo, 'll': lleva, 'cg': carga, 'hc': [hace.name, cambio, faena], //
         'tu': [(carino * 10).round() / 10, ...palabra.aJson(), manera, truco, fase, desde, vigilado, regalo, sabes ? 1 : 0], 'mn': {for (final e in maneras.entries) '${e.key}': e.value.aJson()}, 'vi': [for (final (d, t) in vida) [d, t]], 'ch': charlado, //
         if (yugo > 0 || acepta > 0 || ideas.isNotEmpty) 'co': [yugo.round(), sabe_, acepta, [for (final e in ideas.entries) ...[e.key.index, (e.value * 100).round()]], [for (final c in firmes) c.index]],
+        if (marcas.isNotEmpty || herida != null) 'cz': [herida?.aJson(), for (final c in marcas) c.aJson()],
         if (regresa > 0 || pieza >= 0 || arbol >= 0) 'mo': [regresa, pieza, arbol],
         'ce': seso?.aJson(), 'me': [[for (final x in [...origen, ...poso]) (x * 1000).round()], porque, {for (final e in nervio.entries) e.key.name: [(e.value.$1 * 100).round(), e.value.$2]}, [for (final (d, a, b, t) in giros) [d, a.name, b.name, t]], afan?.aJson(), descansa, giro, nacida],
       };
@@ -253,6 +260,11 @@ class Persona {
       ..fijo = j['fj'] as bool? ?? false
       ..lleva = j['ll'] as String? ?? ''
       ..carga = (j['cg'] as num? ?? 0).toDouble();
+    if (j['cz'] case [final h, ...final l]) {
+      p
+        ..herida = h == null ? null : Cicatriz.de(h as List)
+        ..marcas = [for (final c in l) ?Cicatriz.de(c as List)];
+    }
     if (j['ho'] case [final int h, final int c]) {
       p
         ..hogar = h
@@ -521,6 +533,9 @@ class Aldea {
   /// Lo dejaste porque quisiste.
   bool retirada = false;
 
+  /// Por qué se acabó. Mientras se juega, `primavera`.
+  Causa causa = Causa.primavera;
+
   /// Lo que vale hoy una charla: hablar a diario con alguien cansa.
   double _caso = 1;
 
@@ -742,6 +757,7 @@ class Aldea {
     // Casi todo lo que cambia el apoyo lo has hecho tú: también cambia lo que siente por ti.
     if (apoyo != 0) _carino(p, apoyo * (apoyo > 0 ? .22 : .45));
     _huella(p, t, apoyo.abs() + animo.abs());
+    _marca(p, t);
   }
 
   void _globo(Persona p, String que, [int horas = 2]) => p
@@ -811,6 +827,8 @@ class Aldea {
     final l = <(String, double)>[];
     if (p.hambre > 20) l.add(('Tiene hambre', -p.hambre * .35));
     if (p.enferma) l.add(('Está con fiebre', -14));
+    if (p.herida != null) l.add(('Tiene una herida abierta', -8));
+    if (teme(p, p.oficio)) l.add(('Trabaja donde se hizo daño', -6));
     if (exigencia >= 2) l.add(('Esperaba algo mejor', -exigencia * .5));
     if (plan != null && plan!.ambicioso) l.add(('El plan aprieta', p.igualdad > .65 ? -2 : -6));
     if (gobierno == Gobierno.comunismo && p.igualdad > .45) l.add(('Comparte con todo el mundo', 5));
@@ -864,7 +882,7 @@ class Aldea {
       l.first.oficio = null;
       return true;
     }
-    final l = gente.where((p) => p.oficio == null && _puede(p)).toList()..sort((a, b) => (b.sabe(o) + (b.prefiere == o ? .4 : 0)).compareTo(a.sabe(o) + (a.prefiere == o ? .4 : 0)));
+    final l = gente.where((p) => p.oficio == null && _puede(p)).toList()..sort((a, b) => (b.sabe(o) + (b.prefiere == o ? .4 : 0) + _querencia(b, o)).compareTo(a.sabe(o) + (a.prefiere == o ? .4 : 0) + _querencia(a, o)));
     if (l.isEmpty) return false;
     _coloca(l.first, o, enSilencio);
     return true;
@@ -956,6 +974,8 @@ class Aldea {
   /// Dar un golpe, hacer la revolución o devolver la palabra a la gente.
   void cambiaGobierno(Gobierno a) {
     if (a == gobierno) return;
+    // La leyenda pide haber mandado a solas y haberlo dejado.
+    a == Gobierno.democracia && gobierno == Gobierno.dictadura ? marcas['devuelta'] = dia : marcas.remove('devuelta');
     gobierno = a;
     if (a == Gobierno.democracia) leyes[Ley.informantes] = 0;
     if (a == Gobierno.comunismo) leyes[Ley.bienes] = 0;
@@ -1030,6 +1050,8 @@ class Aldea {
                             ? (h >= 8 && h < 22 ? Hace.protesta : Hace.duerme)
                             : _almuerza(p)
                                 ? Hace.almuerzo
+                            : deLuto(p) && h >= 8
+                                ? Hace.duelo
                             // Con ventisca no hay quien levante una pared. El muro, en cambio, se remienda siempre.
                             : ventisca && p.oficio == Oficio.constructor && !fundando && _faenaObra(p) is Casa && h >= _iniJornada && h < _finJornada
                                 ? Hace.casa
@@ -1118,7 +1140,7 @@ class Aldea {
   /// Lo que rinde ahora mismo, contando fuerzas, ganas y mana.
   double rinde(Persona p) {
     final o = p.oficio!, ganas = (1.04 - (p.seso?.cansa ?? 20) / 500) * (.55 + .3 * p.animo / 100 + .3 * (p.rebelde ? 0 : p.apoyo) / 100);
-    return p.sabe(o) * ganas * (1 - .02 * agobio(p)) * _voluntad(p) * (.4 + .6 * p.salud / 100) * (1 - p.hambre / 200) * (p.menor || p.mayor ? .5 : 1) * (ley(Ley.bienes) == 1 ? 1.12 : .97) * (gobierno == Gobierno.comunismo ? .82 + .26 * p.igualdad : 1) * (plan == null ? 1 : plan!.ambicioso ? 1.14 : 1.06) * (p.es(Rasgo.trabajador) ? 1.15 : p.es(Rasgo.vago) ? .85 : 1) * const [1.12, 1.0, .9][ley(Ley.jornada)] * (p.sabe(o) > 1.2 ? const [1.0, .95, 1.09][ley(Ley.ensenanza)] : 1);
+    return p.sabe(o) * ganas * _pulso(p) * (1 - .02 * agobio(p)) * _voluntad(p) * (.4 + .6 * p.salud / 100) * (1 - p.hambre / 200) * (p.menor || p.mayor ? .5 : 1) * (ley(Ley.bienes) == 1 ? 1.12 : .97) * (gobierno == Gobierno.comunismo ? .82 + .26 * p.igualdad : 1) * (plan == null ? 1 : plan!.ambicioso ? 1.14 : 1.06) * (p.es(Rasgo.trabajador) ? 1.15 : p.es(Rasgo.vago) ? .85 : 1) * const [1.12, 1.0, .9][ley(Ley.jornada)] * (p.sabe(o) > 1.2 ? const [1.0, .95, 1.09][ley(Ley.ensenanza)] : 1);
   }
 
   void _trabaja(Persona p) {
@@ -1368,6 +1390,7 @@ class Aldea {
     _enemistades();
     _sueltaCarino();
     _sedimenta();
+    _cierran();
     _reflexiona();
     _nacen();
     // Curar: cada sanador atiende a cinco, con medicina.
@@ -1503,6 +1526,7 @@ class Aldea {
 
   void _quedaAlguien() {
     if (final_ != null || todos.any((p) => !p.menor)) return;
+    causa = Causa.vacia;
     final_ = gente.isEmpty ? 'La aldea se ha quedado vacía el día ${cuando(dia)}.' : 'El día ${cuando(dia)} ya no queda nadie adulto en la aldea vacía.';
     cuenta(final_!, gordo: true);
   }
@@ -1593,6 +1617,7 @@ class Aldea {
       final (si, no) = encuesta;
       final r = _rival;
       final gana = si >= no;
+      marcas['margen'] = si - no;
       asuntos.add(Asunto('eleccion', gana ? 'Has ganado las elecciones' : 'Has perdido las elecciones', '${r?.nombre ?? 'Nadie'} se presentaba contra ti. $si votos para ti, $no para ${r?.nombre ?? 'el resto'}.', gana
           ? const [('Dar las gracias', 'Doce días más')]
           : [('Aceptar el resultado', '${r?.nombre} gobernará. Se acaba tu mandato'), ('No reconocerlo', 'Anulas la votación y mandas sin votos. Que se atrevan')], quien: r?.id ?? -1, dato: gana ? 1 : 0));
@@ -1725,6 +1750,7 @@ class Aldea {
   }
 
   void _encierra(Persona p) {
+    marcas['mano'] = dia;
     p
       ..preso = 3
       ..rebelde = false
@@ -1737,6 +1763,7 @@ class Aldea {
   }
 
   void _destierra(Persona p, {String hecho = ''}) {
+    marcas['mano'] = dia;
     gente.remove(p);
     _rueda(Toma.marcha, 'Echas a ${p.nombre} de la aldea.', quien: [p]);
     if (hecho.isNotEmpty) sucede(hecho, q: p.nombre, ven: .3, salvo: (x) => x.con(p.id) > 30);
@@ -1909,6 +1936,7 @@ class Aldea {
           return 'Ganas las elecciones.';
         }
         if (i == 0) {
+          causa = Causa.urnas;
           final_ = 'Pierdes las elecciones el día ${cuando(dia)} y dejas el cargo. ${p?.nombre ?? 'Otra persona'} toma el mando de ${gente.length} personas vivas.';
           return final_!;
         }
@@ -2005,6 +2033,7 @@ class Aldea {
     guerra = false;
     marcas['guerra'] = dia;
     if (ellos > 0) {
+      causa = Causa.levantamiento;
       final_ = 'El día ${cuando(dia)}, la aldea se levanta y te echa. ${switch (gobierno) { Gobierno.democracia => 'Ni los votos te salvaron.', Gobierno.dictadura => 'Mandabas sin votos.', Gobierno.comunismo => 'Lo hacen en nombre del pueblo, como tú.' }} Quedan ${gente.length} personas vivas.';
       cuenta(final_!, gordo: true);
       return;
@@ -2027,7 +2056,7 @@ class Aldea {
         'hc': [for (final h in hechos) h.aJson()], 'ar': {for (final e in arraigos.entries) e.key.name: (e.value * 10).round()}, 'ic': inicios, 'epoca': epoca.name, 'an': [for (final (c, t) in anales) [c, t]], 'lg': logros, 'rt': retirada, //
         'yo': yo.aJson(), 'au': ausencia?.aJson(), 'vt': visita?.aJson(), 'pm': [for (final x in promesas) x.aJson()], 'bi': [for (final b in bichos) b.aJson()], 'se': semilla, 'gi': terreno.giro, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name, if (x.prisa > 0 || x.vuelto) ...[x.prisa, x.vuelto]]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
         'casas': [for (final c in casas) [c.que.name, c.parcela, c.falta, c.nivel, c.total, c.futuro?.name, c.acopio]], 'tumbas': tumbas.length, 'leyes': {for (final e in leyes.entries) e.key.name: e.value}, 'inv': [for (final i in inventos) i.name], 'mira': mira.name, 'armas': {for (final e in armas.entries) e.key.name: e.value},
-        'r': [comida, madera, hierro, medicina, saber, caza, _forja, piedra], 'as': [for (final a in asuntos) a.aJson()], 'al': [for (final x in pendientes) x.aJson()], 'ua': ultimoApuro, 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
+        'r': [comida, madera, hierro, medicina, saber, caza, _forja, piedra], 'as': [for (final a in asuntos) a.aJson()], 'al': [for (final x in pendientes) x.aJson()], 'ua': ultimoApuro, 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'cf': causa.index, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
       };
   factory Aldea.deJson(Map<String, dynamic> j) {
     // La versión 1 no tenía facciones ni inviernos: se sigue con el suave. La 2 no tenía mundo: se crea. En la 3 mandabas tú las obras.
@@ -2115,6 +2144,7 @@ class Aldea {
       ..cronica = [for (final x in (j['cr'] as List).cast<List<dynamic>>()) (x[0] as int, x[1] as String, x[2] as bool)]
       ..guerra = j['gu'] as bool
       ..final_ = j['fin'] as String?
+      ..causa = Causa.values[j['cf'] as int? ?? (j['rt'] == true ? 1 : 0)]
       ..primavera = j['pr'] as bool
       ..muertos = n[0]
       ..bajas = n[1]

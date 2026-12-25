@@ -383,6 +383,7 @@ extension Anos on Aldea {
   String retirate() {
     final p = relevo;
     retirada = true;
+    causa = Causa.retirada;
     final_ = 'Dejas el mando por tu propio pie, después de ${ciclo == 1 ? 'un invierno' : '$ciclo inviernos'}. ${p == null ? 'La aldea decide por su cuenta' : '${p.nombre} ocupa tu sitio'}. Quedan ${gente.length} personas vivas.';
     return final_!;
   }

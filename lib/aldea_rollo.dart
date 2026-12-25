@@ -9,7 +9,7 @@ part of 'aldea_reglas.dart';
 /// Una toma nueva es un valor en `Toma`, una llamada a `_rueda` donde pase y, si quiere su propio encuadre, un caso en `Plato._donde`.
 /// Nada de esto toca el azar ni las reglas: una partida sale igual se mire o no.
 enum Toma {
-  casa(20), horda(8), boda(9), nace(8), muere(6), marcha(8), caso(9), jefe(8), mando(8), anos(9), villa(6), muro(5), juntos(4); //
+  casa(20), horda(8), boda(9), nace(8), muere(6), marcha(8), caso(9), jefe(8), mando(8), anos(9), villa(6), muro(5), juntos(4), supera(5); //
 
   const Toma(this.peso);
 
@@ -289,6 +289,7 @@ class Plato {
     final todo = _radio(cortes[k].dia1) * 2 + 6.0, e = cortes[k].escena;
     if (e == null) return k == 0 ? (centro, 15, 9.5) : (centro, todo, 11);
     return switch (e.que) {
+      Toma.supera => (centro, 12, 11),
       Toma.casa => (parcelas[e.dato.clamp(0, parcelas.length - 1)], 13, 11),
       Toma.muere => (_tumba(e), 13, 16.5),
       Toma.marcha => (Punto(28, 28 + _radio(e.dia) + 1.5), 14, 7.2),
