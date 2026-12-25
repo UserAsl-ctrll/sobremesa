@@ -16,13 +16,14 @@ import { RIVAL, WARY, drying, known } from './rival.ts';
 import { bill } from './corp.ts';
 import { GOAL } from './valley.ts';
 import { cannotReady } from './monsters.ts';
+import { cannotStrengthen, forgotten } from './scars.ts';
 import { SIDES } from './threat.ts';
 import { BEASTS, coming, mouldy, roll, type BeastId } from './wild.ts';
 import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, total, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -66,6 +67,9 @@ export function tips(s: State): Tip[] {
   const o = coming(s)[0], kinds = o ? BEASTS.filter((b) => o.list.includes(b.id)) : [];
   if (o && !s.foes.length && kinds.some((b) => !cannotReady(s, b.id))) add({ id: `omen${o.at}`, urg: 72.5, text: `${(kinds.at(-1) ?? BEASTS[0]).sign}. En ${hours((o.at - s.tick) / DAY)} llegan ${roll(o.list)} por el ${SIDES[o.side]}`, do: 'Prepararse', panel: 'wild' });
   const mould = mouldy(s); if (mould.length) add({ id: `spore${mould.length}`, urg: mould.some((b) => b.kind === 'greenhouse') ? 70.5 : 60.5, text: mould.length === 1 ? `Esporas en ${the(mould[0].kind)}: no funciona` : `Esporas en ${mould.length} edificios: no funcionan`, do: mould.length === 1 ? 'Ver' : 'Decidir', ...(mould.length === 1 ? { see: mould[0].id } : { panel: 'wild' as const }) });
+  // A street full of dead waits for an answer; a bad mend waits until there is something to spare.
+  const loss = forgotten(s).find((q) => !q.done); if (loss && !s.foes.length) add({ id: `loss${loss.id}`, urg: 58.5, text: `${loss.name} se llevó a ${loss.n} personas. Los suyos esperan un gesto`, do: 'Decidir', scar: loss.id });
+  const weak = s.foes.length ? undefined : s.scars.find((q) => !cannotStrengthen(s, q)); if (weak && total(s, 'concrete') > 50) add({ id: `weak${weak.id}`, urg: 58.2, text: `${weak.name}: el remiendo aguanta menos que el resto del muro`, do: 'Ver', scar: weak.id });
   const dirty = total(s, 'tainted'); if (dirty > 14 && !count(s, 'digester')) add({ id: 'tainted', urg: 45, text: `Hay ${Math.round(dirty)} de biomasa contaminada y nadie la limpia`, do: 'Digestor', build: 'digester' });
   if (s.unrest.stage >= 1) add({ id: 'unrest', urg: 40 + s.unrest.stage * 12, text: `${UNREST[s.unrest.stage].name}: ${UNREST[s.unrest.stage].text.toLowerCase()}`, do: 'Qué les pasa', panel: 'people' });
   for (const g of s.groups) {

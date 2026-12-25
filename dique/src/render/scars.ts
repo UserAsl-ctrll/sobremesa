@@ -1,0 +1,36 @@
+/** How the past looks: the stone with the names, stained ground and the names over the map. */
+import { X, Y, isWater, type Scar, type State } from '../sim/state.ts';
+import { fame, scars } from '../sim/scars.ts';
+import { hash, noise } from '../sim/rng.ts';
+import { mix, rgb, shade, type Painter, type RGB } from './paint.ts';
+
+export const TINT: Record<Scar['kind'], string> = { breach: '#F2A05A', dead: '#F3B7C3', held: '#B9E58A' };
+const ROCK = rgb('#A9A79E'), MOSS = rgb('#6B8A4E'), SLAG = rgb('#2F2A2D'), STONE = rgb('#BDB8AA'), DUST = rgb('#B9A27C'), FLOWER = [rgb('#F3EBD0'), rgb('#EDC35A'), rgb('#DE8AA0')];
+
+/** A stone with their names, a candle that never goes out and what people leave at its foot. */
+export function stele(p: Painter) {
+  p.add({ u: 2, v: 3, z: 0, w: 12, d: 10, h: 2, c: shade(ROCK, 0.8), r: 2, worn: 2 });
+  p.add({ u: 6, v: 5, z: 2, w: 3, d: 7, h: 17, c: ROCK, r: 1, worn: 2, rise: (_a, b) => -Math.max(0, Math.abs(b - 3) - 1), side: (a, z, right) => (right && z > 4 && z < 14 && z % 3 === 0 && a > 0 && a < 6 ? shade(ROCK, 0.5) : z < 3 ? MOSS : null) });
+  p.add({ u: 11, v: 6, z: 2, w: 1, d: 1, h: 2, c: rgb('#F6F3EA'), lit: rgb('#FFD98A') });
+  for (const [u, v, k] of [[10, 10, 2], [12, 9, 1], [9, 12, 0], [4, 12, 2]]) p.put(u, v, 3, FLOWER[k], 2);
+}
+/** The ground of a tile that is stained: slag stays dark and flowers love it; a lost building leaves its outline. */
+export function stained(s: State, i: number, q: RGB, u: number, v: number, season: number): RGB {
+  const k = s.stain[i], U = X(i) * 16 + u, V = Y(i) * 16 + v, open = (j: number) => s.stain[j] !== k, n = [open(i - 128), open(i + 1), open(i + 128), open(i - 1)];
+  const rim = Math.min(n[0] ? v : 16, n[1] ? 15 - u : 16, n[2] ? 15 - v : 16, n[3] ? u : 16);
+  if (k === 2) return rim < 2 ? (hash(U >> 2, V >> 2, 29) > 0.3 ? shade(STONE, 0.8 + hash(U >> 2, V >> 2, 30) * 0.25) : q) : rim < 3 ? shade(q, 0.8) : noise(U / 5, V / 5, 31) > 0.45 ? mix(q, DUST, 0.55) : q;
+  const f = noise(U / 6, V / 6, 27) * Math.min(1, 0.35 + rim / 8); if (f < 0.24) return q;
+  if ((s.life[i] & 7) > 2 && season < 3 && hash(U >> 1, V >> 1, 28) > 0.93) return FLOWER[(hash(U >> 1, V >> 1, 32) * 3) | 0];
+  return mix(q, SLAG, f > 0.45 ? 0.85 : 0.55);
+}
+/** How a street is spoken of, over its tiles. */
+export function shadeOf(s: State, i: number): [string, number] | null { if (isWater(s, i)) return null; const f = fame(s, { x: X(i), y: Y(i) }); return Math.abs(f) < 0.06 ? null : [f < 0 ? TINT.dead : TINT.held, Math.min(0.6, Math.abs(f) * 0.8)]; }
+/** The names, newest first. Those that would cover another one are left out. */
+export function plates(g: CanvasRenderingContext2D, s: State, spot: (q: Scar) => [number, number], d: number) {
+  const used: [number, number, number, number][] = [];
+  for (const q of scars(s)) {
+    const [at, y] = spot(q), w = g.measureText(q.name).width + 20 * d, W = g.canvas.width, x = Math.max(w / 2 + 6 * d, Math.min(W - w / 2 - 6 * d, at)); if (at < 0 || at > W || used.some((z) => Math.abs(z[0] - x) < (z[2] + w) / 2 + 4 * d && Math.abs(z[1] - y) < 30 * d)) continue;
+    used.push([x, y, w, q.id]); g.fillStyle = '#23282EE6'; g.strokeStyle = TINT[q.kind]; g.lineWidth = 1.5 * d; g.beginPath(); g.roundRect(x - w / 2, y - 13 * d, w, 26 * d, 6 * d); g.fill(); g.stroke(); g.fillStyle = TINT[q.kind]; g.fillText(q.name, x, y + d);
+  }
+  return used;
+}

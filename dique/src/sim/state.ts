@@ -1,4 +1,4 @@
-import { N, type AskId, type Bag, type Cause, type Kind, type MemoryKind, type Res, type Topic, type TownKind } from './data.ts';
+import { KIND, N, RES_INFO, type AskId, type Bag, type Cause, type Kind, type MemoryKind, type Res, type Topic, type TownKind } from './data.ts';
 
 export interface Site { to: number; need: Bag; got: Bag; progress: number; work: number }
 export interface Building {
@@ -16,12 +16,16 @@ export interface Building {
   spore?: number; filter?: number;
   recipe: number; cycle: number; eff: number; power: number; present: number; staff: number; why: string;
   site: Site | null;
+  /** How many times it has fallen and gone up again, and the last time. */
+  fell?: { n: number; t: number };
   /** Going up again after it fell. It loses its place in the queue once it is up. */
   raised?: boolean;
   ledger: { t: number; text: string; cash: number }[];
 }
+/** A mark that stays. `tiles` are its stretches of wall, `n` how many (dead, tiles or attackers), `stone` where its memorial stands. */
+export interface Scar { id: number; kind: 'breach' | 'dead' | 'held'; name: string; x: number; y: number; tiles: number[]; t: number; n: number; ev: number; cause?: Cause; who?: string[]; done?: 'strong' | 'stone' | 'buried'; stone?: number }
 /** A building that was lost to an attack, kept where it stood. `share` is how much of its main product it made. */
-export interface Fallen { id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; t: number; share: number }
+export interface Fallen { id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; t: number; share: number; times?: number }
 export type Job = 'haul' | 'build' | 'guard' | 'work';
 /** `told` is who they heard it from, if they were not there; `by` is the entry of the chronicle it comes from. */
 export interface Memory { kind: MemoryKind; t: number; n: number; told?: string; by?: number }
@@ -84,6 +88,8 @@ export interface State {
   buildings: Building[]; citizens: Citizen[]; carts: Cart[]; barges: Barge[]; towns: Town[]; skiffs: Skiff[]; raiders: Raider[]; foes: Foe[]; works: Work[];
   /** What attacks have left: buildings lost, and stretches of wall broken with what they were. */
   fallen: Fallen[]; holes: { i: number; tier: number; gate: boolean }[];
+  /** What will not go away: named marks on walls and streets, and stained ground. */
+  scars: Scar[]; stain: Record<number, 1 | 2>;
   treasury: number; tax: number; subsidy: number; cap: number; wage: number;
   crew: { haul: number; build: number; guard: number };
   /** One set of rules per district, in the order of ZONES. */
@@ -102,7 +108,7 @@ export interface State {
   side: number; news: number;
   /** When raiders may come again, when a storm seen coming will break (0 if none), and whether the barges keep to the coast. */
   prowl: number; front: number; harbor: boolean;
-  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number } | null;
+  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number; /** Where the wall was last hit. */ at?: number } | null;
   /** The next raid, once the signs show: what comes, from where and when. */
   omen: { at: number; side: number; list: string[] } | null;
   /** What lives outside: raids so far, kinds met, what is ready for them, sluices jammed until when, toxic ground, what they dropped, the harm done this time by kind, and whether the sea has already sent its own this storm. */
@@ -162,6 +168,9 @@ export function add(b: Bag, r: Res, n: number) { const v = has(b, r) + n; if (v 
 export function make(s: State, b: Bag, r: Res, n: number) { add(b, r, n); add(s.made, r, n); add(s.flowIn, r, n); }
 export function use(s: State, b: Bag, r: Res, n: number) { const k = Math.min(n, has(b, r)); add(b, r, -k); spend(s, r, k); add(s.flowOut, r, k); return k; }
 export function move(from: Bag, to: Bag, r: Res, n: number) { const k = Math.min(n, has(from, r)); add(from, r, -k); add(to, r, k); return k; }
+/** What is missing to pay for something out of the stores, or nothing. */
+export function afford(s: State, c: Bag): string { const r = (Object.keys(c) as Res[]).find((q) => s.buildings.reduce((n, b) => n + (KIND[b.kind].away ? 0 : has(b.stock, q)), 0) < c[q]!); return r ? `Falta ${RES_INFO[r].name.toLowerCase()}` : ''; }
+export function pay(s: State, c: Bag) { for (const r of Object.keys(c) as Res[]) { let n = c[r]!; for (const q of s.buildings) if (n > 0 && !KIND[q.kind].away) n -= use(s, q.stock, r, n); } }
 /** Goods that leave the map for good. Salvage gives some back, so this may go below zero. */
 export const spend = (s: State, r: Res, n: number) => { s.used[r] = (s.used[r] ?? 0) + n; };
 export function total(s: State, r: Res): number {

@@ -158,6 +158,9 @@ export const MEMORY = {
   wage: { text: 'No cobró', w: 9, half: 3 },
   flood: { text: 'Se le inundó la casa', w: 9, half: 4 },
   death: { text: 'Murió alguien cerca', w: 10, half: 5 },
+  place: { text: 'Vive donde murió mucha gente', w: 3, half: 2 },
+  mourned: { text: 'Los suyos tienen un recuerdo', w: -9, half: 4 },
+  buried: { text: 'Taparon a sus muertos', w: 9, half: 5 },
   hunger: { text: 'Pasó hambre o sed', w: 12, half: 3 },
   homeless: { text: 'Durmió al raso', w: 6, half: 2 },
   ration: { text: 'Comió raciones', w: 2, half: 1 },
@@ -181,7 +184,7 @@ export const MEMORY = {
 export type MemoryKind = keyof typeof MEMORY;
 
 /** Who gathers, and around what. Those who remember the same things end up under the same flag. `asks` go in order: the first one still open is what they want. */
-export type AskId = 'ration' | 'water' | 'food' | 'near' | 'aid' | 'cap' | 'till' | 'wage' | 'power' | 'gaps' | 'mend' | 'guard' | 'curfew' | 'force' | 'beds' | 'clean' | 'kits' | 'dam' | 'repeal' | 'civil';
+export type AskId = 'ration' | 'water' | 'food' | 'near' | 'aid' | 'cap' | 'till' | 'wage' | 'power' | 'gaps' | 'mend' | 'guard' | 'curfew' | 'force' | 'beds' | 'clean' | 'kits' | 'dam' | 'repeal' | 'civil' | 'stone';
 interface TopicInfo { name: string; color: string; kinds: MemoryKind[]; asks: AskId[]; near: Kind[]; voice: string }
 export const TOPICS = {
   food: { name: 'Los de la cola', color: '#F2C14E', kinds: ['hunger', 'stockout', 'ration'], asks: ['ration', 'water', 'food', 'near', 'aid'], near: ['bakery', 'depot', 'command'], voice: 'Mi hija ya cuenta hasta cien. Aprendió haciendo cola' },
@@ -192,7 +195,7 @@ export const TOPICS = {
   street: { name: 'Las ventanas abiertas', color: '#9ED27A', kinds: ['curfew'], asks: ['curfew', 'force'], near: ['command'], voice: 'Vivimos detrás de un muro. No hace falta otro' },
   roof: { name: 'Los del raso', color: '#E39A6F', kinds: ['homeless'], asks: ['beds'], near: ['habitat', 'command'], voice: 'Las estrellas están muy bien. Una noche' },
   river: { name: 'Los del barro', color: '#5FB3A1', kinds: ['flood'], asks: ['dam', 'beds'], near: ['pump', 'command'], voice: 'He barrido el río de mi cocina con una escoba' },
-  loss: { name: 'Las sillas vacías', color: '#F3B7C3', kinds: ['death'], asks: ['clean', 'kits', 'water', 'food'], near: ['clinic', 'command'], voice: 'Seguimos poniendo su plato' },
+  loss: { name: 'Las sillas vacías', color: '#F3B7C3', kinds: ['death', 'buried', 'place'], asks: ['stone', 'clean', 'kits', 'water', 'food'], near: ['clinic', 'command'], voice: 'Seguimos poniendo su plato' },
   law: { name: 'Los del no', color: '#E07A5F', kinds: ['lawBad', 'command'], asks: ['civil', 'repeal'], near: ['command'], voice: 'Firmaron por mí. Yo no estaba' },
 } as const satisfies Record<string, TopicInfo>;
 export type Topic = keyof typeof TOPICS;

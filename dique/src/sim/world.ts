@@ -5,6 +5,7 @@ import { firstLife } from './valley.ts';
 import { hash, int, next, noise } from './rng.ts';
 import { CANAL, D, FERTILE, PAVE, ROCK, RUINS, SEA, at, isWater, newBarge, register, type Building, type Citizen, type State } from './state.ts';
 import { fresh } from './wild.ts';
+import { wallMax } from './scars.ts';
 
 /** The outpost sits on three terraces that step down to a quay, with a canal falling through the middle. x goes down to the sea. */
 const T = { x0: 44, y0: 38, x1: 87, y1: 77 }, STREETS = [45, 58], LEVEL = [12, 8, 4, 1];
@@ -51,7 +52,7 @@ export function blank(seed: number): State {
   return {
     v: 1, seed, rng: seed | 0, tick: Math.floor(DAY * 0.3), id: 1,
     elev: new Uint8Array(n), ground: new Uint8Array(n), tree: new Uint8Array(n), road: new Uint8Array(n), wall: new Uint8Array(n), wallHp: new Float32Array(n), gate: new Uint8Array(n), zone: new Uint8Array(n), traffic: new Float32Array(n), life: new Uint8Array(n), green: 0, chapter: 0, tend: true, free: false, corp: null,
-    buildings: [], citizens: [], carts: [], barges: [], towns: [], skiffs: [], side: seed % 3, news: DAY * 4.6, raiders: [], prowl: DAY * 7, front: 0, harbor: false, foes: [], omen: null, wild: fresh(), works: [], fallen: [], holes: [],
+    buildings: [], citizens: [], carts: [], barges: [], towns: [], skiffs: [], side: seed % 3, news: DAY * 4.6, raiders: [], prowl: DAY * 7, front: 0, harbor: false, foes: [], omen: null, wild: fresh(), works: [], fallen: [], holes: [], scars: [], stain: {},
     treasury: 900, tax: 0.12, subsidy: 0, cap: 2, wage: 9, crew: { haul: 9, build: 3, guard: 3 },
     policy: ZONES.map(() => ({ curfew: false, ration: 0 as const, tax: 0, repair: 1 })),
     battery: 6000, grid: { supply: 0, demand: 0, solar: 0, wind: 0, burn: 0, ratio: 1 },
@@ -80,6 +81,7 @@ export function cannotPlace(s: State, kind: Kind, x: number, y: number, turned =
     if (s.flood[i] > 0.1) return 'Está inundado';
     if (s.wall[i]) return 'Ya hay un muro';
     if (s.road[i]) return 'Taparía la calle';
+    if (s.scars.some((q) => q.stone === i)) return 'Aquí hay un recuerdo';
     if (k.needs === 'rock' && s.ground[i] === ROCK) near = true;
     if (k.needs === 'ruins' && s.ground[i] === RUINS) near = true;
     lo = Math.min(lo, s.elev[i]); hi = Math.max(hi, s.elev[i]);
@@ -181,4 +183,4 @@ export function newWorld(seed: number): State {
 
 export const gaps = (s: State) => GAPS.filter((i) => !s.wall[i]).length;
 /** How whole the wall is, 0 to 1. */
-export const wallShare = (s: State) => { let a = 0, b = 0; for (let i = 0; i < s.wall.length; i++) if (s.wall[i]) { a += s.wallHp[i]; b += WALLS[s.wall[i]].hp; } return b ? a / b : 1; };
+export const wallShare = (s: State) => { let a = 0, b = 0; for (let i = 0; i < s.wall.length; i++) if (s.wall[i]) { a += s.wallHp[i]; b += wallMax(s, i); } return b ? a / b : 1; };

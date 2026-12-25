@@ -224,6 +224,22 @@ Medido con el robot, 24 partidas de 25 días con ataques:
 | Antes | 560 | 4 | 572 |
 | Con ruinas, avisos y respiro | 492 | 2 | 796 |
 
+## Lo que no se borra
+
+Todo en `scars.ts`. La lista es `s.scars`; el suelo manchado, `s.stain`. Nada se borra: solo se le contesta.
+
+- **Brechas.** Los tramos que caen juntos la misma noche son una sola, con nombre: «Brecha del invierno 3». Al cerrarla aguanta un 15 % menos y se ve remendada. **Reforzarla** cuesta hormigón y chatarra, y pasa a aguantar un 30 % más que un muro nuevo. Si vuelve a caer, se empieza otra vez.
+- **Duelos.** Tres muertos o más de lo mismo, cerca y en dos días y medio, dan nombre a la calle: «La sed del verano 1». Durante 72 días (tres años) nadie elige vivir allí, quien vive lo lleva peor y alguno se muda. Se puede levantar un **recuerdo** (6 de hormigón: pesa un tercio y alivia a los suyos), **pasar página** (gratis: se olvida cuatro veces antes, y quien perdió a alguien no te lo perdona) o no hacer nada.
+- **Aguantes.** Donde un ataque de cuatro o más no tira el muro queda una bandera, una por estación, y esa calle vive con orgullo.
+- **Edificios y suelo.** Lo que cae y vuelve a levantarse lleva la cuenta (`fell`). Si se quitan los escombros, queda la planta en el suelo. La escoria de un ariete deja una mancha oscura, y ahí salen flores cuando la tierra revive.
+- **Dónde se ve.** Panel «Memoria», capa «Memoria» del mapa con los nombres, y la ficha de cada muro y edificio. Los nombres salen también en la última pantalla.
+- **La fama** (`fame`) va de −1 a 1 y se calcula de la lista: no se guarda. Una partida antigua recupera lo que su crónica aún recuerda (`recall`).
+- **Añadir una marca:** su peso y sus días en `WEIGHS`, su color en `TINT` (`render/scars.ts`) y su texto en `ui/scars.ts`.
+
+Medido con el robot de siempre, que ni refuerza ni levanta recuerdos, 12 ciudades de 25 días: no cae ninguna, 475 personas vivas y 204 muertes. Antes de las marcas eran 475 y 220.
+
+Midiéndolo apareció un fallo viejo que mató a una ciudad entera: un montón de material cerraba la única entrada de una tienda, y quien la veía con agua se rendía sin probar otra. Ahora los montones nunca tapan la última entrada (`heap`) y la gente sigue buscando (`decide`).
+
 ## El mar abierto
 
 Todo en `sea.ts`. **Junto a la costa no pasa nada; entre la costa y las islas, sí** (`exposed`). Quien no comercia no corre este riesgo.
@@ -275,6 +291,5 @@ Medido con un robot que no usa ninguna de las defensas nuevas, 12 ciudades de 25
 - El enfado sale de cada persona. Los grupos no pelean entre ellos: compiten por lo mismo, tus manos y tu caja.
 - Las tres aldeas del mar son más simples que Cabecera: no tienen edificios, leyes ni corrientes propias.
 - Cabecera está construida sobre el mismo trazado que tu ciudad. No tiene barcas ni aldeas amigas.
-- Los muros se rompen y se levantan, pero no les queda marca. La tierra se cansa y se abona, sin más capas.
+- Los edificios todavía no cambian de carácter según lo que tengan alrededor. La tierra se cansa y se abona, sin más capas.
 - El valle de Cabecera no cambia: solo cuenta el tuyo.
-- Los monstruos de la historia no están: falta esa parte del documento. Los que atacan siguen siendo los de prueba.

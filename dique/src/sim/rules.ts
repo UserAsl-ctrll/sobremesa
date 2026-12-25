@@ -38,6 +38,8 @@ export function faults(laws = LAWS, charters = CHARTERS, currents = CURRENTS): s
   return l;
 }
 
+/** Changes what a current thinks of you. */
+export const lean = (s: State, id: string, n: number) => { s.trust[id] = Math.max(0, Math.min(100, trust(s, id) + n)); };
 /** Which current someone leans to: the one of their work. Whoever has no trade of their own leans to one by temper. */
 export function leans(s: State, c: Citizen): string {
   const k = c.job === 'work' ? get(s, c.work)?.kind : undefined;
