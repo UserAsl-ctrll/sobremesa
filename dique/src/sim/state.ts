@@ -61,7 +61,7 @@ export interface Skiff { id: number; x: number; y: number; path: number[]; face:
 export interface Raider { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; crew: number; hp: number; maxHp: number; prey: number; phase: 'look' | 'come' | 'away'; until: number; hold: Bag; told: boolean; sent: number; town: number; from: number; hit: number }
 export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number }
 /** Work on a tile: a road, a wall, a gate or a repair. */
-export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze'; i: number; tier: number; by: number }
+export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze' | 'plant'; i: number; tier: number; by: number }
 export interface Float { x: number; y: number; text: string; t: number; tone: 'good' | 'bad' | 'info' }
 export interface LogLine { t: number; text: string; tone: 'good' | 'bad' | 'info'; x: number; y: number }
 
@@ -74,6 +74,10 @@ export interface Pact { met: number; trust: number; deals: Deal[]; ask: { res: R
 export interface State {
   v: 1; seed: number; rng: number; tick: number; id: number;
   elev: Uint8Array; ground: Uint8Array; tree: Uint8Array; road: Uint8Array; wall: Uint8Array; wallHp: Float32Array; gate: Uint8Array; zone: Uint8Array; traffic: Float32Array;
+  /** How alive each tile is, 0 (ash) to 4, plus 8 when it grew from rented seed; what share of the land is green; the chapter; whether they plant on their own; and whether the seed is theirs. */
+  life: Uint8Array; green: number; chapter: number; tend: boolean; free: boolean;
+  /** The company at sea: what is rented, until when it will not talk, and until when its offer stands. */
+  corp: { met: number; deals: { id: 'seed' | 'grid' | 'watch'; since: number }[]; sour: number; miss: number; offer: number; asked: boolean } | null;
   buildings: Building[]; citizens: Citizen[]; carts: Cart[]; barges: Barge[]; towns: Town[]; skiffs: Skiff[]; raiders: Raider[]; foes: Foe[]; works: Work[];
   /** What attacks have left: buildings lost, and stretches of wall broken with what they were. */
   fallen: Fallen[]; holes: { i: number; tier: number; gate: boolean }[];

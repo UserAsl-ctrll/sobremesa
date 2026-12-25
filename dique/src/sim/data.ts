@@ -34,8 +34,11 @@ export const SEASONS = [
 ] as const;
 
 export interface Recipe { in: Bag; out: Bag; ticks: number }
-export type Kind = 'command' | 'mill' | 'habitat' | 'pump' | 'purifier' | 'greenhouse' | 'bakery' | 'depot' | 'market' | 'clinic' | 'solar' | 'turbine' | 'battery' | 'generator' | 'quarry' | 'scrapyard' | 'mixer' | 'cellfab' | 'foundry' | 'digester' | 'armory' | 'warehouse' | 'dock' | 'tower' | 'pile' | TownKind;
+export type Kind = 'command' | 'mill' | 'habitat' | 'pump' | 'purifier' | 'greenhouse' | 'bakery' | 'depot' | 'market' | 'clinic' | 'solar' | 'turbine' | 'battery' | 'generator' | 'quarry' | 'scrapyard' | 'mixer' | 'cellfab' | 'foundry' | 'digester' | 'armory' | 'warehouse' | 'dock' | 'tower' | 'pile' | TownKind | RigKind;
 /** Villages on the islands to the east. They are drawn and touched like a building, but nobody here builds, mends or attacks them. */
+/** From here to the east, everything belongs to others. */
+export const ABROAD = 100;
+export type RigKind = 'platform';
 export type TownKind = 'wreck' | 'lighthouse' | 'fishery';
 export interface KindDef {
   name: string; text: string; w: number; h: number; cost: Bag; group: 'Agua y comida' | 'Energía' | 'Industria' | 'Vida' | 'Defensa' | '';
@@ -76,6 +79,7 @@ export const KIND: Record<Kind, KindDef> = {
   wreck: k({ name: 'Varadero', text: 'Viven en un carguero encallado y lo desguazan para vender lo que sale', w: 5, h: 2, cost: {}, group: '', signal: 0, away: true }),
   lighthouse: k({ name: 'Farallón', text: 'Cuidan el último faro encendido y hacen placas con lo que trae el mar', w: 3, h: 3, cost: {}, group: '', signal: 0, away: true }),
   fishery: k({ name: 'Almadraba', text: 'Casas sobre pilotes, redes y ahumaderos. Les sobra pescado', w: 4, h: 3, cost: {}, group: '', signal: 0, away: true }),
+  platform: k({ name: 'Meridiano', text: 'Una torre blanca en mitad del mar. Las luces no se apagan nunca', w: 4, h: 4, cost: {}, group: '', signal: 0, away: true }),
 };
 
 /** One thing a village may ask for in a hurry, and what happens if it does not get there. */
@@ -168,6 +172,8 @@ export const MEMORY = {
   turned: { text: 'Dejaste a gente en el mar', w: 7, half: 3 },
   lawBad: { text: 'Le impusieron una ley que no quiere', w: 6, half: 3 },
   lawGood: { text: 'Salió la ley que quería', w: -6, half: 3 },
+  green: { text: 'Vio volver el verde', w: -8, half: 4 },
+  sold: { text: 'Vendiste el valle', w: 14, half: 6 },
   command: { text: 'Vive bajo mando de emergencia', w: 5, half: 6 },
 } as const;
 export type MemoryKind = keyof typeof MEMORY;

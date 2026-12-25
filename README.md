@@ -8,7 +8,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
-| **Dique** | Una colonia entre un canal y el mar. Personas que beben, trabajan, compran y se acuerdan de todo. Si algo falta, lo tocas y ves dónde empezó. Quien comparte un agravio se junta y te pide algo concreto. Construyes, pones normas, sacas leyes que unos quieren y otros no, abres y cierras las compuertas antes de cada riada, cierras el muro, levantas primero lo que más falta hace después de un ataque, mandas barcazas a los barrios que quedan fuera, pactas el río con la ciudad de arriba, comercias con tres aldeas del mar, las defiendes de los saqueadores y aguantas lo que venga | 1, sin internet |
+| **Verdant Covenant** | El mundo se rompió y tú llevas Dique, una colonia pequeña entre un canal y el mar. Hay que devolver el verde al valle, casilla a casilla, mientras una tecnológica que sobrevivió a los gobiernos ofrece hacerlo por ti y quedárselo. Personas que beben, trabajan, compran y se acuerdan de todo. Si algo falta, lo tocas y ves dónde empezó. Quien comparte un agravio se junta y te pide algo concreto. Construyes, pones normas, sacas leyes que unos quieren y otros no, abres y cierras las compuertas antes de cada riada, cierras el muro, levantas primero lo que más falta hace después de un ataque, mandas barcazas a los barrios que quedan fuera, pactas el río con la ciudad de arriba, comercias con tres aldeas del mar, las defiendes de los saqueadores y aguantas lo que venga | 1, sin internet |
 | **Póker** | Se aprende jugando: ocho clases y consejos en plena partida. Seis tipos con fichas de mentira, mesa de fieltro y tomates que volar. Quien queda en último lugar paga prenda | 1 contra hasta cinco rivales de la app, sin internet; de 2 a 6 en un solo móvil que se pasa; o cada cual con el suyo en la misma wifi |
 
 ## Dónde se cambia cada cosa
@@ -21,8 +21,8 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | La portada | `lib/portada.dart`: una rueda que se gira con el dedo. Cada juego es una línea de `_mundos`: nombre, letra, color, escena y lo que se cuenta de él |
 | Lo mínimo que puede medir una letra o un botón | `letraMinima` y `dedo` en `test/medidas.dart`. `test/recorrido_test.dart` abre las pantallas en tres tamaños y falla si algo es más pequeño o no cabe |
 | Leyes (`Ley`), terrenos, armas (`Arma`, con lo que sale cada una), cada cuántas bajas se gana una pistola (`cadaPistola`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
-| Todo lo de Dique: reglas, dibujo y menús | `dique/`, con su propia [guía](dique/README.md). Después, `cd dique && npm run build`, que rehace `assets/dique/index.html` |
-| Lo que Dique le pide al móvil: guardar, sonido, copiar y el botón de atrás | `lib/dique.dart` y `dique/src/phone.ts` |
+| Todo lo de Verdant Covenant (la ciudad y los archivos se llaman Dique): reglas, dibujo y menús | `dique/`, con su propia [guía](dique/README.md). Después, `cd dique && npm run build`, que rehace `assets/dique/index.html` |
+| Lo que ese juego le pide al móvil: guardar, sonido, copiar y el botón de atrás | `lib/dique.dart` y `dique/src/phone.ts` |
 | Reglas, ciegas y forma de jugar de la app en el póker | `lib/poquer_reglas.dart`, y después `dart run herramientas/poquer.dart 30 texas` (o el tipo que toque) |
 | Los tipos de póker | `enum Tipo` en `lib/poquer_reglas.dart`: nombre, texto, cartas y descartes. El menú, la sala y la red los leen de ahí |
 | Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. La mesa de póker, `lib/poquer_red.dart`; el duelo de Pólvora, `lib/polvora_red.dart` |
@@ -135,8 +135,8 @@ Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un
 ## Comprobar
 
 ```sh
-(cd dique && npm install && npm test)                      # reglas de Dique
-node dique/test/pantalla.mjs                              # Dique a cuatro tamaños de móvil (necesita Playwright)
+(cd dique && npm install && npm test)                      # reglas de Verdant Covenant
+node dique/test/pantalla.mjs                              # el mismo juego a cuatro tamaños de móvil (necesita Playwright)
 flutter test                                              # reglas, partidas enteras y tamaño de letras y botones
 FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora

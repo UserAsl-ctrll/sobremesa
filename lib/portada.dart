@@ -48,15 +48,15 @@ final _mundos = <_Mundo>[
   ),
   (
     clave: 'dique',
-    nombre: 'Dique',
-    rotulo: const TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: _negro),
+    nombre: 'Verdant Covenant',
+    rotulo: const TextStyle(fontSize: 21, height: 1.12, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: _negro),
     color: const Color(0xFFF2A900),
     letra: _negro,
     escena: Image.asset('assets/portada/dique.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
     abre: (m) => DiquePantalla(memoria: m),
     cuenta: (m) {
       final n = m.numero('dique_dias', 0);
-      return m.aMedias('dique') != null ? 'Tu colonia te espera' : n > 0 ? 'Lo más que aguantaste: $n días' : 'Una colonia entre un canal y el mar';
+      return m.aMedias('dique') != null ? 'Tu valle te espera' : n > 0 ? 'Lo más que aguantaste: $n días' : 'Haz que el mundo vuelva a ser verde';
     },
   ),
 ];
@@ -236,7 +236,7 @@ class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: luz * .85), borderRadius: BorderRadius.circular(24), border: Border.all(color: _negro.withValues(alpha: luz * .16), width: 1.5)),
-              child: FittedBox(fit: BoxFit.scaleDown, child: Text(w.nombre, maxLines: 1, style: w.rotulo)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(w.nombre.replaceFirst(' ', '\n'), maxLines: 2, textAlign: TextAlign.center, style: w.rotulo)),
             ),
           ),
         ),

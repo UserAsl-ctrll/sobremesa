@@ -1,6 +1,6 @@
-# Dique
+# Verdant Covenant
 
-Una colonia solarpunk entre un canal y el mar. Uno de los tres juegos de Sobremesa. TypeScript y Canvas, sin dependencias en marcha y sin una sola imagen: todos los píxeles se calculan.
+El mundo se rompió. Dique, una colonia entre un canal y el mar, tiene que devolver el verde al valle. Uno de los tres juegos de Sobremesa; la ciudad y los archivos se llaman Dique. TypeScript y Canvas, sin dependencias en marcha y sin una sola imagen: todos los píxeles se calculan.
 
 ## Ponerlo en marcha
 
@@ -8,7 +8,7 @@ Una colonia solarpunk entre un canal y el mar. Uno de los tres juegos de Sobreme
 npm install
 npm run dev      # http://localhost:5173, se rehace al guardar
 npm run build    # ../assets/dique/index.html, la página que lleva la app
-node test/pantalla.mjs   # la abre a cuatro tamaños de móvil (necesita Playwright)
+node test/pantalla.mjs   # la abre a cuatro tamaños de móvil (necesita Playwright); con `- 320`, solo ese
 npm test         # reglas y libros de cuentas
 npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 ```
@@ -18,7 +18,7 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 | Carpeta | Qué hace | Qué no hace nunca |
 |---|---|---|
 | `src/sim` | Reglas. `data.ts` tiene todos los números y recetas; `sim.ts` da un paso | Tocar la pantalla, el reloj o `Math.random` |
-| `src/data` | Leyes, formas de decidir, corrientes, la ciudad vecina, notas y archivo, en JSON | Llevar código |
+| `src/data` | La historia (`world.json`), leyes, formas de decidir, corrientes, la ciudad vecina, notas y archivo, en JSON | Llevar código |
 | `src/render` | Pinta un estado. `paint.ts` esculpe piezas, `models.ts` las define, `ground.ts` el suelo, `draw.ts` lo junta | Cambiar el estado |
 | `src/ui` | Paneles y controles | Aplicar reglas: solo da órdenes a `sim` |
 | `src/phone.ts` | Lo que se le pide al móvil cuando va dentro de la app. En un navegador no hace nada | |
@@ -35,6 +35,31 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
   - 60°: `X = (x − y) · 16`, `Y = (x + y) · 8 − z · 9`
   - 90°: `X = x · 16`, `Y = y · 16`
   - La cámara guarda `x`, `y` y aumento, por eso Tab no pierde el sitio ni la selección.
+
+## El valle
+
+El objetivo del juego. Cada casilla de tierra tiene una vida de 0 (ceniza) a 4 (vergel) en `s.life`, y `s.green` es la parte del valle que está verde **y es vuestra**. Se empieza con un 13 % y se gana con el 80 %.
+
+- **`valley.ts`** dice qué puede crecer, dónde llega el agua y **todo lo que el verde cambia en el resto del juego**: riadas (`roots`), verano (`shade`), biomasa (`yieldOf`) y ataques (`scent`). Para que influya en algo más se añade una función ahí y se usa donde importe.
+- **`green.ts`** la hace crecer, veinte veces al día. Lo vivo contagia a lo de al lado, más deprisa junto al canal y en primavera. Lo frenan el lodo, el humo y un canal bajo. Los intrusos la pisan y una riada deja barro donde brota.
+- **Plantar** es una obra más (`lay(s, 'plant', …)`): alguien va andando, gasta biomasa y deja un corro vivo. Con `s.tend` salen solos cuando no hay nada más urgente.
+- **Los capítulos** son umbrales de `s.green` en `src/data/world.json`, con el prólogo, las facciones y lo que vende la tecnológica. Cambiar la historia es cambiar ese archivo.
+
+Ritmo medido con un robot, a 45 días y con ataques, contando las ciudades que llegan: plantando a mano cada día, entre el 72 y el 74 %; dejando que planten solos, entre el 65 y el 71 %; sin plantar nunca, entre el 54 y el 62 %. Las reparaciones van antes que plantar: con la misma prioridad caían ciudades.
+
+## Meridiano
+
+`corp.ts`. La empresa que sobrevivió a los gobiernos, en una plataforma en el mar. Alquila semilla, luz y centinelas, y cada día cobra un 3 % más.
+
+- **Lo alquilado no es vuestro.** Lo que crece de su semilla lleva la marca `RENTED`: no cuenta para el pacto, se extiende como suyo y muere si faltan dos pagos.
+- **Quiere comprar el valle** en el tercer capítulo. El dinero es de verdad y lo que cuesta, también.
+- **La salida** es copiar la semilla (`copy`): hacen falta materiales y la amistad de una aldea o de Cabecera. Todo lo suyo pasa a ser vuestro.
+
+## La interfaz
+
+Cristal sobre el mapa vivo. Arriba, una línea con lo que tiene la ciudad: luz, agua, comida, verde y día; cada dato abre su panel. Abajo, siete iconos: vista, pausa, velocidad, construir, muro, calles y ciudad. **Todo lo demás está en «Ciudad»**. Cada sección tiene un color (`TONE`, en `kit.ts`), el mismo en su botón, su icono y sus barras: añadir una es su color, su icono y un `t('clave', 'Nombre')` en `city()`.
+
+El desenfoque solo va en las dos barras y el aviso, y se quita solo (`.lite`) si el móvil no llega.
 
 ## Los grupos
 
@@ -235,3 +260,5 @@ La guardia que está en el mar falta en el muro. El panel avisa si no habrá vue
 - Las tres aldeas del mar son más simples que Cabecera: no tienen edificios, leyes ni corrientes propias.
 - Cabecera está construida sobre el mismo trazado que tu ciudad. No tiene barcas ni aldeas amigas.
 - Los muros se rompen y se levantan, pero no les queda marca. La tierra se cansa y se abona, sin más capas.
+- El valle de Cabecera no cambia: solo cuenta el tuyo.
+- Los monstruos de la historia no están: falta esa parte del documento. Los que atacan siguen siendo los de prueba.

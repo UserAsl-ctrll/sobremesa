@@ -1,4 +1,4 @@
-/// Dique, dentro de la app. El juego entero es una página (`assets/dique/index.html`) hecha con `dique/`: aquí solo se abre,
+/// Verdant Covenant, dentro de la app. Se juega en la ciudad de Dique, y de ahí el nombre de los archivos. El juego entero es una página (`assets/dique/index.html`) hecha con `dique/`: aquí solo se abre,
 /// se guarda la partida y se le presta lo que es del móvil: el sonido, el portapapeles y el botón de atrás. No usa internet.
 library;
 
@@ -131,7 +131,7 @@ class _Fallo extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Dique no se ha abierto', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: _claro)),
+              const Text('El juego no se ha abierto', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: _claro)),
               const SizedBox(height: 10),
               const Text('Suele pasar cuando «Android System WebView» está sin actualizar. Actualízalo en Play Store y prueba otra vez. Tu partida sigue guardada.', style: TextStyle(fontSize: 16, height: 1.4, color: _claro)),
               const SizedBox(height: 22),

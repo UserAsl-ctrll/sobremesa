@@ -1,6 +1,7 @@
 /** People and carts: what each one decides, and every step they take. */
 import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, type Res } from './data.ts';
 import { drop, nearest, plan, runs, spare, take, vends } from './economy.ts';
+import { PLANT, planted } from './green.ts';
 import { gathered } from './groups.ts';
 import { cost, route, type Walker } from './path.ts';
 import { lately, mark, short } from './chronicle.ts';
@@ -96,7 +97,7 @@ interface Craft { x: number; y: number; w: number; h: number; res: Res | null; n
 export const workCost = (w: Work): [Res | null, number] => {
   if (w.what === 'raze') return [null, 0];
   if (w.what === 'road') return ROADS[w.tier].res ? ['concrete', ROADS[w.tier].res] : [null, 0];
-  if (w.what === 'gate') return ['concrete', 2];
+  if (w.what === 'gate') return ['concrete', 2]; if (w.what === 'plant') return ['biomass', PLANT];
   const [r, n] = Object.entries(WALLS[w.tier].cost)[0] as [Res, number];
   return [r, n];
 };
@@ -105,6 +106,7 @@ function craft(s: State, id: number): Craft | null {
   if (w) {
     const x = X(w.i), y = Y(w.i), [res, n] = workCost(w);
     return { x, y, w: 1, h: 1, res, n, time: w.what === 'road' ? 14 : 26, done: () => {
+      if (w.what === 'plant') { planted(s, w.i, !w.tier); s.works.splice(s.works.indexOf(w), 1); return; }
       if (w.what === 'raze') {
         const back: Bag = {};
         if (s.wall[w.i]) { const [r, k] = Object.entries(WALLS[s.wall[w.i]].cost)[0] as [Res, number]; back[r] = k / 2; }
@@ -157,7 +159,8 @@ function chore(s: State, c: Citizen): number {
     if (q && (!q.res || c.carry?.res === q.res || nearest(s, c.x, c.y, q.res, q.n))) see(b.id, b.x, b.y, 30 + g + (b.pin ? 60 : 0) + s.policy[zoneOf(s, b)].repair * 15);
   }
   const can = new Map<Res, boolean>(), ok = (r: Res | null, n: number) => { if (!r || (c.carry?.res === r && c.carry.n >= n)) return true; if (!can.has(r)) can.set(r, !!nearest(s, c.x, c.y, r, n)); return can.get(r)!; };
-  for (const w of s.works) { const [r, n] = workCost(w); if (ok(r, n)) see(w.id, X(w.i), Y(w.i), 62 - g); }
+  // Planting can wait: what is broken goes first, and what they plant on their own goes last.
+  for (const w of s.works) { const [r, n] = workCost(w); if (ok(r, n)) see(w.id, X(w.i), Y(w.i), (w.what !== 'plant' ? 62 : w.tier ? 22 : 44) - g); }
   for (const i of hurt(s)) if (ok(Object.keys(WALLS[s.wall[i]].cost)[0] as Res, 1)) see(-i - 1, X(i), Y(i), 34 + g + s.policy[s.zone[i]].repair * 15);
   return best;
 }

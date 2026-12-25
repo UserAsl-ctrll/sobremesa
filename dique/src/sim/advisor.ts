@@ -13,11 +13,13 @@ import { remedy } from './society.ts';
 import { REACH, outlook, surging, users } from './hydro.ts';
 import { CURRENTS, HATE, trust } from './rules.ts';
 import { RIVAL, WARY, drying, known } from './rival.ts';
+import { bill } from './corp.ts';
+import { GOAL } from './valley.ts';
 import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -129,6 +131,8 @@ export function tips(s: State): Tip[] {
     else if (drying(s)) add({ id: 'drying', urg: 64, text: `Mañana es verano y el río baja poco. Sin pacto, ${n} se queda la mitad`, do: 'Pactar', panel: 'rival' });
     else if (p.trust < WARY + 5) add({ id: 'wary', urg: 58, text: `${n} casi no se fía de ti, y tiene la presa`, do: 'Hablar', panel: 'rival' });
   }
+  if (s.corp?.offer) add({ id: `sell${s.corp.offer}`, urg: 63, text: `Meridiano quiere comprar el valle. Esperan ${hours((s.corp.offer - s.tick) / DAY)}`, do: 'Contestar', panel: 'corp' });
+  if (s.corp?.deals.length && s.treasury < bill(s)) add({ id: 'bill', urg: 68, text: `Mañana Meridiano cobra ${bill(s)} y no hay bastante`, do: 'Ver', panel: 'corp' });
   const sour = CURRENTS.find((c) => trust(s, c.id) <= HATE + 6);
   if (sour) add({ id: `sour${sour.id}`, urg: 57, text: trust(s, sour.id) <= HATE ? `${sour.name}: ${sour.hate.text.toLowerCase()}` : `${sour.name} está a punto de plantarse`, do: 'Ver las leyes', panel: 'laws' });
   const none = s.buildings.filter((b) => b.why === 'Sin nadie' && b.staff === 0).length;
@@ -147,12 +151,13 @@ function remote(s: State): { home: Building; n: number; d: number } | null {
 }
 
 /** A first path, for whoever has just arrived. Each one is done when the world says so, however you got there. */
-export interface Goal { id: string; text: string; why: string; build?: Kind | 'wall'; done: boolean; panel?: 'laws' | 'rival'; see?: number; x?: number; y?: number }
+export interface Goal { id: string; text: string; why: string; build?: Kind | 'wall' | 'plant'; done: boolean; panel?: 'laws' | 'rival' | 'valley'; see?: number; x?: number; y?: number }
 export function goals(s: State): Goal[] {
   const has2 = (k: Kind, n: number) => s.buildings.filter((b) => b.kind === k && b.tier > 0).length >= n;
   const night = s.nextWave - s.tick, soon = s.autoWaves && night > 0 ? ` Vienen en ${hours(night / DAY)}.` : '';
   return [
     { id: 'gap', text: 'Cierra los dos huecos del muro', why: `En la playa y al norte.${soon}`, build: 'wall', done: gaps(s) === 0 || gaps(s) <= planned(s), x: X(GAPS[0]), y: Y(GAPS[0]) },
+    { id: 'plant', text: 'Planta fuera del muro', why: 'Lo vivo contagia a lo que tiene al lado.', build: 'plant', done: s.works.some((w) => w.what === 'plant' && !w.tier) || s.green > 0.2, x: 62, y: 78 },
     { id: 'armory', text: 'Levanta una armería', why: 'Las torres tienen 14 disparos y nadie hace más.', build: 'armory', done: has2('armory', 1), x: 73, y: 60 },
     { id: 'bakery', text: 'Levanta una segunda cocina', why: 'Con una no hay plato para todos: tira de reservas.', build: 'bakery', done: has2('bakery', 2) },
     { id: 'digester', text: 'Levanta un digestor', why: 'La depuradora deja lodo. Si rebosa, enferma a todos.', build: 'digester', done: has2('digester', 1) },
@@ -161,6 +166,7 @@ export function goals(s: State): Goal[] {
     ...(known(s) ? [{ id: 'rival', text: `Llega a un trato con ${RIVAL.name}`, why: 'Tu agua pasa antes por su presa.', panel: 'rival' as const, done: s.pact!.gone || s.chron.some((q) => q.tag === 'riv:deal') }] : []),
     { id: 'law', text: 'Aprueba tu primera ley', why: 'Mira antes quién la votaría y a quién molesta.', panel: 'laws', done: s.laws.length > 0 || s.chron.some((q) => q.tag.startsWith('law:')) },
     { id: 'green', text: 'Convierte tres edificios en vergel', why: 'Gastan menos, aguantan más y calman a la gente.', done: s.buildings.filter((b) => b.tier === 4).length >= 3 },
+    { id: 'pact', text: 'Haz verde el 80 % del valle', why: `Vais por el ${Math.round(s.green * 100)} %.`, panel: 'valley' as const, done: s.green >= GOAL },
     { id: 'year', text: 'Aguanta un año entero', why: 'Veinticuatro días, con su invierno.', done: s.tick > DAY * 24 },
   ];
 }

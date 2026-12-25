@@ -1,7 +1,7 @@
 name: sobremesa
-description: "Póker, Pólvora y Dique: tres juegos para la sobremesa."
+description: "Póker, Pólvora y Verdant Covenant: tres juegos para la sobremesa."
 publish_to: 'none'
-version: 0.55.0+57
+version: 0.56.0+58
 
 environment:
   sdk: ^3.14.4
