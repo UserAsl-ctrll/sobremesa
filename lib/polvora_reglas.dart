@@ -46,7 +46,7 @@ enum Cartucho {
   rebote('Rebote', 'Tus balas rebotan: después dan al rival más cercano, a tres casillas o menos', []),
   kamikaze('Dinamita en el pecho', 'Tus peones explotan al morir y golpean a los rivales de sus cuatro lados', [Ficha.peon]),
   recarga('A navajazo limpio', 'Quien mata a cuchillo se lleva una pistola, si no tiene arma', []),
-  reguero('Reguero', 'Los barriles que revientas dejan llamas también en los cuatro lados', []),
+  reguero('Reguero', 'Tus barriles, al reventar, dejan llamas también en los cuatro lados', []),
   mula('Patada de mula', 'Tu cuchillo también manda por los aires a quien lo aguanta', []),
   corona('Rey a la desesperada', 'Cuando tu rey mata, juegas otra vez', [Ficha.rey]);
 
@@ -1966,6 +1966,26 @@ const dificultades = ['Suave', 'Normal', 'Dura', 'Leyenda'];
 const tableros = [(5, 5, 6, 0), (5, 6, 9, 1), (5, 6, 0, 0), (5, 6, 12, 2), (6, 6, 14, 2), (6, 6, 0, 0), (6, 6, 15, 2), (6, 7, 17, 2), (6, 7, 0, 0)];
 const inicial = [_p, _p, _p, _c, _a, _t];
 const salidaDuelo = [_p, _p, _p, _c, _a, _t];
+/// Los ejércitos del tablero grande. Cada uno tiene su fila de atrás y sus cartas de siempre, además de las que dé la racha.
+/// Sus fuerzas se igualan con `herramientas/polvora.dart tropas`: al tocar una, hay que volver a medir.
+enum Tropa {
+  corte('La Corte', 'El ejército de siempre, con su dama. Si cae, en su sitio queda una torre.', 'TCADRACT', [Cartucho.matrioska]),
+  barreneros('Los Barreneros', 'Sin dama, pero con tres alfiles. Sus peones explotan al morir y sus barriles lo dejan todo en llamas.', 'TCAARACT', [Cartucho.kamikaze, Cartucho.reguero]),
+  jinetes('La Caballada', 'Cuatro caballos y ningún alfil. Al atacar hieren también a otro que esté al lado, y tu cuchillo manda por los aires a quien aguanta.', 'TCCDRCCT', [Cartucho.perdigones, Cartucho.mula]),
+  pistoleros('Los Pistoleros', 'Sin dama, pero con tres caballos. Uno empieza con pistola, y sus balas rebotan.', 'TCACRACT', [Cartucho.rebote], [3]);
+
+  const Tropa(this.nombre, this.texto, this._fila, this.cartas, [this._armados = const []]);
+  final String nombre, texto, _fila;
+
+  /// Las cartas con las que juega siempre.
+  final List<Cartucho> cartas;
+
+  /// Quién empieza con pistola, por su sitio en la fila de atrás.
+  final List<int> _armados;
+  List<Ficha> get detras => [for (final x in _fila.split('')) Ficha.values['PCATDR'.indexOf(x)]];
+  List<Ficha> get formacion => [...detras, for (var i = 0; i < 8; i++) Ficha.peon];
+}
+
 const formacion = [_t, _c, _a, _d, _r, _a, _c, _t, _p, _p, _p, _p, _p, _p, _p, _p];
 
 /// Peso de cada figura en la máquina.
@@ -1998,7 +2018,7 @@ class Partida {
   Partida.duelo({required int personas, int nivel = 1, int? semilla, int? partes}) : this._base(true, personas, nivel, semilla, partes);
 
   /// La partida grande: tablero de ocho por ocho, las dieciséis piezas y a por el rey. `tino` es lo bien que juega la app.
-  factory Partida.grande({required int personas, double tino = 0, int? semilla, int? partes, List<List<Cartucho>>? cartas}) => Partida._base(true, personas, 0, semilla, partes ?? Parte.grande(99), cartas)..tino = tino;
+  factory Partida.grande({required int personas, double tino = 0, int? semilla, int? partes, List<List<Cartucho>>? cartas, List<Tropa>? tropas}) => Partida._base(true, personas, 0, semilla, partes ?? Parte.grande(99), cartas, tropas)..tino = tino;
 
   /// Nueve tableros seguidos contra la app.
   Partida.asalto({int nivel = 1, int? semilla}) : this._base(false, 1, nivel, semilla, null);
@@ -2010,16 +2030,17 @@ class Partida {
     cartuchos = [[...tuyos], [...combate!.cartuchos]];
     prepara();
   }
-  Partida._base(this.duelo, this.personas, this.nivel, int? s, int? partes, [List<List<Cartucho>>? cartas])
+  Partida._base(this.duelo, this.personas, this.nivel, int? s, int? partes, [List<List<Cartucho>>? cartas, List<Tropa>? quienes])
       : combate = null, partes = partes ?? Parte.todas, semilla = s ?? Random().nextInt(1 << 30) {
     if (!duelo) fondos[0] = 6;
-    if (cartas != null) cartuchos = [for (final l in cartas) [...l]];
+    tropas = quienes;
+    cartuchos = [for (final b in [0, 1]) {if (grande) ...?tropas?[b].cartas, ...?cartas?[b]}.toList()];
     final yo = [
-      for (final f in grande ? formacion : duelo ? salidaDuelo : inicial) ficha(f),
+      if (grande) ..._tropa(0) else for (final f in duelo ? salidaDuelo : inicial) ficha(f),
     ];
     ejercitos = [
       yo,
-      [if (duelo) for (final f in grande ? formacion : salidaDuelo) ficha(f)]
+      [if (grande) ..._tropa(1) else if (duelo) for (final f in salidaDuelo) ficha(f)]
     ];
     prepara();
   }
@@ -2043,6 +2064,7 @@ class Partida {
       .._ids = j['ids'] as int
       ..lugar = j['lugar'] as int
       ..destino = switch (j['destino']) { [final int t, final int? r, final int? l] => (terreno: Terreno.values[t], refuerzo: r == null ? null : Ficha.values[r], ley: l == null ? null : Ley.values[l]), _ => throw const FormatException('destino') }
+      ..tropas = j['tropas'] == null ? null : [for (final x in j['tropas'] as List) Tropa.values[x as int]]
       ..tino = (j['tino'] as num? ?? 0).toDouble()
       ..huella = j['huella'] as int
       ..caminos = (j['caminos'] as num).toDouble()
@@ -2076,7 +2098,7 @@ class Partida {
   Map<String, dynamic> aJson() {
     final b = 1 - quien;
     List<List<Object>> f(List<List<Pistolero>> l) => [for (final x in l) [for (final y in x) y.aJson()]];
-    return {'version': 7, if (grande) 'tino': tino, 'partes': partes, 'combate': combate?.aJson(), 'destino': [destino.terreno.index, destino.refuerzo?.index, destino.ley?.index], 'huella': huella, 'caminos': caminos, 'forjados': [for (final x in forjados) x.aJson()], 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proezas': [for (final x in proezas) x.aJson()], 'lote': lote?.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
+    return {'version': 7, if (grande) 'tino': tino, if (tropas case final l?) 'tropas': [for (final x in l) x.index], 'partes': partes, 'combate': combate?.aJson(), 'destino': [destino.terreno.index, destino.refuerzo?.index, destino.ley?.index], 'huella': huella, 'caminos': caminos, 'forjados': [for (final x in forjados) x.aJson()], 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proezas': [for (final x in proezas) x.aJson()], 'lote': lote?.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
   }
 
   final bool duelo;
@@ -2091,6 +2113,14 @@ class Partida {
 
   /// Lo bien que juega la app en la partida grande, de 0 a 12.
   double tino = 0;
+
+  /// En el tablero grande, el ejército de cada bando. Sin elegir, los dos llevan el de siempre y nadie tiene cartas de salida.
+  List<Tropa>? tropas;
+  String? nombreTropa(int b) => tropas == null ? null : tropas![b].nombre;
+
+  /// Las cartas que se han ganado en la racha, sin contar las que trae el ejército.
+  int get cartasGanadas => cartuchos[0].length - (tropas?[0].cartas.length ?? 0);
+  List<Pistolero> _tropa(int b) => [for (final (i, f) in (tropas?[b].formacion ?? formacion).indexed) ficha(f)..rasgos.addAll([if (tropas?[b]._armados.contains(i) ?? false) Rasgo.tirador])];
 
   /// El combate de la aventura, si lo es.
   final Combate? combate;

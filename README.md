@@ -69,6 +69,8 @@ Los combos salen de tres reglas de `Arena` que se llaman entre sí: la patada (`
 aguanta una bala o una explosión sale despedido, y si tiene algo detrás el golpe se lo lleva eso) y las llamas (`fuegos`, donde revienta un barril). `cadena` cuenta lo que
 desataría una jugada sin destapar la suerte: es lo que se dibuja antes de confirmar. Se prueban en `test/polvora_combos_test.dart`.
 
+Los cuatro ejércitos del tablero grande son `Tropa`: una fila de atrás, unas cartas fijas y quién lleva pistola. No tienen reglas propias, así que añadir uno es una línea; luego hay que igualarlo con la herramienta.
+
 Las misiones (bomba, fuga y plaza) son un `Partida.suelta` con una `Meta` en el tablero: `Arena._mide` dice si se ha cumplido o se ha acabado el plazo, y `_nota` se lo explica a la app. Los 30 niveles
 salen de `lib/polvora_misiones_reglas.dart`; sus tableros (`semillasMision`) los elige la herramienta de abajo, así que al cambiar una regla de combate conviene volver a medirlos.
 
@@ -149,6 +151,7 @@ flutter test                                              # reglas, partidas ent
 FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
 dart run herramientas/polvora.dart locas                   # cuánto ayuda cada carta de la racha en el tablero grande
 dart run herramientas/polvora.dart racha 60 1 0            # cuánto se gana según las victorias seguidas (0 a 2: quién juega)
+dart run herramientas/polvora.dart tropas 120 1            # cuánto gana cada ejército a los demás (50 % es lo justo)
 dart run herramientas/polvora.dart misiones 60 1 1         # cuánto se gana en cada nivel de cada misión (0 a 2: quién juega)
 dart run herramientas/polvora.dart elige 170 1 0           # busca los tableros de una misión (0 bomba, 1 fuga, 2 plaza)
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora

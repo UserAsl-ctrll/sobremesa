@@ -10,7 +10,61 @@ void ponTino(Memoria m, double t) => m.ponNumero('polvora_tino', (t * 10).round(
 int nivelDe(double tino) => 1 + tino.round().clamp(0, 11);
 
 /// La siguiente partida contra el móvil. Cada una abre una parte más del juego.
-Partida partidaGrande(Memoria m) => Partida.grande(personas: 1, tino: tinoDe(m), partes: _partesGrande(m), cartas: [cartasDe(m), const []]);
+Partida partidaGrande(Memoria m) =>
+    Partida.grande(personas: 1, tino: tinoDe(m), partes: _partesGrande(m), cartas: [cartasDe(m), const []], tropas: hayTropas(m) ? [tropaDe(m), Tropa.values[Random().nextInt(Tropa.values.length)]] : null);
+
+/// Los ejércitos distintos se abren tras tres partidas: antes ya hay bastante que aprender. El del móvil sale a suertes.
+const tropasDesde = 3;
+bool hayTropas(Memoria m) => m.numero('polvora_grandes', 0) >= tropasDesde;
+Tropa tropaDe(Memoria m) => Tropa.values[m.numero('polvora_tropa', 0)];
+const _dibujoTropa = {Tropa.corte: 'dama', Tropa.barreneros: 'barril', Tropa.jinetes: 'caballo', Tropa.pistoleros: 'pistolero'};
+
+/// Con qué ejército se juega contra el móvil. Al tocar uno, queda elegido y se vuelve.
+class TropasPantalla extends StatelessWidget {
+  const TropasPantalla({super.key, required this.memoria});
+  final Memoria memoria;
+  @override
+  Widget build(BuildContext context) {
+    final mia = tropaDe(memoria);
+    return _Marco(
+      titulo: 'Tu ejército',
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
+        Text(memoria.aMedias('polvora_grande') == null ? 'El móvil saca el suyo a suertes.' : 'Vale para la próxima partida, no para la que tienes a medias.', textAlign: TextAlign.center, style: tx(17)),
+        for (final x in Tropa.values)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Semantics(
+              button: true,
+              selected: x == mia,
+              child: GestureDetector(
+                key: ValueKey('tropa_${x.name}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  golpe('palanca');
+                  memoria.ponNumero('polvora_tropa', x.index);
+                  Navigator.pop(context);
+                },
+                child: _Caja(
+                  borde: x == mia ? oro : borde,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Dibujo(_dibujoTropa[x]!, 44),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(x.nombre, style: tx(22, color: oro)), if (x == mia) Text('Es el tuyo', style: tx(16, color: cian))])),
+                    ]),
+                    const SizedBox(height: 4),
+                    Text(x.texto, style: tx(17)),
+                    const SizedBox(height: 6),
+                    SizedBox(height: 34, child: FittedBox(child: Row(children: [for (final f in x.detras) Dibujo(f.name, 34)]))),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
 int _partesGrande(Memoria m) => Parte.grande(m.numero('polvora_grandes', 0));
 
 // La racha: con cada victoria seguida contra el móvil se elige una carta de tres. Al perder, se van todas.
@@ -22,7 +76,7 @@ List<Cartucho> cartasDe(Memoria m) => Partida.desmascara(m.numero('polvora_carta
 bool tocaCarta(Memoria m) => m.numero('polvora_elige', 0) == 1;
 
 /// Las tres que tocan. Salen de lo que se lleva jugado, así que salir y volver a entrar no las cambia.
-List<Cartucho> trioDe(Memoria m) => Partida.trio(Random(m.numero('polvora_grandes', 0) * 7919 + m.numero('polvora_cartas', 0)), cartasDe(m), _partesGrande(m));
+List<Cartucho> trioDe(Memoria m) => Partida.trio(Random(m.numero('polvora_grandes', 0) * 7919 + m.numero('polvora_cartas', 0)), [...cartasDe(m), if (hayTropas(m)) ...tropaDe(m).cartas], _partesGrande(m));
 
 void _apuntaRacha(Memoria m, bool gana) {
   final n = gana ? rachaDe(m) + 1 : 0;
@@ -234,6 +288,17 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
     _refresca();
   }
 
+  /// Algo de la partida que se puede cambiar, sin quitarle sitio a «Jugar».
+  Widget _ajuste(String clave, String t, String dibujo, VoidCallback alTocar) => Semantics(
+        button: true,
+        child: GestureDetector(
+          key: ValueKey(clave),
+          behavior: HitTestBehavior.opaque,
+          onTap: alTocar,
+          child: SizedBox(height: 44, child: FittedBox(fit: BoxFit.scaleDown, child: Row(children: [Dibujo(dibujo, 22), const SizedBox(width: 8), Text(t, style: tx(17, color: hueso))]))),
+        ),
+      );
+
   /// Lo primero: tú contra el móvil.
   Widget _tarjetaMovil() {
     final sigue = m.aMedias('polvora_grande') != null, n = nivelDe(tinoDe(m)), nuevo = sigue ? null : estrenoDe(m), v = m.numero('polvora_gv', 0), d = m.numero('polvora_gd', 0);
@@ -267,15 +332,10 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             const SizedBox(height: 14),
             BotonNoche(sigue ? 'Seguir la partida' : 'Jugar', _contraMovil, key: const ValueKey('grande'), alto: 58, letra: 24),
             const SizedBox(height: 4),
-            Semantics(
-              button: true,
-              child: GestureDetector(
-                key: const ValueKey('nivel_movil'),
-                behavior: HitTestBehavior.opaque,
-                onTap: _nivel,
-                child: SizedBox(height: 44, child: FittedBox(fit: BoxFit.scaleDown, child: Row(children: [Text('Nivel $n de 12', style: tx(17, color: hueso)), const SizedBox(width: 8), const Dibujo('ajustes', 22)]))),
-              ),
-            ),
+            Row(children: [
+              if (hayTropas(m)) Expanded(flex: 3, child: _ajuste('tropa', tropaDe(m).nombre, _dibujoTropa[tropaDe(m)]!, () => _va(TropasPantalla(memoria: m)))),
+              Expanded(flex: 2, child: _ajuste('nivel_movil', hayTropas(m) ? 'Nivel $n' : 'Nivel $n de 12', 'ajustes', _nivel)),
+            ]),
           ]),
         ),
       ]),

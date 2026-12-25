@@ -47,6 +47,28 @@ void main() {
       expect(van(40), {32});
     });
 
+    test('cada ejército sale con sus piezas, sus pistolas y sus cartas, y se guarda', () {
+      for (final x in Tropa.values) {
+        expect(x.detras.length, 8);
+        expect([for (var i = 0; i < 8; i++) if (x.detras[i] == Ficha.rey) i], [4], reason: 'un rey, y en su sitio');
+        for (final c in x.cartas) {
+          expect(Partida.sirve(c, x.formacion), isTrue, reason: '${x.nombre}: ${c.nombre}');
+        }
+      }
+      final p = Partida.grande(personas: 1, semilla: 5, cartas: [[Cartucho.mula, Cartucho.doble], const []], tropas: const [Tropa.jinetes, Tropa.pistoleros]);
+      expect([for (final b in [0, 1]) p.arena.tab.where((c) => esPieza(c) && bandoDe(c) == b && fichaDe(c) == Ficha.caballo).length], [4, 3]);
+      expect([for (final b in [0, 1]) p.arena.tab.where((c) => esPieza(c) && bandoDe(c) == b && armaDe(c) == Arma.pistola).length], [0, 1]);
+      // La carta repetida no cuenta dos veces.
+      expect(p.cartuchos[0], [Cartucho.perdigones, Cartucho.mula, Cartucho.doble]);
+      expect((p.arena.tiene(1, Cartucho.rebote), p.arena.tiene(0, Cartucho.rebote)), (true, false));
+      final q = Partida.deJson(jsonDecode(jsonEncode(p.aJson())) as Map<String, dynamic>);
+      expect(q.tropas, p.tropas);
+      expect(q.cartuchos, p.cartuchos);
+      // Sin elegir, el de siempre y sin cartas.
+      final n = Partida.grande(personas: 1, semilla: 5);
+      expect((n.tropas, n.cartuchos[0].length + n.cartuchos[1].length), (null, 0));
+    });
+
     test('se gana al caer el rey, aunque queden piezas', () {
       final b = _dibuja(['r..T....', _nada, 'pppp....', _nada, _nada, _nada, _nada, '.......R']);
       expect(b.jaque(1), isTrue);
@@ -216,6 +238,29 @@ void main() {
       await toca(t, 'carta_${trioDe(m).first.name}');
       await toca(t, 'coge_carta');
       expect(clave('muro0'), findsOneWidget);
+    });
+
+    testWidgets('tras tres partidas se elige ejército, y se juega con él', (t) async {
+      SharedPreferences.setMockInitialValues({'polvora_grandes': 2});
+      var m = await pon(t, (m) => app(PolvoraPantalla(memoria: m)));
+      expect(clave('tropa'), findsNothing);
+      expect(partidaGrande(m).tropas, isNull);
+      SharedPreferences.setMockInitialValues({'polvora_grandes': 3});
+      m = await pon(t, (m) => app(PolvoraPantalla(key: UniqueKey(), memoria: m)));
+      await toca(t, 'tropa');
+      await toca(t, 'tropa_jinetes');
+      expect(tropaDe(m), Tropa.jinetes);
+      expect(find.text('La Caballada'), findsOneWidget);
+      await toca(t, 'grande');
+      final p = t.widget<PolvoraJuego>(find.byType(PolvoraJuego)).partida;
+      expect(p.tropas!.first, Tropa.jinetes);
+      expect(find.text(p.nombreTropa(1)!), findsOneWidget);
+      // Las cartas que salen a elegir nunca son las que ya trae el ejército.
+      m.ponNumero('polvora_cartas', 0);
+      for (var n = 3; n < 60; n++) {
+        m.ponNumero('polvora_grandes', n);
+        expect(trioDe(m).any(Tropa.jinetes.cartas.contains), isFalse);
+      }
     });
 
     testWidgets('si te van a comer el rey, avisa antes de mover', (t) async {

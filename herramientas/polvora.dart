@@ -1,5 +1,5 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|misiones|elige|profundidad|azar|palanca|tiempo [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|misiones|elige|tropas|profundidad|azar|palanca|tiempo [segundos] [semilla]
 library;
 
 import 'dart:io';
@@ -98,7 +98,7 @@ void main(List<String> x) {
       while (queda(1)) {
         var tino = 1.0, lleva = <Cartucho>[], seguidas = 0, caida = false;
         for (var k = 0; k < 25 && queda(1); k++) {
-          final p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30), cartas: [lleva, const []]);
+          final p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30), cartas: [lleva, const []], tropas: [for (final _ in [0, 1]) Tropa.values[z.nextInt(Tropa.values.length)]]);
           while (p.arena.ganador == null) {
             p.aplica(piensa(p.arena, p.arena.turno == 0 ? gente[quien].$2 : p.cabeza, z));
           }
@@ -165,6 +165,21 @@ void main(List<String> x) {
         nota.add(era);
       }
       stdout.writeln('${q.nombre}: $l gana/por la misión: $nota');
+    case 'tropas':
+      // Todos los ejércitos del tablero grande entre sí, con la misma cabeza y a medias quién empieza. El tercer y el cuarto número reparten los cruces entre procesos.
+      final parte = x.length > 3 ? int.parse(x[3]) : 0, entre = x.length > 4 ? int.parse(x[4]) : 1;
+      final cruces = [for (final a in Tropa.values) for (final b in Tropa.values) if (a.index < b.index) (a, b)], mios = [for (final (i, c) in cruces.indexed) if (i % entre == parte) c];
+      const c0 = Cabeza('', 2, 700, .8, .1);
+      for (final (k, (a, b)) in mios.indexed) {
+        var n = 0, g = 0;
+        while (queda((k + 1) / mios.length)) {
+          final gira = n.isOdd, p = Partida.grande(personas: 1, semilla: z.nextInt(1 << 30), tropas: gira ? [b, a] : [a, b]);
+          p.arena.turno = n ~/ 2 % 2;
+          if (juega(p.arena, c0, c0, z) == (gira ? 1 : 0)) g++;
+          n++;
+        }
+        stdout.writeln('${a.nombre} gana ${(100 * g / n).round()} % a ${b.nombre} ($n)');
+      }
     case 'misiones':
       // Cada nivel de cada misión, unas cuantas veces. El tercer número elige quién juega; el cuarto, qué misión.
       final quien = x.length > 3 ? int.parse(x[3]) : 0, cuales = x.length > 4 ? [Mision.values[int.parse(x[4])]] : Mision.values;

@@ -225,6 +225,18 @@ void main() {
         await toca(t, 'muro0');
         await toca(t, 'c${h.arena.reyDe(0)}');
         await foto(t, 'p_grande_rey');
+        // Los ejércitos: elegir uno, una partida empezada con ellos y las ventajas del rival.
+        final mt = await pon(t, (m) => _app(TropasPantalla(memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'p_tropas');
+        final antes = mt.numero('polvora_grandes', 0);
+        mt.ponNumero('polvora_grandes', 9);
+        await pon(t, (m) => _app(PolvoraPantalla(key: UniqueKey(), memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'p_menu_tropas');
+        mt.ponNumero('polvora_grandes', antes);
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: Partida.grande(personas: 1, semilla: 8, tropas: const [Tropa.jinetes, Tropa.barreneros]), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await foto(t, 'p_grande_tropas');
+        await toca(t, 'cartuchos1');
+        await foto(t, 'p_grande_sus_cartas');
         // Elegir carta con cuatro encima, y jugar con cinco.
         await pon(t, (m) => _app(CartasPantalla(memoria: m..ponNumero('polvora_racha', 5)..ponNumero('polvora_grandes', 12)..ponNumero('polvora_elige', 1)..ponNumero('polvora_cartas', Partida.mascara(Cartucho.locas.take(4).toList())))), tam: tam, letra: letra);
         await foto(t, 'p_cartas');
