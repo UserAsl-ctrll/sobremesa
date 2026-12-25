@@ -1,7 +1,7 @@
 /** How a law gets passed, what each current makes of it, and what it takes to change who decides. */
 import { DAY, KIND, type MemoryKind } from './data.ts';
 import { lately, mark } from './chronicle.ts';
-import { CHARTERS, CURRENTS, HATE, LOVE, active, charter, lawOf, leans, shares, stale, trust, type Charter, type Current, type Law, type Wish } from './rules.ts';
+import { agree, CHARTERS, CURRENTS, HATE, LOVE, active, charter, lawOf, leans, shares, stale, trust, type Charter, type Current, type Law, type Wish } from './rules.ts';
 import { remember } from './society.ts';
 import { say, type State } from './state.ts';
 import { wallShare } from './world.ts';
@@ -67,8 +67,8 @@ export function politics(s: State) {
   for (const c of CURRENTS) {
     const old = trust(s, c.id), v = old + (mood(s, c) - old) * (20 / DAY) * 0.7; s.trust[c.id] = v;
     const worst = () => [...s.laws].sort((a, b) => (lawOf(a.id).likes[c.id] ?? 0) - (lawOf(b.id).likes[c.id] ?? 0))[0], sore = worst();
-    if (old > HATE && v <= HATE) { mark(s, `sour:${c.id}`, `${c.name}: ${c.hate.text.toLowerCase()}`, 'bad', (sore && (lawOf(sore.id).likes[c.id] ?? 0) < 0 ? sore.ev : 0) || lately(s, ['charter'], 8)); say(s, `${c.name} se planta: ${c.hate.text.toLowerCase()}`, 'bad'); }
-    if (old < LOVE && v >= LOVE) { mark(s, `sweet:${c.id}`, `${c.name}: ${c.love.text.toLowerCase()}`, 'good', s.laws.find((l) => (lawOf(l.id).likes[c.id] ?? 0) > 0)?.ev ?? 0); say(s, `${c.name} está contigo: ${c.love.text.toLowerCase()}`, 'good'); }
+    if (old > HATE && v <= HATE) { mark(s, `sour:${c.id}`, `${c.name}: ${c.hate.text.toLowerCase()}`, 'bad', (sore && (lawOf(sore.id).likes[c.id] ?? 0) < 0 ? sore.ev : 0) || lately(s, ['charter'], 8)); say(s, `${agree(c, 'se planta', 'se plantan')}: ${c.hate.text.toLowerCase()}`, 'bad'); }
+    if (old < LOVE && v >= LOVE) { mark(s, `sweet:${c.id}`, `${c.name}: ${c.love.text.toLowerCase()}`, 'good', s.laws.find((l) => (lawOf(l.id).likes[c.id] ?? 0) > 0)?.ev ?? 0); say(s, `${agree(c, 'está contigo', 'están contigo')}: ${c.love.text.toLowerCase()}`, 'good'); }
   }
   if (s.bill && s.tick >= s.bill.at) {
     const l = lawOf(s.bill.id), v = vote(s, l); s.bill = null;

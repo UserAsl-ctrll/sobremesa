@@ -5,7 +5,6 @@ import { GAPS, newWorld, cannotPlace } from '../src/sim/world.ts';
 import { build, downgrade, lay, load, requisition, salvage, save, setGate, step, upgrade } from '../src/sim/sim.ts';
 import { at, cashTotal, has, isWater, total, D, type State } from '../src/sim/state.ts';
 import { route } from '../src/sim/path.ts';
-import { launch, synthetic, threat, useThreat } from '../src/sim/threat.ts';
 import { disperse, listen, remember } from '../src/sim/society.ts';
 
 const run = (s: State, n: number) => { for (let k = 0; k < n; k++) step(s); return s; };

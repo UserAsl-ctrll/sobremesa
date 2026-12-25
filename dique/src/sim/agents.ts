@@ -14,6 +14,7 @@ import { hourOf, nightOf, seasonOf } from './time.ts';
 import { next } from './rng.ts';
 import { place } from './world.ts';
 import { townOf } from './trade.ts';
+import { slagged } from './wild.ts';
 
 export const near = (m: { x: number; y: number }, b: { x: number; y: number; w?: number; h?: number }, r = 1.6) => m.x > b.x - r && m.y > b.y - r && m.x < b.x + (b.w ?? 1) - 1 + r && m.y < b.y + (b.h ?? 1) - 1 + r;
 
@@ -160,8 +161,8 @@ function chore(s: State, c: Citizen): number {
   }
   const can = new Map<Res, boolean>(), ok = (r: Res | null, n: number) => { if (!r || (c.carry?.res === r && c.carry.n >= n)) return true; if (!can.has(r)) can.set(r, !!nearest(s, c.x, c.y, r, n)); return can.get(r)!; };
   // Planting can wait: what is broken goes first, and what they plant on their own goes last.
-  for (const w of s.works) { const [r, n] = workCost(w); if (ok(r, n)) see(w.id, X(w.i), Y(w.i), (w.what !== 'plant' ? 62 : w.tier ? 22 : 44) - g); }
-  for (const i of hurt(s)) if (ok(Object.keys(WALLS[s.wall[i]].cost)[0] as Res, 1)) see(-i - 1, X(i), Y(i), 34 + g + s.policy[s.zone[i]].repair * 15);
+  for (const w of s.works) { const [r, n] = workCost(w); if (!slagged(s, w.i) && ok(r, n)) see(w.id, X(w.i), Y(w.i), (w.what !== 'plant' ? 62 : w.tier ? 22 : 44) - g); }
+  for (const i of hurt(s)) if (!slagged(s, i) && ok(Object.keys(WALLS[s.wall[i]].cost)[0] as Res, 1)) see(-i - 1, X(i), Y(i), 34 + g + s.policy[s.zone[i]].repair * 15);
   return best;
 }
 const hurtAt = new WeakMap<State, { t: number; l: number[] }>();

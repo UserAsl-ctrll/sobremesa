@@ -11,7 +11,9 @@ import { towns } from './towns.ts';
 import { groups } from './groups.ts';
 import { nextSize } from './hydro.ts';
 import { D, SEA, X, Y, add, at, float, get, has, isWater, newBarge, note, say, spend, unregister, use, type Barge, type Building, type Citizen, type State } from './state.ts';
+import './monsters.ts';
 import { ruin, threats } from './threat.ts';
+import { fresh } from './wild.ts';
 import { dayOf, hourOf, seasonOf } from './time.ts';
 import { ABROAD, cannotPlace, isles, person, rig, place, newWorld } from './world.ts';
 import { int, next } from './rng.ts';
@@ -283,6 +285,8 @@ function wake(o: any): State {
   o.raiders ??= []; o.prowl ??= o.tick + DAY * 3; o.front ??= 0; o.harbor ??= false; for (const g of o.barges) g.escort ??= 0;
   // Games saved before the land could come back, or before anyone had seen the platform.
   o.chapter ??= 0; o.tend ??= true; o.free ??= false; o.corp ??= null; if (!o.life) firstLife(o); if (!o.buildings.some((b: Building) => b.kind === 'platform')) rig(o);
+  // Games saved before anyone knew what lived outside.
+  if (!o.wild) { o.wild = { ...fresh(), n: Math.floor(o.tick / DAY / 3.2) }; o.omen = null; o.foes = []; o.wave = null; }
   return o as State;
 }
 

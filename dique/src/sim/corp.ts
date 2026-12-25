@@ -33,16 +33,20 @@ export function drop(s: State, id: Service, why = 0) {
   if (id === 'grid') { s.blackout = Math.max(s.blackout, DAY / 6); say(s, 'Meridiano corta el enlace: se va la luz', 'bad'); }
   if (id === 'seed') { let n = 0; for (let i = 0; i < N * N; i++) if (s.life[i] >= RENTED) { if (life(s, i) >= GREEN) n++; s.life[i] = Math.min(1, life(s, i)); } if (n) { mark(s, 'corp:wither', `La semilla alquilada caduca y mueren ${n} casillas`, 'bad', why); say(s, `La semilla caduca: se secan ${n} casillas`, 'bad'); } }
 }
+/** A siphon carries inside how the seed is made: with a few of them nobody has to be asked. */
+export const CORES = 3;
+export const cored = (s: State) => !s.free && !!s.corp && total(s, 'cores') >= CORES;
 /** Their seed, copied by hand with help from someone who remembers how it was done. From then on, all of it is yours. */
 export function cannotCopy(s: State): string {
   if (s.free) return 'Ya es vuestra';
+  if (cored(s)) return '';
   if (!rents(s, 'seed')) return 'Primero hay que tener la suya';
   if (!s.towns.some(friend) && !(known(s) && !s.pact!.gone && s.pact!.trust >= CLOSE)) return 'Hace falta alguien que sepa: gánate la amistad de una aldea o de Cabecera';
   const r = (Object.keys(COPY) as Res[]).find((q) => total(s, q) < COPY[q]!); return r ? `Faltan ${RES_INFO[r].name.toLowerCase()}` : '';
 }
 export function copy(s: State): string {
-  const why = cannotCopy(s); if (why) return why;
-  for (const r of Object.keys(COPY) as Res[]) { let n = COPY[r]!; for (const b of s.buildings) if (n > 0 && !KIND[b.kind].away) n -= use(s, b.stock, r, n); }
+  const why = cannotCopy(s), pay: Bag = cored(s) ? { cores: CORES } : COPY; if (why) return why;
+  for (const r of Object.keys(pay) as Res[]) { let n = pay[r]!; for (const b of s.buildings) if (n > 0 && !KIND[b.kind].away) n -= use(s, b.stock, r, n); }
   s.free = true; for (let i = 0; i < N * N; i++) if (s.life[i] >= RENTED) s.life[i] -= RENTED;
   s.corp!.deals = s.corp!.deals.filter((d) => d.id !== 'seed'); const ev = mark(s, 'corp:free', 'La semilla ya no es de nadie: es de todos', 'good', lately(s, ['corp:deal'], 60)); say(s, 'La semilla ya es vuestra', 'good');
   for (const d of [...s.corp!.deals]) drop(s, d.id, ev); s.corp!.sour = s.tick + DAY * 12; s.corp!.offer = 0; for (const c of s.citizens) remember(s, c, 'kept'); s.green = share(s); return '';

@@ -46,8 +46,8 @@ export const yieldOf = (s: State) => lush(s) * 40;
 /** Roots hold the rain: floods get smaller and summers keep some of the river. */
 export const roots = (s: State) => 1 - 0.4 * lush(s);
 export const shade = (s: State) => 0.5 * lush(s);
-/** Whatever lives outside smells the water too. */
-export const scent = (s: State) => (s.chapter >= 3 ? 1.2 : 1);
+/** Whatever lives outside smells it too: the greener, the more that come. */
+export const scent = (s: State) => 1 + 0.3 * lush(s);
 
 export type Service = 'seed' | 'grid' | 'watch';
 export const rents = (s: State, id: Service) => !!s.corp?.deals.some((d) => d.id === id);

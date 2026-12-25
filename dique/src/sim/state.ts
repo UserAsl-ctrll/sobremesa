@@ -12,6 +12,8 @@ export interface Building {
   floor: number;
   /** Repair this one first. */
   pin: boolean;
+  /** Since when it has spores, and how many weavers its filter will still stop. */
+  spore?: number; filter?: number;
   recipe: number; cycle: number; eff: number; power: number; present: number; staff: number; why: string;
   site: Site | null;
   /** Going up again after it fell. It loses its place in the queue once it is up. */
@@ -59,7 +61,8 @@ export interface Town { id: number; kind: TownKind; trust: number; folk: number;
 export interface Skiff { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; town: number; dock: number; people: number; sick: boolean; from: string; bag: Bag; phase: 'come' | 'wait' | 'back'; until: number; yes: boolean }
 /** People who live off what others carry. They watch from the edge until `until`, go after `prey` (a barge or a village) and leave with what is in `hold`. `sent` is the barge that goes against them and `town` the village it was added for. */
 export interface Raider { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; crew: number; hp: number; maxHp: number; prey: number; phase: 'look' | 'come' | 'away'; until: number; hold: Bag; told: boolean; sent: number; town: number; from: number; hit: number }
-export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number }
+/** `home` is where it came in. `lost`: it finds no way; `away`: it goes back; `gone`: it is no longer here, and nobody killed it; `latched`: it has hold of something; `bag`: what it has taken. */
+export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number; home: number; face?: 1 | -1; lost?: boolean; away?: boolean; gone?: boolean; latched?: boolean; bag?: Bag }
 /** Work on a tile: a road, a wall, a gate or a repair. */
 export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze' | 'plant'; i: number; tier: number; by: number }
 export interface Float { x: number; y: number; text: string; t: number; tone: 'good' | 'bad' | 'info' }
@@ -99,7 +102,11 @@ export interface State {
   side: number; news: number;
   /** When raiders may come again, when a storm seen coming will break (0 if none), and whether the barges keep to the coast. */
   prowl: number; front: number; harbor: boolean;
-  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; ev?: number } | null;
+  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number } | null;
+  /** The next raid, once the signs show: what comes, from where and when. */
+  omen: { at: number; side: number; list: string[] } | null;
+  /** What lives outside: raids so far, kinds met, what is ready for them, sluices jammed until when, toxic ground, what they dropped, the harm done this time by kind, and whether the sea has already sent its own this storm. */
+  wild: { n: number; met: string[]; ready: Record<string, number>; jam: number[]; slag: { i: number; until: number }[]; loot: { x: number; y: number; bag: Bag }[]; harm: Record<string, number>; sea: boolean };
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
   legitimacy: number;
   /** Laws in force (`ev` is their entry in the chronicle), the one being voted on, who decides, until when nothing can be changed, and what each current thinks of you. */

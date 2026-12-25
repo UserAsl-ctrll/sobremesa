@@ -44,6 +44,8 @@ export function leans(s: State, c: Citizen): string {
   return (CURRENTS.find((q) => (k ? q.kinds.includes(k) : q.jobs.includes(c.job))) ?? CURRENTS[c.id % CURRENTS.length]).id;
 }
 export const trust = (s: State, id: string) => s.trust[id] ?? 55;
+/** «Los Cimentadores se plantan», «Coro Verde se planta». */
+export const agree = (c: Current, one: string, many: string) => `${c.name} ${c.name.startsWith('Los ') ? many : one}`;
 export const LOVE = 70, HATE = 30;
 /** Which part of the city each current is, from 0 to 1. */
 export function shares(s: State): Record<string, number> {

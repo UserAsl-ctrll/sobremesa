@@ -63,4 +63,4 @@ test('both are saved whole; an older game gets a neighbour; the same orders give
   const s = pair(); run(s, 500); agree(s, river(s)!); const t = load(save(s)); run(s, 700); run(t, 700); assert.equal(save(s), save(t));
   const o = JSON.parse(save(newWorld(3))); for (const k of ['rival', 'pact', 'convoys', 'pass', 'archive']) delete o[k]; o.tick = DAY * 9 + 300; const q = load(JSON.stringify(o)); assert.equal(Math.floor(q.rival!.tick / DAY), 9); assert.ok(!known(q)); run(q, 60);
 });
-test('every page of the archive and every note can turn up', () => { for (const n of [...ARCHIVE, ...NOTES]) { const s = newWorld(1); mark(s, n.on.endsWith(':') ? `${n.on}quota` : n.on, 'x'); assert.ok(s.archive.includes(n.id) || s.notes.includes(n.id), n.id); } assert.equal(RIVAL.name, 'Cabecera'); });
+test('every page of the archive and every note can turn up', () => { for (const n of [...ARCHIVE, ...NOTES]) { const s = newWorld(1); for (const q of [...ARCHIVE, ...NOTES]) if (q.on === n.on) mark(s, n.on.endsWith(':') ? `${n.on}quota` : n.on, 'x'); assert.ok(s.archive.includes(n.id) || s.notes.includes(n.id), n.id); } assert.equal(RIVAL.name, 'Cabecera'); });

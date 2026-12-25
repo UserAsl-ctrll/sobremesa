@@ -247,9 +247,25 @@ Si la escolta gana, tardan al menos seis días en volver. Las muertes varían ta
 
 La guardia que está en el mar falta en el muro. El panel avisa si no habrá vuelto para el próximo ataque por tierra (`late`): en una partida, mandarla igual dejó el muro vacío y se perdieron dos máquinas de agua.
 
-## La amenaza se cambia entera
+## Lo que viene de fuera
 
-`threat.ts` define `ThreatAdapter` (`spawnVectors`, `attractionSignals`, `attackProfiles`, `onImpact`). Lo que hay ahora son muñecos de prueba de alambre. `useThreat(otro)` los sustituye sin tocar nada más.
+Cinco criaturas, y cada una va a por algo distinto. Todo lo que se lee y casi todos los números están en `src/data/monsters.json`.
+
+| Criatura | Va a por | Qué la frena | Quién lo paga |
+|---|---|---|---|
+| Carroñeros de ceniza | Huecos del muro; roban comida y biomasa | Cerrar el muro, dejarles cebo | El Libro Pálido |
+| Arietes de escoria | Compuertas, que dejan atrancadas y abiertas. Al caer, un charco donde nadie repara | Torres con munición, apuntalar | Los Cimentadores |
+| Tejedores de espora | Placas e invernaderos, que dejan de funcionar | Biofiltros; después, podar o esperar tres días | Coro Verde |
+| Sifones de Meridiano | La batería, y apagan los edificios de alrededor | Bajar la luz un rato | Frente Voltio |
+| Leva de marea | El puerto y, con la compuerta baja abierta, las bombas del canal | Cerrar la compuerta, armar a Los del Muelle | Los del Muelle |
+
+- **Qué los atrae** (`wild.ts`, de 0 a 1): el verde y el agua (`bio`), la luz, el ruido y las antenas de Meridiano (`net`), y la semilla alquilada, sobre todo si se debe (`trail`). Deciden quién viene y cuántos.
+- **Avisan.** Medio día antes hay huellas, humo, temblores o espuma en el mapa, y el panel «Amenazas» dice quién viene, por dónde y qué se puede preparar. La lista del aviso (`s.omen`) es la misma que ataca.
+- **Lo que sueltan** se recoge al acabar: biomasa contaminada, que limpia un digestor; chatarra y mineral; conductores y núcleos. Con tres núcleos se copia la semilla de Meridiano sin pedir permiso a nadie.
+- **Cambiarlos enteros.** `threat.ts` solo sabe de `ThreatAdapter`. `monsters.ts` es uno; `useThreat(otro)` pone otro, y así lo hacen las pruebas con sus muñecos (`test/dummies.ts`).
+- **Añadir uno:** su entrada en `monsters.json`, su dibujo en `LOOK` (`render/beasts.ts`) y, si hace algo nuevo, su caso en `monsters.ts`.
+
+Medido con un robot que no usa ninguna de las defensas nuevas, 12 ciudades de 25 días: no cae ninguna, 475 personas vivas y 220 muertes. Con los muñecos de antes eran 434 y 205.
 
 ## Simplificado a propósito en esta entrega
 

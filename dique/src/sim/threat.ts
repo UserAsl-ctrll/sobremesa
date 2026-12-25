@@ -1,6 +1,6 @@
 /**
  * What attacks is not decided here. An adapter says where it comes from, what draws it and how it hits;
- * the rest of the simulation only knows about damage to tiles. The synthetic one ships so walls can be tested today.
+ * the rest of the simulation only knows about damage to tiles. The one of the story is in monsters.ts; the tests bring their own.
  */
 import { DAY, KIND } from './data.ts';
 import { route } from './path.ts';
@@ -8,59 +8,61 @@ import { heap } from './agents.ts';
 import { fell } from './repair.ts';
 import { lately, mark } from './chronicle.ts';
 import { scent, watched } from './valley.ts';
+import { LEAD, den } from './wild.ts';
 import { shield } from './rival.ts';
 import { rule } from './rules.ts';
 import { remember } from './society.ts';
 import { D, X, Y, at, float, get, has, isWater, say, unregister, use, type Building, type Foe, type State } from './state.ts';
 import { next } from './rng.ts';
 
-export interface Profile { hp: number; speed: number; reach: number; damage: number; every: number }
+export interface Profile { hp: number; speed: number; reach: number; damage: number; every: number; /** Climbs over walls, or swims. */ way?: 'climb' | 'wade' }
+/** Somewhere to go: a building, or a place of its own with a number below zero. */
+export interface Spot { id: number; x: number; y: number; w: number; h: number }
 export interface ThreatAdapter {
   id: string;
   profiles: Record<string, Profile>;
-  /** Where they come in. */
-  spawnVectors(s: State): { x: number; y: number }[];
-  /** How much each building draws them: noise, light, heat, green. */
-  attraction(s: State, b: Building): number;
+  /** Where they come in: south, north and beach. */
+  spawnVectors(s: State, profile: string): { x: number; y: number }[];
+  /** How much each building draws them: noise, light, heat, green. Without a kind, how much it draws in all. */
+  attraction(s: State, b: Building, profile?: string): number;
   /** Which kinds make up a wave of this size. */
-  compose(size: number): string[];
+  compose(size: number, s?: State, side?: number): string[];
+  /** Where this one goes, when it is not simply to what draws it most. */
+  aim?(s: State, f: Foe): Spot | undefined;
+  /** What it does on getting there. False when it is plain damage. */
+  reach?(s: State, f: Foe, id: number): boolean;
+  force?(s: State, f: Foe, dmg: number): number;
   onImpact?(s: State, tile: number, dmg: number): void;
+  onArrival?(s: State, list: string[]): void;
+  onDeath?(s: State, f: Foe): void;
+  /** When the last one is gone. */
+  onEnd?(s: State): void;
+  tick?(s: State): void;
 }
-export const synthetic: ThreatAdapter = {
-  id: 'synthetic',
-  profiles: {
-    WallBreaker: { hp: 70, speed: 0.07, reach: 1, damage: 14, every: 12 },
-    Swarm: { hp: 24, speed: 0.13, reach: 1, damage: 4, every: 8 },
-    Siege: { hp: 90, speed: 0.05, reach: 5, damage: 22, every: 40 },
-  },
-  spawnVectors: () => [{ x: 62, y: 92 }, { x: 62, y: 22 }, { x: 82, y: 92 }],
-  attraction: (_s, b) => (KIND[b.kind].signal * (0.5 + b.eff)) + (b.tier >= 3 ? b.bio / 60 : 0),
-  compose: (n) => Array.from({ length: n }, (_, k) => (k % 5 === 4 ? 'Siege' : k % 3 === 0 ? 'WallBreaker' : 'Swarm')),
-};
-let adapter: ThreatAdapter = synthetic;
-export const useThreat = (a: ThreatAdapter) => { adapter = a; };
-export const threat = () => adapter;
+export const useThreat = (a: ThreatAdapter) => { den.is = a; };
+export const threat = () => den.is!;
 /** Noise, light and heat of the whole place. The bigger it is, the bigger what comes. */
-export const signature = (s: State) => Math.round(s.buildings.reduce((n, b) => n + (b.tier > 0 ? adapter.attraction(s, b) : 0), 0) + s.grid.burn * 0.6);
+export const signature = (s: State) => Math.round(s.buildings.reduce((n, b) => n + (b.tier > 0 ? threat().attraction(s, b) : 0), 0) + s.grid.burn * 0.6);
 
-const SIDES = ['sur', 'norte', 'lado de la playa'];
-export function launch(s: State, size: number, side = Math.floor(next(s) * 3)) {
-  const v = adapter.spawnVectors(s), o = v[side % v.length];
-  let k = 0;
-  for (const p of adapter.compose(size)) {
-    const x = o.x + (k % 4) - 2, y = o.y + Math.floor(k / 4) - 1; k++;
-    if (isWater(s, at(x, y))) continue;
-    const q = adapter.profiles[p];
-    s.foes.push({ id: s.id++, x, y, hp: q.hp, maxHp: q.hp, profile: p, path: [], repath: 0, hit: 0, born: s.tick, goal: 0 });
+export const SIDES = ['sur', 'norte', 'lado de la playa', 'mar'];
+/** They come in together. If others are already here, they join them. */
+export function launch(s: State, size: number, side = Math.floor(next(s) * 3), list = threat().compose(size, s, side)) {
+  let k = 0, first: { x: number; y: number } | undefined; const was = s.foes.length;
+  for (const p of list) {
+    const v = threat().spawnVectors(s, p), o = v[side % v.length], q = threat().profiles[p], x = o.x + (k % 4) - 2, y = o.y + Math.floor(k / 4) - 1; k++; first ??= o;
+    if (isWater(s, at(x, y)) && q.way !== 'wade') continue;
+    s.foes.push({ id: s.id++, x, y, hp: q.hp, maxHp: q.hp, profile: p, path: [], repath: 0, hit: 0, born: s.tick, goal: 0, home: at(x, y) });
   }
-  s.wave = { killed: 0, breaches: 0, total: s.foes.length, ev: mark(s, 'wave', `Atacan ${s.foes.length} por el ${SIDES[side % 3]}`, 'bad', 0, o.x, o.y) };
-  s.alarm = s.tick;
-  say(s, `Intrusión por el ${SIDES[side % 3]}`, 'bad', o.x, o.y);
+  const n = s.foes.length - was; if (!n || !first) return;
+  const ev = mark(s, 'wave', `Atacan ${n} por el ${SIDES[side]}`, 'bad', 0, first.x, first.y);
+  if (s.wave) s.wave.total += n; else s.wave = { killed: 0, breaches: 0, total: n, ev };
+  s.alarm = s.tick; threat().onArrival?.(s, list);
+  say(s, `Intrusión por el ${SIDES[side]}`, 'bad', first.x, first.y);
 }
 export function strike(s: State, i: number, dmg: number) {
   if (s.wallHp[i] <= 0) return;
   s.wallHp[i] -= s.gate[i] === 5 ? dmg * 0.5 : dmg;
-  adapter.onImpact?.(s, i, dmg);
+  threat().onImpact?.(s, i, dmg);
   impacts.push({ i, t: s.tick }); if (impacts.length > 60) impacts.shift();
   D(s).dirty.add(i);
   if (s.wallHp[i] > 0) return;
@@ -86,25 +88,36 @@ export function hurtBuilding(s: State, b: Building, dmg: number) {
   if (s.wave && b.tier && b.kind !== 'pile') s.wave.fell = (s.wave.fell ?? 0) + 1;
   fell(s, b); ruin(s, b);
 }
-function goal(s: State, f: Foe): Building | null {
-  let best: Building | null = null, v = -1e9;
-  for (const b of s.buildings) { if (b.kind === 'pile' || KIND[b.kind].away) continue; const e = adapter.attraction(s, b) * 9 - Math.hypot(b.x - f.x, b.y - f.y); if (e > v) { v = e; best = b; } }
+function goal(s: State, f: Foe): Spot | undefined {
+  const own = threat().aim?.(s, f); if (own) return own;
+  let best: Building | undefined, v = -1e9;
+  for (const b of s.buildings) { if (b.kind === 'pile' || KIND[b.kind].away) continue; const e = threat().attraction(s, b, f.profile) * 9 - Math.hypot(b.x - f.x, b.y - f.y); if (e > v) { v = e; best = b; } }
   return best;
 }
+/** The signs show a while before they do: what comes is settled then, and it does not change. */
+function foresee(s: State) {
+  if (s.omen && s.omen.at !== s.nextWave) s.omen = null;
+  if (!s.autoWaves || s.foes.length) return;
+  if (!s.omen && s.nextWave - s.tick < LEAD) s.omen = { at: s.nextWave, side: s.side, list: threat().compose(Math.round(s.waveSize * rule(s, 'attract') * shield(s) * watched(s) * scent(s)), s, s.side) };
+  if (s.omen && s.tick >= s.nextWave) { const o = s.omen; s.omen = null; launch(s, o.list.length, o.side, o.list); s.side = Math.floor(next(s) * 3); s.nextWave = s.tick + DAY * 3; }
+}
 export function threats(s: State) {
-  if (s.autoWaves && s.tick >= s.nextWave && !s.foes.length) { launch(s, Math.round(s.waveSize * rule(s, 'attract') * shield(s) * watched(s) * scent(s)), s.side); s.side = Math.floor(next(s) * 3); s.nextWave = s.tick + DAY * 3; }
+  foresee(s); threat().tick?.(s);
   if (!s.foes.length) return;
   for (const f of s.foes) {
-    const p = adapter.profiles[f.profile];
-    if (f.repath-- <= 0) { const g = goal(s, f); f.goal = g?.id ?? 0; f.path = g ? route(s, f.x, f.y, g.x, g.y, g.w, g.h, 'foe') ?? [] : []; f.repath = 45 + (f.id % 20); }
+    const p = threat().profiles[f.profile], swim = p.way === 'wade';
+    if (f.repath-- <= 0) { const g = goal(s, f), w = g && route(s, f.x, f.y, g.x, g.y, g.w, g.h, p.way ?? 'foe'); f.goal = w ? g!.id : 0; f.path = w ?? []; f.lost = !w; f.repath = 45 + (f.id % 20); }
     if (f.hit > 0) f.hit--;
+    // On its way out, and out.
+    if (f.away && !f.lost && f.path.length < 2) { f.gone = true; continue; }
     // The first closed wall ahead, within reach.
-    const wall = f.path.slice(0, p.reach).find((i) => s.wallHp[i] > 0 && s.gate[i] !== 1 && s.gate[i] !== 2);
-    const g = f.path.length <= p.reach ? get(s, f.goal) : undefined, inWay = f.path[0] !== undefined ? D(s).occ[f.path[0]] : 0;
-    if (wall !== undefined) { if (!f.hit) { strike(s, wall, p.damage); f.hit = p.every; } }
-    else if (g || inWay) { if (!f.hit) { const b = g ?? get(s, inWay); if (b) hurtBuilding(s, b, p.damage); f.hit = p.every; f.repath = Math.min(f.repath, 10); } }
+    const wall = p.way === 'climb' ? undefined : f.path.slice(0, p.reach).find((i) => s.wallHp[i] > 0 && s.gate[i] !== 1 && s.gate[i] !== 2);
+    const g = f.goal && f.path.length <= p.reach ? f.goal : 0, inWay = f.path[0] !== undefined && p.way !== 'climb' ? D(s).occ[f.path[0]] : 0, dmg = threat().force?.(s, f, p.damage) ?? p.damage;
+    if (wall !== undefined) { if (!f.hit) { strike(s, wall, dmg); f.hit = p.every; } }
+    else if (g || inWay) { if (!f.hit) { f.hit = p.every; f.repath = Math.min(f.repath, 10); if (!g || !threat().reach?.(s, f, g)) { const b = get(s, g || inWay); if (b) hurtBuilding(s, b, dmg); } } }
     else if (f.path.length) {
-      const i = f.path[0], dx = X(i) - f.x, dy = Y(i) - f.y, l = Math.hypot(dx, dy), v = p.speed / (1 + s.flood[at(Math.round(f.x), Math.round(f.y))] * 6);
+      const i = f.path[0], dx = X(i) - f.x, dy = Y(i) - f.y, l = Math.hypot(dx, dy), v = p.speed / (1 + (swim ? 0 : s.flood[at(Math.round(f.x), Math.round(f.y))] * 6));
+      if (Math.abs(dx - dy) > 0.01) f.face = dx - dy > 0 ? 1 : -1;
       if (l < v) { f.x = X(i); f.y = Y(i); f.path.shift(); } else { f.x += (dx / l) * v; f.y += (dy / l) * v; }
     }
     for (const c of s.citizens) if (!f.hit && !(c.act === 'rest' && c.home) && Math.abs(c.x - f.x) + Math.abs(c.y - f.y) < 1.4) { c.health -= p.damage; f.hit = p.every; }
@@ -114,15 +127,15 @@ export function threats(s: State) {
     if (f && has(b.stock, 'ammo') >= 1) { use(s, b.stock, 'ammo', 1); f.hp -= 15 * (b.tier >= 3 ? 1.4 : 1); shots.push({ x: b.x, y: b.y, u: f.x, v: f.y, t: s.tick }); if (shots.length > 40) shots.shift(); } else if (f) b.why = 'Sin munición';
   }
   if (s.tick % 14 === 0) for (const c of s.citizens) if (c.job === 'guard') { const f = s.foes.find((q) => Math.hypot(q.x - c.x, q.y - c.y) < 4.5); if (f) { f.hp -= 9; shots.push({ x: c.x, y: c.y, u: f.x, v: f.y, t: s.tick }); } }
-  for (const f of s.foes) if (f.hp <= 0 && s.wave) s.wave.killed++;
-  // What finds nothing to do goes back after a day.
-  s.foes = s.foes.filter((f) => f.hp > 0 && s.tick - f.born < DAY);
+  for (const f of s.foes) if (f.hp <= 0 && !f.gone) { if (s.wave) s.wave.killed++; threat().onDeath?.(s, f); }
+  // What finds nothing to do goes back after a day, and sooner if there is no way in.
+  s.foes = s.foes.filter((f) => f.hp > 0 && !f.gone && s.tick - f.born < (f.lost ? DAY / 3 : DAY));
   if (!s.foes.length && s.wave) {
-    const w = s.wave; s.wave = null;
+    const w = s.wave, took = Math.round(w.took ?? 0); s.wave = null; threat().onEnd?.(s);
     // Those who found nothing to take come back with more. Those who did, with the same: a city that has been hit gets room to stand up again.
-    if (s.autoWaves && !w.fell) s.waveSize = Math.min(30, s.waveSize * 1.18 + signature(s) / 60);
+    if (s.autoWaves && !w.fell && !took) s.waveSize = Math.min(30, s.waveSize * 1.18 + signature(s) / 60);
     if (!w.breaches) { const ev = mark(s, 'held', 'El muro aguanta', 'good', w.ev ?? 0); for (const c of s.citizens) remember(s, c, 'held', ev); }
-    say(s, w.fell ? `${w.fell === 1 ? 'Un edificio' : `${w.fell} edificios`} en ruinas. El próximo ataque no será mayor` : w.breaches ? `Rechazados con ${w.breaches === 1 ? 'una brecha' : `${w.breaches} brechas`}` : 'El muro ha aguantado', w.fell ? 'bad' : w.breaches ? 'info' : 'good');
+    say(s, took ? `Se van con ${took} de comida${w.breaches ? ' y dejan el muro abierto' : ''}` : w.fell ? `${w.fell === 1 ? 'Un edificio' : `${w.fell} edificios`} en ruinas. El próximo ataque no será mayor` : w.breaches ? `Rechazados con ${w.breaches === 1 ? 'una brecha' : `${w.breaches} brechas`}` : 'El muro ha aguantado', w.fell || took ? 'bad' : w.breaches ? 'info' : 'good');
   }
 }
 /** Only for drawing. */

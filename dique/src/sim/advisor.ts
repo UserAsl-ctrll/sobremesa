@@ -11,15 +11,18 @@ import { members, met, strikers, wants, way } from './groups.ts';
 import { lost } from './flood.ts';
 import { remedy } from './society.ts';
 import { REACH, outlook, surging, users } from './hydro.ts';
-import { CURRENTS, HATE, trust } from './rules.ts';
+import { CURRENTS, HATE, agree, trust } from './rules.ts';
 import { RIVAL, WARY, drying, known } from './rival.ts';
 import { bill } from './corp.ts';
 import { GOAL } from './valley.ts';
+import { cannotReady } from './monsters.ts';
+import { SIDES } from './threat.ts';
+import { BEASTS, coming, mouldy, roll, type BeastId } from './wild.ts';
 import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
-import { X, Y, has, type Building, type Fallen, type State } from './state.ts';
+import { X, Y, has, total, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -52,13 +55,18 @@ export function tips(s: State): Tip[] {
   if (s.foes.length) {
     const f = s.foes[0];
     if (openGate(s)) add({ id: 'gate', urg: 100, text: 'Entran por las puertas abiertas', do: 'Cerrar puertas', order: 'close', x: f.x, y: f.y });
-    else add({ id: 'wave', urg: 80, text: `${s.foes.length} intrusos contra el muro`, do: 'Ver', x: f.x, y: f.y });
+    else add({ id: 'wave', urg: 80, text: s.foes.every((q) => q.away) ? 'Se retiran' : `Atacan ${roll(s.foes.filter((q) => !q.away).map((q) => q.profile))}`, ...(s.foes.some((q) => !q.away && !cannotReady(s, q.profile as BeastId)) ? { do: 'Qué hacer', panel: 'wild' as const } : { do: 'Ver', x: f.x, y: f.y }) });
     const t = s.buildings.find((b) => b.kind === 'tower' && b.tier > 0 && has(b.stock, 'ammo') < 1);
     if (t) add({ id: 'dry', urg: 85, text: count(s, 'armory') ? 'Una torre no tiene munición' : 'Torre sin munición: nadie la fabrica', do: count(s, 'armory') ? 'Ver' : 'Armería', build: count(s, 'armory') ? undefined : 'armory', x: t.x, y: t.y });
   } else {
     let shut = -1; for (let i = 0; i < s.gate.length; i++) if (s.gate[i] >= 4) shut = i;
     if (shut >= 0 && !s.shut) add({ id: 'shut', urg: 60, text: 'Las puertas siguen cerradas: los carros dan un rodeo', do: 'Abrir puertas', order: 'open' });
   }
+  // The signs, while there is still something to be done about them.
+  const o = coming(s)[0], kinds = o ? BEASTS.filter((b) => o.list.includes(b.id)) : [];
+  if (o && !s.foes.length && kinds.some((b) => !cannotReady(s, b.id))) add({ id: `omen${o.at}`, urg: 72.5, text: `${(kinds.at(-1) ?? BEASTS[0]).sign}. En ${hours((o.at - s.tick) / DAY)} llegan ${roll(o.list)} por el ${SIDES[o.side]}`, do: 'Prepararse', panel: 'wild' });
+  const mould = mouldy(s); if (mould.length) add({ id: `spore${mould.length}`, urg: mould.some((b) => b.kind === 'greenhouse') ? 70.5 : 60.5, text: mould.length === 1 ? `Esporas en ${the(mould[0].kind)}: no funciona` : `Esporas en ${mould.length} edificios: no funcionan`, do: mould.length === 1 ? 'Ver' : 'Decidir', ...(mould.length === 1 ? { see: mould[0].id } : { panel: 'wild' as const }) });
+  const dirty = total(s, 'tainted'); if (dirty > 14 && !count(s, 'digester')) add({ id: 'tainted', urg: 45, text: `Hay ${Math.round(dirty)} de biomasa contaminada y nadie la limpia`, do: 'Digestor', build: 'digester' });
   if (s.unrest.stage >= 1) add({ id: 'unrest', urg: 40 + s.unrest.stage * 12, text: `${UNREST[s.unrest.stage].name}: ${UNREST[s.unrest.stage].text.toLowerCase()}`, do: 'Qué les pasa', panel: 'people' });
   for (const g of s.groups) {
     const n = members(s, g).length, name = TOPICS[g.topic].name, id = `group${g.id}${g.phase}`, x = X(g.site), y = Y(g.site), share = n / Math.max(1, s.citizens.length);
@@ -106,7 +114,7 @@ export function tips(s: State): Tip[] {
   // The open sea: who is coming, and what is about to blow.
   const r = s.raiders.find((q) => q.phase !== 'away' && !q.told); if (r) add({ id: `raid${r.id}${r.prey}`, urg: 77, text: `Saqueadores a por ${preyName(s, r)}. Llegan en ${hours(comes(s, r) / DAY)}`, do: 'Contestar', raid: r.id });
   if ((s.front || s.storm > 120) && !s.harbor && s.barges.some((g) => goesOut(s, g))) add({ id: `front${s.front}`, urg: 74, text: s.front ? `Llega un temporal en ${hours((s.front - s.tick) / DAY)}. Las barcazas perderán carga` : 'Hay temporal y las barcazas pierden carga', do: 'A puerto', order: 'harbor' });
-  const side = warned(s); if (side >= 0) add({ id: `warn${s.nextWave}`, urg: 60, text: `Farallón avisa: en ${hours((s.nextWave - s.tick) / DAY)} vendrán por ${['el sur', 'el norte', 'la playa'][side]}`, do: 'Ver', ...[{ x: 62, y: 78 }, { x: 62, y: 38 }, { x: 82, y: 76 }][side] });
+  const side = s.omen ? -1 : warned(s); if (side >= 0) add({ id: `warn${s.nextWave}`, urg: 60, text: `Farallón avisa: en ${hours((s.nextWave - s.tick) / DAY)} vendrán por ${['el sur', 'el norte', 'la playa'][side]}`, do: 'Ver', ...[{ x: 62, y: 78 }, { x: 62, y: 38 }, { x: 82, y: 76 }][side] });
   // Barges: one that cannot go on, a queue, and a far shop that could be served by water.
   const held = s.barges.find((g) => g.on && (g.stuck === 'open' || g.stuck === 'way' || g.stuck === 'dry' || g.stuck === 'route'));
   if (held && !s.surge) add({ id: `boat${held.id}${held.stuck}`, urg: 56, text: `Barcaza parada. ${doing(s, held)}`, ...(held.stuck === 'open' || held.stuck === 'dry' ? { do: 'Ver las compuertas', panel: 'canal' as const } : { do: 'Ver la ruta', barge: held.id }), x: held.x, y: held.y });
@@ -134,7 +142,7 @@ export function tips(s: State): Tip[] {
   if (s.corp?.offer) add({ id: `sell${s.corp.offer}`, urg: 63, text: `Meridiano quiere comprar el valle. Esperan ${hours((s.corp.offer - s.tick) / DAY)}`, do: 'Contestar', panel: 'corp' });
   if (s.corp?.deals.length && s.treasury < bill(s)) add({ id: 'bill', urg: 68, text: `Mañana Meridiano cobra ${bill(s)} y no hay bastante`, do: 'Ver', panel: 'corp' });
   const sour = CURRENTS.find((c) => trust(s, c.id) <= HATE + 6);
-  if (sour) add({ id: `sour${sour.id}`, urg: 57, text: trust(s, sour.id) <= HATE ? `${sour.name}: ${sour.hate.text.toLowerCase()}` : `${sour.name} está a punto de plantarse`, do: 'Ver las leyes', panel: 'laws' });
+  if (sour) add({ id: `sour${sour.id}`, urg: 57, text: trust(s, sour.id) <= HATE ? `${sour.name}: ${sour.hate.text.toLowerCase()}` : agree(sour, 'está a punto de plantarse', 'están a punto de plantarse'), do: 'Ver las leyes', panel: 'laws' });
   const none = s.buildings.filter((b) => b.why === 'Sin nadie' && b.staff === 0).length;
   if (none > 1) add({ id: 'hands', urg: 38, text: `${none} edificios sin nadie dentro`, do: 'Repartir manos', panel: 'people' });
   return l.sort((a, b) => b.urg - a.urg);

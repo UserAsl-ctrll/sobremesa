@@ -1,6 +1,6 @@
 /** The valley, the people of the world and the book that keeps it all. */
 import { DAY, KIND, SEASONS } from '../sim/data.ts';
-import { COPY, CORP, OFFER, SERVICES, angry, bill, cannotCopy, met, priceOf } from '../sim/corp.ts';
+import { CORES, COPY, cored, CORP, OFFER, SERVICES, angry, bill, cannotCopy, met, priceOf } from '../sim/corp.ts';
 import { PLANT } from '../sim/green.ts';
 import { known } from '../sim/rival.ts';
 import type { State } from '../sim/state.ts';
@@ -9,6 +9,7 @@ import { friend } from '../sim/trade.ts';
 import { CHAPTERS, FACTIONS, GOAL, lush, rents, roots, share, yieldOf } from '../sim/valley.ts';
 import { bag, bar, button, head, icon, num, part, pct } from './kit.ts';
 import { feel } from './rival.ts';
+import { bestiary } from './wild.ts';
 import { archive, notes } from './story.ts';
 
 /** How fast it goes, in words, and what is holding it back. */
@@ -38,7 +39,7 @@ export function corp(s: State): string {
   return head(CORP.name, mad ? `No os venden nada en ${hours((c.sour - s.tick) / DAY)}` : due ? `Os cobra ${due} cada mañana` : 'La tecnología, a cuota') + `<section><p>${CORP.text}</p></section>`
     + (c.offer ? part('Quieren el valle', `<p>Pagan ${OFFER} ahora mismo. A cambio, todo el verde de fuera del muro pasa a ser suyo: deja de contar para el pacto y empezáis a pagar la semilla.</p><p class="dim">Esperan ${hours((c.offer - s.tick) / DAY)}.</p><div class="row">${button('unsold', 'No se vende', { kind: 'main' })}${button('sold', `Vender por ${OFFER}`, { kind: 'warn' })}</div>`) : '')
     + part('Lo que alquilan', SERVICES.map((q) => { const on = rents(s, q.id), own = q.id === 'seed' && s.free; return `<div class="serve ${on ? 'mine' : ''}"><h4>${q.name}<span>${own ? 'Ya no hace falta' : `${priceOf(s, q.id)} al día`}</span></h4><p>${q.text}.</p><p class="dim">${q.catch}.</p>${own ? '' : button(on ? 'unhire' : 'hire', on ? 'Dejar de pagar' : 'Contratar', { v: q.id, off: !on && (mad || s.treasury < priceOf(s, q.id)) })}</div>`; }).join('') + `<p class="dim">Cada día sube un 3 %. Si faltas dos mañanas, lo cortan todo. En la caja hay ${num(s.treasury)}.</p>`)
-    + part('Hacerla vuestra', s.free ? '<p class="pos">La semilla es vuestra. Se extiende un 25 % más deprisa y nadie os la puede quitar.</p>' : `<p>Con ayuda de quien aún sabe, se puede copiar su semilla. Todo lo suyo pasa a ser vuestro, se extiende un 25 % más deprisa, y ${CORP.name} no os lo perdona en doce días.</p><p>${bag(COPY)}</p><div class="opt">${button('copyseed', 'Copiar la semilla', { off: !!no, kind: no ? undefined : 'main' })}<small>${no || 'Tenéis todo lo que hace falta'}</small></div>`);
+    + part('Hacerla vuestra', s.free ? '<p class="pos">La semilla es vuestra. Se extiende un 25 % más deprisa y nadie os la puede quitar.</p>' : `<p>Con ayuda de quien aún sabe, o con tres núcleos de sifón, se puede copiar su semilla. Todo lo suyo pasa a ser vuestro, se extiende un 25 % más deprisa, y ${CORP.name} no os lo perdona en doce días.</p><p>${bag(cored(s) ? { cores: CORES } : COPY)}</p><div class="opt">${button('copyseed', 'Copiar la semilla', { off: !!no, kind: no ? undefined : 'main' })}<small>${no || (cored(s) ? `Con ${CORES} núcleos de sifón no hace falta nadie más` : 'Tenéis todo lo que hace falta')}</small></div>`);
 }
 
 /** The book: the way here, everyone in it, what was found written, and what is really known. */
@@ -46,4 +47,5 @@ export const codex = (s: State, fact: string): string => head('Códice', `Día $
   + `<section><p class="lead">La humanidad no desapareció porque el planeta se volviera inhabitable. Desapareció porque destruyó lo que le permitía vivir en él.</p></section>`
   + part('El camino', `<ul class="leafs">${CHAPTERS.map((c, i) => `<li class="${i < s.chapter ? 'was' : i === s.chapter ? 'now' : ''}"><b>${i + 1}. ${i > s.chapter + 1 ? '…' : c.name}</b>${i <= s.chapter ? c.text : i === s.chapter + 1 ? `Empieza cuando el ${pct(c.at)} del valle esté vivo` : ''}</li>`).join('')}</ul>`)
   + part('Quién es quién', `<ul class="list">${FACTIONS.map((f) => `<li><button data-a="note" data-v="f-${f.id}" aria-expanded="${fact === `f-${f.id}`}"><i class="dot" style="background:${f.color}"></i><span>${f.name}</span><em>${f.trade}</em></button>${fact === `f-${f.id}` ? `<div class="dag"><p>${f.text}</p></div>` : ''}</li>`).join('')}</ul>`)
+  + bestiary(s, fact)
   + (archive(s, fact) || part('El archivo', '<p class="dim">Lo que quedó escrito del mundo de antes. Aparece cuando algo parecido vuelve a pasar.</p>')) + notes(s, fact);
