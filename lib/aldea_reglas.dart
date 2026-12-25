@@ -1037,7 +1037,6 @@ class Aldea {
 
   Casa? _casa(Edificio e) => casas.where((c) => c.que == e && c.hecha).firstOrNull;
   Casa? get _obra => casas.where((c) => c.enObra).firstOrNull;
-  Punto _junto(Edificio e) => _cerca(_casa(e)?.sitio ?? centro, 1.4);
 
   /// Delante de la puerta de un edificio, o junto al fuego si no hay.
   Punto _ante(Edificio e, Persona p) => _casa(e) == null ? _alFuego(p) : Punto(_casa(e)!.sitio.x - .9 + p.id % 4 * .6, _casa(e)!.sitio.y + 1.9);
@@ -1067,7 +1066,7 @@ class Aldea {
         Hace.afan => _lugarAfan(p),
         Hace.escuela => _pupitre(p),
         Hace.protesta => _cerca(plaza, 2.6),
-        Hace.encierro => hay(Edificio.calabozo) ? _junto(Edificio.calabozo) : camaDe(p),
+        Hace.encierro => _enCelda(p) ?? camaDe(p),
         Hace.pelea => guerra ? _contrario(p) ?? _cerca(puertaSur, 3) : _puesto(p),
         Hace.entrega => _cerca(despensa, .7),
         Hace.trabaja => p.carga >= cupo(p.oficio!) ? _cerca(despensa, .7) : _tajo(p),

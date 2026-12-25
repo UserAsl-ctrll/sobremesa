@@ -223,14 +223,17 @@ class Mundo extends ChangeNotifier {
     return Punto(b.x + (s.x - b.x) * parte, b.y + (s.y - b.y) * parte);
   }
 
+  /// ¿Está en la cama? Quien cumple encierro, también, de noche.
+  bool acostada(Persona p) => p.hace == Hace.duerme || p.hace == Hace.cama || p.hace == Hace.encierro && a.deNoche && a.hay(Edificio.calabozo);
+
   /// La casa y la cama de quien está acostado bajo techo: dónde tiene la cabeza y hacia dónde los pies.
   (Casa, Offset, double)? camaDe(Persona p) {
-    if (p.hace != Hace.duerme && p.hace != Hace.cama || p.destino != null && p.sitio.a(p.destino!) > .2) return null;
+    if (!acostada(p) || p.destino != null && p.sitio.a(p.destino!) > .2) return null;
     final h = a.casas.where((h) => h.hecha && h.que != Edificio.hoguera && (h.sitio.x - p.sitio.x).abs() < 1.5 && (h.sitio.y - p.sitio.y).abs() < 1.5).firstOrNull;
     if (h == null) return null;
     final l = Estampa.camasDe(_piezaDe(h)), giro = giroDe(h.que, h.parcela);
     if (l.isEmpty) return null;
-    final k = h.que == Edificio.enfermeria ? [for (final q in a.gente) if (q.hace == Hace.cama) q].indexOf(p) : p.plaza;
+    final k = h.que == Edificio.enfermeria || h.que == Edificio.calabozo ? [for (final q in a.gente) if (q.hace == p.hace) q].indexOf(p) : p.plaza;
     var (o, g) = l[max(0, k) % l.length];
     // Con literas hay más gente que camas: a quien le toca abajo se le ve a los pies.
     if (k >= l.length) o += Offset.fromDirection(g, .45);
@@ -581,7 +584,7 @@ class MapaPintor extends CustomPainter {
     for (final p in a.gente) {
       final o = m.sitioDe(p);
       if (!ve(o)) continue;
-      final va = p.destino != null && p.sitio.a(p.destino!) > .2, cama = !va && (p.hace == Hace.duerme || p.hace == Hace.cama), casa = a.casas.where((h) => h.hecha && h.que != Edificio.hoguera && bajo(h, p.sitio)).firstOrNull;
+      final va = p.destino != null && p.sitio.a(p.destino!) > .2, cama = !va && m.acostada(p), casa = a.casas.where((h) => h.hecha && h.que != Edificio.hoguera && bajo(h, p.sitio)).firstOrNull;
       final pinta = Pinta.de(p), pie = m.zancada(p.id, o, dt);
       if (cama) {
         final techo = m.camaDe(p), giro = techo?.$3 ?? (p.id.isOdd ? pi : 0.0);

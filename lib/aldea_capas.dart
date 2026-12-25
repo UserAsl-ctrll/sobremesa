@@ -509,6 +509,7 @@ extension _Capas on MapaPintor {
     double lumbre(Casa x) {
       if (!x.hecha || a.madera <= 0 || x.que == Edificio.hoguera) return 0;
       if (x.que == Edificio.torre || x.que == Edificio.enfermeria && a.gente.any((p) => p.hace == Hace.cama)) return .9;
+      if (x.que == Edificio.calabozo && a.gente.any((p) => p.hace == Hace.encierro)) return .6;
       if (x.camas == 0) return h < 21 && h > 6 ? .8 : .12;
       final l = a.gente.where((p) => p.hogar == x.parcela);
       return l.isEmpty ? 0 : l.every((p) => p.hace == Hace.duerme) ? .4 : .95;

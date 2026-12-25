@@ -557,6 +557,16 @@ extension Evolucion on Aldea {
     return Punto(c.sitio.x + (c.parcela % 3 == 0 ? x : -x), c.sitio.y + .3 + k ~/ 2 * .38);
   }
 
+  bool get deNoche => hora >= 22 || hora < 7;
+
+  /// Las tres celdas del calabozo, donde las dibuja `calabozo`, en el pintor. De vez en cuando se dan un paseo: tres pasos.
+  Punto? _enCelda(Persona p) {
+    final c = _casa(Edificio.calabozo);
+    if (c == null) return null;
+    final n = [for (final q in gente) if (q.hace == Hace.encierro) q].indexOf(p);
+    return Punto(c.sitio.x + (max(0, n) % 3 - 1) * .92 + (deNoche ? 0 : (paso ~/ 5 + p.id) % 3 - 1) * .18, c.sitio.y - .66);
+  }
+
   /// Quien está peor tiene cama en la enfermería.
   Punto? _camilla(Persona p) {
     final c = _casa(Edificio.enfermeria);

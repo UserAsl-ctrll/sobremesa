@@ -45,8 +45,8 @@ for n in (1,2,3):
     for q in ('','z'):
         if n==1 and q: continue
         for k,f in (('almacen',almacen),('taller',taller),('enfermeria',enfermeria),('escuela',escuela)): casa(f'{k}{n}{q}',lambda L,f=f,n=n,q=q:f(L,n,0,bool(q)))
-        casa(f'huerto{n}{q}',lambda L,n=n,q=q:huerto(L,n,0,bool(q)),.15)
-    casa(f'torre{n}',lambda L,n=n:torre(L,n),2.15,4.6)
+        casa(f'huerto{n}{q}',lambda L,n=n,q=q:huerto(L,n,0,bool(q)),.15 if n<3 else .7)
+    casa(f'torre{n}',lambda L,n=n:torre(L,n),(2.6,3.1,2.55)[n-1],4.6)
 for v in range(4): casa(f'tienda{v}',lambda L,v=v:tienda_de(L,v),.5,4.6)
 casa('calabozo1',calabozo);pieza('hoguera1',3.2,3.2,hoguera,46)
 for k in range(4): casa(f'obra{k}',lambda L,k=k:obra(L,k),1.15 if k else .7)

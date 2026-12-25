@@ -83,7 +83,7 @@ void main() {
   });
 
   test('cada cual tiene su cama dibujada, y ninguna se pisa con otra', () {
-    for (final (e, n, son) in [(Edificio.tienda, 1, 4), (Edificio.cabana, 1, 6), (Edificio.cabana, 2, 8), (Edificio.cabana, 3, 12), (Edificio.enfermeria, 1, 4), (Edificio.enfermeria, 2, 5), (Edificio.enfermeria, 3, 6)]) {
+    for (final (e, n, son) in [(Edificio.tienda, 1, 4), (Edificio.cabana, 1, 6), (Edificio.cabana, 2, 8), (Edificio.cabana, 3, 12), (Edificio.enfermeria, 1, 4), (Edificio.enfermeria, 2, 5), (Edificio.enfermeria, 3, 6), (Edificio.calabozo, 1, 3)]) {
       for (var k = 0; k < parcelas.length; k++) {
         final l = [for (final (o, _) in Estampa.camasDe(casa(e, n, k))) o];
         final (a, b) = planta(e, n);
