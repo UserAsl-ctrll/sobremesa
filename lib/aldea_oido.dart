@@ -110,6 +110,11 @@ class _Golpes {
       final f = llega(donde);
       if (f <= .05) continue;
       _ultimo = r;
+      // Las paladas suenan a nieve, o a tierra.
+      if (o == Oficio.constructor && a.casas.any((h) => !h.hecha && h.avance < Casa.limpiar && (deP(h.sitio) - donde).distance < 3)) {
+        _uno(m.nevada ? 'nieve' : 'tierra', 4, f * .8);
+        break;
+      }
       final (n, x) = switch (o) { Oficio.lenador => ('hacha', .8), Oficio.cantero => ('pico', .7), Oficio.herrero => ('yunque', .6), Oficio.carnicero => ('hacha', .4), _ => ('martillo', .6) };
       _uno(n, 3, f * x);
       break;

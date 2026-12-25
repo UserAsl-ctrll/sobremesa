@@ -228,7 +228,7 @@ extension Hordas on Aldea {
     final arsenal = [for (final a in Arma.values.reversed) for (var k = 0; k < min(99, armas[a] ?? 0); k++) a];
     final rabia = tiene(Ventaja.venganza) && paso - (marcas['caido'] ?? -999) < 60 ? 2 : 1;
     for (final (k, p) in pelean.indexed) {
-      final a = arsenal[min(k, arsenal.length - 1)], alcance = a.alcance + (hay(Edificio.torre) ? 1 + .5 * _nivel(Edificio.torre) : 0) + 1 + (tiene(Ventaja.punteria) ? 2 : 0), x = _masCerca(p.sitio, p.sitio, alcance);
+      final a = arsenal[min(k, arsenal.length - 1)], alcance = a.alcance + (hay(Edificio.torre) ? 1 + .5 * _nivel(Edificio.torre) + (casas.any((c) => c.que == Edificio.torre && c.hecha && c.sitio.a(centro) > 10.4) ? .5 : 0) : 0) + 1 + (tiene(Ventaja.punteria) ? 2 : 0), x = _masCerca(p.sitio, p.sitio, alcance);
       final juntos = bandera != null && p.sitio.a(bandera!) < 6 || bandera2 != null && p.sitio.a(bandera2!) < 6;
       if (x == null || !_pasa(.3 * (juntos ? 1.35 : 1) * (aconseja(Bando.firmes) ? 1.2 : 1) * (.6 + .4 * p.sabe(Oficio.guardia)))) continue;
       disparos.add((p.sitio, x.sitio, a, paso));

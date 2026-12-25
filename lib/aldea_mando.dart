@@ -8,16 +8,17 @@ part of 'aldea.dart';
 /// Salen una vez, cuando toca, y se pueden releer en «Cómo se juega». El orden no se cambia: se guarda cuáles se han visto por su puesto.
 /// Para añadir uno, al final: icono, título, texto y cuándo.
 final _consejos = <(String, String, String, bool Function(Aldea))>[
-  ('i_puerta', 'Hay gente perdida', 'Los bocadillos del bosque son de los vuestros. Toca uno y manda a alguien, o ve tú.', (a) => a.perdidos.isNotEmpty && a.hay(Edificio.hoguera)),
-  ('i_obra', 'Esto crece como tú digas', 'Toca un edificio para ver qué hace y quién vive dentro. En «Más» eliges qué se levanta.', (a) => a.casas.where((c) => c.hecha).length > 2),
+  ('i_puerta', 'Hay gente perdida', 'Los bocadillos del bosque son de los vuestros. Toca uno y manda a alguien, o ve tú.', (a) => a.perdidos.isNotEmpty),
+  ('i_obra', 'Esto crece como tú digas', 'Toca un solar libre y elige qué levantar. Toca un edificio para ver qué hace y quién vive dentro.', (a) => a.casas.where((c) => c.hecha).length > 2),
   ('i_calavera', 'De noche viene algo', 'Tienes tres órdenes. La bandera junta a quien pelea donde tú digas. El fuego quema a quien lo pise. La campana levanta a todo el mundo, y mañana te lo recordarán.', (a) => a.ataque),
-  ('i_oficio', 'Dos cosas van primero', 'En «Más», Economía, eliges las dos cosas en las que se vuelca la aldea. Quién hace qué lo arreglan entre ellos.', (a) => a.dia >= 2 && !a.ataque),
+  ('i_oficio', 'Dos cosas van primero', 'Arriba están el fuego, la comida, el techo y la confianza. Toca uno y ponlo por delante. Caben dos: lo demás se resiente.', (a) => a.dia >= 2 && !a.ataque),
   ('i_mundo', 'El valle es grande', 'Aléjate con dos dedos. Hay sitios donde buscar, otras aldeas y alguna cosa rara. Toca y manda gente, o ve en persona.', (a) => !a.fundando),
   ('i_aviso', 'Se ve venir una horda', 'La flecha roja dice por dónde. Hay hasta la noche para reforzar ese lado y clavar la bandera.', (a) => a.hordaCerca != null),
   ('amor', 'Se acuerdan de todo', 'Lo que prometes, lo que perdonas y a quién ayudas queda apuntado, y se comenta. Quien te quiere te avisa. Quien no, un día actúa.', (a) => a.dia >= 4),
   ('i_idea', 'Aprenden de verdad', 'Cada minion prueba, compara y copia a quien le va bien. «Bien hecho» y «Así no» cambian lo que hará la próxima vez.', (a) => a.dia >= 5),
-  ('i_gente', 'Ya hay bandos', 'Quienes piensan parecido se juntan y piden cosas. Contentar a unos molesta a otros. Están en «Más», Gente.', (a) => a.conocidas.isNotEmpty),
+  ('i_gente', 'Ya hay bandos', 'Quienes piensan parecido se juntan y piden cosas. Contentar a unos molesta a otros. Están en el botón de las tres rayas, Gente.', (a) => a.conocidas.isNotEmpty),
   ('i_ley', 'Tú pones las normas', 'Raciones, castigos, jornada… En democracia te las pueden tumbar. En dictadura nadie te dirá la verdad.', (a) => a.dia >= 7),
+  ('i_sol', 'Solo mirar', 'Toca la nieve y se van los mandos. Toca otra vez y vuelven. Para encontrarte, la corona.', (a) => a.paso > 60 && !a.ataque),
 ];
 
 class _Consejo extends StatelessWidget {
@@ -47,32 +48,23 @@ class _Consejo extends StatelessWidget {
 
 // ---------------------------------------------------------------- Lo que se persigue
 
-/// El objetivo de ahora, en una línea. Al tocarlo, todo lo demás.
+/// El objetivo de ahora: un disco con lo que se lleva hecho. Al tocarlo, todo lo demás.
 class _Meta extends StatelessWidget {
   const _Meta(this.a, this.alTocar);
   final Aldea a;
-  final VoidCallback alTocar;
+  final VoidCallback? alTocar;
   @override
   Widget build(BuildContext context) {
-    final o = a.objetivo;
+    final o = a.objetivo, horda = a.hordaCerca != null && !a.fundando;
     if (o == null) return const SizedBox();
-    return Tecla(
-      key: const ValueKey('objetivo'),
-      dice: '${o.titulo}. ${o.texto}',
-      relleno: const EdgeInsets.fromLTRB(16, 5, 14, 6),
-        color: Tono.tablero,
-      alTocar: alTocar,
-      child: ExcludeSemantics(
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(o.titulo, style: ax(Letra.boton, color: Tono.crema))),
-              if (o.avance case final x?) Padding(padding: const EdgeInsets.only(top: 3), child: _barra(x.clamp(0, 1), color: a.hordaCerca != null && !a.fundando ? rojoA : brasa, alto: 8)),
-            ]),
-          ),
-          const SizedBox(width: 10),
-          const Icono('i_mas', 20, Tono.crema),
-        ]),
+    return Semantics(
+      button: true,
+      label: '${o.titulo}. ${o.texto}',
+      child: GestureDetector(
+        key: const ValueKey('objetivo'),
+        behavior: HitTestBehavior.opaque,
+        onTap: alTocar,
+        child: SizedBox.square(dimension: 48, child: CustomPaint(painter: _AroPintor(o.avance?.clamp(0, 1) ?? 0, horda, false), child: Center(child: Icono(horda ? 'i_calavera' : a.pesquisa ? 'i_puerta' : a.fundando ? 'v_escudo' : 'i_libro', 24)))),
       ),
     );
   }
@@ -283,11 +275,13 @@ Widget _barraMuro(Aldea a, {required void Function(Proyecto) alPedir, required V
 String _cuesta(Proyecto p) => p.muro ? 'Se paga tronco a tronco.' : 'Cuesta ${p.madera} de madera${p.piedra > 0 ? ' y ${p.piedra} de piedra' : ''}.';
 
 /// Qué se levanta ahora. Lo que se pide va antes que nada; si no se pide, eligen ellos.
-Future<void> _panelObras(BuildContext context, Aldea a) => _panel(context, '¿Qué levantamos?', (x, pinta) => [
+Future<Proyecto?> _panelObras(BuildContext context, Aldea a) => _panel<Proyecto>(context, '¿Qué levantamos?', (x, pinta) => [
       Text(a.fundando ? 'Se hará en el orden que digas.' : 'Hay ${a.maderaLibre.floor()} de madera y ${a.piedra.floor()} de piedra para obras. Lo que pidas va lo primero.', style: ax(Letra.texto)),
       for (final p in a.opcionesObra) ...[
         const SizedBox(height: 10),
         Boton(p.nombre, () {
+          // Lo nuevo hay que ponerlo en algún sitio: eso se hace en el mapa.
+          if (p.que != null && a.pedido != p.clave) return Navigator.pop(x, p);
           _toque('martillo1');
           a.pedido == p.clave ? a.sinPedido() : a.pide(p);
           pinta();

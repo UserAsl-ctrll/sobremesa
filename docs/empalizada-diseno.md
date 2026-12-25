@@ -7,12 +7,12 @@ El código manda: si este documento y el código no dicen lo mismo, se corrige e
 ## Seis ideas que lo deciden todo
 
 1. **Se mira antes que se lee.** Si algo pasa en la aldea, se ve en el mapa: quién duerme al raso, cuánta leña hay, qué muro falta. El panel lo explica después.
-2. **Tú gobiernas, ellos viven.** Un botón solo existe si la decisión es de quien gobierna: economía, leyes, máquinas, expediciones y respuestas. Tú dices qué obra va primero; el sitio, las manos y las relaciones son cosa suya.
+2. **Tú gobiernas, ellos viven.** Un botón solo existe si la decisión es de quien gobierna: economía, leyes, máquinas, expediciones y respuestas. Tú dices qué se levanta y dónde; las manos y las relaciones son cosa suya.
 3. **Siempre se dice qué falta.** Nada aparece bloqueado sin su porqué: «Faltan 12 de madera», «Se puede volver a tratar el día 9».
 4. **Tu tiempo es la moneda.** Hablar, ayudar y regalar gastan el día, y nadie llega a todo el mundo. Una enemistad siempre avisa antes de hacer daño.
 5. **Un significado, un color.** El naranja es lo elegido o lo que toca hacer. El rojo es peligro. El verde es lo que está en vigor o va bien.
 
-6. **Siempre hay un botón.** Quien no sabe qué hacer lee una frase y pulsa. Lo demás está detrás de «Más», para cuando apetezca.
+6. **El mapa es el mando.** Se construye tocando un solar y se tala tocando el bosque. Quien no sabe qué hacer tiene un aviso de una línea que, al tocarlo, lleva al sitio y dice cómo. Si no hace falta nada, no sale nada.
 
 7. **Los menús son del mismo mundo que el mapa.** Nada parece una app encima de un dibujo: lo que se pulsa es una tabla, lo que se lee es pergamino y lo redondo es un tronco cortado, con la misma línea de tinta y la misma sombra al suroeste. La textura va siempre muy suave: si estorba a la letra, manda la letra.
 
@@ -43,7 +43,7 @@ Todo sale de `herramientas/sonidos_empalizada.py`: no hay grabaciones de nadie. 
 - **La música no cambia cada poco.** Con el tiempo deprisa, el día y la noche se persiguen: cada una dura al menos 20 segundos. Un susto sí entra al momento.
 - **Lo que se repite tiene tres o cuatro variantes**, para que no suene a máquina.
 - **Suena la última pantalla que lo pide** (`Oido`): la película calla a la aldea, y al cerrarla vuelve.
-- La música se puede quitar y dejar lo demás, en «Más». El botón del menú lo calla todo.
+- La música se puede quitar y dejar lo demás, en el botón de las tres rayas. El botón del menú lo calla todo.
 
 ## Interfaz
 
@@ -130,7 +130,7 @@ Cuando nieva fuera, la nieve cuaja también sobre los marcos y los tableros oscu
 | `_BarraPersona`, `_BarraBicho` | Lo que puedes hacer con quien has tocado. Ocupa el sitio de los mandos y el mapa sigue vivo | cada tecla se apaga si no se puede, y la línea gris dice por qué |
 | `_lazo` | Lo que sois tú y esa persona: corazón o corazón roto, palabra y barra | rojo, naranja, gris, azul y verde, siempre con su palabra |
 | `_panelHabla` | Una conversación: la cara en grande y lo que dice en un `_Bocadillo` | un pergamino marca las respuestas que son una promesa |
-| Punto rojo de «Más» | Ahí dentro hay algo que atender. No se usa para novedades | – |
+| Punto rojo de las tres rayas | Ahí dentro hay algo que atender. No se usa para novedades | – |
 | `_TarjetaAhora` | Abajo, siempre: qué pasa y el botón que lo hace. Sin nada urgente, «Dejar pasar el rato» corre hasta que haga falta alguien | normal, urgente (fondo de aviso), bienvenida |
 | `_BarraSitio` | Un sitio del valle: qué hay, cuánto peligro y el mejor equipo ya hecho. «Elegir» abre el panel entero | se puede, no se puede y por qué, ya hay gente fuera |
 | `_Meta` | Arriba, bajo las cifras: lo que se persigue ahora y cuánto falta. Al tocarlo salen la fundación, la horda, la historia y las cartas | con barra, sin barra |
@@ -141,6 +141,21 @@ Cuando nieva fuera, la nieve cuaja también sobre los marcos y los tableros oscu
 | `_educa` | «Bien hecho» y «Así no» | solo sale si esa persona ha hecho hoy algo por su cuenta |
 
 Todas las que se pulsan se anuncian como botón, dicen si están elegidas y admiten letra al 150 %. Las pruebas abren cada panel en cuatro tamaños de pantalla, desde 320×568.
+
+### La pantalla callada
+
+| Pieza | Regla |
+|---|---|
+| Franja del día | El color del cielo a esa hora y por dónde va el sol. Sin reloj |
+| Cuatro medidores | Fuego, comida, techo y confianza. Un aro que se vacía, sin cifras. Verde, ámbar por debajo de la mitad, rojo por debajo de un cuarto |
+| Al tocar un medidor | Lo que queda, en una frase, y la única decisión: que vaya primero. Caben dos |
+| Aviso | Una línea abajo. No para ni tapa nada. Si urge, sale ya abierto con su botón |
+| Corona | Te busca. Solo entonces tocar el suelo es un paseo |
+| Tocar la nieve | Quita todos los mandos. Otra vez, vuelven. Lo que urge sale igual |
+| Cámara | En la aldea, no en quien manda |
+| Caritas | `lib/aldea_caritas.dart`. Solo cuando algo pasa de un límite, a ratos, y una por grupo si a varias personas juntas les pasa lo mismo |
+
+Decidir no pone el tiempo en marcha: en pausa se planea.
 
 ### Cómo se monta un panel
 
@@ -166,6 +181,24 @@ Todo el arte es propio. Imita una manera de pintar; no copia ni calca ningún ma
 Cada pieza son hasta tres imágenes: el dibujo, su sombra (`_s`) y la nieve que le cae encima (`_n`). `lib/aldea_pincel.dart` las pone: `c.cosa('carro1', o)` pinta la sombra, la pieza y, si toca, la nieve. `test/aldea_piezas_test.dart` comprueba que no falta ninguna.
 
 El suelo se guarda en trozos ya hechos (`Losas`): solo se calcula lo que aparece. Si un móvil no puede con el sombreador, se queda con colores lisos y los mismos contornos.
+
+### Una obra, de la nieve al último mueble
+
+Nada se convierte en nada al pulsar un botón. Una obra necesita sitio, gente que vaya, material que alguien lleve a cuestas y tiempo.
+
+| Avance | Qué hace la gente | Qué se ve |
+|---|---|---|
+| 0 a ,10 | Limpia el solar con la pala. Si había una casa vieja, la desmonta | La ruina cae por filas. Asoma la tierra entre estacas y la nieve se amontona en los bordes |
+| ,10 a ,36 | Pone el suelo | Tablas, una a una (`_a`) |
+| ,36 a ,80 | Levanta paredes | Suben dando la vuelta al edificio, con andamio (`_b`) |
+| ,80 a 1 | Mete los muebles | La pieza acabada va apareciendo |
+
+- **Material.** `Casa.acopio`, de 0 a 1, dice cuánto ha llegado. El trabajo no pasa de `Casa.tope`. Lo traen quienes construyen, viaje a viaje desde el almacén, y quienes vuelven de talar, que lo sueltan al pie de la obra. El montón de al lado crece y mengua.
+- **Tiempo.** Con ventisca se para, salvo el muro. Unas horas al fundar; entre uno y dos días después.
+- **Sitio.** `porSitio` dice qué cambia: junto al fuego se vive mejor, pegado al muro se duerme peor, la torre alcanza más desde el borde, y cerca del almacén se acaba antes.
+- Lo que crece (`_creciendo`) sustituye lo viejo por lo nuevo sin dejar de usarse.
+
+Se pinta en `lib/aldea_obra.dart` y se calcula en `_construye`.
 
 ### Cambiar o añadir una pieza
 
@@ -296,6 +329,41 @@ Al llegar la primavera, o al acabar la partida, la aldea crece otra vez desde el
 - **El código** (`codigoDe` y `valleDe`) lleva la semilla, el invierno y una comprobación en siete letras. Da el mismo valle, la misma gente al empezar y la misma dificultad. A partir de ahí, el tiempo y las hordas cambian según lo que se decida. No pasa por internet.
 
 Las partidas de antes de la 0.36 empiezan a apuntar el día que se abren.
+
+### Poner algo por delante, y lo que cuesta
+
+Las cuatro prioridades son sectores: `calor`, `comida`, `obras` y `cuidados`. Defensa y saber siguen en Economía. Caben dos a la vez.
+
+```
+prioridades: List<Sector>        // como mucho dos
+prisa(s): 0..8                   // días seguidos por delante; baja uno por día al dejarlo
+agobio(p) = max(0, prisa - 4)    // 0..4, para quien trabaja en ese sector
+  rinde  × (1 - ,02 · agobio)
+  ánimo  - 1,5 · agobio          // «Lleva días sin parar»
+  apoyo  - ,8 · agobio           // «Le metes prisa todos los días»
+```
+
+| Número | Vale | Si se pasa | Si se queda corto | Cómo se mira |
+|---|---|---|---|---|
+| Viajes por obra | total / 6, de 2 a 8 | Una persona sola no acaba nunca | No se ve acarrear | Horas por edificio |
+| Trabajo en obra | × 1,6 | Aparece de golpe | La aldea no crece | Lo mismo |
+| Días sin coste | 4 | La prisa sale gratis | Solo con el botón se pierde siempre | `dart run herramientas/aldea.dart` |
+| Zona de tala | 3,6 casillas | Da igual dónde se toque | Se agota en un día | Avisos de «ya no quedan árboles» |
+
+**Casos que hay que vigilar**
+
+- Una sola persona construyendo: tiene que alternar viaje y trabajo, y no quedarse esperando material.
+- Muere quien llevaba las tablas: ese viaje se pierde y otra persona hace el siguiente.
+- El solar elegido deja de estar libre: la obra va al mejor que quede.
+- La zona de tala se agota: se borra sola y se cuenta.
+- Aldea sin nadie en un sector: el medidor lo dice, y al ponerlo por delante cambia el reparto.
+
+**Está bien si…**
+
+- Ninguna obra avanza sin que alguien haya llegado a ella con material.
+- Con la aldea tranquila, el centro del mapa queda libre.
+- Se puede jugar un invierno entero sin abrir el menú de las tres rayas.
+- Con la prisa puesta más de cuatro días, la gente lo dice.
 
 ## Salir de casa
 

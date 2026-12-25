@@ -31,7 +31,7 @@ class Lienzo:
         s.sc=skia.Surface(s.c,colorType=skia.kRGBA_8888_ColorType);s.sz=skia.Surface(s.z,colorType=skia.kRGBA_8888_ColorType)
         s.C=s.sc.getCanvas();s.Z=s.sz.getCanvas()
         for q in (s.C,s.Z): q.scale(S,S)
-        s.base=0;s.luces=[];s.cel=False;s.camas=[]
+        s.base=0;s.luces=[];s.cel=False;s.camas=[];s.fase=None;s.calla=False
     def en(s,x,y,g=0,e=1):
         class K:
             def __enter__(k):
@@ -64,17 +64,17 @@ class Lienzo:
     def tinta(s,p,g=.05,a=235,c=TINTA,tiembla=.018):
         q=s._tiembla(p,tiembla) if tiembla else p
         P=skia.Paint(AntiAlias=True,Style=skia.Paint.kStroke_Style,StrokeWidth=g,Color=col(c,a),StrokeCap=skia.Paint.kRound_Cap,StrokeJoin=skia.Paint.kRound_Join)
-        s.C.drawPath(q,P)
+        if not s.calla: s.C.drawPath(q,P)
     def alto(s,p,h,blur=0):
         v=int(max(0,min(255,(s.base+h)*40)))
         P=skia.Paint(AntiAlias=True,Color=skia.Color(v,v,v))
         if blur: P.setMaskFilter(skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,blur))
-        s.Z.drawPath(p,P)
+        if not s.calla: s.Z.drawPath(p,P)
     def mancha(s,p,c,a=255,blur=0,modo=None):
         P=skia.Paint(AntiAlias=True,Color=col(c,a))
         if blur: P.setMaskFilter(skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,blur))
         if modo: P.setBlendMode(modo)
-        s.C.drawPath(p,P)
+        if not s.calla: s.C.drawPath(p,P)
     def pieza(s,p,c,h=.3,g=.05,canto=.16,brillo=.5,sombra=.55,dentro=None):
         """Un cuerpo: color, oscuro hacia el suroeste, luz al noreste y su línea."""
         if s.cel: return s._cel(p,c,h,g,canto,brillo,sombra,dentro)
@@ -84,7 +84,7 @@ class Lienzo:
         def ribete(dx,dy,k,a):
             q=skia.Path(p);q.offset(dx,dy)
             P=skia.Paint(AntiAlias=True,Style=skia.Paint.kStroke_Style,StrokeWidth=canto*1.6,Color=col(k,a),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,canto*.55))
-            s.C.drawPath(q,P)
+            if not s.calla: s.C.drawPath(q,P)
         if sombra: ribete(-canto*.35,canto*.35,tono(c,.32),int(200*sombra))
         if brillo: ribete(canto*.45,-canto*.45,tuple(min(255,v*1.25+38) for v in c),int(190*brillo))
         s.C.restore()
@@ -101,6 +101,7 @@ class Lienzo:
         if g: s.tinta(p,g*1.3,255,(26,18,22),.006)
     def imagen(s,rgba,h,x,y,w,hh):
         """Pega una estampa hecha a píxeles, con su altura."""
+        if s.calla: return
         i=skia.Image.fromarray(np.ascontiguousarray(rgba),colorType=skia.kRGBA_8888_ColorType,copy=True) if True else None
         o=skia.SamplingOptions(skia.CubicResampler.Mitchell())
         s.C.drawImageRect(i,skia.Rect.MakeXYWH(x,y,w,hh),o)

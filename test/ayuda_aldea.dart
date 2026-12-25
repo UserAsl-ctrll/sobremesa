@@ -50,7 +50,15 @@ Aldea invierno(int semilla, [int dias = 41, String? para]) {
 
 String foto(Aldea a) => jsonEncode(a.aJson());
 
-/// Abre uno de los paneles, que están detrás de «Más».
+/// Las cuentas están en el medidor de la comida.
+Future<void> cuentas(WidgetTester t) async {
+  for (final k in ['mide_comida', 'cuentas']) {
+    await t.tap(find.byKey(ValueKey(k)));
+    await t.pumpAndSettle();
+  }
+}
+
+/// Abre uno de los paneles, que están detrás del botón de la lista.
 Future<void> manda(WidgetTester t, String panel) async {
   await t.tap(find.byKey(const ValueKey('mandar')));
   await t.pumpAndSettle();

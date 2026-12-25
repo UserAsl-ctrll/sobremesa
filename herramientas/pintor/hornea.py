@@ -6,6 +6,7 @@ import json,os,sys
 from multiprocessing import Pool
 from PIL import Image
 from gente import *
+from fases import a_medias
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/valle/')
 PIEZAS={};NIEVE={};AIRE=.8 # margen alrededor, para que no se corte ninguna sombra; lo vacío se recorta luego
 def pieza(n,w,h,f,S=44): PIEZAS[n]=(w+AIRE,h+AIRE,S,f)
@@ -49,8 +50,10 @@ for n in (1,2,3):
     casa(f'torre{n}',lambda L,n=n:torre(L,n),(2.6,3.1,2.55)[n-1],4.6)
 for v in range(4): casa(f'tienda{v}',lambda L,v=v:tienda_de(L,v),.5,4.6)
 casa('calabozo1',calabozo);pieza('hoguera1',3.2,3.2,hoguera,46)
-for k in range(4): casa(f'obra{k}',lambda L,k=k:obra(L,k),1.15 if k else .7)
-casa('andamio',andamio,1.0)
+# Los de nivel 1, además, a medio hacer.
+for n in [n for n in PIEZAS if n in ('almacen1','taller1','enfermeria1','escuela1','torre1','huerto1','calabozo1') or n[:-1] in ('cabana1','tienda')]:
+    for q in 'ab': pieza(f'{n}_{q}',*[v-AIRE for v in PIEZAS[n][:2]],lambda L,f=PIEZAS[n][3],q=q,t=n=='torre1':a_medias(L,f,q,t),46)
+casa('andamio',andamio,1.0);pieza('solar',3.4,3.4,solar,40);[pieza(f'palada{v}',1.9,1.1,lambda L,v=v:nieve_apartada(L,v),44) for v in (0,1)]
 
 # ---- Muralla, máquinas y trastos. Con `n`, además su nieve por encima, desde esa altura.
 def cosa(n,w,h,f,nieva=None,S=44):

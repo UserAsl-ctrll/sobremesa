@@ -64,7 +64,7 @@ Future<void> tocaSitio(WidgetTester t, Punto p) async {
 
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 4095}));
 
   for (final (n, (s, letra)) in tamanos.indexed) {
     testWidgets('sales en persona, rebuscas y vuelves ($n)', (t) async {

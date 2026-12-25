@@ -20,7 +20,7 @@ void main() {
     // Se busca en muchas partidas a alguien a quien le pase cada cosa.
     final faltan = {for (final t in temas) t.clave};
     final frases = <String>{};
-    for (var s = 0; s < 60 && faltan.isNotEmpty; s++) {
+    for (var s = 0; s < 150 && faltan.isNotEmpty; s++) {
       final a = Aldea(semilla: s, gobierno: Gobierno.values[s % 3], invierno: Invierno.values[s % 3], fundada: true);
       for (var d = 2; d < 40 && a.final_ == null; d += 2) {
         hasta(a, d, r: s % 2, reparte: s % 4 != 0);
@@ -112,6 +112,17 @@ void main() {
       amigos += bien.gente.where((p) => p.carino > 15).length;
       nada += calla.gente.where((p) => p.carino > 15).length;
       enemigos += mal.enemigos.length;
+    }
+    // Con ocho partidas manda el azar: para comparar hacen falta más.
+    for (var s = 8; s < 24; s++) {
+      final bien = Aldea(semilla: s, fundada: true, invierno: Invierno.suave)..marcas['caso'] = 99, calla = Aldea(semilla: s, fundada: true, invierno: Invierno.suave)..marcas['caso'] = 99;
+      while (bien.dia < 24 && bien.final_ == null) {
+        hasta(bien, bien.dia + 1);
+        _charla(bien);
+      }
+      hasta(calla, 24);
+      amigos += bien.gente.where((p) => p.carino > 15).length;
+      nada += calla.gente.where((p) => p.carino > 15).length;
     }
     expect(amigos, greaterThan(nada * 2));
     printOnFailure("$enemigos $golpes");

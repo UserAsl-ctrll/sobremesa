@@ -54,7 +54,7 @@ def recinto(L,P,suelo,tipo='yeso',puertas=((-.5,None),),ventanas=(),s=1,luz=.5,z
     with L.dentro_de(F):
         suelo_de(L,x0,y0,x1,y1,suelo,s)
         for i,(a,c,d,e,q) in enumerate(zonas): suelo_de(L,a,c,d,e,q,s+7+i);L.pieza(rect(a-.06,c,.12,e-c),tono(TRONCO,.8),.1,.03,.03) if a>x0 else None;L.pieza(rect(a,c-.06,d-a,.12),tono(TRONCO,.8),.1,.03,.03) if c>y0 else None;L.pieza(rect(d-.06,c,.12,e-c),tono(TRONCO,.8),.1,.03,.03) if d<x1 else None
-        L.C.drawPath(F,skia.Paint(AntiAlias=True,Style=skia.Paint.kStroke_Style,StrokeWidth=.95,Color=col((26,14,20),105),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,.2)))
+        L.calla or L.C.drawPath(F,skia.Paint(AntiAlias=True,Style=skia.Paint.kStroke_Style,StrokeWidth=.95,Color=col((26,14,20),105),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,.2)))
         for _ in range(int((x1-x0)*(y1-y0)*.9)): u,v=L.r.uniform(x0,x1),L.r.uniform(y0,y1);L.mancha(suave([(u+cos(g)*L.r.uniform(.04,.2),v+sin(g)*L.r.uniform(.03,.13)) for g in np.arange(6)*1.047]),(40,24,24),int(L.r.uniform(16,44)))
     L.luz((x0+x1)/2,(y0+y1)/2,max(x1-x0,y1-y0)*.75,luz)
     def cierra():
@@ -476,28 +476,21 @@ def hoguera(L):
     for i in range(6):
         g=i/6*2*pi+.35
         if i!=1: tronco(L,cos(g)*2.05,sin(g)*2.05,1.35,.19,g+pi/2,i+3)
-def obra(L,k):
-    """Un solar en obras, de 0 (recién trazado) a 3 (a falta de rematar)."""
-    a,b=2.8,2.75;rr=L.r;L.mancha(suave([(cos(g)*(a+.55)*rr.uniform(.84,1.14),sin(g)*(b+.5)*rr.uniform(.84,1.14)) for g in np.arange(30)*.20944]),(150,124,92),205,.16)
-    for _ in range(50): L.mancha(circ(rr.uniform(-a,a),rr.uniform(-b,b),rr.uniform(.02,.07)),(98,76,56),170)
-    if k==0:
-        [L.tinta(linea(p,q),.03,235,(232,214,170)) for p,q in (((-a,-b),(a,-b)),((a,-b),(a,b)),((a,b),(-a,b)),((-a,b),(-a,-b)))]
-        for x in (-a,a):
-            for y in (-b,b): poste(L,x,y,.18,h=.8)
-        lenera(L,-1.2,.9,.1,4,1.8);tronco(L,.9,-1.2,2.6,.24,.2,3);tronco(L,1.0,-.65,2.6,.24,.16,5);cajon(L,1.7,1.5,.6,.2);saco(L,.9,1.7,s=2);cubo(L,-1.9,-1.5)
-        L.pieza(rect(-.8,-1.95,1.0,.7),(236,226,200),.08,.02,.03);[L.tinta(linea((-.7,-1.8+i*.14),(.05,-1.8+i*.14)),.018,170,(70,110,150)) for i in range(4)]
-        return
-    f=[0,.55,1,1][k];tablas(L,-a,-b,a*2,b*2*f,(196,150,98),.26,s=k,alto=.1)
-    for y in np.arange(-b+b*2*f,b,.62): tronco(L,0,y+.1,a*2,.12,0,int(y*9)+40)
-    for i in range(3):
-        for j in range(3):
-            if (i!=1 or j!=1) and not (i==1 and j==2): poste(L,(i-1)*a,(j-1)*b,.28,VIGA,1.7)
-    if k==1: lenera(L,.6,1.75,0,4,1.6);cajon(L,-1.9,1.9,.6,.3);pared_util(L,-1.2,-1.7,1.4,.2,3)
-    else:
-        muro(L,-a,-b,a,-b,yeso=False);muro(L,-a,-b,-a,b if k>2 else 0,yeso=False)
-        if k>2: muro(L,a,-b,a,b,yeso=False);muro(L,-a,b,-.5,b,yeso=False);[L.pieza(rect(x-.08,-b,.16,b*2),MADC,1.75,.03,.05) for x in (-1.4,0,1.4)]
-        mesa(L,-1.5,-1.4,1.7,.7,s=4,cosas=False);pared_util(L,-1.5,-2.3,1.4,0,6);lenera(L,1.7,1.9,0,3,1.3);cubo(L,1.9,.9);cajon(L,-2.1,1.9,.55,.2)
-    andamio(L,k)
+def solar(L):
+    """El sitio de una obra, recién limpio de nieve: tierra pisada, cuatro estacas y la cuerda que marca la planta."""
+    a,b=2.8,2.75;rr=L.r;L.mancha(suave([(cos(g)*(a+.45)*rr.uniform(.88,1.1),sin(g)*(b+.4)*rr.uniform(.88,1.1)) for g in np.arange(30)*.20944]),(142,116,86),215,.16)
+    for _ in range(70): L.mancha(circ(rr.uniform(-a,a),rr.uniform(-b,b),rr.uniform(.02,.07)),(98,76,56),170)
+    for _ in range(9): u,v=rr.uniform(-2.2,2.2),rr.uniform(-2.2,2.2);L.tinta(linea((u,v),(u+rr.uniform(.4,1.1),v+rr.uniform(-.1,.1))),.03,70,(84,64,48))
+    [L.tinta(linea(p,q),.035,235,(236,220,180)) for p,q in (((-a,-b),(a,-b)),((a,-b),(a,b)),((a,b),(-a,b)),((-a,b),(-a,-b)))]
+    for x in (-a,a):
+        for y in (-b,b): poste(L,x,y,.2,h=.8)
+def nieve_apartada(L,s=0):
+    """Lo que se ha quitado del solar con la pala."""
+    r=np.random.default_rng(s+3)
+    # Terrones unos encima de otros: los de abajo grandes y azulados, los de arriba pequeños y blancos.
+    for n,ancho,alto,(a,b),c in [(7,1.3,.34,(.3,.42),(176,196,220)),(6,1.05,.2,(.26,.36),(208,222,238)),(4,.7,.1,(.18,.26),(246,250,255))]:
+        for i in range(n):
+            u=-ancho+2*ancho*(i+.5)/n+r.uniform(-.08,.08);v=r.uniform(-alto,alto);k=r.uniform(a,b);L.pieza(suave([(u+cos(g)*k*r.uniform(.82,1.12),v+sin(g)*k*r.uniform(.74,1)) for g in np.arange(8)*.7854]),c,.5,.03,.12,.9,.5)
 def andamio(L,k=3):
     """Tablones sobre postes, por el oeste y por el sur."""
     a,b=2.8,2.75

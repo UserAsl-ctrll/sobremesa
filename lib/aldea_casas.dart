@@ -41,9 +41,6 @@ bool _estrecha(int k) {
 /// Lo que se tuerce cada edificio: nadie los plantó con escuadra. Donde hay vecinos pegados, casi nada.
 double giroDe(Edificio e, int parcela) => e == Edificio.hoguera || e == Edificio.huerto ? 0 : (azarDe(parcela, 77) - .5) * (_estrecha(parcela) ? .04 : .15);
 
-/// Una obra, por fases.
-String obraDe(double avance) => 'obra${(avance * 4).floor().clamp(0, 3)}';
-
 /// De dónde sale el humo, desde el centro: del hogar de la sala o de la chimenea de la fragua.
 Offset? tiroDe(Edificio e, int nivel, int parcela) => switch (e) {
       Edificio.cabana => nivel == 3 && parcela % 3 == 2 ? const Offset(.18, 0) : Offset(parcela % 3 == 0 ? -.88 : .88, .2),

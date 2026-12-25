@@ -349,6 +349,17 @@ class Casa {
   /// Trabajo que le queda a la obra, y cuánto era al empezar.
   double falta, total;
 
+  /// Cuánto material se ha llevado ya hasta la obra, de 0 a 1. Sin material no se avanza: hay que ir a por él.
+  double acopio = 0;
+  int get viajes => que == Edificio.hoguera ? 2 : (total / 6).round().clamp(2, 8);
+
+  /// Hasta dónde se puede llegar con lo que hay al pie de la obra. Limpiar el solar no gasta nada.
+  double get tope => acopio >= 1 ? 1 : limpiar + (.94 - limpiar) * acopio;
+
+  /// Lo que queda amontonado al lado, de 0 a 1.
+  double get monton => !enObra ? 0 : (acopio - ((avance - limpiar) / (.94 - limpiar)).clamp(0, 1)).clamp(0, 1);
+  static const limpiar = .1;
+
   /// En qué se está convirtiendo, si cambia de clase.
   Edificio? futuro;
   bool get hecha => nivel > 0;
@@ -400,6 +411,10 @@ class Aldea {
   /// Lo que has dicho que va antes: de 0 a 2 sectores, el primero manda más. Y la clave de la obra que has pedido.
   List<Sector> prioridades = [];
   String? pedido;
+
+  /// Dónde has dicho que se haga lo pedido, y en qué parte del bosque has dicho que se tale.
+  int solar = -1;
+  Punto? tala;
 
   /// Quienes todavía andan por el bosque.
   List<Perdidos> perdidos = [];
@@ -763,12 +778,15 @@ class Aldea {
     if (epoca.index >= Epoca.ley.index) l.add(('Las normas son de la aldea', 4));
     if (p.hambre > 30) l.add(('Pasa hambre', -p.hambre * .3));
     if (comida > gastoComida * 4 && p.hambre < 10) l.add(('El almacén está lleno', 5));
+    if (agobio(p) case final n when n > 1) l.add(('Le metes prisa todos los días', -n * .8));
     if (exigencia >= 1) l.add(('Se ha acostumbrado a vivir bien', -exigencia));
     if (faccion(p.bando) case final f? when f.trato.abs() > 8) l.add(('Lo que piensa ${f.bando.nombre}', f.trato * (f.trato < 0 ? .55 : .1)));
     // Gobernar desgasta. Ganar unas elecciones pone la cuenta a cero; a quien manda sin votos no le renueva nadie.
     final llevas = dia - (marcas['mandato'] ?? 0);
     if (llevas > 5) l.add(('Llevas $llevas días mandando${gobierno == Gobierno.dictadura ? ' sin votos' : ''}', -min(gobierno == Gobierno.dictadura ? 21.0 : 16.0, (llevas - 4) * .75)));
     if (!p.techo && !tiene(Ventaja.mantas)) l.add(('Duerme sin techo', fundando ? -3 : -10));
+    if (_viveA(p) case final d? when d < 6.2) l.add(('Vive junto al fuego', 3));
+    if (_viveA(p) case final d? when d > 10.4) l.add(('Vive pegado al muro', -3));
     l.add(('Su ánimo', (p.animo - 50) * .35));
     if (p.carino.abs() > 8) l.add((p.carino > 0 ? 'Te aprecia' : 'No te puede ver', p.carino * .17));
     if (p.palabra.n > 1) l.add((p.palabra.media >= .5 ? 'Se fía de tu palabra' : 'No se fía de tu palabra', (p.palabra.media - .5) * 16));
@@ -794,6 +812,7 @@ class Aldea {
     if (cree(p, Cree.cuidan)) l.add(('Sabe que estarás ahí', 4));
     if (cree(p, Cree.casa)) l.add(('Cree en este sitio', 4));
     if (cree(p, Cree.muerte)) l.add(('Cree que este sitio se lleva a la gente', -4));
+    if (agobio(p) case final n when n > 0) l.add(('Lleva días sin parar', -n * 1.5));
     if (p.yugo >= 45) l.add(('No hace lo que quiere', -p.yugo * .07));
     if (p.afan != null) l.add(('Tiene un propósito', p.afan!.que == Afan.irse ? -3 : 4));
     if (epoca.index >= Epoca.comunidad.index) l.add(('Este sitio ya es su casa', 3));
@@ -1004,6 +1023,9 @@ class Aldea {
                             ? (h >= 8 && h < 22 ? Hace.protesta : Hace.duerme)
                             : _almuerza(p)
                                 ? Hace.almuerzo
+                            // Con ventisca no hay quien levante una pared. El muro, en cambio, se remienda siempre.
+                            : ventisca && p.oficio == Oficio.constructor && !fundando && _faenaObra(p) is Casa && h >= _iniJornada && h < _finJornada
+                                ? Hace.casa
                             : p.oficio != null && (turnoNoche ? h >= 20 || h < 7 : h >= _iniJornada && h < _finJornada)
                                 ? (turnoNoche || p.oficio == Oficio.guardia ? null : _haceIdea(p, h)) ?? (_disimula(p) ? Hace.fuego : Hace.trabaja)
                                 : p.carga > 0 && h >= 8 && h < 23
@@ -1068,8 +1090,8 @@ class Aldea {
         Hace.protesta => _cerca(plaza, 2.6),
         Hace.encierro => _enCelda(p) ?? camaDe(p),
         Hace.pelea => guerra ? _contrario(p) ?? _cerca(puertaSur, 3) : _puesto(p),
-        Hace.entrega => _cerca(despensa, .7),
-        Hace.trabaja => p.carga >= cupo(p.oficio!) ? _cerca(despensa, .7) : _tajo(p),
+        Hace.entrega => _descarga(p),
+        Hace.trabaja => p.carga >= cupo(p.oficio!) ? _descarga(p) : _tajo(p),
       };
   /// En una guerra, quien esté más cerca del otro lado.
   Punto? _contrario(Persona p) {
@@ -1089,7 +1111,7 @@ class Aldea {
   /// Lo que rinde ahora mismo, contando fuerzas, ganas y mana.
   double rinde(Persona p) {
     final o = p.oficio!, ganas = (1.04 - (p.seso?.cansa ?? 20) / 500) * (.55 + .3 * p.animo / 100 + .3 * (p.rebelde ? 0 : p.apoyo) / 100);
-    return p.sabe(o) * ganas * _voluntad(p) * (.4 + .6 * p.salud / 100) * (1 - p.hambre / 200) * (p.menor || p.mayor ? .5 : 1) * (ley(Ley.bienes) == 1 ? 1.12 : .97) * (gobierno == Gobierno.comunismo ? .82 + .26 * p.igualdad : 1) * (plan == null ? 1 : plan!.ambicioso ? 1.14 : 1.06) * (p.es(Rasgo.trabajador) ? 1.15 : p.es(Rasgo.vago) ? .85 : 1) * const [1.12, 1.0, .9][ley(Ley.jornada)] * (p.sabe(o) > 1.2 ? const [1.0, .95, 1.09][ley(Ley.ensenanza)] : 1);
+    return p.sabe(o) * ganas * (1 - .02 * agobio(p)) * _voluntad(p) * (.4 + .6 * p.salud / 100) * (1 - p.hambre / 200) * (p.menor || p.mayor ? .5 : 1) * (ley(Ley.bienes) == 1 ? 1.12 : .97) * (gobierno == Gobierno.comunismo ? .82 + .26 * p.igualdad : 1) * (plan == null ? 1 : plan!.ambicioso ? 1.14 : 1.06) * (p.es(Rasgo.trabajador) ? 1.15 : p.es(Rasgo.vago) ? .85 : 1) * const [1.12, 1.0, .9][ley(Ley.jornada)] * (p.sabe(o) > 1.2 ? const [1.0, .95, 1.09][ley(Ley.ensenanza)] : 1);
   }
 
   void _trabaja(Persona p) {
@@ -1993,11 +2015,11 @@ class Aldea {
   // ---------------------------------------------------------------- Guardar
 
   Map<String, dynamic> aJson() => {
-        'v': 8, 'ro': rollo.aJson(), 'cp': caso?.aJson(), 'ps': [for (final s in prioridades) s.name], 'pd': pedido, 'pe': [for (final g in perdidos) g.aJson()], 'vj': [for (final v in ventajas) v.name], 'of': [for (final v in oferta) v.name], 'pg': plaga.name, 'pv': [for (final (m, n) in prevista) [m.name, n]], //
+        'v': 8, 'ro': rollo.aJson(), 'cp': caso?.aJson(), 'ps': [for (final s in prioridades) s.name], 'pd': pedido, 'so': solar, 'tl': tala == null ? null : [tala!.x, tala!.y], 'pe': [for (final g in perdidos) g.aJson()], 'vj': [for (final v in ventajas) v.name], 'of': [for (final v in oferta) v.name], 'pg': plaga.name, 'pv': [for (final (m, n) in prevista) [m.name, n]], //
         'or': [for (final b in [bandera, bandera2]) b == null ? null : [b.x, b.y], [for (final (p, n) in fuegos) [p.x, p.y, n]]], 'tr': [trama.name, capitulo, pistas, diario], //
         'hc': [for (final h in hechos) h.aJson()], 'ar': {for (final e in arraigos.entries) e.key.name: (e.value * 10).round()}, 'ic': inicios, 'epoca': epoca.name, 'an': [for (final (c, t) in anales) [c, t]], 'lg': logros, 'rt': retirada, //
         'yo': yo.aJson(), 'au': ausencia?.aJson(), 'vt': visita?.aJson(), 'pm': [for (final x in promesas) x.aJson()], 'bi': [for (final b in bichos) b.aJson()], 'se': semilla, 'gi': terreno.giro, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name, if (x.prisa > 0 || x.vuelto) ...[x.prisa, x.vuelto]]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
-        'casas': [for (final c in casas) [c.que.name, c.parcela, c.falta, c.nivel, c.total, c.futuro?.name]], 'tumbas': tumbas.length, 'leyes': {for (final e in leyes.entries) e.key.name: e.value}, 'inv': [for (final i in inventos) i.name], 'mira': mira.name, 'armas': {for (final e in armas.entries) e.key.name: e.value},
+        'casas': [for (final c in casas) [c.que.name, c.parcela, c.falta, c.nivel, c.total, c.futuro?.name, c.acopio]], 'tumbas': tumbas.length, 'leyes': {for (final e in leyes.entries) e.key.name: e.value}, 'inv': [for (final i in inventos) i.name], 'mira': mira.name, 'armas': {for (final e in armas.entries) e.key.name: e.value},
         'r': [comida, madera, hierro, medicina, saber, caza, _forja, piedra], 'as': [for (final a in asuntos) a.aJson()], 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
       };
   factory Aldea.deJson(Map<String, dynamic> j) {
@@ -2027,6 +2049,8 @@ class Aldea {
         ..plaga = Plaga.values.byName(p)
         ..prioridades = [for (final s in j['ps'] as List) Sector.values.byName(s as String)]
         ..pedido = j['pd'] as String?
+        ..solar = (j['so'] as num?)?.toInt() ?? -1
+        ..tala = j['tl'] == null ? null : Punto(((j['tl'] as List)[0] as num).toDouble(), ((j['tl'] as List)[1] as num).toDouble())
         ..perdidos = [for (final g in j['pe'] as List) Perdidos.de(g as List)]
         ..ventajas = [for (final v in j['vj'] as List) ?Ventaja.values.asNameMap()[v]]
         ..oferta = [for (final v in j['of'] as List) ?Ventaja.values.asNameMap()[v]]
@@ -2057,6 +2081,7 @@ class Aldea {
       ..casas = [
         for (final c in (j['casas'] as List).cast<List<dynamic>>())
           Casa(Edificio.values.byName(c[0] as String), c[1] as int, max(0, (c[2] as num).toDouble()), c.length > 3 ? c[3] as int : null)
+            ..acopio = c.length > 6 ? (c[6] as num).toDouble() : 1
             ..total = c.length > 4 ? (c[4] as num).toDouble() : Edificio.values.byName(c[0] as String).obra.toDouble()
             ..futuro = c.length > 5 ? Edificio.values.asNameMap()[c[5]] : null,
       ]

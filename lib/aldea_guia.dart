@@ -7,7 +7,7 @@ library;
 import 'aldea_reglas.dart';
 
 class Paso {
-  const Paso(this.id, this.icono, this.texto, this.boton, this.haz, {this.urge = false, this.quien = -1, this.lugar = -1, this.sitio});
+  const Paso(this.id, this.icono, this.texto, this.boton, this.haz, {this.urge = false, this.quien = -1, this.lugar = -1, this.sitio, this.obra});
   final String id, icono, texto, boton;
 
   /// Lo que hace el botón. Devuelve lo que se cuenta después. Sin nada, la pantalla lleva a hablar con `quien`.
@@ -19,6 +19,9 @@ class Paso {
 
   /// O un punto de la aldea o del bosque: quienes se han perdido.
   final Punto? sitio;
+
+  /// Si es algo que construir, qué. La pantalla deja elegir dónde; sin pantalla, lo hace `haz`.
+  final Proyecto? obra;
 }
 
 extension Guia on Aldea {
@@ -101,7 +104,7 @@ final List<Paso? Function(Aldea)> _pasos = [
         : Paso('funda_${p.clave}_${a.casas.length}', 'i_obra', '${p.por}. ${p.efecto}', 'Primero: ${_minus(p.nombre)}', (a) {
             a.pide(p);
             return 'Vale. Primero, ${_minus(p.nombre)}.';
-          });
+          }, obra: p);
   },
   (a) => a.puedeBarricada
       ? Paso('barricada', 'i_calavera', 'Una horda viene por el ${a.hordaLado}. Llega esta noche', 'Reforzar el ${a.hordaLado}', (a) {
@@ -141,7 +144,7 @@ final List<Paso? Function(Aldea)> _pasos = [
     return n > 2 ? _antes(a, Sector.cuidados, 'i_medicina', '$n minions tienen fiebre', 'Más minions a cuidar', 'Más manos en la enfermería.', urge: n > 4) : null;
   },
   (a) => !a.fundando && (a.cuantos(Oficio.guardia) < 4 || a.diaInv % 7 > 4 || a.diaInv % 7 == 0)
-      ? _antes(a, Sector.defensa, 'i_apoyo', a.diaInv % 7 > 4 ? 'Pronto viene una horda' : 'Hay poca guardia en el muro', 'Más guardia', 'Más minions al muro.')
+      ? _antes(a, Sector.defensa, 'v_escudo', a.diaInv % 7 > 4 ? 'Pronto viene una horda' : 'Hay poca guardia en el muro', 'Más guardia', 'Más minions al muro.')
       : null,
   (a) => !a.fundando && a.alRaso.isNotEmpty && a.comidaVista > a.gastoComida * 2 && a.maderaVista > a.gastoMadera * 2
       ? _antes(a, Sector.obras, 'i_obra', a.alRaso.length == 1 ? 'Un minion duerme al raso' : '${a.alRaso.length} minions duermen al raso', 'Construir más', 'Más manos a la obra.')
@@ -155,7 +158,7 @@ final List<Paso? Function(Aldea)> _pasos = [
         : Paso('obra', 'i_obra', '${p.nombre}: ${_minus(p.efecto)}', 'Levantarlo', (a) {
             a.pide(p);
             return 'Pedido. ${p.por}.';
-          });
+          }, obra: p);
   },
   // Quien te busca.
   (a) {
@@ -225,6 +228,18 @@ final List<Paso? Function(Aldea)> _pasos = [
           return 'La gente vuelve a sus otras faenas.';
         });
       }
+    }
+    return null;
+  },
+  // Quien lleva días sin parar pide aire. Solo si no hay nada peor encima.
+  (a) {
+    for (final s in a.prioridades) {
+      if (a.prisa(s) < 5 || a.enSector(s).isEmpty || a.hordaCerca != null) continue;
+      if (s == Sector.comida && a.comidaVista < a.gastoComida * 3 || s == Sector.calor && a.maderaVista < a.gastoMadera * 3) continue;
+      return Paso('respiro_${s.name}', 'cadena', 'En ${s.nombre.toLowerCase()} llevan ${a.prisa(s)} días sin parar. Rinden menos y se quejan', 'Que tomen aire', (a) {
+        a.prioriza(s);
+        return 'Lo agradecen. La gente se reparte como siempre.';
+      });
     }
     return null;
   },

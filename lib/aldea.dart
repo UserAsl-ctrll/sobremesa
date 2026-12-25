@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'aldea_caritas.dart';
 import 'aldea_colores.dart';
 import 'aldea_guardado.dart';
 import 'aldea_guia.dart';
@@ -36,8 +37,7 @@ part 'aldea_materiales.dart';
 part 'aldea_oido.dart';
 part 'aldea_paneles.dart';
 part 'aldea_piezas.dart';
-
-String _dias(double x) => x > 60 ? '+60 d' : x >= 10 ? '${x.floor()} d' : '${x.toStringAsFixed(1).replaceAll('.', ',')} d';
+part 'aldea_vista.dart';
 
 // ---------------------------------------------------------------- Portada
 
@@ -310,6 +310,11 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   /// El sitio del valle que has tocado, y el último paso que se ha enseñado.
   Toque? _sitio;
 
+  /// El medidor que se mira, si te has elegido a ti, si solo se ve la aldea, y el aviso que se ha abierto.
+  Sector? _mide;
+  bool _yo = false, _limpio = false;
+  String _abierta = '';
+
   /// La orden que espera a que señales dónde, y el consejo que se está leyendo.
   Orden? _orden;
   int _consejo = -1;
@@ -340,7 +345,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     unawaited(_vuelo.forward(from: 0));
   }
 
-  void _acerca([Punto? p]) => _vuelaA(deP(p ?? a.yo.sitio), mundo.justa(_marco));
+  void _acerca([Punto p = centro]) => _vuelaA(deP(p), mundo.justa(_marco));
   void _aleja([Offset? o]) => _vuelaA(o ?? deP(centro), mundo.delValle(_marco));
 
   @override
@@ -415,7 +420,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
 
   void _pon(int r) {
     if (r > 0 && (a.final_ != null || a.asuntos.isNotEmpty || a.oferta.isNotEmpty && !a.fuera || a.visita != null || _abierto)) return;
-    if (r > 0 && r < 4) _antes = r;
+    if (r > 0) _antes = r;
     if (r > 0 && !_reloj.isActive) {
       _ultimo = Duration.zero;
       unawaited(_reloj.start());
@@ -489,7 +494,10 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         if (n != null && n.id != _visto && (n.urge || ritmo == 4)) {
           _visto = n.id;
           _debe = 0;
-          if (n.urge) _son('campana');
+          if (n.urge) {
+            _son('campana');
+            _limpio = false;
+          }
           _pon(0);
           return;
         }
@@ -533,10 +541,16 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   void _suelta() {
     mundo
       ..elegida = -1
-      ..casaElegida = -1;
+      ..casaElegida = -1
+      ..solar = -1
+      ..plano = null
+      ..zona = null;
     setState(() {
       _tocada = -1;
       _sitio = null;
+      _mide = null;
+      _yo = false;
+      _abierta = '';
     });
     mundo.avisa();
   }
@@ -552,9 +566,18 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       return setState(() {});
     }
     if (mundo.enValle) return _tocaValle(o);
+    // Con un edificio en la mano, se lleva de un solar a otro.
+    if (mundo.plano case (final q, _)?) {
+      final k = mundo.solarEn(o);
+      return k < 0 ? null : _planea(q, k);
+    }
+    // Te has buscado: el suelo es un paseo.
+    final paseo = _yo;
+    if ((deP(mundo.donde(Mundo.tu, a.yo.sitio)) - o).distance < max(.7, 22 / mundo.escala)) return _buscate();
     final p = mundo.enPunto(o), b = p == null ? mundo.bichoEn(o) : null;
     if (p != null || b != null) return _toca(p?.id ?? b!.id);
-    if (_tocada >= 0 || _sitio != null) _suelta();
+    final habia = _tocada >= 0 || _sitio != null || _mide != null || _abierta.isNotEmpty;
+    _suelta();
     final g = mundo.graciaEn(o);
     if (g >= 0) return _curiosea(g);
     final t = mundo.enAldea(o);
@@ -565,15 +588,60 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         ..avisa();
       return setState(() => _sitio = t);
     }
-    if (!a.enPie) return setState(() => _di('Todavía no te tienes en pie.'));
-    // Quien toca unas huellas va a mirarlas, y las lee. Quien toca una casa vieja, también va.
-    if (mundo.huellaEn(o) case final x?) {
-      setState(() => _di(x));
-    } else if (mundo.viejaEn(o)) {
-      setState(() => _di('Casa abandonada. Buen solar para construir.'));
+    if (paseo) {
+      if (!a.enPie) return setState(() => _di('Todavía no te tienes en pie.'));
+      a.ve(aP(o));
+      _yo = true;
+      return _anda();
     }
-    a.ve(aP(o));
-    _anda();
+    // Un solar libre es una pregunta; un trozo de bosque, otra.
+    final k = mundo.solarEn(o);
+    if (k >= 0 && a.hay(Edificio.hoguera)) {
+      _toque();
+      mundo
+        ..solar = k
+        ..avisa();
+      return setState(() => _sitio = ('solar', k));
+    }
+    if (mundo.arbolEn(o)) {
+      _toque();
+      mundo
+        ..zona = aP(o)
+        ..avisa();
+      return setState(() => _sitio = ('bosque', 0));
+    }
+    // Las huellas se leen. Y si no hay nada, se quitan los mandos: solo la aldea.
+    if (mundo.huellaEn(o) case final x?) return setState(() => _di(x));
+    if (!habia) setState(() => _limpio = !_limpio);
+  }
+
+  /// Un edificio sobre un solar, a ver cómo queda.
+  void _planea(Edificio q, int k) {
+    _toque();
+    mundo
+      ..solar = k
+      ..plano = (q, k)
+      ..avisa();
+    setState(() {
+      _abierta = '';
+      _tocada = -1;
+      _sitio = ('solar', k);
+    });
+    // Que la tarjeta no lo tape.
+    _vuelaA(deP(parcelas[k]) + Offset(0, _alto * .14 / mundo.justa(_marco)), mundo.justa(_marco));
+  }
+
+  /// Lo que has elegido en una lista, a ponerlo en el mapa. Lo que ya tiene su sitio se pide sin más.
+  void _situa(Proyecto p) {
+    final l = a.solares;
+    p.que == null || l.isEmpty ? _pide(p) : _planea(p.que!, l.first);
+  }
+
+  void _buscate() {
+    _toque();
+    _suelta();
+    setState(() => _yo = true);
+    _acerca(a.yo.sitio);
   }
 
   /// Mirando de lejos: a la aldea se baja, y de lo demás sale su tarjeta.
@@ -704,7 +772,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       ..elegida = -1
       ..margen = 0
       ..parte = 1
-      ..vista = deP(a.yo.sitio)
+      ..vista = deP(centro)
       ..avisa();
     _son('campana');
     await _abre(() => _panelAnos(context, a));
@@ -813,16 +881,14 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
                   constraints: const BoxConstraints(maxWidth: 700),
                   child: Padding(
                     padding: const EdgeInsets.all(8),
-                    child: Column(children: [
+                    child: _Calla(_limpio && asunto == null && a.oferta.isEmpty && !a.ataque && !(a.ahora?.urge ?? false), Column(children: [
                       _cabecera(),
                       const SizedBox(height: 6),
-                      _cifras(),
+                      _medidores(),
                       const SizedBox(height: 6),
                       if (asunto == null && a.oferta.isNotEmpty && _saludo >= _bienvenida.length)
                         Expanded(child: Align(alignment: Alignment.bottomCenter, child: _Cartas(a, _coge)))
                       else if (asunto == null) ...[
-                        _Meta(a, () => unawaited(_abre(() => a.pesquisa && a.hordaCerca == null ? _panelCaso(context, a) : _panelMeta(context, a)))),
-                        const SizedBox(height: 8),
                         Expanded(
                           child: Stack(children: [
                             Align(alignment: Alignment.bottomRight, child: _lupa(s)),
@@ -836,7 +902,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
                         _abajo(),
                       ] else
                         Expanded(child: Align(alignment: Alignment.bottomCenter, child: asunto.tipo == 'puerta_juicio' ? _Juicio(a, asunto, _responde, key: ValueKey(a.caso), alCuaderno: () => unawaited(_abre(() => _panelCaso(context, a)))) : _Tarjeta(a, asunto, _responde))),
-                    ]),
+                    ])),
                   ),
                 ),
               ),
@@ -907,6 +973,29 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         });
       }
     }
+    if (_sitio case ('solar', final k)) {
+      return _BarraSolar(a, k, mundo.plano?.$1, alElegir: (q) => _planea(q, k), alPedir: (p) {
+        _pide(p, en: k);
+      }, alCerrar: _suelta);
+    }
+    if (_sitio case ('bosque', _) when mundo.zona != null) {
+      final s = mundo.zona!;
+      return _barraBosque(a, s, alTalar: () {
+        final ya = a.tala != null && a.tala!.a(s) < .5;
+        _toque('tajo');
+        a.talaEn(ya ? null : s);
+        _suelta();
+        setState(() => _di(ya ? 'Vuelven a talar donde les pille mejor.' : 'Se tala ahí hasta que no quede nada.'));
+      }, alCerrar: _suelta);
+    }
+    if (_mide case final s?) {
+      return _barraMedida(a, _medidas(a).firstWhere((m) => m.sector == s), alPoner: () {
+        _toque();
+        a.prioriza(s);
+        setState(() {});
+      }, alCuentas: () => unawaited(_abre(() => _panelCuentas(context, a))), alCerrar: _suelta);
+    }
+    if (_yo) return _barraTuya(a, alCerrar: _suelta);
     if (_sitio case ('muro', _)) return _barraMuro(a, alPedir: _pide, alCerrar: _suelta);
     if (_sitio case ('casa', final k)) {
       if (a.casas.where((h) => h.parcela == k).firstOrNull case final h?) return _barraCasa(a, h, alPedir: _pide, alVer: (p) => unawaited(_ficha(p)), alCerrar: _suelta);
@@ -915,99 +1004,92 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     return _loDeAhora();
   }
 
-  void _pide(Proyecto p) {
+  void _pide(Proyecto p, {int en = -1}) {
     _toque('martillo1');
-    a.pide(p);
-    setState(() => _di('Pedido: ${p.nombre.toLowerCase()}. Va lo primero.'));
+    a.pide(p, en: en);
+    if (en >= 0) _suelta();
+    setState(() => _di(a.alcanza(p) ? 'Pedido: ${p.nombre.toLowerCase()}. Va lo primero.' : 'Sitio guardado. ${a.loQueFalta(p)}'));
   }
 
-  /// Volver, el día con el sol o la luna por donde van, y el paso del tiempo.
+  /// Volver, la franja del día y el paso del tiempo.
   Widget _cabecera() {
-    final h = a.hora, sol = h >= 6 && h < 20, t = sol ? (h - 6) / 14 : ((h + 4) % 24) / 10;
     return Row(children: [
-      _redonda('i_atras', 'Volver', () => Navigator.maybePop(context), tam: 52),
+      _redonda('i_atras', 'Volver', () => Navigator.maybePop(context), tam: 48),
       const SizedBox(width: 6),
-      Expanded(
-        child: Container(
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: _tablero(sol ? Tono.tablero : Tono.noche),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Flexible(child: FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: Text('${a.ciclo > 1 ? 'Invierno ${a.ciclo}, día' : 'Día'} ${a.diaInv}, ${h.floor()}:${((h % 1) * 60).round().toString().padLeft(2, '0')}', style: ax(Letra.boton, color: Tono.crema)))),
-            SizedBox(
-              height: 14,
-              child: Stack(children: [
-                Align(child: Container(height: 4, decoration: BoxDecoration(color: sol ? Tono.surco : Tono.nocheClara, borderRadius: BorderRadius.circular(2)))),
-                Align(alignment: Alignment(t.clamp(0, 1) * 2 - 1, 0), child: Icono(sol ? 'i_sol' : 'i_luna', 14)),
-              ]),
-            ),
-          ]),
-        ),
-      ),
+      Expanded(child: _Franja(a)),
       const SizedBox(width: 6),
-      Tecla(key: ValueKey(ritmo == 0 ? 'corre' : 'pausa'), dice: ritmo == 0 ? 'Seguir' : 'Parar', minimo: 52, redonda: true, color: ritmo == 0 ? naranjaA : Tono.tabla, relleno: const EdgeInsets.all(12), alTocar: () => _pon(ritmo == 0 ? _antes : 0), child: Icono(ritmo == 0 ? 'i_ritmo1' : 'i_ritmo0', 28)),
+      Tecla(key: ValueKey(ritmo == 0 ? 'corre' : 'pausa'), dice: ritmo == 0 ? 'Seguir' : 'Parar', minimo: 48, redonda: true, color: ritmo == 0 ? naranjaA : Tono.tabla, relleno: const EdgeInsets.all(12), alTocar: () => _pon(ritmo == 0 ? _antes : 0), child: Icono(ritmo == 0 ? 'i_ritmo1' : 'i_ritmo0', 28)),
       const SizedBox(width: 6),
       Tecla(
         key: const ValueKey('prisa'),
-        dice: 'Velocidad $_antes de 3. Cambiar',
-        minimo: 52,
+        dice: _antes == 4 ? 'Deprisa, hasta que pase algo. Cambiar' : 'Velocidad $_antes de 3. Cambiar',
+        minimo: 48,
         redonda: true,
         relleno: const EdgeInsets.all(8),
         alTocar: () {
           _toque();
-          _antes = _antes % 3 + 1;
+          _antes = _antes % 4 + 1;
           ritmo == 0 ? setState(() {}) : _pon(_antes);
         },
-        child: Center(widthFactor: 1, heightFactor: 1, child: SizedBox(width: 34, child: Text('×$_antes', textAlign: TextAlign.center, textScaler: TextScaler.noScaling, style: ax(Letra.titulo)))),
+        child: Center(widthFactor: 1, heightFactor: 1, child: SizedBox(width: 34, child: Text(_antes == 4 ? '»' : '×$_antes', textAlign: TextAlign.center, textScaler: TextScaler.noScaling, style: ax(Letra.titulo)))),
       ),
     ]);
   }
 
-  /// Acercar o alejar, y volver a donde estás. Con dos dedos se hace lo mismo.
+  /// Acercar o alejar, encontrarte y todo lo demás que se puede mandar.
   Widget _lupa(Size s) {
-    // Si lo de abajo ocupa mucho, primero sobra el de volver a ti y luego el otro.
-    return LayoutBuilder(builder: (_, z) => Column(mainAxisSize: MainAxisSize.min, children: [
-      for (final (n, (t, i, f)) in [
-        (mundo.enValle ? 'Ver la aldea' : 'Ver el valle', mundo.enValle ? 'i_mas' : 'i_menos', () => mundo.enValle ? _acerca(centro) : _aleja()),
-        if (!mundo.enValle) ('Ir a donde estás', 'i_centro', _acerca),
-      ].take(z.maxHeight ~/ 60).indexed)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: _redonda(i, t, () {
+    // Si lo de abajo ocupa mucho, sobran por este orden: buscarte, mandar y la lupa.
+    return LayoutBuilder(builder: (_, z) {
+      final n = z.maxHeight ~/ 56;
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        if (n > 0)
+          _redonda(mundo.enValle ? 'i_mas' : 'i_menos', mundo.enValle ? 'Ver la aldea' : 'Ver el valle', () {
             _toque();
             _suelta();
-            f();
-          }, key: ValueKey('lupa$n'), tam: 52),
-        ),
-    ]));
+            mundo.enValle ? _acerca() : _aleja();
+          }, key: const ValueKey('lupa0')),
+        if (n > 2 && !mundo.enValle)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Tecla(key: const ValueKey('lupa1'), dice: 'Ir a donde estás', minimo: 48, redonda: true, color: _yo ? salvia : Tono.tabla, relleno: const EdgeInsets.all(10), alTocar: _buscate, child: const CustomPaint(size: Size.square(28), painter: _CoronaPintor())),
+          ),
+        if (n > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Stack(clipBehavior: Clip.none, children: [
+              _redonda('i_lista', 'Más cosas que mandar', _mandar, key: const ValueKey('mandar')),
+              if (_ordenes.any((o) => o.$6)) Positioned(right: 0, top: 0, child: _punto()),
+            ]),
+          ),
+      ]);
+    });
   }
 
-  Widget _cifras() {
-    final d = a.comidaVista / max(1, a.gastoComida), m = a.maderaVista / max(1, a.gastoMadera);
-    Widget c(String i, String t, String v, bool mal) => Expanded(
-          child: Column(children: [
-            FittedBox(child: Row(children: [const SizedBox(width: 4), Icono(i, 24), const SizedBox(width: 5), Text(v, style: ax(Letra.titulo, color: mal ? Tono.alerta : Tono.crema)), const SizedBox(width: 4)])),
-            FittedBox(child: Text(t, style: ax(Letra.nota, color: mal ? Tono.alerta : Tono.claraSuave))),
-          ]),
-        );
-    return Tecla(
-      key: const ValueKey('cuentas'),
-      dice: 'Ver las cuentas',
-      color: Tono.tablero,
-      relleno: const EdgeInsets.fromLTRB(6, 7, 6, 5),
-      alTocar: a.asuntos.isEmpty ? () => _abre(() => _panelCuentas(context, a)) : () {},
-      child: Row(children: [
-        c('i_comida', 'Comida', _dias(d), d < 2.5),
-        c('i_lena', 'Leña', _dias(m), m < 2.5),
-        c('i_gente', 'Minions', '${a.gente.length}', a.gente.length < 8 && !a.fundando),
-        c('i_apoyo', a.callan ? '¿Apoyo?' : 'Apoyo', '${a.apoyo.round()}', a.apoyo < 40),
-      ]),
-    );
+  /// Fuego, comida, techo y confianza. Y al otro lado, lo que se persigue ahora.
+  Widget _medidores() {
+    final libre = a.asuntos.isEmpty && a.oferta.isEmpty;
+    return Row(children: [
+      for (final m in _medidas(a)) ...[
+        _Medidor(m, a.prioridades.contains(m.sector), _mide == m.sector, () {
+          if (!libre) return;
+          _toque();
+          final ya = _mide == m.sector;
+          _suelta();
+          if (!ya) setState(() => _mide = m.sector);
+        }),
+        const SizedBox(width: 4),
+      ],
+      const Spacer(),
+      _Meta(a, libre ? () => unawaited(_abre(() => a.pesquisa && a.hordaCerca == null ? _panelCaso(context, a) : _panelMeta(context, a))) : null),
+    ]);
   }
 
   /// Lo que se puede mandar, cada cosa con su frase.
   List<_Orden> get _ordenes => [
-        ('obras', 'Obras', 'Qué se levanta ahora', 'i_obra', () => _panelObras(context, a), false),
+        ('obras', 'Obras', 'Qué se levanta ahora', 'i_obra', () async {
+          final p = await _panelObras(context, a);
+          if (p != null) _elegido = p;
+        }, false),
         ('economia', 'Economía', 'Qué dos cosas van primero: comida, leña, muro…', 'i_oficio', () => _panelEconomia(context, a), false),
         ('gente', 'Gente', 'Quién te apoya, quién no, y qué piden', 'i_gente', () => _panelGente(context, a), a.conocidas.any((x) => x.trato < -12 && a.puedeHablar(x)) || a.promesas.any((x) => x.hasta - a.dia < 2) || a.enemigos.isNotEmpty || a.hechos.any((h) => a.dia - h.dia < 3 && a.puedeExplicar(h) && a.vaMal(h))),
         ('mundo', 'Mundo', 'Mandar gente fuera, tratar con otras aldeas o ir tú', 'i_mundo', () => _panelMundo(context, a), false),
@@ -1015,10 +1097,16 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         ('aldea', 'Aldea', 'Casas, inventos y vuestra historia', 'm_casa', () => _panelAldea(context, a), false),
       ];
 
+  /// Lo que se ha escogido en «Obras» y falta poner en el mapa.
+  Proyecto? _elegido;
   Future<void> _mandar() async {
     _Orden? o;
     await _abre(() async => o = await _panelMandar(context, _ordenes, widget.memoria));
     if (o != null && mounted) await _abre(o!.$5);
+    if (_elegido case final p? when mounted) {
+      _elegido = null;
+      _situa(p);
+    }
   }
 
   /// Siempre hay una frase y un botón: lo más urgente, o dejar pasar el rato hasta que haya algo.
@@ -1033,33 +1121,26 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         if (_saludo == _bienvenida.length) _pon(1);
       });
     }
-    final p = a.ahora, avisa = _ordenes.any((o) => o.$6);
-    if (p == null) {
-      final va = ritmo == 4, pelea = a.ataque && !a.guerra || a.hordaCerca != null;
-      return _TarjetaAhora(
-        icono: a.ataque || a.guerra ? 'i_calavera' : 'i_sol',
-        texto: _orden != null ? 'Toca en el mapa dónde' : a.ataque && !a.guerra ? (a.zombis.length == 1 ? 'Queda uno ahí fuera' : 'Vienen ${a.zombis.length}. La guardia pelea') : a.esperando,
-        ordenes: pelea ? _tresOrdenes(a, _orden, _manda3) : null,
-        boton: a.ataque || a.guerra ? (ritmo == 0 ? 'Seguir' : 'Parar') : va ? 'Parar' : 'Dejar pasar el rato',
-        fuerte: ritmo == 0,
-        urge: a.ataque || a.guerra,
-        avisa: avisa,
-        alMandar: _mandar,
-        alPulsar: () {
-          _toque();
-          _pon(a.ataque || a.guerra ? (ritmo == 0 ? 1 : 0) : va ? 0 : 4);
-        },
-      );
+    final p = a.ahora;
+    if (_orden != null) return const _Papel('Toca en el mapa dónde');
+    if (a.ataque && !a.guerra || a.hordaCerca != null && p == null) return _tresOrdenes(a, _orden, _manda3);
+    if (p == null) return const SizedBox();
+    // Lo que urge se dice entero. Lo demás espera en una línea.
+    if (!p.urge && _abierta != p.id) {
+      return Align(alignment: Alignment.centerLeft, child: _Aviso(p, () {
+        _toque();
+        setState(() => _abierta = p.id);
+        if (p.sitio ?? a.persona(p.quien)?.sitio case final s? when !mundo.enValle) _vuelaA(deP(s) + Offset(0, _alto * .1 / mundo.escala), mundo.escala);
+      }));
     }
     return _TarjetaAhora(
       icono: p.icono,
       texto: p.texto,
       boton: p.boton,
       urge: p.urge,
-      avisa: avisa,
-      alMandar: _mandar,
       alDejar: () {
         _toque();
+        _abierta = '';
         setState(() => a.luego(p));
       },
       alPulsar: () => _hazPaso(p),
@@ -1068,6 +1149,12 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
 
   void _hazPaso(Paso p) {
     _toque();
+    _abierta = '';
+    // Lo que se construye se decide en el mapa.
+    if (p.obra?.que case final q? when a.solares.isNotEmpty) {
+      a.luego(p);
+      return _planea(q, a.solares.first);
+    }
     final q = a.persona(p.quien);
     if (p.haz == null) {
       a.luego(p);
@@ -1219,5 +1306,17 @@ class AldeaFinal extends StatelessWidget {
             ),
           ),
         ),
+      );
+}
+
+/// Se quita de en medio para que solo quede la aldea.
+class _Calla extends StatelessWidget {
+  const _Calla(this.calla, this.child);
+  final bool calla;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        excluding: calla,
+        child: IgnorePointer(ignoring: calla, child: AnimatedOpacity(opacity: calla ? 0 : 1, duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260), child: child)),
       );
 }

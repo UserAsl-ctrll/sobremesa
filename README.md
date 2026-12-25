@@ -30,6 +30,9 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | La gente, los tratos, las conversaciones y las escenas de las otras aldeas | `lib/aldea_ajena.dart` |
 | Cómo se ven las ruinas y las otras aldeas | Las piezas, en `herramientas/pintor/lugares.py`; la cámara y el pintado, en `lib/aldea_sitio.dart`; botones y paneles, en `lib/aldea_camino.dart` |
 | Cómo crece la aldea de Empalizada: quién hace qué, qué se construye y por qué, el muro, las camas y por dónde se anda | `lib/aldea_evolucion.dart`. Los sectores, las etapas y lo que cuesta cada nivel son números en `lib/aldea_datos.dart` |
+| Cómo se ve crecer una obra de Empalizada, los solares y la zona de tala | `lib/aldea_obra.dart`. Cuánto tarda y cuántos viajes pide, `Casa` en `lib/aldea_reglas.dart` y `_construye` en `lib/aldea_evolucion.dart` |
+| Lo que hay encima del mapa: la franja del día, los medidores y el aviso | `lib/aldea_vista.dart` |
+| Las caritas | `lib/aldea_caritas.dart`: una línea por carita |
 | Las huellas de Empalizada y lo que se lee al tocarlas | `lib/aldea_huellas.dart`: una línea por animal |
 | Lo que se oye en Empalizada: música, ambiente y golpes | Los sonidos, `herramientas/sonidos_empalizada.py`: una función por sonido. Cuándo suena cada uno, `lib/aldea_oido.dart` |
 | Las casas abandonadas de la aldea | `herramientas/pintor/viejas.py` y `lib/aldea_viejas.dart` |

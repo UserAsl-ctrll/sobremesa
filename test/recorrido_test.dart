@@ -299,7 +299,7 @@ void main() {
         await foto(t, 'e_consejo');
         await toca(t, 'consejo_cierra');
         await t.pumpWidget(const SizedBox());
-        SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023});
+        SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 4095});
         // Una noche de horda, con las tres órdenes.
         final h = Aldea(semilla: 3, fundada: true)..marcas['mella2'] = 90;
         while (!h.ataque && h.final_ == null) {
@@ -337,6 +337,8 @@ void main() {
         await foto(t, 'e_puerta');
         await toca(t, 'opcion0');
         await foto(t, 'e_pisadas');
+        await toca(t, 'aviso');
+        await foto(t, 'e_aviso');
         await toca(t, 'ahora_boton');
         await foto(t, 'e_cuaderno');
         final dice = k.caso!.pistas.where((p) => p.de == k.caso!.quienes.first).first;
@@ -400,6 +402,45 @@ void main() {
         m
           ..vista = deP(centro)
           ..encuadra(s);
+        // Un solar libre: qué se levanta y cómo quedaría. Y un trozo de bosque.
+        await t.pump();
+        a
+          ..madera = 200
+          ..casas.removeWhere((c) => c.que == Edificio.escuela || c.que == Edificio.taller);
+        final libre = a.solares.first;
+        m
+          ..vista = deP(parcelas[libre]) + const Offset(0, 2)
+          ..encuadra(s)
+          ..avisa();
+        await t.pump();
+        await t.tapAt(m.enPantalla(deP(parcelas[libre]), s));
+        await t.pumpAndSettle();
+        await foto(t, 'e_solar');
+        final algo = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('solar_'));
+        await t.tap(algo.first);
+        await t.pumpAndSettle();
+        await foto(t, 'e_plano');
+        await toca(t, 'levanta');
+        expect(a.solar, libre);
+        final arbol = a.terreno.bosque.indexed.firstWhere((x) => x.$2.$3 >= 0 && x.$2.$3 != 9 && !a.talados.containsKey(x.$1) && Punto(x.$2.$1, x.$2.$2).a(centro) > 15 && a.arbolesEn(Punto(x.$2.$1, x.$2.$2)) > 3).$2;
+        final alli = Offset(arbol.$1, arbol.$2);
+        m
+          ..vista = alli
+          ..encuadra(s)
+          ..avisa();
+        await t.pump();
+        await t.tapAt(m.enPantalla(alli, s));
+        await t.pumpAndSettle();
+        await foto(t, 'e_bosque');
+        await toca(t, 'tala');
+        expect(a.tala, isNotNull);
+        // Buscarte, y quedarse solo con la aldea.
+        await toca(t, 'lupa1');
+        await foto(t, 'e_tuya');
+        await toca(t, 'cierra_tuya');
+        m
+          ..vista = deP(centro)
+          ..encuadra(s);
         final quien = a.adultos.firstWhere((p) => p.hace != Hace.casa && a.persona(p.id) != null);
         for (final p in a.gente) {
           p.sitio = p == quien ? const Punto(28, 33) : const Punto(20, 20);
@@ -413,7 +454,7 @@ void main() {
         await foto(t, 'e_mandar');
         await toca(t, 'cierra');
         for (final x in ['cuentas', 'panel_obras', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_mundo', 'panel_gente']) {
-          x == 'cuentas' ? await toca(t, x) : await manda(t, x);
+          x == 'cuentas' ? await cuentas(t) : await manda(t, x);
           await foto(t, 'e_$x');
           if (clave('pagina1').evaluate().isNotEmpty) {
             await toca(t, 'pagina1');
@@ -461,7 +502,7 @@ void main() {
       });
 
       testWidgets('película', (t) async {
-        SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023});
+        SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 4095});
         await pon(t, (m) => _app(AldeaPantalla(memoria: m)), tam: tam, letra: letra);
         await toca(t, 'aldea_codigo');
         await foto(t, 'e_codigo');
@@ -471,10 +512,11 @@ void main() {
         await toca(t, 'juega_codigo');
         await foto(t, 'e_codigo3');
         // La de la semana, con el botón de «Ahora», y la del invierno.
-        final a = invierno(7932, 40, 'semana');
+        final a = [for (var s = 7932; s < 7950; s++) s].map((s) => invierno(s, 40, 'semana')).firstWhere((a) => a.ahora?.id == 'semana');
         expect(a.ahora?.id, 'semana');
         await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
         await foto(t, 'e_semana');
+        await toca(t, 'aviso');
         await t.tap(find.text('Ver la semana'));
         for (final (k, s) in const [(0, 4), (1, 24)]) {
           await espera(t, s * 100);

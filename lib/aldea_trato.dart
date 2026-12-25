@@ -313,7 +313,10 @@ extension Trato on Aldea {
       if (_pasa(.25)) _dana(x, 1);
       if (_pasa(.12)) _teHieren(10 + z.nextInt(9).toDouble());
     }
-    if (paso % pasosPorDia == 0) yo.salud = min(100, yo.salud + 25);
+    if (paso % pasosPorDia == 0) {
+      yo.salud = min(100, yo.salud + 25);
+      _pasaPrisa();
+    }
   }
 
   /// Bordea el lago: nadie anda por el agua.

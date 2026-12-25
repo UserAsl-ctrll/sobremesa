@@ -69,7 +69,7 @@ void main() {
 
   test('el mismo hecho se entiende de maneras distintas, y la noticia corre', () {
     var partidos = 0, corre = 0;
-    for (var s = 0; s < 8; s++) {
+    for (var s = 0; s < 16; s++) {
       final a = vivida(s, 8), p = a.adultos.first, h0 = a.hechos.length;
       a.sucede('perdon', quien: p, marcas: {'hambre'});
       final h = a.hechos.last, antes = h.lee.length;
@@ -81,8 +81,8 @@ void main() {
       expect(r.fold(0, (x, y) => x + y), a.adultos.where((q) => h.lee.containsKey(q.id)).length);
       if (r.take(3).where((n) => n > 1).length > 1) partidos++;
     }
-    expect(partidos, greaterThan(4));
-    expect(corre, greaterThan(5), reason: 'se lo cuentan junto al fuego');
+    expect(partidos, greaterThan(8));
+    expect(corre, greaterThan(10), reason: 'se lo cuentan junto al fuego');
   });
 
   test('dar tu versión convence a quien se fía de ti, y solo se puede una vez al día', () {

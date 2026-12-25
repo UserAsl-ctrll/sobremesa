@@ -198,7 +198,18 @@ extension _Escena on MapaPintor {
       case Oficio.constructor when p.lleva.isEmpty:
         final (g, t) = _golpe(p.id, compas[p.oficio]!);
         final empuja = _empuja(p.id, reloj);
-        final casa = a.casas.where((h) => h.enObra && h.sitio.a(p.sitio) < 3.2).firstOrNull?.sitio, d = casa == null ? o - const Offset(28, 28) : hacia(casa);
+        final obra = a.casas.where((h) => h.enObra && h.sitio.a(p.sitio) < 3.2).firstOrNull, d = obra == null ? o - const Offset(28, 28) : hacia(obra.sitio);
+        // Primero hay que limpiar el solar, a paladas.
+        if (obra != null && !obra.hecha && obra.avance < Casa.limpiar) {
+          final u = d / max(.1, d.distance), nieve_ = m.nevada;
+          return Gesto(Pose.golpea, golpe: g, mira: d, delante: (c, o) {
+            final q = o + u * (.35 + .2 * g), punta = q + u * .55;
+            c
+              ..linea(q.dx, q.dy, punta.dx, punta.dy, maderaClara, .07)
+              ..bulto(redondo(punta + u * .1, .15, .12), const Color(0xFF9FB0BC), grueso: .02, borde: .04);
+            _saltan(c, punta, t, nieve_ ? const [Colors.white, Color(0xFFDCE8F2)] : const [Color(0xFF8A6A4A), Color(0xFFB08A60)], n: 7, fuerza: 1.2);
+          });
+        }
         // A ratos suelta el martillo y empuja lo que no encaja.
         if (empuja) return Gesto(Pose.empuja, golpe: (sin(reloj * 3 + p.id) + 1) / 2, mira: d);
         return Gesto(Pose.golpea, golpe: g, util: true, mira: d, delante: (c, o) => _saltan(c, o + d / max(.1, d.distance) * .7, t, const [Color(0xFFFFD27A), Color(0xFFF0C98A)], n: 4, fuerza: .5));
@@ -316,19 +327,9 @@ extension _Escena on MapaPintor {
   }
 
   void _icono(Canvas c, Offset o, String n, double l) {
-    final r = Rect.fromCenter(center: o, width: l, height: l);
-    if (Texturas.icono(const {'idea': 'i_idea', 'hambre': 'i_comida', 'musica': 'fiesta', 'i_madera': 'i_lena', 'i_piedra': 'piedra', 'mazo': 'i_oficio', 'escudo': 'corazon', 'pluma': 'i_libro', 'hatillo': 'i_puerta'}[n] ?? n) case final h?) {
-      c.drawImageRect(h, Offset.zero & Size(h.width.toDouble(), h.height.toDouble()), r, Paint()..filterQuality = FilterQuality.medium);
-      return;
-    }
-    c.en(o, () {
-      switch (n) {
-        case 'rayo':
-          c.bulto(Path()..addPolygon(const [Offset(.1, -.5), Offset(-.32, .08), Offset(-.02, .08), Offset(-.12, .5), Offset(.34, -.12), Offset(.04, -.12)], true), const Color(0xFFFFC94A), grueso: 0, borde: .08);
-        case 'llanto' || 'sangre':
-          c.bulto(blanda(const [Offset(0, -.75), Offset(.12, -.1), Offset(.42, .3), Offset(0, .52), Offset(-.42, .3), Offset(-.12, -.1)]), n == 'llanto' ? const Color(0xFF6FB7E8) : rojoA, grueso: .08, borde: .08);
-      }
-    }, sx: l);
+    if (caritas.containsKey(n)) return carita(c, o, l * .42, n);
+    final h = Texturas.icono(const {'i_madera': 'i_lena', 'i_piedra': 'piedra'}[n] ?? n);
+    if (h != null) c.drawImageRect(h, Offset.zero & Size(h.width.toDouble(), h.height.toDouble()), Rect.fromCenter(center: o, width: l, height: l), Paint()..filterQuality = FilterQuality.medium);
   }
 
   /// Zetas que suben. Se pintan por encima de la noche.
@@ -345,42 +346,38 @@ extension _Escena on MapaPintor {
     }
   }
 
-  /// Los bocadillos, por encima de la noche. Donde hay mucha gente junta, solo algunos; quien te busca, siempre.
+  /// Lo que se le nota a alguien, si es que se le nota algo. Lo que dura (la fiebre, el hambre) asoma a ratos; lo que acaba de pasar, seguido.
+  String _seLeNota(Aldea a, Persona p) {
+    if (p.busca > 0) return 'aviso';
+    if (p.globoHasta > a.paso && caritas.containsKey(p.globo)) return p.globo;
+    if (p.hace == Hace.duerme || (a.paso ~/ 9 + p.id) % 4 != 0) return '';
+    if (p.enferma) return 'fiebre';
+    if (p.mordida >= 0) return 'sangre';
+    if (p.hambre > 45) return 'hambre';
+    if (a.ataque && p.menor || p.miedo > 80) return 'miedo';
+    if (a.madera <= 0 && !a.verde && !p.techo) return 'frio';
+    if ((p.seso?.cansa ?? 0) > 88) return 'sueno';
+    return switch (p.hace) { Hace.corrillo => 'chisme', Hace.duelo => 'llanto', Hace.pasea when p.id < p.pareja => 'amor', Hace.boda => 'musica', _ => '' };
+  }
+
+  /// Las caritas, por encima de la noche. A quien está junto a otra persona a la que le pasa lo mismo le vale la misma, un poco más grande.
   void _globos(Canvas c, Aldea a, double e, bool Function(Offset) ve) {
     if (m.lejos) return;
-    final r = max(.3, 12 / e), puestos = <Offset>[];
+    final r = max(.24, 9.5 / e), grupos = <(String, Offset, int)>[];
     for (final p in [...a.gente.where((p) => p.busca > 0), if (e > 15) ...a.gente.where((p) => p.busca == 0)]) {
-      final g = p.busca > 0
-          ? 'aviso'
-          : p.enferma
-              ? 'fiebre'
-              : p.globoHasta > a.paso
-                  ? p.globo
-                  : p.mordida >= 0
-                      ? 'sangre'
-                      : p.hace == Hace.afan && p.afan != null && p.id % 2 == a.paso ~/ 40 % 2
-                          ? p.afan!.que.icono
-                          : p.hace == Hace.corrillo
-                              ? 'chisme'
-                              : p.hace == Hace.duelo && p.id % 3 == 0
-                                  ? 'llanto'
-                                  : p.hace == Hace.pasea && p.id < p.pareja
-                                      ? 'amor'
-                                      : p.hace == Hace.boda && p.id % 4 == 0
-                                          ? 'musica'
-                                          : '';
+      final g = _seLeNota(a, p);
       if (g.isEmpty) continue;
-      final o = m.sitioDe(p) + Offset(r * .9, -.35 - r * 1.25);
-      if (!ve(o) || puestos.any((x) => (x - o).distance < r * 3.2)) continue;
-      puestos.add(o);
-      // El pico, hacia quien lo dice.
-      final pico = Path()..addPolygon([o + Offset(-r * .85, r * .35), o + Offset(-r * .2, r * .9), o + Offset(-r * 1.05, r * 1.3)], true);
-      c
-        ..drawPath(pico, raya(tinta, r * .32))
-        ..drawCircle(o, r, raya(tinta, r * .32))
-        ..drawPath(pico, Paint()..color = Colors.white)
-        ..drawCircle(o, r, Paint()..color = p.busca > 0 ? const Color(0xFFFFE58A) : Colors.white);
-      _icono(c, o, g, r * 1.35);
+      final o = m.sitioDe(p) + Offset(r * .95, -.35 - r * 1.25);
+      if (!ve(o)) continue;
+      final k = grupos.indexWhere((x) => x.$1 == g && (x.$2 - o).distance < 3.2);
+      if (k >= 0) {
+        grupos[k] = (g, grupos[k].$2, grupos[k].$3 + 1);
+      } else if (grupos.every((x) => (x.$2 - o).distance > r * 2.6)) {
+        grupos.add((g, o, 1));
+      }
+    }
+    for (final (g, o, n) in grupos) {
+      carita(c, o, r * (1 + .12 * min(n - 1, 3)), g, reloj: quieto ? 0 : m.reloj, pico: true);
     }
   }
 }

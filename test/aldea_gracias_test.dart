@@ -11,7 +11,7 @@ import 'ayuda_aldea.dart';
 /// Las curiosidades de la nieve: están donde se pueden ver, salen una por día y se recuerdan las que has tocado.
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 4095}));
 
   test('cada una tiene su nombre y sale un día distinto', () {
     expect({for (final g in gracias) g.id}.length, gracias.length);

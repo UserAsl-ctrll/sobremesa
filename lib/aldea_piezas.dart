@@ -46,11 +46,13 @@ class Icono extends StatelessWidget {
   final Color color;
   static const _trazos = {
     'i_cierra': Icons.close_rounded, 'i_atras': Icons.arrow_back_rounded, 'i_abre': Icons.expand_more_rounded, 'i_mas': Icons.add_rounded, 'i_menos': Icons.remove_rounded, //
-    'i_centro': Icons.my_location_rounded, 'i_ayuda': Icons.question_mark_rounded, 'i_ritmo0': Icons.pause_rounded, 'i_ritmo1': Icons.play_arrow_rounded, 'i_ritmo2': Icons.fast_forward_rounded, 'i_hecho': Icons.check_rounded,
+    'i_centro': Icons.my_location_rounded, 'i_lista': Icons.menu_rounded, 'i_ayuda': Icons.question_mark_rounded, 'i_ritmo0': Icons.pause_rounded, 'i_ritmo1': Icons.play_arrow_rounded, 'i_ritmo2': Icons.fast_forward_rounded, 'i_hecho': Icons.check_rounded,
   };
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: _trazos[n] != null
+        child: caritas.containsKey(n)
+            ? CustomPaint(size: Size.square(tam), painter: CaritaPintor(n))
+            : _trazos[n] != null
             ? Icon(_trazos[n], size: tam, color: color, shadows: [for (final d in const [Offset(.5, 0), Offset(-.5, 0), Offset(0, .5), Offset(0, -.5)]) Shadow(color: color, offset: d)])
             : Image.asset('assets/${n.contains('/') ? n : 'aldea/$n'}.webp', width: tam, height: tam, fit: BoxFit.contain, filterQuality: FilterQuality.medium, cacheWidth: (tam * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1, 256)),
       );

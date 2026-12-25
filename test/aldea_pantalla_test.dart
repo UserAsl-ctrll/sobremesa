@@ -60,13 +60,13 @@ final Map<String, String> asuntos = () {
 
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023}));
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 4095}));
 
   for (final (tam, letra) in tamanos) {
     testWidgets('todo cabe en ${tam.width.toInt()}×${tam.height.toInt()} con letra $letra', (t) async {
       final a = vivida(3, 12, Gobierno.comunismo), m = await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
       for (final p in ['cuentas', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_mundo', 'panel_gente']) {
-        p == 'cuentas' ? await t.tap(k(p)) : await manda(t, p);
+        p == 'cuentas' ? await cuentas(t) : await manda(t, p);
         await t.pumpAndSettle();
         await despliega(t);
         if (k('pagina1').evaluate().isNotEmpty) {
@@ -99,6 +99,13 @@ void main() {
         await t.ensureVisible(k('opcion0'));
         await t.tap(k('opcion0'));
         await t.pump();
+        // En el juicio se elige y después se señala.
+        if (k('senala').evaluate().isNotEmpty) {
+          await t.pumpAndSettle();
+          await t.ensureVisible(k('senala'));
+          await t.tap(k('senala'));
+          await t.pump();
+        }
         expect(a.asuntos.length < n || a.final_ != null, isTrue, reason: tipo);
         expect(t.takeException(), isNull, reason: tipo);
         if (k('pausa').evaluate().isNotEmpty) await t.tap(k('pausa'));
@@ -218,6 +225,11 @@ void main() {
       // Andar: se toca el suelo, el tiempo se pone en marcha y se llega.
       aparta();
       a.yo.sitio = const Punto(30, 32);
+      // Sin buscarte antes, el suelo solo quita los mandos.
+      await t.tapAt(en(a.yo.sitio));
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
       await t.tapAt(en(const Punto(30, 29)));
       await pasa(() => a.yo.destino == null);
       expect(a.yo.sitio.a(const Punto(30, 29)), lessThan(1.6));
@@ -317,15 +329,15 @@ void main() {
     await t.tap(k('cierra'));
     await t.pumpAndSettle();
     a.mentira['comida'] = 50;
-    await t.tap(k('cuentas'));
-    await t.pumpAndSettle();
+    await cuentas(t);
     await pulsa(t, 'recuento');
     expect(find.textContaining('Faltan 50 raciones'), findsOneWidget);
     expect(a.mentira, isEmpty);
   });
 
   testWidgets('se manda una expedición persona a persona, desde el mapa del mundo', (t) async {
-    final a = vivida(3, 6)
+    // Un día en que se pueda salir: ni horda a la puerta ni ventisca.
+    final a = [3, 4, 5, 7, 8].map((s) => vivida(s, 6)).firstWhere((a) => a.disponibles.length > 1 && a.pega(1, Viaje.pie, a.disponibles.take(2).toList()) == null)
       ..comida = 200
       ..madera = 200;
     await pon(t, (m) => _app(AldeaJuego(aldea: a, semilla: 3, memoria: m)), tam: const Size(320, 568));

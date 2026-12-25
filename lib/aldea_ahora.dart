@@ -5,21 +5,18 @@ part of 'aldea.dart';
 /// Las tres primeras tarjetas de quien nunca ha jugado. Nada de manual: se aprende tocando.
 const _bienvenida = [
   ('v_fuego', 'Habéis huido con lo puesto. Este claro es todo lo que tenéis', 'Ver quiénes quedáis'),
-  ('i_gente', 'Quien lleva la corona eres tú. El resto son tus minions: toca a cualquiera y sabrás qué piensa', 'Vale'),
-  ('i_idea', 'Aquí sale siempre lo más urgente, con un botón para hacerlo. Llega a la primavera', 'Empezar'),
+  ('i_gente', 'Trabajan solos. Mira cómo lo hacen, y toca a cualquiera para saber qué le pasa', 'Vale'),
+  ('i_obra', 'Se manda tocando el mapa: un solar libre para construir, el bosque para talar. Llega a la primavera', 'Empezar'),
 ];
 
-/// Una frase y un botón. Al lado, todo lo demás.
+/// Una frase y un botón.
 class _TarjetaAhora extends StatelessWidget {
-  const _TarjetaAhora({required this.icono, required this.texto, required this.boton, required this.alPulsar, this.alDejar, this.alMandar, this.avisa = false, this.urge = false, this.fuerte = true, this.ordenes});
+  const _TarjetaAhora({required this.icono, required this.texto, required this.boton, required this.alPulsar, this.alDejar, this.urge = false});
   final String icono, texto, boton;
-  final VoidCallback? alPulsar, alDejar, alMandar;
+  final VoidCallback? alPulsar, alDejar;
 
-  /// `avisa` pone un punto en «Más». `urge` pinta la tarjeta de aviso.
-  final bool avisa, urge, fuerte;
-
-  /// Las órdenes de una noche de horda, entre la frase y el botón.
-  final Widget? ordenes;
+  /// Pinta la tarjeta de aviso.
+  final bool urge;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -38,35 +35,13 @@ class _TarjetaAhora extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 10),
-          ?ordenes,
-          Row(children: [
-            Expanded(
-              child: Tecla(
-                key: const ValueKey('ahora_boton'),
-                minimo: 56,
-                color: fuerte ? naranjaA : Tono.tabla,
-                alTocar: alPulsar,
-                child: Center(heightFactor: 1, child: Text(boton, textAlign: TextAlign.center, style: ax(Letra.titulo))),
-              ),
-            ),
-            if (alMandar != null) ...[
-              const SizedBox(width: 8),
-              Tecla(
-                key: const ValueKey('mandar'),
-                minimo: 56,
-                dice: 'Más cosas que mandar',
-                relleno: const EdgeInsets.symmetric(horizontal: 18),
-                alTocar: alMandar,
-                child: SizedBox(
-                  height: 56,
-                  child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                    Text('Más', textScaler: TextScaler.noScaling, style: ax(Letra.boton)),
-                    if (avisa) Positioned(right: -10, top: 6, child: _punto()),
-                  ]),
-                ),
-              ),
-            ],
-          ]),
+          Tecla(
+            key: const ValueKey('ahora_boton'),
+            minimo: 56,
+            color: naranjaA,
+            alTocar: alPulsar,
+            child: Center(heightFactor: 1, child: Text(boton, textAlign: TextAlign.center, style: ax(Letra.titulo))),
+          ),
         ]),
       );
 }

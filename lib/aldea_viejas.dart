@@ -15,6 +15,9 @@ class Vieja {
   final int k;
   final Offset sitio;
   final double giro;
+
+  /// Si no caben ella y lo que vaya en ese sitio.
+  bool estorba(Punto p) => (p.x - sitio.dx).abs() <= 3.3 && (p.y - sitio.dy).abs() <= 3.3;
   String get pieza => 'l_vieja${k % plantas}';
 
   /// Cuántas plantas distintas hay pintadas.
@@ -44,7 +47,17 @@ List<Vieja> viejasDe(Terreno t) => _hechas[t] ??= () {
     }();
 
 /// Las que siguen en pie: las que no tienen encima nada vuestro.
-Iterable<Vieja> enPie(Aldea a) => viejasDe(a.terreno).where((v) => a.casas.every((h) => (h.sitio.x - v.sitio.dx).abs() > 3.3 || (h.sitio.y - v.sitio.dy).abs() > 3.3));
+Iterable<Vieja> enPie(Aldea a) => viejasDe(a.terreno).where((v) => a.casas.every((h) => !v.estorba(h.sitio)));
+
+/// Las que se están desmontando para hacer sitio a una obra, y cuánto queda de ellas.
+Iterable<(Vieja, double)> cayendo(Aldea a) sync* {
+  for (final h in a.casas) {
+    if (h.hecha || h.avance >= Casa.limpiar) continue;
+    for (final v in viejasDe(a.terreno)) {
+      if (v.estorba(h.sitio)) yield (v, 1 - h.avance / Casa.limpiar);
+    }
+  }
+}
 
 /// Las cuerdas que aún bordean las calles: qué trozo, dónde y con qué giro.
 Iterable<(String, Offset, double)> cuerdasDeCalle(Aldea a) sync* {

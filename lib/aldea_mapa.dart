@@ -12,6 +12,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import 'aldea_bosque.dart';
+import 'aldea_caritas.dart';
 import 'aldea_casas.dart';
 import 'aldea_colores.dart';
 import 'aldea_gracias.dart';
@@ -28,6 +29,7 @@ export 'aldea_suelo.dart' show Valle, deP, valleTodo;
 
 part 'aldea_capas.dart';
 part 'aldea_escena.dart';
+part 'aldea_obra.dart';
 part 'aldea_sitio.dart';
 
 Punto aP(Offset o) => Punto(o.dx, o.dy);
@@ -35,9 +37,8 @@ Punto aP(Offset o) => Punto(o.dx, o.dy);
 /// Por debajo de estos puntos por casilla se está mirando el valle.
 const cortaValle = 9.0;
 
-/// La pieza de un edificio, hecho o a medias, y a qué tamaño se pone.
-String _piezaDe(Casa h) => h.hecha || h.que == Edificio.hoguera ? casa(h.que, h.nivel, h.parcela) : obraDe(h.avance);
-double _talla(Casa h) => h.hecha ? 1 : switch (h.que) { Edificio.hoguera => .55 + .45 * h.avance, Edificio.tienda || Edificio.torre => .78, _ => 1 };
+/// La pieza de un edificio en pie. Las obras van aparte, en `aldea_obra.dart`.
+String _piezaDe(Casa h) => casa(h.que, h.nivel, h.parcela);
 
 /// Lo que hay en un punto: de lejos, 'casa', 'lugar', 'vecina' o 'gracia'; de cerca, 'casa', 'muro' o 'perdidos'. Y su número.
 typedef Toque = (String, int);
@@ -99,6 +100,11 @@ class Mundo extends ChangeNotifier {
 
   /// El edificio que se está mirando, por su parcela. Se le abre el tejado.
   int casaElegida = -1;
+
+  /// Lo que se está decidiendo sobre el mapa: qué se levanta y en qué parcela, la parcela que se ha tocado o la zona de bosque.
+  (Edificio, int)? plano;
+  int solar = -1;
+  Punto? zona;
 
   /// Puntos físicos por punto lógico. Lo dice la pantalla que lo enseña.
   double finura = 1;
@@ -402,6 +408,12 @@ class Mundo extends ChangeNotifier {
     return a.muro.isNotEmpty && muroEn(toque) ? ('muro', 0) : null;
   }
 
+  /// La parcela libre que hay en un punto, o -1.
+  int solarEn(Offset toque) => a.solares.firstWhere((k) => (deP(parcelas[k]).dx - toque.dx).abs() < 1.5 && (deP(parcelas[k]).dy - toque.dy).abs() < 1.5, orElse: () => -1);
+
+  /// ¿Hay ahí bosque que talar?
+  bool arbolEn(Offset toque) => semilla == a.semilla && a.terreno.bosque.indexed.any((x) => x.$2.$3 >= 0 && x.$2.$3 != 9 && !a.talados.containsKey(x.$1) && (Offset(x.$2.$1, x.$2.$2) - toque).distance < 1.3) && a.arbolesEn(aP(toque)) > 0;
+
   /// ¿Se ha tocado el muro?
   bool muroEn(Offset toque) => a.muro.any((t) => (ondula(t.sitio, a.radio) - toque).distance < max(.7, 16 / max(escala, 1)));
 }
@@ -488,14 +500,14 @@ class MapaPintor extends CustomPainter {
         copas.add((o, .56 + .12 * talla, m.valle.variante(x, y, k), k));
       }
     }
-    final viejas = mios ? [for (final v in enPie(a)) if (ve(v.sitio)) v] : const <Vieja>[];
+    final viejas = mios ? [for (final v in enPie(a)) if (ve(v.sitio) && (m.plano == null || !v.estorba(parcelas[m.plano!.$2]))) v] : const <Vieja>[];
     c.capaDeSombras(amplia, () {
       _muro(c, a, nevado, ve, sombra: true);
       for (final (o, k) in piedras) {
         c.sombraDe(piedra(k, nevado), o, esc: .55);
       }
       for (final h in a.casas) {
-        if (ve(deP(h.sitio))) c.en(deP(h.sitio), () => c.sombraDe(_piezaDe(h), Offset.zero, esc: _talla(h)), giro: giroDe(h.que, h.parcela));
+        if (ve(deP(h.sitio))) c.en(deP(h.sitio), () => h.hecha ? c.sombraDe(_piezaDe(h), Offset.zero) : _enObras(c, h, nevado, sombra: true), giro: giroDe(h.que, h.parcela));
       }
       for (final v in viejas) {
         c.sombraDe(v.pieza, v.sitio);
@@ -547,6 +559,11 @@ class MapaPintor extends CustomPainter {
     }
 
     if (mios) {
+      // La que estorba a una obra se va desmontando de arriba abajo.
+      for (final (v, f) in cayendo(a)) {
+        c.en(v.sitio, () => _trozo(c, Path()..addRect(Rect.fromLTRB(-4, 2.4 - (f * 9).ceil() / 9 * 4.8, 4, 4)), () => c.pieza(v.pieza, Offset.zero)), giro: v.giro);
+      }
+      if (!m.cine && !lejos) _planos(c, a, e);
       for (final (que, o, g) in cuerdasDeCalle(a)) {
         if (ve(o)) c.cosa(que, o, giro: g, alto: .3);
       }
@@ -559,10 +576,11 @@ class MapaPintor extends CustomPainter {
       final o = deP(h.sitio);
       if (!ve(o)) continue;
       c.en(o, () {
+        if (!h.hecha) return _enObras(c, h, nevado);
         if (!lejos) _alrededor(c, h, t);
-        c.pieza(_piezaDe(h), Offset.zero, esc: _talla(h));
-        if (nevado) c.pieza('${_piezaDe(h)}_n', Offset.zero, esc: _talla(h));
-        if (h.hecha && h.enObra) c.pieza('andamio', Offset.zero);
+        if (h.enObra) return _creciendo(c, h, nevado);
+        c.pieza(_piezaDe(h), Offset.zero);
+        if (nevado) c.pieza('${_piezaDe(h)}_n', Offset.zero);
       }, giro: giroDe(h.que, h.parcela));
       if (!h.hecha) continue;
       hechas.add(h);

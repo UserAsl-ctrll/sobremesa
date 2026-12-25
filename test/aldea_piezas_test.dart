@@ -45,7 +45,6 @@ void main() {
           }
         }
         for (var k = 0; k <= 10; k++) {
-          c.cosa(obraDe(k / 10), o);
           puerta(c, o, 0, k / 10, nevado);
           for (var n = 1; n <= 3; n++) {
             trozoDeMuro(c, const Offset(17, 20), const Offset(17, 21), n, k / 10, k, nevado);
@@ -53,6 +52,17 @@ void main() {
         }
         for (final s in _sitios) {
           ponLugar(c, s, o, nevado);
+        }
+        // Lo que se levanta, a medio hacer.
+        for (final n in ['solar', 'palada0', 'palada1', 'andamio']) {
+          c.cosa(n, o);
+        }
+        for (final e in Edificio.values) {
+          for (var k = 0; k < parcelas.length && e != Edificio.hoguera; k++) {
+            c
+              ..cosa('${casa(e, 1, k)}_a', o)
+              ..cosa('${casa(e, 1, k)}_b', o);
+          }
         }
       }
       for (final m in Maquina.values) {

@@ -13,8 +13,9 @@ import 'ayuda_aldea.dart';
 
 void main() {
   setUpAll(cargaLetras);
-  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 1023}));
-  final a = invierno(7932);
+  setUp(() => SharedPreferences.setMockInitialValues({'aldea_guia': 1, 'aldea_saludo': 9, 'aldea_consejos': 4095}));
+  // Una partida que llegue a la primavera: la película acaba en la aldea en pie.
+  final a = [for (var s = 7932; s < 7950; s++) s].map(invierno).firstWhere((a) => a.gente.length > 20);
 
   group('el código del valle', () {
     test('va y vuelve, con guion o sin él y en minúsculas', () {
@@ -42,7 +43,7 @@ void main() {
     });
     test('da la misma gente, el mismo valle y los mismos muertos', () {
       final (s, v) = valleDe(a.codigo!)!;
-      final b = Aldea(semilla: s, invierno: v), c = Aldea(semilla: 7932, invierno: Invierno.suave);
+      final b = Aldea(semilla: s, invierno: v), c = Aldea(semilla: a.semilla, invierno: Invierno.suave);
       expect(foto(b), foto(c));
     });
   });

@@ -49,6 +49,8 @@ class Proyecto {
   }
 }
 
+/// Hasta dónde llega una zona de tala.
+const zonaTala = 3.6;
 const _ancho = lado + 1, _lejos = 60000;
 int _celda(Punto p) => p.y.round().clamp(0, lado) * _ancho + p.x.round().clamp(0, lado);
 
@@ -272,8 +274,9 @@ extension Evolucion on Aldea {
   }
 
   /// Pides una obra: va antes que ninguna otra. Se puede cambiar de idea mientras no haya empezado.
-  void pide(Proyecto p) {
+  void pide(Proyecto p, {int en = -1}) {
     pedido = p.clave;
+    solar = p.que != null && solares.contains(en) ? en : -1;
     for (final q in _albaniles) {
       q
         ..pieza = -1
@@ -281,7 +284,36 @@ extension Evolucion on Aldea {
     }
   }
 
-  void sinPedido() => pedido = null;
+  void sinPedido() {
+    pedido = null;
+    solar = -1;
+  }
+
+  /// Las parcelas libres, de dentro a fuera.
+  List<int> get solares => [for (var k = 0; k < (radio > 11 ? parcelas.length : parcelasDentro); k++) if (!casas.any((c) => c.parcela == k)) k];
+
+  /// A cuánto del fuego vive alguien, si tiene casa.
+  double? _viveA(Persona p) => p.hogar < 0 ? null : parcelas[p.hogar].a(centro);
+
+  /// Lo que cambia por hacerlo ahí, dicho en claro. El camino al almacén se nota solo: es lo que tardan en acarrear.
+  String porSitio(Edificio e, int k) {
+    final d = parcelas[k].a(centro), lleva = parcelas[k].a(despensa);
+    return switch (e) {
+      Edificio.tienda || Edificio.cabana => d < 6.2 ? 'Junto al fuego: quien viva aquí estará más a gusto' : d > 10.4 ? 'Pegado al muro: quien viva aquí dormirá peor' : lleva < 9 ? 'Cerca del almacén: se levanta antes' : 'Lejos del almacén: se tarda más en acarrear',
+      Edificio.torre => d > 10.4 ? 'Junto al muro: la guardia alcanza media casilla más' : 'Lejos del muro: desde el borde se dispara mejor',
+      _ => lleva < 9 ? 'Cerca del almacén: se levanta antes' : 'Lejos del almacén: se tarda más en acarrear',
+    };
+  }
+
+  /// Dónde se talará primero. Tocar otra vez el mismo sitio lo quita.
+  void talaEn(Punto? s) {
+    tala = s;
+    for (final p in gente) {
+      if (p.oficio != Oficio.lenador) continue;
+      p.arbol = -1;
+      if (p.carga <= 0) p.destino = null;
+    }
+  }
 
   // ---------------------------------------------------------------- Lo que va primero
 
@@ -292,6 +324,19 @@ extension Evolucion on Aldea {
     esfuerzo = {for (final x in Sector.values) x: prioridades.contains(x) ? 3 : 2};
     organiza();
   }
+
+  /// Días seguidos que un sector lleva por delante. Baja igual de despacio cuando deja de estarlo: no vale quitarlo y ponerlo.
+  int prisa(Sector s) => marcas['prisa_${s.name}'] ?? 0;
+  void _pasaPrisa() {
+    for (final s in Sector.values) {
+      final n = prisa(s) + (prioridades.contains(s) ? 1 : -1);
+      if (n >= 0) marcas['prisa_${s.name}'] = min(n, 8);
+      if (n == 5 && prioridades.contains(s) && enSector(s).isNotEmpty) cuenta('Los de ${s.nombre.toLowerCase()} llevan cinco días sin parar. Rinden menos y se quejan más.');
+    }
+  }
+
+  /// Lo que pesa la prisa en quien la lleva encima, de 0 a 4. Los cuatro primeros días se hacen con ganas.
+  int agobio(Persona p) => p.oficio == null || fundando ? 0 : max(0, prisa(Sector.values.firstWhere((s) => _de[s]!.contains(p.oficio), orElse: () => Sector.saber)) - 4);
 
   /// Lo siguiente que quieren hacer, se pueda pagar o no. Nada, si ya hay una obra en marcha.
   Proyecto? get meta {
@@ -350,10 +395,12 @@ extension Evolucion on Aldea {
     if (p.casa case final c?) {
       if (c.que == Edificio.tienda) c.futuro = Edificio.cabana;
       c
+        ..acopio = 0
         ..falta = p.obra
         ..total = p.obra;
     } else if (p.que case final e?) {
-      casas.add(Casa(e, _hueco, p.obra));
+      casas.add(Casa(e, p.clave == pedido && solares.contains(solar) ? solar : _hueco, p.obra));
+      solar = -1;
       _despeja(casas.last.sitio, 2);
     } else {
       ensanche = p.obra;
@@ -367,6 +414,7 @@ extension Evolucion on Aldea {
     c.nivel--;
     if (c.nivel == 0) {
       c
+        ..acopio = .5
         ..total = c.que.obra.toDouble()
         ..falta = c.que.obra * .5;
     }
@@ -398,37 +446,50 @@ extension Evolucion on Aldea {
     if (pedido == 'muro' && pared != null) return pared;
     // Si hay más de una persona, una se queda con el muro.
     if (pared != null && ensanche <= 0 && _albaniles.length > 1 && _albaniles.last == p) return pared;
+    // Y si está a punto de venir una horda, las casas esperan. Salvo que lo hayas pedido tú.
+    if (diaInv % 7 > 3 && ensanche <= 0 && pedido == null && (roto ?? pared) != null) return roto ?? pared;
     return _obra ?? (ensanche > 0 ? 'ensanche' : roto ?? pared);
   }
 
   List<Persona> get _albaniles => [for (final p in gente) if (p.oficio == Oficio.constructor) p];
 
+  /// Quien construye no se queda clavado: a ratos cambia de lado.
+  Punto _alrededorDe(Punto s, int k) => Punto(s.x + const [-.8, 2.0, .7, -2.0, 2.0, -2.0][k % 6], s.y + const [2.0, .7, 2.0, .6, -.7, -.7][k % 6]);
+
   Punto _sitioObra(Persona p) => switch (_faenaObra(p)) {
-        final Casa c => Punto(c.sitio.x + const [-.8, .7, 2.0, 2.0][p.id % 4], c.sitio.y + const [2.0, 2.0, .7, -.7][p.id % 4]),
+        final Casa c => _alrededorDe(c.sitio, p.id + p.faena ~/ 14),
         final Tramo t => t.sitio.hacia(centro, 1).hacia(plaza, (p.id % 3) * .4),
         'ensanche' => _ronda(ensanche * .013 + p.id * .03, 14, -1.2),
         _ => _cerca(despensa, 1.2),
       };
 
   void _construye(Persona p, double n) {
-    // Cada poco va al almacén a por tablas.
+    final obra = _faenaObra(p);
+    void aPor() => p
+      ..lleva = 'va'
+      ..destino = null;
+    // Ya está en el almacén: coge lo que haga falta y vuelve.
     if (p.lleva == 'va') {
       p
         ..lleva = 'tabla'
         ..destino = null;
       return;
     }
-    if (p.lleva == 'tabla') p.lleva = '';
-    if (p.faena % 20 == 19) {
-      p
-        ..lleva = 'va'
-        ..destino = null;
-      return;
+    if (p.lleva == 'tabla') {
+      if (obra is Casa && obra.sitio.a(p.sitio) < 2.8) obra.acopio = min(1, obra.acopio + 1.001 / obra.viajes);
+      p.lleva = '';
     }
-    switch (_faenaObra(p)) {
+    // En una casa manda el montón: sin material no se sigue, y alguien acarrea mientras otros trabajan. En el muro, un viaje de vez en cuando.
+    if (obra is Casa) {
+      if (obra.acopio < 1 && (obra.avance > obra.tope - .001 || _albaniles.indexOf(p).isOdd && obra.monton < .4 && p.faena % 4 == 3)) return aPor();
+    } else if (p.faena % 20 == 19) {
+      return aPor();
+    }
+    switch (obra) {
       case final Casa c:
-        if (c.sitio.a(p.sitio) > 2.8) return p.destino = null;
-        c.falta -= n;
+        if (c.sitio.a(p.sitio) > 2.8 || p.faena % 14 == 0) p.destino = null;
+        if (c.sitio.a(p.sitio) > 2.8) return;
+        c.falta = max(c.falta - n * 1.6, c.total * (1 - c.tope)); // Lo que se pierde en paseos se gana al trabajar.
         if (c.falta <= 0) _termina(c);
       case final Tramo t:
         if (t.sitio.a(p.sitio) > 2.6) return p.destino = null;
@@ -662,6 +723,9 @@ extension Evolucion on Aldea {
       }();
 
   /// El árbol en pie más a mano que no esté cortando nadie.
+  /// ¿Queda algo que talar por ahí?
+  int arbolesEn(Punto s) => [for (final (k, (x, y, t)) in terreno.bosque.indexed) if (t >= 0 && t != 9 && !talados.containsKey(k) && Punto(x, y).a(s) < zonaTala && terreno.relieve(x, y) <= 0) k].length;
+
   int _arbolPara(Persona p) {
     final l = terreno.bosque, otros = {for (final q in gente) if (q != p && q.oficio == Oficio.lenador) q.arbol};
     if (p.arbol >= 0 && !talados.containsKey(p.arbol)) return p.arbol;
@@ -671,7 +735,7 @@ extension Evolucion on Aldea {
     var mejor = 1e9;
     for (final (k, (x, y, t)) in l.indexed) {
       if (t < 0 || t == 9 || talados.containsKey(k) || otros.contains(k) || terreno.relieve(x, y) > 0) continue;
-      final s = Punto(x, y), d = s.a(centro) + .45 * s.a(suyo) - (hachazos[k] ?? 0);
+      final s = Punto(x, y), d = (tala != null && s.a(tala!) < zonaTala ? s.a(tala!) - 90 : s.a(centro) + .45 * s.a(suyo)) - (hachazos[k] ?? 0);
       if (d < mejor) {
         mejor = d;
         r = k;
@@ -693,6 +757,10 @@ extension Evolucion on Aldea {
     p
       ..arbol = -1
       ..destino = null;
+    if (tala != null && arbolesEn(tala!) == 0) {
+      tala = null;
+      cuenta('Donde dijiste que se talara ya no quedan árboles.', gordo: true);
+    }
   }
 
   void _carga(Persona p, String k, double x) {
@@ -719,9 +787,18 @@ extension Evolucion on Aldea {
       ..lleva = '';
   }
 
+  /// Quien vuelve del bosque con troncos los suelta al pie de la obra, si allí hacen falta.
+  Casa? _faltaEnObra(Persona p) => p.lleva == 'madera' && p.oficio == Oficio.lenador && !ventisca ? casas.where((c) => c.enObra && c.acopio < 1).firstOrNull : null;
+  Punto _descarga(Persona p) => _faltaEnObra(p) is Casa ? _alrededorDe(_faltaEnObra(p)!.sitio, p.id) : _cerca(despensa, .7);
+
   /// Al llegar al almacén, suelta lo que traía.
   void _deja(Persona p) {
-    if (p.hace != Hace.entrega && !(p.hace == Hace.trabaja && p.oficio != null && p.carga >= cupo(p.oficio!)) || p.sitio.a(despensa) > 1.3) return;
+    if (p.hace != Hace.entrega && !(p.hace == Hace.trabaja && p.oficio != null && p.carga >= cupo(p.oficio!))) return;
+    if (_faltaEnObra(p) case final c? when p.sitio.a(c.sitio) < 2.8) {
+      c.acopio = min(1, c.acopio + 1.001 / c.viajes);
+    } else if (p.sitio.a(despensa) > 1.3) {
+      return;
+    }
     _almacena(p);
     p.destino = null;
   }
