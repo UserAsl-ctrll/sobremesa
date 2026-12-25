@@ -1,6 +1,7 @@
 /** The land, and the outpost already living on it when you arrive. */
-import { BASIC, DAY, KIND, N, NAMES, TOWNS, WALLS, ZONES, type Bag, type Kind, type TownKind } from './data.ts';
+import { ABROAD, BASIC, DAY, KIND, N, NAMES, TOWNS, WALLS, ZONES, type Bag, type Kind, type TownKind } from './data.ts';
 import { boxes } from './path.ts';
+import { firstLife } from './valley.ts';
 import { hash, int, next, noise } from './rng.ts';
 import { CANAL, D, FERTILE, PAVE, ROCK, RUINS, SEA, at, isWater, newBarge, register, type Building, type Citizen, type State } from './state.ts';
 
@@ -48,7 +49,7 @@ export function blank(seed: number): State {
   const n = N * N;
   return {
     v: 1, seed, rng: seed | 0, tick: Math.floor(DAY * 0.3), id: 1,
-    elev: new Uint8Array(n), ground: new Uint8Array(n), tree: new Uint8Array(n), road: new Uint8Array(n), wall: new Uint8Array(n), wallHp: new Float32Array(n), gate: new Uint8Array(n), zone: new Uint8Array(n), traffic: new Float32Array(n),
+    elev: new Uint8Array(n), ground: new Uint8Array(n), tree: new Uint8Array(n), road: new Uint8Array(n), wall: new Uint8Array(n), wallHp: new Float32Array(n), gate: new Uint8Array(n), zone: new Uint8Array(n), traffic: new Float32Array(n), life: new Uint8Array(n), green: 0, chapter: 0, tend: true, free: false, corp: null,
     buildings: [], citizens: [], carts: [], barges: [], towns: [], skiffs: [], side: seed % 3, news: DAY * 4.6, raiders: [], prowl: DAY * 7, front: 0, harbor: false, foes: [], works: [], fallen: [], holes: [],
     treasury: 900, tax: 0.12, subsidy: 0, cap: 2, wage: 9, crew: { haul: 9, build: 3, guard: 3 },
     policy: ZONES.map(() => ({ curfew: false, ration: 0 as const, tax: 0, repair: 1 })),
@@ -87,8 +88,7 @@ export function cannotPlace(s: State, kind: Kind, x: number, y: number, turned =
   return near ? '' : k.needs === 'water' ? 'Tiene que tocar el agua' : k.needs === 'canal' ? 'Tiene que tocar el canal' : k.needs === 'rock' ? 'Tiene que ir sobre roca' : 'Tiene que ir sobre ruinas';
 }
 
-/** From here to the east, everything belongs to the villages. */
-export const ABROAD = 100;
+export { ABROAD };
 /** Raises the islands and puts a village on each. Also for games saved before there were any. */
 export function isles(s: State) {
   for (const kind of Object.keys(TOWNS) as TownKind[]) {
@@ -106,6 +106,12 @@ export function isles(s: State) {
   }
 }
 
+/** Where the company's platform stands, out at sea. Also for games saved before anyone had seen it. */
+export const RIG = { x: 106, y: 15 };
+export function rig(s: State) {
+  const k = KIND.platform; for (let y = RIG.y; y < RIG.y + k.h; y++) for (let x = RIG.x; x < RIG.x + k.w; x++) { const i = at(x, y); s.ground[i] = 1; s.elev[i] = 1; s.tree[i] = 0; }
+  place(s, 'platform', RIG.x, RIG.y, 2);
+}
 export function place(s: State, kind: Kind, x: number, y: number, tier = 0, turned = false): Building {
   const k = { ...KIND[kind], ...sizeOf(kind, turned) }, hp = 80 + k.w * k.h * 30;
   const b: Building = {
@@ -168,6 +174,7 @@ export function newWorld(seed: number): State {
   isles(s);
   for (let k = 0; k < 28; k++) { let x = 0, y = 0; do { x = 47 + int(s, 30); y = 44 + int(s, 20); } while (D(s).occ[at(x, y)] || s.wall[at(x, y)] || isWater(s, at(x, y))); person(s, x, y); }
   for (const [x, y] of [[63, 58], [76, 58]]) s.carts.push({ id: s.id++, x, y, path: [], face: 1, moving: false, carry: null, task: null, charge: 70 + int(s, 30), charging: false });
+  rig(s); firstLife(s);
   return s;
 }
 

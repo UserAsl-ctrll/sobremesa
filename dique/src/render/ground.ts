@@ -1,12 +1,16 @@
 /** The ground, painted once per 16 x 16 piece and kept until a road or the season changes it. */
 import { CHUNK, N } from '../sim/data.ts';
 import { hash, noise } from '../sim/rng.ts';
+import { ABROAD } from '../sim/data.ts';
 import { CANAL, FERTILE, PAVE, ROCK, RUINS, SEA, at, type State } from '../sim/state.ts';
 import { LIFT, type View } from './camera.ts';
 import { canvas, mix, rgb, shade, type RGB } from './paint.ts';
 
 /** Grass from dark to light for each season. */
 const GRASS = [['#66833B', '#7D9A46', '#93AE52', '#ABC364'], ['#7F8A3C', '#98A048', '#AFB356', '#C6C66C'], ['#8A7434', '#A48A3F', '#BC9F4C', '#D0B662'], ['#AFC0BE', '#CBD8D8', '#E0E9E9', '#F3F8F8']].map((l) => l.map(rgb));
+/** Land with nothing alive on it, and land that is only thirsty. Under snow both go pale. */
+const ASH = ['#575350', '#6A645D', '#7D756B', '#91887B'].map(rgb), DRY = ['#8F7447', '#A58A57', '#B99E69', '#CBB380'].map(rgb), SNOW = rgb('#DDE5E6');
+const BARE = [ASH, DRY].map((l) => [l, l.map((c) => mix(c, SNOW, 0.55))]);
 const DIRT = [rgb('#B58F5A'), rgb('#CCA76C'), rgb('#DDBC82'), rgb('#E8CC97')], SAND = [rgb('#DDBF85'), rgb('#EBD29C'), rgb('#F4E0B2')], CLIFF = [rgb('#4F4C49'), rgb('#6C6862'), rgb('#88837B'), rgb('#A39D92')], STONE = rgb('#BDB8AA'), PLANK = rgb('#A47747'), SOIL = rgb('#8A6442');
 const SHOAL = rgb('#62CBC8'), MID = rgb('#33A3B2'), DEEP = rgb('#20809A'), ABYSS = rgb('#1B6D8A'), FOAM = rgb('#E6F6F2'), FALL = [rgb('#5CC6D2'), rgb('#A8E4E8'), rgb('#E9FAF9'), rgb('#3FAFC0')], RUN = [rgb('#3DAFBD'), rgb('#55C2CB'), rgb('#7FD8DA')];
 const FLOWER = [rgb('#F3EBD0'), rgb('#EDC35A'), rgb('#DE8AA0')];
@@ -43,15 +47,21 @@ export function sheet(view: View, x: number, y: number, h: number, bank: number,
   if (sheets.size > 600) sheets.clear(); sheets.set(key, c); return c;
 }
 
-export function piece(s: State, view: View, cx: number, cy: number, season: number): HTMLCanvasElement {
+export function piece(s: State, view: View, cx: number, cy: number, season: number): HTMLCanvasElement { const g = paints(s, view, cx, cy, season); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** The same, a few tiles at a time, for land that changes while it is being looked at. */
+export function* paints(s: State, view: View, cx: number, cy: number, season: number): Generator<void, HTMLCanvasElement> {
   const iso = view === 'iso', [ox, oy] = pieceAt(view, cx, cy), W = iso ? PIECE_W : 256, H = iso ? PIECE_H : 256, c = canvas(W, H), g = c.getContext('2d')!, im = g.createImageData(W, H), px = new Uint32Array(im.data.buffer), far = shore(s);
   const pack = (q: RGB) => (255 << 24) | (Math.min(255, q[2]) << 16) | (Math.min(255, q[1]) << 8) | Math.min(255, q[0] | 0);
   const dot = (x: number, y: number, q: number) => { x -= ox; y -= oy; if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = q; };
-  const grass = GRASS[season], x0 = cx * CHUNK, y0 = cy * CHUNK, tile = (x: number, y: number) => (x < 0 || y < 0 || x >= N || y >= N ? -1 : at(x, y));
+  const green = GRASS[season], bare = BARE.map((l) => l[+(season === 3)]), alive = (j: number) => (j % N >= ABROAD ? 3 : s.life[j] & 7), x0 = cx * CHUNK, y0 = cy * CHUNK, tile = (x: number, y: number) => (x < 0 || y < 0 || x >= N || y >= N ? -1 : at(x, y));
   const list: number[] = []; for (let y = y0; y < y0 + CHUNK; y++) for (let x = x0; x < x0 + CHUNK; x++) list.push(at(x, y));
   if (iso) list.sort((a, b) => (a % N) + ((a / N) | 0) - (b % N) - ((b / N) | 0));
+  let done = 0;
   for (const i of list) {
+    if (++done % 16 === 0) yield;
     const x = i % N, y = (i / N) | 0, k = s.ground[i], e = s.elev[i], r = s.road[i], wet = k >= CANAL && r !== 4, n = [tile(x, y - 1), tile(x + 1, y), tile(x, y + 1), tile(x - 1, y)], G = (j: number) => (j < 0 ? k : s.ground[j]), E = (j: number) => (j < 0 ? e : s.elev[j]), P = (j: number) => j >= 0 && s.road[j] > 0;
+    // Rock, ruins and stone take the tone of the land they stand on.
+    const own = alive(i), about = k === ROCK || k === RUINS ? Math.max(...n.map((j) => (j < 0 ? 0 : alive(j)))) : own, grass = about >= 2 ? green : bare[about];
     const join = n.map(P), sh = k === SEA ? [far[i], ...n.map((j) => (j < 0 ? far[i] : far[j]))] : null, flat = !r || r > 3;
     const color = (u: number, v: number): RGB => {
       const U = x * 16 + u, V = y * 16 + v, h = hash(U, V, 5);
@@ -81,13 +91,21 @@ export function piece(s: State, view: View, cx: number, cy: number, season: numb
       }
       if (k === PAVE) { const a = U % 16, b = V % 16, q = 0.95 + hash((U / 16) | 0, (V / 16) | 0, 4) * 0.13; if (a === 0 || b === 0) return h > 0.93 ? grass[1] : shade(STONE, 0.8); return h > 0.985 ? shade(STONE, 0.8) : shade(r > 1 ? rgb('#CFCBBD') : STONE, q); }
       if (k === 1) { const f = noise(U / 9, V / 9, 4); return h > 0.985 ? DIRT[0] : f > 0.6 ? SAND[2] : f > 0.3 ? SAND[1] : SAND[0]; }
+      // Its edges wander: each speck asks the tile a jittered step away.
+      const ju = u + (noise(U / 6, V / 6, 21) - 0.5) * 15, jv = v + (noise(U / 6, V / 6, 22) - 0.5) * 15, side = n[ju < 0 ? 3 : ju > 15 ? 1 : jv < 0 ? 0 : jv > 15 ? 2 : -1] ?? i, L = k < CANAL && side >= 0 && (s.ground[side] === 0 || s.ground[side] === FERTILE) ? alive(side) : own;
+      if (L < 2 && k !== ROCK && k !== RUINS && k !== 1) {
+        const f = noise(U / 15, V / 15, 9) * 0.6 + noise(U / 5, V / 5, 10) * 0.4, c = bare[L], crack = Math.abs(noise(U / 7, V / 7, 23) - 0.5) < 0.022;
+        return crack ? shade(c[0], 0.82) : h > 0.985 ? c[3] : L === 1 && season < 3 && hash(U >> 1, V >> 1, 12) > 0.972 ? green[1] : c[f > 0.6 ? 3 : f > 0.42 ? 2 : f > 0.27 ? 1 : 0];
+      }
+      if (L === 2 && k !== ROCK && k !== RUINS && k !== 1 && noise(U / 4, V / 4, 24) > 0.53) return bare[1][h > 0.5 ? 2 : 1];
       if (k === FERTILE && flat) { const q = V % 5; return q < 2 ? shade(SOIL, 0.8) : q === 3 && U % 4 < 2 && season < 3 ? grass[h > 0.5 ? 3 : 1] : SOIL; }
       if (k === ROCK) { const f = noise(U / 5, V / 5, 6); return f > 0.62 ? CLIFF[3] : f > 0.34 ? CLIFF[2] : h > 0.6 ? grass[1] : CLIFF[1]; }
       if (k === RUINS) { const f = noise(U / 6, V / 6, 6); return h > 0.95 ? rgb('#A8623C') : h > 0.91 ? CLIFF[2] : f > 0.6 ? DIRT[0] : f > 0.35 ? rgb('#A98A62') : grass[0]; }
       // Stone kerb along the canal.
       if ((G(n[2]) === CANAL && v > 11) || (G(n[0]) === CANAL && v < 4)) return (u === 0 || v === 12 || v === 3) ? shade(STONE, 0.66) : shade(STONE, 0.95 + hash(x, y, 2) * 0.12);
       const f = noise(U / 17, V / 17, 9) * 0.65 + noise(U / 5, V / 5, 10) * 0.35, t = hash(U >> 1, V >> 1, 12);
-      if (t > 0.996 && season < 3) return FLOWER[(h * 3) | 0];
+      if (t > (L > 3 ? 0.982 : 0.996) && season < 3) return FLOWER[(h * 3) | 0];
+      if (L > 3 && season < 3 && noise(U / 5, V / 5, 25) > 0.66) return shade(green[0], 0.9);
       if (t > 0.93) return grass[f > 0.5 ? 1 : 0]; if (t < 0.05) return grass[3];
       return grass[f > 0.56 ? 2 : f > 0.4 ? (h > 0.12 ? 1 : 2) : h > 0.2 ? 1 : 0];
     };

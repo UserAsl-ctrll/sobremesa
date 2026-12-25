@@ -85,7 +85,7 @@ void main() {
     testWidgets('si la página no contesta, lo cuenta y se puede reintentar o volver, $tam', (t) async {
       await entra(t, tam: tam);
       await t.pump(const Duration(seconds: 13));
-      expect(find.text('Dique no se ha abierto'), findsOneWidget);
+      expect(find.text('El juego no se ha abierto'), findsOneWidget);
       expect(mide(t), isEmpty);
       await t.tap(clave('otra'));
       await t.pump();

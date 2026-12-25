@@ -12,8 +12,10 @@ Póker, ajedrez a cuchillo y una colonia junto al mar. Sin anuncios.
 
 La comida se ha acabado y nadie se levanta. Es el momento de Sobremesa.
 
-DIQUE
-Un canal que cae en cascadas, tres terrazas y el mar. Aquí viven veintiocho personas y nadie las manda: beben, trabajan, compran, enferman y se acuerdan de todo. Tú decides qué se construye, quién lleva las cosas, cuánto se cobra y qué puertas se cierran.
+VERDANT COVENANT
+Primero faltó el agua, luego vino la guerra y después cayeron los gobiernos. Quedan aldeas, ceniza y una gran tecnológica que sigue mandando facturas. Tú llevas Dique, una colonia pequeña con lo último verde que queda, y tienes un encargo: que el valle vuelva a estar vivo.
+Fuera del muro la tierra está muerta. Se planta a mano, lo vivo contagia a lo que tiene al lado y el mapa entero va cambiando de color. Un valle verde baja las riadas, da de comer y trae gente, y también atrae a quien vive fuera. Meridiano, la tecnológica, puede hacerlo por ti: su semilla crece sola, pero es suya, sube de precio cada día y muere si dejas de pagar. Puedes alquilarla, venderles el valle entero o encontrar a quien sepa copiarla.
+Dique es un canal que cae en cascadas, tres terrazas y el mar. Aquí viven veintiocho personas y nadie las manda: beben, trabajan, compran, enferman y se acuerdan de todo. Tú decides qué se construye, quién lleva las cosas, cuánto se cobra y qué puertas se cierran.
 Nada sale de la nada. El pan necesita biomasa, la biomasa necesita agua, el agua necesita una bomba y la bomba necesita luz. Si algo falta, tócalo: verás dónde empezó. Si hay fiebre, sabrás de dónde viene y qué ayudaría más. Puedes obligar a la gente, y funciona hoy, pero lo pagarás durante días.
 Quien recuerda lo mismo se junta bajo una bandera y te pide algo concreto: una tienda cerca, un tope de precio, que no mandes a la guardia. Prometes, regateas o dices que no. Si cumples, no lo olvidan. Si rompes tu palabra, tampoco.
 Las leyes las pones tú y las cumple la gente, o no. Cinco corrientes, una por oficio, votan, te apoyan o se plantan. Puedes mandar sin preguntar y se hará hoy mismo, pero lo van a recordar. Y cuando algo se tuerce, la crónica te enseña de dónde vino.

@@ -1,6 +1,6 @@
 /** Paints the world. It reads the simulation and never writes to it. */
 import { covers } from '../sim/repair.ts';
-import { CHUNK, KIND, N, RES_INFO, TOPICS, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
+import { ABROAD, CHUNK, KIND, N, RES_INFO, TOPICS, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
 import { hash } from '../sim/rng.ts';
 import { CANAL, D, PAVE, ROCK, SEA, X, Y, at, get, has, inside, type Building, type Mover, type State } from '../sim/state.ts';
 import { angry } from '../sim/society.ts';
@@ -11,9 +11,9 @@ import { route } from '../sim/path.ts';
 import { impacts, shots } from '../sim/threat.ts';
 import { pressure, windOf } from '../sim/economy.ts';
 import { Camera, LIFT, project } from './camera.ts';
-import { PIECE_H, PIECE_W, piece, pieceAt, sheet, shore, slope } from './ground.ts';
+import { PIECE_H, PIECE_W, paints, piece, pieceAt, sheet, shore, slope } from './ground.ts';
 import { friend, nameOf } from '../sim/trade.ts';
-import { LIVE, ROOF_MILL, barge, building, cart, fence, raider, rock, rubble, scaffold, skiff, sluice, stairs, tree, turned, wall } from './models.ts';
+import { LIVE, ROOF_MILL, barge, building, cart, fence, raider, rock, rubble, scaffold, skiff, sluice, snag, stairs, tree, turned, wall } from './models.ts';
 import { rgb, sprite, type Painter, type RGB, type Sprite } from './paint.ts';
 import { FIG, crown, diamond, figure, wire, type Pose } from './sprites.ts';
 
@@ -37,6 +37,7 @@ export class Renderer {
   private old: HTMLCanvasElement | null = null; private turned = -1e9;
   /** For tests and for the curious: how long the last frame took. */
   ms = 0;
+  private lives: Uint8Array | null = null; private looked = 0; private late = new Set<string>(); private making: { key: string; go: Generator<void, HTMLCanvasElement> } | null = null;
   constructor(public el: HTMLCanvasElement) { this.ctx = el.getContext('2d', { alpha: false })!; }
 
   resize() {
@@ -55,15 +56,17 @@ export class Renderer {
 
   private sync(s: State) {
     const d = D(s), season = seasonOf(s);
-    if (this.seen !== s || this.season !== season) { this.pieces.clear(); this.seen = s; this.season = season; this.roads = s.road.slice(); this.soils = s.ground.slice(); this.version = -1; d.dirty.clear(); }
+    if (this.seen !== s || this.season !== season) { this.pieces.clear(); this.late.clear(); this.making = null; this.lives = null; this.seen = s; this.season = season; this.roads = s.road.slice(); this.soils = s.ground.slice(); this.version = -1; d.dirty.clear(); }
     if (d.dirty.size) {
       for (const i of d.dirty) {
         if (this.roads![i] === s.road[i] && this.soils![i] === s.ground[i]) continue;
         this.roads![i] = s.road[i]; this.soils![i] = s.ground[i];
         for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = X(i) + u, y = Y(i) + v; if (inside(x, y)) for (const w of ['iso', 'top']) this.pieces.delete(`${w}${(x / CHUNK) | 0},${(y / CHUNK) | 0}`); }
       }
+      if (this.making) { this.late.add(this.making.key.slice(3)); this.making = null; }
       d.dirty.clear(); this.version = -1;
     }
+    this.sprout(s);
     if (this.version === d.version) return;
     this.version = d.version;
     const iso: number[][] = Array.from({ length: N * 4 }, () => []), top: number[][] = Array.from({ length: N * 4 }, () => []);
@@ -71,6 +74,18 @@ export class Renderer {
     // Buildings go in as negative ids.
     for (const b of s.buildings) { iso[(b.x + b.y) * 2 + b.w + b.h - 2].push(-b.id); top[(b.y + b.h - 1) * 2].push(-b.id); }
     this.rows = { iso, top };
+  }
+  /** Land comes back all the time, so a few times a day the pieces it touches are painted again: a strip per frame, and the old one stays until the new one is whole. */
+  private sprout(s: State) {
+    if (s.tick - this.looked > 240 || !this.lives || this.lives.length !== s.life.length || s.tick < this.looked) {
+      const old = this.lives; this.lives = s.life.slice(); this.looked = s.tick;
+      if (old) for (let i = 0; i < N * N; i++) if ((old[i] & 7) !== (s.life[i] & 7)) this.late.add(`${(X(i) / CHUNK) | 0},${(Y(i) / CHUNK) | 0}`);
+    }
+    if (!this.making) for (const k of this.late) {
+      this.late.delete(k); const key = `${this.cam.view}${k}`, [cx, cy] = k.split(',').map(Number); this.pieces.delete(`${this.cam.view === 'iso' ? 'top' : 'iso'}${k}`);
+      if (this.pieces.has(key)) { this.making = { key, go: paints(s, this.cam.view, cx, cy, this.season) }; break; }
+    }
+    const m = this.making?.go.next(); if (m?.done) { this.pieces.set(this.making!.key, m.value); this.making = null; }
   }
   /** A drop inside the walls that asks for a fence: 1 to the east, 2 to the south. */
   private edge(s: State, i: number): number {
@@ -148,7 +163,7 @@ export class Renderer {
     if (look.overlay === 'defense') { for (const b of s.buildings) if (b.kind === 'tower' && b.tier) each((i, x, y) => { if (Math.hypot(X(i) - b.x, Y(i) - b.y) < 7.5) tile(x, y, has(b.stock, 'ammo') >= 1 ? '#7CC4D8' : '#E8442A', 0.16); }); }
     if (look.overlay === 'flood') { const o = outlook(s); each((i, x, y) => { const d = o.depth[i]; if (d > 0.04) { tile(x, y, d > 0.3 ? '#E8442A' : d > 0.12 ? '#F2A900' : '#7CC4D8', 0.55); } }); }
     // Work waiting for hands
-    for (const w of s.works) { const p = project(v, X(w.i), Y(w.i), s.elev[w.i]); if (on(p[0], p[1])) { const c = w.what === 'raze' ? '#E8442A' : '#F2A900'; tile(p[0], p[1], c, 0.3 + 0.12 * Math.sin(now / 300)); tile(p[0], p[1], c, 0.9, true); } }
+    for (const w of s.works) { const p = project(v, X(w.i), Y(w.i), s.elev[w.i]); if (on(p[0], p[1])) { const c = w.what === 'raze' ? '#E8442A' : w.what === 'plant' ? '#9BE06A' : '#F2A900'; tile(p[0], p[1], c, 0.3 + 0.12 * Math.sin(now / 300)); tile(p[0], p[1], c, 0.9, true); } }
     if (look.ghost && !look.ghost.kind) for (const i of look.ghost.tiles) { const p = project(v, X(i), Y(i), s.elev[i]); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 0.5); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 1, true); }
     this.foot(s, look, tile);
 
@@ -213,7 +228,7 @@ export class Renderer {
             if (look.overlay === 'defense' || flash.has(i)) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - (iso ? 5 : -3), p[1] - (iso ? 22 : -7), 10, 3); g.fillStyle = hp > 0.65 ? '#CFF2B0' : hp > 0.3 ? '#F2A900' : '#E8442A'; g.fillRect(p[0] - (iso ? 4 : -4), p[1] - (iso ? 21 : -8), Math.round(8 * hp), 1); }
           } else if (s.road[i] === 5) { const west = s.elev[i - 1] - s.elev[i] > 1, up = Math.max(0, (west ? s.elev[i - 1] : s.elev[i - N]) - s.elev[i]) * LIFT, q = sprite(`steps${west}${up}`, v, 1, 1, 70, (P) => stairs(P, west, up)); g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); }
           else {
-            if (s.tree[i]) { const n = s.ground[i] === ROCK ? 7 + (Math.floor(hash(x, y, 8) * 3)) : Math.floor(hash(x, y, 8) * 9), q = sprite(`tree${n}${this.season}`, v, 1, 1, 60, (P) => (n > 6 ? rock(P, n) : tree(P, n, this.season))); g.drawImage(q.img, p[0] - q.ox + (n % 3) * 2 - 2, p[1] - q.oy + (n % 2)); }
+            if (s.tree[i]) { const n = s.ground[i] === ROCK ? 7 + (Math.floor(hash(x, y, 8) * 3)) : Math.floor(hash(x, y, 8) * 9), dry = n < 7 && X(i) < ABROAD && (s.life[i] & 7) < 2, q = sprite(`tree${n}${dry ? 'x' : this.season}`, v, 1, 1, 60, (P) => (n > 6 ? rock(P, n) : dry ? snag(P, n) : tree(P, n, this.season))); g.drawImage(q.img, p[0] - q.ox + (n % 3) * 2 - 2, p[1] - q.oy + (n % 2)); }
             const f = this.edge(s, i); if (f) { const q = sprite(`fence${f}`, v, 1, 1, 14, (P) => fence(P, f === 1)); g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); }
           }
         }
@@ -294,9 +309,11 @@ export class Renderer {
     const chosen = pick?.type === 'barge' ? s.barges.find((c) => c.id === pick.id) : undefined;
     chosen?.stops.forEach((t, i) => { const b = get(s, t.dock); if (!b || chosen.stops.findIndex((q) => q.dock === t.dock) !== i) return; const n = chosen.stops.map((q, k) => (q.dock === t.dock ? k + 1 : 0)).filter(Boolean).join(' · '), [x, top] = this.banner(s, at(b.x, b.y)), y = top + (waiting(s, b) ? 0 : 36 * d), w = (n.length * 8 + 18) * d; g.fillStyle = '#1C1F24'; g.fillRect(x - w / 2 - 2 * d, y - 43 * d, w + 4 * d, 28 * d); g.fillStyle = '#F6F3EA'; g.fillRect(x - w / 2, y - 41 * d, w, 24 * d); g.fillStyle = '#1C1F24'; g.fillText(n, x, y - 28 * d); });
     // The villages by name, and which ones wait for an answer.
-    for (const t of s.towns) {
-      const b = get(s, t.id)!, q = this.spriteOf(s, b), v = this.cam.view, p = project(v, b.x - 0.5, b.y - 0.5, s.elev[at(b.x, b.y)]), x = (p[0] - q.ox + q.img.width / 2 - this.cam.left) * this.cam.zoom, y = (p[1] - q.oy - this.cam.top) * this.cam.zoom - (chosen ? 52 : 16) * d, n = nameOf(t), w = (n.length * 8 + 16) * d, call = t.ask ? !t.ask.yes : s.skiffs.some((g) => g.town === t.id && g.people > 0 && !g.yes);
-      g.fillStyle = '#1C1F24'; g.fillRect(x - w / 2 - 2 * d, y - 12 * d, w + 4 * d, 24 * d); g.fillStyle = call ? '#F2A900' : friend(t) ? '#CFF2B0' : '#EAEAE6'; g.fillRect(x - w / 2, y - 10 * d, w, 20 * d); g.fillStyle = '#1C1F24'; g.fillText(n, x, y + d);
+    const rig = s.buildings.find((b) => b.kind === 'platform'), signs = s.towns.map((t) => ({ id: t.id, n: nameOf(t), call: t.ask ? !t.ask.yes : s.skiffs.some((g) => g.town === t.id && g.people > 0 && !g.yes), c: friend(t) ? '#CDF5A4' : '#F8F6EF' }));
+    if (rig) signs.push({ id: rig.id, n: KIND.platform.name, call: !!s.corp?.offer, c: '#CFC2FF' });
+    for (const { id, n, call, c } of signs) {
+      const b = get(s, id)!, q = this.spriteOf(s, b), v = this.cam.view, p = project(v, b.x - 0.5, b.y - 0.5, s.elev[at(b.x, b.y)]), x = (p[0] - q.ox + q.img.width / 2 - this.cam.left) * this.cam.zoom, y = (p[1] - q.oy - this.cam.top) * this.cam.zoom - (chosen ? 52 : 16) * d, w = (n.length * 8 + 16) * d;
+      g.fillStyle = call ? '#F2A900' : '#1F3F48D9'; g.strokeStyle = call ? '#FFD97A' : '#FFFFFF4D'; g.lineWidth = d; g.beginPath(); g.roundRect(x - w / 2 - 3 * d, y - 13 * d, w + 6 * d, 26 * d, 13 * d); g.fill(); g.stroke(); g.fillStyle = call ? '#2A1D02' : c; g.fillText(n, x, y + d);
     }
     for (const r of s.raiders) if (r.phase !== 'away') {
       const p = this.cam.screen(r.x, r.y, 0), y = p[1] - 46 * this.cam.zoom - 12 * d, w = 104 * d;

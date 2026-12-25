@@ -2,6 +2,7 @@
 import { DAY, KEEP, KIND, RES, RES_INFO, SEASONS, TIERS, VITAL, type Kind, type Recipe, type Res } from './data.ts';
 import { add, at, float, get, has, make, move, note, say, total, use, type Building, type Cart, type Citizen, type State, type Task, type Town } from './state.ts';
 import { seasonOf, sunOf } from './time.ts';
+import { POWER, rents } from './valley.ts';
 import { noise } from './rng.ts';
 import { mark } from './chronicle.ts';
 import { rule } from './rules.ts';
@@ -48,7 +49,7 @@ export function grid(s: State) {
     else if (runs(b) && b.tier >= 3 && b.kind !== 'battery') solar += b.w * b.h * 0.35 * sun;
     demand += powerNeed(s, b);
   }
-  let supply = solar + air, burn = 0, left = supply - demand;
+  let supply = solar + air + (rents(s, 'grid') && !s.blackout ? POWER : 0), burn = 0, left = supply - demand;
   s.battery = Math.min(s.battery, max);
   if (s.blackout) left = -demand;
   else if (left > 0) s.battery = Math.min(max, s.battery + left);

@@ -92,6 +92,19 @@ const make: Record<Kind, (p: P, t: number, w: number, d: number) => Part[]> = {
     for (const u of [6, 18, 30]) p.add({ u, v: 34, z: 5, w: 1, d: 1, h: 14, c: C.wood2 }); for (let z = 8; z < 18; z++) for (let u = 7; u < 30; u++) if ((u + z) % 3 === 0 || (u - z + 60) % 4 === 0) p.put(u, 34, z + Math.round(Math.abs(((u - 6) % 12) - 6) * 0.4) - 2, rgb('#3E6F78'), 1);
     p.line(6, 34, 18, 30, 34, 18, C.wood2); for (let k = 0; k < 6; k++) p.add({ u: 38 + (k % 3) * 5, v: 30 + (k > 2 ? 6 : 0), z: 5, w: 4, d: 4, h: 4, c: k % 2 ? rgb('#8FB7C4') : C.wood, r: 1 }); barrel(p, 55, 28, C.water, 5); barrel(p, 55, 35, C.orange, 5); solar(p, 26, 5, 20, 13, 10, 3); return [a, b, c];
   },
+  // The company's platform: no windows anyone can look out of, and a light that never goes off.
+  platform: (p) => {
+    const ice = rgb('#8FE3FF'), steel = rgb('#D9DEE6'), dark = rgb('#2E3442'), violet = rgb('#B9A6FF');
+    p.add({ u: 0, v: 0, z: 0, w: 64, d: 64, h: 7, c: rgb('#8B93A1'), r: 10, worn: 1, side: (a, z) => (z === 5 ? ice : a % 9 === 0 ? dark : null), top: (a, b) => (a % 12 === 0 || b % 12 === 0 ? rgb('#7B8391') : null) });
+    const slit = (f: 'L' | 'R', a: number, z: number, w: number): Mark => ({ f, a, z, w, h: 2, c: ice, lit: ice });
+    p.add({ u: 6, v: 8, z: 7, w: 26, d: 26, h: 44, c: steel, r: 9, marks: [slit('L', 3, 8, 19), slit('L', 3, 18, 19), slit('L', 3, 28, 19), slit('R', 3, 8, 19), slit('R', 3, 18, 19), slit('R', 3, 28, 19)] });
+    p.add({ u: 9, v: 11, z: 51, w: 20, d: 20, h: 26, c: C.white, r: 8, marks: [slit('L', 3, 6, 13), slit('L', 3, 15, 13), slit('R', 3, 6, 13), slit('R', 3, 15, 13)] });
+    p.add({ u: 13, v: 15, z: 77, w: 12, d: 12, h: 3, c: dark, r: 6 }); p.add({ u: 15, v: 17, z: 80, w: 8, d: 8, h: 6, c: violet, r: 4, side: () => violet, marks: [{ f: 'L', a: 0, z: 0, w: 8, h: 6, c: violet, lit: violet }, { f: 'R', a: 0, z: 0, w: 8, h: 6, c: violet, lit: violet }] }); mast(p, 19, 21, 86, 8);
+    const a = box(p, 38, 6, 7, 21, 24, 16, steel, [bay('L', 4, 12), slit('R', 3, 10, 17)], 6);
+    p.add({ u: 36, v: 38, z: 7, w: 23, d: 21, h: 3, c: dark, r: 8, top: (x, y) => (Math.abs(Math.hypot(x - 11, y - 10) - 7) < 1 ? violet : null) });
+    for (const [u, v] of [[43, 45], [51, 48]]) { p.add({ u, v, z: 14, w: 4, d: 4, h: 3, c: C.white, r: 2 }); p.line(u - 3, v + 2, 16, u + 6, v + 2, 16, dark); p.line(u + 2, v - 3, 16, u + 2, v + 6, 16, dark); }
+    for (let k = 0; k < 4; k++) p.add({ u: 6 + (k % 2) * 13, v: 42 + (k > 1 ? 9 : 0), z: 7, w: 10, d: 6, h: 6, c: k % 3 ? violet : C.white, r: 1 }); return [a];
+  },
   pile: (p) => { crate(p, 2, 2, 0, 7); crate(p, 9, 6, 0, 5); p.add({ u: 3, v: 10, z: 0, w: 6, d: 4, h: 3, c: C.rust, r: 1 }); return []; },
 };
 /** The building with what its tier adds: raw concrete first, sun on the roof at three, green all over at four. */
@@ -153,6 +166,11 @@ export function tree(p: P, n: number, season: number) {
   if (n < 5) { p.add({ u: 7, v: 7, z: 0, w: 3, d: 3, h: 14, c: C.wood2, r: 1 }); const k = 1 + (n % 3) * 0.12; for (const [a, b, z, r] of [[8, 8, 26, 12], [2, 9, 19, 9], [14, 6, 20, 9], [8, 14, 17, 9], [9, 6, 33, 8]]) p.leaves(a, b, z * k, r * k, pal); }
   else if (n < 7) { p.leaves(6, 7, 4, 6, pal); p.leaves(11, 9, 3, 5, pal); }
   else rock(p, n);
+}
+/** What is left of a tree when nothing has fed it for thirty years. */
+export function snag(p: P, n: number) {
+  const c = rgb('#6B5D50'), h = 16 + (n % 3) * 5; if (n > 4) { for (const [a, b] of [[4, 6], [9, 8], [12, 5]]) p.line(a, b, 0, a + (a % 3) - 1, b, 6, c); return; }
+  p.add({ u: 7, v: 7, z: 0, w: 2, d: 2, h, c, r: 1 }); for (const [a, b, z, e] of [[2, 8, 10, 7], [14, 7, 12, 6], [8, 14, 8, 7], [9, 2, 14, 5]]) p.line(8, 8, z, a, b, z + e, c);
 }
 const GREY = [rgb('#5E5A55'), rgb('#7E7972'), rgb('#A09A8F'), rgb('#BDB7AA')];
 export function rock(p: P, n: number) { p.leaves(8, 8, 3, 4 + (n % 3) * 1.5, GREY, 0.8); if (n % 2) p.leaves(12, 5, 2, 3.5, GREY, 0.8); p.leaves(5, 12, 0, 2); p.leaves(12, 12, 0, 1.8); }

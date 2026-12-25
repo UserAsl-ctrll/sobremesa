@@ -5,6 +5,7 @@
  */
 import { DAY, N, SEASONS, type Kind } from './data.ts';
 import { CANAL, D, FERTILE, SEA, at, inside, isWater, type Building, type State } from './state.ts';
+import { roots, shade } from './valley.ts';
 import { seasonOf } from './time.ts';
 
 /** From the dam down to the sea. `cap` is how much fits up to the brim, `edge` where its sluice stands. */
@@ -44,7 +45,7 @@ export function millOf(s: State, b: Building): number {
 
 export const surging = (s: State) => !!s.surge && s.tick >= s.surge.from && s.tick < s.surge.until;
 /** What the river brings in a day. A shut dam upriver keeps the rain that falls above it too. */
-export const inflow = (s: State) => (40 * SEASONS[seasonOf(s)].water + (s.storm > 0 ? 60 : 0)) * s.pass + (surging(s) ? s.surge!.size : 0);
+export const inflow = (s: State) => (40 * (SEASONS[seasonOf(s)].water + (1 - SEASONS[seasonOf(s)].water) * shade(s)) + (s.storm > 0 ? 60 : 0)) * s.pass + (surging(s) ? s.surge!.size : 0);
 
 /** Walls hold water back, and so do shut gates and houses. */
 const dam = (s: State, i: number) => D(s).occ[i] > 0 || (s.wall[i] > 0 && s.wallHp[i] > 0 && (!s.gate[i] || s.gate[i] >= 4));
@@ -111,7 +112,7 @@ export function depthAt(s: State, b: Building): number {
 /** What the next surge would wet, with the sluices and walls as they are now. */
 export interface Outlook { depth: Float32Array; hit: number[]; real: boolean }
 const seen = new WeakMap<Uint8Array, { key: string; o: Outlook }>();
-export const nextSize = (s: State) => Math.min(900, 300 + 45 * s.surges);
+export const nextSize = (s: State) => Math.min(900, 300 + 45 * s.surges) * roots(s);
 export function outlook(s: State): Outlook {
   const key = [s.canal.gate.join(''), Math.floor(s.tick / 60), s.surge?.from, D(s).version, s.works.length, s.surge?.size].join(), old = seen.get(s.elev);
   if (old?.key === key) return old.o;
