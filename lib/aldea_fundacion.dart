@@ -212,7 +212,7 @@ extension Fundacion on Aldea {
 
   /// Primero, el fuego. Luego, dos de cada tres a la obra y el resto, al muro; o todo el mundo al muro, si lo has pedido.
   Object? _faenaFundar(Persona p) {
-    final o = _obra, l = _albaniles, n = o == null ? 0 : o.que == Edificio.hoguera ? l.length : pedido == 'muro' ? 1 : (l.length * 2 / 3).ceil();
+    final o = _obra, l = _albaniles, n = o == null ? 0 : o.que == Edificio.hoguera ? l.length : cola.firstOrNull?.clave == 'muro' ? 1 : (l.length * 2 / 3).ceil();
     return l.indexOf(p) < n ? o : _tramoPara(p) ?? o;
   }
 
@@ -232,7 +232,7 @@ extension Fundacion on Aldea {
     if (!fundando || !hitos.every((h) => h.hecho) && dia <= 6) return;
     final bien = hitos.every((h) => h.hecho);
     marcas['fundada'] = dia;
-    if (pedido == 'muro') pedido = null;
+    cola.removeWhere((e) => e.clave == 'muro');
     for (final p in gente) {
       p
         ..pieza = -1

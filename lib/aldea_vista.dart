@@ -128,9 +128,10 @@ class _AroPintor extends CustomPainter {
       ..strokeWidth = w
       ..strokeCap = StrokeCap.round;
     c
-      ..drawCircle(o, r + 2, Paint()..color = elegido ? const Color(0xFFFFFFFF) : mal ? const Color(0xF2FFC2AE) : const Color(0xF0F3E2BD))
-      ..drawCircle(o, r, p(tintaA, 7))
-      ..drawCircle(o, r, p(const Color(0xFF7A675B), 4));
+      ..drawCircle(o + const Offset(-2, 3), r + 3, Paint()..color = const Color(0x8C645A8C))
+      ..drawCircle(o, r + 2, Paint()..color = elegido ? naranjaA : mal ? const Color(0xFFFFC2AE) : Tono.clara)
+      ..drawCircle(o, r, p(tinta, 6.5))
+      ..drawCircle(o, r, p(Tono.surco, 4));
     if (lleno > .01) c.drawArc(Rect.fromCircle(center: o, radius: r), -pi / 2, 2 * pi * lleno.clamp(0, 1), false, p(k, 4));
   }
 
@@ -166,7 +167,7 @@ class _BarraSolar extends StatelessWidget {
   final VoidCallback alCerrar;
   @override
   Widget build(BuildContext context) {
-    final vistos = <Edificio>{}, l = [for (final p in a.proyectos) if (p.que != null && vistos.add(p.que!)) p], x = l.where((p) => p.que == que).firstOrNull, obra = a.casas.where((c) => c.enObra).firstOrNull;
+    final vistos = <Edificio>{}, l = [for (final (p, pega) in a.catalogo) if (pega == null && p.que != null && vistos.add(p.que!)) p]..sort((x, y) => y.peso.compareTo(x.peso)), x = l.where((p) => p.que == que).firstOrNull, obra = a.casas.where((c) => c.enObra).firstOrNull;
     return _BarraDe('solar', x?.nombre ?? '¿Qué va aquí?', x == null ? const Icono('i_obra', 40) : _planoDe(x.que!, 1, 56), [
       if (l.isEmpty)
         Text('Ahora mismo no hace falta ningún edificio nuevo. Toca uno de los que tenéis para que crezca.', style: ax(Letra.texto))
@@ -193,7 +194,7 @@ class _BarraSolar extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           a.alcanza(x)
-              ? '${_cuesta(x).replaceFirst(RegExp(r'\.$'), '')}, en ${Casa(x.que!, 0, x.obra).viajes} viajes.${obra == null ? '' : ' Empezará al acabar: ${(obra.futuro ?? obra.que).nombre.toLowerCase()}.'}'
+              ? '${_cuesta(x).replaceFirst(RegExp(r'\.$'), '')}, en ${Casa(x.que!, 0, x.obra).viajes} viajes.${obra == null ? '' : ' Mientras, espera la obra de ahora: ${(obra.futuro ?? obra.que).nombre.toLowerCase()}.'}'
               : a.loQueFalta(x),
           style: ax(Letra.texto, color: a.alcanza(x) ? pizarra : rojoA),
         ),

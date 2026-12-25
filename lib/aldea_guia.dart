@@ -102,7 +102,7 @@ final List<Paso? Function(Aldea)> _pasos = [
     return p == null
         ? null
         : Paso('funda_${p.clave}_${a.casas.length}', 'i_obra', '${p.por}. ${p.efecto}', 'Primero: ${_minus(p.nombre)}', (a) {
-            a.pide(p);
+            a.pide(p, ya: false);
             return 'Vale. Primero, ${_minus(p.nombre)}.';
           }, obra: p);
   },
@@ -156,7 +156,7 @@ final List<Paso? Function(Aldea)> _pasos = [
     return p == null || a.casas.any((c) => !c.hecha)
         ? null
         : Paso('obra', 'i_obra', '${p.nombre}: ${_minus(p.efecto)}', 'Levantarlo', (a) {
-            a.pide(p);
+            a.pide(p, ya: false);
             return 'Pedido. ${p.por}.';
           }, obra: p);
   },

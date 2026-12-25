@@ -46,6 +46,7 @@ void main() {
   setUp(() {
     PolvoraJuego.enHilo = false;
     PolvoraJuego.quieto = true;
+    AldeaMesa.quieto = true;
     SharedPreferences.setMockInitialValues({'poquer_nombre:a_medias': 'Leo'});
   });
 
@@ -482,7 +483,7 @@ void main() {
         await toca(t, 'mandar');
         await foto(t, 'e_mandar');
         await toca(t, 'cierra');
-        for (final x in ['cuentas', 'panel_obras', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_mundo', 'panel_gente']) {
+        for (final x in ['cuentas', 'panel_economia', 'panel_leyes', 'panel_aldea', 'panel_mundo', 'panel_gente']) {
           x == 'cuentas' ? await cuentas(t) : await manda(t, x);
           await foto(t, 'e_$x');
           if (clave('pagina1').evaluate().isNotEmpty) {
@@ -491,13 +492,42 @@ void main() {
           }
           await toca(t, 'cierra');
         }
+        // La mesa de obras: pedir, elegir solar, ordenar y quitar.
+        final antes = a.cola.length;
+        await toca(t, 'obras');
+        await foto(t, 'e_mesa');
+        Future<void> elige(String x) async {
+          await toca(t, 'hoja1');
+          await t.dragUntilVisible(clave(x), find.byType(ListView), const Offset(0, -90));
+          await t.pumpAndSettle();
+        }
+
+        await elige('obra_nueva_taller');
+        await foto(t, 'e_mesa_b');
+        await toca(t, 'obra_nueva_taller');
+        await foto(t, 'e_mesa_obra');
+        await toca(t, 'obra_primero');
+        expect(a.cola.first.clave, 'nueva_taller');
+        await elige('obra_nueva_escuela');
+        await toca(t, 'obra_nueva_escuela');
+        await toca(t, 'obra_cola');
+        expect(a.cola.last.clave, 'nueva_escuela');
+        expect(a.cola.length, antes + 2);
+        await foto(t, 'e_mesa_cola');
+        await toca(t, 'cierra');
         await manda(t, 'panel_leyes');
         await toca(t, 'abre_puertas');
         await foto(t, 'e_ley');
         await toca(t, 'cierra');
-        final p = a.adultos.first;
+        final p = a.adultos.first
+          ..herida = Cicatriz(Marca.hielo, 9, 'Cayó al agua helada')
+          ..marcas = [Cicatriz(Marca.colmillo, 4, 'Le mordió un lobo'), Cicatriz(Marca.fuego, 2, 'Se quemó las manos', 8)];
         await manda(t, 'panel_gente');
         await toca(t, 'persona${p.id}');
+        await toca(t, 'abre_marcas');
+        await foto(t, 'e_marcas');
+        await t.drag(find.byType(Scrollable).last, const Offset(0, 3000));
+        await t.pumpAndSettle();
         await foto(t, 'e_ficha');
         // Mandarle algo que no quiere: se pide o se ordena, y se nota.
         final otro = Oficio.values.firstWhere((o) => o != p.prefiere && o != p.oficio);
@@ -563,6 +593,21 @@ void main() {
         await t.tap(clave('cine_sigue'));
         await t.pumpAndSettle();
         expect(find.byType(AldeaCine), findsNothing);
+        // El final, con su crónica, y el libro que se va llenando.
+        final f = invierno(12);
+        await pon(t, (m) => _app(AldeaFinal(a: f)), tam: tam, letra: letra);
+        await foto(t, 'e_final');
+        await pon(t, (m) {
+          for (final s in [11, 12]) {
+            guardaCronica(m, invierno(s).cronicaFinal);
+          }
+          return _app(AldeaPantalla(key: UniqueKey(), memoria: m));
+        }, tam: tam, letra: letra);
+        await foto(t, 'e_portada_libro');
+        await toca(t, 'aldea_libro');
+        await foto(t, 'e_libro');
+        await toca(t, 'elige_leyendas');
+        await foto(t, 'e_leyendas');
         await t.pumpWidget(const SizedBox());
       });
     });

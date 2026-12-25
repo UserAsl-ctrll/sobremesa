@@ -20,14 +20,8 @@ class _Aviso extends StatelessWidget {
         key: ValueKey(titulo),
         child: Container(
           constraints: const BoxConstraints(maxWidth: 330),
-          decoration: BoxDecoration(
-            color: const Color(0xF7FAEFD2),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: banda ?? tintaA, width: 2),
-            boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 10, offset: Offset(0, 3))],
-          ),
+          decoration: _hoja(Tono.clara, borde: banda, sombra: 3),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
             child: Material(
               type: MaterialType.transparency,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -70,8 +64,8 @@ class _Opcion extends StatelessWidget {
         child: Semantics(
           button: true,
           child: Material(
-            color: fuerte ? naranjaA : const Color(0xFFEBD5A6),
-            borderRadius: BorderRadius.circular(12),
+            color: fuerte ? naranjaA : papel2,
+            borderRadius: BorderRadius.circular(3),
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: alTocar,
@@ -111,7 +105,7 @@ class _Tira extends StatelessWidget {
       child: Container(
         constraints: BoxConstraints(maxWidth: 330, minHeight: alTocar == null ? 0 : 44),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: const Color(0xE6FAEFD2), borderRadius: BorderRadius.circular(16), border: Border.all(color: tintaA, width: 1.5)),
+        decoration: _hoja(Tono.clara, sombra: 1),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icono != null) ...[Icono(icono!, 20), const SizedBox(width: 6)],
           Flexible(child: Text(t, maxLines: 3, overflow: TextOverflow.ellipsis, style: ax(Letra.nota))),

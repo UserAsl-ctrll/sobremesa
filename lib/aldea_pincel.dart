@@ -53,19 +53,19 @@ class Texturas {
   static final _hojas = <String, ui.Image>{};
 
   /// Los iconos que salen en los bocadillos del mapa.
-  static const _iconos = ['amor', 'aviso', 'bien', 'cadena', 'chisme', 'corazon', 'fiebre', 'fiesta', 'mal', 'roto', 'i_comida', 'i_lena', 'i_hierro', 'i_medicina', 'i_idea', 'i_gente', 'i_habla', 'i_libro', 'i_oficio', 'i_calavera', 'i_obra', 'i_puerta', 'piedra'];
+  static const _iconos = ['amor', 'aviso', 'bien', 'cadena', 'chisme', 'corazon', 'fiebre', 'fiesta', 'mal', 'roto', 'i_comida', 'i_lena', 'i_hierro', 'i_medicina', 'i_idea', 'i_gente', 'i_habla', 'i_libro', 'i_oficio', 'i_calavera', 'i_obra', 'i_puerta', 'piedra', 'cuadrilla'];
   static ui.Image? icono(String n) => _hojas[n];
 
   /// Cambia al acabar de cargar, para repintar lo que ya se hubiera pintado sin ellas.
   static final listas = ValueNotifier(false);
-  /// La madera, el pergamino y el tronco de los menús, que se cargan antes que nada.
+  /// La madera del rótulo, que se carga antes que nada.
   static final materiales = ValueNotifier(false);
   static Future<void>? _carga;
   static Future<void> carga() => _carga ??= () async {
-        for (final (n, donde) in [for (final n in ['madera', 'pergamino', 'tronco', 'ruido', 'piedras']) (n, 'valle'), for (final n in {..._iconos, for (final o in apuros.values) o.icono}) (n, 'aldea')]) {
+        for (final (n, donde) in [for (final n in ['madera', 'ruido', 'piedras']) (n, 'valle'), for (final n in {..._iconos, for (final o in apuros.values) o.icono}) (n, 'aldea')]) {
           final d = await rootBundle.load('assets/$donde/$n.webp'), c = await ui.instantiateImageCodec(d.buffer.asUint8List());
           _hojas[n] = (await c.getNextFrame()).image;
-          if (n == 'tronco') materiales.value = true;
+          if (n == 'madera') materiales.value = true;
         }
         await Estampa._carga();
         // De lejos hacen falta más pequeñas: si no, el dibujo hierve.

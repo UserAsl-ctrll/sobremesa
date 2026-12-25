@@ -90,6 +90,7 @@ extension Evolucion on Aldea {
 
   void _ensancha() {
     radio = 14;
+    cola.removeWhere((e) => e.clave == 'ensanche');
     muro = _anillo(radio);
     for (final (k, (x, y, _)) in terreno.bosque.indexed) {
       if ((x - 28).abs() < radio + 2.6 && (y - 28).abs() < radio + 2.6) talados[k] = 99999;
@@ -125,7 +126,7 @@ extension Evolucion on Aldea {
         s: s.parte * esfuerzos[esfuerzo[s]!].$2 * (prioridades.firstOrNull == s ? 1.25 : 1) * (fundando ? const [1.0, 1.0, 3.2, .45, .4, 0.0][s.index] : 1) * switch (s) {
               Sector.comida => dias < 2 ? 1.3 : dias > 9 ? .7 : 1,
               Sector.calor => m < 2 ? 1.4 : m > 14 ? .5 : 1,
-              Sector.obras => hayObra ? 1 : .4,
+              Sector.obras => (hayObra ? 1 : .4) * (hayObra ? manosObra[brio].$2 : 1),
               Sector.defensa => .85 + min(diaInv, 40) / 90,
               Sector.cuidados => malos > 3 ? 1.6 : 1,
               Sector.saber => 1,
@@ -150,7 +151,7 @@ extension Evolucion on Aldea {
     da(Oficio.pescador, c - carne - cazan);
     da(Oficio.lenador, toca[Sector.calor]!);
     // Mientras se funda hacen falta troncos, no piedras.
-    final o = toca[Sector.obras]!, pican = fundando || piedra > (sabe(Invento.mortero) ? 110 : 50) ? 0 : hayObra && (_obra != null || _reparable != null || ensanche > 0) ? o ~/ 2 : (o + 1) ~/ 2;
+    final o = toca[Sector.obras]!, pican = fundando || piedra > (sabe(Invento.mortero) ? 110 : 50) ? 0 : brio == 2 ? o ~/ 4 : hayObra && (_obra != null || _reparable != null || ensanche > 0) ? o ~/ 2 : (o + 1) ~/ 2;
     da(Oficio.cantero, pican);
     da(Oficio.constructor, o - pican);
     final d = toca[Sector.defensa]!, forja = d > 2 && mejorArma != Arma.palo && hierro >= mejorArma.hierro && (armas[mejorArma] ?? 0) < d + 2 ? 1 : 0;
@@ -273,22 +274,6 @@ extension Evolucion on Aldea {
     return r;
   }
 
-  /// Pides una obra: va antes que ninguna otra. Se puede cambiar de idea mientras no haya empezado.
-  void pide(Proyecto p, {int en = -1}) {
-    pedido = p.clave;
-    solar = p.que != null && solares.contains(en) ? en : -1;
-    for (final q in _albaniles) {
-      q
-        ..pieza = -1
-        ..destino = null;
-    }
-  }
-
-  void sinPedido() {
-    pedido = null;
-    solar = -1;
-  }
-
   /// Las parcelas libres, de dentro a fuera.
   List<int> get solares => [for (var k = 0; k < (radio > 11 ? parcelas.length : parcelasDentro); k++) if (!casas.any((c) => c.parcela == k)) k];
 
@@ -342,8 +327,8 @@ extension Evolucion on Aldea {
   Proyecto? get meta {
     if (_obra != null || ensanche > 0) return null;
     final todo = proyectos;
-    if (pedido != null) {
-      if (todo.where((p) => p.clave == pedido).firstOrNull case final p?) return p;
+    if (cola.where((e) => !e.empezada || e.tajo == Turno.alMuro).firstOrNull case final e?) {
+      if (proyectoDe(e.clave) case final p?) return p;
     }
     // Al muro se le van dedicando ratos: no espera turno, salvo que lo pidas.
     final l = [for (final p in todo) if (!p.muro) p];
@@ -379,13 +364,20 @@ extension Evolucion on Aldea {
 
   void _proyecta() {
     if (cuantos(Oficio.constructor) == 0) return;
-    if (pedido != null && _obra == null && !proyectos.any((p) => p.clave == pedido)) pedido = null;
-    final p = meta;
-    if (p == null || p.muro || !_alcanza(p)) return;
+    var toca = _turno();
+    if (toca == null && cola.isEmpty) {
+      // Sin nada pedido, eligen ellos.
+      final p = meta;
+      if (p == null || p.muro || !_alcanza(p)) return;
+      cola.add(toca = Turno(p.clave, suyo: true));
+    }
+    if (toca == null) return;
+    final p = proyectoDe(toca.clave)!;
+    if (toca.suyo) p.quien = _autor(p);
     // Quien prefería otra cosa se lo toma regular.
-    if (p.clave == pedido && !fundando) {
-      final otra = proyectos.firstWhere((x) => !x.muro);
-      if (otra.clave != pedido) {
+    if (!toca.suyo && !fundando) {
+      final otra = proyectos.where((x) => !x.muro).firstOrNull;
+      if (otra != null && otra.clave != p.clave) {
         if (persona(_autor(otra)) case final q?) recuerda(q, 'Pidió ${_min(otra.nombre)} y elegiste otra obra', apoyo: -3);
       }
     }
@@ -398,15 +390,18 @@ extension Evolucion on Aldea {
         ..acopio = 0
         ..falta = p.obra
         ..total = p.obra;
+      toca.tajo = c.parcela;
     } else if (p.que case final e?) {
-      casas.add(Casa(e, p.clave == pedido && solares.contains(solar) ? solar : _hueco, p.obra));
-      solar = -1;
+      casas.add(Casa(e, solares.contains(toca.solar) ? toca.solar : solaresLibres.firstOrNull ?? _hueco, p.obra));
+      toca.tajo = casas.last.parcela;
       _despeja(casas.last.sitio, 2);
     } else {
       ensanche = p.obra;
+      toca.tajo = Turno.ancho;
     }
+    tajo = toca.tajo;
     marcas['autor'] = p.quien;
-    cuenta('Empieza la obra: ${p.nombre.toLowerCase()}. ${p.clave == pedido ? 'Lo has pedido tú. ' : quien == null ? '' : 'Lo pidió ${quien.nombre}. '}${p.por}.');
+    cuenta('Empieza la obra: ${p.nombre.toLowerCase()}. ${!toca.suyo ? 'Lo has pedido tú. ' : quien == null ? '' : 'Lo pidió ${quien.nombre}. '}${p.por}.');
   }
 
   /// Un incendio o un sabotaje: se pierde un piso, o la casa entera.
@@ -423,7 +418,8 @@ extension Evolucion on Aldea {
 
   void _termina(Casa c) {
     c.falta = 0;
-    if (pedido == 'crece_${c.parcela}' || !c.hecha && pedido == 'nueva_${c.que.name}') pedido = null;
+    cola.removeWhere((e) => e.tajo == c.parcela);
+    tajo = Turno.libre;
     if (c.futuro case final f?) {
       c
         ..que = f
@@ -443,11 +439,11 @@ extension Evolucion on Aldea {
     if (fundando) return _faenaFundar(p);
     final roto = _reparable, pared = _reforzable;
     if (roto != null && roto.vida < .3) return roto;
-    if (pedido == 'muro' && pared != null) return pared;
+    if (tajo == Turno.alMuro && pared != null) return pared;
     // Si hay más de una persona, una se queda con el muro.
     if (pared != null && ensanche <= 0 && _albaniles.length > 1 && _albaniles.last == p) return pared;
     // Y si está a punto de venir una horda, las casas esperan. Salvo que lo hayas pedido tú.
-    if (diaInv % 7 > 3 && ensanche <= 0 && pedido == null && (roto ?? pared) != null) return roto ?? pared;
+    if (diaInv % 7 > 3 && ensanche <= 0 && _mio == null && (roto ?? pared) != null) return roto ?? pared;
     return _obra ?? (ensanche > 0 ? 'ensanche' : roto ?? pared);
   }
 
@@ -507,7 +503,7 @@ extension Evolucion on Aldea {
           t
             ..nivel += 1
             ..vida = 1;
-          if (pedido == 'muro' && muro.every((x) => x.nivel >= muroPosible)) pedido = null;
+          if (muro.every((x) => x.nivel >= muroPosible)) cola.removeWhere((e) => e.clave == 'muro');
           if (muro.every((x) => x.nivel >= t.nivel) && _toca('muro${t.nivel}', 999)) cuenta(t.nivel == 2 ? 'La empalizada doble rodea toda la aldea.' : 'La muralla de piedra está acabada.', gordo: true);
         }
       case 'ensanche':

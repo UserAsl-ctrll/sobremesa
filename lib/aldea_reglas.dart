@@ -22,6 +22,7 @@ part 'aldea_aprende.dart';
 part 'aldea_caso.dart';
 part 'aldea_charla.dart';
 part 'aldea_cicatrices.dart';
+part 'aldea_cola.dart';
 part 'aldea_cronica.dart';
 part 'aldea_evolucion.dart';
 part 'aldea_fundacion.dart';
@@ -421,12 +422,14 @@ class Aldea {
   /// Lo que manda quien gobierna: cuánto esfuerzo se lleva cada sector y cuánta leña no se toca.
   Map<Sector, int> esfuerzo = {for (final s in Sector.values) s: 2};
 
-  /// Lo que has dicho que va antes: de 0 a 2 sectores, el primero manda más. Y la clave de la obra que has pedido.
+  /// Lo que has dicho que va antes: de 0 a 2 sectores, el primero manda más.
   List<Sector> prioridades = [];
-  String? pedido;
 
-  /// Dónde has dicho que se haga lo pedido, y en qué parte del bosque has dicho que se tale.
-  int solar = -1;
+  /// Las obras, por orden: la primera es la que se hace. Y en cuál se trabaja ahora, y con cuántas manos. Ver `aldea_cola.dart`.
+  List<Turno> cola = [];
+  int tajo = Turno.libre, brio = 1;
+
+  /// En qué parte del bosque has dicho que se tale.
   Punto? tala;
 
   /// Quienes todavía andan por el bosque.
@@ -1087,7 +1090,7 @@ class Aldea {
   }
 
   Casa? _casa(Edificio e) => casas.where((c) => c.que == e && c.hecha).firstOrNull;
-  Casa? get _obra => casas.where((c) => c.enObra).firstOrNull;
+  Casa? get _obra => tajo == Turno.ancho && ensanche > 0 || tajo == Turno.alMuro ? null : casas.where((c) => c.parcela == tajo && c.enObra).firstOrNull ?? casas.where((c) => c.enObra).firstOrNull;
 
   /// Delante de la puerta de un edificio, o junto al fuego si no hay.
   Punto _ante(Edificio e, Persona p) => _casa(e) == null ? _alFuego(p) : Punto(_casa(e)!.sitio.x - .9 + p.id % 4 * .6, _casa(e)!.sitio.y + 1.9);
@@ -1501,6 +1504,7 @@ class Aldea {
     if (!gente.remove(p)) return;
     muertos++;
     if (ataque) marcas['caido'] = paso;
+    if (culpa) marcas['mano'] = dia;
     tumbas.add(terreno.tumba(tumbas.length));
     _rueda(Toma.muere, como.isEmpty ? '${p.nombre} abre los ojos, y ya no es ${p.nombre}.' : 'Muere ${p.nombre} $como.', quien: [p], dato: tumbas.length * 100 + min(99, todos.where((q) => q.con(p.id) > 30).length));
     rollo.vecino(p.id)!
@@ -2051,7 +2055,7 @@ class Aldea {
   // ---------------------------------------------------------------- Guardar
 
   Map<String, dynamic> aJson() => {
-        'v': 8, 'ro': rollo.aJson(), 'cp': caso?.aJson(), 'ps': [for (final s in prioridades) s.name], 'pd': pedido, 'so': solar, 'tl': tala == null ? null : [tala!.x, tala!.y], 'pe': [for (final g in perdidos) g.aJson()], 'vj': [for (final v in ventajas) v.name], 'of': [for (final v in oferta) v.name], 'pg': plaga.name, 'pv': [for (final (m, n) in prevista) [m.name, n]], //
+        'v': 8, 'ro': rollo.aJson(), 'cp': caso?.aJson(), 'ps': [for (final s in prioridades) s.name], 'cl': [for (final e in cola) e.aJson()], 'tj': tajo, if (brio != 1) 'mo': brio, 'tl': tala == null ? null : [tala!.x, tala!.y], 'pe': [for (final g in perdidos) g.aJson()], 'vj': [for (final v in ventajas) v.name], 'of': [for (final v in oferta) v.name], 'pg': plaga.name, 'pv': [for (final (m, n) in prevista) [m.name, n]], //
         'or': [for (final b in [bandera, bandera2]) b == null ? null : [b.x, b.y], [for (final (p, n) in fuegos) [p.x, p.y, n]]], 'tr': [trama.name, capitulo, pistas, diario], //
         'hc': [for (final h in hechos) h.aJson()], 'ar': {for (final e in arraigos.entries) e.key.name: (e.value * 10).round()}, 'ic': inicios, 'epoca': epoca.name, 'an': [for (final (c, t) in anales) [c, t]], 'lg': logros, 'rt': retirada, //
         'yo': yo.aJson(), 'au': ausencia?.aJson(), 'vt': visita?.aJson(), 'pm': [for (final x in promesas) x.aJson()], 'bi': [for (final b in bichos) b.aJson()], 'se': semilla, 'gi': terreno.giro, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name, if (x.prisa > 0 || x.vuelto) ...[x.prisa, x.vuelto]]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
@@ -2084,8 +2088,9 @@ class Aldea {
       a
         ..plaga = Plaga.values.byName(p)
         ..prioridades = [for (final s in j['ps'] as List) Sector.values.byName(s as String)]
-        ..pedido = j['pd'] as String?
-        ..solar = (j['so'] as num?)?.toInt() ?? -1
+        ..cola = [for (final e in j['cl'] as List? ?? [if (j['pd'] != null) [j['pd'], (j['so'] as num?)?.toInt() ?? -1, -1, 0]]) Turno.de(e as List)]
+        ..tajo = j['tj'] as int? ?? -1
+        ..brio = j['mo'] as int? ?? 1
         ..tala = j['tl'] == null ? null : Punto(((j['tl'] as List)[0] as num).toDouble(), ((j['tl'] as List)[1] as num).toDouble())
         ..perdidos = [for (final g in j['pe'] as List) Perdidos.de(g as List)]
         ..ventajas = [for (final v in j['vj'] as List) ?Ventaja.values.asNameMap()[v]]

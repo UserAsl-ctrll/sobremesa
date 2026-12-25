@@ -9,12 +9,12 @@ enum Causa { primavera, retirada, urnas, congreso, levantamiento, vacia }
 
 /// Finales que hay que buscarse. Se guardan para siempre, y los que faltan enseñan solo una pista.
 enum Leyenda {
-  todos('No falta nadie', 'Llega a primavera sin enterrar a nadie', 'v_banderas'),
+  todos('No falta nadie', 'Llega a primavera sin enterrar a nadie', 'corazon'),
   brasa('La última brasa', 'Que quede una sola persona, y que el fuego siga', 'v_vela'),
   cunas('Más cunas que tumbas', 'Que nazca más gente de la que muere, y al menos dos', 'v_brote'),
   abierta('La puerta abierta', 'Termina siendo más de cuarenta', 'i_puerta'),
   blanda('Sin levantar la mano', 'Llega a primavera sin encerrar, echar ni matar a nadie, habiendo tenido motivos', 'i_apoyo'),
-  doradas('Cicatrices de oro', 'Que cuatro personas superen la suya', 'fiesta'),
+  doradas('Cicatrices de oro', 'Que cuatro personas superen su cicatriz', 'fiesta'),
   piedra('La muralla', 'Llega a primavera con el muro entero de piedra', 'v_escudo'),
   silla('Devolver la silla', 'Manda a solas, devuelve el voto y llega a primavera', 'i_ley'),
   largo('Tres inviernos', 'Aguanta hasta el tercer invierno', 'i_luna'),
@@ -241,7 +241,7 @@ extension Cronistas on Aldea {
         if (nacen > muertos && nacen > 1) Leyenda.cunas,
         if (marcas['margen'] == 1) Leyenda.unvoto,
         if (n > 40) Leyenda.abierta,
-        if (!marcas.containsKey('mano') && marcas.containsKey('motivos')) Leyenda.blanda,
+        if (!marcas.containsKey('mano') && const ['robo', 'planton', 'caso', 'protesta'].any(marcas.containsKey)) Leyenda.blanda,
       ],
     ];
   }

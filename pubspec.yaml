@@ -1,7 +1,7 @@
 name: sobremesa
 description: "Póker, Pólvora y Empalizada: tres juegos para la sobremesa."
 publish_to: 'none'
-version: 0.42.0+44
+version: 0.43.0+45
 
 environment:
   sdk: ^3.14.4
@@ -42,9 +42,9 @@ flutter:
     - family: Jersey15
       fonts:
         - asset: assets/fuentes/Jersey15.ttf
-    - family: Galindo
+    - family: Delineante
       fonts:
-        - asset: assets/fuentes/Galindo.ttf
+        - asset: assets/fuentes/Delineante.ttf
     - family: Nunito
       fonts:
         - asset: assets/fuentes/Nunito.ttf

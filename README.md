@@ -30,6 +30,8 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | La gente, los tratos, las conversaciones y las escenas de las otras aldeas | `lib/aldea_ajena.dart` |
 | Cómo se ven las ruinas y las otras aldeas | Las piezas, en `herramientas/pintor/lugares.py`; la cámara y el pintado, en `lib/aldea_sitio.dart`; botones y paneles, en `lib/aldea_camino.dart` |
 | Cómo crece la aldea de Empalizada: quién hace qué, qué se construye y por qué, el muro, las camas y por dónde se anda | `lib/aldea_evolucion.dart`. Los sectores, las etapas y lo que cuesta cada nivel son números en `lib/aldea_datos.dart` |
+| La mesa de obras de Empalizada: qué se levanta, dónde y en qué orden | Las reglas, `lib/aldea_cola.dart`. La pantalla, `lib/aldea_mesa.dart`, y su plano a tinta, `lib/aldea_plano.dart`. Se mide con `dart run herramientas/aldea.dart obras` |
+| Las cicatrices, la crónica final y las leyendas de Empalizada | `lib/aldea_cicatrices.dart` y `lib/aldea_cronica.dart`: dos listas, una línea por cada una. El libro, `lib/aldea_libro.dart`. Se mide con `dart run herramientas/aldea.dart cronicas` |
 | Cómo se ve crecer una obra de Empalizada, los solares y la zona de tala | `lib/aldea_obra.dart`. Cuánto tarda y cuántos viajes pide, `Casa` en `lib/aldea_reglas.dart` y `_construye` en `lib/aldea_evolucion.dart` |
 | Lo que hay encima del mapa: la franja del día, los medidores y el aviso | `lib/aldea_vista.dart` |
 | Las caritas | `lib/aldea_caritas.dart`: una línea por carita |
@@ -37,10 +39,11 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Lo que se oye en Empalizada: música, ambiente y golpes | Los sonidos, `herramientas/sonidos_empalizada.py`: una función por sonido. Cuándo suena cada uno, `lib/aldea_oido.dart` |
 | Las casas abandonadas de la aldea | `herramientas/pintor/viejas.py` y `lib/aldea_viejas.dart` |
 | Edificios, muro, vehículos y trastos de Empalizada | Los pinta `herramientas/pintor`. Uno nuevo es una función en `edificios.py`, una línea en `hornea.py` y ejecutar `python3 hornea.py nombre`. Qué pieza le toca a cada cosa, en `lib/aldea_casas.dart` y `lib/aldea_lugares.dart` |
+| La cuadrilla en píxel, que anda por la mesa de obras | `herramientas/pintor/cuadrilla.py`: el cuerpo es común, cada oficio es una función con lo que lleva a la espalda. Ejecútalo y rehace la hoja |
 | Empezar de cero, las cartas de ventaja, las hordas y las historias de Empalizada | `lib/aldea_fundacion.dart`, `lib/aldea_ventajas.dart`, `lib/aldea_hordas.dart` y `lib/aldea_trama.dart`. La dificultad se mide con `dart run herramientas/aldea.dart 50 "solo el botón"` |
 | El botón «Ahora» de Empalizada: qué toca hacer | `lib/aldea_guia.dart`: una lista de pasos, de más a menos urgentes. Se mide con un robot que solo pulsa ese botón: `dart run herramientas/aldea.dart 40 "solo el botón" suave` |
 | La memoria de cada persona de Empalizada, y si sabe que le obligas | `lib/aldea_conciencia.dart`. Se mide con `dart run herramientas/aldea.dart conciencia` |
-| Menús, letra, iconos y caras de Empalizada | `lib/aldea_materiales.dart` (madera, pergamino y troncos), `lib/aldea_piezas.dart` (todas las piezas), `lib/aldea_retrato.dart` (las caras) y `assets/aldea` (los iconos) |
+| Menús, letra, iconos y caras de Empalizada | `lib/aldea_materiales.dart` (papel, tinta y sombra), `lib/aldea_piezas.dart` (todas las piezas), `lib/aldea_retrato.dart` (las caras) y `assets/aldea` (los iconos) |
 | Cuánto dura el día de Empalizada, a qué hora hace cada cual lo suyo y qué se lee al tocar a alguien | `lib/aldea_jornada.dart` |
 | Lo que pasa en Empalizada sin parar el juego: avisos con plazo y apuros a los que mandar a alguien | `lib/aldea_apuros.dart`: una lista. Añadir uno es añadir una entrada. Los globos que lo enseñan, en `lib/aldea_globos.dart` |
 | Quién abrió la puerta de Empalizada: las pistas, los motivos y el juicio | `lib/aldea_caso.dart`. Lo que se ve, en `lib/aldea_juicio.dart` |
@@ -183,4 +186,4 @@ dart run herramientas/poquer.dart                         # cuánto gana la app 
 dart run herramientas/poquer.dart consejos 65 texas        # cuánto gana quien hace siempre caso a los consejos
 ```
 
-Dibujos propios, salvo las caras y los palos del póker y los iconos de los menús de Empalizada: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`, `assets/aldea/`; los de Empalizada, repintados con `herramientas/pintor/iconos.py`). Letras Inter, Jersey 15, Galindo y Nunito, con licencia OFL (`assets/fuentes/`).
+Dibujos propios, salvo las caras y los palos del póker y los iconos de los menús de Empalizada: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`, `assets/aldea/`; los de Empalizada, repintados con `herramientas/pintor/iconos.py`). Letras Inter, Jersey 15, Architects Daughter y Nunito, con licencia OFL (`assets/fuentes/`).

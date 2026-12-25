@@ -675,6 +675,31 @@ Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int
   return a;
 }
 
+/// Lo que tarda de verdad cada obra, comparado con lo que promete la mesa de obras. Sirve para ajustar `Cola.alDia`. `obras [segundos]`.
+void _obras(List<String> x) {
+  final seg = x.isEmpty ? 30 : int.parse(x.first), r = Stopwatch()..start(), razon = <double>[], dias = <double>[];
+  for (var n = 0; r.elapsedMilliseconds < seg * 1000; n++) {
+    final van = <int, (int, double)>{};
+    _juega(700 + n, formas['estratega']!, tras: (a) {
+      if (a.fundando) return;
+      for (final c in a.casas) {
+        if (c.enObra && !van.containsKey(c.parcela) && a.tajo == c.parcela && c.avance < .02) {
+          if (a.diasDeObra(c.falta) case final d?) van[c.parcela] = (a.paso, d);
+        } else if (!c.enObra) {
+          if (van.remove(c.parcela) case (final p, final d)?) {
+            razon.add((a.paso - p) / 24 / pasosPorHora / d);
+            dias.add((a.paso - p) / 24 / pasosPorHora);
+          }
+        }
+      }
+    });
+  }
+  razon.sort();
+  dias.sort();
+  double q(List<double> l, double p) => l.isEmpty ? 0 : l[(l.length * p).floor().clamp(0, l.length - 1)];
+  stdout.writeln('${razon.length} obras. Tardan ${q(dias, .5).toStringAsFixed(1)} días de mediana (${q(dias, .1).toStringAsFixed(1)} a ${q(dias, .9).toStringAsFixed(1)}). Real entre prometido: ${[.1, .25, .5, .75, .9].map((p) => q(razon, p).toStringAsFixed(2)).join(' · ')}');
+}
+
 /// Cuántas historias distintas salen, qué leyendas se alcanzan y cuántas cicatrices quedan. `cronicas [segundos]`.
 void _cronicas(List<String> x) {
   final seg = x.isEmpty ? 50 : int.parse(x.first), r = Stopwatch()..start(), van = ['solo el botón', 'estratega', 'demócrata atento', ...formas.keys.where((k) => k != 'no hace nada')];
@@ -744,6 +769,7 @@ void main(List<String> x) {
   if (x.firstOrNull == 'trato') return _miden(x.sublist(1));
   if (x.firstOrNull == 'mente') return _mente(x.sublist(1));
   if (x.firstOrNull == 'anos') return _anos(x.sublist(1));
+  if (x.firstOrNull == 'obras') return _obras(x.sublist(1));
   if (x.firstOrNull == 'cronicas') return _cronicas(x.sublist(1));
   if (x.firstOrNull == 'cronica') {
     final a = _juega(x.length > 1 ? int.parse(x[1]) : 1, formas[x.length > 2 ? x[2] : 'demócrata atento']!, mira: (a) {

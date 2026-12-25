@@ -468,6 +468,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
       ],
       ?_enSuCabeza(a, p, pinta),
       ?_proposito(a, p),
+      ?_loMarcado(a, p),
       if (p.edad >= 5) _quienEs(a, p),
       ?_aprendido(a, p),
       if (!p.menor)

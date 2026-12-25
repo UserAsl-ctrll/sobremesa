@@ -65,7 +65,7 @@ class TuRetrato extends StatelessWidget {
 
 /// Lo que hace falta saber de alguien para dibujarle. Es un `record` con nombre para comparar sin esfuerzo.
 class _Rasgos {
-  const _Rasgos(this.piel, this.pelo, this.ropa, this.rizo, this.oficio, {this.gorro, this.barba = false, this.menor = false, this.mayor = false, this.enferma = false, this.rebelde = false, this.capucha = false});
+  const _Rasgos(this.piel, this.pelo, this.ropa, this.rizo, this.oficio, {this.gorro, this.barba = false, this.menor = false, this.mayor = false, this.enferma = false, this.rebelde = false, this.marcas = const [], this.capucha = false});
   factory _Rasgos.de(Persona p) {
     return _Rasgos(p.enferma || p.mordida >= 0 ? const Color(0xFFA9C98A) : pieles[p.id * 3 % 4], pelos[peloDe(p)], p.menor ? const Color(0xFFE0B04C) : colorDe(p.oficio), p.id * 7 % 5, p.menor ? null : p.oficio, //
         gorro: p.menor ? const [Color(0xFFD8434E), Color(0xFF4E8CC4), Color(0xFF58A878), Color(0xFFE48FAB)][p.id % 4] : null,
@@ -73,7 +73,8 @@ class _Rasgos {
         menor: p.menor,
         mayor: p.mayor,
         enferma: p.enferma || p.mordida >= 0,
-        rebelde: p.rebelde);
+        rebelde: p.rebelde,
+        marcas: [for (final c in p.marcas) (c.que, c.duele)]);
   }
   factory _Rasgos.tuyos(int color) => _Rasgos(pieles[1], pelos[1], abrigos[color % abrigos.length], 0, null, capucha: true);
   final Color piel, pelo, ropa;
@@ -82,7 +83,10 @@ class _Rasgos {
   final Color? gorro;
   final bool barba, menor, mayor, enferma, rebelde, capucha;
 
-  Object get _todo => (piel, pelo, ropa, rizo, oficio, gorro, barba, menor, mayor, enferma, rebelde, capucha);
+  /// Las cicatrices, y si todavía duelen. Las que ya no, se pintan de oro.
+  final List<(Marca, bool)> marcas;
+
+  Object get _todo => (piel, pelo, ropa, rizo, oficio, gorro, barba, menor, mayor, enferma, rebelde, capucha, marcas.join());
   @override
   bool operator ==(Object o) => o is _Rasgos && o._todo == _todo;
   @override
@@ -208,6 +212,9 @@ class _RetratoPintor extends CustomPainter {
       ..drawPath(craneo, _canto);
     _pelo(c, cy, rx, ry, cabeza, craneo);
     _cara(c, cy, trazo, ovalo);
+    for (final (m, duele) in r.marcas) {
+      _marca(c, cy, rx, m, duele, trazo);
+    }
     if (!r.capucha) _gorro(c, cy, rx, ry, forma, ovalo, trazo);
     if (r.enferma) {
       forma(
@@ -218,6 +225,58 @@ class _RetratoPintor extends CustomPainter {
           const Color(0xFF7CC4EE));
     }
     c.restore();
+  }
+
+  /// Cada cicatriz tiene su sitio, para que quepan tres. La superada se repasa en oro, como una taza arreglada.
+  void _marca(Canvas c, double cy, double rx, Marca m, bool duele, void Function(Path, Color, double) trazo) {
+    const oro = Color(0xFFF2B01E), carne = Color(0xFFB23A3A);
+    void raya(List<(double, double)> l, Color k, double g) {
+      final p = Path()..moveTo(50 + l.first.$1, cy + l.first.$2);
+      for (final (x, y) in l.skip(1)) {
+        p.lineTo(50 + x, cy + y);
+      }
+      if (!duele) trazo(p, _tinta, g + 1.6);
+      trazo(p, duele ? k : oro, g);
+    }
+
+    void mancha(double x, double y, double w, double h, Color k) {
+      if (!duele) return raya([(x - w * .5, y + h * .4), (x - w * .15, y - h * .3), (x + w * .1, y + h * .2), (x + w * .5, y - h * .5)], oro, 1.9);
+      c.drawOval(Rect.fromCenter(center: Offset(50 + x, cy + y), width: w, height: h), Paint()..color = k.withValues(alpha: .62));
+    }
+
+    switch (m) {
+      case Marca.hielo:
+        mancha(.5, 7, 9, 6, const Color(0xFF5C8FD6));
+      case Marca.altura:
+        raya([(-5.5, 3.6), (5.5, 2.4)], const Color(0xFFFBF3E2), 4.6);
+        if (duele) raya([(-1.4, 3.1), (1.4, 2.9)], const Color(0xFFCFA98A), 2.6);
+      case Marca.fuego:
+        mancha(-14, 10, 13, 13, carne);
+        if (duele) mancha(-12, 14, 8, 8, const Color(0xFF8E2C2C));
+      case Marca.colmillo:
+        for (final d in const [0.0, 4.4, 8.8]) {
+          raya([(8 + d, 5), (5 + d, 15)], carne, 1.8);
+        }
+      case Marca.bosque:
+        raya([(-9, 19), (3, 21.5)], carne, 1.8);
+        raya([(-6, 22), (-1, 17.5)], carne, 1.6);
+      case Marca.hambre:
+        for (final d in const [-1.0, 1.0]) {
+          raya([(d * 18, 7), (d * 13.5, 13), (d * 13, 18)], _mas(r.piel, -.42), 2);
+        }
+      case Marca.silla:
+        // Un crespón en la solapa.
+        raya([(17, 34), (22, 42)], _tinta, 4.4);
+        raya([(22, 34), (17, 42)], _tinta, 4.4);
+      case Marca.fiebre:
+        for (final d in const [-9.5, 9.5]) {
+          raya([(d - 5, 6), (d, 8.4), (d + 5, 6)], const Color(0xFF7B5C8E), 2);
+        }
+      case Marca.celda:
+        mancha(9.5, 6, 14, 7, const Color(0xFF6B4A8E));
+      case Marca.soledad:
+        raya([(-rx + 1, -10), (-rx + 3, 2), (-rx + 1, 9)], const Color(0xFFE9E6EE), 3.4);
+    }
   }
 
   /// Cinco cortes. El flequillo sigue la forma del cráneo.

@@ -7,14 +7,14 @@ El código manda: si este documento y el código no dicen lo mismo, se corrige e
 ## Seis ideas que lo deciden todo
 
 1. **Se mira antes que se lee.** Si algo pasa en la aldea, se ve en el mapa: quién duerme al raso, cuánta leña hay, qué muro falta. El panel lo explica después.
-2. **Tú gobiernas, ellos viven.** Un botón solo existe si la decisión es de quien gobierna: economía, leyes, máquinas, expediciones y respuestas. Tú dices qué se levanta y dónde; las manos y las relaciones son cosa suya.
+2. **Tú gobiernas, ellos viven.** Un botón solo existe si la decisión es de quien gobierna: economía, leyes, máquinas, expediciones y respuestas. Tú dices qué se levanta, dónde y en qué orden; las manos y las relaciones son cosa suya.
 3. **Siempre se dice qué falta.** Nada aparece bloqueado sin su porqué: «Faltan 12 de madera», «Se puede volver a tratar el día 9».
 4. **Tu tiempo es la moneda.** Hablar, ayudar y regalar gastan el día, y nadie llega a todo el mundo. Una enemistad siempre avisa antes de hacer daño.
 5. **Un significado, un color.** El naranja es lo elegido o lo que toca hacer. El rojo es peligro. El verde es lo que está en vigor o va bien.
 
 6. **El mapa es el mando.** Se construye tocando un solar y se tala tocando el bosque. Quien no sabe qué hacer tiene un aviso de una línea que, al tocarlo, lleva al sitio y dice cómo. Si no hace falta nada, no sale nada.
 
-7. **Los menús son del mismo mundo que el mapa.** Nada parece una app encima de un dibujo: lo que se pulsa es una tabla, lo que se lee es pergamino y lo redondo es un tronco cortado, con la misma línea de tinta y la misma sombra al suroeste. La textura va siempre muy suave: si estorba a la letra, manda la letra.
+7. **Los menús son la mesa de quien manda.** Papel, tinta y mucho aire: el mapa ya lleva todo el detalle. Las líneas tiemblan y se pasan un poco en las esquinas, el color cae algo fuera de su línea y la sombra es de una pieza, lila y al suroeste. No hay madera ni degradados.
 
 ## Auditoría
 
@@ -53,17 +53,18 @@ Están en `lib/aldea_piezas.dart` (`Tono` y las constantes de arriba) y en `lib/
 
 | Nombre | Para qué | Contraste con su letra |
 |---|---|---|
-| `papel` | Pergamino: paneles, tarjetas y todo lo que se lee | 12,5 |
+| `papel`, `Tono.clara` | Papel: el fondo de un panel, y la hoja que va encima | más de 12 |
 | `papel2`, `Tono.linea` | Huecos de las barras y bordes finos | – |
-| `Tono.tabla` | La madera de un botón normal | 8,3 |
+| `Tono.tabla` | Un botón normal: papel blanco con su línea | más de 12 |
 | `naranjaA` | El botón principal y lo elegido. Es la lumbre: solo uno por pantalla | 8,1 |
 | `salvia` | Lo que está en vigor y el fondo de las caras | 9,5 |
-| `Tono.tablero` | La madera oscura de arriba: hora, cifras y objetivo, con letra `crema` | 7,5 |
+| `Tono.tablero` | El fondo oscuro de la cuadrilla en marcha y del cartel, con letra `crema` | 7,5 |
 | `Tono.alerta` | Una cifra que va mal, sobre `tablero` | 4,7 |
 | `Tono.noche` | Ese mismo tablero, de noche | 7,7 |
 | `Tono.apagado` | Lo que no se puede usar ahora, con `letraApagada` | 4,8 |
+| `Tono.sombra`, `teja`, `pino`, `prado`, `calle`, `lago`, `flor` | Las aguadas del plano y de la fila de casas sobre un panel | dibujo |
 | `tintaA` | Letra, y la línea que rodea cada cosa | – |
-| `pizarra`, `Tono.letraSuave` | Letra secundaria, sobre pergamino y sobre tabla | 7,6 y 6,2 |
+| `pizarra`, `Tono.letraSuave` | Letra secundaria, sobre papel | 7,6 y 6,2 |
 | `_naranja` | Títulos dentro de una tarjeta y avisos escritos | 5,4 |
 | `rojoA` | Peligro, y botones que no tienen vuelta atrás | 6,6 |
 | `Tono.comida`, `Tono.madera` | Las dos líneas de la gráfica. Siempre con su nombre al lado | gráfico, más de 3 |
@@ -71,7 +72,7 @@ Están en `lib/aldea_piezas.dart` (`Tono` y las constantes de arriba) y en `lib/
 
 ### Letra
 
-Dos familias: **Galindo**, que parece tajada a cuchillo, para lo que se nombra (`titulo` y `cabecera`), y **Nunito** para lo que se lee y se pulsa. La función `ax` elige sola. Cinco tamaños en `Letra`:
+Dos familias: **Delineante** (Architects Daughter), letra de plano a mano, para lo que se nombra (`titulo` y `cabecera`), y **Nunito** para lo que se lee y se pulsa. La función `ax` elige sola. Cinco tamaños en `Letra`:
 
 | Nombre | Para qué |
 |---|---|
@@ -81,29 +82,43 @@ Dos familias: **Galindo**, que parece tajada a cuchillo, para lo que se nombra (
 | `titulo` | El nombre de una tarjeta y las cifras de una lista |
 | `cabecera` | El título del panel y el número que importa |
 
+Una cifra suelta, un orden o un precio van siempre en Nunito: a mano, el 1 parece una raya.
+
 ### Espacio y forma
 
 - Entre líneas de lo mismo, 4 o 6. Entre bloques de una tarjeta, 8. Entre tarjetas, 10. Dentro de una tarjeta, 14.
-- Lo que se toca mide al menos 48 de alto, y los botones del mapa, 52. Cerrar, volver y acercar son troncos cortados (`_redonda`). La letra más pequeña es de 13,5.
+- Lo que se toca mide al menos 48 de alto, y los botones del mapa, 52. Cerrar, volver y acercar son discos de papel (`_redonda`). La letra más pequeña es de 13,5.
 
 ### Materiales
 
-Están en `lib/aldea_materiales.dart`. Las texturas (`madera`, `pergamino` y `tronco`, en `assets/valle`) las hace `herramientas/pintor/materiales.py` casi blancas, y el color se da al pintar.
+Están en `lib/aldea_materiales.dart` y se pintan con código: no hay imágenes.
 
 | Función | Qué sale | Para qué |
 |---|---|---|
-| `_tablero(color)` | Una tabla con veta y clavos, o varias juntas si es alta | Lo que se pulsa. En oscuro, los mandos de arriba |
-| `_hoja(color)` | Pergamino con el borde cortado a mano | Lo que se lee |
-| `_hoja(color, sombra: 3)` o más | El mismo pergamino, montado en cuatro palos atados | Lo que flota sobre el mapa |
-| `_Filo` | Una fila de troncos en punta | El borde de arriba de un panel |
-| `_tallada(tamaño)` | Letra crema con contorno de tinta | Títulos sobre madera pintada |
-
-Cuando nieva fuera, la nieve cuaja también sobre los marcos y los tableros oscuros (`_Materia.nevado`).
+| `_tablero(color)` | Una pieza con línea de tinta y sombra lila | Lo que se pulsa |
+| `_hoja(color)` | Una hoja, más o menos despegada según `sombra` | Lo que se lee |
+| `_Filo` | Pinos y casitas a mano | El borde de arriba de un panel |
+| `_Rotulador(color)` | Dos pasadas de rotulador | Detrás del título de un panel |
 
 ### Dibujos
 
 - `Icono` reparte: lo que manda (cerrar, más, parar) es un trazo; las cosas (comida, leña, leyes) son dibujos de `assets/aldea`. Salen de Fluent Emoji (Microsoft, licencia MIT) y `herramientas/pintor/iconos.py` les pone pocos colores, luz dura y línea de tinta, como a las piezas del mapa. Con `valle/` delante, `Icono` enseña una pieza del mapa: así un edificio es el mismo en el menú y en la aldea.
 - `Retrato` (`lib/aldea_retrato.dart`) dibuja a cada persona con línea de tinta y sombras duras: piel, pelo, edad, gorro del oficio y lo que siente. En el mapa esa persona es una ficha con su mismo pelo y el color de su oficio. En las conversaciones, parpadea.
+
+### La cuadrilla en píxel
+
+Quien va a la obra se ve de lado, en píxel, sobre una franja ámbar. Es el único sitio con píxeles: el mapa sigue pintado. Los hace `herramientas/pintor/cuadrilla.py` en `assets/aldea/cuadrilla.webp`.
+
+| Qué | Cuánto |
+|---|---|
+| Figura | 32 × 40 píxeles. Pisa siempre en la fila 38 |
+| Filas | Los trece oficios en el orden de `Oficio`, quien manda y otras dos de obra |
+| Columnas | quieta, anda 1, anda 2, carga 1, carga 2. El paso es anda 1, quieta, anda 2, quieta |
+| Colores | Tiza, ámbar y naranja, con dos sombras cada uno; carbón, y uno o dos más en lo que llevan |
+
+- El cuerpo es el mismo para todo el mundo: una cápsula con visera y botas. Cambian el traje, la visera y la carga.
+- El pecho se queda casi liso. Lo que explica el oficio va detrás.
+- Sin degradados ni bordes suaves. Cada píxel mide un número entero de puntos del móvil.
 
 ### Movimiento en los menús
 
@@ -114,7 +129,7 @@ Cuando nieva fuera, la nieve cuaja también sobre los marcos y los tableros oscu
 
 | Pieza | Cuándo | Estados |
 |---|---|---|
-| `Tecla` | La base de todo lo que se pulsa | normal, pulsada (encoge), elegida (con filo claro), apagada. Va en tabla; las redondas, en tronco |
+| `Tecla` | La base de todo lo que se pulsa | normal, pulsada (encoge), elegida (con filo claro), apagada.  |
 | `Boton` | Una acción. Debajo dice qué pasará | fuerte, normal, peligro, apagado |
 | `_palanca` | Subir o bajar un grado con dos botones: un sector, la leña que se guarda | la nota dice cuánto y a cuánta gente ocupa; los cuadros, el grado |
 | `_Pliego` | Todo lo que no hace falta ver de entrada. Cerrado dice lo importante en una línea; al tocarlo se abre | cerrado, abierto; `abierto: true` si es lo primero que se busca |
@@ -129,7 +144,7 @@ Cuando nieva fuera, la nieve cuaja también sobre los marcos y los tableros oscu
 | `_sello` | La cara de alguien, con lo que siente | cinco caras; fondo rojo si va contra ti |
 | `_BarraPersona`, `_BarraBicho` | Lo que puedes hacer con quien has tocado. Ocupa el sitio de los mandos y el mapa sigue vivo | cada tecla se apaga si no se puede, y la línea gris dice por qué |
 | `_lazo` | Lo que sois tú y esa persona: corazón o corazón roto, palabra y barra | rojo, naranja, gris, azul y verde, siempre con su palabra |
-| `_panelHabla` | Una conversación: la cara en grande y lo que dice en un `_Bocadillo` | un pergamino marca las respuestas que son una promesa |
+| `_panelHabla` | Una conversación: la cara en grande y lo que dice en un `_Bocadillo` | un dibujo de papel marca las respuestas que son una promesa |
 | Punto rojo de las tres rayas | Ahí dentro hay algo que atender. No se usa para novedades | – |
 | `_Aviso` | El globo: todo lo que pide respuesta o explica algo. Arriba, a lo ancho de su texto, con borde fino. Nunca llega abajo | normal, corre prisa (borde rojo), con cruz para recogerlo o sin ella si hay que contestar |
 | `_Opcion` | Una respuesta dentro del globo: qué haces y qué pasará. 44 px de alto como poco | normal, la principal en naranja |
@@ -185,6 +200,31 @@ Todo el arte es propio. Imita una manera de pintar; no copia ni calca ningún ma
 Cada pieza son hasta tres imágenes: el dibujo, su sombra (`_s`) y la nieve que le cae encima (`_n`). `lib/aldea_pincel.dart` las pone: `c.cosa('carro1', o)` pinta la sombra, la pieza y, si toca, la nieve. `test/aldea_piezas_test.dart` comprueba que no falta ninguna.
 
 El suelo se guarda en trozos ya hechos (`Losas`): solo se calcula lo que aparece. Si un móvil no puede con el sombreador, se queda con colores lisos y los mismos contornos.
+
+### La mesa de obras
+
+Es donde se manda construir. El martillo del mapa la abre, y su aro dice cuánto lleva la obra. Las reglas están en `lib/aldea_cola.dart`; la pantalla, en `lib/aldea_mesa.dart`; el plano, en `lib/aldea_plano.dart`.
+
+| Parte | Qué hace |
+|---|---|
+| El plano | La aldea de verdad, a tinta. El número de cada obra es su sitio en la cola. Se toca un solar para elegir dónde y un edificio para ver en qué se convierte |
+| En orden | La cola. Se arrastra para cambiar la prioridad. Cada línea dice qué falta o cuánto queda |
+| Manos | Pocas, las justas o muchas: cuánta gente deja lo suyo para construir |
+| Levantar algo | Todo lo que existe, por para qué sirve. Lo que no se puede dice por qué al tocarlo |
+| Una obra | Sus niveles en fila, creciendo; qué da, qué cuesta y cuánto tarda |
+
+Un pedido (`Turno`) es `clave`, `solar` (dónde, o -1), `tajo` (en qué parcela está ya, o -1) y `suyo` (se le ocurrió a la aldea). Se guarda en `cl`.
+
+- **Se trabaja en lo primero de la cola que se pueda pagar.** Lo que estaba a medias se queda como está y sigue luego: no se pierde nada.
+- Si lo primero no se puede pagar, se guarda para ello, y mientras se acaba lo que ya tiene material puesto.
+- «Lo primero» para la obra de ahora. El botón de «Ahora» no: apunta la suya detrás de lo que está a medias.
+- Con la cola vacía eligen ellos, y lo suyo sale marcado.
+
+| Se ajusta | Dónde | Ahora |
+|---|---|---|
+| Cuántas caben | `Cola.maximo` | 8 |
+| Cuánto tira cada opción de manos | `manosObra` | 0,45 · 1 · 5. De quince adultos, construyen uno o ninguno, uno, o cuatro |
+| Obra por persona y día, para decir el plazo | `Cola.alDia` | 10,5. Se mide con `herramientas/aldea.dart obras` |
 
 ### Una obra, de la nieve al último mueble
 
@@ -347,6 +387,20 @@ Solo paran el tiempo las escenas: votar, el consejo, la hoguera, el misterio de 
 - Solo con el botón, en invierno duro, se llega entre el 50 y el 70 % de las veces. Sin atender nada, bastantes menos.
 
 Se mide con `dart run herramientas/aldea.dart 45 "solo el botón" duro alpaso`, y sin contestar nunca, con `desatiende` en vez de `alpaso`.
+
+### Las cicatrices
+
+Un mal día abre una herida. Sale como un apuro más: si alguien va a su lado, no queda nada. Si en dos días no va nadie, queda una cicatriz. Todo está en `Marca` (`lib/aldea_cicatrices.dart`): qué la abre, qué trabajo evita y qué la cura. Su dibujo está en `_marca` (`lib/aldea_retrato.dart`).
+
+- Con la cicatriz evita ese trabajo y se le da peor. Si vuelve y le sale bien, la supera, y desde entonces se le da mejor que antes.
+- En la cara, la que duele va en su color. La superada va en oro, como una taza arreglada.
+- Como mucho tres por persona, y ocho días entre una y otra.
+
+### La crónica y el libro
+
+Cada partida acaba en una página: un título, tres frases y un epitafio. Sale de lo que ha pasado (`lib/aldea_cronica.dart`): lo peor, cómo erais y qué fue de tres personas. En 82 partidas en duro no se repitió ninguna.
+
+En la portada, «Tu libro» guarda las 30 últimas y las doce leyendas: finales que hay que buscarse. Las que faltan enseñan solo la pista. Una leyenda conseguida no se pierde aunque se borre su crónica. Para añadir una, una línea en `Leyenda` y su condición en `leyendas`.
 
 ### Alguien abrió la puerta
 

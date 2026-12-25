@@ -1,25 +1,27 @@
 part of 'aldea.dart';
 
-/// Las piezas de la interfaz de Empalizada, hechas con los materiales de `aldea_materiales.dart`: tablas para lo que se pulsa, pergamino para lo que se lee y un solo color de lumbre para lo que toca hacer ahora.
+/// Las piezas de la interfaz de Empalizada, hechas con los materiales de `aldea_materiales.dart`: papel, tinta y un solo color, el naranja, para lo que toca hacer ahora.
 ///
 /// Todos los paneles se montan con lo de aquí. Cambiar una pieza cambia el juego entero.
 
-/// Pergamino, tinta y lumbre.
-const papel = Color(0xFFEEDCB4), papel2 = Color(0xFFCDB488), naranjaA = Color(0xFFFF9C48), salvia = Color(0xFFB4CB86), _naranja = Color(0xFF943A0E);
+/// Papel, y las aguadas de siempre: el naranja de lo que hay que tocar y el verde de lo elegido.
+const papel = Color(0xFFF8F4E8), papel2 = Color(0xFFE4DDCB), naranjaA = Color(0xFFFFAE2B), salvia = Color(0xFFCBDD83), _naranja = Color(0xFFA83A12);
 
 /// Los demás tonos, con nombre de lo que significan. Ningún panel escribe un color a mano: se elige de aquí.
 /// Cómo se usa cada uno está en `docs/empalizada-diseno.md`.
 abstract final class Tono {
   // Fondos y líneas.
-  static const clara = Color(0xFFFAEFD2), aviso = Color(0xFFFFD98C), linea = Color(0xFFB99C6C), apagado = Color(0xFFBDB3A4), letraApagada = Color(0xFF4B4037), letraSuave = Color(0xFF452F24);
-  // Las maderas: la tabla de un botón, los palos de los marcos y los tableros de arriba, con su letra.
-  static const tabla = Color(0xFFDDAE74), palo = Color(0xFF9A6A44), tablero = Color(0xFF6A4731), surco = Color(0xFF3B241B), crema = Color(0xFFFFF3D9), claraSuave = Color(0xFFEBD3A8), alerta = Color(0xFFFFB199);
+  static const clara = Color(0xFFFFFDF7), aviso = Color(0xFFFFE9B0), linea = Color(0xFFBDB6A6), apagado = Color(0xFFDDD8CC), letraApagada = Color(0xFF57524C), letraSuave = Color(0xFF45403C), sombra = Color(0xFFA9A2C6);
+  // Lo que se pulsa, los aros y los fondos oscuros, con su letra.
+  static const tabla = Color(0xFFFFFDF7), palo = Color(0xFF8C867C), tablero = Color(0xFF24212B), surco = Color(0xFFCFC8B8), crema = Color(0xFFFFF9EA), claraSuave = Color(0xFFD9D3C4), alerta = Color(0xFFFFB199);
   // La noche: mandos, telón y final triste.
-  static const noche = Color(0xFF3F4A78), nocheClara = Color(0xFF232A4C), telon = Color(0x8C16203A), punto = Color(0xFFF2473C);
+  static const noche = Color(0xFF34406A), nocheClara = Color(0xFF232A4C), telon = Color(0x9916182A), punto = Color(0xFFF2473C);
+  // El plano: tejados, copas, prado, calle, agua y rótulos.
+  static const teja = Color(0xFFEB8560), pino = Color(0xFF6E9466), prado = Color(0xFFDDE5B4), calle = Color(0xFFD5D3D6), lago = Color(0xFF4F87A8), flor = Color(0xFFE6A8D7);
   // Lo que se cuenta.
   static const comida = Color(0xFFB04E10), madera = Color(0xFF2A6480), saber = Color(0xFF2F8C86), plan = rojoA, peligro = Color(0xFFE8876F);
-  // La cabecera de cada panel.
-  static const economia = Color(0xFFE0A83E), leyes = Color(0xFF6E8FBE), aldea = Color(0xFFCB6B48), inventos = Color(0xFF55A096), gente = Color(0xFF9A78B4), diario = Color(0xFFB07C4C);
+  // El rotulador de cada panel.
+  static const economia = Color(0xFFFFC94F), leyes = Color(0xFF9DC3E6), aldea = Color(0xFFF2A27F), inventos = Color(0xFF98D3C4), gente = Color(0xFFDDB2E0), diario = Color(0xFFE5CF9B);
 }
 
 /// Los cinco tamaños de letra. No hay más.
@@ -27,9 +29,9 @@ abstract final class Letra {
   static const nota = 13.5, texto = 15.0, boton = 16.0, titulo = 19.0, cabecera = 24.0;
 }
 
-/// La letra: Galindo, que parece tajada a cuchillo, para lo que se nombra, y Nunito para lo que se lee.
+/// La letra: la de delineante, a mano, para lo que se nombra, y Nunito para lo que se lee.
 TextStyle ax(double t, {Color color = tintaA}) => t >= Letra.titulo
-    ? TextStyle(fontFamily: 'Galindo', fontSize: t, height: 1.18, color: color)
+    ? TextStyle(fontFamily: 'Delineante', fontSize: t * 1.06, height: 1.18, color: color, fontWeight: FontWeight.w700)
     : TextStyle(fontFamily: 'Nunito', fontSize: t, height: 1.3, color: color, fontWeight: t >= Letra.boton ? FontWeight.w800 : FontWeight.w600, fontVariations: [FontVariation.weight(t >= Letra.boton ? 780 : 650)]);
 
 const _curva = 18.0;
@@ -105,7 +107,7 @@ class _TeclaState extends State<Tecla> {
         scale: _baja ? .965 : 1,
         duration: const Duration(milliseconds: 90),
         child: DecoratedBox(
-          decoration: w.redonda ? _Materia(_De.tronco, vale ? w.color : Tono.apagado, sombra: _baja ? 0 : 1) : _tablero(vale ? w.color : Tono.apagado, sombra: _baja ? 0 : 1, elegida: w.elegida, veta: '${w.key}'.codeUnits.fold(7, (n, x) => (n * 31 + x) % 9973)),
+          decoration: w.redonda ? _Materia(_De.disco, vale ? w.color : Tono.apagado, sombra: _baja ? 0 : 1) : _tablero(vale ? w.color : Tono.apagado, sombra: _baja ? 0 : 1, elegida: w.elegida, veta: '${w.key}'.codeUnits.fold(7, (n, x) => (n * 31 + x) % 9973)),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -152,7 +154,7 @@ class Boton extends StatelessWidget {
   }
 }
 
-/// Una hoja clara encima del pergamino. `viva` es la que hay que mirar primero.
+/// Una hoja clara encima del papel. `viva` es la que hay que mirar primero.
 Widget _caja(List<Widget> l, {bool viva = false}) => Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(16),
@@ -247,7 +249,7 @@ class _BarraPintor extends CustomPainter {
   void paint(Canvas c, Size s) {
     final h = s.height, r = Radius.circular(h / 2), caja = RRect.fromRectAndRadius(Offset.zero & s, r);
     c
-      ..drawRRect(caja, Paint()..color = Tono.surco.withValues(alpha: .5))
+      ..drawRRect(caja, Paint()..color = Tono.surco)
       ..save()
       ..clipRRect(caja);
     if (x > 0) {
@@ -368,7 +370,7 @@ class _Pagina {
   final _Pinta pinta;
 }
 
-/// Un panel desde abajo: el filo de troncos, su nombre en una tabla pintada y el pergamino. `pinta` recibe cómo volver a dibujarla cuando algo cambia dentro.
+/// Un panel desde abajo: la fila de casitas, su nombre con rotulador y el papel. `pinta` recibe cómo volver a dibujarla cuando algo cambia dentro.
 Future<T?> _panel<T>(BuildContext context, String titulo, _Pinta pinta, {String icono = 'i_libro', Color color = Tono.diario}) => _paneles(context, [_Pagina(titulo, pinta, icono: icono, color: color)]);
 
 /// Lo mismo con varias páginas, y sus pestañas arriba.
@@ -393,12 +395,11 @@ Future<T?> _paneles<T>(BuildContext context, List<_Pagina> l) {
             Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: _Filo.alto - 7),
             Container(
-              padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
-              decoration: _tablero(p.color, sombra: 1, veta: p.titulo.length),
+              padding: const EdgeInsets.fromLTRB(18, 18, 14, 4),
               child: Row(children: [
                 Icono(p.icono, 42),
                 const SizedBox(width: 12),
-                Expanded(child: Text(p.titulo, style: _tallada(Letra.cabecera))),
+                Expanded(child: Align(alignment: Alignment.centerLeft, child: CustomPaint(painter: _Rotulador(p.color), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Text(p.titulo, style: ax(Letra.cabecera)))))),
                 const SizedBox(width: 8),
                 _redonda('i_cierra', 'Cerrar', () => Navigator.pop(x), key: const ValueKey('cierra')),
               ]),
@@ -474,7 +475,7 @@ class _BocadilloState extends State<_Bocadillo> with SingleTickerProviderStateMi
         child: Container(
           margin: const EdgeInsets.only(top: 14),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          decoration: ShapeDecoration(color: Tono.clara, shape: _Globo(w.rabo), shadows: const [BoxShadow(color: Color(0x73160E1A), offset: Offset(-2, 4))]),
+          decoration: ShapeDecoration(color: Tono.clara, shape: _Globo(w.rabo), shadows: const [BoxShadow(color: Tono.sombra, offset: Offset(-2.5, 3.5))]),
           child: AnimatedBuilder(
             animation: _sale,
             builder: (_, _) {

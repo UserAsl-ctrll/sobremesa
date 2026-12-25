@@ -288,7 +288,7 @@ class _Cartel extends StatelessWidget {
   final void Function(Size, {bool cartel}) encuadra;
   @override
   Widget build(BuildContext context) {
-    final tomas = [for (final c in plato.cortes) ?c.escena], gente = a.quienesRecuerdan(), codigo = a.codigo;
+    final cierra = a.verde || a.final_ != null, cr = cierra ? a.cronicaFinal : null, tomas = [for (final c in plato.cortes) ?c.escena], gente = cierra ? const <(Persona, String)>[] : a.quienesRecuerdan(), codigo = a.codigo;
     return Container(
       key: const ValueKey('cartel'),
       padding: const EdgeInsets.all(18),
@@ -304,15 +304,17 @@ class _Cartel extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        Text(a.desenlace, textAlign: TextAlign.center, style: ax(Letra.cabecera)),
+        Text(cr?.titulo ?? a.desenlace, textAlign: TextAlign.center, style: ax(Letra.cabecera)),
         const SizedBox(height: 6),
         Text([
-          if (!a.desenlace.startsWith('Día')) 'Día ${a.diaInv}${a.ciclo > 1 ? ' del invierno ${a.ciclo}' : ''}',
+          if (cr != null || !a.desenlace.startsWith('Día')) 'Día ${a.diaInv}${a.ciclo > 1 ? ' del invierno ${a.ciclo}' : ''}',
           'invierno ${a.invierno.nombre.toLowerCase()}',
           if (a.bajas > 0) '${a.bajas} abatidos',
         ].join(' · '), textAlign: TextAlign.center, style: ax(Letra.texto, color: pizarra)),
         const SizedBox(height: 12),
-        for (final t in tomas)
+        if (cr != null)
+          for (final f in [cr.frases.first, cr.frases.last, cr.epitafio]) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(f, style: ax(Letra.texto))),
+        for (final t in cr != null ? tomas.take(3) : tomas)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(children: [

@@ -255,30 +255,6 @@ Widget _barraMuro(Aldea a, {required void Function(Proyecto) alPedir, required V
 
 String _cuesta(Proyecto p) => p.muro ? 'Se paga tronco a tronco.' : 'Cuesta ${p.madera} de madera${p.piedra > 0 ? ' y ${p.piedra} de piedra' : ''}.';
 
-/// Qué se levanta ahora. Lo que se pide va antes que nada; si no se pide, eligen ellos.
-Future<Proyecto?> _panelObras(BuildContext context, Aldea a) => _panel<Proyecto>(context, '¿Qué levantamos?', (x, pinta) => [
-      Text(a.fundando ? 'Se hará en el orden que digas.' : 'Hay ${a.maderaLibre.floor()} de madera y ${a.piedra.floor()} de piedra para obras. Lo que pidas va lo primero.', style: ax(Letra.texto)),
-      for (final p in a.opcionesObra) ...[
-        const SizedBox(height: 10),
-        Boton(p.nombre, () {
-          // Lo nuevo hay que ponerlo en algún sitio: eso se hace en el mapa.
-          if (p.que != null && a.pedido != p.clave) return Navigator.pop(x, p);
-          _toque('martillo1');
-          a.pedido == p.clave ? a.sinPedido() : a.pide(p);
-          pinta();
-        }, key: ValueKey('obra_${p.clave}'), fuerte: a.pedido == p.clave, sub: '${p.por}. ${p.efecto}. ${_cuesta(p)}${a.alcanza(p) ? '' : ' Aún no llega'}', dibujo: p.muro || (p.que ?? p.casa?.que) == null ? const Icono('v_escudo', 48) : Icono(_iconoDe(p.casa?.que == Edificio.tienda ? Edificio.cabana : p.que ?? p.casa!.que, p.casa == null || p.casa!.que == Edificio.tienda ? 1 : p.casa!.nivel + 1), 48)),
-      ],
-      if (a.opcionesObra.isEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Ahora mismo no hay nada que levantar.', style: ax(Letra.boton))),
-      if (a.pedido != null) ...[
-        const SizedBox(height: 12),
-        Center(child: Tecla(key: const ValueKey('sin_pedido'), alTocar: () {
-          _toque();
-          a.sinPedido();
-          pinta();
-        }, child: Text('Que elijan ellos', style: ax(Letra.texto)))),
-      ],
-    ], icono: 'i_obra', color: Tono.aldea);
-
 /// Las dos cosas en las que se vuelca la aldea.
 List<Widget> _loPrimero(Aldea a, VoidCallback pinta) => [
       Text('Elige hasta dos. La gente se reparte sola.', style: ax(Letra.texto)),

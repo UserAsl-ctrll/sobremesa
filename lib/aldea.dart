@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show ImageByteFormat;
@@ -17,9 +18,9 @@ import 'aldea_caritas.dart';
 import 'aldea_colores.dart';
 import 'aldea_guardado.dart';
 import 'aldea_guia.dart';
+import 'aldea_casas.dart' show ondula;
 import 'aldea_mapa.dart';
-import 'aldea_pincel.dart' show Texturas, tinta;
-import 'aldea_bosque.dart' show Tiempo;
+import 'aldea_pincel.dart' show Texturas, azarDe, tinta;
 import 'aldea_reglas.dart';
 import 'aldea_retrato.dart';
 import 'memoria.dart';
@@ -33,11 +34,14 @@ part 'aldea_fuera.dart';
 part 'aldea_globos.dart';
 part 'aldea_hablar.dart';
 part 'aldea_juicio.dart';
+part 'aldea_libro.dart';
 part 'aldea_mando.dart';
 part 'aldea_materiales.dart';
+part 'aldea_mesa.dart';
 part 'aldea_oido.dart';
 part 'aldea_paneles.dart';
 part 'aldea_piezas.dart';
+part 'aldea_plano.dart';
 part 'aldea_vista.dart';
 
 // ---------------------------------------------------------------- Portada
@@ -139,7 +143,6 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
 
   @override
   Widget build(BuildContext context) {
-    _Materia.nevado = 0;
     final antes = _guardada(), record = m.numero('aldea_dias', 0), veces = m.numero('aldea_primaveras', 0);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
@@ -186,6 +189,10 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
                                   ],
                                   Boton('Nueva aldea', _nueva, key: const ValueKey('aldea_nueva'), fuerte: antes == null, sub: antes == null ? null : 'La de ahora se pierde'),
                                   const SizedBox(height: 10),
+                                  if (cronicasDe(m) case final l when l.isNotEmpty) ...[
+                                    Boton('Tu libro', () => unawaited(_abreLibro(context, m)), key: const ValueKey('aldea_libro'), fuerte: false, sub: '${l.length == 1 ? 'Una crónica' : '${l.length} crónicas'}, ${leyendasDe(m).length} de ${Leyenda.values.length} leyendas'),
+                                    const SizedBox(height: 10),
+                                  ],
                                   Boton('Tengo un código', () => unawaited(_conCodigo()), key: const ValueKey('aldea_codigo'), fuerte: false),
                                 ]),
                               ),
@@ -717,12 +724,6 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     _vuelaA(deP(parcelas[k]) + Offset(0, _alto * .18 / mundo.justa(_marco)), mundo.justa(_marco));
   }
 
-  /// Lo que has elegido en una lista, a ponerlo en el mapa. Lo que ya tiene su sitio se pide sin más.
-  void _situa(Proyecto p) {
-    final l = a.solares;
-    p.que == null || l.isEmpty ? _pide(p) : _planea(p.que!, l.first);
-  }
-
   void _buscate() {
     _toque();
     _suelta();
@@ -815,7 +816,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     if (s.tipo == 'primavera') {
       widget.memoria.ponNumero('aldea_primaveras', widget.memoria.numero('aldea_primaveras', 0) + 1);
       // Primero se ve lo que habéis hecho; luego se decide qué viene.
-      unawaited(_estreno());
+      unawaited(_enPrimavera());
     }
     _enfoca(s);
     _son(const {'mordida', 'protesta', 'plaga', 'huelga', 'choque', 'tributo'}.contains(s.tipo) ? 'cuerno' : 'campana');
@@ -832,6 +833,16 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     mundo.avisa();
   }
 
+  /// La película y, al salir, lo que queda escrito.
+  Future<void> _enPrimavera() async {
+    if (a.marcas['cronica'] == a.ciclo) return;
+    a.marcas['cronica'] = a.ciclo;
+    final c = a.cronicaFinal;
+    guardaCronica(widget.memoria, c);
+    await _estreno();
+    if (mounted) await _leeCronica(context, a, c);
+  }
+
   /// La película, una sola vez por final. Si no hay nada que contar, no sale.
   Future<void> _estreno() async {
     if (!a.hayPelicula || a.marcas['cine'] == a.dia) return;
@@ -842,6 +853,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
 
   Future<void> _acaba() async {
     if (a.dia > widget.memoria.numero('aldea_dias', 0)) widget.memoria.ponNumero('aldea_dias', a.dia);
+    guardaCronica(widget.memoria, a.cronicaFinal);
     await _estreno();
     if (!mounted) return;
     unawaited(Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => AldeaFinal(a: a))));
@@ -925,7 +937,6 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    _Materia.nevado = switch (tiempoDe(a)) { Tiempo.invierno => 1, Tiempo.primeras => .6, _ => 0 };
     final quieto = MediaQuery.disableAnimationsOf(context), asunto = a.asuntos.firstOrNull;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
@@ -1120,28 +1131,29 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
           _antes = _antes % 4 + 1;
           ritmo == 0 ? setState(() {}) : _pon(_antes);
         },
-        child: Center(widthFactor: 1, heightFactor: 1, child: SizedBox(width: 34, child: Text(_antes == 4 ? '»' : '×$_antes', textAlign: TextAlign.center, textScaler: TextScaler.noScaling, style: ax(Letra.titulo)))),
+        child: Center(widthFactor: 1, heightFactor: 1, child: SizedBox(width: 34, child: Text(_antes == 4 ? '»' : '×$_antes', textAlign: TextAlign.center, textScaler: TextScaler.noScaling, style: ax(Letra.boton).copyWith(fontSize: 18)))),
       ),
     ]);
   }
 
   /// Acercar o alejar, encontrarte y todo lo demás que se puede mandar.
   Widget _lupa(Size s) {
-    // Si lo de abajo ocupa mucho, sobran por este orden: buscarte, mandar y la lupa.
+    // Si lo de abajo ocupa mucho, sobran por este orden: buscarte, la lupa, mandar y las obras.
     return LayoutBuilder(builder: (_, z) {
       final n = z.maxHeight ~/ 56;
       return Column(mainAxisSize: MainAxisSize.min, children: [
-        if (n > 0)
+        if (n > 2)
           _redonda(mundo.enValle ? 'i_mas' : 'i_menos', mundo.enValle ? 'Ver la aldea' : 'Ver el valle', () {
             _toque();
             _suelta();
             mundo.enValle ? _acerca() : _aleja();
           }, key: const ValueKey('lupa0')),
-        if (n > 2 && !mundo.enValle)
+        if (n > 3 && !mundo.enValle)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Tecla(key: const ValueKey('lupa1'), dice: 'Ir a donde estás', minimo: 48, redonda: true, color: _yo ? salvia : Tono.tabla, relleno: const EdgeInsets.all(10), alTocar: _buscate, child: const CustomPaint(size: Size.square(28), painter: _CoronaPintor())),
           ),
+        if (n > 0) Padding(padding: const EdgeInsets.only(top: 8), child: _BotonObras(a, () => unawaited(_abre(_ordenes.first.$5)))),
         if (n > 1)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -1175,10 +1187,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
 
   /// Lo que se puede mandar, cada cosa con su frase.
   List<_Orden> get _ordenes => [
-        ('obras', 'Obras', 'Qué se levanta ahora', 'i_obra', () async {
-          final p = await _panelObras(context, a);
-          if (p != null) _elegido = p;
-        }, false),
+        ('obras', 'Obras', 'Qué se levanta, dónde y en qué orden', 'i_obra', () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AldeaMesa(a: a))), false),
         ('economia', 'Economía', 'Qué dos cosas van primero: comida, leña, muro…', 'i_oficio', () => _panelEconomia(context, a), false),
         ('gente', 'Gente', 'Quién te apoya, quién no, y qué piden', 'i_gente', () => _panelGente(context, a), a.conocidas.any((x) => x.trato < -12 && a.puedeHablar(x)) || a.promesas.any((x) => x.hasta - a.dia < 2) || a.enemigos.isNotEmpty || a.hechos.any((h) => a.dia - h.dia < 3 && a.puedeExplicar(h) && a.vaMal(h))),
         ('mundo', 'Mundo', 'Mandar gente fuera, tratar con otras aldeas o ir tú', 'i_mundo', () => _panelMundo(context, a), false),
@@ -1186,16 +1195,10 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         ('aldea', 'Aldea', 'Casas, inventos y vuestra historia', 'm_casa', () => _panelAldea(context, a), false),
       ];
 
-  /// Lo que se ha escogido en «Obras» y falta poner en el mapa.
-  Proyecto? _elegido;
   Future<void> _mandar() async {
     _Orden? o;
     await _abre(() async => o = await _panelMandar(context, _ordenes, widget.memoria));
     if (o != null && mounted) await _abre(o!.$5);
-    if (_elegido case final p? when mounted) {
-      _elegido = null;
-      _situa(p);
-    }
   }
 
   /// Lo que falta por mandar abajo: las órdenes de la batalla, o nada. Los avisos van a un lado.
@@ -1359,14 +1362,25 @@ class AldeaFinal extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 700),
                 child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
-                  Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [Icono(_iconoDe(Edificio.cabana, a.etapa.index), 112), const SizedBox(width: 6), Icono(a.primavera || a.retirada ? 'i_sol' : 'i_tumba', 56)])),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 18),
+                    child: Row(children: [
+                      Icono(_iconoDe(Edificio.cabana, max(1, a.etapa.index)), 72),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(a.retirada ? 'Dejas la silla' : 'Fin de tu mandato', style: ax(Letra.boton, color: a.primavera || a.retirada ? tintaA : naranjaA)),
+                          Text(a.final_ ?? '', style: ax(Letra.titulo, color: a.primavera || a.retirada ? tintaA : Tono.crema)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                  _pagina(a.cronicaFinal, a: a),
+                  const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: _hoja(papel, sombra: 5, curva: 28),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text(a.retirada ? 'Dejas la silla' : 'Fin de tu mandato', style: ax(Letra.boton, color: _naranja)),
-                      Text(a.final_ ?? '', style: ax(Letra.cabecera)),
-                      const SizedBox(height: 10),
                       for (final (i, t, v) in [
                         ('i_luna', 'Inviernos', '${a.ciclo}, ${a.invierno.nombre.toLowerCase()}'),
                         ('i_sol', 'Días al mando', '${a.dia}'),

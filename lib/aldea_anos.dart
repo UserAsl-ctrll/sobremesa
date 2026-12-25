@@ -276,7 +276,8 @@ extension Anos on Aldea {
     prevista = [];
     oferta = [];
     bandera = bandera2 = null;
-    pedido = null;
+    cola.clear();
+    tajo = Turno.libre;
     _otraTrama();
     disparos.clear();
     mentira.clear();
