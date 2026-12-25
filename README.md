@@ -65,6 +65,10 @@ Pocas reglas que se multiplican. Seis piezas por seis almas (o ninguna) dan 42 f
 dan diez recetas justas. Y aun naciendo piezas, toda ronda acaba: desde la jugada `Arena.medianoche` las bajas ya no apagan la mecha, así que ninguna pasa de
 `Arena.cota` (120 jugadas en un tablero de 5 × 6). Al cambiar una regla que toque lo que se guarda o se manda, sube la `version` de `Partida` y la `v` de `lib/red.dart`.
 
+Los combos salen de tres reglas de `Arena` que se llaman entre sí: la patada (`_patea`, un barril pegado rueda y explota al chocar), la carambola (`_despide`, quien
+aguanta una bala o una explosión sale despedido, y si tiene algo detrás el golpe se lo lleva eso) y las llamas (`fuegos`, donde revienta un barril). `cadena` cuenta lo que
+desataría una jugada sin destapar la suerte: es lo que se dibuja antes de confirmar. Se prueban en `test/polvora_combos_test.dart`.
+
 ### Cómo se ajusta la dificultad de Pólvora
 
 En el tablero de 8 × 8, el nivel del móvil va de 0 a 12 (en pantalla, del 1 al 12). `Partida.ajusta` lo sube 0,8 si ganas y lo baja 1,2 si pierdes; tras un paseo de menos de 40 jugadas,
