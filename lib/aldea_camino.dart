@@ -88,12 +88,12 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
       while (_debe >= 1 && a.visita != null) {
         _debe -= 1;
         m.avanza();
-        if (v.golpes.length > _golpes) Sonido.toca('tajo');
+        if (v.golpes.length > _golpes) _son('tajo');
         _golpes = v.golpes.length;
         if (v.dicho.lastOrNull case (_, final d) when v.dicho.length != _dichos || d != _aviso && v.dicho.last.$1 == v.minuto) {
           _dichos = v.dicho.length;
           _di(d);
-          Sonido.toca('papel');
+          _son('hoja');
         }
         if (v.llegado) {
           v.llegado = false;
@@ -103,7 +103,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
         }
         if (a.asuntos.isNotEmpty) {
           _debe = 0;
-          Sonido.toca(const {'sitio_cae', 'sitio_caes', 'sitio_puerta', 'sitio_noche'}.contains(a.asuntos.first.tipo) ? 'peligro' : 'campana');
+          _son(const {'sitio_cae', 'sitio_caes', 'sitio_puerta', 'sitio_noche'}.contains(a.asuntos.first.tipo) ? 'cuerno' : 'campana');
           widget.alGuardar();
           break;
         }
@@ -117,7 +117,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
   }
 
   void _responde(int i) {
-    toque();
+    _toque();
     final r = a.responde(i);
     if (r.isNotEmpty) _di(r);
     if (a.visita == null) return widget.alSalir();
@@ -128,7 +128,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
 
   Future<void> _abre(Future<void> Function() f) async {
     if (_abierto) return;
-    toque();
+    _toque();
     _abierto = true;
     await f();
     _abierto = false;
@@ -154,7 +154,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
   void _tocaSitio(Offset o) {
     if (a.asuntos.isNotEmpty) return;
     final p = m.personaEn(o), k = p == null ? m.rinconEn(o) : -1;
-    toque();
+    _toque();
     if (p != null) {
       _suelta();
       if (a.esAjena(p)) {
@@ -255,7 +255,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
         Padding(
           padding: EdgeInsets.only(left: k == 'pausa' ? 0 : 6),
           child: _redonda(i, dice, () {
-            toque();
+            _toque();
             setState(f);
           }, key: ValueKey('sitio_$k'), tam: 52, color: elegida ? naranjaA : Tono.tabla),
         ),
@@ -293,7 +293,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
   Widget _barraRincon(Visita v, int k) {
     final r = v.rincones[k], p = a.puedeIr(k), t = (r.falta / .95).round();
     void va(VoidCallback f) {
-      toque();
+      _toque();
       f();
       m.suelta = false;
       _suelta();
@@ -332,7 +332,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
         if (v.tareas.length - (v.tareas.containsKey(Visita.tuNumero) ? 1 : 0) > 0) ...[
           Expanded(
             child: Boton('Que vuelvan', () {
-              toque();
+              _toque();
               setState(a.juntaos);
             }, key: const ValueKey('juntaos'), fuerte: false),
           ),
@@ -340,7 +340,7 @@ class _EnSitioState extends State<_EnSitio> with SingleTickerProviderStateMixin 
         ],
         Expanded(
           child: Boton(v.esAldea ? 'Despedirse' : 'Volver a casa', () {
-            toque();
+            _toque();
             if (v.esAldea) {
               setState(a.despedida);
             } else {
@@ -359,7 +359,7 @@ Future<void> _panelLider(BuildContext context, Aldea a, Persona p) {
   return _panel(context, p.nombre, (x, pinta) {
     void hace(String t) {
       dicho = t;
-      toque();
+      _toque();
       pinta();
     }
 
@@ -381,7 +381,7 @@ Future<void> _panelLider(BuildContext context, Aldea a, Persona p) {
       ]),
       const SizedBox(height: 12),
       Boton('Hablar', a.puedeCharlar(p) ? () async {
-        toque();
+        _toque();
         await _panelHabla(x, a, p);
         if (x.mounted) pinta();
       } : null, key: const ValueKey('lider_hablar'), sub: a.puedeCharlar(p) ? 'De cómo va todo, de tú a tú' : 'Por hoy ya habéis hablado'),

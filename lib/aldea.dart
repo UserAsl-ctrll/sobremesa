@@ -8,6 +8,7 @@ import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -32,6 +33,7 @@ part 'aldea_hablar.dart';
 part 'aldea_juicio.dart';
 part 'aldea_mando.dart';
 part 'aldea_materiales.dart';
+part 'aldea_oido.dart';
 part 'aldea_paneles.dart';
 part 'aldea_piezas.dart';
 
@@ -48,6 +50,20 @@ class AldeaPantalla extends StatefulWidget {
 
 class _AldeaPantallaState extends State<AldeaPantalla> {
   Memoria get m => widget.memoria;
+  late final Oido _oido;
+
+  @override
+  void initState() {
+    super.initState();
+    Oido.musica = m.numero('aldea_musica', 1) == 1;
+    _oido = Oido(() => ('calma', const {'viento': .4, 'fuego': .35}));
+  }
+
+  @override
+  void dispose() {
+    _oido.cierra();
+    super.dispose();
+  }
 
   (Aldea, int)? _guardada() => aldeaGuardada(m);
 
@@ -58,13 +74,13 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
 
   /// Alguien te ha mandado su valle.
   Future<void> _conCodigo() async {
-    toque();
+    _toque();
     final v = await _panelCodigo(context, pierde: _guardada() != null);
     if (v != null && mounted) await _nueva(v);
   }
 
   Future<void> _nueva([(int, Invierno)? valle]) async {
-    toque();
+    _toque();
     // La primera vez no se pregunta nada: se juega, y ya se elegirá en la siguiente.
     if (m.numero('aldea_guia', 0) == 0) {
       m.ponNumero('aldea_guia', 1);
@@ -88,7 +104,7 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
                     color: abrigo == k ? salvia : Tono.tabla,
                     relleno: const EdgeInsets.all(3),
                     alTocar: () {
-                      toque();
+                      _toque();
                       abrigo = k;
                       m.ponNumero('aldea_abrigo', k);
                       pinta();
@@ -136,8 +152,15 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(children: [
-                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Row(children: [
                       _redonda('i_atras', 'Volver', () => Navigator.maybePop(context)),
+                      const Spacer(),
+                      _redonda(Sonido.activo ? 'i_sonido' : 'i_mudo', Sonido.activo ? 'Quitar el sonido' : 'Poner el sonido', () {
+                        m.cambiaSonido();
+                        _toque();
+                        setState(() {});
+                      }, key: const ValueKey('aldea_sonido')),
+                      const SizedBox(width: 8),
                       _redonda('i_ayuda', 'Cómo se juega', () => _explica(context)),
                     ]),
                     Expanded(
@@ -257,6 +280,8 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   late final Mundo mundo = Mundo(widget.aldea, widget.semilla);
   late final Ticker _reloj = createTicker(_late);
   late final AppLifecycleListener _vida;
+  late final Oido _oido;
+  late final _golpes = _Golpes(mundo);
   Aldea get a => widget.aldea;
   int ritmo = 0, _antes = 1;
   Duration _ultimo = Duration.zero;
@@ -322,6 +347,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _ciclo = a.ciclo;
+    _oido = Oido(_fondo);
     unawaited(WakelockPlus.enable().catchError((Object _) {}));
     _vida = AppLifecycleListener(onShow: mundo.despierta, onHide: () {
       _pon(0);
@@ -342,7 +368,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   }
 
   void _coge(Ventaja? v) {
-    toque();
+    _toque();
     v == null ? a.ningunaVentaja() : a.coge(v);
     _leidas = a.cronica.length;
     _guarda();
@@ -352,10 +378,10 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
 
   /// La campana suena ya. Las otras dos esperan a que toques el mapa.
   void _manda3(Orden o) {
-    toque();
+    _toque();
     if (o == Orden.campana) {
       a.ordena(o, a.yo.sitio);
-      Sonido.toca('campana');
+      _son('alarma');
       _orden = null;
       _leidas = a.cronica.length;
       _di('Suena la campana. Todo el mundo fuera de la cama.');
@@ -370,11 +396,19 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   @override
   void dispose() {
     unawaited(WakelockPlus.disable().catchError((Object _) {}));
+    _oido.cierra();
     _vida.dispose();
     _reloj.dispose();
     _vuelo.dispose();
     mundo.dispose();
     super.dispose();
+  }
+
+  /// Lo que suena por debajo, según la aldea y según a dónde miras.
+  (String?, Map<String, double>) _fondo() {
+    if (a.fuera) return (musicaDe(a), ambienteDe(a, cerca: .5, fuego: a.asuntos.firstOrNull?.tipo == 'fogata' ? 1 : 0));
+    final v = mundo.vista;
+    return (musicaDe(a), ambienteDe(a, cerca: mundo.cerca, fuego: mundo.enValle ? 0 : (1 - (v - deP(centro)).distance / 14).clamp(0, 1), agua: mundo.enValle ? 0 : (mundo.valle.agua(v.dx, v.dy) / .3 + 1).clamp(0, 1)));
   }
 
   void _guarda() => guardaAldea(widget.memoria, a, widget.semilla);
@@ -394,6 +428,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     final dt = min(.1, (t - _ultimo).inMicroseconds / 1e6);
     _ultimo = t;
     mundo.reloj += dt;
+    if (!a.fuera) _golpes.oye(dt, _marco);
     // De día, con calma. De noche, si no pasa nada, corre.
     // Si vas andando, no se te hace esperar.
     final paso = a.yo.destino != null && !a.ataque && !a.guerra ? max(ritmos[ritmo], ritmos[2]) : ritmos[ritmo];
@@ -415,7 +450,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         _debe = 0;
         _pon(0);
         _guarda();
-        Sonido.toca('campana');
+        _son('campana');
         return;
       }
       // Despacio, el reloj va de diez en diez minutos.
@@ -425,7 +460,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         _debe = 0;
         _pon(0);
         _guarda();
-        Sonido.toca('poder');
+        _son('hallazgo');
         return;
       }
       a.fuera ? _leidas = a.cronica.length : _suena();
@@ -443,6 +478,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       }
       if (a.ataque && !_atacaban && !a.fuera) {
         // Se ve por dónde vienen, y con calma.
+        _Golpes.ladra(a);
         if (ritmo > 1) _pon(1);
         _acerca(a.zombis.reduce((x, y) => x.sitio.a(centro) < y.sitio.a(centro) ? x : y).sitio.hacia(centro, 5));
       }
@@ -453,7 +489,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         if (n != null && n.id != _visto && (n.urge || ritmo == 4)) {
           _visto = n.id;
           _debe = 0;
-          if (n.urge) Sonido.toca('campana');
+          if (n.urge) _son('campana');
           _pon(0);
           return;
         }
@@ -488,7 +524,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   }
 
   void _toca(int id) {
-    toque();
+    _toque();
     mundo.elegida = a.persona(id) == null ? -1 : id;
     setState(() => _tocada = id);
     mundo.avisa();
@@ -510,7 +546,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     if (_orden case final x?) {
       a.ordena(x, aP(o));
       mundo.anade('onda', aP(o), color: brasa);
-      Sonido.toca(x == Orden.fuego ? 'disparo' : 'martillo');
+      _son(x == Orden.fuego ? 'mosquete' : 'martillo1');
       _orden = null;
       if (ritmo == 0) _pon(1);
       return setState(() {});
@@ -523,7 +559,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     if (g >= 0) return _curiosea(g);
     final t = mundo.enAldea(o);
     if (t != null) {
-      toque();
+      _toque();
       mundo
         ..casaElegida = t.$1 == 'casa' ? t.$2 : -1
         ..avisa();
@@ -545,12 +581,12 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     final t = mundo.enElValle(o);
     if (t == null) return _suelta();
     if (t.$1 == 'casa') {
-      toque();
+      _toque();
       _suelta();
       return _acerca(centro);
     }
     if (t.$1 == 'gracia') return _curiosea(gracias.length + t.$2);
-    toque();
+    _toque();
     setState(() {
       _tocada = -1;
       _sitio = t;
@@ -561,7 +597,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
 
   /// Manda ya al mejor equipo. El resto de opciones está en el panel del mundo.
   void _manda(int lugar, int aldea, Mision m, Viaje v, List<Persona> l) {
-    toque();
+    _toque();
     if (!a.manda(lugar, aldea, m, v, l)) return;
     _di('${l.map((p) => p.nombre).join(', ')} salen hacia ${aldea >= 0 ? a.vecinas[aldea].nombre : a.lugares[lugar].sitio.nombre}');
     _leidas = a.cronica.length;
@@ -571,11 +607,11 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
 
   /// Una de las cosas raras que hay por la nieve. Se apunta cuáles has visto, de una partida a otra. Tras las de la aldea van las del valle.
   void _curiosea(int k) {
-    toque();
+    _toque();
     final eran = widget.memoria.numero('aldea_gracias', 0), son = eran | 1 << k;
     if (son != eran) {
       widget.memoria.ponNumero('aldea_gracias', son);
-      Sonido.toca('poder');
+      _son('hallazgo');
     }
     final n = [for (var i = 0; i < gracias.length + graciasValle.length; i++) if (son >> i & 1 == 1) i].length;
     setState(() => _di('${k < gracias.length ? gracias[k].frase(a) : graciasValle[k - gracias.length].frase}\nCuriosidad $n de ${gracias.length + graciasValle.length}'));
@@ -596,21 +632,22 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   }
 
   void _suena() {
-    if (a.disparos.any((d) => d.$4 == a.paso)) Sonido.toca(a.mejorArma == Arma.mosquete ? 'disparo' : 'tajo');
-    if (a.tiros.any((d) => d.$4 == a.paso)) Sonido.toca(a.tiros.last.$3 == Maquina.canon ? 'disparo' : 'martillo');
+    // Suena lo que se ha usado, no la mejor arma que haya en la aldea.
+    if (a.disparos.where((d) => d.$4 == a.paso).firstOrNull case final d?) _son(switch (d.$3) { Arma.mosquete => 'mosquete', Arma.arco || Arma.ballesta => 'flecha', _ => 'tajo' }, fuerza: .7);
+    if (a.tiros.any((d) => d.$4 == a.paso)) _son(a.tiros.last.$3 == Maquina.canon ? 'mosquete' : 'flecha');
     if (a.cronica.length == _leidas) return;
     final (_, t, g) = a.cronica.last;
     _leidas = a.cronica.length;
     _noticia = t;
     _noticiaHasta = mundo.reloj + (g ? 6 : 3.5);
     if (t.contains('horda') || t.contains('ventisca') || t.startsWith('Arde') || t.startsWith('¡') || t.contains('humo en el horizonte') || t.contains('agujero')) {
-      Sonido.toca('campana');
+      _son('campana');
     } else if (t.startsWith('Muere') || t.contains('ya no es')) {
-      Sonido.toca('mala');
+      _son('pena');
     } else if (t.contains('descubre')) {
-      Sonido.toca('poder');
+      _son('hallazgo');
     } else if (t.startsWith('Terminada')) {
-      Sonido.toca('martillo');
+      _son('obra');
     }
   }
 
@@ -627,7 +664,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       unawaited(_estreno());
     }
     _enfoca(s);
-    Sonido.toca(const {'mordida', 'protesta', 'plaga', 'huelga', 'choque', 'tributo'}.contains(s.tipo) ? 'peligro' : 'campana');
+    _son(const {'mordida', 'protesta', 'plaga', 'huelga', 'choque', 'tributo'}.contains(s.tipo) ? 'cuerno' : 'campana');
   }
 
   /// Lleva la vista a donde pasa, dejando sitio debajo para la tarjeta del asunto.
@@ -669,12 +706,12 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       ..parte = 1
       ..vista = deP(a.yo.sitio)
       ..avisa();
-    Sonido.toca('campana');
+    _son('campana');
     await _abre(() => _panelAnos(context, a));
   }
 
   void _responde(int i) {
-    toque();
+    _toque();
     final r = a.responde(i), nuevo = a.visita != null;
     if (nuevo) {
       _guarda();
@@ -706,7 +743,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   /// Abre un panel con el tiempo parado, y luego sigue como iba.
   Future<void> _abre(Future<void> Function() f) async {
     if (_abierto) return;
-    toque();
+    _toque();
     final r = ritmo;
     _pon(0);
     _abierto = true;
@@ -790,7 +827,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
                           child: Stack(children: [
                             Align(alignment: Alignment.bottomRight, child: _lupa(s)),
                             if (_consejo >= 0) Align(alignment: Alignment.topCenter, child: _Consejo(_consejo, () {
-                              toque();
+                              _toque();
                               setState(() => _consejo = -1);
                             })) else Align(alignment: Alignment.topCenter, child: IgnorePointer(child: _noticia != null && mundo.reloj <= _noticiaHasta ? _Papel(_noticia!) : const SizedBox())),
                           ]),
@@ -848,7 +885,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   /// La barra de quien has tocado, o los mandos de siempre.
   Widget _abajo() {
     void va(Quiere q) {
-      toque();
+      _toque();
       a.veA(_tocada, q);
       _anda();
     }
@@ -858,12 +895,12 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     if (_sitio case ('perdidos', final k)) {
       if (a.perdidos.where((g) => g.id == k).firstOrNull case final g?) {
         return _barraPerdidos(a, g, alCerrar: _suelta, alMandar: () {
-          toque();
+          _toque();
           final p = a.busca(g);
           setState(() => _di(p == null ? 'Ahora no puede ir nadie.' : '${p.nombre} sale a buscar.'));
           if (ritmo == 0) _pon(_antes);
         }, alIr: () {
-          toque();
+          _toque();
           a.ve(g.sitio);
           _suelta();
           _anda();
@@ -879,7 +916,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   }
 
   void _pide(Proyecto p) {
-    toque('martillo');
+    _toque('martillo1');
     a.pide(p);
     setState(() => _di('Pedido: ${p.nombre.toLowerCase()}. Va lo primero.'));
   }
@@ -917,7 +954,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         redonda: true,
         relleno: const EdgeInsets.all(8),
         alTocar: () {
-          toque();
+          _toque();
           _antes = _antes % 3 + 1;
           ritmo == 0 ? setState(() {}) : _pon(_antes);
         },
@@ -937,7 +974,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: _redonda(i, t, () {
-            toque();
+            _toque();
             _suelta();
             f();
           }, key: ValueKey('lupa$n'), tam: 52),
@@ -980,7 +1017,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
 
   Future<void> _mandar() async {
     _Orden? o;
-    await _abre(() async => o = await _panelMandar(context, _ordenes));
+    await _abre(() async => o = await _panelMandar(context, _ordenes, widget.memoria));
     if (o != null && mounted) await _abre(o!.$5);
   }
 
@@ -989,7 +1026,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     if (_saludo < _bienvenida.length) {
       final (i, t, b) = _bienvenida[_saludo];
       return _TarjetaAhora(icono: i, texto: t, boton: b, alPulsar: () {
-        toque();
+        _toque();
         if (_saludo == 0) _acerca(centro);
         setState(() => _saludo++);
         widget.memoria.ponNumero('aldea_saludo', _saludo);
@@ -1009,7 +1046,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         avisa: avisa,
         alMandar: _mandar,
         alPulsar: () {
-          toque();
+          _toque();
           _pon(a.ataque || a.guerra ? (ritmo == 0 ? 1 : 0) : va ? 0 : 4);
         },
       );
@@ -1022,7 +1059,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       avisa: avisa,
       alMandar: _mandar,
       alDejar: () {
-        toque();
+        _toque();
         setState(() => a.luego(p));
       },
       alPulsar: () => _hazPaso(p),
@@ -1030,7 +1067,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   }
 
   void _hazPaso(Paso p) {
-    toque();
+    _toque();
     final q = a.persona(p.quien);
     if (p.haz == null) {
       a.luego(p);

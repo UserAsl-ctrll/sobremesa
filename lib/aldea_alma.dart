@@ -91,11 +91,11 @@ _Pagina _diario(Aldea a) {
         Text('Pasa una cosa y cada cual entiende la suya.', style: ax(Letra.nota, color: pizarra)),
         for (final h in l)
           _hecho(a, h, h == l.first, explica == h.id, () {
-            toque();
+            _toque();
             explica = explica == h.id ? -1 : h.id;
             pinta();
           }, (k) {
-            toque();
+            _toque();
             a.explica(h, k);
             dicho = a.cronica.last.$2;
             explica = -1;

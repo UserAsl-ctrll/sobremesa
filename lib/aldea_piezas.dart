@@ -194,7 +194,7 @@ class _PliegoState extends State<_Pliego> {
                 key: ValueKey('abre_${w.clave}'),
                 borderRadius: BorderRadius.circular(20),
                 onTap: () {
-                  toque();
+                  _toque();
                   setState(() => _abierto = !_abierto);
                 },
                 child: ConstrainedBox(
@@ -272,7 +272,7 @@ Widget _elige<T extends Enum>(List<(T, String)> l, T ahora, void Function(T) f) 
             color: ahora == r ? salvia : Tono.tabla,
             relleno: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
             alTocar: () {
-              toque();
+              _toque();
               f(r);
             },
             child: Center(heightFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.boton)))),
@@ -331,7 +331,7 @@ Widget _palanca(String clave, Widget dibujo, String titulo, String nota, int aho
           Padding(
             padding: const EdgeInsets.only(left: 8),
             child: _redonda(i, '$d ${titulo.toLowerCase()}', n < 0 || n > tope ? null : () {
-              toque();
+              _toque();
               f(n);
             }, key: ValueKey('${clave}_$k')),
           ),
@@ -414,7 +414,7 @@ Future<T?> _paneles<T>(BuildContext context, List<_Pagina> l) {
                           elegida: i == cual,
                           color: i == cual ? salvia : Tono.tabla,
                           alTocar: () {
-                            toque();
+                            _toque();
                             pon(() => cual = i);
                           },
                           child: Center(heightFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: Text(q.titulo, style: ax(Letra.boton)))),

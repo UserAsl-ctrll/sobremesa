@@ -1,7 +1,7 @@
 name: sobremesa
 description: "Póker, Pólvora y Empalizada: tres juegos para la sobremesa."
 publish_to: 'none'
-version: 0.39.0+40
+version: 0.40.0+41
 
 environment:
   sdk: ^3.14.4
@@ -30,6 +30,7 @@ flutter:
     - shaders/valle.frag
   assets:
     - assets/sonidos/
+    - assets/sonidos/aldea/
     - assets/caras/
     - assets/aldea/
     - assets/valle/

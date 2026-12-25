@@ -31,6 +31,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Cómo se ven las ruinas y las otras aldeas | Las piezas, en `herramientas/pintor/lugares.py`; la cámara y el pintado, en `lib/aldea_sitio.dart`; botones y paneles, en `lib/aldea_camino.dart` |
 | Cómo crece la aldea de Empalizada: quién hace qué, qué se construye y por qué, el muro, las camas y por dónde se anda | `lib/aldea_evolucion.dart`. Los sectores, las etapas y lo que cuesta cada nivel son números en `lib/aldea_datos.dart` |
 | Las huellas de Empalizada y lo que se lee al tocarlas | `lib/aldea_huellas.dart`: una línea por animal |
+| Lo que se oye en Empalizada: música, ambiente y golpes | Los sonidos, `herramientas/sonidos_empalizada.py`: una función por sonido. Cuándo suena cada uno, `lib/aldea_oido.dart` |
 | Las casas abandonadas de la aldea | `herramientas/pintor/viejas.py` y `lib/aldea_viejas.dart` |
 | Edificios, muro, vehículos y trastos de Empalizada | Los pinta `herramientas/pintor`. Uno nuevo es una función en `edificios.py`, una línea en `hornea.py` y ejecutar `python3 hornea.py nombre`. Qué pieza le toca a cada cosa, en `lib/aldea_casas.dart` y `lib/aldea_lugares.dart` |
 | Empezar de cero, las cartas de ventaja, las hordas y las historias de Empalizada | `lib/aldea_fundacion.dart`, `lib/aldea_ventajas.dart`, `lib/aldea_hordas.dart` y `lib/aldea_trama.dart`. La dificultad se mide con `dart run herramientas/aldea.dart 50 "solo el botón"` |

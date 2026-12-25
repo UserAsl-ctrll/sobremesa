@@ -6,7 +6,7 @@ const _iconoToma = {
   Toma.casa: 'm_casa', Toma.horda: 'i_calavera', Toma.boda: 'amor', Toma.nace: 'v_brote', Toma.muere: 'i_tumba', Toma.marcha: 'v_bolsillo', Toma.caso: 'i_puerta', //
   Toma.jefe: 'v_calavera', Toma.mando: 'i_ley', Toma.anos: 'i_luna', Toma.villa: 'm_aldea', Toma.muro: 'v_estaca', Toma.juntos: 'i_gente', //
 };
-const _sonidoToma = {Toma.casa: 'martillo', Toma.muro: 'martillo', Toma.horda: 'campana', Toma.muere: 'mala', Toma.marcha: 'mala', Toma.jefe: 'poder', Toma.boda: 'poder', Toma.nace: 'poder', Toma.villa: 'poder', Toma.caso: 'campana'};
+const _sonidoToma = {Toma.casa: 'obra', Toma.muro: 'obra', Toma.horda: 'cuerno', Toma.muere: 'pena', Toma.marcha: 'pena', Toma.jefe: 'hallazgo', Toma.boda: 'hallazgo', Toma.nace: 'hallazgo', Toma.villa: 'hallazgo', Toma.caso: 'campana'};
 
 /// Abre la película. La larga cuenta el invierno, o la partida entera con `todo`; la corta, la última semana.
 Future<void> _proyecta(BuildContext context, Aldea a, {bool corta = false, bool todo = false}) =>
@@ -24,6 +24,8 @@ class _AldeaCineState extends State<AldeaCine> with SingleTickerProviderStateMix
   late final Plato plato = Plato(widget.a, widget.a.montaje(corta: widget.corta, de: widget.todo ? 1 : widget.corta ? widget.a.dia - 7 : null));
   late final Mundo mundo = Mundo(plato.a, plato.a.semilla, cine: true);
   late final Ticker _reloj = createTicker(_late);
+  /// La película tiene su música, y la aldea calla mientras tanto.
+  final _oido = Oido(() => ('calma', const {'viento': .3}));
   final _cartel = GlobalKey();
   Duration _ultimo = Duration.zero;
   double _t = 0;
@@ -49,6 +51,7 @@ class _AldeaCineState extends State<AldeaCine> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    _oido.cierra();
     _reloj.dispose();
     mundo.dispose();
     super.dispose();
@@ -65,7 +68,7 @@ class _AldeaCineState extends State<AldeaCine> with SingleTickerProviderStateMix
     if (k != _corte) {
       _corte = k;
       final q = plato.cortes[k].escena?.que;
-      if (_sonidoToma[q] case final s?) Sonido.toca(s);
+      if (_sonidoToma[q] case final s?) _son(s, fuerza: .8);
       if (q == Toma.horda || q == Toma.jefe) mundo.temblor = .8;
     }
     if (antes != (plato.pieEn(_t), plato.diaEn(_t).floor()) || k > 0 && _tarde(_t) != _tarde(_t - dt)) setState(() {});
@@ -97,14 +100,14 @@ class _AldeaCineState extends State<AldeaCine> with SingleTickerProviderStateMix
   }
 
   void _para() {
-    toque();
+    _toque();
     _reloj.isActive ? _reloj.stop() : unawaited(_reloj.start());
     _ultimo = Duration.zero;
     setState(() {});
   }
 
   void _otraVez() {
-    toque();
+    _toque();
     setState(() {
       _t = 0;
       _corte = 0;
@@ -167,7 +170,7 @@ class _AldeaCineState extends State<AldeaCine> with SingleTickerProviderStateMix
                   key: const ValueKey('cine_salta'),
                   minimo: 52,
                   alTocar: () {
-                    toque();
+                    _toque();
                     setState(_acaba);
                   },
                   child: Center(widthFactor: 1, heightFactor: 1, child: Text('Saltar', style: ax(Letra.boton))),
@@ -230,7 +233,7 @@ class _AldeaCineState extends State<AldeaCine> with SingleTickerProviderStateMix
       );
 
   Future<void> _comparte(BuildContext boton) async {
-    toque();
+    _toque();
     final caja = boton.findRenderObject()! as RenderBox, sitio = caja.localToGlobal(Offset.zero) & caja.size;
     setState(() {
       _manda = true;

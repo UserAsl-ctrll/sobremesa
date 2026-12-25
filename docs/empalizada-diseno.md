@@ -28,6 +28,23 @@ Lo que había antes de la 0.19 y lo que se hizo.
 | Decidir quién trabaja en qué | 24 botones de más y menos | 6 mandos de cinco puntos |
 | Niveles por edificio | 1 | hasta 3 |
 
+## Sonido
+
+Todo sale de `herramientas/sonidos_empalizada.py`: no hay grabaciones de nadie. Para cambiar uno, se toca su función y se ejecuta `python3 herramientas/sonidos_empalizada.py nombre`. En el juego manda `lib/aldea_oido.dart`.
+
+| Qué | Cuándo |
+|---|---|
+| Música: `calma`, `noche`, `tension`, `horda` | `musicaDe`. Manda lo que asusta; si no, la hora. Las cuatro están en re y comparten melodía, así que una se funde con otra sin chocar |
+| Ambiente: `viento`, `ventisca`, `pajaros`, `fuego`, `agua` | `ambienteDe`. El fuego y el agua, solo si se mira cerca |
+| Golpes: hacha, pico, martillo, yunque, pasos | `golpesDesde`, justo cuando el golpe cae en el dibujo. De lejos y fuera de la pantalla no se oyen |
+| Animales: búho, lobo, perro, gallo | De noche, al llegar un ataque y al amanecer. El perro y el gallo, solo si los tenéis |
+
+- **Los bucles empiezan y acaban en silencio.** Cada móvil deja un hueco distinto al repetir, y así no se oye.
+- **La música no cambia cada poco.** Con el tiempo deprisa, el día y la noche se persiguen: cada una dura al menos 20 segundos. Un susto sí entra al momento.
+- **Lo que se repite tiene tres o cuatro variantes**, para que no suene a máquina.
+- **Suena la última pantalla que lo pide** (`Oido`): la película calla a la aldea, y al cerrarla vuelve.
+- La música se puede quitar y dejar lo demás, en «Más». El botón del menú lo calla todo.
+
 ## Interfaz
 
 ### Color

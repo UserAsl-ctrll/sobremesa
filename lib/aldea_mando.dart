@@ -288,7 +288,7 @@ Future<void> _panelObras(BuildContext context, Aldea a) => _panel(context, '¿Qu
       for (final p in a.opcionesObra) ...[
         const SizedBox(height: 10),
         Boton(p.nombre, () {
-          toque('martillo');
+          _toque('martillo1');
           a.pedido == p.clave ? a.sinPedido() : a.pide(p);
           pinta();
         }, key: ValueKey('obra_${p.clave}'), fuerte: a.pedido == p.clave, sub: '${p.por}. ${p.efecto}. ${_cuesta(p)}${a.alcanza(p) ? '' : ' Aún no llega'}', dibujo: p.muro || (p.que ?? p.casa?.que) == null ? const Icono('v_escudo', 48) : Icono(_iconoDe(p.casa?.que == Edificio.tienda ? Edificio.cabana : p.que ?? p.casa!.que, p.casa == null || p.casa!.que == Edificio.tienda ? 1 : p.casa!.nivel + 1), 48)),
@@ -297,7 +297,7 @@ Future<void> _panelObras(BuildContext context, Aldea a) => _panel(context, '¿Qu
       if (a.pedido != null) ...[
         const SizedBox(height: 12),
         Center(child: Tecla(key: const ValueKey('sin_pedido'), alTocar: () {
-          toque();
+          _toque();
           a.sinPedido();
           pinta();
         }, child: Text('Que elijan ellos', style: ax(Letra.texto)))),
@@ -318,7 +318,7 @@ List<Widget> _loPrimero(Aldea a, VoidCallback pinta) => [
                 elegida: a.prioridades.contains(s),
                 color: a.prioridades.contains(s) ? salvia : Tono.tabla,
                 alTocar: () {
-                  toque();
+                  _toque();
                   a.prioriza(s);
                   pinta();
                 },

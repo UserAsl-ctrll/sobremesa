@@ -9,7 +9,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
   String? dicho;
   return _panel(context, 'El mundo', (x, pinta) {
     void elige(int l, int v) {
-      toque();
+      _toque();
       lugar = l;
       aldea = v;
       dicho = null;
@@ -57,7 +57,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
             for (final m in Mision.values)
               if (m != Mision.buscar && !(voy && m == Mision.saquear) && !(m == Mision.alianza && v.aliada && !voy))
                 Padding(padding: const EdgeInsets.only(bottom: 6), child: Boton(!voy ? m.nombre : m == Mision.comerciar ? 'Llevar género' : 'Ir de visita', () {
-                  toque();
+                  _toque();
                   mision = m;
                   pinta();
                 }, key: ValueKey('mision_${m.name}'), fuerte: mision == m, sub: !voy ? m.texto : m == Mision.comerciar ? 'Lo que les falta, para cambiarlo allí cara a cara' : 'Con las manos vacías: a hablar y a conocer a su gente')),
@@ -78,7 +78,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
           for (final t in Viaje.values)
             if (l != null && l.sitio.agua ? t == Viaje.barco : t != Viaje.barco)
               Padding(padding: const EdgeInsets.only(bottom: 6), child: Boton(t.nombre, a.puedeViaje(t, agua: t == Viaje.barco) ? () {
-                toque();
+                _toque();
                 viaje = t;
                 pinta();
               } : null, key: ValueKey('viaje_${t.name}'), fuerte: viaje == t, sub: a.enViaje(t) != null ? 'Está fuera' : t == Viaje.barco && !a.puedeViaje(t, agua: true) ? 'Hace falta descubrir las redes, que traen un bote' : 'Cada persona carga ${t.carga.round()}')),
@@ -90,7 +90,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
               child: InkWell(
                 key: ValueKey('va${p.id}'),
                 onTap: () {
-                  toque();
+                  _toque();
                   if (!van.remove(p) && van.length < (voy ? 5 : 6)) van.add(p);
                   pinta();
                 },
@@ -120,7 +120,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Boton(p.nombre, () {
-                  toque();
+                  _toque();
                   manda = p.id;
                   pinta();
                 }, key: ValueKey('manda${p.id}'), fuerte: manda == p.id, sub: '${a.lazo(p).nombre}. Carácter: ${p.rasgos.map((r) => r.nombre.toLowerCase()).join(' y ')}', dibujo: _sello(p, 38)),
@@ -135,7 +135,7 @@ Future<void> _panelMundo(BuildContext context, Aldea a, {int enLugar = -1, int e
             dicho = a.cronica.last.$2;
             van.clear();
             lugar = aldea = -1;
-            toque();
+            _toque();
             pinta();
           } : null, key: const ValueKey('sale'), sub: pega),
         ], viva: true),
@@ -171,7 +171,7 @@ Widget _voy(bool voy, bool puedes, void Function(bool) f) => Padding(
                 alTocar: x && !puedes
                     ? null
                     : () {
-                        toque();
+                        _toque();
                         f(x);
                       },
                 child: Center(heightFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: ax(Letra.boton)))),
@@ -206,7 +206,7 @@ Widget _maquinas(Aldea a, VoidCallback pinta) => _Pliego('maquinas', 'Máquinas 
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Boton('Montar ${m.nombre.toLowerCase()}', a.puedeMontar(m, k) ? () {
-                    toque('martillo');
+                    _toque('martillo1');
                     a.monta(m, k);
                     pinta();
                   } : null, key: ValueKey('monta_${m.name}$k'), fuerte: false, sub: '${m.texto}. ${m.madera} de madera${m.hierro > 0 ? ' y ${m.hierro} de hierro' : ''}'),

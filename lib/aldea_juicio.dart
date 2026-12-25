@@ -35,7 +35,7 @@ Future<void> _panelCaso(BuildContext context, Aldea a) => _panel(context, 'El cu
           ),
         _rotulo('Bajo sospecha'),
         for (final id in c.quienes) _sospechoso(a, c, id, () {
-          toque();
+          _toque();
           a.tacha(id);
           pinta();
         }, dice),
@@ -55,7 +55,7 @@ Future<void> _panelCaso(BuildContext context, Aldea a) => _panel(context, 'El cu
         const SizedBox(height: 18),
         if (c.fase == Pesquisa.preguntar)
           Boton(a.citada ? 'Esta noche, junto al fuego' : 'Reunir a la gente esta noche', a.citada ? null : () {
-            toque();
+            _toque();
             a.reune();
             Navigator.pop(x);
           }, key: const ValueKey('reunir'), sub: a.citada ? 'Habrá que decir un nombre' : a.porOir.isEmpty ? 'Ya has oído a todo el mundo' : 'Falta por oír a ${a.porOir.length}'),
@@ -112,7 +112,7 @@ class _JuicioState extends State<_Juicio> {
           color: _cual == i ? naranjaA : Tono.tabla,
           relleno: const EdgeInsets.fromLTRB(6, 10, 6, 10),
           alTocar: p == null ? null : () {
-            toque();
+            _toque();
             setState(() => _cual = i);
           },
           child: Opacity(

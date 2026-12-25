@@ -260,6 +260,9 @@ class Mundo extends ChangeNotifier {
     return r;
   }
 
+  /// Los pasos que lleva dados: cada media vuelta cae un pie.
+  int pisadas(int id) => ((_zancadas[id]?.$2 ?? 0) / pi).floor();
+
   void anade(String que, Punto s, {String texto = '', String icono = '', Color color = Colors.white}) {
     efectos
       ..removeWhere((e) => reloj - e.nace > 3)
@@ -279,6 +282,10 @@ class Mundo extends ChangeNotifier {
   /// La de verlo todo.
   double delValle(Size s) => max(_minima(s), min(s.width, s.height * .8) / 92);
   bool get enValle => escala < cortaValle;
+
+  /// De 0, el valle entero, a 1, encima de la gente.
+  double get cerca => ((escala - cortaValle) / 25).clamp(0, 1);
+  bool get nevada => tiempoDe(a).nevado;
 
   void encuadra(Size s) {
     if (escala == 0) escala = lejos ? delValle(s) : justa(s);
