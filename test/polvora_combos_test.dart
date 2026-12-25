@@ -161,6 +161,67 @@ void main() {
     });
   });
 
+  test('los tres golpes más brutos: del mejor al peor, solo los de personas, y se guardan', () {
+    final p = Partida.grande(personas: 1, semilla: 3, partes: Parte.grande(3));
+    void golpe(List<String> f, Jugada m, [int turno = 0]) {
+      p.arena = Arena.dibujada(f, turno: turno, partes: Parte.grande(3));
+      p.aplica(m);
+    }
+
+    const peon = ['p...r', '.....', 'T...R'], dama = ['d...r', '.....', 'T...R'], torre = ['t...r', '.....', 'T...R'], caballo = ['c...r', '.....', 'T...R'];
+    golpe(peon, (10, 0));
+    golpe(dama, (10, 0));
+    golpe(torre, (10, 0));
+    golpe(['t...r', '.....', 'D...R'], (0, 10), 1);
+    expect([for (final x in p.proezas) x.puntos], [12, 8, 4]);
+    golpe(caballo, (10, 0));
+    expect([for (final x in p.proezas) x.puntos], [12, 8, 6]);
+    expect(p.proezas.first.relato, '1 baja');
+    final q = Partida.deJson(jsonDecode(jsonEncode(p.aJson())) as Map<String, dynamic>);
+    expect([for (final x in q.proezas) (x.puntos, x.jugada, x.relato)], [for (final x in p.proezas) (x.puntos, x.jugada, x.relato)]);
+    // Una partida guardada antes de que hubiera tres se puede seguir.
+    expect(Partida.deJson((jsonDecode(jsonEncode(p.aJson())) as Map<String, dynamic>)..remove('proezas')).proezas, isEmpty);
+    p.proezas = [];
+    golpe(['....r', '.....', '..*..', '.....', '.....', 'R.T..'], (27, 12));
+    expect(p.proezas, isEmpty, reason: 'sin bajas no hay golpe');
+  });
+
+  testWidgets('los golpes pasan solos hasta el último, y al elegir uno se quedan en él', (t) async {
+    Partida con() {
+      final p = Partida.grande(personas: 1, semilla: 3, partes: Parte.grande(3));
+      for (final x in ['d', 't', 'p']) {
+        p.arena = Arena.dibujada(['$x...r', '.....', 'T...R'], partes: Parte.grande(3));
+        p.aplica((10, 0));
+      }
+      p.arena.ganador = 0;
+      return p
+        ..victorias = [1, 0]
+        ..fase = Fase.fin;
+    }
+
+    final era = PolvoraJuego.quieto;
+    addTearDown(() => PolvoraJuego.quieto = era);
+    Future<void> pasa(int s) async {
+      for (var i = 0; i < s * 20; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Finder golpe(int n) => find.byKey(ValueKey('golpe$n'));
+    PolvoraJuego.quieto = false;
+    final m = Memoria(await SharedPreferences.getInstance());
+    await t.pumpWidget(MaterialApp(home: PolvoraJuego(partida: con(), memoria: m, clave: 'x')));
+    expect(golpe(0), findsOneWidget);
+    await pasa(20);
+    expect(golpe(2), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('ver_golpe0')));
+    await pasa(12);
+    expect(golpe(0), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await pasa(3);
+  });
+
   testWidgets('la racha: ganar da a elegir una carta, se juega con ella y al perder se va', (t) async {
     Partida con(List<String> f, Memoria m) => partidaGrande(m)..arena = Arena.dibujada(f, partes: Parte.grande(3));
     late Memoria m;

@@ -2394,12 +2394,15 @@ class _EscuelaState extends State<Escuela> with TickerProviderStateMixin {
 
 /// La mejor jugada, otra vez. Se repite al tocarla.
 class _Repeticion extends StatefulWidget {
-  const _Repeticion(this.x, this.nombra, {super.key, this.vuelta = false, this.repite = false, this.sigue = const [], this.alto = 250});
+  const _Repeticion(this.x, this.nombra, {super.key, this.vuelta = false, this.repite = false, this.sigue = const [], this.alto = 250, this.acaba});
   final double alto;
   final Proeza x;
 
   /// Lo que vino después de la jugada.
   final List<Jugada> sigue;
+
+  /// Al terminar de verse sola, no al repetirla con el dedo.
+  final VoidCallback? acaba;
 
   /// Una y otra vez, para explicar algo.
   final bool repite;
@@ -2423,13 +2426,20 @@ class _RepeticionState extends State<_Repeticion> with TickerProviderStateMixin 
   void initState() {
     super.initState();
     escena.pon(_antes);
-    unawaited(_otra(700));
+    unawaited(_sola());
   }
 
   @override
   void dispose() {
     escena.dispose();
     super.dispose();
+  }
+
+  Future<void> _sola() async {
+    await _otra(700);
+    if (widget.acaba == null) return;
+    await escena.espera(1100);
+    if (mounted && !_va) widget.acaba?.call();
   }
 
   Future<void> _otra(int antes) async {
@@ -2465,6 +2475,62 @@ class _RepeticionState extends State<_Repeticion> with TickerProviderStateMixin 
           child: SizedBox(height: widget.alto, child: TableroTactil(escena: escena, arena: _antes, pintor: TableroPintor(escena, lugar: _antes.via >= 0 ? 2 : 0, via: _antes.via))),
         ),
       );
+}
+
+/// Los golpes más brutos, uno detrás de otro. Con los números se vuelve a cualquiera.
+class _Golpes extends StatefulWidget {
+  const _Golpes(this.l, this.nombra, {this.vuelta = false});
+  final List<Proeza> l;
+  final bool vuelta;
+  final String Function(int) nombra;
+  @override
+  State<_Golpes> createState() => _GolpesState();
+}
+
+class _GolpesState extends State<_Golpes> {
+  int n = 0;
+
+  /// Si se elige uno con el dedo, ya no pasan solos.
+  bool _solos = true;
+
+  void _pasa() {
+    if (_solos && n < widget.l.length - 1 && !PolvoraJuego.quieto) setState(() => n++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final x = widget.l[n], relato = '${x.relato[0].toUpperCase()}${x.relato.substring(1)}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Repeticion(x, widget.nombra, key: ValueKey('golpe$n'), vuelta: widget.vuelta, acaba: _pasa),
+      const SizedBox(height: 6),
+      Text(x.autor.isEmpty ? relato : '${x.autor}: ${x.relato}', key: const ValueKey('relato'), textAlign: TextAlign.center, style: tx(18)),
+      if (widget.l.length > 1)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < widget.l.length; i++)
+              Semantics(
+                button: true,
+                selected: i == n,
+                label: 'Golpe ${i + 1}',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  key: ValueKey('ver_golpe$i'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    toque('papel');
+                    setState(() {
+                      n = i;
+                      _solos = false;
+                    });
+                  },
+                  child: Container(width: 56, height: 46, margin: const EdgeInsets.symmetric(horizontal: 5), alignment: Alignment.center, decoration: marca(noche, filo: i == n ? oro : borde), child: Text('${i + 1}', style: tx(20, color: i == n ? oro : hueso))),
+                ),
+              ),
+          ]),
+        ),
+    ]);
+  }
 }
 
 class _Final extends StatelessWidget {
@@ -2549,7 +2615,7 @@ class _Final extends StatelessWidget {
               ]),
             ),
             if (p.retos > 0) Text('Retos cumplidos: ${p.retos}', textAlign: TextAlign.center, style: tx(17, color: oro)),
-            if (p.proeza case final x?) ...[titulo(x.autor.isEmpty ? 'La jugada de la partida' : 'La jugada de la partida, de ${x.autor}'), _Repeticion(x, (c) => _busca(c)?.nombre ?? '', vuelta: yo == 1)],
+            if (p.proezas.isNotEmpty) ...[titulo(p.proezas.length == 1 ? 'El golpe de la partida' : 'Los ${const ['dos', 'tres'][p.proezas.length - 2]} golpes más brutos'), _Golpes(p.proezas, (c) => _busca(c)?.nombre ?? '', vuelta: yo == 1)],
             if (mejor.bajas > 0) ...[
               titulo('Quien más ha apuñalado'),
               _Caja(borde: oro, child: Row(children: [Dibujo(mejor.f.name, 64, bando: lado), const SizedBox(width: 12), Expanded(child: Text('${mejor.nombre}, ${mejor.f.nombre.toLowerCase()}\n${_cuantas(mejor.bajas)}', style: tx(21)))])),

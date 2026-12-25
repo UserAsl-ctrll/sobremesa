@@ -248,7 +248,7 @@ void main() {
       }
       final muertas = p.arena.bajas[1];
       expect([for (final x in p.ejercitos[0]) x.bajas].fold(0, (a, b) => a + b), greaterThan(0));
-      expect(p.proeza, isNotNull);
+      expect(p.proezas, isNotEmpty);
       p.cierra();
       // El refuerzo de la ronda no tiene nombre: si cae, no va a la enfermería.
       expect(p.caidos[0].length, inInclusiveRange(muertas - 1, muertas));
