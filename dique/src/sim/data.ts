@@ -84,6 +84,11 @@ export const KIND: Record<Kind, KindDef> = {
   platform: k({ name: 'Meridiano', text: 'Una torre blanca en mitad del mar. Las luces no se apagan nunca', w: 4, h: 4, cost: {}, group: '', signal: 0, away: true }),
 };
 
+const MALE = /^(invernadero|aerogenerador|digestor|mercado|taller|desguace|almacén|muelle|generador)/;
+export const male = (k: Kind) => MALE.test(KIND[k].name.toLowerCase());
+/** «la bomba», «el taller de piezas», «las viviendas». */
+export const the = (k: Kind) => { const n = KIND[k].name.toLowerCase(); return `${/^(viviendas|placas)/.test(n) ? 'las' : male(k) ? 'el' : 'la'} ${n}`; };
+
 /** One thing a village may ask for in a hurry, and what happens if it does not get there. */
 interface Plea { res: Res; n: number; voice: string; from: string; sick?: true }
 interface TownInfo { x: number; y: number; /** What it can give and what it uses up in a day. */ gives: Bag; wants: Bag; pleas: Plea[]; /** What a friend does. */ friend: string; /** What it sends when you need it. */ aid?: Bag }
@@ -166,6 +171,7 @@ export const MEMORY = {
   ration: { text: 'Comió raciones', w: 2, half: 1 },
   meal: { text: 'Comió bien', w: -2, half: 1 },
   garden: { text: 'Vive en un vergel', w: -4, half: 2 },
+  square: { text: 'Pasó la tarde de tertulia', w: -4, half: 2 },
   heard: { text: 'Se le escuchó', w: -16, half: 2 },
   held: { text: 'El muro aguantó', w: -9, half: 3 },
   kept: { text: 'Cumpliste lo que pidió', w: -14, half: 4 },

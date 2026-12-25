@@ -2,7 +2,7 @@
  * A tiny pixel sculptor. Shapes are given in units (16 per tile, 1 unit of height = 1 pixel) and land on a
  * z-buffer, so they can be listed in any order. The same shapes serve the isometric camera and the one from above.
  */
-import { hash } from '../sim/rng.ts';
+import { hash, noise } from '../sim/rng.ts';
 import type { View } from './camera.ts';
 
 export type RGB = readonly [number, number, number];
@@ -102,6 +102,11 @@ export class Painter {
       for (let z = 0; z < n; z++) if (hash(a, z, 21) > z / n - 0.35) this.put(u, v, t - z, LEAF[hash(a, z, 8) > 0.7 ? 3 : hash(a, z, 8) > 0.35 ? 2 : R ? 0 : 1], 2);
       if (a % 5 === 0) this.leaves(u, v, t, 2.6);
     }
+  }
+  /** Tints what is already painted. `how` gets where each speck is, 0 to 1 across and down from the top, and says how much; it comes out in blotches. */
+  stain(how: (x: number, y: number) => number, c: RGB) {
+    const { w, h, px } = this; let y0 = h, y1 = 0; for (let i = 3; i < px.length; i += 4) if (px[i]) { const y = ((i >> 2) / w) | 0; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    for (let i = 0; i < w * h; i++) if (px[i * 4 + 3]) { const x = i % w, y = (i / w) | 0, k = how(x / w, (y - y0) / Math.max(1, y1 - y0)) * (0.55 + 0.45 * noise(x / 7, y / 9, 41)); for (let j = 0; j < 3; j++) px[i * 4 + j] += (c[j] - px[i * 4 + j]) * k; }
   }
   line(u0: number, v0: number, z0: number, u1: number, v1: number, z1: number, c: RGB, thick = 1) {
     this.id++; const n = Math.ceil(Math.max(Math.abs(u1 - u0) + Math.abs(v1 - v0), Math.abs(z1 - z0), 1));

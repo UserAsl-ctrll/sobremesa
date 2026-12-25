@@ -2,17 +2,13 @@
  * What an attack leaves behind: which buildings fell, what they gave the city, and how to put them back.
  * Nothing goes up again on its own: there is little to build with, and what goes first is the player's to say.
  */
-import { DAY, KIND, RES_INFO, TIERS, UPGRADE, VITAL, WALLS, type Bag, type Kind, type Res } from './data.ts';
+import { DAY, KIND, RES_INFO, TIERS, UPGRADE, VITAL, WALLS, type Bag, type Kind, type Res, male, the } from './data.ts';
 import { cannotPlace, place } from './world.ts';
 import { lately, mark } from './chronicle.ts';
 import { lay } from './sim.ts';
 import { stain } from './scars.ts';
 import { D, at, has, say, type Building, type Fallen, type State } from './state.ts';
 
-const MALE = /^(invernadero|aerogenerador|digestor|mercado|taller|desguace|almacén|muelle|generador)/;
-export const male = (k: Kind) => MALE.test(KIND[k].name.toLowerCase());
-/** «la bomba», «el taller de piezas», «las viviendas». */
-export const the = (k: Kind) => { const n = KIND[k].name.toLowerCase(); return `${/^(viviendas|placas)/.test(n) ? 'las' : male(k) ? 'el' : 'la'} ${n}`; };
 /** The ending of a verb for it: levantarla, levantarlo, levantarlas. */
 export const it = (k: Kind) => (/^(viviendas|placas)/i.test(KIND[k].name) ? 'las' : male(k) ? 'lo' : 'la');
 

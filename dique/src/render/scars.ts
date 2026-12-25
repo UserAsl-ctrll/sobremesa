@@ -1,6 +1,6 @@
 /** How the past looks: the stone with the names, stained ground and the names over the map. */
 import { X, Y, isWater, type Scar, type State } from '../sim/state.ts';
-import { fame, scars } from '../sim/scars.ts';
+import { fame } from '../sim/scars.ts';
 import { hash, noise } from '../sim/rng.ts';
 import { mix, rgb, shade, type Painter, type RGB } from './paint.ts';
 
@@ -26,11 +26,12 @@ export function stained(s: State, i: number, q: RGB, u: number, v: number, seaso
 /** How a street is spoken of, over its tiles. */
 export function shadeOf(s: State, i: number): [string, number] | null { if (isWater(s, i)) return null; const f = fame(s, { x: X(i), y: Y(i) }); return Math.abs(f) < 0.06 ? null : [f < 0 ? TINT.dead : TINT.held, Math.min(0.6, Math.abs(f) * 0.8)]; }
 /** The names, newest first. Those that would cover another one are left out. */
-export function plates(g: CanvasRenderingContext2D, s: State, spot: (q: Scar) => [number, number], d: number) {
-  const used: [number, number, number, number][] = [];
-  for (const q of scars(s)) {
-    const [at, y] = spot(q), w = g.measureText(q.name).width + 20 * d, W = g.canvas.width, x = Math.max(w / 2 + 6 * d, Math.min(W - w / 2 - 6 * d, at)); if (at < 0 || at > W || used.some((z) => Math.abs(z[0] - x) < (z[2] + w) / 2 + 4 * d && Math.abs(z[1] - y) < 30 * d)) continue;
-    used.push([x, y, w, q.id]); g.fillStyle = '#23282EE6'; g.strokeStyle = TINT[q.kind]; g.lineWidth = 1.5 * d; g.beginPath(); g.roundRect(x - w / 2, y - 13 * d, w, 26 * d, 6 * d); g.fill(); g.stroke(); g.fillStyle = TINT[q.kind]; g.fillText(q.name, x, y + d);
+export interface Plate { name: string; color: string; at: [number, number]; type: 'scar' | 'building'; id: number }
+export function plates(g: CanvasRenderingContext2D, l: Plate[], d: number) {
+  const used: [number, number, number, Plate][] = [];
+  for (const q of l) {
+    const [at, y] = q.at, w = g.measureText(q.name).width + 20 * d, W = g.canvas.width, x = Math.max(w / 2 + 6 * d, Math.min(W - w / 2 - 6 * d, at)); if (at < 0 || at > W || used.some((z) => Math.abs(z[0] - x) < (z[2] + w) / 2 + 4 * d && Math.abs(z[1] - y) < 30 * d)) continue;
+    used.push([x, y, w, q]); g.fillStyle = '#23282EE6'; g.strokeStyle = q.color; g.lineWidth = 1.5 * d; g.beginPath(); g.roundRect(x - w / 2, y - 13 * d, w, 26 * d, 6 * d); g.fill(); g.stroke(); g.fillStyle = q.color; g.fillText(q.name, x, y + d);
   }
   return used;
 }

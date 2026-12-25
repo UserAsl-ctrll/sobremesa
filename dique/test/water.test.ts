@@ -67,3 +67,9 @@ test('a house never blocks a street, a corner or a neighbour\'s door', () => {
 test('gates shut in a hurry open again when the danger is over', () => {
   const s = calm(); const was = [...s.gate]; shutAll(s); assert.ok(s.gate.every((g, i) => !was[i] || g === 4)); run(s, 40); assert.deepEqual([...s.gate], was);
 });
+test('a sluice shut to save water is not forgotten: with plenty behind it, the advice is to let some down', () => {
+  const s = calm(); s.surge = null; s.canal.level = [20, 10, 10, 10]; assert.equal(tips(s).find((t) => t.order?.startsWith('hold'))?.order, 'hold0');
+  s.canal.gate[0] = 0; assert.ok(!tips(s).some((t) => t.order?.startsWith('free')), 'todavía no hay agua que soltar');
+  s.canal.level = [90, 10, 10, 10]; const t = tips(s).find((q) => q.order?.startsWith('free'))!; assert.equal(t.order, 'free0'); assert.equal(t.do, 'Abrir a medias');
+  s.canal.gate[0] = 1; assert.ok(!tips(s).some((q) => q.order?.startsWith('free')));
+});

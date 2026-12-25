@@ -6,6 +6,7 @@ import { dim, quiet, siphons } from './wild.ts';
 import { POWER, rents } from './valley.ts';
 import { noise } from './rng.ts';
 import { mark } from './chronicle.ts';
+import { gives, twist } from './drift.ts';
 import { rule } from './rules.ts';
 import { REACH, WET, basin, depthAt, millOf, soil, waterOf } from './hydro.ts';
 import { plea, townOf, wanted } from './trade.ts';
@@ -38,7 +39,7 @@ export function powerNeed(s: State, b: Building): number {
   const k = KIND[b.kind], base = k.power + (b.kind === 'habitat' ? SEASONS[seasonOf(s)].cold * 1.2 : 0);
   const idle = k.recipes && b.eff === 0 && b.why !== 'Sin luz' ? 0.2 : 1;
   const law = b.kind === 'habitat' ? rule(s, 'homes') : k.group === 'Industria' ? Math.min(1, rule(s, 'industry')) : 1;
-  return base * law * (b.tier >= 3 ? 0.6 : 1) * idle * (k.recipes ? 0.3 + 0.7 * b.throttle : 1);
+  return base * law * twist(b, 'light') * (b.tier >= 3 ? 0.6 : 1) * idle * (k.recipes ? 0.3 + 0.7 * b.throttle : 1);
 }
 export function grid(s: State) {
   const sun = sunOf(s) * SEASONS[seasonOf(s)].solar * (s.storm > 0 ? 0.3 : 1) * +!s.blackout, wind = windOf(s) * +!s.blackout, max = batteryMax(s);
@@ -101,7 +102,7 @@ export function produce(s: State, slow: (id: number) => number) {
     if (b.kind === 'greenhouse') e *= season.growth * (1 + SOIL * soil(s, b.x, b.y, b.w, b.h));
     if (b.kind === 'pump') e *= waterOf(s, b);
     e *= b.kind === 'greenhouse' ? rule(s, 'farm') : b.kind === 'pump' || b.kind === 'purifier' ? rule(s, 'water') : k.group === 'Industria' || b.kind === 'armory' ? rule(s, 'industry') : 1;
-    b.eff = e; b.cycle += e / q.ticks;
+    e *= twist(b, 'make'); b.eff = e; b.cycle += e / q.ticks;
     if (b.cycle < 1) continue;
     b.cycle -= 1;
     for (const r of Object.keys(q.in) as Res[]) use(s, b.stock, r, q.in[r]!);
@@ -127,7 +128,7 @@ export function pipes(s: State) {
 const GOAL = 24;
 export function prices(s: State) {
   for (const b of s.buildings) for (const r of KIND[b.kind].sells ?? []) {
-    const base = RES_INFO[r].price, want = base * Math.min(s.cap, rule(s, 'price') * Math.max(0.8, 1 + ((GOAL / 2 - has(b.stock, r)) / GOAL) * 2.4));
+    const base = RES_INFO[r].price, want = base * Math.min(s.cap, rule(s, 'price') * Math.max(0.8, 1 + ((GOAL / 2 - has(b.stock, r)) / GOAL) * 2.4)) * twist(b, 'price');
     b.prices[r] = (b.prices[r] ?? base) * 0.7 + want * 0.3;
   }
 }
@@ -205,7 +206,7 @@ export function needs(s: State, bk = books(s)): Need[] {
 }
 export function spare(s: State, b: Building, r: Res, bk = books(s)): number {
   const k = KIND[b.kind], store = b.kind === 'pile' || b.kind === 'command' || b.kind === 'warehouse' || (b.kind === 'dock' && !feeds(s, b, r));
-  if (b.tier === 0 || b.mode === 'quarantine' || (!store && !produces(b, r))) return 0;
+  if (b.tier === 0 || b.mode === 'quarantine' || (!store && !produces(b, r) && !gives(b, r))) return 0;
   return has(b.stock, r) - (bk.out.get(key(b.id, r)) ?? 0) - b.floor - (k.sells?.includes(r) ? 8 : 0) - (b.kind === 'dock' && ships(s, b, r) ? Math.min(has(b.stock, r), asked(s, b, r)) : 0);
 }
 const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);

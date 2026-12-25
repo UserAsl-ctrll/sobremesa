@@ -1,10 +1,10 @@
 /** Says what is wrong, where it starts and what to do about it. It only reads. */
-import { DAY, KIND, RES_INFO, TOPICS, UNREST, VITAL, WALLS, type Kind, type Recipe, type Res } from './data.ts';
+import { DAY, KIND, RES_INFO, TOPICS, UNREST, VITAL, WALLS, type Kind, type Recipe, type Res, male, the } from './data.ts';
 import { batteryMax, light, narrow, produces, runs, foodDays, waterDays, short, vends } from './economy.ts';
 
 import { dockName, docks, doing, waiting } from './boats.ts';
 import { comes, goesOut, preyName } from './sea.ts';
-import { did, down, holes, it, lacking, male, shaky, soon, the, worst } from './repair.ts';
+import { did, down, holes, it, lacking, shaky, soon, worst } from './repair.ts';
 import { feeder, left, serves, warned } from './towns.ts';
 import { nameOf, plea } from './trade.ts';
 import { members, met, strikers, wants, way } from './groups.ts';
@@ -16,6 +16,7 @@ import { RIVAL, WARY, drying, known } from './rival.ts';
 import { bill } from './corp.ts';
 import { GOAL } from './valley.ts';
 import { cannotReady } from './monsters.ts';
+import { turned, turning, unsettled } from './drift.ts';
 import { cannotStrengthen, forgotten } from './scars.ts';
 import { SIDES } from './threat.ts';
 import { BEASTS, coming, mouldy, roll, type BeastId } from './wild.ts';
@@ -23,7 +24,7 @@ import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, total, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}` | `free${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -70,6 +71,9 @@ export function tips(s: State): Tip[] {
   // A street full of dead waits for an answer; a bad mend waits until there is something to spare.
   const loss = forgotten(s).find((q) => !q.done); if (loss && !s.foes.length) add({ id: `loss${loss.id}`, urg: 58.5, text: `${loss.name} se llevó a ${loss.n} personas. Los suyos esperan un gesto`, do: 'Decidir', scar: loss.id });
   const weak = s.foes.length ? undefined : s.scars.find((q) => !cannotStrengthen(s, q)); if (weak && total(s, 'concrete') > 50) add({ id: `weak${weak.id}`, urg: 58.2, text: `${weak.name}: el remiendo aguanta menos que el resto del muro`, do: 'Ver', scar: weak.id });
+  // Something has become something else. What people would rather not have goes first.
+  const odd = unsettled(s)[0], d = odd && turned(odd); if (d) add({ id: `turn${odd.id}${d.id}`, urg: d.good ? 47 : 58.3, text: `Hay ${d.one} en ${the(odd.kind)}`, do: 'Decidir', see: odd.id });
+  const soon_ = s.buildings.find((b) => turning(b) && !turning(b)!.good); if (soon_) add({ id: `sign${soon_.id}${soon_.drift!.id}`, urg: 46.5, text: `${turning(soon_)!.sign} en ${the(soon_.kind)}`, do: 'Ver por qué', see: soon_.id });
   const dirty = total(s, 'tainted'); if (dirty > 14 && !count(s, 'digester')) add({ id: 'tainted', urg: 45, text: `Hay ${Math.round(dirty)} de biomasa contaminada y nadie la limpia`, do: 'Digestor', build: 'digester' });
   if (s.unrest.stage >= 1) add({ id: 'unrest', urg: 40 + s.unrest.stage * 12, text: `${UNREST[s.unrest.stage].name}: ${UNREST[s.unrest.stage].text.toLowerCase()}`, do: 'Qué les pasa', panel: 'people' });
   for (const g of s.groups) {
@@ -99,7 +103,10 @@ export function tips(s: State): Tip[] {
     if (n) { const up = s.canal.gate.some((g) => g < 2), b = s.buildings.find((q) => q.id === o.hit[0])!; add({ id: `surge${s.surge.from}${up}`, urg: 82, text: `${when} y ${n === 1 ? 'mojará un edificio' : `mojará ${n} edificios`}`, do: up ? 'Abrir compuertas' : 'Levantar un dique', order: up ? 'spill' : undefined, build: up ? undefined : 'wall', x: b.x, y: b.y }); }
   } else {
     const c = s.canal, r = [1, 2, 3].find((k) => c.level[k] < 28 && c.gate[k] > 0 && users(s, k, 'pump')), dam = c.level[0] < 25 && c.gate[0] > 0;
-    if (dam) add({ id: 'pond', urg: 58, text: `La presa está al ${Math.round(c.level[0])} %`, do: 'Cerrarla', order: 'hold0' });
+    // A sluice that was shut to save water, long after there is plenty behind it.
+    const full = [0, 1, 2].find((k) => c.gate[k] === 0 && c.level[k] >= 55 && [1, 2, 3].some((q) => q > k && c.level[q] < 35 && users(s, q, 'pump')));
+    if (full !== undefined) add({ id: `full${full}`, urg: 79, text: `${REACH[full].name} al ${Math.round(c.level[full])} % y abajo no llega agua a las bombas`, do: 'Abrir a medias', order: `free${full}` });
+    else if (dam) add({ id: 'pond', urg: 58, text: `La presa está al ${Math.round(c.level[0])} %`, do: 'Cerrarla', order: 'hold0' });
     else if (r) add({ id: `low${r}`, urg: 58, text: `${REACH[r].name}: solo un ${Math.round(c.level[r])} % de agua para las bombas`, do: 'Retener el agua', order: `hold${r}` });
   }
   const out = remote(s);

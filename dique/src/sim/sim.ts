@@ -26,6 +26,7 @@ import { cannotPlant, gather, grow, tend } from './green.ts';
 import { firstLife } from './valley.ts';
 import { route } from './path.ts';
 import { rumors } from './rumor.ts';
+import { drifts } from './drift.ts';
 import { dwell, fame, mourn, recall } from './scars.ts';
 
 export function step(s: State) {
@@ -40,6 +41,7 @@ export function step(s: State) {
   if (s.shut && !s.foes.length && t % 20 === 0) reopen(s);
   if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); politics(s); groups(s); watch(s); }
   if (t % 30 === 15) rumors(s);
+  if (t % 150 === 75) drifts(s);
   // The city upriver has land of its own, and nobody looks at it closely enough.
   if (s.towns.length) { if (t % 60 === 0) grow(s); if (t % 120 === 60) tend(s); }
   if (t % 30 === 0) { staff(s); health(s); wear(s); passAway(s); }

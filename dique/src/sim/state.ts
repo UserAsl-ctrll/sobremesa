@@ -18,6 +18,8 @@ export interface Building {
   site: Site | null;
   /** How many times it has fallen and gone up again, and the last time. */
   fell?: { n: number; t: number };
+  /** What it is turning into: how far (0 to 1), since when it is, and whether you let it stay. `scrubbed`: until when nothing takes hold. */
+  drift?: { id: string; k: number; t?: number; kept?: true }; scrubbed?: number;
   /** Going up again after it fell. It loses its place in the queue once it is up. */
   raised?: boolean;
   ledger: { t: number; text: string; cash: number }[];

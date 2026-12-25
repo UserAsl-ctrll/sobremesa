@@ -240,6 +240,22 @@ Medido con el robot de siempre, que ni refuerza ni levanta recuerdos, 12 ciudade
 
 Midiéndolo apareció un fallo viejo que mató a una ciudad entera: un montón de material cerraba la única entrada de una tienda, y quien la veía con agua se rendía sin probar otra. Ahora los montones nunca tapan la última entrada (`heap`) y la gente sigue buscando (`decide`).
 
+## Edificios que cambian
+
+Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.
+
+- **Los sentidos** (`SENSES`, en `src/sim/drift.ts`): humedad, falta de luz, humo, escasez, desigualdad, falta de vigilancia, gente que pasa, calma, tierra viva y oficio.
+- **Los cambios** (`src/data/drifts.json`): criadero de setas, bazar negro, casas de hollín, tertulia, patio vivo y taller maestro. Todos dan algo y casi todos cuestan algo.
+- **El ritmo.** Se mira ocho veces al día. Si se cumple todo, avanza hasta completarse en `days` días; si deja de cumplirse, retrocede a menos de la mitad de velocidad. A medio camino ya se ve en el dibujo.
+- **Lo que decides.** Que se quede (gratis y para siempre, pase lo que pase alrededor) o quitarlo (cuesta material y en seis días no vuelve). Cada decisión gusta a unas corrientes y molesta a otras. Si no haces nada, manda el sitio.
+- **Dónde se ve.** El propio edificio, su ficha con los porqués, la lista de «Barrios» y la capa «Cambios» del mapa.
+
+**Añadir un cambio:** una entrada en `drifts.json` y su dibujo en `LOOK` (`src/render/drift.ts`). Si el archivo tiene un error, `npm run build` se para y lo dice en claro. **Añadir un sentido:** una línea en `SENSES`.
+
+Medido con el robot de siempre, que se queda lo bueno y quita lo malo, 12 ciudades de 25 días: no cae ninguna, 456 personas vivas y 199 muertes. Antes de los cambios eran 475 y 204. Los seis cambios aparecen sin forzarlos, uno cada dos o tres días.
+
+Midiéndolo apareció un consejo sin pareja: el aviso decía «Cerrarla» con la presa baja y nadie volvía a decir que se abriera. Una ciudad murió de sed con el embalse al 91 %. Ahora, si hay agua de sobra arriba y las bombas de abajo están secas, propone abrir a medias (`free` en `advisor.ts`).
+
 ## El mar abierto
 
 Todo en `sea.ts`. **Junto a la costa no pasa nada; entre la costa y las islas, sí** (`exposed`). Quien no comercia no corre este riesgo.
