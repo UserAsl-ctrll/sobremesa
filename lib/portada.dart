@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'aldea.dart';
+import 'dique.dart';
 import 'memoria.dart';
 import 'polvora.dart';
 import 'polvora_traje.dart' show Dibujo, Telon, tx;
@@ -47,16 +47,16 @@ final _mundos = <_Mundo>[
     cuenta: (m) => m.numero('polvora_grandes', 0) == 0 ? 'Ajedrez a cuchillo' : 'Vas por el nivel ${nivelDe(tinoDe(m))}',
   ),
   (
-    clave: 'aldea',
-    nombre: 'Empalizada',
-    rotulo: ax(24).copyWith(color: _negro),
-    color: const Color(0xFFE07A1F),
+    clave: 'dique',
+    nombre: 'Dique',
+    rotulo: const TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: _negro),
+    color: const Color(0xFFF2A900),
     letra: _negro,
-    escena: Image.asset('assets/portada/aldea.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
-    abre: (m) => AldeaPantalla(memoria: m),
+    escena: Image.asset('assets/portada/dique.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+    abre: (m) => DiquePantalla(memoria: m),
     cuenta: (m) {
-      final n = m.numero('aldea_dias', 0);
-      return m.aMedias('aldea') != null ? 'Tu aldea te espera' : n > 0 ? 'Tu mandato más largo: $n días' : 'Una aldea y tú al mando';
+      final n = m.numero('dique_dias', 0);
+      return m.aMedias('dique') != null ? 'Tu colonia te espera' : n > 0 ? 'Lo más que aguantaste: $n días' : 'Una colonia entre un canal y el mar';
     },
   ),
 ];

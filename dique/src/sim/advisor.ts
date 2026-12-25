@@ -1,0 +1,84 @@
+/** Says what is wrong, where it starts and what to do about it. It only reads. */
+import { DAY, KIND, RES_INFO, UNREST, WALLS, type Kind, type Recipe, type Res } from './data.ts';
+import { batteryMax, produces, runs } from './economy.ts';
+import { foodDays, waterDays } from './sim.ts';
+import { GAPS } from './world.ts';
+import { X, Y, has, type Building, type State } from './state.ts';
+
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; panel?: 'economy' | 'fleet' | 'people' | 'lab'; order?: 'close' | 'open' | 'keep' | 'spill'; x?: number; y?: number };
+
+/** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
+export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
+  const l: { b?: Building; res?: Res; why: string }[] = [], seen = new Set<number>();
+  let now: Building | undefined = b;
+  while (now && !seen.has(now.id)) {
+    const here: Building = now;
+    seen.add(here.id); l.push({ b: here, why: here.why });
+    const q: Recipe | undefined = KIND[here.kind].recipes?.[here.recipe] ?? KIND[here.kind].recipes?.[0];
+    const res: Res | undefined = (q && (Object.keys(q.in) as Res[]).find((r) => has(here.stock, r) < q.in[r]!)) ?? KIND[here.kind].sells?.find((r) => !produces(here, r) && has(here.stock, r) < 1);
+    if (!res) break;
+    const makers = s.buildings.filter((m) => m.tier > 0 && produces(m, res));
+    const live = makers.find((m) => runs(m) && has(m.stock, res) >= 4);
+    if (!makers.length) { l.push({ res, why: 'Nadie lo hace' }); break; }
+    if (live) { l.push({ res, b: live, why: `Hay en ${KIND[live.kind].name.toLowerCase()}: faltan manos que lo lleven` }); break; }
+    l.push({ res, why: '' });
+    now = makers.sort((p, q2) => +!!q2.why - +!!p.why)[0];
+  }
+  return l;
+}
+export const count = (s: State, k: Kind) => s.buildings.filter((b) => b.kind === k).length;
+export const openGate = (s: State) => s.gate.some((g) => g > 0 && g < 3);
+export const gaps = (s: State) => GAPS.filter((i) => !s.wall[i]).length;
+const planned = (s: State) => s.works.filter((w) => w.what === 'wall').length;
+
+export function tips(s: State): Tip[] {
+  const l: Tip[] = [], add = (t: Tip) => l.push(t), wd = waterDays(s), fd = foodDays(s), max = batteryMax(s);
+  if (s.foes.length) {
+    const f = s.foes[0];
+    if (openGate(s)) add({ id: 'gate', urg: 100, text: 'Entran por las puertas abiertas', do: 'Cerrar puertas', order: 'close', x: f.x, y: f.y });
+    else add({ id: 'wave', urg: 80, text: `${s.foes.length} intrusos contra el muro`, do: 'Ver', x: f.x, y: f.y });
+    const t = s.buildings.find((b) => b.kind === 'tower' && b.tier > 0 && has(b.stock, 'ammo') < 1);
+    if (t) add({ id: 'dry', urg: 85, text: count(s, 'armory') ? 'Una torre no tiene munición' : 'Torre sin munición: nadie la fabrica', do: count(s, 'armory') ? 'Ver' : 'Armería', build: count(s, 'armory') ? undefined : 'armory', x: t.x, y: t.y });
+  } else {
+    let shut = -1; for (let i = 0; i < s.gate.length; i++) if (s.gate[i] >= 4) shut = i;
+    if (shut >= 0) add({ id: 'shut', urg: 45, text: 'Las puertas siguen cerradas: los carros dan un rodeo', do: 'Abrir puertas', order: 'open' });
+  }
+  if (s.unrest.stage >= 1) add({ id: 'unrest', urg: 40 + s.unrest.stage * 12, text: `${UNREST[s.unrest.stage].name}: ${UNREST[s.unrest.stage].text.toLowerCase()}`, do: 'Qué les pasa', panel: 'people' });
+  if (wd < 0.6) { const p = s.buildings.find((b) => b.kind === 'depot') ?? s.buildings.find((b) => b.kind === 'purifier'), r = p && trace(s, p).at(-1); add({ id: 'water', urg: wd < 0.25 ? 95 : 66, text: `Queda agua para ${hours(wd)}${r?.b && r.why ? `. ${KIND[r.b.kind].name}: ${r.why.toLowerCase()}` : ''}`, do: 'Otra bomba', build: 'pump' }); }
+  if (fd < 0.7) add({ id: 'food', urg: fd < 0.3 ? 92 : 64, text: `Queda comida para ${hours(fd)}`, do: count(s, 'greenhouse') < 4 ? 'Invernadero' : 'Cocina', build: count(s, 'greenhouse') < 4 ? 'greenhouse' : 'bakery' });
+  if (s.grid.ratio < 0.7) add({ id: 'light', urg: 62, text: s.blackout ? 'Apagón general' : `Luz solo para el ${Math.round(s.grid.ratio * 100)} %. Lo primero que se para es lo menos urgente`, do: 'Más luz', build: count(s, 'battery') < 4 ? 'battery' : 'turbine' });
+  else if (max && s.battery < max * 0.12 && s.grid.solar < 1) add({ id: 'bat', urg: 50, text: 'La batería no llega al amanecer', do: 'Batería', build: 'battery' });
+  if (s.pond < 25 && s.sluice > 0) add({ id: 'pond', urg: 58, text: `La presa está al ${Math.round(s.pond)} %`, do: 'Cerrar compuerta', order: 'keep' });
+  else if (s.storm > 0 && s.pond > 85 && s.sluice < 2) add({ id: 'pond', urg: 70, text: 'La presa se va a desbordar', do: 'Abrir compuerta', order: 'spill' });
+  const sludge = s.buildings.find((b) => has(b.stock, 'sludge') > 20);
+  if (sludge && !count(s, 'digester')) add({ id: 'sludge', urg: 48, text: 'El lodo se acumula y va a enfermar a la gente', do: 'Digestor', build: 'digester', x: sludge.x, y: sludge.y });
+  if (s.treasury < s.citizens.length * s.wage * 0.5) add({ id: 'cash', urg: 60, text: 'La caja no llega para los sueldos de mañana', do: 'Ajustar', panel: 'economy' });
+  const worn = s.buildings.filter((b) => b.kind === 'solar' && b.tier > 0 && b.cond < 55);
+  if (worn.length > 1 && !count(s, 'cellfab') && !s.buildings.some((b) => has(b.stock, 'cells') >= 1)) add({ id: 'cells', urg: 44, text: `${worn.length} placas gastadas y no hay células`, do: 'Fábrica de células', build: 'cellfab', x: worn[0].x, y: worn[0].y });
+  const none = s.buildings.filter((b) => b.why === 'Sin nadie' && b.staff === 0).length;
+  if (none > 1) add({ id: 'hands', urg: 38, text: `${none} edificios sin nadie dentro`, do: 'Repartir manos', panel: 'people' });
+  return l.sort((a, b) => b.urg - a.urg);
+}
+export const hours = (d: number) => (d < 1 ? `${Math.max(1, Math.round(d * 24))} h` : `${d.toFixed(1).replace('.', ',')} días`);
+
+/** A first path, for whoever has just arrived. Each one is done when the world says so, however you got there. */
+export interface Goal { id: string; text: string; why: string; build?: Kind | 'wall'; done: boolean; x?: number; y?: number }
+export function goals(s: State): Goal[] {
+  const has2 = (k: Kind, n: number) => s.buildings.filter((b) => b.kind === k && b.tier > 0).length >= n;
+  const night = s.nextWave - s.tick, soon = s.autoWaves && night > 0 ? ` Vienen en ${hours(night / DAY)}.` : '';
+  return [
+    { id: 'gap', text: 'Cierra los dos huecos del muro', why: `En la playa y al norte.${soon}`, build: 'wall', done: gaps(s) === 0 || gaps(s) <= planned(s), x: X(GAPS[0]), y: Y(GAPS[0]) },
+    { id: 'armory', text: 'Levanta una armería', why: 'Las torres tienen 14 disparos y nadie hace más.', build: 'armory', done: has2('armory', 1), x: 73, y: 60 },
+    { id: 'digester', text: 'Levanta un digestor', why: 'La depuradora deja lodo. Si rebosa, enferma a todos.', build: 'digester', done: has2('digester', 1) },
+    { id: 'pump', text: 'Pon una segunda bomba', why: 'En verano baja el canal y se pierde presión.', build: 'pump', done: has2('pump', 2), x: 72, y: 55 },
+    { id: 'green', text: 'Convierte tres edificios en vergel', why: 'Gastan menos, aguantan más y calman a la gente.', done: s.buildings.filter((b) => b.tier === 4).length >= 3 },
+    { id: 'year', text: 'Aguanta un año entero', why: 'Veinticuatro días, con su invierno.', done: s.tick > DAY * 24 },
+  ];
+}
+/** What the player gets for it, told once at the end of each day. */
+export function daily(s: State): string {
+  const f = (r: Res) => Math.round(has(s.flowIn, r) - has(s.flowOut, r));
+  const worst = (['water', 'meals', 'concrete', 'parts'] as Res[]).sort((a, b) => f(a) - f(b))[0];
+  return `${s.citizens.length} personas · apoyo ${Math.round(s.legitimacy)} % · ${f(worst) < 0 ? `${RES_INFO[worst].name.toLowerCase()} ${f(worst)} al día` : 'nada en números rojos'}`;
+}
+export const wallShare = (s: State) => { let a = 0, b = 0; for (let i = 0; i < s.wall.length; i++) if (s.wall[i]) { a += s.wallHp[i]; b += WALLS[s.wall[i]].hp; } return b ? a / b : 1; };

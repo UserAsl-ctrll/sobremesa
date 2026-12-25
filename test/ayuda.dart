@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sobremesa/aldea_pincel.dart' show Texturas;
 import 'package:sobremesa/memoria.dart';
 import 'package:sobremesa/sonido.dart';
 
@@ -46,13 +45,10 @@ Future<void> arrastra(WidgetTester t, String a, String b) async {
 }
 
 Future<void> cargaLetras() async {
-  for (final (f, a) in [('Jersey15', 'Jersey15'), ('Inter', 'Inter'), ('Delineante', 'Delineante'), ('Nunito', 'Nunito')]) {
+  for (final (f, a) in [('Jersey15', 'Jersey15'), ('Inter', 'Inter')]) {
     await (FontLoader(f)..addFont(Future.value(File('assets/fuentes/$a.ttf').readAsBytesSync().buffer.asByteData()))).load();
   }
   if (Platform.environment['FOTOS'] == null) return;
-  // Para las fotos hacen falta también los trazos y los dibujos del mapa.
-  TestWidgetsFlutterBinding.ensureInitialized();
-  await Texturas.carga();
   final f = File('/opt/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
   if (f.existsSync()) await (FontLoader('MaterialIcons')..addFont(Future.value(f.readAsBytesSync().buffer.asByteData()))).load();
 }

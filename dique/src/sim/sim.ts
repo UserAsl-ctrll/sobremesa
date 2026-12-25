@@ -1,0 +1,226 @@
+/** The heart: one step of time, and everything the player can order. No screen in sight. */
+import { DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, WALLS, type Bag, type Kind, type Res } from './data.ts';
+import { cannotUpgrade, heap, people, upgrade } from './agents.ts';
+import { batteryMax, grid, pipes, prices, produce, water } from './economy.ts';
+import { angry, beds, blockade, health, remember, society, zoneOf } from './society.ts';
+import { CANAL, D, SEA, X, Y, add, at, float, get, has, isWater, note, say, spend, unregister, use, type Building, type Citizen, type State } from './state.ts';
+import { ruin, threats } from './threat.ts';
+import { dayOf, hourOf, seasonOf } from './time.ts';
+import { cannotPlace, person, place, newWorld } from './world.ts';
+import { int, next } from './rng.ts';
+
+export function step(s: State) {
+  if (s.lost) return;
+  s.tick++;
+  const t = s.tick;
+  grid(s);
+  water(s);
+  produce(s, () => 1);
+  people(s);
+  threats(s);
+  if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); }
+  if (t % 30 === 0) { staff(s); health(s); wear(s); passAway(s); }
+  if (t % 60 === 0) for (let i = 0; i < N * N; i++) if (s.traffic[i]) s.traffic[i] = s.traffic[i] < 0.05 ? 0 : s.traffic[i] * 0.965;
+  if (t % 10 === 0) { for (const f of [s.flowIn, s.flowOut]) for (const r of Object.keys(f) as Res[]) f[r]! *= 1 - 10 / DAY; s.floats = s.floats.filter((f) => t - f.t < 40); }
+  if (t % DAY === Math.floor(DAY / 3)) payday(s);
+  if (t % DAY === Math.floor(DAY / 4)) dawn(s);
+  if (s.blackout > 0 && --s.blackout === 0) say(s, 'Vuelve la luz', 'good');
+  if (s.storm > 0 && --s.storm === 0) say(s, 'Pasa el temporal', 'good');
+}
+
+// ---------------------------------------------------------------- Who does what
+
+/** Hands go where the player asked; the rest fill the workplaces, first the ones with priority. */
+export function staff(s: State) {
+  const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), wantB = s.crew.build, wantG = s.crew.guard;
+  const count = (j: Citizen['job']) => l.filter((c) => c.job === j).length;
+  for (const [j, n] of [['haul', wantH], ['build', wantB], ['guard', wantG]] as const) {
+    let k = count(j);
+    while (k > n) { const c = l.filter((q) => q.job === j && !q.carry).pop(); if (!c) break; c.job = 'work'; c.act = 'idle'; c.path = []; c.task = null; k--; }
+    while (k < n) { const c = l.find((q) => q.job === 'work' && !q.work) ?? l.find((q) => q.job === 'work'); if (!c) break; c.job = j; c.work = 0; if (c.act === 'work' || c.act === 'idle') { c.act = 'idle'; c.path = []; } k++; }
+  }
+  const open = s.buildings.filter((b) => KIND[b.kind].slots && b.tier > 0 && b.mode === 'on').sort((a, b) => b.priority - a.priority || a.id - b.id);
+  for (const c of l) if (c.work && (c.job !== 'work' || !open.some((b) => b.id === c.work))) c.work = 0;
+  for (const b of open) {
+    const have = l.filter((c) => c.work === b.id);
+    for (let k = have.length; k < KIND[b.kind].slots; k++) {
+      const idle = l.filter((q) => q.job === 'work' && !q.work);
+      // With nobody free, an important place takes hands from a lesser one.
+      const c = idle.sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0] ?? (b.priority > 0 ? l.find((q) => q.work && get(s, q.work)!.priority < b.priority && (l.filter((z) => z.work === q.work).length > 1 || get(s, q.work)!.priority === 0)) : undefined);
+      if (!c) break;
+      c.work = b.id; if (c.act === 'work') { c.act = 'idle'; c.path = []; }
+    }
+  }
+  for (const b of s.buildings) b.staff = l.filter((c) => c.work === b.id).length;
+  for (const c of l) if (!get(s, c.home)) {
+    c.home = 0;
+    const near = s.buildings.filter((b) => b.tier > 0 && b.mode !== 'quarantine' && (KIND[b.kind].beds ?? 0) > l.filter((q) => q.home === b.id).length).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+    if (near) c.home = near.id;
+  }
+}
+
+// ---------------------------------------------------------------- Each morning
+
+function payday(s: State) {
+  let short = 0;
+  for (const c of s.citizens) {
+    const b = get(s, c.work), shop = b && KIND[b.kind].business ? b : null, w = s.wage, zone = s.policy[zoneOf(s, get(s, c.home))], tax = Math.min(0.6, s.tax + zone.tax);
+    let got = 0;
+    if (shop && shop.cash >= w) { shop.cash -= w; got = w; note(s, shop, 'Sueldos', -w); } else if (s.treasury >= w) { s.treasury -= w; got = w; }
+    if (!got) { remember(s, c, 'wage'); short++; continue; }
+    c.cash += got * (1 - tax); s.treasury += got * tax;
+  }
+  if (short) say(s, `${short} personas se quedan sin cobrar`, 'bad');
+  // What a business earns beyond a cushion comes back to the common till, and so does part of large savings.
+  for (const b of s.buildings) if (KIND[b.kind].business && b.cash > 120) { const k = (b.cash - 120) * 0.6; b.cash -= k; s.treasury += k; note(s, b, 'A la caja común', -k); }
+  for (const c of s.citizens) if (c.cash > 70) { const k = (c.cash - 70) * 0.35; c.cash -= k; s.treasury += k; }
+}
+export const foodDays = (s: State) => s.buildings.reduce((n, b) => n + has(b.stock, 'meals') + has(b.stock, 'rations') * 0.7, 0) / Math.max(1, s.citizens.length * 1.7);
+export const waterDays = (s: State) => s.buildings.reduce((n, b) => n + has(b.stock, 'water'), 0) / Math.max(1, s.citizens.length * 1.9);
+
+function dawn(s: State) {
+  const d = dayOf(s), q = seasonOf(s), free = beds(s) - s.citizens.length;
+  if ((d - 1) % 6 === 0 && d > 1) say(s, `Empieza ${SEASONS[q].name.toLowerCase()}`, 'info');
+  if (q === 3 && next(s) < 0.3) storm(s);
+  if (free > 0 && s.legitimacy > 55 && foodDays(s) > 0.5 && s.unrest.stage < 3) {
+    const n = Math.min(free, 1 + int(s, s.legitimacy > 75 ? 3 : 2));
+    for (let k = 0; k < n; k++) person(s, 62, 78);
+    say(s, n === 1 ? 'Llega una persona nueva' : `Llegan ${n} personas nuevas`, 'good', 62, 78);
+  }
+  for (const [k, ok, text] of [['week', d > 7, 'Una semana en pie'], ['forty', s.citizens.length >= 40, 'Ya son cuarenta'], ['green', s.buildings.filter((b) => b.tier === 4).length >= 3, 'Tres vergeles'], ['year', d > 24, 'Un año entero']] as const) if (ok && !s.done.includes(k)) { s.done.push(k); say(s, `Logro: ${text}`, 'good'); }
+}
+export function storm(s: State) {
+  s.storm = DAY * 0.6;
+  say(s, 'Temporal: menos sol, más viento y mar brava', 'bad');
+  // The surge reaches low ground near the sea unless there is a wall in front.
+  for (const b of [...s.buildings]) for (let d = 1; d < 9; d++) {
+    const i = at(Math.min(N - 1, b.x + b.w - 1 + d), b.y);
+    if (s.wall[i]) break;
+    if (s.ground[i] === SEA && s.elev[at(b.x, b.y)] <= 2) { b.hp = Math.max(1, b.hp - 60); float(s, b.x, b.y, 'Oleaje', 'bad'); break; }
+  }
+}
+
+// ---------------------------------------------------------------- Wear, growth and loss
+
+function wear(s: State) {
+  // An open sluice washes the sludge away; a full dam spills over what stands by the canal.
+  if (s.sluice === 2) for (const b of s.buildings) if (has(b.stock, 'sludge') > 0) use(s, b.stock, 'sludge', 0.35);
+  if (s.pond >= 100 && s.sluice < 2 && s.storm > 0) for (const b of s.buildings) if (b.tier > 0 && s.ground[at(b.x, b.y - 1)] === CANAL) { b.hp = Math.max(1, b.hp - 5); if (next(s) < 0.2) { float(s, b.x, b.y, 'Inundación', 'bad'); say(s, 'El canal se desborda: abre la compuerta', 'bad', b.x, b.y); } }
+  const growth = SEASONS[seasonOf(s)].growth, k = 30 / DAY;
+  for (const b of [...s.buildings]) {
+    if (b.kind === 'pile') { if (Object.values(b.stock).every((n) => n < 0.01)) { s.buildings.splice(s.buildings.indexOf(b), 1); unregister(s, b); } continue; }
+    if (b.tier === 0) continue;
+    if (b.kind === 'solar') b.cond = Math.max(0, b.cond - 3.2 * k * (s.storm > 0 ? 3 : 1));
+    if (b.tier >= 3 && !b.site) { const z = b.bio; b.bio = Math.min(100, b.bio + 11 * growth * k); if (z < 60 && b.bio >= 60 && b.tier === 3) say(s, `${KIND[b.kind].name}: ya puede ser vergel`, 'good', b.x, b.y); }
+    // Left alone, the green breaks the concrete.
+    if (b.tier === 4 && b.bio >= 100) b.hp = Math.max(1, b.hp - 12 * k);
+    else if (b.tier === 1) b.hp = Math.max(b.maxHp * 0.4, b.hp - 5 * k);
+  }
+}
+function passAway(s: State) {
+  for (const c of s.citizens.filter((q) => q.health <= 0)) {
+    if (c.carry) heap(s, Math.round(c.x), Math.round(c.y), { [c.carry.res]: c.carry.n });
+    s.treasury += c.cash; s.dead++;
+    s.citizens.splice(s.citizens.indexOf(c), 1);
+    say(s, `Muere ${c.name}`, 'bad', Math.round(c.x), Math.round(c.y));
+    for (const q of s.citizens) if (q.home === c.home || q.work === c.work && c.work) remember(s, q, 'death');
+  }
+  if (!s.citizens.length) { s.lost = true; say(s, 'No queda nadie', 'bad'); }
+}
+
+// ---------------------------------------------------------------- Orders. Each one returns why it cannot be done, or nothing.
+
+export function build(s: State, kind: Kind, x: number, y: number, turned = false): string {
+  const why = cannotPlace(s, kind, x, y, turned);
+  if (why) return why;
+  const b = place(s, kind, x, y, 0, turned);
+  s.works = s.works.filter((w) => D(s).occ[w.i] !== b.id);
+  return '';
+}
+export function lay(s: State, what: 'road' | 'wall' | 'gate' | 'raze', i: number, tier: number): string {
+  if (D(s).occ[i]) return 'Ya hay un edificio';
+  const wet = isWater(s, i);
+  if (wet && what !== 'road' && what !== 'raze') return 'Aquí hay agua';
+  if (s.ground[i] === SEA) return 'Demasiado hondo';
+  if (what === 'raze') { const had = s.works.length; s.works = s.works.filter((w) => w.i !== i); if (had !== s.works.length) return ''; if (!s.wall[i] && !s.road[i]) return 'Nada que quitar'; }
+  if (what === 'road') { if (tier === 5) { const e = s.elev[i]; if (wet || ![1, -1, N, -N].some((d) => s.elev[i + d] - e > 1 && s.elev[i + d] - e < 6)) return 'Va al pie de un desnivel'; } else tier = wet ? 4 : Math.min(tier, 3); if (s.wall[i] && !s.gate[i]) return 'Hay un muro'; if (s.road[i] === tier || (!wet && tier !== 5 && s.road[i] > tier)) return 'Ya está hecho'; }
+  if (what === 'wall' && s.wall[i] >= tier && !s.gate[i]) return 'Ya está hecho';
+  if (what === 'gate') { tier = Math.max(2, s.wall[i]); if (s.gate[i]) return 'Ya hay una puerta'; }
+  s.works = s.works.filter((w) => w.i !== i);
+  s.works.push({ id: s.id++, what, i, tier, by: 0 });
+  return '';
+}
+/** Gate tiles next to each other are one gate. */
+export function setGate(s: State, i: number, v: number) {
+  const seen = new Set<number>(), go = [i];
+  while (go.length) { const k = go.pop()!; if (seen.has(k) || !s.gate[k]) continue; seen.add(k); s.gate[k] = v; D(s).dirty.add(k); go.push(k + 1, k - 1, k + N, k - N); }
+}
+/** Pulls it down and leaves half of what it cost, plus what it held, on the ground. */
+export function salvage(s: State, b: Building): string {
+  if (b.kind === 'command') return 'La casa común no se toca';
+  const back: Bag = {};
+  if (b.tier > 0) for (const c of [KIND[b.kind].cost, ...UPGRADE.slice(2, b.tier + 1)]) for (const r of Object.keys(c) as Res[]) back[r] = has(back, r) + c[r]! / 2;
+  for (const r of Object.keys(back) as Res[]) { const n = Math.floor(back[r]!); if (n) { add(b.stock, r, n); spend(s, r, -n); } }
+  ruin(s, b);
+  return '';
+}
+/** Steps back one tier: half of what the last one cost comes out. */
+export function downgrade(s: State, b: Building): string {
+  if (b.site && b.tier > 0) { for (const r of Object.keys(b.site.got) as Res[]) add(b.stock, r, b.site.got[r]!); b.site = null; return ''; }
+  if (b.tier < 2) return 'No puede bajar más';
+  for (const r of Object.keys(UPGRADE[b.tier]) as Res[]) { const n = Math.floor(UPGRADE[b.tier][r]! / 2); if (n) { add(b.stock, r, n); spend(s, r, -n); } }
+  b.tier--; if (b.tier < 3) b.bio = 0; D(s).version++;
+  return '';
+}
+/** Takes what a shop has for the common store. It is quick, and those who see it remember. */
+export function requisition(s: State, b: Building): string {
+  const k = KIND[b.kind];
+  if (!k.business || !k.sells) return 'Solo se requisa a los negocios';
+  const h = s.buildings.find((q) => q.kind === 'command')!, r = k.sells.find((q) => has(b.stock, q) >= 1);
+  if (!r) return 'No le queda nada';
+  const c = s.citizens.find((q) => q.job === 'haul' && !q.carry && !q.task);
+  if (!c) return 'No hay nadie libre para llevarlo';
+  c.task = { kind: 'haul', from: b.id, to: h.id, res: r, n: Math.min(10, Math.floor(has(b.stock, r))), got: false }; c.act = 'haul'; c.path = [];
+  for (const q of s.citizens) if (q.work === b.id) remember(s, q, 'wage');
+  note(s, b, 'Requisado');
+  return '';
+}
+export { cannotUpgrade, upgrade, angry, TIERS, WALLS, batteryMax, hourOf, X, Y };
+
+export const FLEET = { cart: { parts: 8, conductors: 2 }, barge: { parts: 14, scrap: 20 } } as const;
+/** A new cart or barge, from what the common house has. */
+export function fleet(s: State, what: 'cart' | 'barge'): string {
+  const h = s.buildings.find((b) => b.kind === 'command')!, need = FLEET[what] as Bag, docks = s.buildings.filter((b) => b.kind === 'dock' && b.tier > 0);
+  const lack = (Object.keys(need) as Res[]).find((r) => has(h.stock, r) < need[r]!);
+  if (lack) return `Faltan ${RES_INFO[lack].name.toLowerCase()} en la casa común: ${Math.floor(has(h.stock, lack))} de ${need[lack]}`;
+  if (what === 'barge' && docks.length < 2) return 'Hacen falta dos muelles';
+  for (const r of Object.keys(need) as Res[]) use(s, h.stock, r, need[r]!);
+  if (what === 'cart') s.carts.push({ id: s.id++, x: h.x + 1, y: h.y + h.h, path: [], face: 1, moving: false, carry: null, task: null, charge: 100, charging: false });
+  else { const b = { ...s.barges[0], id: s.id++, cargo: {}, path: [], phase: 'load' as const, wait: 0, on: true }; s.barges.push(b); }
+  return '';
+}
+
+// ---------------------------------------------------------------- Saving
+
+const ARRAYS = ['elev', 'ground', 'tree', 'road', 'wall', 'gate', 'zone'] as const;
+/** Runs of equal values: a map of 16,384 tiles fits in a few KB. */
+const pack = (a: Uint8Array) => { const o: number[] = []; for (let i = 0; i < a.length;) { let k = i; while (k < a.length && a[k] === a[i]) k++; o.push(a[i], k - i); i = k; } return o; };
+const unpack = (l: number[]) => { const a = new Uint8Array(N * N); let i = 0; for (let k = 0; k < l.length; k += 2) { a.fill(l[k], i, i + l[k + 1]); i += l[k + 1]; } return a; };
+const sparse = (a: Float32Array) => { const o: number[] = []; a.forEach((v, i) => { if (v) o.push(i, v); }); return o; };
+const dense = (l: number[]) => { const a = new Float32Array(N * N); for (let k = 0; k < l.length; k += 2) a[l[k]] = l[k + 1]; return a; };
+export function save(s: State): string {
+  const o: Record<string, unknown> = { ...s, floats: [] };
+  for (const k of ARRAYS) o[k] = pack(s[k]);
+  o.wallHp = sparse(s.wallHp); o.traffic = sparse(s.traffic);
+  return JSON.stringify(o);
+}
+export function load(text: string): State {
+  const o = JSON.parse(text);
+  if (o?.v !== 1 || !Array.isArray(o.elev) || !Array.isArray(o.citizens)) throw new Error('Esto no es una partida de Dique');
+  for (const k of ARRAYS) o[k] = unpack(o[k]);
+  o.wallHp = dense(o.wallHp); o.traffic = dense(o.traffic);
+  return o as State;
+}
+
+/** A new world that is already under way: everyone has a job and somewhere to go. */
+export function begin(seed: number): State { const s = newWorld(seed); for (let i = 0; i < 60; i++) step(s); return s; }

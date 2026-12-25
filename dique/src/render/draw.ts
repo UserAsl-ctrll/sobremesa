@@ -1,0 +1,257 @@
+/** Paints the world. It reads the simulation and never writes to it. */
+import { CHUNK, KIND, N, RES_INFO, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
+import { hash } from '../sim/rng.ts';
+import { CANAL, D, PAVE, ROCK, SEA, X, Y, at, get, has, inside, type Building, type Mover, type State } from '../sim/state.ts';
+import { angry } from '../sim/society.ts';
+import { seasonOf, sunOf } from '../sim/time.ts';
+import { impacts, shots } from '../sim/threat.ts';
+import { pressure, windOf } from '../sim/economy.ts';
+import { Camera, LIFT, project } from './camera.ts';
+import { PIECE_H, PIECE_W, piece, pieceAt, shore, slope } from './ground.ts';
+import { LIVE, ROOF_MILL, barge, building, cart, fence, rock, scaffold, stairs, tree, turned, wall } from './models.ts';
+import { rgb, sprite, type Painter, type RGB, type Sprite } from './paint.ts';
+import { FIG, crown, diamond, figure, wire, type Pose } from './sprites.ts';
+
+export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense';
+export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'tile'; id: number } | null;
+export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; still: boolean }
+
+const TIP: Record<string, string> = { good: '#CFF2B0', bad: '#FFB39A', info: '#F5F3EA' };
+const spin = [0, 1, 2];
+
+export class Renderer {
+  cam = new Camera();
+  ctx: CanvasRenderingContext2D;
+  dpr = 1; most = 3;
+  private pieces = new Map<string, HTMLCanvasElement>();
+  private roads: Uint8Array | null = null;
+  private rows: { iso: number[][]; top: number[][] } = { iso: [], top: [] };
+  private seen: State | null = null;
+  private version = -1; private season = -1;
+  private was = new Map<number, [number, number]>();
+  private old: HTMLCanvasElement | null = null; private turned = -1e9;
+  /** For tests and for the curious: how long the last frame took. */
+  ms = 0;
+  constructor(public el: HTMLCanvasElement) { this.ctx = el.getContext('2d', { alpha: false })!; }
+
+  resize() {
+    this.dpr = Math.min(this.most, window.devicePixelRatio || 1);
+    const w = Math.round(this.el.clientWidth * this.dpr), h = Math.round(this.el.clientHeight * this.dpr);
+    if (this.el.width !== w || this.el.height !== h) { this.el.width = w; this.el.height = h; }
+    this.cam.w = w; this.cam.h = h;
+  }
+  /** Turns between the two cameras, fading from the old picture so the eye does not lose its place. */
+  turn(now: number, still: boolean) {
+    if (!still) { const c = document.createElement('canvas'); c.width = this.el.width; c.height = this.el.height; c.getContext('2d')!.drawImage(this.el, 0, 0); this.old = c; this.turned = now; }
+    this.cam.view = this.cam.view === 'iso' ? 'top' : 'iso';
+  }
+  /** Remembers where everyone was, to move them smoothly between two steps. */
+  mark(s: State) { this.was.clear(); for (const l of [s.citizens, s.carts, s.barges, s.foes]) for (const m of l) this.was.set(m.id, [m.x, m.y]); }
+
+  private sync(s: State) {
+    const d = D(s), season = seasonOf(s);
+    if (this.seen !== s || this.season !== season) { this.pieces.clear(); this.seen = s; this.season = season; this.roads = s.road.slice(); this.version = -1; d.dirty.clear(); }
+    if (d.dirty.size) {
+      for (const i of d.dirty) {
+        if (this.roads![i] === s.road[i]) continue;
+        this.roads![i] = s.road[i];
+        for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = X(i) + u, y = Y(i) + v; if (inside(x, y)) for (const w of ['iso', 'top']) this.pieces.delete(`${w}${(x / CHUNK) | 0},${(y / CHUNK) | 0}`); }
+      }
+      d.dirty.clear(); this.version = -1;
+    }
+    if (this.version === d.version) return;
+    this.version = d.version;
+    const iso: number[][] = Array.from({ length: N * 4 }, () => []), top: number[][] = Array.from({ length: N * 4 }, () => []);
+    for (let i = 0; i < N * N; i++) if (s.wall[i] || s.road[i] === 5 || (s.tree[i] && !s.road[i] && !d.occ[i]) || this.edge(s, i)) { iso[(X(i) + Y(i)) * 2].push(i); top[Y(i) * 2].push(i); }
+    // Buildings go in as negative ids.
+    for (const b of s.buildings) { iso[(b.x + b.y) * 2 + b.w + b.h - 2].push(-b.id); top[(b.y + b.h - 1) * 2].push(-b.id); }
+    this.rows = { iso, top };
+  }
+  /** A drop inside the walls that asks for a fence: 1 to the east, 2 to the south. */
+  private edge(s: State, i: number): number {
+    const x = X(i), y = Y(i); if (x < 44 || x > 86 || y < 41 || y > 73 || s.ground[i] >= PAVE || s.road[i] || D(s).occ[i] || s.wall[i]) return 0;
+    const low = (j: number) => s.elev[i] - s.elev[j] > 2 && s.road[j] !== 5 && s.ground[j] !== CANAL; return low(i + 1) ? 1 : low(i + N) ? 2 : 0;
+  }
+  spriteOf(s: State, b: Building): Sprite {
+    const v = this.cam.view, k = KIND[b.kind];
+    if (b.tier === 0) { const q = Math.round((b.site!.progress / b.site!.work) * 4) / 4; return sprite(`site${b.w}${b.h}${q}`, v, b.w, b.h, 60, (p) => scaffold(p, b.w, b.h, q)); }
+    const bio = b.tier >= 3 ? Math.round(b.bio / 25) * 25 : 0, up = !!b.site;
+    return sprite(`${b.kind}${b.tier}${bio}${up}${b.turned}`, v, b.w + (b.kind === 'dock' ? 1 : 0), b.h, 72, (p) => { building(b.turned ? turned(p) : p, b.kind, b.tier, bio, k.w, k.h, v === 'iso'); if (up) scaffold(p, b.w, b.h, 0.5, false); });
+  }
+  private diamond(color: string, line = false) { return diamond(this.cam.view, color, line); }
+  /** Height under a point: flat on its tile, sloping on ramps and steps. */
+  private z(s: State, x: number, y: number) {
+    if (this.cam.view === 'top') return 0;
+    const u = Math.max(0, Math.min(N - 1, Math.round(x))), v = Math.max(0, Math.min(N - 1, Math.round(y))), i = at(u, v), e = s.elev[i], up = (j: number) => s.elev[j] - e;
+    if (s.road[i] === 5) { if (up(i - 1) > 1) return e + up(i - 1) * Math.max(0, Math.min(1, 0.5 - (x - u))); if (up(i - N) > 1) return e + up(i - N) * Math.max(0, Math.min(1, 0.5 - (y - v))); }
+    return slope(s, u, v, x - u, y - v);
+  }
+  private place(s: State, m: { id: number; x: number; y: number }, k: number): [number, number] { const o = this.was.get(m.id); return o && Math.abs(o[0] - m.x) + Math.abs(o[1] - m.y) < 2 ? [o[0] + (m.x - o[0]) * k, o[1] + (m.y - o[1]) * k] : [m.x, m.y]; }
+
+  draw(s: State, k: number, now: number, look: Look) {
+    const t0 = performance.now(), g = this.ctx, cam = this.cam, v = cam.view, iso = v === 'iso', Z = cam.zoom, L = cam.left, T = cam.top;
+    this.sync(s);
+    g.imageSmoothingEnabled = false;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#2C5566'; g.fillRect(0, 0, cam.w, cam.h);
+    g.setTransform(Z, 0, 0, Z, -L * Z, -T * Z);
+    const R = L + cam.w / Z, B = T + cam.h / Z, on = (x: number, y: number, m = 40) => x > L - m && x < R + m && y > T - m && y < B + m + (iso ? 60 : 0);
+    // ---- Ground
+    const pw = iso ? PIECE_W : 256, ph = iso ? PIECE_H : 256, C8 = N / CHUNK;
+    for (let d = 0; d < C8 * 2; d++) for (let cx = 0; cx < C8; cx++) {
+      const cy = d - cx; if (cy < 0 || cy >= C8) continue;
+      const [x, y] = pieceAt(v, cx, cy); if (x > R || y > B || x + pw < L || y + ph < T) continue;
+      const key = `${v}${cx},${cy}`; let p = this.pieces.get(key);
+      if (!p) { p = piece(s, v, cx, cy, this.season); this.pieces.set(key, p); }
+      g.drawImage(p, x, y);
+    }
+    // ---- Visible tiles: water that moves, and whatever the overlay says
+    const [cxt, cyt] = [Math.round(cam.x), Math.round(cam.y)], span = iso ? Math.ceil(Math.max(cam.w / Z / 32 + cam.h / Z / 16, 4)) + 8 : Math.ceil(Math.max(cam.w, cam.h) / Z / 32) + 3, beat = Math.floor(now / 420);
+    const each = (f: (i: number, x: number, y: number) => void) => { for (let y = Math.max(0, cyt - span); y <= Math.min(N - 1, cyt + span); y++) for (let x = Math.max(0, cxt - span); x <= Math.min(N - 1, cxt + span); x++) { const i = at(x, y), p = project(v, x, y, s.elev[i]); if (on(p[0], p[1], 20)) f(i, p[0], p[1]); } };
+    const tile = (x: number, y: number, c: string, a: number, line = false) => { g.globalAlpha = a; g.drawImage(this.diamond(c, line), x - 17, y - 9); g.globalAlpha = 1; };
+    const flow = look.still ? 0 : now / 1000, deep = shore(s);
+    each((i, x, y) => {
+      if (s.ground[i] < CANAL || s.road[i] === 4) return; const h = hash(X(i), Y(i), 21);
+      if (s.ground[i] === SEA) {
+        const f = (beat * (look.still ? 0 : 1) + Math.floor(h * 13)) % 13; if (f > 5) return; const w = [4, 8, 11, 11, 8, 4][f], px = Math.round(x - 8 + h * 10), py = Math.round(y - 4 + ((h * 37) % 7));
+        g.fillStyle = deep[i] < 3 ? '#A5E6DF' : '#58B6C4'; g.fillRect(px, py, w, 1); g.fillRect(px - 2, py + 1, 2, 1); g.fillRect(px + w, py + 1, 3, 1);
+      } else if (iso) {
+        g.fillStyle = '#C9F1F0'; for (let k = 0; k < 2; k++) { const t = (flow * 1.4 + h + k / 2) % 1, a = (t - 0.5) * 16, b = ((h * 29 + k * 7) % 12) - 6; g.fillRect(Math.round(x + a - b), Math.round(y + (a + b) / 2), 3, 1); }
+        const drop = (s.elev[i] - (s.elev[i + 1] ?? 0)) * LIFT;
+        if (s.ground[i + 1] >= CANAL && drop > 6) for (let k = 0; k < 9; k++) { const t = (flow * 1.7 + hash(k, i, 3)) % 1, b = k * 1.7; g.fillStyle = k % 3 ? '#F2FCFB' : '#7FD4DC'; g.fillRect(Math.round(x + 15 - b), Math.round(y + b / 2 + t * (drop - 6)), 2, 6); if (k % 2) { g.fillStyle = '#F2FCFB'; g.fillRect(Math.round(x + 13 - b + Math.sin(flow * 9 + k) * 3), Math.round(y + b / 2 + drop - 1 + (k % 3)), 3, 2); } }
+      }
+    });
+    if (look.overlay === 'zones') each((i, x, y) => { if (s.zone[i]) tile(x, y, ZONES[s.zone[i]].color, 0.42); });
+    if (look.overlay === 'traffic') each((i, x, y) => { const q = s.traffic[i]; if (q > 0.6) tile(x, y, q > 16 ? '#E8442A' : q > 7 ? '#F2A900' : '#7CC4D8', Math.min(0.75, 0.25 + q / 30)); });
+    if (look.overlay === 'unrest') for (const c of s.citizens) { const h = get(s, c.home) ?? c, p = project(v, Math.round(c.x), Math.round(c.y), s.elev[at(Math.round(c.x), Math.round(c.y))]); tile(p[0], p[1], c.grief > 24 ? '#E8442A' : c.grief > 10 ? '#F2A900' : '#9ED27A', 0.5); void h; }
+    if (look.overlay === 'defense') { for (const b of s.buildings) if (b.kind === 'tower' && b.tier) each((i, x, y) => { if (Math.hypot(X(i) - b.x, Y(i) - b.y) < 7.5) tile(x, y, has(b.stock, 'ammo') >= 1 ? '#7CC4D8' : '#E8442A', 0.16); }); }
+    // Work waiting for hands
+    for (const w of s.works) { const p = project(v, X(w.i), Y(w.i), s.elev[w.i]); if (on(p[0], p[1])) { const c = w.what === 'raze' ? '#E8442A' : '#F2A900'; tile(p[0], p[1], c, 0.3 + 0.12 * Math.sin(now / 300)); tile(p[0], p[1], c, 0.9, true); } }
+    if (look.ghost && !look.ghost.kind) for (const i of look.ghost.tiles) { const p = project(v, X(i), Y(i), s.elev[i]); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 0.5); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 1, true); }
+    this.foot(s, look, tile);
+
+    // ---- Everything that stands, from back to front
+    const rows = iso ? this.rows.iso : this.rows.top, move: { r: number; f: () => void }[] = [], lights: [HTMLCanvasElement, number, number][] = [], row = (x: number, y: number) => Math.round((iso ? x + y : y) * 2);
+    const night = 1 - Math.min(1, sunOf(s) * 2.2), D0 = D(s);
+    const stand = (q: Sprite, x: number, y: number) => { g.drawImage(q.img, x - q.ox, y - q.oy); if (q.lit && night > 0.25) lights.push([q.lit, x - q.ox, y - q.oy]); };
+    for (const c of s.citizens) {
+      const [x, y] = this.place(s, c, k), p = project(v, x, y, this.z(s, x, y));
+      if (!on(p[0], p[1], 16)) continue;
+      const b = get(s, c.target);
+      if (!c.path.length && b && (c.act === 'rest' || (c.act === 'work' && !['quarry', 'scrapyard', 'greenhouse', 'dock'].includes(b.kind)))) continue;
+      const suit = angry(c) ? 'angry' : c.job === 'work' ? 'work' : c.job, load = c.carry ? RES_INFO[c.carry.res].color : null, step = Math.floor(now / 130 + c.id) % 4;
+      const busy = (c.act === 'work' || c.act === 'build' || c.act === 'fix') && !c.path.length;
+      const pose: Pose = c.moving && !look.still ? (['a', 'b', 'c', 'b'] as const)[step] : busy ? (step < 2 ? 'work1' : 'work2') : c.act === 'rest' ? 'sit' : 'a';
+      move.push({ r: row(x, y), f: () => {
+        const px = Math.round(p[0]), py = Math.round(p[1]);
+        if (iso) { g.globalAlpha = 0.25; g.fillStyle = '#1C1F24'; g.fillRect(px - 5, py - 1, 10, 3); g.globalAlpha = 1; g.drawImage(figure(suit, pose, c.face, load, c.sick > 0), px - FIG.ox, py - FIG.oy); } else g.drawImage(crown(suit, c.face, load), px - 8, py - 6);
+        if ((c.act === 'protest' || c.act === 'riot') && iso) { g.fillStyle = '#1C1F24'; g.fillRect(px + 5, py - 26, 1, 16); g.fillRect(px, py - 28, 12, 7); g.fillStyle = c.act === 'riot' ? '#E85D1A' : '#EAEAE6'; g.fillRect(px + 1, py - 27, 10, 5); }
+        if (look.pick?.type === 'citizen' && look.pick.id === c.id) { g.fillStyle = '#F2A900'; const o = Math.round(Math.sin(now / 180)); g.fillRect(px - 2, py - 25 + o, 5, 2); g.fillRect(px - 1, py - 23 + o, 3, 1); g.fillRect(px, py - 22 + o, 1, 1); }
+      } });
+    }
+    const vehicle = (m: Mover | State['barges'][number], make: (p: Painter, l: RGB | null) => void, name: string, load: Res | undefined, dx: number, dy: number) => {
+      const [x, y] = this.place(s, m, k), e = m.path.length ? Math.abs(X(m.path[0]) - m.x) >= Math.abs(Y(m.path[0]) - m.y) : true, q = sprite(`${name}${e}${load}`, v, 3, 3, 30, (P) => make(e ? P : turned(P), load ? rgb(RES_INFO[load].color) : null)), p = project(v, x - (e ? dx : dy) / 16, y - (e ? dy : dx) / 16, name === 'barge' ? 0 : this.z(s, x, y));
+      if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => stand(q, Math.round(p[0]), Math.round(p[1]) + (name === 'barge' && !look.still ? Math.round(Math.sin(now / 700)) : 0)) });
+    };
+    for (const c of s.carts) vehicle(c, cart, 'cart', c.carry?.res, 8, 8);
+    for (const c of s.barges) vehicle(c, barge, 'barge', (Object.keys(c.cargo) as Res[])[0], 22, 8);
+    for (const f of s.foes) { const [x, y] = this.place(s, f, k), p = project(v, x, y, this.z(s, x, y)); if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => { g.drawImage(wire(f.profile, look.still ? 0 : Math.floor(now / 90 + f.id) % 6, v), Math.round(p[0]) - 14, Math.round(p[1]) - 24); if (f.hp < f.maxHp) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - 7, p[1] + 5, 14, 3); g.fillStyle = '#FF5A4E'; g.fillRect(p[0] - 6, p[1] + 6, 12 * Math.max(0, f.hp / f.maxHp), 1); } } }); }
+    move.sort((a, b) => a.r - b.r);
+    let m = 0;
+    const flash = new Map(impacts.filter((q) => s.tick - q.t < 4).map((q) => [q.i, 1])), sway = look.still ? 0 : now / 1000;
+    const mid = row(cam.x, cam.y), reach = iso ? Math.ceil(cam.h / Z / 8) * 2 + 70 : Math.ceil(cam.h / Z / 16) * 2 + 12;
+    for (let r = Math.max(0, mid - reach); r <= Math.min(rows.length - 1, mid + reach); r++) {
+      for (const i of rows[r]) {
+        if (i < 0) {
+          const b = get(s, -i); if (!b) continue;
+          const p = project(v, b.x - 0.5, b.y - 0.5, s.elev[at(b.x, b.y)]); if (!on(p[0], p[1], 90)) continue;
+          const q = this.spriteOf(s, b); stand(q, p[0], p[1]); this.alive(s, b, p[0], p[1], sway, look);
+          if (look.overlay === 'water' && b.tier && (KIND[b.kind].recipes || b.kind === 'habitat')) { const h = pressure(s, b); this.badge(p[0] + (iso ? (b.w - b.h) * 8 : b.w * 8), p[1], h > 0.7 ? '#5CC6D2' : h > 0.4 ? '#F2A900' : '#E8442A'); }
+          else if (look.overlay === 'power' && KIND[b.kind].power + (KIND[b.kind].gen ?? 0) > 0 && b.tier) this.badge(p[0] + (iso ? (b.w - b.h) * 8 : b.w * 8), p[1] + (iso ? 0 : b.h * 8 - 4), KIND[b.kind].gen ? '#CFF2B0' : b.power > 0.9 ? '#7CC4D8' : b.power > 0.3 ? '#F2A900' : '#E8442A');
+          else if (b.why && b.why !== 'En pausa' && !b.why.startsWith('Lleno') && Math.floor(now / 600) % 3 && !look.ghost) this.badge(p[0] + (iso ? (b.w - b.h) * 8 : b.w * 8), p[1] - (iso ? 34 : -4), '#E85D1A');
+        } else {
+          const x = X(i), y = Y(i), p = project(v, x - 0.5, y - 0.5, s.elev[i]); if (!on(p[0], p[1])) continue;
+          if (s.wall[i]) {
+            const j = +(y > 0 && s.wall[i - N] > 0) | (+(s.wall[i + 1] > 0) << 1) | (+(s.wall[i + N] > 0) << 2) | (+(s.wall[i - 1] > 0) << 3), hp = s.wallHp[i] / WALLS[s.wall[i]].hp, hurt = hp < 0.3 ? 2 : hp < 0.65 ? 1 : 0, gt = s.gate[i];
+            const q = sprite(`wall${s.wall[i]}${j}${gt}${hurt}`, v, 1, 1, 40, (P) => wall(P, s.wall[i], j, gt, hurt)); stand(q, p[0], p[1]);
+            if (flash.has(i)) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.8; g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+            if (look.overlay === 'defense' || flash.has(i)) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - (iso ? 5 : -3), p[1] - (iso ? 22 : -7), 10, 3); g.fillStyle = hp > 0.65 ? '#CFF2B0' : hp > 0.3 ? '#F2A900' : '#E8442A'; g.fillRect(p[0] - (iso ? 4 : -4), p[1] - (iso ? 21 : -8), Math.round(8 * hp), 1); }
+          } else if (s.road[i] === 5) { const west = s.elev[i - 1] - s.elev[i] > 1, up = Math.max(0, (west ? s.elev[i - 1] : s.elev[i - N]) - s.elev[i]) * LIFT, q = sprite(`steps${west}${up}`, v, 1, 1, 70, (P) => stairs(P, west, up)); g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); }
+          else {
+            if (s.tree[i]) { const n = s.ground[i] === ROCK ? 7 + (Math.floor(hash(x, y, 8) * 3)) : Math.floor(hash(x, y, 8) * 9), q = sprite(`tree${n}${this.season}`, v, 1, 1, 60, (P) => (n > 6 ? rock(P, n) : tree(P, n, this.season))); g.drawImage(q.img, p[0] - q.ox + (n % 3) * 2 - 2, p[1] - q.oy + (n % 2)); }
+            const f = this.edge(s, i); if (f) { const q = sprite(`fence${f}`, v, 1, 1, 14, (P) => fence(P, f === 1)); g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); }
+          }
+        }
+      }
+      while (m < move.length && move[m].r <= r) move[m++].f();
+    }
+    if (look.ghost?.kind) { const i = look.ghost.tiles[0], kd = KIND[look.ghost.kind], q = sprite(`${look.ghost.kind}20false${look.ghost.turned}`, v, 4, 4, 72, (P) => building(look.ghost!.turned ? turned(P) : P, look.ghost!.kind!, 2, 0, kd.w, kd.h, false)), p = project(v, X(i) - 0.5, Y(i) - 0.5, s.elev[i]); g.globalAlpha = 0.6; g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); g.globalAlpha = 1; }
+    for (const q of shots) if (s.tick - q.t < 3) { const a = project(v, q.x, q.y, this.z(s, q.x, q.y)), b = project(v, q.u, q.v, this.z(s, q.u, q.v)), l = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); g.fillStyle = '#FFE7A0'; for (let i = 0; i < l; i += 3) g.fillRect(Math.round(a[0] + ((b[0] - a[0]) * i) / l), Math.round(a[1] - (iso ? 38 : 0) + ((b[1] - a[1] + (iso ? 32 : 0)) * i) / l), 2, 1); }
+
+    // ---- Light and weather
+    if (night > 0 || s.storm > 0) {
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = s.storm > 0 && night < 0.6 ? '#9FB0C0' : '#5B6CA6'; g.globalAlpha = s.storm > 0 ? Math.max(0.7, night * 0.8) : night * 0.8; g.fillRect(L, T, cam.w / Z + 1, cam.h / Z + 1); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      const live = !s.blackout && s.grid.ratio > 0.25;
+      if (live) for (const [i, x, y] of lights) g.drawImage(i, x, y);
+      // Lamps along the roads
+      if (live && night > 0.3) each((i, x, y) => { if (s.road[i] >= 2 && (X(i) * 3 + Y(i) * 5) % 13 === 0 && !D0.occ[i]) { tile(x, y, '#FFD98A', 0.22); g.fillStyle = '#FFE9B8'; g.fillRect(x - 1, y - (iso ? 9 : 1), 2, 2); } });
+    }
+    if ((s.storm > 0 || (this.season === 3 && !look.still)) && !look.still) {
+      const snow = this.season === 3 && s.storm <= 0; g.fillStyle = snow ? '#FFFFFF' : '#C9DCE6'; g.globalAlpha = snow ? 0.8 : 0.5;
+      for (let i = 0; i < (snow ? 60 : 150); i++) { const w = cam.w / Z, h = cam.h / Z, sp = snow ? 14 : 260, x = (hash(i, 1, 5) * w + (snow ? Math.sin(now / 900 + i) * 6 : -now / 9)) % w, y = (hash(i, 2, 5) * h + (now / 1000) * sp) % h; g.fillRect(Math.round(L + (x < 0 ? x + w : x)), Math.round(T + y), 1, snow ? 1 : 5); }
+      g.globalAlpha = 1;
+    }
+    this.words(s, k);
+    if (s.tick - s.alarm < 40 && s.alarm && s.foes.length) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5 * (0.5 + 0.5 * Math.sin(now / 120)); g.strokeStyle = '#E8442A'; g.lineWidth = 8 * this.dpr; g.strokeRect(0, 0, cam.w, cam.h); g.globalAlpha = 1; }
+    if (this.old && now - this.turned < 260) { g.setTransform(1, 0, 0, 1, 0, 0); const a = (now - this.turned) / 260; g.globalAlpha = 1 - a; const y = cam.h * 0.5 * a * 0.25; g.drawImage(this.old, 0, -y, cam.w, cam.h + y * 2); g.globalAlpha = 1; } else this.old = null;
+    this.ms = performance.now() - t0;
+  }
+  /** Corners around what is selected, and the way it is going. */
+  private foot(s: State, look: Look, tile: (x: number, y: number, c: string, a: number, line?: boolean) => void) {
+    const q = look.pick, v = this.cam.view; if (!q) return;
+    const put = (x: number, y: number, c = '#F2A900', a = 0.9) => { const p = project(v, x, y, s.elev[at(x, y)]); tile(p[0], p[1], c, a * 0.4); tile(p[0], p[1], c, a, true); };
+    if (q.type === 'building') { const b = get(s, q.id); if (b) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) put(x, y); }
+    else if (q.type === 'tile') put(X(q.id), Y(q.id));
+    else { const m = [...s.citizens, ...s.carts, ...s.barges].find((c) => c.id === q.id); if (m) { for (const i of m.path) { const p = project(v, X(i), Y(i), s.elev[i]); this.ctx.fillStyle = '#F2A900'; this.ctx.fillRect(p[0] - 1, p[1] - 1, 3, 2); } if (q.type !== 'citizen') put(Math.round(m.x), Math.round(m.y)); } }
+  }
+  private badge(x: number, y: number, c: string) { const g = this.ctx; g.fillStyle = '#1C1F24'; g.fillRect(x - 4, y - 5, 8, 9); g.fillStyle = c; g.fillRect(x - 3, y - 4, 6, 7); g.fillStyle = '#1C1F24'; g.fillRect(x - 1, y - 3, 2, 3); g.fillRect(x - 1, y + 1, 2, 1); }
+  /** Smoke, blades and sparks: small proof that something is running. */
+  private alive(s: State, b: Building, x: number, y: number, t: number, look: Look) {
+    const g = this.ctx, iso = this.cam.view === 'iso', u = (q: number[]): [number, number] => { const a = b.turned ? q[1] : q[0], c = b.turned ? q[0] : q[1]; return iso ? [x + a - c, y + (a + c) / 2 - q[2]] : [x + a, y + c]; }, l = LIVE[b.kind], roof = ROOF_MILL[b.kind];
+    if (b.tier) for (const q of [...(l?.spin ?? []), ...(roof && b.tier >= 3 ? [roof] : [])]) {
+      const [cx, cy] = u(q), big = b.kind === 'turbine' ? 13 : 8, w = look.still ? b.id : t * windOf(s) * 5 + b.id;
+      for (const c of ['#3A3B3E', '#F6F3EA']) { g.fillStyle = c; for (const i of spin) for (let r = 1; r < big; r++) { const a = w + (i * Math.PI * 2) / 3, o = c === '#3A3B3E' ? 1 : 0; g.fillRect(Math.round(cx + Math.cos(a) * r * (iso ? 0.8 : 1)) - o, Math.round(cy + Math.sin(a) * r) - o, 2 + o * 2 - +(r > big * 0.6), 2 + o * 2 - +(r > big * 0.6)); } }
+    }
+    if (look.still || b.eff <= 0.05 || !b.tier) return;
+    for (const q of l?.smoke ?? []) { const from = u(q); for (let i = 0; i < 4; i++) { const a = (t * 0.35 + i / 4 + (b.id % 7) / 7) % 1, r = 2 + Math.round(a * 4); g.globalAlpha = 0.6 * (1 - a); g.fillStyle = b.kind === 'generator' ? '#4A4E54' : '#F1EDE2'; g.fillRect(Math.round(from[0] + Math.sin(a * 5 + i) * 2 + a * 9 - r / 2), Math.round(from[1] - a * 24), r, r - 1); } }
+    g.globalAlpha = 1;
+  }
+  /** Little words that say what has just happened, where it happened. */
+  private words(s: State, k: number) {
+    const g = this.ctx, d = this.dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.font = `600 ${13 * d}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round';
+    const used: number[][] = [];
+    for (const f of s.floats.slice(-14)) {
+      const a = (s.tick - f.t + k) / 26; if (a >= 1) continue;
+      const p = this.cam.screen(f.x, f.y, this.z(s, Math.max(0, f.x), Math.max(0, f.y))); let y = p[1] - (24 + a * 26) * d;
+      while (used.some((q) => Math.abs(q[0] - p[0]) < 80 * d && Math.abs(q[1] - y) < 15 * d)) y -= 15 * d;
+      used.push([p[0], y]);
+      g.globalAlpha = a > 0.7 ? (1 - a) / 0.3 : 1; g.lineWidth = 4 * d; g.strokeStyle = '#1C1F24'; g.strokeText(f.text, p[0], y); g.fillStyle = TIP[f.tone]; g.fillText(f.text, p[0], y);
+    }
+    g.globalAlpha = 1;
+  }
+  /** What is under the finger: people and vehicles first, then buildings by their real shape, then the ground. */
+  hit(s: State, sx: number, sy: number): Pick {
+    const v = this.cam.view, px = sx / this.cam.zoom + this.cam.left, py = sy / this.cam.zoom + this.cam.top, slack = Math.max(8, (18 * this.dpr) / this.cam.zoom);
+    let best: Pick = null, d = slack;
+    const try_ = (type: 'citizen' | 'cart' | 'barge', m: { id: number; x: number; y: number }, up: number) => { const p = project(v, m.x, m.y, this.z(s, m.x, m.y)), e = Math.hypot(p[0] - px, p[1] - (v === 'iso' ? up : 0) - py); if (e < d) { d = e; best = { type, id: m.id }; } };
+    for (const c of s.citizens) { const b = get(s, c.target); if (!c.path.length && b && (c.act === 'rest' || c.act === 'work')) continue; try_('citizen', c, 8); }
+    for (const c of s.carts) try_('cart', c, 4);
+    for (const c of s.barges) try_('barge', c, 4);
+    if (best && d < 9) return best;
+    const l = [...s.buildings].sort((a, b) => b.x + b.y + (b.w + b.h) / 2 - a.x - a.y - (a.w + a.h) / 2);
+    for (const b of l) { const p = project(v, b.x - 0.5, b.y - 0.5, s.elev[at(b.x, b.y)]), q = this.spriteOf(s, b), x = Math.floor(px - p[0] + q.ox), y = Math.floor(py - p[1] + q.oy); if (x >= 0 && y >= 0 && x < q.img.width && y < q.img.height && q.mask[y * q.img.width + x]) return { type: 'building', id: b.id }; }
+    if (best) return best;
+    const i = this.cam.pick(s, sx, sy); if (i < 0) return null;
+    const o = D(s).occ[i]; return o ? { type: 'building', id: o } : { type: 'tile', id: i };
+  }
+}

@@ -1,0 +1,132 @@
+/** All the numbers of the game. To add a building: one entry in KIND, and its look in render/models.ts. */
+export const N = 128, CHUNK = 16;
+/** 10 ticks are one second at 1x. A day is two minutes. */
+export const DAY = 1200, SEASON_DAYS = 6;
+
+export const RES = ['scrap', 'stone', 'biomass', 'rawWater', 'ore', 'conductors', 'concrete', 'water', 'cells', 'biofuel', 'rations', 'meals', 'parts', 'medkits', 'ammo', 'sludge'] as const;
+export type Res = (typeof RES)[number];
+export type Bag = Partial<Record<Res, number>>;
+
+export const RES_INFO: Record<Res, { name: string; price: number; color: string }> = {
+  scrap: { name: 'Chatarra', price: 1, color: '#8D7F73' },
+  stone: { name: 'Piedra', price: 1, color: '#A7A9A6' },
+  biomass: { name: 'Biomasa', price: 1.5, color: '#6FA35A' },
+  rawWater: { name: 'Agua cruda', price: 0.3, color: '#4F8C96' },
+  ore: { name: 'Mineral', price: 2, color: '#B07A4A' },
+  conductors: { name: 'Conductores', price: 3, color: '#D08A3C' },
+  concrete: { name: 'Hormigón', price: 3, color: '#C9C8C1' },
+  water: { name: 'Agua limpia', price: 1.2, color: '#7CC4D8' },
+  cells: { name: 'Células solares', price: 14, color: '#3E6FB0' },
+  biofuel: { name: 'Biocombustible', price: 4, color: '#C4B23A' },
+  rations: { name: 'Raciones', price: 1.5, color: '#9A8F63' },
+  meals: { name: 'Comidas', price: 3, color: '#E0A85A' },
+  parts: { name: 'Piezas', price: 6, color: '#7E8794' },
+  medkits: { name: 'Botiquines', price: 8, color: '#D8545A' },
+  ammo: { name: 'Munición', price: 4, color: '#B5653A' },
+  sludge: { name: 'Lodo', price: 0, color: '#5E5A3C' },
+};
+
+export const SEASONS = [
+  { name: 'Primavera', solar: 0.85, wind: 0.9, water: 1, growth: 1.2, mud: 1.5, cold: 0 },
+  { name: 'Verano', solar: 1.15, wind: 0.5, water: 0.55, growth: 1, mud: 1, cold: 0 },
+  { name: 'Otoño', solar: 0.7, wind: 1.15, water: 1, growth: 1.05, mud: 1.6, cold: 0.4 },
+  { name: 'Invierno', solar: 0.42, wind: 1.2, water: 0.9, growth: 0.45, mud: 1.2, cold: 1 },
+] as const;
+
+export interface Recipe { in: Bag; out: Bag; ticks: number }
+export type Kind = 'command' | 'habitat' | 'pump' | 'purifier' | 'greenhouse' | 'bakery' | 'depot' | 'market' | 'clinic' | 'solar' | 'turbine' | 'battery' | 'generator' | 'quarry' | 'scrapyard' | 'mixer' | 'cellfab' | 'foundry' | 'digester' | 'armory' | 'warehouse' | 'dock' | 'tower' | 'pile';
+export interface KindDef {
+  name: string; text: string; w: number; h: number; cost: Bag; group: 'Agua y comida' | 'Energía' | 'Industria' | 'Vida' | 'Defensa' | '';
+  slots: number; power: number; recipes?: Recipe[]; sells?: Res[]; business?: boolean; store?: number; beds?: number; gen?: number; signal: number;
+  /** Where it can go: next to water, on rock or on ruins. */
+  needs?: 'water' | 'rock' | 'ruins';
+}
+const k = (d: Partial<KindDef> & Pick<KindDef, 'name' | 'text' | 'w' | 'h' | 'cost' | 'group'>): KindDef => ({ slots: 0, power: 0, signal: 1, ...d });
+
+export const KIND: Record<Kind, KindDef> = {
+  command: k({ name: 'Casa común', text: 'La caja y el almacén de todo el mundo', w: 3, h: 3, cost: { concrete: 60 }, group: '', power: 1, store: 240, signal: 2 }),
+  habitat: k({ name: 'Viviendas', text: 'Seis camas. En invierno gastan más luz', w: 2, h: 2, cost: { concrete: 14 }, group: 'Vida', power: 0.6, beds: 6 }),
+  pump: k({ name: 'Bomba', text: 'Saca agua del canal y da presión a las tuberías', w: 2, h: 2, cost: { concrete: 8, parts: 4 }, group: 'Agua y comida', slots: 1, power: 3, recipes: [{ in: {}, out: { rawWater: 6 }, ticks: 30 }], needs: 'water', signal: 2 }),
+  purifier: k({ name: 'Depuradora', text: 'Limpia el agua. Deja lodo', w: 2, h: 2, cost: { concrete: 10, parts: 4 }, group: 'Agua y comida', slots: 1, power: 3, recipes: [{ in: { rawWater: 5 }, out: { water: 5, sludge: 1 }, ticks: 40 }] }),
+  greenhouse: k({ name: 'Invernadero', text: 'Biomasa a partir de agua cruda. Depende de la estación', w: 3, h: 2, cost: { concrete: 10, scrap: 6 }, group: 'Agua y comida', slots: 1, power: 1, recipes: [{ in: { rawWater: 2 }, out: { biomass: 4 }, ticks: 50 }] }),
+  bakery: k({ name: 'Cocina', text: 'Comidas de verdad. Sin luz o sin agua, saca raciones', w: 2, h: 2, cost: { concrete: 10, parts: 2 }, group: 'Agua y comida', slots: 2, power: 3, recipes: [{ in: { biomass: 4, water: 2 }, out: { meals: 4 }, ticks: 55 }, { in: { biomass: 5 }, out: { rations: 4 }, ticks: 55 }], sells: ['meals', 'rations'], business: true }),
+  depot: k({ name: 'Fuente', text: 'Vende agua limpia', w: 2, h: 2, cost: { concrete: 8 }, group: 'Agua y comida', slots: 0, power: 0.5, sells: ['water'], business: true }),
+  market: k({ name: 'Mercado', text: 'Agua, comidas y raciones en un solo sitio', w: 3, h: 2, cost: { concrete: 12, scrap: 6 }, group: 'Vida', slots: 1, power: 1, sells: ['meals', 'rations', 'water'], business: true, signal: 2 }),
+  clinic: k({ name: 'Clínica', text: 'Prepara botiquines y cura', w: 2, h: 2, cost: { concrete: 12, parts: 3 }, group: 'Vida', slots: 1, power: 2, recipes: [{ in: { biomass: 2, water: 1 }, out: { medkits: 1 }, ticks: 140 }], sells: ['medkits'], business: true }),
+  solar: k({ name: 'Placas solares', text: 'Hasta 7 kW a mediodía. Se gastan con el tiempo', w: 2, h: 2, cost: { cells: 2, concrete: 3 }, group: 'Energía', gen: 7, signal: 0.5 }),
+  turbine: k({ name: 'Aerogenerador', text: 'Hasta 4 kW, según el viento', w: 1, h: 1, cost: { parts: 4, concrete: 3 }, group: 'Energía', gen: 4, signal: 1.5 }),
+  battery: k({ name: 'Batería', text: 'Guarda la luz del día para la noche', w: 1, h: 1, cost: { conductors: 6, parts: 2 }, group: 'Energía', signal: 0.5 }),
+  generator: k({ name: 'Generador', text: '12 kW quemando biocombustible. Solo cuando falta luz', w: 2, h: 2, cost: { concrete: 6, parts: 6 }, group: 'Energía', gen: 12, recipes: [{ in: { biofuel: 1 }, out: {}, ticks: 60 }], signal: 4 }),
+  quarry: k({ name: 'Cantera', text: 'Piedra y algo de mineral', w: 2, h: 2, cost: { scrap: 14 }, group: 'Industria', slots: 2, power: 1, recipes: [{ in: {}, out: { stone: 3, ore: 1 }, ticks: 60 }], needs: 'rock', signal: 3 }),
+  scrapyard: k({ name: 'Desguace', text: 'Chatarra y conductores de las ruinas', w: 2, h: 2, cost: { stone: 8 }, group: 'Industria', slots: 2, power: 1, recipes: [{ in: {}, out: { scrap: 3, conductors: 1 }, ticks: 60 }], needs: 'ruins', signal: 3 }),
+  mixer: k({ name: 'Hormigonera', text: 'Chatarra y piedra, hechas hormigón', w: 2, h: 2, cost: { scrap: 10, stone: 10 }, group: 'Industria', slots: 1, power: 4, recipes: [{ in: { scrap: 2, stone: 2 }, out: { concrete: 4 }, ticks: 60 }], signal: 3 }),
+  foundry: k({ name: 'Taller de piezas', text: 'Piezas para reparar y mejorar', w: 2, h: 2, cost: { concrete: 12 }, group: 'Industria', slots: 1, power: 4, recipes: [{ in: { scrap: 2, ore: 1 }, out: { parts: 2 }, ticks: 80 }], business: true, signal: 3 }),
+  cellfab: k({ name: 'Fábrica de células', text: 'Para levantar placas y arreglar las gastadas', w: 2, h: 2, cost: { concrete: 14, parts: 6 }, group: 'Industria', slots: 1, power: 5, recipes: [{ in: { ore: 2, conductors: 2 }, out: { cells: 1 }, ticks: 110 }], signal: 2 }),
+  digester: k({ name: 'Digestor', text: 'Lodo y biomasa, hechos combustible', w: 2, h: 2, cost: { concrete: 10, parts: 2 }, group: 'Industria', slots: 1, power: 1, recipes: [{ in: { sludge: 2, biomass: 2 }, out: { biofuel: 2 }, ticks: 80 }], signal: 2 }),
+  armory: k({ name: 'Armería', text: 'Munición para las torres', w: 2, h: 2, cost: { concrete: 12, parts: 4 }, group: 'Defensa', slots: 1, power: 2, recipes: [{ in: { parts: 1, scrap: 1 }, out: { ammo: 6 }, ticks: 90 }], business: true, signal: 2 }),
+  warehouse: k({ name: 'Almacén', text: 'Guarda lo que sobra, cerca de donde hace falta', w: 3, h: 2, cost: { concrete: 12 }, group: 'Industria', store: 320 }),
+  dock: k({ name: 'Muelle', text: 'Donde cargan y descargan las barcazas', w: 2, h: 2, cost: { concrete: 10, scrap: 6 }, group: 'Industria', store: 200, needs: 'water' }),
+  tower: k({ name: 'Torre', text: 'Dispara a siete casillas. Gasta munición', w: 1, h: 1, cost: { concrete: 8, parts: 2 }, group: 'Defensa', power: 0.5, signal: 0.5 }),
+  pile: k({ name: 'Montón', text: 'Material suelto. Se recoge solo', w: 1, h: 1, cost: {}, group: '' }),
+};
+
+/** T0 to T4. The first four are ordered by hand; T4 also needs the green to have grown. */
+export const TIERS = [
+  { name: 'Plano', eff: 0, text: 'Faltan material y manos' },
+  { name: 'Estructura', eff: 0.6, text: 'Funciona a medias' },
+  { name: 'En marcha', eff: 1, text: 'Todo conectado' },
+  { name: 'Solarpunk', eff: 1.25, text: 'Placas en el tejado: gasta menos luz' },
+  { name: 'Vergel', eff: 1.5, text: 'Aguanta más y anima. Hay que podarlo' },
+] as const;
+export const UPGRADE: Bag[] = [{}, {}, { parts: 3 }, { cells: 1, parts: 2 }, { biomass: 10, parts: 2 }];
+
+export const ROADS = [
+  { name: 'Campo', cost: 2.2, speed: 0.11, res: 0 },
+  { name: 'Camino', cost: 1.1, speed: 0.18, res: 0 },
+  { name: 'Calzada', cost: 0.8, speed: 0.22, res: 1 },
+  { name: 'Avenida', cost: 0.55, speed: 0.3, res: 2 },
+  { name: 'Puente', cost: 0.8, speed: 0.22, res: 3 },
+  { name: 'Escalera', cost: 1.6, speed: 0.1, res: 2 },
+] as const;
+export const WALLS = [
+  { name: '', hp: 0, cost: {} as Bag },
+  { name: 'Barrera de chatarra', hp: 90, cost: { scrap: 2 } as Bag },
+  { name: 'Muro de hormigón', hp: 220, cost: { concrete: 2 } as Bag },
+  { name: 'Bastión verde', hp: 420, cost: { concrete: 4 } as Bag },
+] as const;
+export const GATES = ['Abierta', 'Inspección', 'Toque de queda', 'Cerrada', 'Tapiada'] as const;
+
+export const ZONES = [
+  { name: 'Sin barrio', color: '' }, { name: 'Vivienda', color: '#EAEAE6' }, { name: 'Industria', color: '#E85D1A' }, { name: 'Huerta', color: '#6FA35A' }, { name: 'Mercado', color: '#F2A900' },
+  { name: 'Logística', color: '#7CC4D8' }, { name: 'Cuarentena', color: '#B05AC4' }, { name: 'Perímetro', color: '#D8545A' },
+] as const;
+
+/** What people remember. `w` is how much it hurts (or helps, when negative) and `half` how many days it takes to halve. */
+export const MEMORY = {
+  priceShock: { text: 'Pagó de más', w: 6, half: 2 },
+  stockout: { text: 'Fue a comprar y no quedaba', w: 7, half: 2 },
+  blackout: { text: 'Pasó horas sin luz en casa', w: 5, half: 2 },
+  curfew: { text: 'No le dejaron salir', w: 7, half: 6 },
+  breach: { text: 'Vio caer el muro', w: 11, half: 4 },
+  wage: { text: 'No cobró', w: 9, half: 3 },
+  death: { text: 'Murió alguien cerca', w: 10, half: 5 },
+  hunger: { text: 'Pasó hambre o sed', w: 12, half: 3 },
+  homeless: { text: 'Durmió al raso', w: 6, half: 2 },
+  ration: { text: 'Comió raciones', w: 2, half: 1 },
+  meal: { text: 'Comió bien', w: -2, half: 1 },
+  garden: { text: 'Vive en un vergel', w: -4, half: 2 },
+  heard: { text: 'Se le escuchó', w: -16, half: 2 },
+  held: { text: 'El muro aguantó', w: -9, half: 3 },
+} as const;
+export type MemoryKind = keyof typeof MEMORY;
+
+export const UNREST = [
+  { name: 'Calma', at: 0, text: 'Nadie levanta la voz' },
+  { name: 'Quejas', at: 0.12, text: 'Se habla en los portales' },
+  { name: 'Trabajo lento', at: 0.24, text: 'Quien tiene motivos rinde la mitad' },
+  { name: 'Boicot', at: 0.36, text: 'Solo compran lo que no pueden dejar' },
+  { name: 'Corte de calle', at: 0.48, text: 'Se plantan donde más se pasa' },
+  { name: 'Motín', at: 0.64, text: 'Rompen lo que tienen delante y abren las puertas' },
+] as const;
+
+export const NAMES = ['Aina', 'Bruno', 'Cloe', 'Darío', 'Elia', 'Fidel', 'Gala', 'Hugo', 'Inés', 'Joel', 'Kira', 'Leo', 'Mara', 'Nico', 'Olga', 'Pau', 'Quim', 'Rita', 'Saúl', 'Tania', 'Unai', 'Vera', 'Wanda', 'Xavi', 'Yara', 'Zoe', 'Abel', 'Berta', 'Ciro', 'Dora', 'Eloy', 'Flora', 'Gael', 'Herta', 'Iván', 'Julia', 'Lucas', 'Mina', 'Noel', 'Paz'];

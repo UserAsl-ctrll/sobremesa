@@ -1,0 +1,123 @@
+import { N, type Bag, type Kind, type MemoryKind, type Res } from './data.ts';
+
+export interface Site { to: number; need: Bag; got: Bag; progress: number; work: number }
+export interface Building {
+  id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; hp: number; maxHp: number;
+  /** 0 to 100: how much green has grown over it. */
+  bio: number;
+  /** Solar cells wear out: 0 to 100. */
+  cond: number;
+  stock: Bag; cash: number; prices: Bag; mode: 'on' | 'pause' | 'quarantine'; throttle: number; priority: number;
+  /** What haulers may not take below. */
+  floor: number;
+  /** Repair this one first. */
+  pin: boolean;
+  recipe: number; cycle: number; eff: number; power: number; present: number; staff: number; why: string;
+  site: Site | null;
+  ledger: { t: number; text: string; cash: number }[];
+}
+export type Job = 'haul' | 'build' | 'guard' | 'work';
+export interface Memory { kind: MemoryKind; t: number; n: number }
+export interface Task { kind: 'haul'; from: number; to: number; res: Res; n: number; got: boolean }
+export interface Mover { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; carry: { res: Res; n: number } | null; task: Task | null }
+export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store';
+export interface Citizen extends Mover {
+  name: string; job: Job; home: number; work: number; cash: number;
+  hunger: number; thirst: number; fatigue: number; exposure: number; health: number; sick: number;
+  memory: Memory[]; act: Act; target: number; until: number; wait: number; grief: number;
+}
+export interface Cart extends Mover { charge: number; charging: boolean }
+export interface Barge { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; cargo: Bag; from: number; to: number; phase: 'load' | 'go' | 'unload' | 'back' | 'queue'; wait: number; on: boolean }
+export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number }
+/** Work on a tile: a road, a wall, a gate or a repair. */
+export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze'; i: number; tier: number; by: number }
+export interface Float { x: number; y: number; text: string; t: number; tone: 'good' | 'bad' | 'info' }
+export interface LogLine { t: number; text: string; tone: 'good' | 'bad' | 'info'; x: number; y: number }
+
+export interface State {
+  v: 1; seed: number; rng: number; tick: number; id: number;
+  elev: Uint8Array; ground: Uint8Array; tree: Uint8Array; road: Uint8Array; wall: Uint8Array; wallHp: Float32Array; gate: Uint8Array; zone: Uint8Array; traffic: Float32Array;
+  buildings: Building[]; citizens: Citizen[]; carts: Cart[]; barges: Barge[]; foes: Foe[]; works: Work[];
+  treasury: number; tax: number; subsidy: number; cap: number; wage: number;
+  crew: { haul: number; build: number; guard: number };
+  /** One set of rules per district, in the order of ZONES. */
+  policy: { curfew: boolean; ration: 0 | 1 | 2; tax: number; repair: number }[];
+  battery: number; grid: { supply: number; demand: number; solar: number; wind: number; burn: number; ratio: number };
+  /** What the dam holds back, 0 to 100, how far the sluice is open (0, 1, 2) and the pressure in the pipes, 0 to 1. */
+  pond: number; sluice: 0 | 1 | 2; head: number;
+  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number } | null;
+  unrest: { stage: number; share: number; hold: number; site: number; calm: number };
+  legitimacy: number;
+  /** Everything ever made and ever used up, so the books can be checked. */
+  made: Bag; used: Bag; cashIn: number; cashOut: number;
+  flowIn: Bag; flowOut: Bag; dead: number; born: number;
+  log: LogLine[]; floats: Float[]; done: string[]; lost: boolean;
+}
+
+export const at = (x: number, y: number) => y * N + x;
+export const X = (i: number) => i % N;
+export const Y = (i: number) => (i / N) | 0;
+export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N;
+export const ROCK = 2, FERTILE = 3, RUINS = 4, PAVE = 5, CANAL = 6, SEA = 7;
+export const isWater = (s: State, i: number) => s.ground[i] >= CANAL;
+
+/** Things worked out from the state. They are rebuilt when needed and never saved. */
+export interface Derived { occ: Int32Array; byId: Map<number, Building>; dirty: Set<number>; crowd: Uint8Array; block: Uint8Array; version: number }
+const derived = new WeakMap<State, Derived>();
+export function D(s: State): Derived {
+  let d = derived.get(s);
+  if (!d) {
+    d = { occ: new Int32Array(N * N), byId: new Map(), dirty: new Set(), crowd: new Uint8Array(N * N), block: new Uint8Array(N * N), version: 0 };
+    derived.set(s, d);
+    for (const b of s.buildings) register(s, b);
+  }
+  return d;
+}
+export function register(s: State, b: Building) {
+  const d = derived.get(s) ?? D(s);
+  d.byId.set(b.id, b);
+  for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) { d.occ[at(x, y)] = b.id; d.dirty.add(at(x, y)); }
+  d.version++;
+}
+export function unregister(s: State, b: Building) {
+  const d = D(s);
+  d.byId.delete(b.id);
+  for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) { d.occ[at(x, y)] = 0; d.dirty.add(at(x, y)); }
+  d.version++;
+}
+export const get = (s: State, id: number) => D(s).byId.get(id);
+
+// ---- The books. Goods are only made, used up or moved; nothing appears or vanishes anywhere else.
+export const has = (b: Bag, r: Res) => b[r] ?? 0;
+export function add(b: Bag, r: Res, n: number) { const v = has(b, r) + n; if (v < 1e-9) delete b[r]; else b[r] = v; }
+export function make(s: State, b: Bag, r: Res, n: number) { add(b, r, n); add(s.made, r, n); add(s.flowIn, r, n); }
+export function use(s: State, b: Bag, r: Res, n: number) { const k = Math.min(n, has(b, r)); add(b, r, -k); spend(s, r, k); add(s.flowOut, r, k); return k; }
+export function move(from: Bag, to: Bag, r: Res, n: number) { const k = Math.min(n, has(from, r)); add(from, r, -k); add(to, r, k); return k; }
+/** Goods that leave the map for good. Salvage gives some back, so this may go below zero. */
+export const spend = (s: State, r: Res, n: number) => { s.used[r] = (s.used[r] ?? 0) + n; };
+export function total(s: State, r: Res): number {
+  let n = 0;
+  for (const b of s.buildings) n += has(b.stock, r) + (b.site ? has(b.site.got, r) : 0);
+  for (const c of [...s.citizens, ...s.carts]) if (c.carry?.res === r) n += c.carry.n;
+  for (const g of s.barges) n += has(g.cargo, r);
+  return n;
+}
+export const cashTotal = (s: State) => s.treasury + s.buildings.reduce((n, b) => n + b.cash, 0) + s.citizens.reduce((n, c) => n + c.cash, 0);
+
+export function say(s: State, text: string, tone: LogLine['tone'] = 'info', x = -1, y = -1) {
+  const last = s.log[0];
+  if (last && last.text === text && s.tick - last.t < 600) { last.t = s.tick; return; }
+  s.log.unshift({ t: s.tick, text, tone, x, y });
+  if (s.log.length > 60) s.log.pop();
+}
+export function float(s: State, x: number, y: number, text: string, tone: Float['tone'] = 'info') {
+  if (s.floats.some((f) => f.text === text && s.tick - f.t < 25 && Math.abs(f.x - x) + Math.abs(f.y - y) < 3)) return;
+  s.floats.push({ x, y, text, t: s.tick, tone });
+  if (s.floats.length > 24) s.floats.shift();
+}
+export function note(s: State, b: Building, text: string, cash = 0) {
+  const l = b.ledger[0];
+  if (l && l.text === text && s.tick - l.t < 1200) { l.cash += cash; l.t = s.tick; return; }
+  b.ledger.unshift({ t: s.tick, text, cash });
+  if (b.ledger.length > 14) b.ledger.pop();
+}

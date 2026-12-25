@@ -1,0 +1,41 @@
+// Opens the page the way the app does, at four phone sizes, and checks what a finger and an eye need.
+// Needs Playwright installed: node test/pantalla.mjs [folder for screenshots]
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? import.meta.url)('playwright');
+const page = 'file://' + fileURLToPath(new URL('../../assets/dique/index.html', import.meta.url)), pics = process.argv[2], bad = [];
+const sizes = [[320, 568, 2], [360, 740, 3], [390, 844, 3], [820, 1180, 2]], b = await chromium.launch();
+async function run([w, h, d]) {
+  const name = `${w}x${h}`, no = (t) => bad.push(`${name}: ${t}`), c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: d, hasTouch: true, isMobile: true }), p = await c.newPage();
+  p.on('pageerror', (e) => no(String(e))); p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) no(`pide ${r.url()}`); });
+  await p.addInitScript(() => { window.sent = []; window.Movil = { postMessage: (t) => window.sent.push(JSON.parse(t)) }; });
+  await p.goto(page); await p.waitForTimeout(150);
+  const sent = () => p.evaluate(() => window.sent.map((q) => q.t)), check = async (what) => {
+    await p.waitForTimeout(230); if (pics) await p.screenshot({ path: `${pics}/${name}-${what}.png` });
+    for (const t of await p.evaluate(() => {
+      const l = [], seen = (e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; };
+      for (const e of document.querySelectorAll('button,input:not([type=range]),textarea')) if (seen(e)) { const r = e.getBoundingClientRect(); if (r.height < 34 || (r.height < 43.5 && !e.classList.contains('flat')) || r.width < 40) l.push(`toque ${Math.round(r.width)}x${Math.round(r.height)} ${e.dataset.a} ${e.dataset.v ?? ''}`); }
+      for (const e of document.querySelectorAll('small,b,em,p,span,button,h2,h3,h4,li')) if (seen(e) && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < 13) l.push(`letra ${getComputedStyle(e).fontSize} ${e.textContent.slice(0, 20)}`);
+      for (const q of ['#top', '#rail', '#bar', '#tip', '#pal', '#side']) { const e = document.querySelector(q), r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.top < 0)) l.push(`${q} se sale: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`); }
+      const s = document.querySelector('#side .scroll'); if (s && s.scrollWidth > s.clientWidth + 1) l.push(`panel más ancho que su sitio: ${s.scrollWidth}`);
+      const t = document.querySelector('#top').getBoundingClientRect(), r = document.querySelector('#rail').getBoundingClientRect(); if (t.right > r.left && t.bottom > r.top && t.top < r.bottom) l.push('la franja pisa los botones');
+      return l;
+    })) no(`${what}: ${t}`);
+  };
+  if ((await sent())[0] !== 'ready') no('no avisa de que está lista');
+  await p.evaluate(() => diqueStart({ save: null, muted: true, top: 30, bottom: 20 })); await p.waitForTimeout(500); await check('hola');
+  await p.tap('[data-a=start]'); await check('mapa');
+  for (const k of ['economy', 'fleet', 'people', 'lab']) { await p.tap(`#rail [data-v=${k}]`); await check(k); if (!(await p.evaluate(() => dique.back()))) no(`atrás no cierra ${k}`); await p.waitForTimeout(60); }
+  await p.tap('#bar [data-v=zones]'); await check('zones'); await p.evaluate(() => dique.back());
+  await p.waitForTimeout(80); await p.tap('[data-a=palette]'); for (let g = 0; g < 6; g++) { await p.evaluate((q) => dique.ui.act('group', String(q)), g); if (!g || g === 5) await check(`pal${g}`); }
+  await p.evaluate(() => dique.ui.act('tool', 'road2')); await check('tool'); await p.evaluate(() => dique.back());
+  for (const kind of await p.evaluate(() => [...new Set(dique.ui.s.buildings.map((q) => q.kind))])) { await p.evaluate((k) => dique.ui.act('see', String(dique.ui.s.buildings.find((q) => q.kind === k).id)), kind); if (['pump', 'bakery', 'command'].includes(kind)) await check(kind); }
+  await p.evaluate(() => dique.back()); if (await p.evaluate(() => dique.back())) no('atrás no deja salir');
+  await p.waitForTimeout(80); await p.tap('#top [data-a=exit]'); const l = await p.evaluate(() => window.sent.slice(-2)); if (l[0].t !== 'save' || l[1].t !== 'exit') no('salir no guarda antes');
+  const tick = await p.evaluate(() => dique.ui.s.tick), save = l[0].s;
+  await p.reload(); await p.waitForTimeout(150); await p.evaluate((s) => diqueStart({ save: s, muted: false, top: 30, bottom: 20 }), save); await p.waitForTimeout(400); await check('vuelta');
+  if (await p.evaluate(() => dique.ui.s.tick) > tick + 1) no('la partida corre antes de tocar Seguir'); if (await p.evaluate(() => dique.ui.s.tick) < tick - 1) no('la partida no vuelve donde estaba');
+  await p.tap('[data-a=fresh]'); if (await p.evaluate(() => dique.ui.s.tick) < tick - 1) no('borra sin preguntar'); await c.close();
+}
+for (let i = 0; i < sizes.length; i += 2) await Promise.all(sizes.slice(i, i + 2).map(run)); await b.close();
+console.log(bad.length ? [...new Set(bad)].join('\n') : 'pantallas: todo bien'); process.exit(bad.length ? 1 : 0);

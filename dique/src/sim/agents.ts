@@ -1,0 +1,354 @@
+/** People, carts and barges: what each one decides, and every step they take. */
+import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, type Res } from './data.ts';
+import { drop, nearest, plan, runs, spare, take } from './economy.ts';
+import { cost, route, type Walker } from './path.ts';
+import { angry, policyOf, remember, zoneOf } from './society.ts';
+import { D, X, Y, add, at, float, get, has, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type State, type Work } from './state.ts';
+import { hourOf, nightOf, seasonOf } from './time.ts';
+import { next } from './rng.ts';
+import { place } from './world.ts';
+
+const near = (m: { x: number; y: number }, b: { x: number; y: number; w?: number; h?: number }, r = 1.6) => m.x > b.x - r && m.y > b.y - r && m.x < b.x + (b.w ?? 1) - 1 + r && m.y < b.y + (b.h ?? 1) - 1 + r;
+
+/** One step along the path. Returns false when the way has been cut. */
+export function walk(s: State, m: Mover | Barge, who: Walker, pace = 1): boolean {
+  m.moving = m.path.length > 0;
+  if (!m.moving) return true;
+  const i = m.path[0], tx = X(i), ty = Y(i), c = cost(s, i, who);
+  if (c === Infinity) { m.path = []; m.moving = false; return false; }
+  const here = at(Math.round(m.x), Math.round(m.y)), r = who === 'boat' ? 1 : Math.min(s.road[here], 5), d = D(s);
+  let v = (who === 'boat' ? 0.09 : ROADS[r].speed) * pace;
+  if (who !== 'boat') { if (r < 2) v /= Math.sqrt(SEASONS[seasonOf(s)].mud); if (d.crowd[i] > 3) v *= 0.6; if (d.block[i]) v *= 0.25; }
+  const dx = tx - m.x, dy = ty - m.y, l = Math.hypot(dx, dy);
+  // Which way they face on screen: right is east or south-east.
+  if (Math.abs(dx - dy) > 0.2) m.face = dx - dy > 0 ? 1 : -1;
+  if (l <= v) { m.x = tx; m.y = ty; m.path.shift(); if (who !== 'boat') s.traffic[i] += who === 'cart' ? 2 : 1; } else { m.x += (dx / l) * v; m.y += (dy / l) * v; }
+  return true;
+}
+function goTo(s: State, m: Mover, b: { x: number; y: number; w?: number; h?: number }, who: Walker = 'person'): boolean {
+  const p = route(s, m.x, m.y, b.x, b.y, b.w ?? 1, b.h ?? 1, who);
+  m.path = p ?? []; m.moving = !!p?.length;
+  return !!p;
+}
+let now = 0;
+/** Back to having nothing to do, for at least `wait` ticks. */
+function stop(c: Citizen, wait = 0) { c.act = 'idle'; c.target = 0; c.path = []; c.task = null; c.wait = now + wait; }
+
+// ---------------------------------------------------------------- Buying
+
+const SELL: Record<'eat' | 'drink' | 'heal', Res[]> = { eat: ['meals', 'rations'], drink: ['water'], heal: ['medkits'] };
+const unit = (s: State, c: Citizen) => (policyOf(s, c).ration === 1 ? 0.5 : 1);
+export function finalPrice(s: State, b: Building, r: Res, c: Citizen) {
+  const p = b.prices[r] ?? RES_INFO[r].price, q = policyOf(s, c);
+  return q.ration === 2 ? 0 : p * (1 + s.tax + q.tax) * (1 - (s.treasury > 20 ? s.subsidy : 0));
+}
+function shop(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal'): { b: Building; r: Res } | null {
+  let best: { b: Building; r: Res } | null = null, v = 1e9;
+  const boycott = s.unrest.stage >= 3 && angry(c) && (what === 'eat' ? c.hunger : c.thirst) < 75;
+  if (boycott) return null;
+  for (const r of SELL[what]) for (const b of s.buildings) {
+    if (!runs(b) || has(b.stock, r) < unit(s, c)) continue;
+    const free = b.kind === 'command' && r === 'rations';
+    if (!KIND[b.kind].sells?.includes(r) && !free) continue;
+    const p = free ? 0 : finalPrice(s, b, r, c);
+    if (p > c.cash) continue;
+    const e = Math.abs(b.x - c.x) + Math.abs(b.y - c.y) + p * 3 + (r === 'rations' ? (free ? 30 : 16) : 0);
+    if (e < v) { v = e; best = { b, r }; }
+  }
+  return best;
+}
+function buy(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal', b: Building): boolean {
+  const n = unit(s, c), r = SELL[what].find((q) => has(b.stock, q) >= n && (b.kind === 'command' || finalPrice(s, b, q, c) <= c.cash));
+  if (!r) return false;
+  if (b.kind !== 'command') {
+    const q = policyOf(s, c), p = (b.prices[r] ?? RES_INFO[r].price) * n;
+    if (q.ration === 2) { const g = Math.min(p, Math.max(0, s.treasury)); s.treasury -= g; b.cash += g; }
+    else {
+      const sub = s.treasury > 20 ? s.subsidy : 0, tax = s.tax + q.tax, own = p * (1 + tax) * (1 - sub);
+      // The shop always gets its price; the till covers the subsidy and keeps the tax.
+      c.cash -= own; b.cash += p; s.treasury += own - p;
+      if (p / n > RES_INFO[r].price * 1.7) remember(s, c, 'priceShock');
+    }
+    note(s, b, `Despacha ${RES_INFO[r].name.toLowerCase()}`, p);
+  }
+  use(s, b.stock, r, n);
+  if (r === 'water') c.thirst = Math.max(0, c.thirst - 62 * (n < 1 ? 0.65 : 1));
+  else if (r === 'medkits') { c.sick = Math.max(0, c.sick - 70); c.health = Math.min(100, c.health + 35); }
+  else { c.hunger = Math.max(0, c.hunger - (r === 'meals' ? 62 : 45) * (n < 1 ? 0.65 : 1)); remember(s, c, r === 'meals' ? 'meal' : 'ration'); }
+  return true;
+}
+
+// ---------------------------------------------------------------- Building and mending
+
+interface Craft { x: number; y: number; w: number; h: number; res: Res | null; n: number; time: number; done: () => void }
+export const workCost = (w: Work): [Res | null, number] => {
+  if (w.what === 'raze') return [null, 0];
+  if (w.what === 'road') return ROADS[w.tier].res ? ['concrete', ROADS[w.tier].res] : [null, 0];
+  if (w.what === 'gate') return ['concrete', 2];
+  const [r, n] = Object.entries(WALLS[w.tier].cost)[0] as [Res, number];
+  return [r, n];
+};
+function craft(s: State, id: number): Craft | null {
+  const w = s.works.find((q) => q.id === id);
+  if (w) {
+    const x = X(w.i), y = Y(w.i), [res, n] = workCost(w);
+    return { x, y, w: 1, h: 1, res, n, time: w.what === 'road' ? 14 : 26, done: () => {
+      if (w.what === 'raze') {
+        const back: Bag = {};
+        if (s.wall[w.i]) { const [r, k] = Object.entries(WALLS[s.wall[w.i]].cost)[0] as [Res, number]; back[r] = k / 2; }
+        s.wall[w.i] = 0; s.wallHp[w.i] = 0; s.gate[w.i] = 0; s.road[w.i] = 0;
+        for (const r of Object.keys(back) as Res[]) spend(s, r, -back[r]!);
+        if (Object.keys(back).length) heap(s, x, y, back);
+      } else if (w.what === 'road') s.road[w.i] = w.tier;
+      else { s.wall[w.i] = w.tier; s.wallHp[w.i] = WALLS[w.tier].hp; s.gate[w.i] = w.what === 'gate' ? 1 : 0; if (w.what === 'gate') s.road[w.i] = Math.max(s.road[w.i], 1); }
+      s.tree[w.i] = 0; D(s).dirty.add(w.i); s.works.splice(s.works.indexOf(w), 1);
+    } };
+  }
+  const b = get(s, id);
+  if (!b) {
+    // A damaged stretch of wall, numbered below zero.
+    if (id < 0) { const i = -id - 1, t = s.wall[i]; if (!t || s.wallHp[i] >= WALLS[t].hp * 0.95) return null; const r = Object.keys(WALLS[t].cost)[0] as Res; return { x: X(i), y: Y(i), w: 1, h: 1, res: r, n: 1, time: 20, done: () => { s.wallHp[i] = Math.min(WALLS[t].hp, s.wallHp[i] + WALLS[t].hp * 0.5); } }; }
+    return null;
+  }
+  if (b.site) return { ...b, res: null, n: 0, time: 1e9, done: () => {} };
+  if (b.kind === 'solar' && b.cond < 65) return { ...b, res: 'cells', n: 1, time: 40, done: () => { b.cond = Math.min(100, b.cond + 60); float(s, b.x, b.y, 'Placas a punto', 'good'); } };
+  if (b.hp < b.maxHp * 0.85) return { ...b, res: 'parts', n: 1, time: 40, done: () => { b.hp = Math.min(b.maxHp, b.hp + 60); } };
+  if (b.tier === 4 && b.bio > 96) return { ...b, res: null, n: 0, time: 70, done: () => { b.bio = 62; float(s, b.x, b.y, 'Podado', 'good'); } };
+  return null;
+}
+export function heap(s: State, x: number, y: number, bag: Bag) {
+  // The nearest free tile takes it.
+  for (let r = 0; r < 6; r++) for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) {
+    const a = x + u, b = y + v, i = at(a, b);
+    if (Math.max(Math.abs(u), Math.abs(v)) !== r || D(s).occ[i] || s.wall[i] || isWater(s, i) || s.road[i]) continue;
+    const p = place(s, 'pile', a, b, 2);
+    for (const k of Object.keys(bag) as Res[]) add(p.stock, k, bag[k]!);
+    return;
+  }
+  for (const k of Object.keys(bag) as Res[]) spend(s, k, bag[k]!);
+}
+/** What a builder or a guard does next. Guards mend first; builders build first. */
+function chore(s: State, c: Citizen): number {
+  const busy = new Map<number, number>();
+  for (const q of s.citizens) if (q !== c && (q.act === 'build' || q.act === 'fix')) busy.set(q.target, (busy.get(q.target) ?? 0) + 1);
+  let best = 0, top = -1e9;
+  const see = (id: number, x: number, y: number, v: number, room = 1) => { if ((busy.get(id) ?? 0) >= room) return; const e = v - (Math.abs(x - c.x) + Math.abs(y - c.y)) * 0.7; if (e > top) { top = e; best = id; } };
+  const g = c.job === 'guard' ? 40 : 0;
+  for (const b of s.buildings) {
+    if (b.site) { if ((Object.keys(b.site.need) as Res[]).every((r) => has(b.site!.got, r) >= b.site!.need[r]! - 1e-6)) see(b.id, b.x, b.y, 80 + b.priority * 15 - g, 3); continue; }
+    const q = b.tier > 0 && craft(s, b.id);
+    if (q && (!q.res || c.carry?.res === q.res || nearest(s, c.x, c.y, q.res, q.n))) see(b.id, b.x, b.y, 30 + g + (b.pin ? 60 : 0) + s.policy[zoneOf(s, b)].repair * 15);
+  }
+  const can = new Map<Res, boolean>(), ok = (r: Res | null, n: number) => { if (!r || (c.carry?.res === r && c.carry.n >= n)) return true; if (!can.has(r)) can.set(r, !!nearest(s, c.x, c.y, r, n)); return can.get(r)!; };
+  for (const w of s.works) { const [r, n] = workCost(w); if (ok(r, n)) see(w.id, X(w.i), Y(w.i), 62 - g); }
+  for (const i of hurt(s)) if (ok(Object.keys(WALLS[s.wall[i]].cost)[0] as Res, 1)) see(-i - 1, X(i), Y(i), 34 + g + s.policy[s.zone[i]].repair * 15);
+  return best;
+}
+const hurtAt = new WeakMap<State, { t: number; l: number[] }>();
+function hurt(s: State): number[] {
+  const h = hurtAt.get(s);
+  if (h && s.tick - h.t < 50) return h.l;
+  const l: number[] = [];
+  for (let i = 0; i < s.wall.length; i++) if (s.wall[i] && s.wallHp[i] > 0 && s.wallHp[i] < WALLS[s.wall[i]].hp * 0.5) l.push(i);
+  hurtAt.set(s, { t: s.tick, l });
+  return l;
+}
+function ply(s: State, c: Citizen) {
+  const q = craft(s, c.target), b = get(s, c.target);
+  if (!q) return stop(c);
+  if (q.res && !(c.carry?.res === q.res && c.carry.n >= q.n)) {
+    if (c.carry) { c.act = 'store'; c.target = 0; return; }
+    if (c.task) {
+      const f = get(s, c.task.from);
+      if (f && near(c, f) && take(s, c, c.task)) { c.task = null; return void (goTo(s, c, q) || stop(c, 80)); }
+      c.task = null; return stop(c, 20);
+    }
+    const f = nearest(s, c.x, c.y, q.res, q.n);
+    if (!f || !goTo(s, c, f)) return stop(c, 60);
+    c.task = { kind: 'haul', from: f.id, to: 0, res: q.res, n: Math.min(10, Math.max(q.n, Math.floor(spare(s, f, q.res)))), got: false };
+    return;
+  }
+  if (!near(c, q)) { if (!goTo(s, c, q)) stop(c, 80); return; }
+  if (b?.site) {
+    const t = b.site;
+    t.progress += angry(c) && s.unrest.stage >= 2 ? 0.5 : 1;
+    if (t.progress >= t.work) finish(s, b);
+    return;
+  }
+  if (c.until === 0) c.until = s.tick + q.time;
+  if (s.tick < c.until) return;
+  if (q.res) { c.carry!.n -= q.n; spend(s, q.res, q.n); add(s.flowOut, q.res, q.n); if (c.carry!.n < 1e-6) c.carry = null; }
+  q.done(); c.until = 0; stop(c);
+}
+export function finish(s: State, b: Building) {
+  const t = b.site!;
+  for (const r of Object.keys(t.got) as Res[]) { spend(s, r, t.got[r]!); add(s.flowOut, r, t.got[r]!); }
+  b.tier = t.to; b.site = null; b.maxHp = (80 + b.w * b.h * 30) * (1 + (b.tier - 1) * 0.2); b.hp = b.maxHp;
+  if (b.tier === 3) b.bio = Math.max(b.bio, 15);
+  D(s).dirty.add(at(b.x, b.y)); D(s).version++;
+  float(s, b.x + b.w / 2, b.y, `${KIND[b.kind].name}: ${TIERS[b.tier].name}`, 'good');
+  say(s, `${KIND[b.kind].name}: ${TIERS[b.tier].name.toLowerCase()}`, 'good', b.x, b.y);
+}
+/** Why it cannot be improved, or nothing if it can. */
+export function cannotUpgrade(b: Building): string {
+  if (b.site) return 'Ya está en obras';
+  if (b.kind === 'pile') return 'Es material suelto';
+  if (b.tier >= 4) return 'No puede mejorar más';
+  if (b.tier === 3 && b.bio < 60) return `Tiene que crecer el verde: ${Math.round(b.bio)} de 60`;
+  return '';
+}
+export function upgrade(s: State, b: Building): boolean {
+  if (cannotUpgrade(b)) return false;
+  b.site = { to: b.tier + 1, need: { ...UPGRADE[b.tier + 1] }, got: {}, progress: 0, work: 80 + b.w * b.h * 20 };
+  return true;
+}
+
+// ---------------------------------------------------------------- Deciding
+
+function decide(s: State, c: Citizen) {
+  c.path = []; c.task = null; c.until = 0; c.target = 0;
+  const night = nightOf(s), h = hourOf(s), q = policyOf(s, c), home = get(s, c.home), shut = q.curfew && (h >= 21 || h < 6);
+  const foe = s.foes.find((f) => Math.abs(f.x - c.x) + Math.abs(f.y - c.y) < 13);
+  if (foe && c.job !== 'guard') { c.act = 'flee'; if (home) goTo(s, c, home); c.until = s.tick + 120; return; }
+  if (s.foes.length && c.job === 'guard' && c.fatigue < 95) { const f = s.foes[c.id % s.foes.length], g = get(s, f.goal); const p = route(s, c.x, c.y, Math.round(f.x), Math.round(f.y), 1, 1); c.path = p ? p.slice(0, Math.max(0, p.length - 3)) : []; if (!p && g) goTo(s, c, g); c.act = 'idle'; c.wait = s.tick + 15; return; }
+  const want: [Citizen['act'], number][] = [
+    ['drink', (c.thirst / 100) ** 2 * 1.5], ['eat', (c.hunger / 100) ** 2 * 1.4], ['heal', c.sick > 0 ? 0.6 : 0],
+    ['rest', (c.fatigue / 100) ** 2 * (night ? 2.6 : 0.95) + (shut ? 3 : 0)], ['work', c.sick > 40 ? 0.12 : night && c.fatigue > 45 ? 0.2 : 0.42],
+  ];
+  if (s.unrest.stage >= 4 && angry(c)) want.push([s.unrest.stage >= 5 ? 'riot' : 'protest', Math.min(0.8, 0.38 + c.grief / 110)]);
+  want.sort((a, b) => b[1] - a[1]);
+  for (const [w] of want) {
+    if (w === 'drink' || w === 'eat' || w === 'heal') {
+      if (shut) { remember(s, c, 'curfew'); continue; }
+      const f = shop(s, c, w);
+      if (f) { if (goTo(s, c, f.b)) { c.act = w; c.target = f.b.id; return; } continue; }
+      const v = w === 'drink' ? c.thirst : c.hunger;
+      if (w !== 'heal' && v > 60 && s.tick - (c.memory.find((m) => m.kind === 'stockout')?.t ?? -DAY) > DAY / 4) { remember(s, c, 'stockout'); if (next(s) < 0.4) float(s, c.x, c.y, w === 'drink' ? 'Sin agua' : 'Sin comida', 'bad'); }
+      // Past the limit, people drink from the pump and take their chances.
+      if (w === 'drink' && v > 85) { const p = s.buildings.find((b) => b.kind === 'pump' && has(b.stock, 'rawWater') >= 1); if (p && goTo(s, c, p)) { c.act = 'drink'; c.target = p.id; return; } }
+      continue;
+    }
+    if (w === 'rest') { c.act = 'rest'; if (home) { if (!goTo(s, c, home)) continue; c.target = home.id; } else if (next(s) < 0.5) remember(s, c, 'homeless'); return; }
+    if (w === 'protest' || w === 'riot') {
+      const i = s.unrest.site; if (i < 0) continue;
+      c.act = w; c.until = s.tick + 200; c.path = route(s, c.x, c.y, X(i) + ((c.id * 7) % 5) - 2, Y(i) + ((c.id * 3) % 5) - 2, 1, 1) ?? []; return;
+    }
+    if (c.carry) { c.act = 'store'; return; }
+    if (c.job === 'work') { const b = get(s, c.work); if (b && runs(b) && goTo(s, c, b)) { c.act = 'work'; c.target = b.id; c.until = s.tick + 190 + (c.id % 60); return; } }
+    if (c.job === 'build' || c.job === 'guard') { const id = chore(s, c); if (id) { const b = get(s, id); c.act = b?.site ? 'build' : 'fix'; c.target = id; return; } }
+    c.act = 'idle';
+    if (c.job !== 'haul' && next(s) < 0.25) c.path = route(s, c.x, c.y, 60 + Math.floor(next(s) * 5), 59 + Math.floor(next(s) * 3), 1, 1) ?? [];
+    return;
+  }
+  c.act = 'idle';
+}
+
+function live(s: State, c: Citizen) {
+  c.hunger = Math.min(100, c.hunger + 78 / DAY); c.thirst = Math.min(100, c.thirst + 88 / DAY);
+  if (c.act !== 'rest' || c.path.length) c.fatigue = Math.min(100, c.fatigue + (c.act === 'idle' ? 60 : 100) / DAY);
+  if (c.path.length) {
+    const slow = (c.fatigue > 92 ? 0.7 : 1) * (c.sick > 0 ? 0.75 : 1) * (c.act === 'flee' ? 1.4 : 1);
+    if (!walk(s, c, 'person', slow)) { if (c.task?.got) c.act = 'store'; else decide(s, c); }
+    return;
+  }
+  c.moving = false;
+  const b = get(s, c.target);
+  switch (c.act) {
+    case 'eat': case 'drink': case 'heal':
+      if (b && near(c, b)) {
+        if (b.kind === 'pump') { use(s, b.stock, 'rawWater', 1); c.thirst = Math.max(0, c.thirst - 55); if (next(s) < 0.3) c.sick = 100; }
+        else if (!buy(s, c, c.act, b) && c.act !== 'heal') remember(s, c, 'stockout');
+      }
+      return stop(c);
+    case 'rest':
+      c.fatigue = Math.max(0, c.fatigue - (b ? 300 : 190) / DAY);
+      if (s.foes.length && !b) return stop(c);
+      if (c.thirst > 88 || c.hunger > 92 || c.fatigue < 3 || (!nightOf(s) && c.fatigue < 22)) { const p = policyOf(s, c), h = hourOf(s); if (!(p.curfew && (h >= 21 || h < 6)) || c.thirst > 95) stop(c); }
+      return;
+    case 'work': if (!b || !runs(b) || s.tick > c.until || c.thirst > 80 || c.hunger > 85) stop(c); return;
+    case 'haul': {
+      const t = c.task;
+      if (!t) return stop(c);
+      const from = get(s, t.from), to = get(s, t.to);
+      if (!t.got) { if (!from || !near(c, from) || !to || !take(s, c, t)) return stop(c); if (!goTo(s, c, to)) c.act = 'store'; return; }
+      if (to && near(c, to)) { drop(s, c, to, from); return stop(c); }
+      c.act = 'store'; return;
+    }
+    case 'store': {
+      // Whatever is left in hand goes to the nearest place that keeps things.
+      if (!c.carry) return stop(c);
+      if (b && near(c, b)) { drop(s, c, b); return stop(c); }
+      const l = s.buildings.filter((q) => q.tier > 0 && KIND[q.kind].store).sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y)).find((q) => goTo(s, c, q));
+      if (l) { c.target = l.id; c.task = null; } else { heap(s, Math.round(c.x), Math.round(c.y), { [c.carry.res]: c.carry.n }); c.carry = null; stop(c); }
+      return;
+    }
+    case 'build': case 'fix': return ply(s, c);
+    case 'protest': if (s.unrest.stage < 4 || s.tick > c.until || c.thirst > 85) stop(c); return;
+    case 'riot': {
+      if (s.unrest.stage < 5 || s.tick > c.until || c.thirst > 85 || c.hunger > 90) return stop(c);
+      const near_ = s.buildings.filter((q) => q.tier > 0 && Math.hypot(q.x - c.x, q.y - c.y) < 7)[c.id % 3];
+      if (near_ && s.tick % 20 === 0) { near_.hp = Math.max(1, near_.hp - 3); float(s, near_.x, near_.y, 'Destrozos', 'bad'); }
+      if (s.tick % 200 === 0) for (let i = 0; i < s.gate.length; i++) if (s.gate[i] > 1) s.gate[i] = 1;
+      return;
+    }
+    case 'flee': if (!s.foes.length || s.tick > c.until) stop(c); return;
+    default: if (s.tick % 10 === c.id % 10 && s.tick >= c.wait) decide(s, c);
+  }
+}
+
+export function people(s: State) {
+  now = s.tick;
+  const d = D(s);
+  d.crowd.fill(0);
+  for (const c of s.citizens) if (c.act !== 'rest' || c.path.length) d.crowd[at(Math.round(c.x), Math.round(c.y))]++;
+  for (const c of s.carts) d.crowd[at(Math.round(c.x), Math.round(c.y))] += 2;
+  for (const b of s.buildings) b.present = 0;
+  for (const c of s.citizens) if (c.act === 'work' && !c.path.length) { const b = get(s, c.target); if (b) b.present += angry(c) && s.unrest.stage >= 2 ? 0.5 : 1; }
+  for (const c of s.citizens) live(s, c);
+  for (const c of s.carts) roll(s, c);
+  for (const g of s.barges) sail(s, g);
+  if (s.tick % 5 === 0) {
+    const calm = !s.foes.length, night = nightOf(s);
+    plan(s, s.citizens.filter((c) => c.job === 'haul' && c.act === 'idle' && !c.path.length && !c.carry && calm && c.wait <= s.tick && c.thirst < 62 && c.hunger < 68 && c.fatigue < (night ? 45 : 84) && !(c.sick > 40)).slice(0, 6), (m, t) => {
+      const c = m as Citizen, f = get(s, t.from)!;
+      if (goTo(s, c, f)) { c.act = 'haul'; c.task = t; c.target = 0; } else c.wait = s.tick + 40;
+    });
+    plan(s, s.carts.filter((c) => !c.task && !c.carry && !c.charging && c.charge > 25), (m, t) => { if (goTo(s, m, get(s, t.from)!, 'cart')) m.task = t; });
+  }
+}
+function roll(s: State, c: Cart) {
+  if (c.path.length) { c.charge = Math.max(0, c.charge - 0.02); if (!walk(s, c, 'cart', c.charge > 0 ? 1.5 : 0.5) && !c.carry) c.task = null; return; }
+  c.moving = false;
+  const t = c.task;
+  if (t) {
+    const from = get(s, t.from), to = get(s, t.to);
+    if (!t.got) { if (!from || !near(c, from) || !to || !take(s, c, t) || !goTo(s, c, to, 'cart')) { if (!c.carry) c.task = null; else t.got = true; } return; }
+    if (to && near(c, to)) { drop(s, c, to, from); c.task = null; return; }
+    if (!to || !goTo(s, c, to, 'cart')) { heap(s, Math.round(c.x), Math.round(c.y), { [c.carry!.res]: c.carry!.n }); c.carry = null; c.task = null; }
+    return;
+  }
+  if (c.carry) { heap(s, Math.round(c.x), Math.round(c.y), { [c.carry.res]: c.carry.n }); c.carry = null; }
+  const base = s.buildings.find((b) => b.kind === 'command');
+  if (c.charge <= 25 || c.charging) {
+    c.charging = true;
+    if (base && near(c, base, 2)) { if (s.grid.ratio > 0.8) c.charge += 0.35; if (c.charge >= 100) { c.charge = 100; c.charging = false; } } else if (!base || !goTo(s, c, base, 'cart')) c.charging = false;
+  }
+}
+function sail(s: State, g: Barge) {
+  if (!g.on && g.phase === 'load') return;
+  const a = get(s, g.from), b = get(s, g.to);
+  if (!a || !b) { g.path = []; return; }
+  const n = Object.values(g.cargo).reduce((x, y) => x + y, 0), to = (d: Building) => { g.path = route(s, g.x, g.y, d.x, d.y, d.w, d.h, 'boat') ?? []; };
+  if (g.path.length) { walk(s, g, 'boat', s.storm > 0 ? 0.6 : 1); return; }
+  g.moving = false;
+  const taken = (d: Building) => s.barges.some((q) => q !== g && !q.path.length && q.phase !== 'queue' && near(q, d, 2.5));
+  if (g.phase === 'load') {
+    if (!near(g, a, 2.5)) return to(a);
+    if (s.tick % 8 === 0) for (const r of ['stone', 'ore', 'scrap', 'conductors', 'biomass'] as Res[]) if (has(a.stock, r) >= 1 && n < 60) { const k = Math.min(2, Math.floor(has(a.stock, r))); add(a.stock, r, -k); add(g.cargo, r, k); break; }
+    g.wait++;
+    if (n >= 60 || (g.wait > 500 && n >= 12)) { g.phase = 'go'; g.wait = 0; to(b); }
+  } else if (g.phase === 'go' || g.phase === 'queue') { if (taken(b)) { g.phase = 'queue'; return; } g.phase = 'unload'; if (!near(g, b, 2.5)) to(b); }
+  else if (g.phase === 'unload') {
+    if (s.tick % 8 === 0) { const r = (Object.keys(g.cargo) as Res[])[0]; if (r) { const k = Math.min(3, g.cargo[r]!); add(g.cargo, r, -k); add(b.stock, r, k); } else { g.phase = 'back'; to(a); } }
+  } else { g.phase = 'load'; g.wait = 0; }
+}

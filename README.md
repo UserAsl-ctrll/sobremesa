@@ -8,7 +8,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
-| **Empalizada** | Simulador de gobierno. Un valle pintado, visto desde arriba. Empiezas en un claro con cuatro minions, buscas a los demás, levantas la aldea y aguantas las hordas hasta la primavera. Siempre hay una frase que dice qué pasa y un botón que lo hace. Vives entre ellas con tu propio personaje: hablas, prometes, regalas y te ganas a cada una, o te haces enemigos. Aprenden solas y hay animales. Tú llevas la economía y las decisiones gordas; la aldea crece sola, de cuatro tiendas a una villa de piedra. Democracia, dictadura o comunismo, facciones que se organizan solas, máquinas en las puertas, expediciones a las que puedes ir en persona y otras tres aldeas que puedes visitar, hasta la primavera. Lo que viven les cambia el carácter, cada cual entiende las noticias a su manera y tiene sus propios planes. Alguna noche alguien abre la puerta desde dentro, y te toca averiguar quién. Al llegar la primavera se ve la película de lo que habéis vivido, con un cartel para compartir y un código para que otra persona juegue el mismo valle. Hasta cinco inviernos separados por años | 1 |
+| **Dique** | Una colonia entre un canal y el mar. Personas que beben, trabajan, compran y se acuerdan de todo. Si algo falta, lo tocas y ves dónde empezó. Construyes, pones normas, cierras el muro y aguantas lo que venga | 1, sin internet |
 | **Póker** | Se aprende jugando: ocho clases y consejos en plena partida. Seis tipos con fichas de mentira, mesa de fieltro y tomates que volar. Quien queda en último lugar paga prenda | 1 contra hasta cinco rivales de la app, sin internet; de 2 a 6 en un solo móvil que se pasa; o cada cual con el suyo en la misma wifi |
 
 ## Dónde se cambia cada cosa
@@ -16,54 +16,13 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Quiero cambiar… | Archivo |
 |---|---|
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
-| La pantalla de un juego | `lib/poquer.dart`, `lib/polvora.dart`, `lib/aldea.dart` |
+| La pantalla de un juego | `lib/poquer.dart`, `lib/polvora.dart`, `dique/src` |
 | El icono de la app en el móvil | `docs/logo.png`, y después `python3 herramientas/icono.py` |
 | La portada | `lib/portada.dart`: una rueda que se gira con el dedo. Cada juego es una línea de `_mundos`: nombre, letra, color, escena y lo que se cuenta de él |
 | Lo mínimo que puede medir una letra o un botón | `letraMinima` y `dedo` en `test/medidas.dart`. `test/recorrido_test.dart` abre las pantallas en tres tamaños y falla si algo es más pequeño o no cabe |
 | Leyes (`Ley`), terrenos, armas (`Arma`, con lo que sale cada una), cada cuántas bajas se gana una pistola (`cadaPistola`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
-| Oficios, leyes, edificios, inventos y armas de Empalizada | `lib/aldea_datos.dart`: listas de nombres, textos y números. Añadir una ley o un edificio es añadir una línea; su efecto especial, si lo tiene, va en `lib/aldea_reglas.dart` |
-| Cómo siente, recuerda y actúa la gente de Empalizada | `razonesApoyo` y `razonesAnimo` en `lib/aldea_reglas.dart`. La pantalla enseña esas mismas razones. Después, `dart run herramientas/aldea.dart` |
-| Facciones, consejo y plan de Empalizada | `lib/aldea_poder.dart`. Qué defiende cada facción, lo duro de cada invierno y las clases de zombi son números en `lib/aldea_datos.dart` |
-| Máquinas, expediciones y otras aldeas de Empalizada | `lib/aldea_mundo.dart`. Lo que cuesta y hace cada máquina, y lo que hay en cada sitio, son números en `lib/aldea_datos.dart` |
-| Irte tú de viaje: quién se queda al mando y qué decide | `lib/aldea_salida.dart` |
-| Lo que hay y lo que pasa en las ruinas | `lib/aldea_visita.dart`. Se mide con `dart run herramientas/aldea.dart 20 viajero duro` |
-| La gente, los tratos, las conversaciones y las escenas de las otras aldeas | `lib/aldea_ajena.dart` |
-| Cómo se ven las ruinas y las otras aldeas | Las piezas, en `herramientas/pintor/lugares.py`; la cámara y el pintado, en `lib/aldea_sitio.dart`; botones y paneles, en `lib/aldea_camino.dart` |
-| Cómo crece la aldea de Empalizada: quién hace qué, qué se construye y por qué, el muro, las camas y por dónde se anda | `lib/aldea_evolucion.dart`. Los sectores, las etapas y lo que cuesta cada nivel son números en `lib/aldea_datos.dart` |
-| La mesa de obras de Empalizada: qué se levanta, dónde y en qué orden | Las reglas, `lib/aldea_cola.dart`. La pantalla, `lib/aldea_mesa.dart`, y su plano a tinta, `lib/aldea_plano.dart`. Se mide con `dart run herramientas/aldea.dart obras` |
-| Las cicatrices, la crónica final y las leyendas de Empalizada | `lib/aldea_cicatrices.dart` y `lib/aldea_cronica.dart`: dos listas, una línea por cada una. El libro, `lib/aldea_libro.dart`. Se mide con `dart run herramientas/aldea.dart cronicas` |
-| Cómo se ve crecer una obra de Empalizada, los solares y la zona de tala | `lib/aldea_obra.dart`. Cuánto tarda y cuántos viajes pide, `Casa` en `lib/aldea_reglas.dart` y `_construye` en `lib/aldea_evolucion.dart` |
-| Lo que hay encima del mapa: la franja del día, los medidores y el aviso | `lib/aldea_vista.dart` |
-| Las caritas | `lib/aldea_caritas.dart`: una línea por carita |
-| Las huellas de Empalizada y lo que se lee al tocarlas | `lib/aldea_huellas.dart`: una línea por animal |
-| Lo que se oye en Empalizada: música, ambiente y golpes | Los sonidos, `herramientas/sonidos_empalizada.py`: una función por sonido. Cuándo suena cada uno, `lib/aldea_oido.dart` |
-| Las casas abandonadas de la aldea | `herramientas/pintor/viejas.py` y `lib/aldea_viejas.dart` |
-| Edificios, muro, vehículos y trastos de Empalizada | Los pinta `herramientas/pintor`. Uno nuevo es una función en `edificios.py`, una línea en `hornea.py` y ejecutar `python3 hornea.py nombre`. Qué pieza le toca a cada cosa, en `lib/aldea_casas.dart` y `lib/aldea_lugares.dart` |
-| La gente de Empalizada en píxel: mapa, fichas, oficios y avisos | `herramientas/pintor/cuadrilla.py`: el cuerpo es común, cada oficio es una función con lo que lleva a la espalda. Ejecútalo y rehace la hoja. En el juego, `Figura` y `Muneco`, en `lib/aldea_minions.dart` |
-| Empezar de cero, las cartas de ventaja, las hordas y las historias de Empalizada | `lib/aldea_fundacion.dart`, `lib/aldea_ventajas.dart`, `lib/aldea_hordas.dart` y `lib/aldea_trama.dart`. La dificultad se mide con `dart run herramientas/aldea.dart 50 "solo el botón"` |
-| El botón «Ahora» de Empalizada: qué toca hacer | `lib/aldea_guia.dart`: una lista de pasos, de más a menos urgentes. Se mide con un robot que solo pulsa ese botón: `dart run herramientas/aldea.dart 40 "solo el botón" suave` |
-| La memoria de cada persona de Empalizada, y si sabe que le obligas | `lib/aldea_conciencia.dart`. Se mide con `dart run herramientas/aldea.dart conciencia` |
-| Menús, letra, iconos y caras de Empalizada | `lib/aldea_materiales.dart` (papel, tinta y sombra), `lib/aldea_piezas.dart` (todas las piezas), `lib/aldea_retrato.dart` (las caras) y `assets/aldea` (los iconos) |
-| Cuánto dura el día de Empalizada, a qué hora hace cada cual lo suyo y qué se lee al tocar a alguien | `lib/aldea_jornada.dart` |
-| Lo que pasa en Empalizada sin parar el juego: avisos con plazo y apuros a los que mandar a alguien | `lib/aldea_apuros.dart`: una lista. Añadir uno es añadir una entrada. Los globos que lo enseñan, en `lib/aldea_globos.dart` |
-| Quién abrió la puerta de Empalizada: las pistas, los motivos y el juicio | `lib/aldea_caso.dart`. Lo que se ve, en `lib/aldea_juicio.dart` |
-| La película del invierno de Empalizada, su cartel y el código del valle | Qué se cuenta y el código, en `lib/aldea_rollo.dart`. Lo que se ve, en `lib/aldea_cine.dart` |
-| El cerebro de cada persona de Empalizada | `lib/aldea_cerebro.dart`. Se mide con `dart run herramientas/aldea.dart cerebro` |
-| Por dónde vienen las hordas y las barricadas | `lib/aldea_hordas.dart` |
-| El valle de Empalizada | Dónde cae cada cosa, en `lib/aldea_terreno.dart`; el suelo, en `lib/aldea_suelo.dart` y `shaders/valle.frag`; los árboles, en `lib/aldea_bosque.dart` |
-| Las curiosidades de la nieve de Empalizada | `lib/aldea_gracias.dart`: una lista. Añadir una es añadir una entrada al final |
-| De qué habla la gente de Empalizada | `lib/aldea_charla.dart`: una lista de temas. Añadir uno es añadir una entrada |
-| Cómo cambia de carácter la gente de Empalizada, y cuándo una ley se vuelve costumbre | `lib/aldea_mente.dart`: la tabla `_huellas` dice qué deja cada vivencia |
-| Cómo se entiende cada noticia y cómo corre | `lib/aldea_hechos.dart`: la tabla `sucesos` tiene las lecturas de cada hecho |
-| Lo que se propone cada persona | `lib/aldea_afan.dart`: la lista `Afan` y, en `_posibles`, por qué nace cada propósito |
-| Los años, las pruebas de cada invierno, qué pueblo sois y lo que queda de ti | `lib/aldea_anos.dart` |
-| Cómo se ve todo eso | `lib/aldea_alma.dart`. Para medirlo: `dart run herramientas/aldea.dart mente` y `… anos` |
-| Cariño, promesas, enemistades, regalos y tu personaje | `lib/aldea_trato.dart` |
-| Cómo aprenden | `lib/aldea_aprende.dart`. Se mide con `dart run herramientas/aldea.dart trato` |
-| Animales; bodas, entierros y paseos | `lib/aldea_animales.dart` y `lib/aldea_vida.dart` |
-| Partidas guardadas de Empalizada | `lib/aldea_guardado.dart`: comprime y abre, también las de versiones anteriores |
-| Gente y mapa de Empalizada | Las fichas, en `lib/aldea_minions.dart`. Lo que se ve, en qué orden y con qué luz, en `lib/aldea_mapa.dart` y `lib/aldea_capas.dart`. El gesto de cada oficio, en `lib/aldea_escena.dart` |
-| Pantallas de Empalizada | `lib/aldea.dart` y `lib/aldea_paneles.dart`; hablar, regalar y la barra de persona, `lib/aldea_hablar.dart`; el objetivo, las cartas, las órdenes y los consejos, `lib/aldea_mando.dart`; los avisos, `lib/aldea_globos.dart`; la bienvenida y la tarjeta de cada sitio, `lib/aldea_ahora.dart`; el mapa del mundo, `lib/aldea_fuera.dart`. Botones, barras, tarjetas, letra y colores, una sola vez en `lib/aldea_piezas.dart`. Cómo se usa todo, en [`docs/empalizada-diseno.md`](docs/empalizada-diseno.md) |
+| Todo lo de Dique: reglas, dibujo y menús | `dique/`, con su propia [guía](dique/README.md). Después, `cd dique && npm run build`, que rehace `assets/dique/index.html` |
+| Lo que Dique le pide al móvil: guardar, sonido, copiar y el botón de atrás | `lib/dique.dart` y `dique/src/phone.ts` |
 | Reglas, ciegas y forma de jugar de la app en el póker | `lib/poquer_reglas.dart`, y después `dart run herramientas/poquer.dart 30 texas` (o el tipo que toque) |
 | Los tipos de póker | `enum Tipo` en `lib/poquer_reglas.dart`: nombre, texto, cartas y descartes. El menú, la sala y la red los leen de ahí |
 | Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. La mesa de póker, `lib/poquer_red.dart`; el duelo de Pólvora, `lib/polvora_red.dart` |
@@ -172,6 +131,8 @@ Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un
 ## Comprobar
 
 ```sh
+(cd dique && npm install && npm test)                      # reglas de Dique
+node dique/test/pantalla.mjs                              # Dique a cuatro tamaños de móvil (necesita Playwright)
 flutter test                                              # reglas, partidas enteras y tamaño de letras y botones
 FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora
@@ -180,10 +141,8 @@ dart run herramientas/polvora.dart profundidad             # opciones por turno,
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
 dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la primera, combate a combate, quien empieza (o normal, experto)
 dart run herramientas/mazmorra.dart 160 0 0              # La mazmorra: hasta dónde llega cada tipo de jugador, por nivel (0 a 3) y por quién baja (0 a 3)
-dart run herramientas/aldea.dart                          # cuánto dura la aldea con nueve formas de gobernar. Al final se puede poner suave, duro o cruel
-dart run herramientas/aldea.dart cronica 3                # la historia entera de una partida
 dart run herramientas/poquer.dart                         # cuánto gana la app al póker contra varias formas de jugar
 dart run herramientas/poquer.dart consejos 65 texas        # cuánto gana quien hace siempre caso a los consejos
 ```
 
-Dibujos propios, salvo las caras y los palos del póker y los iconos de los menús de Empalizada: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`, `assets/aldea/`; los de Empalizada, repintados con `herramientas/pintor/iconos.py`). Letras Inter, Jersey 15, Architects Daughter y Nunito, con licencia OFL (`assets/fuentes/`).
+Dibujos propios, salvo las caras y los palos del póker: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`). Letras Inter y Jersey 15, con licencia OFL (`assets/fuentes/`).

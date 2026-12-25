@@ -1,0 +1,220 @@
+/** Light, production, prices and who carries what to where. */
+import { DAY, KIND, RES, RES_INFO, SEASONS, TIERS, type Recipe, type Res } from './data.ts';
+import { add, at, float, get, has, make, move, note, say, use, type Building, type Cart, type Citizen, type State, type Task } from './state.ts';
+import { seasonOf, sunOf } from './time.ts';
+import { noise } from './rng.ts';
+
+export const runs = (b: Building) => b.tier > 0 && b.mode === 'on';
+export const produces = (b: Building, r: Res) => !!KIND[b.kind].recipes?.some((q) => q.out[r]);
+const OUT_CAP = 40, BATTERY = 3500;
+
+// ---------------------------------------------------------------- Light
+
+export const windOf = (s: State) => Math.min(1.3, SEASONS[seasonOf(s)].wind * (0.45 + noise(s.tick / 260, 1, s.seed % 91) * 0.8) + (s.storm > 0 ? 0.4 : 0));
+/** What reaches the pumps: a full dam gives all of it, an empty one a third. */
+export const waterOf = (s: State) => 0.35 + 0.65 * Math.min(1, s.pond / 35);
+export const SLUICE = [{ name: 'Cerrada', out: 6 }, { name: 'A medias', out: 32 }, { name: 'Abierta', out: 72 }] as const;
+/** Points a day the river brings in and what leaves. */
+export const river = (s: State) => ({ in: 40 * SEASONS[seasonOf(s)].water + (s.storm > 0 ? 60 : 0), out: SLUICE[s.sluice].out + s.buildings.filter((b) => b.kind === 'pump' && b.eff > 0).length * 4 });
+export function water(s: State) {
+  const r = river(s); s.pond = Math.max(0, Math.min(100, s.pond + (r.in - r.out) / DAY));
+  let lift = 0, thirst = 0;
+  for (const b of s.buildings) if (runs(b)) { if (b.kind === 'pump') lift += b.staff ? b.power * waterOf(s) * TIERS[b.tier].eff : 0; else if (PIPED.has(b.kind)) thirst++; }
+  s.head += (Math.min(1, lift / Math.max(1, thirst * 0.08)) - s.head) * 0.02;
+}
+const PIPED = new Set(['purifier', 'greenhouse', 'bakery', 'clinic', 'depot', 'habitat', 'market']);
+/** Pressure left at a building: it falls with the distance to the nearest pump and with the climb. */
+export function pressure(s: State, b: Building) {
+  let k = 0;
+  for (const p of s.buildings) if (p.kind === 'pump' && p.tier > 0) k = Math.max(k, 1 - (Math.abs(p.x - b.x) + Math.abs(p.y - b.y)) / 110 - Math.max(0, s.elev[at(b.x, b.y)] - s.elev[at(p.x, p.y)]) * 0.03);
+  return Math.max(0, Math.min(1, s.head * k));
+}
+export const batteryMax = (s: State) => s.buildings.filter((b) => b.kind === 'battery' && b.tier > 0).length * BATTERY;
+export function powerNeed(s: State, b: Building): number {
+  if (!runs(b)) return 0;
+  const k = KIND[b.kind], base = k.power + (b.kind === 'habitat' ? SEASONS[seasonOf(s)].cold * 1.2 : 0);
+  const idle = k.recipes && b.eff === 0 && b.why !== 'Sin luz' ? 0.2 : 1;
+  return base * (b.tier >= 3 ? 0.6 : 1) * idle * (k.recipes ? 0.3 + 0.7 * b.throttle : 1);
+}
+export function grid(s: State) {
+  const sun = sunOf(s) * SEASONS[seasonOf(s)].solar * (s.storm > 0 ? 0.3 : 1) * +!s.blackout, wind = windOf(s) * +!s.blackout, max = batteryMax(s);
+  let solar = 0, air = 0, demand = 0;
+  for (const b of s.buildings) {
+    if (runs(b) && b.kind === 'solar') solar += KIND.solar.gen! * sun * (b.cond / 100) * TIERS[b.tier].eff;
+    else if (runs(b) && b.kind === 'turbine') air += KIND.turbine.gen! * wind * TIERS[b.tier].eff;
+    else if (runs(b) && b.tier >= 3 && b.kind !== 'battery') solar += b.w * b.h * 0.35 * sun;
+    demand += powerNeed(s, b);
+  }
+  let supply = solar + air, burn = 0, left = supply - demand;
+  s.battery = Math.min(s.battery, max);
+  if (s.blackout) left = -demand;
+  else if (left > 0) s.battery = Math.min(max, s.battery + left);
+  else {
+    const from = Math.min(s.battery, -left);
+    s.battery -= from; left += from; supply += from;
+    // Generators only light up when the battery is low.
+    if (s.battery < max * 0.25) for (const b of s.buildings) if (b.kind === 'generator' && runs(b)) {
+      if (has(b.stock, 'biofuel') > 0) { burn += 12; b.cycle += 1 / 60; b.eff = 1; b.why = ''; if (b.cycle >= 1) { b.cycle = 0; use(s, b.stock, 'biofuel', 1); } } else { b.eff = 0; b.why = 'Falta biocombustible'; }
+    }
+    supply += burn;
+  }
+  let rest = supply;
+  for (let p = 2; p >= 0; p--) for (const b of s.buildings) if (b.priority === p) {
+    const n = powerNeed(s, b);
+    if (n === 0) { b.power = runs(b) && KIND[b.kind].power ? (rest > 0 ? 1 : 0) : 1; continue; }
+    b.power = Math.max(0, Math.min(1, rest / n)); rest -= Math.min(rest, n);
+  }
+  s.grid = { supply: solar + air + burn, demand, solar, wind: air, burn, ratio: demand ? Math.min(1, supply / demand) : 1 };
+}
+
+// ---------------------------------------------------------------- Making things
+
+function pick(b: Building): Recipe | null {
+  const l = KIND[b.kind].recipes;
+  if (!l) return null;
+  // With no light or water, the kitchen falls back to rations.
+  if (b.kind === 'bakery') b.recipe = (b.power < 0.3 || has(b.stock, 'water') < 2) && has(b.stock, 'biomass') >= 5 && has(b.stock, 'meals') < 4 ? 1 : 0;
+  return l[b.recipe] ?? l[0];
+}
+export function produce(s: State, slow: (id: number) => number) {
+  const season = SEASONS[seasonOf(s)];
+  for (const b of s.buildings) {
+    const k = KIND[b.kind], q = pick(b);
+    if (!q || b.kind === 'generator') continue;
+    if (!runs(b)) { b.eff = 0; b.why = b.tier === 0 ? '' : b.mode === 'pause' ? 'En pausa' : 'En cuarentena'; continue; }
+    const lack = (Object.keys(q.in) as Res[]).find((r) => has(b.stock, r) < q.in[r]!), full = (Object.keys(q.out) as Res[]).find((r) => r !== 'sludge' && has(b.stock, r) >= OUT_CAP);
+    // Machines keep turning slowly while whoever runs them is out for lunch.
+    const labor = !k.slots ? 1 : b.staff ? 0.35 + 0.65 * Math.min(1, b.present / k.slots) : 0, light = b.recipe === 1 || !k.power ? 1 : b.power;
+    b.why = lack ? `Falta ${RES_INFO[lack].name.toLowerCase()}` : full ? `Lleno de ${RES_INFO[full].name.toLowerCase()}` : light < 0.15 ? 'Sin luz' : labor === 0 ? 'Sin nadie' : '';
+    if (b.why) { b.eff = 0; continue; }
+    let e = labor * light * TIERS[b.tier].eff * b.throttle * slow(b.id);
+    if (PIPED.has(b.kind)) e *= 0.45 + 0.55 * pressure(s, b);
+    if (b.kind === 'greenhouse') e *= season.growth;
+    if (b.kind === 'pump') e *= waterOf(s);
+    b.eff = e; b.cycle += e / q.ticks;
+    if (b.cycle < 1) continue;
+    b.cycle -= 1;
+    for (const r of Object.keys(q.in) as Res[]) use(s, b.stock, r, q.in[r]!);
+    for (const r of Object.keys(q.out) as Res[]) make(s, b.stock, r, q.out[r]!);
+    const top = (Object.keys(q.out) as Res[])[0];
+    if (top && ['concrete', 'meals', 'parts', 'cells', 'medkits', 'ammo'].includes(top)) float(s, b.x + b.w / 2, b.y, `+${q.out[top]} ${RES_INFO[top].name}`, 'good');
+    if (has(b.stock, 'sludge') > 30) { use(s, b.stock, 'sludge', 10); float(s, b.x, b.y, 'Vierte lodo', 'bad'); say(s, 'La depuradora vierte lodo: enferma a la gente. Falta un digestor', 'bad', b.x, b.y); s.unrest.calm = 0; spill.set(s, s.tick); }
+  }
+}
+const spill = new WeakMap<State, number>();
+export const spilled = (s: State) => s.tick - (spill.get(s) ?? -9999) < DAY;
+
+/** Raw water travels by pipe, as far as the pressure takes it. Everything else goes on someone's back. */
+export function pipes(s: State) {
+  const from = s.buildings.filter((b) => b.kind === 'pump' && b.tier > 0 && b.mode !== 'quarantine');
+  for (const b of s.buildings) if (runs(b) && KIND[b.kind].recipes?.[0].in.rawWater && has(b.stock, 'rawWater') < 14) {
+    const p = pressure(s, b), a = from.sort((x, y) => has(y.stock, 'rawWater') - has(x.stock, 'rawWater'))[0], n = Math.min(4 * p, has(a?.stock ?? {}, 'rawWater') - (a?.floor ?? 0));
+    if (p > 0.25 && n > 0.1) move(a.stock, b.stock, 'rawWater', n);
+  }
+}
+
+// ---------------------------------------------------------------- Prices and payments
+
+const GOAL = 24;
+export function prices(s: State) {
+  for (const b of s.buildings) for (const r of KIND[b.kind].sells ?? []) {
+    const base = RES_INFO[r].price, want = base * Math.min(s.cap, Math.max(0.8, 1 + ((GOAL / 2 - has(b.stock, r)) / GOAL) * 2.4));
+    b.prices[r] = (b.prices[r] ?? base) * 0.7 + want * 0.3;
+  }
+}
+/** Between buildings. Whoever cannot pay it all pays what they have. */
+function pay(s: State, from: Building, to: Building, r: Res, n: number) {
+  const a = KIND[from.kind].business, b = KIND[to.kind].business, due = RES_INFO[r].price * n;
+  if (!a && !b) return;
+  const p = Math.min(due, b ? to.cash : Math.max(0, s.treasury));
+  if (b) { to.cash -= p; note(s, to, `Compra ${RES_INFO[r].name.toLowerCase()}`, -p); } else s.treasury -= p;
+  if (a) { from.cash += p; note(s, from, `Vende ${RES_INFO[r].name.toLowerCase()}`, p); } else s.treasury += p;
+}
+
+// ---------------------------------------------------------------- Carrying
+
+export interface Need { b: Building; res: Res; n: number; urg: number; only?: 'makers' }
+interface Books { inc: Map<string, number>; out: Map<string, number> }
+const key = (id: number, r: Res) => `${id}|${r}`;
+function books(s: State): Books {
+  const inc = new Map<string, number>(), out = new Map<string, number>(), sum = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n);
+  for (const c of [...s.citizens, ...s.carts]) if (c.task) { if (c.task.to) sum(inc, key(c.task.to, c.task.res), c.task.n); if (!c.task.got) sum(out, key(c.task.from, c.task.res), c.task.n); }
+  return { inc, out };
+}
+export const stored = (b: Building) => Object.values(b.stock).reduce((n, v) => n + v, 0);
+
+export function needs(s: State, bk = books(s)): Need[] {
+  const l: Need[] = [], want = (b: Building, res: Res, goal: number, urg: number, only?: 'makers', have = has(b.stock, res)) => {
+    const n = Math.floor(goal - have - (bk.inc.get(key(b.id, res)) ?? 0));
+    if (n >= 1) l.push({ b, res, n, urg: urg * (0.35 + 0.65 * (n / goal)), only });
+  };
+  for (const b of s.buildings) {
+    if (b.mode === 'quarantine') continue;
+    if (b.site) for (const r of Object.keys(b.site.need) as Res[]) want(b, r, b.site.need[r]!, b.tier ? 0.9 : 1.1, undefined, has(b.site.got, r));
+    if (!runs(b)) continue;
+    const k = KIND[b.kind];
+    for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if (q === k.recipes![0] && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * 5), b.kind === 'bakery' || b.kind === 'purifier' ? 1.35 : 1);
+    for (const r of k.sells ?? []) if (!produces(b, r)) want(b, r, GOAL, r === 'rations' ? 0.3 : 1.3);
+    if (b.kind === 'tower') want(b, 'ammo', 14, 0.9);
+    if (b.kind === 'command') { want(b, 'rations', 20, 0.4); want(b, 'parts', 12, 0.35); }
+    if (b.kind === 'dock' && s.barges.some((g) => g.on && g.from === b.id)) for (const r of ['stone', 'ore', 'scrap', 'conductors'] as Res[]) want(b, r, 40, 0.5, 'makers');
+    else if (k.store && stored(b) < k.store) for (const r of RES) if (r !== 'rawWater') want(b, r, b.kind === 'dock' ? 0 : r === 'sludge' ? 30 : 60, 0.22, 'makers');
+  }
+  return l;
+}
+export function spare(s: State, b: Building, r: Res, bk = books(s)): number {
+  const k = KIND[b.kind], store = b.kind === 'pile' || b.kind === 'command' || b.kind === 'warehouse' || (b.kind === 'dock' && !s.barges.some((g) => g.on && g.from === b.id));
+  if (b.tier === 0 || b.mode === 'quarantine' || (!store && !produces(b, r))) return 0;
+  return has(b.stock, r) - (bk.out.get(key(b.id, r)) ?? 0) - b.floor - (k.sells?.includes(r) ? 8 : 0);
+}
+const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+export function nearest(s: State, x: number, y: number, r: Res, n: number): Building | null {
+  const bk = books(s);
+  let best: Building | null = null, d = 1e9;
+  for (const b of s.buildings) if (spare(s, b, r, bk) >= n) { const e = far(b, { x, y }); if (e < d) { d = e; best = b; } }
+  return best;
+}
+/** The best errand for each free pair of hands: what is most missed, less how far it is. */
+export function plan(s: State, free: (Citizen | Cart)[], give: (m: Citizen | Cart, t: Task) => void) {
+  if (!free.length) return;
+  const bk = books(s), l = needs(s, bk), src = new Map<Res, Building[]>();
+  for (const r of RES) src.set(r, s.buildings.filter((b) => spare(s, b, r, bk) >= 1));
+  for (const m of free) {
+    const cap = 'charge' in m ? 36 : 10;
+    let best: { need: Need; from: Building; n: number } | null = null, top = -45;
+    for (const q of l) {
+      if (q.n < 1) continue;
+      for (const f of src.get(q.res)!) {
+        if (f === q.b) continue;
+        const maker = f.kind === 'pile' || produces(f, q.res), have = spare(s, f, q.res, bk);
+        if (have < 1 || (q.only === 'makers' && (!maker || (f.kind !== 'pile' && have < 14)))) continue;
+        const n = Math.floor(Math.min(cap, q.n, have)), d = far(m, f) + far(f, q.b);
+        if ('charge' in m && (n < 12 || d < 12)) continue;
+        const v = q.urg * 60 + (q.b.priority - 1) * 25 + (n / cap) * 14 - d * 0.6;
+        if (v > top) { top = v; best = { need: q, from: f, n }; }
+      }
+    }
+    if (!best) continue;
+    const t: Task = { kind: 'haul', from: best.from.id, to: best.need.b.id, res: best.need.res, n: best.n, got: false }, a = key(t.from, t.res), b = key(t.to, t.res);
+    best.need.n -= t.n;
+    bk.out.set(a, (bk.out.get(a) ?? 0) + t.n); bk.inc.set(b, (bk.inc.get(b) ?? 0) + t.n);
+    give(m, t);
+  }
+}
+export function take(s: State, m: Citizen | Cart, t: Task): boolean {
+  const f = get(s, t.from);
+  if (!f) return false;
+  const bag = {}, n = move(f.stock, bag, t.res, Math.min(t.n, Math.floor(has(f.stock, t.res))));
+  if (n < 1) { move(bag, f.stock, t.res, n); return false; }
+  t.n = n; t.got = true; m.carry = { res: t.res, n };
+  return true;
+}
+export function drop(s: State, m: Citizen | Cart, to: Building, from?: Building) {
+  if (!m.carry) return;
+  const { res, n } = m.carry, need = to.site ? (to.site.need[res] ?? 0) - has(to.site.got, res) : 0;
+  const a = Math.min(n, Math.max(0, need));
+  if (a) { add(to.site!.got, res, a); if (from) pay(s, from, to, res, a); }
+  if (n - a > 0) { add(to.stock, res, n - a); if (from) pay(s, from, to, res, n - a); }
+  m.carry = null;
+}
