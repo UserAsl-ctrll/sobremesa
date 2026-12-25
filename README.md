@@ -69,6 +69,9 @@ Los combos salen de tres reglas de `Arena` que se llaman entre sí: la patada (`
 aguanta una bala o una explosión sale despedido, y si tiene algo detrás el golpe se lo lleva eso) y las llamas (`fuegos`, donde revienta un barril). `cadena` cuenta lo que
 desataría una jugada sin destapar la suerte: es lo que se dibuja antes de confirmar. Se prueban en `test/polvora_combos_test.dart`.
 
+La racha: cada victoria seguida contra el móvil da a elegir una de tres cartas (`Cartucho.locas`, `Partida.trio`), hasta `maxCartuchos`; al perder o abandonar se van todas. Lo guarda
+`lib/polvora_menu.dart` (`_apuntaRacha`) y se elige en `CartasPantalla`. Una carta nueva va al final de `Cartucho`, con su dibujo en `iconos` y su efecto en `Arena`.
+
 ### Cómo se ajusta la dificultad de Pólvora
 
 En el tablero de 8 × 8, el nivel del móvil va de 0 a 12 (en pantalla, del 1 al 12). `Partida.ajusta` lo sube 0,8 si ganas y lo baja 1,2 si pierdes; tras un paseo de menos de 40 jugadas,
@@ -139,6 +142,8 @@ Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un
 node dique/test/pantalla.mjs                              # el mismo juego a cuatro tamaños de móvil (necesita Playwright)
 flutter test                                              # reglas, partidas enteras y tamaño de letras y botones
 FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
+dart run herramientas/polvora.dart locas                   # cuánto ayuda cada carta de la racha en el tablero grande
+dart run herramientas/polvora.dart racha 60 1 0            # cuánto se gana según las victorias seguidas (0 a 2: quién juega)
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora
 dart run herramientas/polvora.dart grande 40              # 8 × 8: cuánto gana cada tipo de jugador y en qué nivel se queda
 dart run herramientas/polvora.dart profundidad             # opciones por turno, remontadas y recetas que se usan

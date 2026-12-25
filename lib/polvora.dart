@@ -43,6 +43,7 @@ const _reglasGrande = <(Parte?, String)>[
   (Parte.rey, 'Cada rey lleva chaleco: aguanta un golpe y se queda sin él. El segundo ya no.'),
   (Parte.forja, 'Si forjas otro rey, tienes una vida más: pierdes cuando cae el último.'),
   (Parte.rey, 'Cada peón puede salir con dos casillas.'),
+  (null, 'Contra el móvil, cada victoria seguida te da a elegir una carta de tres. Van contigo hasta que pierdas o abandones, y entonces se van todas. Para leerlas, toca tu nombre.'),
   (Parte.muros, 'Tienes ${Arena.cuantosMuros} barreras. Toca el muro y elige dónde: cortan el paso, se rompen de un golpe y ponerlas gasta el turno. Los poderes del alfil y de la torre las atraviesan. No hay enroque; para eso están.'),
 ];
 
@@ -248,7 +249,7 @@ Future<bool?> _preguntaSeguir(BuildContext context, Partida antes) => showModalB
               Text('Tienes una partida a medias', style: tx(22, color: oro)),
               const SizedBox(height: 6),
               Text(antes.grande ? 'Lleváis ${antes.arena.hechas} jugadas.' : antes.duelo ? 'Vais ${antes.victorias[0]} a ${antes.victorias[1]}.' : 'Tablero ${antes.ronda + 1} de ${tableros.length}, dificultad ${dificultades[antes.nivel].toLowerCase()}.', style: tx(17)),
-              if (cuentaDejarla(antes) && antes.arena.ganador == null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Si empiezas otra, esta cuenta como perdida.', style: tx(17, color: _alerta))),
+              if (cuentaDejarla(antes) && antes.arena.ganador == null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Si empiezas otra, esta cuenta como perdida${antes.cartuchos[0].isEmpty ? '' : ' y se van tus cartas'}.', style: tx(17, color: _alerta))),
               const SizedBox(height: 16),
               BotonNoche('Seguir', () => Navigator.pop(x, true), key: const ValueKey('seguir')),
               const SizedBox(height: 10),
@@ -577,6 +578,15 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       ocupada = false;
       _prepara();
     });
+  }
+
+  /// Otra igual. Contra el móvil, si se viene de ganar, antes se elige carta.
+  Future<void> _siguiente() async {
+    final q = _solo
+        ? await siguienteGrande(context, widget.memoria)
+        : p.grande ? Partida.grande(personas: 2, partes: p.partes) : p.duelo ? Partida.duelo(personas: p.personas, nivel: p.nivel, partes: p.partes) : Partida.asalto(nivel: p.nivel);
+    if (q == null || !mounted) return;
+    unawaited(Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => PolvoraJuego(partida: q, memoria: widget.memoria, clave: widget.clave))));
   }
 
   /// El nivel de antes y el de ahora, para contarlo al acabar.
@@ -989,10 +999,9 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
           quiere: _quiere,
           quiero: _quiero,
           cambio: _cambio,
+          racha: _solo ? (p.cartuchos[0].length, rachaDe(widget.memoria), tocaCarta(widget.memoria)) : null,
           estrena: _solo ? estrenoDe(widget.memoria) : null,
-          otra: () => d != null
-              ? d.pide(['otra'])
-              : Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => PolvoraJuego(partida: _solo ? partidaGrande(widget.memoria) : p.grande ? Partida.grande(personas: 2, partes: p.partes) : p.duelo ? Partida.duelo(personas: p.personas, nivel: p.nivel, partes: p.partes) : Partida.asalto(nivel: p.nivel), memoria: widget.memoria, clave: widget.clave))),
+          otra: () => d != null ? d.pide(['otra']) : unawaited(_siguiente()),
         ),
       );
     }
@@ -1410,7 +1419,7 @@ class _Banda extends StatelessWidget {
             child: GestureDetector(
               key: ValueKey('cartuchos$b'),
               behavior: HitTestBehavior.opaque,
-              onTap: p.grande ? null : cartel ?? () => _hoja(context, 'Cartuchos de $nombre', p.cartuchos[b].isEmpty ? [Text('Ninguno todavía. Se consiguen entre rondas.', style: tx(17))] : [for (final x in p.cartuchos[b]) Padding(padding: const EdgeInsets.only(top: 14), child: _Linea(x, ajeno: b == 1 && p.personas == 1))]),
+              onTap: p.grande && p.cartuchos[b].isEmpty ? null : cartel ?? () => _hoja(context, p.grande ? 'Tus cartas' : 'Cartuchos de $nombre', p.cartuchos[b].isEmpty ? [Text('Ninguno todavía. Se consiguen entre rondas.', style: tx(17))] : [for (final x in p.cartuchos[b]) Padding(padding: const EdgeInsets.only(top: 14), child: _Linea(x, ajeno: b == 1 && p.personas == 1))]),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: p.grande ? _botin(c) : FittedBox(
@@ -1469,7 +1478,7 @@ extension on _Banda {
     const empieza = [8, 2, 2, 2, 1, 1];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
       // Cada renglón se ajusta por su cuenta: con muchas piezas comidas, el nombre se sigue leyendo.
-      FittedBox(fit: BoxFit.scaleDown, child: Row(children: [Text(nombre, style: tx(17, color: c)), if (ventaja > 0) Text('  +$ventaja', style: tx(16, color: oro))])),
+      FittedBox(fit: BoxFit.scaleDown, child: Row(children: [Text(nombre, style: tx(17, color: c)), if (ventaja > 0) Text('  +$ventaja', style: tx(16, color: oro)), if (p.cartuchos[b].isNotEmpty) ...[const SizedBox(width: 8), const Dibujo('cartas', 18), Text(' ${p.cartuchos[b].length}', style: tx(16, color: oro))]])),
       SizedBox(
         height: 20,
         child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(children: [
@@ -2459,12 +2468,15 @@ class _RepeticionState extends State<_Repeticion> with TickerProviderStateMixin 
 }
 
 class _Final extends StatelessWidget {
-  const _Final({required this.p, required this.nombre, required this.otra, required this.mio, this.red, this.quiere = false, this.quiero = false, this.cambio, this.estrena});
+  const _Final({required this.p, required this.nombre, required this.otra, required this.mio, this.red, this.quiere = false, this.quiero = false, this.cambio, this.estrena, this.racha});
   final Partida p;
 
   /// Contra el móvil: su nivel antes y ahora, y la pieza del juego que se abre en la próxima.
   final (int, int)? cambio;
   final Parte? estrena;
+
+  /// Las cartas con las que se ha jugado, las victorias seguidas que quedan y si toca elegir otra.
+  final (int, int, bool)? racha;
   final bool Function(int) mio;
   final Duelo? red;
 
@@ -2504,6 +2516,18 @@ class _Final extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(child: Text(b > a ? 'El móvil sube al nivel $b. Lo vas a notar.' : b < a ? 'El móvil baja al nivel $b, para que esté reñido.' : 'El móvil sigue en el nivel $b.', style: tx(18))),
                 ]),
+              ),
+            if (racha case (final cartas, final n, final toca)? when n > 0 || cartas > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: _Caja(
+                  borde: n > 0 ? oro : sangre,
+                  child: Row(children: [
+                    Dibujo('cartas', 40, apagado: n == 0),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(n > 0 ? 'Racha de $n. ${toca ? 'Te toca elegir una carta.' : 'Vas con todas las cartas que caben.'}' : 'Se acabó la racha: ${cartas == 1 ? 'pierdes tu carta' : 'pierdes tus $cartas cartas'}.', style: tx(18))),
+                  ]),
+                ),
               ),
             if (estrena case final x?)
               Padding(
@@ -2555,7 +2579,7 @@ class _Final extends StatelessWidget {
           SizedBox(width: 100, child: BotonNoche('Salir', () => Navigator.maybePop(context), key: const ValueKey('salir'), color: violeta)),
           const SizedBox(width: 10),
           Expanded(
-            child: BotonNoche(quiero ? 'Esperando a ${red!.rival}…' : quiere ? '¡${red!.rival} quiere revancha!' : (p.grande && p.personas == 1 && red == null ? 'Otra partida' : p.duelo ? 'Revancha' : 'Otro asalto'), quiero ? null : () {
+            child: BotonNoche(quiero ? 'Esperando a ${red!.rival}…' : quiere ? '¡${red!.rival} quiere revancha!' : (racha?.$3 ?? false ? 'Elegir carta' : p.grande && p.personas == 1 && red == null ? 'Otra partida' : p.duelo ? 'Revancha' : 'Otro asalto'), quiero ? null : () {
               toque('palanca');
               otra();
             }, key: const ValueKey('otra')),

@@ -1143,6 +1143,12 @@ class Escena extends ChangeNotifier {
         case Suceso.arde:
           _fuegos[a] = Arena.llamas;
           _suena('silba');
+        case Suceso.rebota:
+          // La bala sale rebotada del primero hacia el siguiente.
+          final x0 = _x(a), y0 = _y(a), dx = _dx(a, b), dy = _y(b) - y0;
+          _suena('clinc');
+          letrero(x0, y0, '¡REBOTE!', oro);
+          await _anima(150, (k) => _balas = k >= 1 ? [] : [(x0 + dx * k, y0 + dy * k, dx, dy)]);
         case Suceso.quema:
           _suena('tajo');
           _temblor = max(_temblor, .3);

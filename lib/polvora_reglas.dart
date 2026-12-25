@@ -42,7 +42,19 @@ enum Cartucho {
   coleccionista('Coleccionista', 'Empiezas cada ronda con un hueso y un hierro', []),
   yunque('Yunque', 'Lo que forjas cae donde quieras, menos en las dos filas del rival', []),
   frio('Sangre fría', 'Tu racha aguanta un turno sin bajas', []),
-  relicario('Relicario', 'La primera pieza tuya con alma que muera deja un peón en su sitio', []);
+  relicario('Relicario', 'La primera pieza tuya con alma que muera deja un peón en su sitio', []),
+  rebote('Rebote', 'Tus balas rebotan: después dan al rival más cercano, a tres casillas o menos', []),
+  kamikaze('Dinamita en el pecho', 'Tus peones explotan al morir y golpean a los rivales de sus cuatro lados', [Ficha.peon]),
+  recarga('A navajazo limpio', 'Quien mata a cuchillo se lleva una pistola, si no tiene arma', []),
+  reguero('Reguero', 'Los barriles que revientas dejan llamas también en los cuatro lados', []),
+  mula('Patada de mula', 'Tu cuchillo también manda por los aires a quien lo aguanta', []),
+  corona('Rey a la desesperada', 'Cuando tu rey mata, juegas otra vez', [Ficha.rey]);
+
+  /// Las de la racha contra el móvil. Fuera quedan las que hablan de tienda, refuerzos o rondas, y las que no ayudan en el tablero grande.
+  static const locas = [rebote, kamikaze, recarga, reguero, mula, corona, perdigones, perforante, bayoneta, granada, doble, pistolero, matrioska, piromano, frio];
+
+  /// Lo que tiene que estar abierto para que haga algo.
+  Parte? get pide => switch (this) { rebote || recarga => Parte.armas, reguero || piromano => Parte.barriles, frio => Parte.poderes, _ => null };
 
   const Cartucho(this.nombre, this.texto, this.para);
   final String nombre, texto;
@@ -316,7 +328,7 @@ int conArma(int c, Arma? a) => c & ~_bitsArma | (a == null ? 0 : a.index + 1 << 
 int cosaEn(int i, Cosa c) => i * 16 + c.index;
 
 /// Lo que pasa en una jugada, en orden, para dibujarlo.
-enum Suceso { dispara, muere, mueve, chaleco, explota, cae, llega, asciende, otraVez, poder, lanza, rayo, tren, alma, forja, racha, medianoche, barrera, enjaula, crece, encoge, empuja, armado, aparece, maquina, peonza, gracia, herida, rueda, choca, arde, quema }
+enum Suceso { dispara, muere, mueve, chaleco, explota, cae, llega, asciende, otraVez, poder, lanza, rayo, tren, alma, forja, racha, medianoche, barrera, enjaula, crece, encoge, empuja, armado, aparece, maquina, peonza, gracia, herida, rueda, choca, arde, quema, rebota }
 
 typedef Evento = (Suceso, int a, int b, int pieza);
 
@@ -892,6 +904,12 @@ class Arena {
     tab[i] = 0;
     bajas[1 - bandoDe(c)]++;
     ev?.add((Suceso.muere, i, i, c));
+    if (tipoDe(c) == 1 && tiene(bandoDe(c), Cartucho.kamikaze)) {
+      ev?.add((Suceso.explota, i, i, 0));
+      for (final (df, dk) in _recto) {
+        if (_paso(i, df, dk) case final x? when _enemiga(x, bandoDe(c))) _da(x, ev);
+      }
+    }
     // Nitroglicerina: quien muere explota, pero quien muere por esa explosión ya no.
     if (ley == Ley.nitro && !_enCadena) {
       _enCadena = true;
@@ -918,6 +936,26 @@ class Arena {
     if (_da(i, ev)) return true;
     if (esPieza(c) && tab[i] != 0) _despide(i, df, dk, ev);
     return false;
+  }
+
+  /// La bala sale rebotada de `z` hacia el rival más cercano, menos hacia atrás.
+  void _rebota(int z, (int, int) venia, List<Evento>? ev) {
+    (int, int)? hacia;
+    int? blanco;
+    var cerca = 4;
+    for (final d in _todas) {
+      if (d == (-venia.$1, -venia.$2)) continue;
+      final x = _primera(z, d.$1, d.$2, turno, tapa: true);
+      if (x == null) continue;
+      final n = _linea(z, d.$1, d.$2).toList().indexOf(x) + 1;
+      if (n >= cerca) continue;
+      cerca = n;
+      blanco = x;
+      hacia = d;
+    }
+    if (blanco == null) return;
+    ev?.add((Suceso.rebota, z, blanco, 0));
+    _daFuerte(blanco, hacia!.$1, hacia.$2, ev);
   }
 
   /// La carambola: vuela una casilla, y si hay algo detrás, el golpe se lo lleva eso, y puede salir despedido a su vez.
@@ -971,6 +1009,14 @@ class Arena {
     if (!para || arde(x)) _explota(x, ev);
   }
 
+  void _prende(int i, List<Evento>? ev) {
+    fuegos
+      ..removeWhere((x) => x ~/ 16 == i)
+      ..add(i * 16 + llamas + 1);
+    cosas.removeWhere((x) => x ~/ 16 == i);
+    ev?.add((Suceso.arde, i, i, 0));
+  }
+
   void _explota(int i, List<Evento>? ev, {bool vacia = false}) {
     final deBarril = tab[i] == barril;
     if (!vacia || tab[i] == barril) tab[i] = 0;
@@ -983,10 +1029,11 @@ class Arena {
       _daFuerte(x, df, dk, ev);
     }
     if (!deBarril) return;
-    fuegos
-      ..removeWhere((x) => x ~/ 16 == i)
-      ..add(i * 16 + llamas + 1);
-    ev?.add((Suceso.arde, i, i, 0));
+    _prende(i, ev);
+    if (!tiene(turno, Cartucho.reguero)) return;
+    for (final (df, dk) in _recto) {
+      if (_paso(i, df, dk) case final x? when tab[x] == 0 && !_hueco[x]) _prende(x, ev);
+    }
   }
 
   /// Quien está forzudo, al pararse, empuja a los rivales de alrededor. A un agujero, caen; a un barril, explota.
@@ -1155,11 +1202,11 @@ class Arena {
     (copia()..ciega = true).juega(m, ev);
     // Lo del suelo y el tren pasa se haga lo que se haga: aquí no cuenta.
     final l = ev.takeWhile((e) => e.$1 != Suceso.cae && e.$1 != Suceso.tren).toList();
-    if (!l.any((e) => const {Suceso.explota, Suceso.rueda, Suceso.choca, Suceso.quema, Suceso.empuja}.contains(e.$1))) return null;
+    if (!l.any((e) => const {Suceso.explota, Suceso.rueda, Suceso.choca, Suceso.quema, Suceso.empuja, Suceso.rebota}.contains(e.$1))) return null;
     final muertes = [for (final e in l) if (e.$1 == Suceso.muere) e];
     return (
       caen: {for (final e in muertes) e.$2},
-      van: [for (final e in l) if (e.$1 == Suceso.empuja || e.$1 == Suceso.rueda || e.$1 == Suceso.choca) (e.$2, e.$3)],
+      van: [for (final e in l) if (e.$1 == Suceso.empuja || e.$1 == Suceso.rueda || e.$1 == Suceso.choca || e.$1 == Suceso.rebota) (e.$2, e.$3)],
       onda: {
         for (final e in l)
           if (e.$1 == Suceso.explota) ...[e.$2, for (final (df, dk) in e.$4 == barril ? _todas : _recto) ?_paso(e.$2, df, dk)],
@@ -1210,15 +1257,16 @@ class Arena {
         if (esForzudo(c)) n._pisa(z, ev);
         n._aterriza(z, ev);
       } else {
-        final arma = armaDe(c) == Arma.cesta ? null : armaDe(c), rumbo = arma == null && q != barril && !esLeyenda(c) && !tiene(yo, Cartucho.perforante) ? null : _rumbo(a, z);
+        final arma = armaDe(c) == Arma.cesta ? null : armaDe(c), rumbo = arma == null && q != barril && !esLeyenda(c) && !tiene(yo, Cartucho.perforante) && !tiene(yo, Cartucho.mula) ? null : _rumbo(a, z);
         ev?.add((Suceso.dispara, a, z, armaDe(c) == Arma.cesta ? conArma(c, null) : c));
         // Un arma se gasta al usarla. El bumerán espera a ver si mata.
         if (arma != null && arma != Arma.bumeran) n.tab[a] = conArma(c, null);
         var baja = false;
         if (q == barril && arma == null && rumbo != null && _paso(a, rumbo.$1, rumbo.$2) == z) {
           n._patea(z, rumbo.$1, rumbo.$2, ev);
-        } else if (_empujan.contains(arma) && rumbo != null) {
+        } else if (rumbo != null && (_empujan.contains(arma) || arma == null && tiene(yo, Cartucho.mula))) {
           baja = n._daFuerte(z, rumbo.$1, rumbo.$2, ev);
+          if (arma != null && tiene(yo, Cartucho.rebote)) n._rebota(z, rumbo, ev);
         } else {
           baja = n._da(z, ev);
         }
@@ -1285,7 +1333,9 @@ class Arena {
           }
           if (n.tab[en] != 0) {
             n._asciende(en, ev);
+            if (arma == null && tiene(yo, Cartucho.recarga) && hay(Parte.armas) && ley != Ley.cuchillo && armaDe(n.tab[en]) == null) n._arma(en, ev, Arma.pistola);
           }
+          if (f == Ficha.rey && tiene(yo, Cartucho.corona) && n._mia(en, yo)) otra = true;
           if (tiene(yo, Cartucho.doble) && !_gastado(yo, _doble)) {
             n._gasta(yo, _doble);
             otra = true;
@@ -1872,7 +1922,7 @@ class Partida {
   Partida.duelo({required int personas, int nivel = 1, int? semilla, int? partes}) : this._base(true, personas, nivel, semilla, partes);
 
   /// La partida grande: tablero de ocho por ocho, las dieciséis piezas y a por el rey. `tino` es lo bien que juega la app.
-  factory Partida.grande({required int personas, double tino = 0, int? semilla, int? partes}) => Partida._base(true, personas, 0, semilla, partes ?? Parte.grande(99))..tino = tino;
+  factory Partida.grande({required int personas, double tino = 0, int? semilla, int? partes, List<List<Cartucho>>? cartas}) => Partida._base(true, personas, 0, semilla, partes ?? Parte.grande(99), cartas)..tino = tino;
 
   /// Nueve tableros seguidos contra la app.
   Partida.asalto({int nivel = 1, int? semilla}) : this._base(false, 1, nivel, semilla, null);
@@ -1884,9 +1934,10 @@ class Partida {
     cartuchos = [[...tuyos], [...combate!.cartuchos]];
     prepara();
   }
-  Partida._base(this.duelo, this.personas, this.nivel, int? s, int? partes)
+  Partida._base(this.duelo, this.personas, this.nivel, int? s, int? partes, [List<List<Cartucho>>? cartas])
       : combate = null, partes = partes ?? Parte.todas, semilla = s ?? Random().nextInt(1 << 30) {
     if (!duelo) fondos[0] = 6;
+    if (cartas != null) cartuchos = [for (final l in cartas) [...l]];
     final yo = [
       for (final f in grande ? formacion : duelo ? salidaDuelo : inicial) ficha(f),
     ];
@@ -2120,7 +2171,7 @@ class Partida {
       // Quien empieza eres tú; entre dos personas, a suertes.
       final falta = switch (destino.terreno) { Terreno.polvorin => !hayParte(partes, Parte.barriles), Terreno.feria => !hayParte(partes, Parte.cosas), _ => false };
       destino = (terreno: falta ? Terreno.trinchera : destino.terreno, refuerzo: null, ley: hayParte(partes, Parte.leyes) ? destino.ley : null);
-      arena = monta(8, 8, ejercitos, reservas, [0, 0], 2 + 2 * z.nextInt(2), z, empieza: personas == 1 ? 0 : z.nextInt(2), destino: destino, partes: partes);
+      arena = monta(8, 8, ejercitos, reservas, [for (final l in cartuchos) mascara(l)], 2 + 2 * z.nextInt(2), z, empieza: personas == 1 ? 0 : z.nextInt(2), destino: destino, partes: partes);
       fase = Fase.juega;
       return;
     }
@@ -2163,6 +2214,10 @@ class Partida {
     return e;
   }
 
+  /// Tres cartas de la racha para elegir una: sin repetir, y solo de lo que ya se ha abierto.
+  static List<Cartucho> trio(Random z, List<Cartucho> lleva, int partes) => ([for (final c in Cartucho.locas) if (!lleva.contains(c) && (c.pide == null || hayParte(partes, c.pide!))) c]..shuffle(z)).take(3).toList();
+
+  static List<Cartucho> desmascara(int m) => [for (final c in Cartucho.values) if (m & c.bit != 0) c];
   static int mascara(List<Cartucho> l) => l.fold(0, (m, c) => m | c.bit);
   static bool sirve(Cartucho c, List<Ficha> e) => c.para.isEmpty || c.para.any(e.contains);
 

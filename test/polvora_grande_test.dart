@@ -212,6 +212,9 @@ void main() {
       expect(find.text('En la próxima estrenas'), findsOneWidget);
       expect(m.aMedias('polvora_grande'), isNull);
       await toca(t, 'otra');
+      // Viene de ganar: primero, la carta.
+      await toca(t, 'carta_${trioDe(m).first.name}');
+      await toca(t, 'coge_carta');
       expect(clave('muro0'), findsOneWidget);
     });
 

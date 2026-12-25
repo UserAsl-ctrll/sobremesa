@@ -377,6 +377,7 @@ class Viaje {
         Cartucho.frio => visto(Parte.forja) || visto(Parte.poderes),
         Cartucho.relicario => visto(Parte.almas),
         Cartucho.paracaidas || Cartucho.piromano => false,
+        _ when c.pide != null && !visto(c.pide!) => false,
         _ => Partida.sirve(c, [for (final p in banda) p.f]),
       };
 

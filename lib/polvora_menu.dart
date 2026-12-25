@@ -10,7 +10,108 @@ void ponTino(Memoria m, double t) => m.ponNumero('polvora_tino', (t * 10).round(
 int nivelDe(double tino) => 1 + tino.round().clamp(0, 11);
 
 /// La siguiente partida contra el móvil. Cada una abre una parte más del juego.
-Partida partidaGrande(Memoria m) => Partida.grande(personas: 1, tino: tinoDe(m), partes: Parte.grande(m.numero('polvora_grandes', 0)));
+Partida partidaGrande(Memoria m) => Partida.grande(personas: 1, tino: tinoDe(m), partes: _partesGrande(m), cartas: [cartasDe(m), const []]);
+int _partesGrande(Memoria m) => Parte.grande(m.numero('polvora_grandes', 0));
+
+// La racha: con cada victoria seguida contra el móvil se elige una carta de tres. Al perder, se van todas.
+
+int rachaDe(Memoria m) => m.numero('polvora_racha', 0);
+List<Cartucho> cartasDe(Memoria m) => Partida.desmascara(m.numero('polvora_cartas', 0));
+
+/// Hay una victoria sin cobrar.
+bool tocaCarta(Memoria m) => m.numero('polvora_elige', 0) == 1;
+
+/// Las tres que tocan. Salen de lo que se lleva jugado, así que salir y volver a entrar no las cambia.
+List<Cartucho> trioDe(Memoria m) => Partida.trio(Random(m.numero('polvora_grandes', 0) * 7919 + m.numero('polvora_cartas', 0)), cartasDe(m), _partesGrande(m));
+
+void _apuntaRacha(Memoria m, bool gana) {
+  final n = gana ? rachaDe(m) + 1 : 0;
+  m.ponNumero('polvora_racha', n);
+  m.ponNumero('polvora_racha_mejor', max(n, m.numero('polvora_racha_mejor', 0)));
+  if (!gana) m.ponNumero('polvora_cartas', 0);
+  m.ponNumero('polvora_elige', gana && cartasDe(m).length < maxCartuchos ? 1 : 0);
+}
+
+/// La siguiente contra el móvil. Si hay carta que elegir, primero eso; si se echa atrás, nada.
+Future<Partida?> siguienteGrande(BuildContext context, Memoria m) async {
+  if (tocaCarta(m) && await Navigator.push(context, MaterialPageRoute<bool>(builder: (_) => CartasPantalla(memoria: m))) != true) return null;
+  return partidaGrande(m);
+}
+
+/// Elegir una carta de tres. Se toca una, se ve marcada, y el botón la confirma.
+class CartasPantalla extends StatefulWidget {
+  const CartasPantalla({super.key, required this.memoria});
+  final Memoria memoria;
+  @override
+  State<CartasPantalla> createState() => _CartasPantallaState();
+}
+
+class _CartasPantallaState extends State<CartasPantalla> {
+  late final trio = trioDe(widget.memoria), lleva = cartasDe(widget.memoria);
+  Cartucho? elegida;
+
+  void _coge() {
+    final m = widget.memoria;
+    golpe('gordo');
+    m.ponNumero('polvora_cartas', m.numero('polvora_cartas', 0) | elegida!.bit);
+    m.ponNumero('polvora_elige', 0);
+    Navigator.pop(context, true);
+  }
+
+  Widget _carta(Cartucho c, int n) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 1, end: 0),
+        duration: Duration(milliseconds: 260 + 120 * n),
+        curve: Curves.easeOutBack,
+        builder: (_, k, w) => Transform.translate(offset: Offset(0, 60 * k), child: w),
+        child: Semantics(
+          button: true,
+          selected: elegida == c,
+          child: GestureDetector(
+            key: ValueKey('carta_${c.name}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              toque('papel');
+              setState(() => elegida = c);
+            },
+            child: Container(
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: tela(filo: elegida == c ? oro : borde),
+              child: Row(children: [
+                Container(padding: const EdgeInsets.all(8), decoration: marca(noche, filo: elegida == c ? oro : borde), child: Dibujo(c.name, 48)),
+                const SizedBox(width: 14),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(c.nombre, style: tx(21, color: oro)), Text(c.texto, style: tx(17))])),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => _Marco(
+        titulo: 'Racha de ${rachaDe(widget.memoria)}',
+        child: Column(children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Elige una carta', textAlign: TextAlign.center, style: tx(30, color: oro)),
+                Text('Va contigo hasta que pierdas.', textAlign: TextAlign.center, style: tx(17)),
+                for (final (n, c) in trio.indexed) _carta(c, n),
+                if (lleva.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  Text('Ya llevas: ${[for (final c in lleva) c.nombre.toLowerCase()].join(', ')}.', textAlign: TextAlign.center, style: tx(16, color: cian)),
+                ],
+              ]),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+            child: SizedBox(width: double.infinity, child: BotonNoche(elegida == null ? 'Toca una carta' : 'Jugar con ella', elegida == null ? null : _coge, key: const ValueKey('coge_carta'), alto: 56, letra: 22)),
+          ),
+        ]),
+      );
+}
 
 /// Apunta una partida contra el móvil: quién gana, el nivel y lo que se abre. Devuelve el nivel de antes y el de ahora.
 /// Dejarla a medias cuenta como perderla, pero no abre nada nuevo.
@@ -18,6 +119,7 @@ Partida partidaGrande(Memoria m) => Partida.grande(personas: 1, tino: tinoDe(m),
   final antes = tinoDe(m), gana = p.arena.ganador == 0, k = gana ? 'polvora_gv' : 'polvora_gd';
   ponTino(m, Partida.ajusta(antes, gana, p.arena.hechas));
   m.ponNumero(k, m.numero(k, 0) + 1);
+  _apuntaRacha(m, gana);
   if (p.arena.ganador != null) m.ponNumero('polvora_grandes', m.numero('polvora_grandes', 0) + 1);
   return (nivelDe(antes), nivelDe(tinoDe(m)));
 }
@@ -71,7 +173,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
 
   Future<void> _contraMovil() async {
     toque('palanca');
-    final q = await _partidaDe(context, m, 'polvora_grande', () => partidaGrande(m));
+    final q = await _partidaDe(context, m, 'polvora_grande', () => siguienteGrande(context, m));
     if (q == null || !mounted) return;
     await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PolvoraJuego(partida: q, memoria: m, clave: 'polvora_grande')));
     Sonido.musica('musica');
@@ -156,6 +258,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             Text('Tú contra el móvil', textAlign: TextAlign.center, style: tx(28, color: oro)),
             const SizedBox(height: 2),
             Text(v + d == 0 ? 'Ajedrez con barreras, armas y sorpresas.' : 'Llevas $v ${v == 1 ? 'ganada' : 'ganadas'} y $d ${d == 1 ? 'perdida' : 'perdidas'}.', textAlign: TextAlign.center, style: tx(17)),
+            if (rachaDe(m) case final n when n > 0) Text('Racha de $n. Tu mejor: ${m.numero('polvora_racha_mejor', 0)}.', textAlign: TextAlign.center, style: tx(17, color: oro)),
             if (nuevo != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -208,7 +311,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
 }
 
 /// La partida guardada en `k`, o una nueva. Pregunta si hay una a medias; sin respuesta, nada.
-Future<Partida?> _partidaDe(BuildContext context, Memoria m, String k, Partida Function() nueva) async {
+Future<Partida?> _partidaDe(BuildContext context, Memoria m, String k, FutureOr<Partida?> Function() nueva) async {
   final s = m.aMedias(k);
   if (s == null) return nueva();
   final Partida p;

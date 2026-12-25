@@ -1,5 +1,5 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|profundidad|azar|palanca|tiempo [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|profundidad|azar|palanca|tiempo [segundos] [semilla]
 library;
 
 import 'dart:io';
@@ -89,6 +89,56 @@ void main(List<String> x) {
       stdout.writeln('${gente[quien].$1}: $partidas partidas, gana ${(100 * g.fold(0, (a, b) => a + b) / partidas).round()} %, ${turnos ~/ partidas} jugadas, barreras ${(muros / partidas).toStringAsFixed(1)}, tras las doce ${(100 * tarde / partidas).round()} %, piensa como mucho $tope ms');
       if (leyes.length > 1) stdout.writeln('  jugadas por ley: ${[for (final MapEntry(:key, :value) in leyes.entries) '$key ${value.reduce((a, b) => a + b) ~/ value.length}'].join(', ')}');
       if (fijo == null) stdout.writeln('  por partida: ${[for (var k = 0; k < 25; k++) if (n[k] > 0) '${(100 * g[k] / n[k]).round()}'].join(' ')}\n  nivel: ${[for (var k = 0; k < 25; k++) if (n[k] > 0) (niveles[k] / n[k]).toStringAsFixed(1)].join(' ')}');
+    case 'racha':
+      // Tandas de 25 partidas contra el móvil: con cada victoria, una carta; al perder, fuera todas. El tercer número elige quién juega.
+      final quien = x.length > 3 ? int.parse(x[3]) : 0;
+      final n = List.filled(8, 0), g = List.filled(8, 0), rachas = <int>[];
+      var tras = 0, trasGana = 0, nivel = 0.0, jugadas = 0, todas = 0;
+      while (queda(1)) {
+        var tino = 1.0, lleva = <Cartucho>[], seguidas = 0, caida = false;
+        for (var k = 0; k < 25 && queda(1); k++) {
+          final p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30), cartas: [lleva, const []]);
+          while (p.arena.ganador == null) {
+            p.aplica(piensa(p.arena, p.arena.turno == 0 ? gente[quien].$2 : p.cabeza, z));
+          }
+          final bien = p.arena.ganador == 0, i = min(7, seguidas);
+          n[i]++;
+          todas++;
+          nivel += tino;
+          jugadas += p.arena.hechas;
+          if (bien) g[i]++;
+          if (caida) {
+            tras++;
+            if (bien) trasGana++;
+          }
+          caida = !bien && seguidas > 1;
+          tino = Partida.ajusta(tino, bien, p.arena.hechas);
+          if (bien) {
+            seguidas++;
+            if (lleva.length < maxCartuchos) lleva = [...lleva, Partida.trio(z, lleva, p.partes).first];
+          } else {
+            if (seguidas > 0) rachas.add(seguidas);
+            seguidas = 0;
+            lleva = [];
+          }
+        }
+      }
+      rachas.sort();
+      stdout.writeln('${gente[quien].$1}: $todas partidas, gana ${(100 * g.reduce((a, b) => a + b) / todas).round()} %, ${jugadas ~/ todas} jugadas, nivel medio ${(nivel / todas).toStringAsFixed(1)}. Con 0, 1, 2… seguidas: ${[for (var i = 0; i < 8; i++) n[i] == 0 ? '-' : '${(100 * g[i] / n[i]).round()}'].join(' ')}. Tras perder una racha gana ${tras == 0 ? '-' : (100 * trasGana / tras).round()} % de $tras. Racha mediana ${rachas.isEmpty ? '-' : rachas[rachas.length ~/ 2]}, la mayor ${rachas.isEmpty ? '-' : rachas.last}');
+    case 'locas':
+      // Una carta contra ninguna, en el tablero grande y entre iguales. El tercer y el cuarto número reparten las cartas entre procesos.
+      final parte = x.length > 3 ? int.parse(x[3]) : 0, entre = x.length > 4 ? int.parse(x[4]) : 1, mias = [for (final (i, c) in Cartucho.locas.indexed) if (i % entre == parte) c];
+      const c0 = Cabeza('', 2, 700, .8, .1);
+      for (final (k, c) in mias.indexed) {
+        var n = 0, g = 0;
+        while (queda((k + 1) / mias.length)) {
+          final b = n % 2, p = Partida.grande(personas: 1, semilla: z.nextInt(1 << 30), cartas: [if (b == 0) [c] else [], if (b == 1) [c] else []]);
+          p.arena.turno = n ~/ 2 % 2;
+          if (juega(p.arena, c0, c0, z) == b) g++;
+          n++;
+        }
+        stdout.writeln('${c.nombre.padRight(22)} gana ${(100 * g / n).round()} % de $n');
+      }
     case 'tiempo':
       // Lo que tarda cada nivel en pensar, en posiciones de mitad de ronda.
       for (final (k, c) in cabezas.indexed) {

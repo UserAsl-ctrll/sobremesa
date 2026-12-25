@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/polvora.dart';
+import 'package:sobremesa/memoria.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 
 import 'ayuda.dart';
@@ -114,6 +115,80 @@ void main() {
       }
     }
     expect(vistas, greaterThan(30));
+  });
+
+  group('Las cartas locas', () {
+    Arena con(List<String> f, List<Cartucho> c, [Map<int, int> pone = const {}, List<Cartucho> c1 = const []]) {
+      final a = Arena.dibujada(f, c0: c, c1: c1);
+      pone.forEach((i, x) => a.tab[i] = x);
+      return a;
+    }
+
+    final pistola = codigo(0, Ficha.torre, arma: Arma.pistola);
+    test('Rebote: la bala va al rival más cercano, a tres casillas o menos', () {
+      const f = ['....r', '..c.a', '.....', '..T..'];
+      expect(_ve(con(f, [], {17: pistola}).juega((17, 7))), '....r....a.......T..');
+      expect(_ve(con(f, [Cartucho.rebote], {17: pistola}).juega((17, 7))), '....r............T..');
+      expect(_ve(con(['c.....r', '.......', 'T......'], [Cartucho.rebote], {14: pistola}).juega((14, 0))), '......r.......T......');
+    });
+    test('Dinamita en el pecho: el peón se lleva a los rivales de sus lados', () {
+      final a = con(['p.t.r', '.....', '.cP..', '.....'], [Cartucho.kamikaze])..turno = 1;
+      expect(_ve(a.juega((2, 12))), 'p...r.......t.......');
+    });
+    test('A navajazo limpio: matar a cuchillo da una pistola', () {
+      final a = con(['c...r', '.....', 'T....'], [Cartucho.recarga]).juega((10, 0));
+      expect(armaDe(a.tab[0]), Arma.pistola);
+      expect(armaDe(con(['c...r', '.....', 'T....'], []).juega((10, 0)).tab[0]), isNull);
+    });
+    test('Reguero: llamas también en los cuatro lados libres', () {
+      final a = con(['....r', '.....', '..*..', '.....', '.....', '..T..'], [Cartucho.reguero]).juega((27, 12));
+      expect({for (final x in a.fuegos) x ~/ 16}, {12, 7, 17, 11, 13});
+    });
+    test('Patada de mula: el cuchillo empuja a quien lo aguanta', () {
+      expect(_ve(con(['....r', '.....', '..c..', '..T..'], [Cartucho.mula], {12: _duro(1, Ficha.caballo)}).juega((17, 12))), '....r..c.........T..');
+    });
+    test('Rey a la desesperada: si mata, repite; si anda, no', () {
+      expect(con(['t...r', 'R....'], [Cartucho.corona]).juega((5, 0)).turno, 0);
+      expect(con(['t...r', 'R....'], [Cartucho.corona]).juega((5, 6)).turno, 1);
+    });
+    test('las tres que salen son distintas, no se llevan ya y se entienden con lo abierto', () {
+      for (var n = 0; n < 200; n++) {
+        final l = Partida.trio(Random(n), const [Cartucho.mula, Cartucho.doble], Parte.junta(const [Parte.rey, Parte.cosas]));
+        expect(l.toSet().length, 3);
+        expect(l.any((c) => c.pide != null || c == Cartucho.mula || c == Cartucho.doble), isFalse);
+      }
+      expect(Partida.desmascara(Partida.mascara(Cartucho.values)), Cartucho.values);
+    });
+  });
+
+  testWidgets('la racha: ganar da a elegir una carta, se juega con ella y al perder se va', (t) async {
+    Partida con(List<String> f, Memoria m) => partidaGrande(m)..arena = Arena.dibujada(f, partes: Parte.grande(3));
+    late Memoria m;
+    const gana = ['r..T....', '........', '........', '........', '........', '........', '........', '.......R'];
+    await pon(t, (x) => MaterialApp(home: PolvoraJuego(partida: con(gana, m = x), memoria: x, clave: 'polvora_grande')));
+    await toca(t, 'c3');
+    await toca(t, 'c0');
+    await toca(t, 'ronda');
+    expect((rachaDe(m), tocaCarta(m)), (1, true));
+    final trio = trioDe(m);
+    await toca(t, 'otra');
+    // Echarse atrás no la gasta ni cambia las tres.
+    await t.tap(find.byTooltip('Volver').last);
+    await t.pumpAndSettle();
+    expect(tocaCarta(m), isTrue);
+    expect(trioDe(m), trio);
+    await toca(t, 'otra');
+    await toca(t, 'carta_${trio[1].name}');
+    await toca(t, 'coge_carta');
+    expect((cartasDe(m).single, tocaCarta(m)), (trio[1], false));
+    final p = t.widget<PolvoraJuego>(find.byType(PolvoraJuego)).partida;
+    expect(p.arena.tiene(0, trio[1]), isTrue);
+    expect(p.cartuchos[1], isEmpty);
+    await toca(t, 'cartuchos0');
+    expect(find.text(trio[1].nombre), findsOneWidget);
+    apuntaGrande(m, p..arena.ganador = 1);
+    expect((rachaDe(m), cartasDe(m).length, tocaCarta(m), m.numero('polvora_racha_mejor', 0)), (0, 0, false, 1));
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('el primer toque enseña la traca y el segundo la hace', (t) async {
