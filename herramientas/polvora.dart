@@ -1,10 +1,11 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|profundidad|azar|palanca|tiempo [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|misiones|elige|profundidad|azar|palanca|tiempo [segundos] [semilla]
 library;
 
 import 'dart:io';
 import 'dart:math';
 
+import 'package:sobremesa/polvora_misiones_reglas.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 
 /// Quien juega «como una persona» en las medidas.
@@ -138,6 +139,53 @@ void main(List<String> x) {
           n++;
         }
         stdout.writeln('${c.nombre.padRight(22)} gana ${(100 * g / n).round()} % de $n');
+      }
+    case 'elige':
+      // Busca el tablero de cada nivel de una misión (tercer número) para que alguien que ha jugado gane del 90 % al 45 %, y sobre todo cumpliéndola.
+      final q = Mision.values[int.parse(x[3])], l = <int>[], nota = <String>[];
+      for (var k = 0; k < nivelesMision; k++) {
+        final quiero = .92 - k * .05;
+        var mejor = 9.0, cual = 0, era = '';
+        for (var c = 0; queda((k + 1) / nivelesMision); c++) {
+          var g = 0, m = 0, n = 0;
+          for (; n < 40 && (n < 12 || (g / n - quiero).abs() < .22); n++) {
+            final p = mision(q, k, semilla: c);
+            while (p.arena.ganador == null) {
+              p.aplica(piensa(p.arena, p.arena.turno == 0 ? gente[1].$2 : p.cabeza, z));
+            }
+            if (p.arena.ganador != 0) continue;
+            g++;
+            if (p.arena.cuantas(1) > 0) m++;
+          }
+          if (n < 40) continue;
+          final d = (g / n - quiero).abs() + (m < g * .5 ? .3 : 0);
+          if (d < mejor) (mejor, cual, era) = (d, c, '${100 * g ~/ n}/${100 * m ~/ max(1, g)}');
+        }
+        l.add(cual);
+        nota.add(era);
+      }
+      stdout.writeln('${q.nombre}: $l gana/por la misión: $nota');
+    case 'misiones':
+      // Cada nivel de cada misión, unas cuantas veces. El tercer número elige quién juega; el cuarto, qué misión.
+      final quien = x.length > 3 ? int.parse(x[3]) : 0, cuales = x.length > 4 ? [Mision.values[int.parse(x[4])]] : Mision.values;
+      for (final (i, q) in cuales.indexed) {
+        final l = <String>[], como = <String, int>{};
+        for (var k = 0; k < nivelesMision; k++) {
+          var n = 0, g = 0, t = 0;
+          while (queda((i * nivelesMision + k + 1) / (cuales.length * nivelesMision))) {
+            final p = mision(q, k);
+            while (p.arena.ganador == null) {
+              p.aplica(piensa(p.arena, p.arena.turno == 0 ? gente[quien].$2 : p.cabeza, z));
+            }
+            n++;
+            t += p.arena.hechas;
+            if (p.arena.ganador == 0) g++;
+            final a = p.arena, c = '${a.ganador == 0 ? 'gana' : 'pierde'} por ${a.cuantas(a.ganador == 0 ? 1 : 0) == 0 ? 'limpiar' : a.ganador == 0 ? 'la misión' : a.plazo <= 0 ? 'tiempo' : 'el rey'}';
+            como.update(c, (n) => n + 1, ifAbsent: () => 1);
+          }
+          l.add('${(100 * g / n).round()} (${t ~/ n}j)');
+        }
+        stdout.writeln('${gente[quien].$1}, ${q.nombre}: ${l.join(' ')}. $como');
       }
     case 'tiempo':
       // Lo que tarda cada nivel en pensar, en posiciones de mitad de ronda.

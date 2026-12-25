@@ -302,7 +302,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             const SizedBox(height: 14),
             _Modo('alguien', 'Con tu amigo', hayInternet ? 'Por internet, por Bluetooth o en este móvil' : 'Por Bluetooth, por la wifi o en este móvil', const [('caballo', 0), ('caballo', 1)], () => _va(ConAlguienPantalla(memoria: m))),
             const SizedBox(height: 12),
-            _Modo('retos', 'Retos', 'Acertijos, contrarreloj, mazmorra y aventura', const [('reloj', 0)], () => _va(RetosPantalla(memoria: m))),
+            _Modo('retos', 'Retos', 'Misiones, acertijos, mazmorra y aventura', const [('reloj', 0)], () => _va(RetosPantalla(memoria: m))),
             const SizedBox(height: 12),
             _Modo('mas', 'Más', _hallados(m).isEmpty ? 'Escuela' : 'Escuela y hallazgos', const [('peon', 0)], () => _va(MasPantalla(memoria: m))),
           ]),
@@ -466,6 +466,7 @@ class _RetosPantallaState extends State<RetosPantalla> {
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
           for (final w in [
             _Modo('cadena', 'Cadena de almas', CadenaPantalla.resumen(m), const [('caballo', 0)], () => _va(CadenaPantalla(memoria: m))),
+            _Modo('misiones', 'Misiones', MisionesPantalla.resumen(m), const [('mision_bomba', 0)], () => _va(MisionesPantalla(memoria: m))),
             ?_tarjetaHoy(),
             _Modo('mazmorra', 'La mazmorra', MazmorraPantalla.resumen(m), const [('rey', 0)], () => _va(MazmorraPantalla(memoria: m))),
             _Modo('duelos', 'Partidas cortas', 'Tableros pequeños: duelo a rondas y asalto', const [('torre', 1)], () => _va(DuelosPantalla(memoria: m))),

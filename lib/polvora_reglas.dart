@@ -353,6 +353,24 @@ bool esForja(Jugada m) => m.$1 >= forja && m.$1 < tirada;
 const _recto = [(0, 1), (0, -1), (1, 0), (-1, 0)], _diagonal = [(1, 1), (1, -1), (-1, 1), (-1, -1)], _todas = [..._recto, ..._diagonal];
 const _salto = [(1, 2), (2, 1), (-1, 2), (-2, 1), (1, -2), (2, -1), (-1, -2), (-2, -1)];
 
+/// Lo que se pide en una misión, en vez de acabar con el otro bando. Acabar con él también vale.
+enum Mision {
+  bomba('Desactiva la bomba', 'La bomba', 'Pon una pieza en la bomba y que siga ahí tras el turno del rival. Si se acaba el tiempo, explota.'),
+  fuga('Saca al rey', 'La fuga', 'Lleva a tu rey hasta la salida, en la fila de arriba. Si cae o se acaba el tiempo, pierdes.'),
+  zona('Toma la plaza', 'La plaza', 'Ten a alguien en la plaza, sin rivales dentro, cuando acabe el turno del rival. Cada vez suma.');
+
+  const Mision(this.nombre, this.corto, this.texto);
+  final String nombre, corto, texto;
+}
+
+/// Las casillas de una misión y cuántos turnos hay que aguantar en ellas.
+class Meta {
+  const Meta(this.que, this.donde, this.hace);
+  final Mision que;
+  final List<int> donde;
+  final int hace;
+}
+
 class Arena {
   Arena(this.ancho, this.alto, this.tab, this.orden, {this.caidas = 0, this.turno = 0, this.mecha = mechaLarga, List<int>? cartas, List<List<int>>? reservas, this.usados = 0, this.via = -1, this.faltan = cadaTren, List<int>? cargas, List<int>? bajas, List<List<int>>? materiales, List<int>? rachas, this.hechas = 0, this.azar = 0, List<int>? cosas, this.paraCosa = -1, this.ley, this.ciega = false, List<double>? suerte, this.ganador, int? partes, List<int>? muros, List<int>? fuegos})
       : cartas = cartas ?? [0, 0],
@@ -366,11 +384,19 @@ class Arena {
         partes = partes ?? Parte.todas,
         muros = muros ?? [0, 0],
         fuegos = fuegos ?? [];
-  Arena.deJson(Map<String, dynamic> j)
-      : this(j['w'] as int, j['h'] as int, Uint32List.fromList((j['t'] as List).cast<int>()), (j['o'] as List).cast<int>(),
+  factory Arena.deJson(Map<String, dynamic> j) {
+    final a = Arena(j['w'] as int, j['h'] as int, Uint32List.fromList((j['t'] as List).cast<int>()), (j['o'] as List).cast<int>(),
             caidas: j['k'] as int, turno: j['u'] as int, mecha: j['m'] as int, cartas: (j['c'] as List).cast<int>(), reservas: [for (final r in j['r'] as List) (r as List).cast<int>().toList()], usados: j['x'] as int, via: j['v'] as int, faltan: j['f'] as int, cargas: (j['e'] as List).cast<int>().toList(), bajas: (j['b'] as List).cast<int>().toList(), materiales: [for (final r in j['a'] as List) (r as List).cast<int>().toList()], rachas: (j['q'] as List).cast<int>().toList(), hechas: j['n'] as int, ganador: j['g'] as int?,
             azar: j['z'] as int, cosas: (j['i'] as List).cast<int>().toList(), paraCosa: j['p'] as int, ley: j['l'] == null ? null : Ley.values[j['l'] as int], partes: j['d'] as int?, muros: (j['y'] as List?)?.cast<int>().toList(), fuegos: (j['s'] as List?)?.cast<int>().toList());
-  Map<String, dynamic> aJson() => {'w': ancho, 'h': alto, 't': tab, 'o': orden, 'k': caidas, 'u': turno, 'm': mecha, 'c': cartas, 'r': reservas, 'x': usados, 'v': via, 'f': faltan, 'e': cargas, 'b': bajas, 'a': materiales, 'q': rachas, 'n': hechas, 'g': ganador, 'z': azar, 'i': cosas, 'p': paraCosa, 'l': ley?.index, 'd': partes, if (hay(Parte.muros)) 'y': muros, if (fuegos.isNotEmpty) 's': fuegos};
+    if (j['mision'] case [final int q, final List<dynamic> d, final int h, final int l, final int t]) {
+      a
+        ..meta = Meta(Mision.values[q], d.cast<int>(), h)
+        ..lleva = l
+        ..plazo = t;
+    }
+    return a;
+  }
+  Map<String, dynamic> aJson() => {if (meta case final x?) 'mision': [x.que.index, x.donde, x.hace, lleva, plazo], 'w': ancho, 'h': alto, 't': tab, 'o': orden, 'k': caidas, 'u': turno, 'm': mecha, 'c': cartas, 'r': reservas, 'x': usados, 'v': via, 'f': faltan, 'e': cargas, 'b': bajas, 'a': materiales, 'q': rachas, 'n': hechas, 'g': ganador, 'z': azar, 'i': cosas, 'p': paraCosa, 'l': ley?.index, 'd': partes, if (hay(Parte.muros)) 'y': muros, if (fuegos.isNotEmpty) 's': fuegos};
 
   /// Turnos sin bajas hasta que cae el primer trozo de suelo, y entre un trozo y el siguiente.
   static const mechaLarga = 8, mechaCorta = 4, trozo = 3;
@@ -463,10 +489,37 @@ class Arena {
 
   int? ganador;
 
-  Arena copia() => Arena(ancho, alto, Uint32List.fromList(tab), orden, caidas: caidas, turno: turno, mecha: mecha, cartas: cartas, reservas: [...reservas], usados: usados, via: via, faltan: faltan, cargas: [...cargas], bajas: [...bajas], materiales: [...materiales], rachas: [...rachas], hechas: hechas, ganador: ganador, azar: azar, cosas: [...cosas], paraCosa: paraCosa, ley: ley, ciega: ciega, suerte: [...suerte], partes: partes, muros: [...muros], fuegos: [...fuegos]);
+  /// En una misión, lo que hay que hacer, lo que se lleva cumplido y los turnos que quedan. Siempre la cumple el bando 0.
+  Meta? meta;
+  int lleva = 0, plazo = 0;
+
+  /// Si la casilla o la zona es suya: hay alguien del bando 0 y nadie del otro.
+  bool get _suya => meta!.donde.any((i) => _mia(i, 0)) && !meta!.donde.any((i) => _mia(i, 1));
+
+  /// Mira si la misión ha acabado. `pasa` es si el turno cambia de mano.
+  void _mide(int yo, bool pasa, List<Evento>? ev) {
+    final x = meta!;
+    if (x.que == Mision.fuga) {
+      final r = reyDe(0);
+      if (r < 0 || x.donde.contains(r)) ganador = r < 0 ? 1 : 0;
+    } else if (pasa && yo == 1 && _suya && ++lleva >= x.hace) {
+      ganador = 0;
+    }
+    if (ganador != null || !pasa || yo == 0 || --plazo > 0) return;
+    ganador = 1;
+    if (x.que == Mision.bomba) ev?.add((Suceso.explota, x.donde.first, x.donde.first, 0));
+  }
+
+  Arena copia() => Arena(ancho, alto, Uint32List.fromList(tab), orden, caidas: caidas, turno: turno, mecha: mecha, cartas: cartas, reservas: [...reservas], usados: usados, via: via, faltan: faltan, cargas: [...cargas], bajas: [...bajas], materiales: [...materiales], rachas: [...rachas], hechas: hechas, ganador: ganador, azar: azar, cosas: [...cosas], paraCosa: paraCosa, ley: ley, ciega: ciega, suerte: [...suerte], partes: partes, muros: [...muros], fuegos: [...fuegos])
+    ..meta = meta
+    ..lleva = lleva
+    ..plazo = plazo;
 
   /// El mismo tablero visto desde el otro lado. Solo sirve para dibujarlo: las reglas se calculan siempre del derecho.
-  Arena vuelta() => Arena(ancho, alto, Uint32List.fromList(tab.reversed.toList()), [for (final i in orden) tab.length - 1 - i], caidas: caidas, turno: turno, mecha: mecha, cartas: cartas, reservas: reservas, usados: usados, via: via < 0 ? -1 : alto - 1 - via, faltan: faltan, cargas: cargas, bajas: bajas, materiales: materiales, rachas: rachas, hechas: hechas, ganador: ganador, azar: azar, cosas: [for (final x in cosas) (tab.length - 1 - x ~/ 16) * 16 + x % 16], paraCosa: paraCosa, ley: ley, partes: partes, muros: muros, fuegos: [for (final x in fuegos) (tab.length - 1 - x ~/ 16) * 16 + x % 16]);
+  Arena vuelta() => Arena(ancho, alto, Uint32List.fromList(tab.reversed.toList()), [for (final i in orden) tab.length - 1 - i], caidas: caidas, turno: turno, mecha: mecha, cartas: cartas, reservas: reservas, usados: usados, via: via < 0 ? -1 : alto - 1 - via, faltan: faltan, cargas: cargas, bajas: bajas, materiales: materiales, rachas: rachas, hechas: hechas, ganador: ganador, azar: azar, cosas: [for (final x in cosas) (tab.length - 1 - x ~/ 16) * 16 + x % 16], paraCosa: paraCosa, ley: ley, partes: partes, muros: muros, fuegos: [for (final x in fuegos) (tab.length - 1 - x ~/ 16) * 16 + x % 16])
+    ..meta = meta == null ? null : Meta(meta!.que, [for (final x in meta!.donde) tab.length - 1 - x], meta!.hace)
+    ..lleva = lleva
+    ..plazo = plazo;
 
   /// Lo mismo con lo que ha pasado en una jugada.
   List<Evento> sucesosVueltos(List<Evento> ev) {
@@ -1429,6 +1482,7 @@ class Arena {
         if (n._mia(i, yo)) n.tab[i] &= ~_bitAtrapada;
       }
     }
+    if (meta != null && n.ganador == null) n._mide(yo, n.turno != yo, ev);
     return n;
   }
 
@@ -1554,6 +1608,14 @@ double _nota(Arena a) {
     if (a.tiene(b, Cartucho.granada) && !a._gastado(b, Arena._granada)) v += 1.5;
     if (a.tiene(b, Cartucho.doble) && !a._gastado(b, Arena._doble)) v += 1;
     s += b == yo ? v : -v;
+  }
+  if (a.meta case final x?) {
+    // Lo cerca que está el encargo: tira de un bando y el otro lo estorba.
+    int lejos(int i) => x.donde.fold(99, (m, j) => min(m, max((i % a.ancho - j % a.ancho).abs(), (i ~/ a.ancho - j ~/ a.ancho).abs())));
+    final v = x.que == Mision.fuga
+        ? -1.6 * lejos(a.reyDe(0))
+        : a.lleva * 3 + (a._suya ? 3.0 : -.6 * [for (var i = 0; i < a.tab.length; i++) if (a._mia(i, 0)) lejos(i)].fold(99, min));
+    s += yo == 0 ? v : -v;
   }
   return s;
 }

@@ -21,6 +21,7 @@ import 'polvora_escena.dart';
 import 'polvora_traje.dart';
 import 'polvora_hazanas.dart';
 import 'polvora_mazmorra_reglas.dart';
+import 'polvora_misiones_reglas.dart';
 import 'polvora_red.dart';
 import 'polvora_reglas.dart';
 import 'polvora_salon.dart';
@@ -36,6 +37,7 @@ part 'polvora_duelo.dart';
 part 'polvora_cadena.dart';
 part 'polvora_mazmorra.dart';
 part 'polvora_menu.dart';
+part 'polvora_misiones.dart';
 
 /// Lo que solo vale en el tablero de 8 × 8.
 const _reglasGrande = <(Parte?, String)>[
@@ -489,6 +491,11 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
 
   /// Una pista por turno, y cada una solo una vez en la vida.
   void _ensena() {
+    if (p.arena.meta case final x?) {
+      // En una misión, lo primero es saber a qué se viene.
+      if (p.arena.hechas == 0) _pista = x.que.texto;
+      return;
+    }
     if (p.combate != null || p.grande) {
       final k = p.grande ? 'polvora_primeras_g' : 'polvora_primeras', ya = widget.memoria.numero(k, 0);
       for (final (n, (toca, t)) in (p.grande ? _primerasGrande : _primeras).indexed) {
@@ -1063,6 +1070,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
                 alcance: {for (final i in _alcance) _g(i)},
                 cadenas: {for (final MapEntry(:key, :value) in _cadenas.entries) _g(key): _vuelta(value)},
                 prevista: _seguro == null ? null : _g(_seguro!),
+                meta: v.meta,
                 roba: a.hay(Parte.almas) && p.fase == Fase.juega && !_conPoder && _forja == null && (sel ?? -1) >= 0,
                 zona: p.fase == Fase.coloca
                     ? {for (var i = 0; i < a.tab.length; i++) if (p.quien == 0 ? i ~/ a.ancho >= a.alto - 2 : i ~/ a.ancho < 2) _g(i)}
@@ -1075,7 +1083,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
             ),
           ),
           const SizedBox(height: 4),
-          if (a.hayMecha || a.grande && a.hechas >= a.doce - 10) _Mecha(a),
+          if (a.meta != null && !_cartel) _Marcador(a) else if (a.meta == null && (a.hayMecha || a.grande && a.hechas >= a.doce - 10)) _Mecha(a),
           const SizedBox(height: 6),
           if (_cartel)
             _cartelRonda()
@@ -1139,8 +1147,8 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
         decoration: tela(filo: bien ? oro : sangre),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          FittedBox(fit: BoxFit.scaleDown, child: Text(cara ? 'Gana ${_nombre(g)}' : (bien ? (p.grande ? '¡Cayó su rey!' : '¡Limpio!') : (red != null ? 'Gana ${red!.rival}' : p.grande ? 'Cayó tu rey' : 'Has caído')), style: tx(28, color: bien ? oro : _alerta))),
-          if (!p.grande) Text(_cuantas(p.arena.bajas[g]), textAlign: TextAlign.center, style: tx(17)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(cara ? 'Gana ${_nombre(g)}' : p.arena.meta != null ? comoAcaba(p.arena) : (bien ? (p.grande ? '¡Cayó su rey!' : '¡Limpio!') : (red != null ? 'Gana ${red!.rival}' : p.grande ? 'Cayó tu rey' : 'Has caído')), style: tx(28, color: bien ? oro : _alerta))),
+          if (!p.grande && p.arena.meta == null) Text(_cuantas(p.arena.bajas[g]), textAlign: TextAlign.center, style: tx(17)),
           if (p.reto case final x? when bien) _Encargo(p.combate != null ? (p.marcas.cumple(x) ? '¡Apuesta ganada!' : 'Apuesta perdida') : p.marcas.cumple(x) ? '¡Reto cumplido! +${Reto.premio}' : 'Reto perdido: ${x.texto.toLowerCase()}', logrado: p.marcas.cumple(x)),
           for (final x in _nuevos) Text('Hallazgo: ${x.nombre}', textAlign: TextAlign.center, style: tx(17, color: cian)),
           const SizedBox(height: 8),

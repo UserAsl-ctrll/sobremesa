@@ -1269,7 +1269,7 @@ class Escena extends ChangeNotifier {
 }
 
 class TableroPintor extends CustomPainter {
-  TableroPintor(this.e, {this.sel, this.destinos = const {}, this.avisos = const {}, this.grietas = const {}, this.urgente = false, this.ultima, this.zona = const {}, this.lugar = 0, this.via = -1, this.faltan = 9, this.roba = false, this.alcance = const {}, this.cadenas = const {}, this.prevista}) : super(repaint: e);
+  TableroPintor(this.e, {this.sel, this.destinos = const {}, this.avisos = const {}, this.grietas = const {}, this.urgente = false, this.ultima, this.zona = const {}, this.lugar = 0, this.via = -1, this.faltan = 9, this.roba = false, this.alcance = const {}, this.cadenas = const {}, this.prevista, this.meta}) : super(repaint: e);
   final Escena e;
   final int? sel;
 
@@ -1285,6 +1285,9 @@ class TableroPintor extends CustomPainter {
   final int? prevista;
   Traca? get _cadena => cadenas[e._cogida != null && e._iman ? e._sobre : prevista];
   final bool urgente;
+
+  /// En una misión, adónde hay que ir.
+  final Meta? meta;
 
   /// Enseña el alma de cada blanco.
   final bool roba;
@@ -1399,6 +1402,19 @@ class TableroPintor extends CustomPainter {
       c.restore();
     }
     _luces(c, z, u);
+    if (meta case final x?) {
+      // Las esquinas laten y el dibujo queda debajo de quien se ponga encima.
+      final k = e._pulso % 6 < 3 ? oro : const Color(0xFFFF9A3C);
+      for (final i in x.donde) {
+        final a = i % e.ancho * u, b = i ~/ e.ancho * u;
+        caja(a, b, u, u, oro.withValues(alpha: .3));
+        for (final (h, v) in const [(0, 0), (1, 0), (0, 1), (1, 1)]) {
+          caja(a + h * 11 * p, b + v * 14 * p, 5 * p, 2 * p, k);
+          caja(a + h * 14 * p, b + v * 11 * p, 2 * p, 5 * p, k);
+        }
+        Estampas.pon(c, Estampas.de('mision_${x.que.name}'), Rect.fromLTWH(a + 4 * p, b + 4 * p, 8 * p, 8 * p));
+      }
+    }
     bajo(c, u);
     if (sel case final s?) {
       for (final r in [Rect.fromLTWH(s % e.ancho * u, s ~/ e.ancho * u, u, u)]) {

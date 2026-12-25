@@ -13,6 +13,7 @@ import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_cadena_reglas.dart';
 import 'package:sobremesa/polvora_mazmorra_reglas.dart';
 import 'package:sobremesa/polvora_red.dart';
+import 'package:sobremesa/polvora_misiones_reglas.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 import 'package:sobremesa/polvora_viaje.dart';
 import 'package:sobremesa/poquer.dart' hide Partida;
@@ -144,6 +145,24 @@ void main() {
         await t.pumpAndSettle();
         await toca(t, 'retos');
         await foto(t, 'p_retos');
+        // Las misiones: la lista, cada una empezada y perder por tiempo.
+        await toca(t, 'misiones');
+        await foto(t, 'p_misiones');
+        await t.tap(find.byTooltip('Volver').last);
+        await t.pumpAndSettle();
+        for (final q in Mision.values) {
+          await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: mision(q, 7), memoria: m, clave: 'polvora_mision_c')), tam: tam, letra: letra);
+          await foto(t, 'p_mision_${q.name}');
+        }
+        final tarde = mision(Mision.bomba, 0)
+          ..arena = (Arena.dibujada(['....t', '.....', '.....', '.....', '..T..', '.....'], partes: Parte.junta(const [Parte.barriles]))
+            ..meta = const Meta(Mision.bomba, [7], 1)
+            ..plazo = 1);
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: tarde, memoria: m, clave: 'polvora_mision_c')), tam: tam, letra: letra);
+        await toca(t, 'c22');
+        await toca(t, 'c21');
+        await foto(t, 'p_mision_bum');
+        await pon(t, (m) => _app(RetosPantalla(memoria: m)), tam: tam, letra: letra);
         await toca(t, 'duelos');
         await foto(t, 'p_duelos');
         // La mazmorra: al entrar, con una carta en la mano, con un jefe, el mazo, el premio y los dos finales.
