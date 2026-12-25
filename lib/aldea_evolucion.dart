@@ -549,6 +549,14 @@ extension Evolucion on Aldea {
     return Punto(c.sitio.x + d.x, c.sitio.y + d.y);
   }
 
+  /// Despierto en casa, se está en la sala, junto al fuego. En una de cada tres cabañas queda a mano izquierda: lo dibuja `cabana`, en el pintor.
+  Punto _enSala(Persona p) {
+    final c = casaDe(p);
+    if (c == null || c.que == Edificio.tienda) return camaDe(p);
+    final k = p.plaza % 6, x = k.isEven ? -.5 : 0.0;
+    return Punto(c.sitio.x + (c.parcela % 3 == 0 ? x : -x), c.sitio.y + .3 + k ~/ 2 * .38);
+  }
+
   /// Quien está peor tiene cama en la enfermería.
   Punto? _camilla(Persona p) {
     final c = _casa(Edificio.enfermeria);
@@ -592,7 +600,7 @@ extension Evolucion on Aldea {
         return _ante(Edificio.taller, p);
       case Oficio.sanador:
         final c = _casa(Edificio.enfermeria), malo = gente.where((q) => q.hace == Hace.cama).firstOrNull;
-        return malo == null || c == null ? _ante(Edificio.enfermeria, p) : Punto(c.sitio.x + n % 3 * .3 - .1, c.sitio.y - .3 + n % 2 * .6);
+        return malo == null || c == null ? _ante(Edificio.enfermeria, p) : Punto(c.sitio.x + n % 3 * .2 - .2, c.sitio.y - .3 + n % 2 * .6);
       case Oficio.educador:
         final c = _casa(Edificio.escuela);
         return c == null ? const Punto(25.4, 33.4) : Punto(c.sitio.x - .2, c.sitio.y - 1);

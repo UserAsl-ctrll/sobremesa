@@ -31,7 +31,7 @@ class Lienzo:
         s.sc=skia.Surface(s.c,colorType=skia.kRGBA_8888_ColorType);s.sz=skia.Surface(s.z,colorType=skia.kRGBA_8888_ColorType)
         s.C=s.sc.getCanvas();s.Z=s.sz.getCanvas()
         for q in (s.C,s.Z): q.scale(S,S)
-        s.base=0;s.luces=[];s.cel=False
+        s.base=0;s.luces=[];s.cel=False;s.camas=[]
     def en(s,x,y,g=0,e=1):
         class K:
             def __enter__(k):

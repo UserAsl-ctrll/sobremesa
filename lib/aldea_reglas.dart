@@ -1049,7 +1049,8 @@ class Aldea {
   }
 
   Punto _donde(Persona p) => switch (p.hace) {
-        Hace.duerme || Hace.casa || Hace.huye => camaDe(p),
+        Hace.duerme => camaDe(p),
+        Hace.casa || Hace.huye => _enSala(p),
         Hace.cama => _camilla(p) ?? camaDe(p),
         Hace.fuego => p.menor && hora < 20 ? _juego(p) : _alFuego(p),
         Hace.busca => yo.sitio,

@@ -106,7 +106,7 @@ def hornea(n):
     r=[(n,None)]
     if n in NIEVE:
         e=cuaja(L,NIEVE[n],AIRE);a=e[...,3]>8;Y=np.where(a.any(1))[0];X=np.where(a.any(0))[0];e=Image.fromarray(e[Y[0]:Y[-1]+1,X[0]:X[-1]+1]);e.save(f'{OUT}{n}_n.webp',quality=70,alpha_quality=70,method=4);r.append((n+'_n',[k(X[0],w),k(Y[0],h),t(e.width),t(e.height)]))
-    r[0]=(n,[k(x2[0],w),k(y2[0],h),t(i.width),t(i.height),k(x0,w),k(y0,h),t(W),t(H)])
+    r[0]=(n,[k(x2[0],w),k(y2[0],h),t(i.width),t(i.height),k(x0,w),k(y0,h),t(W),t(H)]+[round(v/2,3) if i%3<2 else round(v,3) for i,v in enumerate(L.camas)])
     return r
 if __name__=='__main__':
     q=sys.argv[1:];l=[n for n in PIEZAS if not q or any(n.startswith(p) for p in q)];J=OUT+'piezas.json';d=json.load(open(J)) if os.path.exists(J) else {}

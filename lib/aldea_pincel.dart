@@ -335,6 +335,10 @@ class Estampa {
   static final _piezas = <String, Estampa>{}, _sombras = <String, Estampa>{};
   static Iterable<String> get nombres => _piezas.keys;
 
+  /// Las camas de cada casa, desde su centro: dónde queda la cabeza de quien duerme y hacia dónde tiene los pies. Las apunta el pintor al dibujarlas.
+  static final _camas = <String, List<(Offset, double)>>{};
+  static List<(Offset, double)> camasDe(String n) => _camas[n] ?? const [];
+
   /// Las que se han pedido y no están. Con todo cargado, ninguna: lo mira `test/aldea_piezas_test.dart`.
   static final faltan = <String>{};
   static Estampa? pieza(String n) => _piezas[n];
@@ -355,6 +359,7 @@ class Estampa {
             final m = [for (final x in v as List) (x as num).toDouble()];
             _piezas[n] = Estampa._(await lee(n), Rect.fromLTWH(m[0], m[1], m[2], m[3]));
             if (m.length > 4) _sombras[n] = Estampa._(await lee('${n}_s'), Rect.fromLTWH(m[4], m[5], m[6], m[7]));
+            _camas[n] = [for (var i = 8; i < m.length; i += 3) (Offset(m[i], m[i + 1]), m[i + 2])];
           }(),
       ]);
     }

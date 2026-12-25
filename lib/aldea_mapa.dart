@@ -223,6 +223,23 @@ class Mundo extends ChangeNotifier {
     return Punto(b.x + (s.x - b.x) * parte, b.y + (s.y - b.y) * parte);
   }
 
+  /// La casa y la cama de quien está acostado bajo techo: dónde tiene la cabeza y hacia dónde los pies.
+  (Casa, Offset, double)? camaDe(Persona p) {
+    if (p.hace != Hace.duerme && p.hace != Hace.cama || p.destino != null && p.sitio.a(p.destino!) > .2) return null;
+    final h = a.casas.where((h) => h.hecha && h.que != Edificio.hoguera && (h.sitio.x - p.sitio.x).abs() < 1.5 && (h.sitio.y - p.sitio.y).abs() < 1.5).firstOrNull;
+    if (h == null) return null;
+    final l = Estampa.camasDe(_piezaDe(h)), giro = giroDe(h.que, h.parcela);
+    if (l.isEmpty) return null;
+    final k = h.que == Edificio.enfermeria ? [for (final q in a.gente) if (q.hace == Hace.cama) q].indexOf(p) : p.plaza;
+    var (o, g) = l[max(0, k) % l.length];
+    // Con literas hay más gente que camas: a quien le toca abajo se le ve a los pies.
+    if (k >= l.length) o += Offset.fromDirection(g, .45);
+    return (h, deP(h.sitio) + Offset(o.dx * cos(giro) - o.dy * sin(giro), o.dx * sin(giro) + o.dy * cos(giro)), g + giro);
+  }
+
+  /// Dónde se ve a alguien: en su cama, si está acostado, o por donde va.
+  Offset sitioDe(Persona p) => camaDe(p)?.$2 ?? deP(donde(p.id, p.sitio));
+
   /// Gira hacia `g` sin dar saltos.
   double _gira(int id, double g, double dt) {
     final ya = _giros[id];
@@ -338,7 +355,7 @@ class Mundo extends ChangeNotifier {
     Persona? r;
     var m = max(.55, 22 / max(escala, 1));
     for (final p in a.gente) {
-      final d = (deP(donde(p.id, p.sitio)) - const Offset(0, .1) - toque).distance;
+      final d = (sitioDe(p) - const Offset(0, .1) - toque).distance;
       if (d < m) {
         m = d;
         r = p;
@@ -562,17 +579,16 @@ class MapaPintor extends CustomPainter {
     }
     final conocidas = {for (final f in a.conocidas) f.bando}, ataca = a.ataque;
     for (final p in a.gente) {
-      final o = deP(m.donde(p.id, p.sitio));
+      final o = m.sitioDe(p);
       if (!ve(o)) continue;
       final va = p.destino != null && p.sitio.a(p.destino!) > .2, cama = !va && (p.hace == Hace.duerme || p.hace == Hace.cama), casa = a.casas.where((h) => h.hecha && h.que != Edificio.hoguera && bajo(h, p.sitio)).firstOrNull;
       final pinta = Pinta.de(p), pie = m.zancada(p.id, o, dt);
       if (cama) {
-        final vuelta = casa == null ? p.id.isOdd : p.sitio.x > casa.sitio.x, z = casa == null ? o : o + Offset(vuelta ? .25 : -.25, 0);
-        if (p.hace == Hace.duerme && (casa == null || p.plaza % 3 == 0)) duermen.add((z + const Offset(.1, -.45), p.id));
+        final techo = m.camaDe(p), giro = techo?.$3 ?? (p.id.isOdd ? pi : 0.0);
+        if (p.hace == Hace.duerme && (techo == null || p.plaza % 3 == 0)) duermen.add((o + const Offset(.1, -.45), p.id));
         cosas.add((o.dy - 1, () {
           if (p.id == m.elegida) _anillo(c, o, reloj, k: Colors.white, r: .56 * talla);
-          final q = casa == null ? z : deP(casa.sitio);
-          c.en(q, () => durmiente(c, z - q, pinta, saco: casa == null, vuelta: vuelta, respira: (sin(reloj * 1.5 + p.id) + 1) / 2), giro: casa == null ? 0 : giroDe(casa.que, casa.parcela));
+          durmiente(c, o, pinta, saco: techo == null, giro: giro, respira: (sin(reloj * 1.5 + p.id) + 1) / 2);
         }));
         continue;
       }
@@ -626,7 +642,7 @@ class MapaPintor extends CustomPainter {
         llamas(c, o, a.madera <= 0 ? 0 : 1, reloj);
         continue;
       }
-      final tiro = tiroDe(h.que, h.nivel);
+      final tiro = tiroDe(h.que, h.nivel, h.parcela);
       if (tiro != null && a.madera > 0 && !quieto && (a.hora < 9 || a.hora > 18)) _humo(c, o + tiro, reloj + h.parcela * .7);
     }
     // ---- Las copas, por encima de quien pasa por debajo.

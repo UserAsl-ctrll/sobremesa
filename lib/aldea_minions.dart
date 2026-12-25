@@ -225,16 +225,16 @@ void tumbado(Canvas c, Offset o, Pinta p, {double giro = pi / 2, double t = 1, d
 }
 
 /// Alguien durmiendo boca arriba, con la cara al aire. En cama solo asoma la cabeza sobre la almohada; al raso, metido en su saco. `respira`, de 0 a 1.
-void durmiente(Canvas c, Offset o, Pinta p, {bool saco = false, bool vuelta = false, double respira = 0}) {
+void durmiente(Canvas c, Offset o, Pinta p, {bool saco = false, double giro = 0, double respira = 0}) {
   if (saco) {
     c
       ..sombraDe('f_saco', o, esc: p.talla, alfa: .5)
-      ..pieza('f_saco', o, esc: p.talla * (1 + respira * .02), vuelta: vuelta, filtro: tinte(mezcla(p.abrigo, const Color(0xFFB0A590), .35)));
+      ..pieza('f_saco', o, esc: p.talla * (1 + respira * .02), giro: giro, filtro: tinte(mezcla(p.abrigo, const Color(0xFFB0A590), .35)));
   }
-  final h = o + Offset((saco ? -.33 : -.12) * (vuelta ? -1 : 1), 0), e = p.talla * (.92 + respira * .015), g = vuelta ? pi : 0.0;
+  final h = saco ? o - Offset.fromDirection(giro, .33) : o, e = p.talla * (.92 + respira * .015);
   c
-    ..pieza('f_dormida', h, giro: g, esc: e, filtro: tinte(claro(p.piel, .1)))
-    ..pieza('f_sueno${p.corte}', h, giro: g, esc: e, filtro: tinte(p.pelo));
+    ..pieza('f_dormida', h, giro: giro, esc: e, filtro: tinte(claro(p.piel, .1)))
+    ..pieza('f_sueno${p.corte}', h, giro: giro, esc: e, filtro: tinte(p.pelo));
 }
 
 // ---------------------------------------------------------------- Las plagas

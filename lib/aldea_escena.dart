@@ -266,13 +266,13 @@ extension _Escena on MapaPintor {
   void _lazos(Canvas c, Aldea a) {
     final p = a.persona(m.elegida);
     if (p == null || m.escala < cortaValle) return;
-    final o = deP(m.donde(p.id, p.sitio)), l = [for (final x in a.gente) if (x != p) (x, p.con(x.id))]..sort((x, y) => y.$2.abs().compareTo(x.$2.abs()));
+    final o = m.sitioDe(p), l = [for (final x in a.gente) if (x != p) (x, p.con(x.id))]..sort((x, y) => y.$2.abs().compareTo(x.$2.abs()));
     var n = 0;
     for (final (x, t) in l) {
       final pareja = p.pareja == x.id, familia = p.padres.contains(x.id) || x.padres.contains(p.id);
       if (!pareja && !familia && (t.abs() < 28 || n++ > 5)) continue;
       final (k, icono) = pareja ? (const Color(0xFFF08FB4), 'amor') : t < -28 ? (alarma, 'roto') : familia ? (const Color(0xFFFFB04A), 'i_gente') : (const Color(0xFF7FD08F), 'bien');
-      final z = deP(m.donde(x.id, x.sitio)), d = z - o, v = (o + z) / 2 + Offset(d.dy, -d.dx) * .16;
+      final z = m.sitioDe(x), d = z - o, v = (o + z) / 2 + Offset(d.dy, -d.dx) * .16;
       Offset en(double u) => Offset.lerp(Offset.lerp(o, v, u), Offset.lerp(v, z, u), u)!;
       final largo = max(3, (d.distance / .3).round());
       for (var j = 1; j < largo; j++) {
@@ -350,7 +350,7 @@ extension _Escena on MapaPintor {
                                           ? 'musica'
                                           : '';
       if (g.isEmpty) continue;
-      final o = deP(m.donde(p.id, p.sitio)) + Offset(r * .9, -.35 - r * 1.25);
+      final o = m.sitioDe(p) + Offset(r * .9, -.35 - r * 1.25);
       if (!ve(o) || puestos.any((x) => (x - o).distance < r * 3.2)) continue;
       puestos.add(o);
       // El pico, hacia quien lo dice.

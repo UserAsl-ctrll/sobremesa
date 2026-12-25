@@ -177,7 +177,9 @@ Cosas sin sentido, una por día los primeros doce días: un pingüino con maleta
 
 ### Edificios
 
-Cada uno se reconoce por su planta y por lo que tiene dentro: la cruz y las camillas de la enfermería, los sacos del almacén, el banco del taller, los pupitres de la escuela. Con cada nivel gana cuartos y cambia de material: troncos, yeso con el ladrillo asomando y piedra, siempre con postes claros. Ninguna es una caja: tienen porche, chimenea por fuera, tarimas y enredadera, y cada una está un poco torcida (`giroDe`). La cabaña tiene tres variantes. Donde no caben los cuartos nuevos se usa la planta estrecha (`_estrecha`). Una obra pasa por cuatro fases.
+Cada uno se reconoce por su planta y por lo que tiene dentro: la cruz y las camillas de la enfermería, los sacos del almacén, el banco del taller, los pupitres de la escuela. Con cada nivel gana cuartos y cambia de material: troncos, yeso con el ladrillo asomando y piedra, siempre con postes claros. Ninguna es una caja: la cabaña es una ele, una ele al revés o una te, con dos dormitorios y una sala con su fuego; las demás se parten en cuartos con tabiques. Tienen porche, chimenea por fuera, tarimas y enredadera, y cada una está un poco torcida (`giroDe`). La cabaña tiene tres variantes. Donde no caben los cuartos nuevos se usa la planta estrecha (`_estrecha`). Una obra pasa por cuatro fases.
+
+**Las camas.** `lecho`, en `edificios.py`, dibuja una cama y apunta en `piezas.json` dónde queda la almohada y hacia dónde los pies. El mapa acuesta ahí a cada cual (`Mundo.camaDe`). Para cambiar una planta basta con mover el `lecho` y volver a hornear; `test/aldea_piezas_test.dart` avisa si faltan camas para la gente que cabe.
 
 ### Muro
 
