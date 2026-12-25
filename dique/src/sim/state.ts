@@ -20,7 +20,7 @@ export type Job = 'haul' | 'build' | 'guard' | 'work';
 export interface Memory { kind: MemoryKind; t: number; n: number }
 export interface Task { kind: 'haul'; from: number; to: number; res: Res; n: number; got: boolean }
 export interface Mover { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; carry: { res: Res; n: number } | null; task: Task | null }
-export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store' | 'meet';
+export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store' | 'meet' | 'board';
 export interface Citizen extends Mover {
   name: string; job: Job; home: number; work: number; cash: number;
   hunger: number; thirst: number; fatigue: number; exposure: number; health: number; sick: number;
@@ -29,6 +29,8 @@ export interface Citizen extends Mover {
   memory: Memory[]; act: Act; target: number; until: number; wait: number; grief: number;
   /** The group this person stands with, or 0. */
   group: number;
+  /** The barge they guard, while on board. */
+  aboard?: number;
 }
 /** People who remember the same thing and want one thing. `n` is how much of it; `lead` speaks for them; `site` is where their flag stands and `place` where they work, when that is the matter. */
 export interface Group { id: number; topic: Topic; ask: AskId; n: number; half: boolean; phase: 'ask' | 'promise' | 'pact' | 'strike'; since: number; until: number; held: number; lead: number; site: number; place?: Kind }
@@ -38,12 +40,18 @@ export interface Barge { id: number; x: number; y: number; path: number[]; face:
   stops: { dock: number; take: Res[] }[]; at: number;
   phase: 'sail' | 'queue' | 'dock' | 'lock'; lock: number; wait: number; on: boolean;
   /** What is still to be left at this stop, and why it does not move. */
-  leave: Bag; stuck: '' | 'route' | 'way' | 'open' | 'surge' | 'dry' | 'lock' | 'full' }
-export const newBarge = (id: number, x: number, y: number, stops: Barge['stops']): Barge => ({ id, x, y, path: [], face: 1, moving: false, cargo: {}, stops, at: 0, phase: 'sail', lock: 0, wait: 0, leave: {}, stuck: '', on: true });
+  leave: Bag; stuck: '' | 'route' | 'way' | 'open' | 'surge' | 'dry' | 'lock' | 'full' | 'raid';
+  /** Guards wanted on board, and how long it has waited for them. */
+  escort: number; muster?: number;
+  /** On its way back from a village. */
+  out?: boolean }
+export const newBarge = (id: number, x: number, y: number, stops: Barge['stops']): Barge => ({ id, x, y, path: [], face: 1, moving: false, cargo: {}, stops, at: 0, phase: 'sail', lock: 0, wait: 0, leave: {}, stuck: '', on: true, escort: 0 });
 /** A village: `id` is its building. `owed` is what it owes you, `stock` what it can give now and `want` what it would still take. */
 export interface Town { id: number; kind: TownKind; trust: number; folk: number; owed: number; stock: Bag; want: Bag; ask: { k: number; got: number; until: number; yes: boolean; sent?: number } | null; helped: number; traded: number }
 /** A small boat from a village, with people who flee or with a gift. */
 export interface Skiff { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; town: number; dock: number; people: number; sick: boolean; from: string; bag: Bag; phase: 'come' | 'wait' | 'back'; until: number; yes: boolean }
+/** People who live off what others carry. They watch from the edge until `until`, go after `prey` (a barge or a village) and leave with what is in `hold`. `sent` is the barge that goes against them and `town` the village it was added for. */
+export interface Raider { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; crew: number; hp: number; maxHp: number; prey: number; phase: 'look' | 'come' | 'away'; until: number; hold: Bag; told: boolean; sent: number; town: number; from: number; hit: number }
 export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number }
 /** Work on a tile: a road, a wall, a gate or a repair. */
 export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze'; i: number; tier: number; by: number }
@@ -53,7 +61,7 @@ export interface LogLine { t: number; text: string; tone: 'good' | 'bad' | 'info
 export interface State {
   v: 1; seed: number; rng: number; tick: number; id: number;
   elev: Uint8Array; ground: Uint8Array; tree: Uint8Array; road: Uint8Array; wall: Uint8Array; wallHp: Float32Array; gate: Uint8Array; zone: Uint8Array; traffic: Float32Array;
-  buildings: Building[]; citizens: Citizen[]; carts: Cart[]; barges: Barge[]; towns: Town[]; skiffs: Skiff[]; foes: Foe[]; works: Work[];
+  buildings: Building[]; citizens: Citizen[]; carts: Cart[]; barges: Barge[]; towns: Town[]; skiffs: Skiff[]; raiders: Raider[]; foes: Foe[]; works: Work[];
   treasury: number; tax: number; subsidy: number; cap: number; wage: number;
   crew: { haul: number; build: number; guard: number };
   /** One set of rules per district, in the order of ZONES. */
@@ -70,6 +78,8 @@ export interface State {
   surge: { from: number; until: number; size: number } | null; surges: number;
   /** Which side the next raid comes from, and when a village may have news again. */
   side: number; news: number;
+  /** When raiders may come again, when a storm seen coming will break (0 if none), and whether the barges keep to the coast. */
+  prowl: number; front: number; harbor: boolean;
   storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number } | null;
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
   legitimacy: number;

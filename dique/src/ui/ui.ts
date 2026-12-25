@@ -4,6 +4,7 @@ import { foodDays, waterDays } from '../sim/economy.ts';
 import { goals, tips, type Tip } from '../sim/advisor.ts';
 import { seasonOf, hourOf, dayOf, hours } from '../sim/time.ts';
 import { SEASONS } from '../sim/data.ts';
+import { ESCORT, defend, goOut, harbor, pass, raid } from '../sim/sea.ts';
 import { begin, build, downgrade, fleet as buyFleet, lay, load, requisition, rebridge, salvage, save, setGate, shutAll, storm, upgrade } from '../sim/sim.ts';
 import { addStop, dropStop, ferry, toggleGood } from '../sim/boats.ts';
 import { admit, reply, trade } from '../sim/towns.ts';
@@ -172,6 +173,11 @@ export class UI {
       case 'disperse': disperse(s); play('bad'); break;
       case 'season': s.seasonShift = (s.seasonShift + +v - seasonOf(s) + 4) % 4; break;
       case 'storm': storm(s); break;
+      case 'raid': { const r = raid(s, true); if (r) this.act('raider', `${r.id}`); break; }
+      case 'raider': { const r = s.raiders.find((q) => q.id === +v); if (r) { this.choosePick({ type: 'raider', id: r.id }); this.go(r.x, r.y); } break; }
+      case 'defend': case 'let': { const r = s.raiders.find((q) => q.id === +v); if (r) { if (a === 'let') { pass(r); this.panel = this.pick = null; } else { why = defend(s, r); if (!why) play('good'); } } break; }
+      case 'harbor': if (s.harbor) goOut(s); else { harbor(s); play('good'); } break;
+      case 'escort': { const g = s.barges.find((q) => q.id === this.pick?.id); if (g) { if (+v > 0 && !s.crew.guard) why = 'No hay nadie de guardia: repártelo en Gente'; else g.escort = Math.max(0, Math.min(ESCORT, s.crew.guard, g.escort + +v)); } break; }
       case 'surge': surge(s, 0.12); break;
       case 'blackout': s.blackout = DAY / 4; say(s, 'Apagón general', 'bad'); break;
       case 'side': o.side = +v; break;
@@ -204,6 +210,8 @@ export class UI {
     if (t.order === 'ferry') { const g = s.barges.find((q) => q.id === t.barge); if (g) { ferry(s, g); play('good'); } }
     if (t.order === 'stop') { const g = s.barges.find((q) => q.id === t.barge), why = g ? addStop(g, t.see!) : ''; if (why) this.toast(why, 'bad'); else play('good'); }
     if (t.barge) return this.act('barge', `${t.barge}`); if (t.see) return this.act('see', `${t.see}`);
+    if (t.raid) return this.act('raider', `${t.raid}`);
+    if (t.order === 'harbor') return this.act('harbor', '');
     if (t.order === 'barge') return this.act('fleet', 'barge');
     if (t.order === 'close') { shutAll(s); play('place'); }
     else if (t.order === 'open') { for (let i = 0; i < N * N; i++) if (s.gate[i]) { s.gate[i] = 1; D(s).dirty.add(i); } play('place'); }

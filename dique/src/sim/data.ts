@@ -163,6 +163,8 @@ export const MEMORY = {
   passed: { text: 'Pidió algo y le dieron largas', w: 6, half: 2 },
   broken: { text: 'Le prometiste algo y no cumpliste', w: 13, half: 5 },
   welcome: { text: 'Abriste la puerta a quien huía', w: -6, half: 3 },
+  robbed: { text: 'Se llevaron la carga', w: 3, half: 2 },
+  escort: { text: 'La escolta volvió', w: -7, half: 3 },
   turned: { text: 'Dejaste a gente en el mar', w: 7, half: 3 },
 } as const;
 export type MemoryKind = keyof typeof MEMORY;

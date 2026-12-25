@@ -7,6 +7,7 @@ import { near, walk } from './agents.ts';
 import { FED, feeds, pile, stored } from './economy.ts';
 import { REACH, around, basin, reachOf, surging } from './hydro.ts';
 import { route } from './path.ts';
+import { called, waits } from './sea.ts';
 import { buy, buys, nameOf, sell, townOf, wanted } from './trade.ts';
 import { X, Y, add, get, has, isWater, type Barge, type Building, type State, type Town } from './state.ts';
 
@@ -50,10 +51,12 @@ function room(s: State, g: Barge, r: Res): number { let n = -has(g.cargo, r); fo
 
 export function boats(s: State) { for (const g of s.barges) sail(s, g); }
 function sail(s: State, g: Barge) {
-  if (s.tick % 20 === 0 && g.stops.some((t) => !get(s, t.dock))) { const now = g.stops[g.at]; g.stops = g.stops.filter((t) => get(s, t.dock)); g.at = Math.max(0, g.stops.indexOf(now)); if (!g.stops.includes(now)) cast(g, g.at); }
+  if (s.tick % 20 === 0 && g.stops.some((t) => !get(s, t.dock))) { const now = g.stops[g.at]; g.stops = g.stops.filter((t) => get(s, t.dock)); g.at = Math.max(0, g.stops.indexOf(now)); if (!g.stops.includes(now)) cast(s, g, g.at); }
   const b = stopOf(s, g); g.moving = false;
   if (!b || g.stops.length < 2) { g.stuck = 'route'; g.path = []; if (g.phase !== 'lock') g.phase = 'sail'; return; }
+  if (g.stuck === 'raid') { if (s.raiders.length) return; g.stuck = ''; }
   if (g.phase === 'lock') return pass(s, g);
+  if (s.harbor && g.phase !== 'dock' && townOf(s, b.id)) return cast(s, g, g.at + 1);
   if (g.phase === 'dock') return moor(s, g, b);
   const line = queue(s, b), place = g.phase === 'queue' ? line.indexOf(g) : line.length, free = berths(b) - tied(s, b).length;
   if (g.phase === 'queue') { g.wait++; if (place < free) { g.phase = 'sail'; g.wait = 0; } return; }
@@ -80,17 +83,21 @@ function pass(s: State, g: Barge) {
 function moor(s: State, g: Barge, b: Building) {
   g.wait++; if (s.tick % 6) return;
   const t = townOf(s, b.id); if (t) return swap(s, g, t);
+  g.out = false;
   const off = (Object.keys(g.leave) as Res[]).find((r) => has(g.leave, r) > 0 && has(g.cargo, r) > 0);
   g.stuck = off && stored(b) >= KIND.dock.store! ? 'full' : '';
   if (off && !g.stuck) { const n = Math.min(3, g.cargo[off]!, g.leave[off]!); add(g.cargo, off, -n); if (has(g.cargo, off) <= 0) delete g.cargo[off]; add(g.leave, off, -n); add(b.stock, off, n); g.wait = 0; return; }
   // Out of service it empties its hold and lets the others in.
   if (!g.on) { if (!g.stuck && laden(g) > 0) g.leave = { ...g.cargo }; return; }
   // A dock with no room left does not hold a barge for ever.
-  if (g.stuck && g.wait > PATIENCE) return cast(g, g.at + 1);
+  if (g.stuck && g.wait > PATIENCE) return cast(s, g, g.at + 1);
+  // It does not sail without the guards who are on their way, and with a fight waiting it does not stay to load.
+  if (waits(s, g)) return;
+  if (called(s, g)) return cast(s, g, g.at + 1);
   const n = laden(g), list = g.stops[g.at].take, take = list.filter((r) => has(b.stock, r) - b.floor >= 1 && room(s, g, r) >= 1).sort((p, q) => has(g.cargo, p) - has(g.cargo, q))[0];
   if (take && n < HOLD) { const k = Math.min(3, HOLD - n, Math.floor(room(s, g, take)), Math.floor(has(b.stock, take) - b.floor)); add(b.stock, take, -k); add(g.cargo, take, k); return; }
   // It waits for more only while someone further on has room for it, and the fuller it is the sooner it leaves.
-  if (n >= HOLD || g.wait > PATIENCE * (1 - n / HOLD) || !list.some((r) => room(s, g, r) >= 1)) cast(g, g.at + 1);
+  if (n >= HOLD || g.wait > PATIENCE * (1 - n / HOLD) || !list.some((r) => room(s, g, r) >= 1)) cast(s, g, g.at + 1);
 }
 /** At a village: first what they want, then what they give for it. */
 function swap(s: State, g: Barge, t: Town) {
@@ -100,10 +107,13 @@ function swap(s: State, g: Barge, t: Town) {
   g.leave = {};
   const n = laden(g), r = g.on && n < HOLD ? g.stops[g.at].take.filter((q) => buys(t, q) >= 1 && room(s, g, q) >= 1).sort((p, q) => has(g.cargo, p) - has(g.cargo, q))[0] : undefined;
   if (r) { buy(s, t, g.cargo, r, Math.min(3, Math.floor(HOLD - n), Math.floor(room(s, g, r)))); return; }
-  cast(g, g.at + 1);
+  // Whoever came to defend them stays until it is over.
+  if (s.raiders.some((q) => q.prey === t.id && q.sent === g.id && q.phase !== 'away')) return;
+  g.out = true; cast(s, g, g.at + 1);
 }
-/** Off to a stop. */
-function cast(g: Barge, at: number) { g.at = g.stops.length ? at % g.stops.length : 0; g.phase = g.phase === 'lock' ? 'lock' : 'sail'; if (g.phase !== 'lock') { g.path = []; g.wait = 0; } g.leave = {}; }
+/** Off to a stop. While they keep to the coast, the villages wait. */
+function cast(s: State, g: Barge, at: number) { const l = g.stops.length; if (s.harbor) for (let k = 0; k < l && townOf(s, g.stops[at % l].dock); k++) at++; bound(g, l ? at % l : 0); }
+export function bound(g: Barge, at: number) { g.at = at; g.phase = g.phase === 'lock' ? 'lock' : 'sail'; if (g.phase !== 'lock') { g.path = []; g.wait = 0; } g.leave = {}; }
 
 // ---------------------------------------------------------------- Orders
 
@@ -115,7 +125,7 @@ export function addStop(g: Barge, dock: number): string {
 export function dropStop(g: Barge, k: number) {
   if (g.stops.length <= 2) return;
   const now = g.stops[g.at]; g.stops.splice(k, 1);
-  if (g.stops.includes(now)) g.at = g.stops.indexOf(now); else cast(g, k);
+  if (g.stops.includes(now)) g.at = g.stops.indexOf(now); else bound(g, k % g.stops.length);
   // What every stop picks up would never be left anywhere.
   const last = g.stops[g.stops.length - 1]; last.take = last.take.filter((r) => !g.stops.every((t) => t.take.includes(r)));
 }
@@ -153,7 +163,7 @@ export function dockName(s: State, b: Building): string {
 }
 const WHY: Record<Exclude<Barge['stuck'], ''>, string> = {
   route: 'Necesita dos muelles', way: 'No hay agua hasta el muelle', open: 'La compuerta abierta del todo no deja pasar', surge: 'Espera a que pase la riada',
-  dry: 'El canal va demasiado bajo', lock: 'Espera su turno en la compuerta', full: 'El muelle está lleno',
+  dry: 'El canal va demasiado bajo', lock: 'Espera su turno en la compuerta', full: 'El muelle está lleno', raid: 'La están saqueando',
 };
 export function doing(s: State, g: Barge): string {
   if (g.stuck) return WHY[g.stuck];

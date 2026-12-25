@@ -5,6 +5,7 @@ import { batteryMax, foodDays, waterDays, grid, pipes, press, prices, produce } 
 import { lost, river, surge } from './flood.ts';
 import { angry, beds, blockade, health, remember, society, zoneOf } from './society.ts';
 import { boats } from './boats.ts';
+import { atSea } from './sea.ts';
 import { friend, townOf } from './trade.ts';
 import { towns } from './towns.ts';
 import { groups } from './groups.ts';
@@ -22,7 +23,7 @@ export function step(s: State) {
   grid(s);
   river(s); press(s);
   produce(s, () => 1);
-  people(s); boats(s); towns(s);
+  people(s); boats(s); towns(s); atSea(s);
   threats(s);
   if (s.shut && !s.foes.length && t % 20 === 0) reopen(s);
   if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); groups(s); }
@@ -31,6 +32,7 @@ export function step(s: State) {
   if (t % 10 === 0) { for (const f of [s.flowIn, s.flowOut]) for (const r of Object.keys(f) as Res[]) f[r]! *= 1 - 10 / DAY; s.floats = s.floats.filter((f) => t - f.t < 40); }
   if (t % DAY === Math.floor(DAY / 3)) payday(s);
   if (t % DAY === Math.floor(DAY / 4)) dawn(s);
+  if (s.front && t >= s.front) { s.front = 0; storm(s); }
   if (s.blackout > 0 && --s.blackout === 0) say(s, 'Vuelve la luz', 'good');
   if (s.storm > 0 && --s.storm === 0) say(s, 'Pasa el temporal', 'good');
 }
@@ -87,7 +89,8 @@ function payday(s: State) {
 function dawn(s: State) {
   const d = dayOf(s), q = seasonOf(s), free = beds(s) - s.citizens.length;
   if ((d - 1) % 6 === 0 && d > 1) say(s, `Empieza ${SEASONS[q].name.toLowerCase()}`, 'info');
-  if (q === 3 && next(s) < 0.3) storm(s);
+  // A storm is seen coming, so there is time to bring the barges in.
+  if ((q === 3 && next(s) < 0.3) || (q === 2 && next(s) < 0.15)) { s.front = s.tick + Math.round(DAY * 0.35); say(s, 'Se levanta mar: llega un temporal', 'bad'); }
   // The thaw and the autumn rains bring the river down. The first one comes early and small.
   if (d === 3) surge(s, 0.4, 220); else if (d > 5 && q % 2 === 0 && next(s) < 0.28) surge(s);
   if (free > 0 && s.legitimacy > 55 && foodDays(s) > 1 && waterDays(s) > 0.6 && s.unrest.stage < 3) {
@@ -244,6 +247,8 @@ export function load(text: string): State {
   o.barges = o.barges.map((g: Barge & { from?: number; to?: number }) => (g.stops ? g : { ...newBarge(g.id, g.x, g.y, [{ dock: g.from!, take: [...BASIC] }, { dock: g.to!, take: [] }]), cargo: g.cargo, on: g.on, at: +(Object.keys(g.cargo).length > 0) }));
   // Games saved before there was anyone across the sea.
   if (!o.towns) { o.towns = []; o.skiffs = []; o.side = o.seed % 3; o.news = o.tick + DAY * 2; isles(o); }
+  // Games saved before the sea had dangers.
+  o.raiders ??= []; o.prowl ??= o.tick + DAY * 3; o.front ??= 0; o.harbor ??= false; for (const g of o.barges) g.escort ??= 0;
   return o as State;
 }
 

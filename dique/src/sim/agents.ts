@@ -3,16 +3,18 @@ import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, t
 import { drop, nearest, plan, runs, spare, take, vends } from './economy.ts';
 import { gathered } from './groups.ts';
 import { cost, route, type Walker } from './path.ts';
+import { sails } from './sea.ts';
 import { FEVER, angry, policyOf, remember, zoneOf } from './society.ts';
-import { D, X, Y, add, at, float, get, has, inside, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type Skiff, type State, type Work } from './state.ts';
+import { D, X, Y, add, at, float, get, has, inside, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type Raider, type Skiff, type State, type Work } from './state.ts';
 import { hourOf, nightOf, seasonOf } from './time.ts';
 import { next } from './rng.ts';
 import { place } from './world.ts';
+import { townOf } from './trade.ts';
 
 export const near = (m: { x: number; y: number }, b: { x: number; y: number; w?: number; h?: number }, r = 1.6) => m.x > b.x - r && m.y > b.y - r && m.x < b.x + (b.w ?? 1) - 1 + r && m.y < b.y + (b.h ?? 1) - 1 + r;
 
 /** One step along the path. Returns false when the way has been cut. */
-export function walk(s: State, m: Mover | Barge | Skiff, who: Walker, pace = 1): boolean {
+export function walk(s: State, m: Mover | Barge | Skiff | Raider, who: Walker, pace = 1): boolean {
   m.moving = m.path.length > 0;
   if (!m.moving) return true;
   const i = m.path[0], tx = X(i), ty = Y(i), c = cost(s, i, who);
@@ -27,7 +29,7 @@ export function walk(s: State, m: Mover | Barge | Skiff, who: Walker, pace = 1):
   return true;
 }
 /** Whoever is standing where a house has just gone up steps out of it. */
-function out(s: State, m: Mover, who: Walker) {
+export function out(s: State, m: Mover, who: Walker) {
   const x = Math.round(m.x), y = Math.round(m.y); if (!D(s).occ[at(x, y)]) return;
   for (let r = 1; r < 7; r++) for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) if (Math.max(Math.abs(u), Math.abs(v)) === r && inside(x + u, y + v) && cost(s, at(x + u, y + v), who) < Infinity) { m.x = x + u; m.y = y + v; return; }
 }
@@ -218,6 +220,9 @@ export function upgrade(s: State, b: Building): boolean {
 
 // ---------------------------------------------------------------- Deciding
 
+/** Clean water that is nobody's to sell: at the purifier, in a store or left on the ground. */
+const clean = (s: State, b: Building) => b.kind !== 'pump' && !townOf(s, b.id) && !vends(s, b, 'water') && has(b.stock, 'water') >= 1;
+
 function decide(s: State, c: Citizen) {
   c.path = []; c.task = null; c.until = 0; c.target = 0;
   const night = nightOf(s), h = hourOf(s), q = policyOf(s, c), home = get(s, c.home), shut = q.curfew && (h >= 21 || h < 6);
@@ -241,8 +246,10 @@ function decide(s: State, c: Citizen) {
       if (f) { if (goTo(s, c, f.b)) { c.act = w; c.target = f.b.id; return; } continue; }
       const v = w === 'drink' ? c.thirst : c.hunger;
       if (w !== 'heal' && v > 60 && s.tick - (c.memory.find((m) => m.kind === 'stockout')?.t ?? -DAY) > DAY / 4) { remember(s, c, 'stockout'); if (next(s) < 0.4) float(s, c.x, c.y, w === 'drink' ? 'Sin agua' : 'Sin comida', 'bad'); }
-      // Past the limit, people drink from the pump and take their chances.
-      if (w === 'drink' && v > 85) { const p = s.buildings.find((b) => b.kind === 'pump' && has(b.stock, 'rawWater') >= 1); if (p && goTo(s, c, p)) { c.act = 'drink'; c.target = p.id; return; } }
+      // Past the limit nobody waits for a counter: they drink wherever there is clean water. Failing that, from the pump, and take their chances.
+      if (w === 'drink' && v > 85) {
+        const l = s.buildings.filter((b) => clean(s, b)).sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y)).slice(0, 4).find((b) => goTo(s, c, b)); if (l) { c.act = 'drink'; c.target = l.id; return; }
+        const p = s.buildings.find((b) => b.kind === 'pump' && has(b.stock, 'rawWater') >= 1); if (p && goTo(s, c, p)) { c.act = 'drink'; c.target = p.id; return; } }
       continue;
     }
     if (w === 'rest') { c.act = 'rest'; if (home) { if (!goTo(s, c, home)) continue; c.target = home.id; } else if (next(s) < 0.5) remember(s, c, 'homeless'); return; }
@@ -267,6 +274,7 @@ function decide(s: State, c: Citizen) {
 function live(s: State, c: Citizen) {
   c.hunger = Math.min(100, c.hunger + 78 / DAY); c.thirst = Math.min(100, c.thirst + 88 / DAY);
   if (c.act !== 'rest' || c.path.length) c.fatigue = Math.min(100, c.fatigue + (c.act === 'idle' ? 60 : 100) / DAY);
+  if (sails(s, c)) return;
   if (c.path.length) {
     const slow = (c.fatigue > 92 ? 0.7 : 1) * (c.sick > 0 ? 0.75 : 1) * (c.act === 'flee' ? 1.4 : 1);
     if (!walk(s, c, 'person', slow)) { if (c.task?.got) c.act = 'store'; else decide(s, c); }
@@ -278,6 +286,7 @@ function live(s: State, c: Citizen) {
     case 'eat': case 'drink': case 'heal':
       if (b && near(c, b)) {
         if (b.kind === 'pump') { use(s, b.stock, 'rawWater', 1); c.thirst = Math.max(0, c.thirst - 55); if (next(s) < 0.3 && c.immune < s.tick) c.sick = 100; }
+        else if (c.act === 'drink' && clean(s, b)) { use(s, b.stock, 'water', 1); c.thirst = Math.max(0, c.thirst - 62); }
         else if (!buy(s, c, c.act, b)) { if (c.act !== 'heal') remember(s, c, 'stockout'); }
         // One trip for both, if the same place has them.
         else { if (vends(s, b, 'water')) fill(s, c, 'drink', b); if (vends(s, b, 'meals')) fill(s, c, 'eat', b); }

@@ -44,12 +44,12 @@ function stir(s: State) {
   if (s.towns.some((t) => t.ask) || s.skiffs.some((g) => g.people)) return;
   const l = s.towns.filter((t) => t.folk > LEAST), t = l[int(s, l.length)]; if (!t) return;
   const k = int(s, TOWNS[t.kind].pleas.length), p = TOWNS[t.kind].pleas[k];
-  if (next(s) < 0.25) { flee(s, t, k, 2 + int(s, 3)); return; }
+  if (next(s) < 0.25) { flee(s, t, p.from, 2 + int(s, 3), !!p.sick); return; }
   t.ask = { k, got: 0, until: s.tick + DAY * 2.2, yes: false };
   say(s, `${nameOf(t)} pide ${p.n} de ${RES_INFO[p.res].name.toLowerCase()}`, 'info', ...spot(s, t));
 }
 /** A barge that only went for a promise goes back to its own round. */
-function recall(s: State, t: Town) { const g = s.barges.find((q) => q.id === t.ask!.sent); if (g && serves(g, t)) trade(s, g, t); }
+export function recall(s: State, t: Town) { const g = s.barges.find((q) => q.id === t.ask!.sent); if (g && serves(g, t)) trade(s, g, t); }
 function helped(s: State, t: Town) {
   recall(s, t); t.ask = null; t.trust = Math.min(100, t.trust + HELP); t.folk = Math.min(FOLK + 4, t.folk + 1); s.news = Math.max(s.news, s.tick + DAY * 1.5);
   if (!s.done.includes('sea')) s.done.push('sea');
@@ -57,13 +57,13 @@ function helped(s: State, t: Town) {
 }
 /** Help did not come. Some do not make it, and some of the rest set off for your dock. */
 function fall(s: State, t: Town, price: number, told = false) {
-  const k = t.ask!.k; recall(s, t); t.ask = null; t.trust = Math.max(0, t.trust - price); const gone = Math.min(2, Math.max(0, t.folk - LEAST)); t.folk -= gone;
-  say(s, told ? `${nameOf(t)} se queda sin ayuda` : `Nadie llegó a tiempo a ${nameOf(t)}`, told ? 'info' : 'bad', ...spot(s, t)); flee(s, t, k, 2 + int(s, 3));
+  const p = plea(t)!; recall(s, t); t.ask = null; t.trust = Math.max(0, t.trust - price); const gone = Math.min(2, Math.max(0, t.folk - LEAST)); t.folk -= gone;
+  say(s, told ? `${nameOf(t)} se queda sin ayuda` : `Nadie llegó a tiempo a ${nameOf(t)}`, told ? 'info' : 'bad', ...spot(s, t)); flee(s, t, p.from, 2 + int(s, 3), !!p.sick);
 }
-function flee(s: State, t: Town, k: number, n: number) {
+export function flee(s: State, t: Town, from: string, n: number, sick: boolean) {
   n = Math.min(n, Math.floor(t.folk - LEAST)); if (n < 1) return;
-  const p = TOWNS[t.kind].pleas[k]; if (!send(s, t, { people: n, sick: !!p.sick, from: p.from })) return;
-  t.folk -= n; say(s, `${n} personas de ${nameOf(t)} vienen huyendo ${p.from}`, 'info', ...spot(s, t));
+  if (!send(s, t, { people: n, sick, from })) return;
+  t.folk -= n; say(s, `${n} personas de ${nameOf(t)} vienen huyendo ${from}`, 'info', ...spot(s, t));
 }
 
 // ---------------------------------------------------------------- Their boats

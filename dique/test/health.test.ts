@@ -43,3 +43,7 @@ test('a broken chain is told before it bites, and every death has a cause', () =
   const s = calm(); s.buildings = s.buildings.filter((b) => b.kind !== 'quarry'); assert.ok(tips(s).some((t) => t.id === 'lostquarry' && t.build === 'quarry'));
   const c = s.citizens[0]; c.x = 62; c.y = 82; c.path = []; c.health = 0.1; c.thirst = 100; run(s, 60); assert.equal(s.died.thirst, 1); assert.equal(s.dead, 1);
 });
+test('nobody dies of thirst next to a full tank: with none for sale they drink where it is', () => {
+  const s = calm(), p = s.buildings.find((b) => b.kind === 'purifier')!; let w = 0; for (const b of s.buildings) { w += b.stock.water ?? 0; if (b !== p) b.stock.water = 0; if (b.kind === 'pump') b.stock.rawWater = 0; } p.stock.water = w;
+  for (const c of s.citizens) c.thirst = 97; run(s, 420); const dry = s.citizens.filter((c) => c.thirst > 85).length; assert.ok(dry < s.citizens.length / 3, `${dry} de ${s.citizens.length} siguen con sed`); assert.equal(s.dead, 0);
+});

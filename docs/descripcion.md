@@ -18,6 +18,7 @@ Nada sale de la nada. El pan necesita biomasa, la biomasa necesita agua, el agua
 Quien recuerda lo mismo se junta bajo una bandera y te pide algo concreto: una tienda cerca, un tope de precio, que no mandes a la guardia. Prometes, regateas o dices que no. Si cumples, no lo olvidan. Si rompes tu palabra, tampoco.
 El canal también cuenta. Baja en cuatro tramos con cuatro compuertas, y cuando llega una riada sabes con horas de antelación qué va a mojar. Abre a tiempo, levanta un dique o deja que pase: arranca puentes y estropea comida, pero deja un barro donde todo crece mejor. Por el mismo canal suben las barcazas: eliges dónde paran y qué cargan, y cuando toca cerrar las puertas son lo único que llega al barrio de la playa.
 En el mar hay tres aldeas: un carguero encallado, un faro y un pueblo de pescadores. Cada una tiene lo que a ti te falta y busca lo que a ti te sobra. A veces piden ayuda y el reloj corre. Si llegas, ganas una amiga que te avisa de los ataques o te manda comida. Si no, su gente vendrá en barca a tu muelle y tendrás que decidir si la acoges.
+Junto a la costa se navega tranquilo. En mar abierto hay temporales y saqueadores de vela negra. Los ves venir y eliges: todas las barcazas a puerto, y la aldea se queda sola, o tres guardias a bordo, y faltan en el muro.
 El muro tiene dos huecos y alguien vendrá a probarlos. Hay veranos secos, temporales, apagones y motines. Y un laboratorio para provocarlos cuando tú quieras.
 
 PÓLVORA

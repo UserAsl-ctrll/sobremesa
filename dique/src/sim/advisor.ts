@@ -3,6 +3,7 @@ import { DAY, KIND, RES_INFO, TOPICS, UNREST, WALLS, type Kind, type Recipe, typ
 import { batteryMax, light, narrow, produces, runs, foodDays, waterDays, short, vends } from './economy.ts';
 
 import { dockName, docks, doing, waiting } from './boats.ts';
+import { comes, goesOut, preyName } from './sea.ts';
 import { feeder, left, serves, warned } from './towns.ts';
 import { nameOf, plea } from './trade.ts';
 import { members, met, strikers, wants, way } from './groups.ts';
@@ -13,7 +14,7 @@ import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, type Building, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | `hold${number}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | `hold${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -88,6 +89,9 @@ export function tips(s: State): Tip[] {
     else if (short(s, p.res, true) || !on || end < 0.7) add({ id: `vow${t.id}${t.ask.until}`, urg: end < 0.7 ? 70 : 58, text: `Prometiste ${what} a ${nameOf(t)}. ${short(s, p.res, true) ? 'En casa no queda bastante para mandarlo' : on ? `Quedan ${left(s, t.ask.until)}` : 'Ninguna barcaza va allí'}`, do: 'Ver', see: t.id });
   }
   const boat = s.skiffs.find((g) => g.people > 0 && !g.yes); if (boat) add({ id: `boat${boat.id}`, urg: boat.phase === 'wait' ? 73 : 61, text: `${boat.people} personas ${boat.phase === 'wait' ? 'esperan en tu muelle' : 'vienen en barca'}. Huyen ${boat.from}`, do: 'Contestar', see: boat.town });
+  // The open sea: who is coming, and what is about to blow.
+  const r = s.raiders.find((q) => q.phase !== 'away' && !q.told); if (r) add({ id: `raid${r.id}${r.prey}`, urg: 77, text: `Saqueadores a por ${preyName(s, r)}. Llegan en ${hours(comes(s, r) / DAY)}`, do: 'Contestar', raid: r.id });
+  if ((s.front || s.storm > 120) && !s.harbor && s.barges.some((g) => goesOut(s, g))) add({ id: `front${s.front}`, urg: 74, text: s.front ? `Llega un temporal en ${hours((s.front - s.tick) / DAY)}. Las barcazas perderán carga` : 'Hay temporal y las barcazas pierden carga', do: 'A puerto', order: 'harbor' });
   const side = warned(s); if (side >= 0) add({ id: `warn${s.nextWave}`, urg: 60, text: `Farallón avisa: en ${hours((s.nextWave - s.tick) / DAY)} vendrán por ${['el sur', 'el norte', 'la playa'][side]}`, do: 'Ver', ...[{ x: 62, y: 78 }, { x: 62, y: 38 }, { x: 82, y: 76 }][side] });
   // Barges: one that cannot go on, a queue, and a far shop that could be served by water.
   const held = s.barges.find((g) => g.on && (g.stuck === 'open' || g.stuck === 'way' || g.stuck === 'dry' || g.stuck === 'route'));

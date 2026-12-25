@@ -90,6 +90,7 @@ Lo que lo sostiene:
 - **Nada se construye tapando el paso** (`boxes`, en `path.ts`): ni una calle, ni un rincón, ni la puerta del vecino. Quien esté justo donde sube una casa sale de ella (`out`, en `agents.ts`).
 - **A igual prioridad, las manos y la luz van primero a lo vital** (`VITAL`, en `data.ts`): agua, comida y clínica.
 - **Un viaje basta.** Quien llega a la tienda compra hasta quedar bien, y nadie se acuesta con sed si hay una abierta.
+- **Nadie muere de sed junto a un depósito lleno.** Si no hay agua a la venta y la sed aprieta, beben de la depuradora o del almacén. Antes los porteadores con sed dejaban de trabajar y ya nadie llevaba agua al mercado.
 - **El consejo señala el atasco real** (`narrow`, en `economy.ts`): si las cocinas están a oscuras pide luz, y si están vacías pide manos.
 - **Las cadenas largas avisan al romperse:** sin cantera no hay mineral, sin mineral no hay piezas y sin piezas no hay bombas.
 - **Las puertas que se cierran por un ataque se abren solas al acabar.**
@@ -126,6 +127,29 @@ Tres islas con gente que no es tuya. `trade.ts` tiene las cuentas del trueque y 
 
 Lo que cuesta, con el robot del año entero en seis mapas: en calma mueren 31 personas tratando con las aldeas y 25 sin tratar con ellas; con ataques, 123 y 124. La primera versión costaba 69: la única barcaza se iba al mar y el barrio de la playa, que bebía de ella, se quedaba sin agua. Por eso existen las dos últimas reglas y el consejo de hacer otra barcaza.
 
+## El mar abierto
+
+Todo en `sea.ts`. **Junto a la costa no pasa nada; entre la costa y las islas, sí** (`exposed`). Quien no comercia no corre este riesgo.
+
+- **Temporales.** Se ven venir unas ocho horas antes. Mientras duran, la barcaza que esté fuera va despacio y pierde carga.
+- **Saqueadores.** Cada tres a cinco días, si comercias o tienes una aldea amiga. Esperan en el horizonte y van a por una barcaza o a por una aldea. A la barcaza sin escolta le quitan hasta 10 de carga por cada uno. La aldea que se queda sola pierde confianza en ti y parte de su gente huye a tu muelle.
+- **A puerto** (`harbor`). Las barcazas se saltan las aldeas y siguen con la ronda de la costa. Vuelven solas cuando pasa el peligro. Si no encuentran la barcaza en día y medio largo, los saqueadores van a por una aldea.
+- **Escolta** (`defend`). Hasta tres guardias de verdad van andando al muelle, suben, comen de la carga y faltan en el muro. El panel cuenta solo a quien puede ir (`crewFor`) y dice antes si bastan (`odds`): por debajo de 0, pierden.
+
+En 24 encuentros con un grupo pequeño, la escolta ganó los 24. Contra seis, un guardia o dos pierden siempre y tres van justos.
+
+Medido con el robot, 8 partidas de 25 días por respuesta y sin ataques al muro:
+
+| Respuesta | Ataques | Robos o saqueos | Confianza media | Muertes |
+|---|---|---|---|---|
+| Escolta | 30 | 1 | 43 | 44 |
+| No hacer caso | 36 | 26 | 42 | 38 |
+| A puerto | 36 | 24 | 35 | 44 |
+
+Si la escolta gana, tardan al menos seis días en volver. Las muertes varían tanto de una partida a otra que esa diferencia no dice nada. Con ataques al muro, en 12 semillas aparte: 311 muertes contestando y 331 sin contestar.
+
+La guardia que está en el mar falta en el muro. El panel avisa si no habrá vuelto para el próximo ataque por tierra (`late`): en una partida, mandarla igual dejó el muro vacío y se perdieron dos máquinas de agua.
+
 ## La amenaza se cambia entera
 
 `threat.ts` define `ThreatAdapter` (`spawnVectors`, `attractionSignals`, `attackProfiles`, `onImpact`). Lo que hay ahora son muñecos de prueba de alambre. `useThreat(otro)` los sustituye sin tocar nada más.
@@ -134,5 +158,5 @@ Lo que cuesta, con el robot del año entero en seis mapas: en calma mueren 31 pe
 
 - El agua cruda va por tubería invisible, según la presión. Todo lo demás se lleva a mano, en carro o en barcaza.
 - Dentro de un tramo del canal el nivel es el mismo en todas partes. Fuera de él, el agua sí corre casilla a casilla.
-- Las barcazas no chocan entre ellas ni las atacan. A las aldeas tampoco las ataca nadie.
+- Las barcazas no chocan entre ellas ni se hunden. Los saqueadores solo atacan en el mar: nunca desembarcan.
 - El enfado sale de cada persona. Los grupos no pelean entre ellos: compiten por lo mismo, tus manos y tu caja.

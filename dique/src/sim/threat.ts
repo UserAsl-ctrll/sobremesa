@@ -116,4 +116,4 @@ export function threats(s: State) {
 }
 /** Only for drawing. */
 export const impacts: { i: number; t: number }[] = [];
-export const shots: { x: number; y: number; u: number; v: number; t: number }[] = [];
+export const shots: { x: number; y: number; u: number; v: number; t: number; low?: boolean }[] = [];

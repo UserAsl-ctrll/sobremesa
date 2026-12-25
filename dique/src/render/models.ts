@@ -170,9 +170,19 @@ export function skiff(p: P, load: RGB | null) {
   p.add({ u: 4, v: 5, z: 9, w: 7, d: 1, h: 19, c: C.white, side: (a, z) => (z > 5 && z < 11 && a > 1 && a < 5 ? C.orange : z % 7 === 0 ? shade(C.white, 0.8) : z > 2.6 * a + 2 ? null : null) });
   if (load) p.add({ u: 14, v: 2, z: 5, w: 6, d: 6, h: 5, c: load, r: 1 }); else for (const [u, v, c] of [[14, 3, C.orange], [18, 6, C.amber], [6, 7, C.slate]] as [number, number, RGB][]) { p.add({ u, v, z: 5, w: 3, d: 3, h: 5, c, r: 1 }); p.add({ u, v, z: 10, w: 3, d: 3, h: 3, c: rgb('#C98F63'), r: 1 }); }
 }
-export function barge(p: P, load: RGB | null) {
+/** Raiders: low, dark and with a black sail. */
+export function raider(p: P, load: RGB | null) {
+  const L = 32, W = 13, hull = (a: number, b: number) => a >= 0 && b >= 0 && b < W && a < L - Math.max(0, Math.abs(b - 6)) * 1.9 && a > Math.max(0, Math.abs(b - 6) - 3) * 2;
+  p.add({ u: 0, v: 0, z: 0, w: L, d: W, h: 6, c: rgb('#3A3236'), ins: hull, worn: 2, top: (a, b) => (b < 2 || b > W - 3 ? null : a % 5 === 0 ? C.wood2 : rgb('#6B4A35')) }); p.add({ u: 14, v: 6, z: 6, w: 1, d: 1, h: 32, c: C.wood2 });
+  p.add({ u: 3, v: 6, z: 11, w: 11, d: 1, h: 24, c: rgb('#26262C'), side: (a, z) => (Math.abs(z - 12 - (a - 5)) < 1.6 || Math.abs(z - 12 + (a - 5)) < 1.6 ? C.orange : z % 8 === 0 ? rgb('#16161A') : null) });
+  p.add({ u: 28, v: 5, z: 6, w: 4, d: 3, h: 3, c: C.dark, r: 1 });
+  if (load) p.add({ u: 17, v: 3, z: 6, w: 7, d: 7, h: 5, c: load, r: 1 }); else for (const [u, v] of [[17, 3], [21, 7], [17, 8]] as [number, number][]) { p.add({ u, v, z: 6, w: 3, d: 3, h: 5, c: rgb('#8E2F2A'), r: 1 }); p.add({ u, v, z: 11, w: 3, d: 3, h: 3, c: rgb('#C98F63'), r: 1 }); }
+}
+export function barge(p: P, load: RGB | null, crew = 0) {
   const L = 44, W = 15, bow = (a: number, b: number) => a >= 0 && b >= 0 && b < W && a < L - Math.max(0, Math.abs(b - 7) - 1) * 1.7;
   p.add({ u: 0, v: 0, z: 0, w: L, d: W, h: 3, c: rgb('#A5402F'), ins: bow }); p.add({ u: 0, v: 0, z: 3, w: L, d: W, h: 4, c: C.hull, ins: bow, worn: 2, top: (a, b) => (b < 1 || b > W - 2 || a < 1 ? null : a % 5 === 0 ? C.wood2 : C.wood) });
   p.add({ u: 2, v: 2, z: 7, w: 11, d: 11, h: 10, c: C.white, r: 2, marks: [{ f: 'L', a: 1, z: 4, w: 9, h: 4, c: C.dark, lit: C.glow }, { f: 'R', a: 1, z: 4, w: 9, h: 4, c: C.dark, lit: C.glow }] }); solar(p, 2, 2, 17, 11, 11, 2);
   if (load) { p.add({ u: 16, v: 3, z: 7, w: 9, d: 9, h: 7, c: load, r: 1 }); p.add({ u: 26, v: 4, z: 7, w: 8, d: 8, h: 5, c: load, r: 1 }); }
+  // Guards along the near side, in white with an amber band.
+  for (let k = 0; k < crew; k++) { const u = 15 + k * 7, v = 11; p.add({ u, v, z: 7, w: 3, d: 3, h: 5, c: C.white, r: 1 }); p.add({ u, v, z: 9, w: 3, d: 3, h: 1, c: C.amber }); p.add({ u, v, z: 12, w: 3, d: 3, h: 3, c: C.slate, r: 1 }); }
 }
