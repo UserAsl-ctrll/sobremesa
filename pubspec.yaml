@@ -1,7 +1,7 @@
 name: sobremesa
 description: "Póker, Pólvora y Empalizada: tres juegos para la sobremesa."
 publish_to: 'none'
-version: 0.43.0+45
+version: 0.44.0+46
 
 environment:
   sdk: ^3.14.4

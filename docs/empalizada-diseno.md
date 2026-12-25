@@ -107,18 +107,21 @@ Están en `lib/aldea_materiales.dart` y se pintan con código: no hay imágenes.
 
 ### La cuadrilla en píxel
 
-Quien va a la obra se ve de lado, en píxel, sobre una franja ámbar. Es el único sitio con píxeles: el mapa sigue pintado. Los hace `herramientas/pintor/cuadrilla.py` en `assets/aldea/cuadrilla.webp`.
+Tu gente es de píxel: en el mapa, en la mesa de obras, en su ficha, al repartir oficios y en los avisos. Lo demás del mapa sigue pintado, también las plagas y quien saquea: así se sabe de un vistazo quién es de casa. La cara grande queda para hablar y para la ficha, que es donde se ven las cicatrices.
+
+Las hace `herramientas/pintor/cuadrilla.py` en `assets/aldea/cuadrilla.webp`. En el juego las reparte `Figura` (`lib/aldea_minions.dart`); en un menú, `Muneco`.
 
 | Qué | Cuánto |
 |---|---|
 | Figura | 32 × 40 píxeles. Pisa siempre en la fila 38 |
-| Filas | Los trece oficios en el orden de `Oficio`, quien manda y otras dos de obra |
-| Columnas | quieta, anda 1, anda 2, carga 1, carga 2. El paso es anda 1, quieta, anda 2, quieta |
+| Filas | Los trece oficios en el orden de `Oficio`, quien manda, otras dos de obra, quien no tiene oficio, la infancia, quien manda en cada abrigo y las cargas |
+| Columnas | quieta, anda 1, anda 2, carga 1, carga 2, golpe 1, golpe 2, sentada, dormida |
 | Colores | Tiza, ámbar y naranja, con dos sombras cada uno; carbón, y uno o dos más en lo que llevan |
+| En el mapa | Un píxel son 0,043 casillas. Con fiebre o un mordisco, todo se tiñe de verde |
 
 - El cuerpo es el mismo para todo el mundo: una cápsula con visera y botas. Cambian el traje, la visera y la carga.
 - El pecho se queda casi liso. Lo que explica el oficio va detrás.
-- Sin degradados ni bordes suaves. Cada píxel mide un número entero de puntos del móvil.
+- Sin degradados ni bordes suaves. En los menús, cada píxel mide un número entero de puntos del móvil.
 
 ### Movimiento en los menús
 

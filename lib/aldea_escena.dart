@@ -89,7 +89,7 @@ void _anillo(Canvas c, Offset o, double reloj, {Color k = const Color(0xFFFFC94A
 
 /// Una pancarta, o una antorcha si la cosa ha ido a más.
 void _pancarta(Canvas c, Offset o, bool antorcha, double reloj) {
-  final a = o + const Offset(.28, .02), b = o + Offset(.42 + sin(reloj * 5) * .05, -.62);
+  final a = o + const Offset(.3, .02), b = o + Offset(.42 + sin(reloj * 5) * .05, -.95);
   c
     ..drawLine(a, b, raya(tinta, .11))
     ..drawLine(a, b, raya(maderaClara, .06));
@@ -363,11 +363,12 @@ extension _Escena on MapaPintor {
   /// Las caritas, por encima de la noche. A quien está junto a otra persona a la que le pasa lo mismo le vale la misma, un poco más grande.
   void _globos(Canvas c, Aldea a, double e, bool Function(Offset) ve) {
     if (m.lejos) return;
-    final r = max(.24, 9.5 / e), grupos = <(String, Offset, int)>[];
+    // Por encima de la cabeza, que de lejos queda más alta: las figuras crecen al alejarse.
+    final r = max(.24, 9.5 / e), talla = (13 / e).clamp(1.0, 2.1), grupos = <(String, Offset, int)>[];
     for (final p in [...a.gente.where((p) => p.busca > 0), if (e > 15) ...a.gente.where((p) => p.busca == 0)]) {
       final g = _seLeNota(a, p);
       if (g.isEmpty) continue;
-      final o = m.sitioDe(p) + Offset(r * .95, -.35 - r * 1.25);
+      final o = m.sitioDe(p) + Offset(r * .95 + .12 * talla, -.72 * talla - r * 1.25);
       if (!ve(o)) continue;
       final k = grupos.indexWhere((x) => x.$1 == g && (x.$2 - o).distance < 3.2);
       if (k >= 0) {

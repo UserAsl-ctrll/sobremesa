@@ -39,7 +39,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Lo que se oye en Empalizada: música, ambiente y golpes | Los sonidos, `herramientas/sonidos_empalizada.py`: una función por sonido. Cuándo suena cada uno, `lib/aldea_oido.dart` |
 | Las casas abandonadas de la aldea | `herramientas/pintor/viejas.py` y `lib/aldea_viejas.dart` |
 | Edificios, muro, vehículos y trastos de Empalizada | Los pinta `herramientas/pintor`. Uno nuevo es una función en `edificios.py`, una línea en `hornea.py` y ejecutar `python3 hornea.py nombre`. Qué pieza le toca a cada cosa, en `lib/aldea_casas.dart` y `lib/aldea_lugares.dart` |
-| La cuadrilla en píxel, que anda por la mesa de obras | `herramientas/pintor/cuadrilla.py`: el cuerpo es común, cada oficio es una función con lo que lleva a la espalda. Ejecútalo y rehace la hoja |
+| La gente de Empalizada en píxel: mapa, fichas, oficios y avisos | `herramientas/pintor/cuadrilla.py`: el cuerpo es común, cada oficio es una función con lo que lleva a la espalda. Ejecútalo y rehace la hoja. En el juego, `Figura` y `Muneco`, en `lib/aldea_minions.dart` |
 | Empezar de cero, las cartas de ventaja, las hordas y las historias de Empalizada | `lib/aldea_fundacion.dart`, `lib/aldea_ventajas.dart`, `lib/aldea_hordas.dart` y `lib/aldea_trama.dart`. La dificultad se mide con `dart run herramientas/aldea.dart 50 "solo el botón"` |
 | El botón «Ahora» de Empalizada: qué toca hacer | `lib/aldea_guia.dart`: una lista de pasos, de más a menos urgentes. Se mide con un robot que solo pulsa ese botón: `dart run herramientas/aldea.dart 40 "solo el botón" suave` |
 | La memoria de cada persona de Empalizada, y si sabe que le obligas | `lib/aldea_conciencia.dart`. Se mide con `dart run herramientas/aldea.dart conciencia` |

@@ -171,7 +171,7 @@ class _Tarjeta extends StatelessWidget {
     // En el invierno suave se señala la respuesta más prudente, por si no se sabe cuál elegir.
     final bueno = a.invierno == Invierno.suave && s.opciones.length > 1 && s.tipo != 'primavera' ? a.prudente(s) : -1, p = a.quienSea(s.quien);
     return _Aviso(
-      dibujo: p != null ? _sello(p, 40, fondo: papel) : Icono(_iconoAsunto(s), 40),
+      dibujo: p != null ? _figura(p, 40) : Icono(_iconoAsunto(s), 40),
       titulo: s.titulo,
       texto: s.texto,
       banda: p?.bando != null && const {'exige', 'huelga', 'choque'}.contains(s.tipo) ? Color(p!.bando!.color) : _asuntosMalos.contains(s.tipo) ? Tono.peligro : null,
@@ -199,7 +199,7 @@ class _TarjetaApuro extends StatelessWidget {
   Widget build(BuildContext context) {
     final o = apuros[x.clave]!, q = a.persona(x.otro), l = a.candidatos(x);
     return _Aviso(
-      dibujo: q != null ? _sello(q, 40, fondo: papel) : Icono(o.icono, 40),
+      dibujo: q != null ? _figura(q, 40) : Icono(o.icono, 40),
       titulo: q == null ? o.titulo : '${q.nombre}: ${o.titulo[0].toLowerCase()}${o.titulo.substring(1)}',
       texto: o.dice?.call(a, q) ?? o.texto,
       alCerrar: alCerrar,
@@ -222,7 +222,7 @@ class _TarjetaApuro extends StatelessWidget {
       data: p.id,
       onDragStarted: () => alCoger(true),
       onDragEnd: (_) => alCoger(false),
-      feedback: Material(type: MaterialType.transparency, child: _sello(p, 60, fondo: papel)),
+      feedback: Material(type: MaterialType.transparency, child: _figura(p, 60)),
       dragAnchorStrategy: pointerDragAnchorStrategy,
       feedbackOffset: const Offset(-30, -30),
       childWhenDragging: Opacity(opacity: .25, child: _busto(p, null)),
@@ -236,7 +236,7 @@ class _TarjetaApuro extends StatelessWidget {
 
   Widget _busto(Persona p, String? gesto) => Column(mainAxisSize: MainAxisSize.min, children: [
         Stack(clipBehavior: Clip.none, children: [
-          _sello(p, 42, fondo: papel),
+          _figura(p, 42),
           if (gesto != null) Positioned(right: -4, bottom: -3, child: Icono(gesto, 20)),
         ]),
         const SizedBox(height: 3),

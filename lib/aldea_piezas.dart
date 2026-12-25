@@ -285,8 +285,27 @@ Widget _elige<T extends Enum>(List<(T, String)> l, T ahora, void Function(T) f) 
       ],
     ]);
 
+/// Botones en dos columnas, iguales de altos por parejas. Con la letra muy grande, en una sola.
+Widget _deDosEnDos(List<Widget> l) => Builder(builder: (x) {
+      final n = MediaQuery.textScalerOf(x).scale(1) > 1.2 ? 1 : 2;
+      return Column(children: [
+        for (var i = 0; i < l.length; i += n)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var k = i; k < i + n; k++) ...[if (k > i) const SizedBox(width: 6), Expanded(child: k < l.length ? l[k] : const SizedBox())],
+              ]),
+            ),
+          ),
+      ]);
+    });
+
 /// Alguien en su marco redondo.
 Widget _sello(Persona p, double tam, {Color fondo = salvia, Cara? cara, bool vivo = false}) => _anilla(tam + 6, fondo, Retrato(p, tam + 6, cara: cara, vivo: vivo));
+
+/// Lo mismo, con su figura en píxel: se ve el oficio de un vistazo. Para los avisos y las listas; la cara queda para hablar.
+Widget _figura(Persona p, double tam, {Color fondo = papel}) => _anilla(tam + 6, fondo, Muneco.de(p, tam + 6, busto: true));
 
 /// Un aro de madera con algo dentro.
 Widget _anilla(double lado, Color fondo, Widget w) => CustomPaint(

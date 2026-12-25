@@ -1,13 +1,14 @@
 """La cuadrilla: la gente de Empalizada en píxel, vista de lado. `python3 herramientas/pintor/cuadrilla.py [muestra.png]`
 
-Deja `assets/aldea/cuadrilla.webp`: una fila por oficio, en el orden de `Oficio`; luego, quien manda y otras dos de obra. Una columna por gesto (`GESTOS`).
+Deja `assets/aldea/cuadrilla.webp`: una fila por oficio, en el orden de `Oficio`; luego, quien manda, otras dos de obra,
+quien no tiene oficio, la infancia y quien manda en cada uno de los seis `abrigos`. Una columna por gesto (`GESTOS`). La última fila son las `CARGAS`.
 Cada figura mide 32 × 40 y pisa siempre en la misma línea. El cuerpo es el mismo para todos: cambian el color y lo que llevan a la espalda.
 Un oficio nuevo es una función que pinta su carga y una línea en `OFICIOS`. Sin degradados ni bordes suaves: cada píxel es de un color de `P`."""
 import os,sys
 import numpy as np
 from PIL import Image
 W,H,SUELO=32,40,38
-GESTOS=('quieta','anda1','anda2','carga1','carga2')
+GESTOS=('quieta','anda1','anda2','carga1','carga2','golpe1','golpe2','sentada','dormida')
 P=dict(
     k='#090A0C',v='#141618',j='#2B2D33',g='#5A5C63',s='#8D8F92',        # vacío, visera, junta, hierro, acero
     c='#EAEAE6',d='#C4C1B6',e='#96938A',                                # tiza y sus dos sombras
@@ -15,7 +16,11 @@ P=dict(
     o='#E85D1A',p='#B8430F',q='#7E2C0C',                                # naranja
     r='#C8322B',m='#A9743C',n='#74492A',w='#FFFFFF',t='#5E8C61')        # rojo, madera, madera en sombra, brillo, musgo
 RGB={x:tuple(int(y[i:i+2],16) for i in (1,3,5))+(255,) for x,y in P.items()}
-TRAJES=dict(tiza='cde',ambar='abh',naranja='opq')
+TRAJES=dict(tiza='cde',ambar='abh',naranja='opq',gris='sgj')
+ABRIGOS=('C62F3B','2F6FB0','E0A63E','7D62A8','2F8C6E','4A4F66')   # como `abrigos` en lib/aldea_colores.dart; el último, algo más claro
+for i,x in enumerate(ABRIGOS):
+    for n,f in enumerate((1,.76,.5)): RGB[f'm{i}{n}']=tuple(int(int(x[k:k+2],16)*f) for k in (0,2,4))+(255,)
+    TRAJES[f'mando{i}']=(f'm{i}0',f'm{i}1',f'm{i}2')
 
 class Hoja:
     def __init__(s): s.a=np.zeros((H,W,4),np.uint8);s.dx=s.dy=0
@@ -34,13 +39,15 @@ class Hoja:
         if luz: s.r(x+1,y,w-1,1,luz)
 
 def piernas(H_,paso):
+    if paso==3:   # sentada: las piernas, hacia delante
+        H_.r(17,33,8,3,'v');H_.r(25,32,2,4,'v');H_.r(25,32,1,1,'g');return
     # Dos botas cortas. En cada paso una va delante y la otra detrás.
     a,b={0:((12,0),(18,0)),1:((10,0),(20,0)),2:((13,0),(17,0))}[paso]
     for (x,y),lejos in ((b,1),(a,0)):
         H_.r(x,31,2,5,'v');H_.x(x,33,'g')
         H_.r(x,35,3,1,'j');H_.r(x-1,36,4 if paso==2 else 5,2,'v');H_.r(x-1,36,1,1,'g')
 
-def cuerpo(H_,traje,brazo):
+def cuerpo(H_,traje,brazo,delante=True):
     c,d,e=TRAJES[traje]
     # La cápsula: arriba redonda, abajo recta y un poco abierta.
     for y,(x0,x1) in enumerate([(14,19),(12,21),(11,22),(10,22)]): H_.r(x0,7+y,x1-x0,1,c)
@@ -48,6 +55,7 @@ def cuerpo(H_,traje,brazo):
     H_.r(10,11,2,16,d);H_.r(11,9,1,2,d);H_.r(12,8,1,1,d);H_.r(9,27,2,4,d);H_.r(9,30,15,1,e)
     # Los brazos, pegados al cuerpo.
     H_.r(12,18,1,8,e);H_.r(9,18,3,7+brazo,d);H_.r(9,18,1,7+brazo,e);H_.r(9,25+brazo,3,2,'v')
+    if not delante: return
     H_.r(21,18,1,8,d);H_.r(22,18,2,7-brazo,c);H_.r(23,18,1,7-brazo,d);H_.r(22,25-brazo,2,2,'v')
 
 def visera(H_,ojo='pares'):
@@ -57,6 +65,7 @@ def visera(H_,ojo='pares'):
     if ojo=='raya': H_.r(16,14,6,1,'a')
     if ojo=='brasa': H_.r(16,13,6,2,'o');H_.r(17,13,3,1,'a')
     if ojo=='cruz': H_.r(18,12,2,4,'r');H_.r(17,13,4,2,'r')
+    if ojo=='cierra': H_.r(16,14,2,1,'s');H_.r(20,14,2,1,'s')
     if ojo=='punto': H_.r(18,13,2,2,'w')
 
 # ---- Lo que lleva cada cual. Se pinta antes que el cuerpo, que lo tapa.
@@ -110,25 +119,70 @@ def piedras(z):   # cantero: el armazón con piedras y el pico
     z.l(9,14,3,3,'n');z.f(0,1,'..ggg...','.gggsgg.','gg..n.gg','g......g')
 def estandarte(z):# quien manda: el estandarte de la aldea
     z.r(4,1,1,26,'m');z.r(3,0,3,1,'a');z.f(5,2,'ooooo','oooop','ocoop','occop','ocoop','oooop','ooop.','oop..','op...');z.caja(2,17,8,10,'n','v','m');z.r(4,20,3,3,'a')
+def gorro(z):     # la infancia: gorro con pompón y mochila pequeña
+    z.r(13,5,8,3,'r');z.r(12,8,10,2,'c');z.r(15,3,4,2,'w')
+def mochila(z): z.caja(5,17,5,8,'t','j','c')
+def nada(z): z.caja(5,18,5,7,'g','j')
+
+# ---- Lo que agarra al trabajar: el brazo en alto y el brazo abajo.
+def util(z,n,traje,abajo):
+    k={'lenador':'hacha','cantero':'pico','constructor':'martillo','herrero':'martillo','guardia':'lanza','carnicero':'cuchillo','cazador':'arco','pescador':'cana','hogar':'cazo'}.get(n[:11] if n[:11]=='constructor' else n)
+    c,d,e=TRAJES[traje]
+    if k=='lanza':
+        x=3 if abajo else -2;z.r(20,20,5+x,2,c);z.r(20,22,5+x,1,d);z.r(12+x,21,17,1,'m');z.f(27+x,20,'s.','sc','s.');z.r(24+x,20,2,3,'v');return
+    if k=='arco':
+        z.r(20,19,6,2,c);z.r(26,19,2,2,'v');z.f(26,13,'m..','.m.','..m','..m','..m','..m','..m','..m','..m','..m','..m','.m.','m..');z.l(26,14,22 if not abajo else 26,19,'d');z.l(22 if not abajo else 26,20,26,24,'d')
+        if not abajo: z.r(20,20,10,1,'m')
+        return
+    if k=='cana': z.r(20,19,5,2,c);z.r(25,19,2,2,'v');z.l(26,20,31,8 if not abajo else 12,'m');return
+    if abajo: z.r(20,20,6,2,c);z.r(20,22,6,1,d);z.r(26,20,2,3,'v')
+    else: z.l(21,19,24,13,c);z.l(22,19,25,13,c);z.l(23,19,26,13,d);z.r(24,11,3,2,'v')
+    if k is None: return
+    if abajo:
+        z.r(27,22,1,7,'m')
+        {'hacha':lambda:z.f(27,27,'gss','gss','gsc','gss'),'pico':lambda:z.f(25,28,'ggggggg','g.....g'),'martillo':lambda:z.r(26,28,5,3,'s'),'cuchillo':lambda:z.r(27,23,2,7,'c'),'cazo':lambda:z.r(26,28,4,3,'g')}[k]()
+    else:
+        z.r(25,3,1,9,'m')
+        {'hacha':lambda:z.f(24,2,'sssg','csss','cs.g'),'pico':lambda:z.f(21,2,'.ggggggg.','g.......g'),'martillo':lambda:z.r(22,1,7,3,'s'),'cuchillo':lambda:z.r(25,3,2,8,'c'),'cazo':lambda:z.r(23,2,5,3,'g')}[k]()
+
+# ---- Lo que se lleva en brazos. Tapa la caja de las columnas de carga.
+def comida(z): z.caja(0,2,11,7,'m','n','a');z.f(1,0,'.rr..tt.a.','rrrrtttaaa')
+def hierro(z): z.caja(0,3,11,6,'g','j','s');z.f(2,0,'..sss..','.sssgg.','sssgggg')
+def madera(z): z.f(0,0,*['nmmmmmmmmcn','nnnnnnnnnnn','nmmmmmmmmcn']*3)
+def medicina(z): z.caja(0,1,11,8,'c','e','w');z.r(5,2,2,6,'r');z.r(3,4,6,2,'r')
+def pescado(z): z.caja(0,3,11,6,'m','n');z.f(0,0,'s.sss..ssss','sssssgsssws','s.sss..ssss')
+def piedra(z): z.caja(0,2,6,7,'s','g','c');z.caja(5,0,6,9,'g','j','s')
+def tabla(z): z.r(-9,2,28,2,'m');z.r(-9,4,28,1,'n');z.r(-9,5,28,2,'m');z.r(-9,7,28,1,'n');z.r(18,2,1,6,'c')
+CARGAS=[comida,hierro,madera,medicina,pescado,piedra,tabla]
+
 def corona(z): z.f(12,3,'a...a...a','aa.aaa.aa','aaaraaraa','bbbbbbbbb')
 
 OFICIOS=[('cazador',arco,'tiza','pares'),('pescador',cana,'ambar','pares'),('carnicero',gancho,'tiza','raya'),('lenador',lena,'naranja','pares'),
     ('constructor',escalera,'ambar','pares'),('herrero',bombona,'naranja','brasa'),('guardia',escudo,'tiza','punto'),('sanador',botiquin,'tiza','cruz'),
     ('educador',libros,'ambar','aro'),('inventor',cables,'naranja','aro'),('explorador',petate,'ambar','raya'),('hogar',olla,'tiza','pares'),
     ('cantero',piedras,'naranja','punto'),('mando',estandarte,'naranja','pares'),
-    ('constructor2',tablones,'tiza','punto'),('constructor3',cubo,'naranja','pares')]
+    ('constructor2',tablones,'tiza','punto'),('constructor3',cubo,'naranja','pares'),
+    ('nadie',nada,'gris','pares'),('infancia',mochila,'ambar','pares')]+[('mando',estandarte,f'mando{i}','pares') for i in range(6)]
 
 def pinta(oficio,gesto):
-    n,carga,traje,ojo=oficio;z=Hoja();paso={0:0,1:1,2:2,3:1,4:2}[gesto]
-    piernas(z,paso);z.dy=1 if paso==1 else 0
-    carga(z);cuerpo(z,traje,0 if gesto==0 else 1 if paso==1 else -1);visera(z,ojo)
+    n,carga,traje,ojo=oficio;z=Hoja();paso=(0,1,2,1,2,0,0,3,0)[gesto];golpe=gesto in (5,6)
+    piernas(z,paso);z.dy=4 if paso==3 else 1 if paso==1 or gesto==6 else 0
+    carga(z);cuerpo(z,traje,0 if paso in (0,3) else 1 if paso==1 else -1,not golpe);visera(z,'cierra' if gesto==8 else ojo)
     # Una chapa y un bolsillo: lo justo, que el pecho se quede liso.
     c,d,e=TRAJES[traje];z.r(17,21,3,1,e);z.r(17,23,2,1,d)
     if n=='mando': corona(z)
-    if gesto>2: z.caja(19,20,10,8,'m','n','a');z.r(23,20,2,8,'n');z.r(21,24,2,2,'v')
+    if n=='infancia': gorro(z)
+    if golpe: z.dy=0;util(z,n,traje,gesto==6)
+    if gesto in (3,4): z.caja(19,20,10,8,'m','n','a');z.r(23,20,2,8,'n');z.r(21,24,2,2,'v')
     return z.a
 
-def hoja(): return np.concatenate([np.concatenate([pinta(o,g) for g in range(len(GESTOS))],1) for o in OFICIOS],0)
+def lleva(f):
+    z=Hoja();z.dx,z.dy=19,20;f(z);z.dx=z.dy=0;z.r(20,25,2,2,'v');return z.a
+
+def hoja():
+    l=[np.concatenate([pinta(o,g) for g in range(len(GESTOS))],1) for o in OFICIOS]
+    c=[lleva(f) for f in CARGAS]+[Hoja().a]*(len(GESTOS)-len(CARGAS))
+    return np.concatenate(l+[np.concatenate(c,1)],0)
 
 def fila(quienes,gestos,sube=.24,aire=8):
     """Una estampa de la cuadrilla en marcha, para enseñarla."""

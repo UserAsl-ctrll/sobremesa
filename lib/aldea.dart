@@ -20,6 +20,7 @@ import 'aldea_guardado.dart';
 import 'aldea_guia.dart';
 import 'aldea_casas.dart' show ondula;
 import 'aldea_mapa.dart';
+import 'aldea_minions.dart' show Figura, Muneco;
 import 'aldea_pincel.dart' show Texturas, azarDe, tinta;
 import 'aldea_reglas.dart';
 import 'aldea_retrato.dart';
@@ -114,7 +115,7 @@ class _AldeaPantallaState extends State<AldeaPantalla> {
                       m.ponNumero('aldea_abrigo', k);
                       pinta();
                     },
-                    child: AspectRatio(aspectRatio: 1, child: ClipOval(child: TuRetrato(k))),
+                    child: AspectRatio(aspectRatio: 1, child: ClipOval(child: Center(child: LayoutBuilder(builder: (_, b) => Muneco(Figura.tuya(k), b.maxWidth, busto: true))))),
                   ),
                 ),
               ),
@@ -1241,7 +1242,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
                   child: _Disco(
                     key: ValueKey('lado_${x.id}'),
                     dice: nombra(x),
-                    dibujo: a.persona(x.asunto?.quien ?? x.otro) != null ? _sello(a.persona(x.asunto?.quien ?? x.otro)!, 26, fondo: papel) : Icono(x.asunto == null ? apuros[x.clave]!.icono : _iconoAsunto(x.asunto!), 26),
+                    dibujo: a.persona(x.asunto?.quien ?? x.otro) != null ? _figura(a.persona(x.asunto?.quien ?? x.otro)!, 26) : Icono(x.asunto == null ? apuros[x.clave]!.icono : _iconoAsunto(x.asunto!), 26),
                     queda: (x.hasta - a.paso) / (x.hasta - x.desde),
                     mal: (x.hasta - a.paso) < (x.hasta - x.desde) * .3,
                     abierto: x == _pendiente,

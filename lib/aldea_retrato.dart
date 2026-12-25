@@ -55,17 +55,9 @@ class _RetratoState extends State<Retrato> {
   }
 }
 
-/// Tu retrato: una capucha del color de tu abrigo.
-class TuRetrato extends StatelessWidget {
-  const TuRetrato(this.color, {super.key});
-  final int color;
-  @override
-  Widget build(BuildContext context) => CustomPaint(painter: _RetratoPintor(_Rasgos.tuyos(color), Cara.alegre, false), child: const SizedBox.expand());
-}
-
 /// Lo que hace falta saber de alguien para dibujarle. Es un `record` con nombre para comparar sin esfuerzo.
 class _Rasgos {
-  const _Rasgos(this.piel, this.pelo, this.ropa, this.rizo, this.oficio, {this.gorro, this.barba = false, this.menor = false, this.mayor = false, this.enferma = false, this.rebelde = false, this.marcas = const [], this.capucha = false});
+  const _Rasgos(this.piel, this.pelo, this.ropa, this.rizo, this.oficio, {this.gorro, this.barba = false, this.menor = false, this.mayor = false, this.enferma = false, this.rebelde = false, this.marcas = const []});
   factory _Rasgos.de(Persona p) {
     return _Rasgos(p.enferma || p.mordida >= 0 ? const Color(0xFFA9C98A) : pieles[p.id * 3 % 4], pelos[peloDe(p)], p.menor ? const Color(0xFFE0B04C) : colorDe(p.oficio), p.id * 7 % 5, p.menor ? null : p.oficio, //
         gorro: p.menor ? const [Color(0xFFD8434E), Color(0xFF4E8CC4), Color(0xFF58A878), Color(0xFFE48FAB)][p.id % 4] : null,
@@ -76,17 +68,16 @@ class _Rasgos {
         rebelde: p.rebelde,
         marcas: [for (final c in p.marcas) (c.que, c.duele)]);
   }
-  factory _Rasgos.tuyos(int color) => _Rasgos(pieles[1], pelos[1], abrigos[color % abrigos.length], 0, null, capucha: true);
   final Color piel, pelo, ropa;
   final int rizo;
   final Oficio? oficio;
   final Color? gorro;
-  final bool barba, menor, mayor, enferma, rebelde, capucha;
+  final bool barba, menor, mayor, enferma, rebelde;
 
   /// Las cicatrices, y si todavía duelen. Las que ya no, se pintan de oro.
   final List<(Marca, bool)> marcas;
 
-  Object get _todo => (piel, pelo, ropa, rizo, oficio, gorro, barba, menor, mayor, enferma, rebelde, capucha, marcas.join());
+  Object get _todo => (piel, pelo, ropa, rizo, oficio, gorro, barba, menor, mayor, enferma, rebelde, marcas.join());
   @override
   bool operator ==(Object o) => o is _Rasgos && o._todo == _todo;
   @override
@@ -143,12 +134,8 @@ class _RetratoPintor extends CustomPainter {
       ..cubicTo(50 - rx * .55, cy + ry, 50 - rx, cy + ry * .62, 50 - rx, cy - 4)
       ..close();
 
-    // Por detrás: la capucha o la melena.
-    if (r.capucha) {
-      forma(Path()..addOval(Rect.fromCenter(center: Offset(50, cy - 1), width: 76, height: 80)), _mas(r.ropa, -.22));
-      ovalo(50, cy, 66, 70, r.ropa);
-      ovalo(50, cy + 2, 54, 60, _mas(r.ropa, -.45), true);
-    } else if (r.rizo > 2 || r.menor && r.rizo.isEven) {
+    // Por detrás: la melena.
+    if (r.rizo > 2 || r.menor && r.rizo.isEven) {
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(50, cy + 6), width: rx * 2 + 12, height: ry * 2 + 4), const Radius.circular(24)), Paint()..color = _mas(r.pelo, -.2));
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(50, cy + 6), width: rx * 2 + 12, height: ry * 2 + 4), const Radius.circular(24)), _canto);
     }
@@ -177,10 +164,8 @@ class _RetratoPintor extends CustomPainter {
       ..drawRRect(bufanda, _canto);
 
     // La cabeza.
-    if (!r.capucha) {
-      ovalo(50 - rx, cy + 3, 9, 12, _mas(r.piel, -.2), true);
-      ovalo(50 + rx, cy + 3, 9, 12, _mas(r.piel, -.05), true);
-    }
+    ovalo(50 - rx, cy + 3, 9, 12, _mas(r.piel, -.2), true);
+    ovalo(50 + rx, cy + 3, 9, 12, _mas(r.piel, -.05), true);
     forma(craneo, r.piel);
     c
       ..save()
@@ -215,7 +200,7 @@ class _RetratoPintor extends CustomPainter {
     for (final (m, duele) in r.marcas) {
       _marca(c, cy, rx, m, duele, trazo);
     }
-    if (!r.capucha) _gorro(c, cy, rx, ry, forma, ovalo, trazo);
+    _gorro(c, cy, rx, ry, forma, ovalo, trazo);
     if (r.enferma) {
       forma(
           Path()

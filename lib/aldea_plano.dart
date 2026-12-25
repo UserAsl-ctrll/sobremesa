@@ -297,10 +297,10 @@ class _MarchaPintor extends CustomPainter {
 
   /// Hay obra en marcha: una de cada dos personas lleva material.
   final bool cargan;
-  static const _ancho = 32, _alto = 40, _pisa = 38;
+  static const _ancho = Figura.ancho, _alto = Figura.alto, _pisa = Figura.pisa;
 
   /// Las tres filas de quien construye.
-  static final _filas = [Oficio.constructor.index, Oficio.values.length + 1, Oficio.values.length + 2];
+  static final _filas = [Figura.de(Oficio.constructor), Figura.mando + 1, Figura.mando + 2];
   @override
   bool shouldRepaint(_MarchaPintor o) => o.n != n || o.dpr != dpr || o.cargan != cargan;
   @override

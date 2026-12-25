@@ -1,8 +1,10 @@
-/// Todo lo que anda por el mapa de Empalizada: su gente, los animales y las tres plagas. Fichas vistas desde arriba, en casillas.
+/// Todo lo que anda por el mapa de Empalizada: su gente, los animales y las tres plagas, en casillas.
 ///
-/// Las piezas se pintan en `herramientas/pintor/gente.py` mirando a la derecha. A la gente se la conoce por el color del abrigo, el traje
+/// Tu gente va en píxel y de pie: son las figuras de `cuadrilla.py`, y las reparte [Figura]. Los animales, las plagas y los saqueadores siguen siendo
+/// fichas pintadas vistas desde arriba: así, de un vistazo, se sabe quién es de casa.
+/// Las fichas se pintan en `herramientas/pintor/gente.py` mirando a la derecha. A quien saquea se le conoce por el color del abrigo, el traje
 /// y el gorro: van juntos en una estampa por persona. Las piernas, los brazos y la herramienta van aparte y se mueven; el codo se dobla solo.
-/// Para un oficio nuevo basta un caso en `gorro`, `traje` y `util` de `gente.py`, y su color en `ropa`. La cara está en `aldea_retrato`.
+/// Para un oficio nuevo basta una fila en `cuadrilla.py`, en el orden de `Oficio`, y su color en `ropa`. La cara está en `aldea_retrato`.
 library;
 
 import 'dart:math';
@@ -18,7 +20,7 @@ const _bobos = [Color(0xFFD8434E), Color(0xFF4E8CC4), Color(0xFF58A878), Color(0
 
 /// Lo que hace falta saber de alguien para dibujarle.
 class Pinta {
-  const Pinta(this.piel, this.pelo, this.abrigo, {this.oficio, this.corte = 0, this.lider = false, this.gorro});
+  const Pinta(this.piel, this.pelo, this.abrigo, {this.oficio, this.corte = 0, this.lider = false, this.gorro, this.fila = -1, this.mala = false});
   factory Pinta.de(Persona p) => Pinta(
         p.enferma || p.mordida >= 0 ? const Color(0xFFA9C98A) : pieles[p.id * 3 % 4],
         pelos[peloDe(p)],
@@ -26,11 +28,19 @@ class Pinta {
         oficio: p.menor ? null : p.oficio,
         corte: p.id * 7 % 4,
         gorro: p.menor ? _bobos[p.id % 4] : null,
+        fila: Figura.deQuien(p),
+        mala: p.enferma || p.mordida >= 0,
       );
-  factory Pinta.tuya(int color) => Pinta(pieles[1], pelos[1], abrigos[color % abrigos.length], lider: true);
+  factory Pinta.tuya(int color) => Pinta(pieles[1], pelos[1], abrigos[color % abrigos.length], lider: true, fila: Figura.tuya(color));
   final Color piel, pelo, abrigo;
   final Oficio? oficio;
   final int corte;
+
+  /// Su fila en la hoja de las figuras en píxel. Sin fila, se pinta la ficha de siempre: es quien viene de fuera.
+  final int fila;
+
+  /// Con fiebre o con un mordisco: se le pone todo verdoso.
+  final bool mala;
   final bool lider;
 
   /// El gorro de los niños, con su pompón.
@@ -39,6 +49,98 @@ class Pinta {
   Color get tela => mezcla(abrigo, const Color(0xFF75624E), .16);
   String get clave => '${piel.toARGB32()}.${pelo.toARGB32()}.${abrigo.toARGB32()}.${oficio?.index}.$corte.$lider.${gorro?.toARGB32()}';
   double get talla => gorro != null ? .74 : lider ? 1.12 : 1;
+}
+
+/// Las figuras en píxel de la hoja `cuadrilla`: una fila por oficio y una columna por gesto. Las pinta `herramientas/pintor/cuadrilla.py`.
+abstract final class Figura {
+  static const ancho = 32, alto = 40, pisa = 38;
+
+  /// Lo que mide un píxel en el mapa, en casillas.
+  static const _px = .043;
+  static const quieta = 0, anda1 = 1, anda2 = 2, carga = 2, golpe1 = 5, golpe2 = 6, sentada = 7, dormida = 8;
+  static final mando = Oficio.values.length, _nadie = mando + 3, _menor = mando + 4, _cargas = mando + 5 + abrigos.length;
+  static const _queCarga = ['comida', 'hierro', 'madera', 'medicina', 'pescado', 'piedra', 'tabla'];
+  static int de(Oficio? o) => o?.index ?? _nadie;
+  static int deQuien(Persona p) => p.menor ? _menor : de(p.oficio);
+  static int tuya(int color) => mando + 5 + color % abrigos.length;
+
+  /// Qué columna toca en cada paso: pie, junta, otro pie, junta.
+  static int paso(double fase) => const [anda1, quieta, anda2, quieta][(fase / (pi / 2)).floor() % 4];
+  static final _verde = ColorFilter.mode(const Color(0xFFB9DC8E), BlendMode.modulate);
+
+  /// Una celda de la hoja, con el punto donde pisa en el origen. `px` es lo que mide cada píxel.
+  static void pon(Canvas c, int fila, int col, double px, {bool vuelta = false, bool mala = false, Rect? trozo}) {
+    final h = Texturas.icono('cuadrilla');
+    if (h == null) return;
+    final t = trozo ?? const Rect.fromLTWH(0, 0, 32, 40);
+    if (vuelta) c.scale(-1, 1);
+    c.drawImageRect(h, t.shift(Offset(col * ancho * 1.0, fila * alto * 1.0)), Rect.fromLTWH((t.left - 16.5) * px, (t.top - pisa) * px, t.width * px, t.height * px), Paint()
+      ..isAntiAlias = false
+      ..colorFilter = mala ? _verde : null
+      // De lejos caben varios píxeles en un punto: ahí se mezclan, o la figura hierve al andar.
+      ..filterQuality = px * _escala(c) < .9 ? FilterQuality.medium : FilterQuality.none);
+  }
+
+  static double _escala(Canvas c) {
+    final m = c.getTransform();
+    return sqrt(m[4] * m[4] + m[5] * m[5]);
+  }
+
+  /// La figura entera en el mapa. Los pies caen un poco por debajo de `o`, que es el centro de su casilla.
+  static void _enMapa(Canvas c, Offset o, Pinta p, {required double giro, double? anda, bool corre = false, Pose pose = Pose.pie, double golpe = 0, String lleva = '', double alto = 0, double esc = 1, bool sombra = true, Color? panuelo}) {
+    final e = p.talla * esc, px = _px * e, vuelta = cos(giro) < -.05, pies = o + Offset(0, .42 * e), trabaja = pose == Pose.golpea || pose == Pose.puno || pose == Pose.lanza || pose == Pose.tira;
+    if (sombra) c.en(pies, () => _corro.pon(c, Offset.zero, esc: 1), sx: e * .95, sy: e * .5);
+    final col = switch (pose) {
+      Pose.sentada => sentada,
+      Pose.agachada => golpe > .5 ? sentada : golpe2,
+      Pose.herida => dormida,
+      Pose.empuja => golpe2,
+      _ when trabaja => golpe < .45 ? golpe1 : golpe2,
+      _ => anda == null ? quieta : paso(corre ? anda * 1.3 : anda),
+    };
+    final cargada = lleva.isNotEmpty && col < 3, ladea = switch (pose) { Pose.herida => -.3 * (1 - golpe), Pose.empuja => .16, Pose.tira => -.16, _ when trabaja => golpe * .1, _ => corre && anda != null ? .14 : 0.0 };
+    c.en(pies - Offset(0, alto * 1.6 * e), () {
+      if (vuelta) c.scale(-1, 1);
+      c.rotate(ladea);
+      pon(c, p.fila, cargada ? (col == anda1 ? 3 : 4) : col, px, mala: p.mala);
+      if (cargada) c.en(Offset(0, col == anda1 ? px : 0), () => pon(c, _cargas, max(0, _queCarga.indexOf(lleva)), px));
+      if (panuelo != null) {
+        final b = col == anda1 || col == golpe2 ? 1 : col == sentada ? 4 : 0;
+        c.drawRect(Rect.fromLTWH(-4.5 * px, (18 - pisa + b) * px, 11 * px, 2 * px), Paint()..color = panuelo);
+        c.drawRect(Rect.fromLTWH(-5.5 * px, (19 - pisa + b) * px, 2 * px, 4 * px), Paint()..color = oscuro(panuelo, .25));
+      }
+    });
+  }
+}
+
+/// Una figura en píxel dentro de un menú. `busto` la recorta por la cintura y llena el alto; si no, sale entera.
+/// Cada píxel mide un número entero de puntos del móvil, así que puede salir un poco más pequeña de lo pedido, nunca borrosa.
+class Muneco extends StatelessWidget {
+  const Muneco(this.fila, this.alto, {super.key, this.busto = false, this.mala = false});
+  Muneco.de(Persona p, this.alto, {super.key, this.busto = false})
+      : fila = Figura.deQuien(p),
+        mala = p.enferma || p.mordida >= 0;
+  final int fila;
+  final double alto;
+  final bool busto, mala;
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context), n = busto ? 25 : Figura.alto, px = max(1, (alto / n * dpr).floor()) / dpr;
+    return CustomPaint(size: busto ? Size.square(alto) : Size(Figura.ancho * px, Figura.alto * px), painter: _MunecoPintor(fila, px, busto, mala));
+  }
+}
+
+class _MunecoPintor extends CustomPainter {
+  _MunecoPintor(this.fila, this.px, this.busto, this.mala) : super(repaint: Texturas.listas);
+  final int fila;
+  final double px;
+  final bool busto, mala;
+  @override
+  bool shouldRepaint(_MunecoPintor o) => o.fila != fila || o.px != px || o.busto != busto || o.mala != mala;
+  @override
+  void paint(Canvas c, Size s) => busto
+      ? c.en(Offset(s.width / 2 + px, s.height + (Figura.pisa - 26) * px), () => Figura.pon(c, fila, Figura.quieta, px, mala: mala, trozo: const Rect.fromLTWH(0, 0, 32, 26)))
+      : c.en(Offset(16.5 * px, Figura.pisa * px), () => Figura.pon(c, fila, Figura.quieta, px, mala: mala));
 }
 
 /// Lo que se está haciendo con el cuerpo. Todas siguen a `golpe`, de 0 a 1: el brazo que cae, el empujón, la bola que sale de la mano.
@@ -123,6 +225,7 @@ void _tajo(Canvas c, double a, double golpe, double r) {
 /// Una persona en `o`, mirando hacia `giro` (0 es la derecha; pi / 2, hacia abajo). `anda` es la fase del paso, o nada si está quieta.
 /// `golpe` va de 0, con el brazo en alto, a 1, ha caído. `alto`, lo que salta. `fuego`, de 0 a 1, lo que queda del fogonazo.
 void minion(Canvas c, Offset o, Pinta p, {double giro = pi / 2, double? anda, bool corre = false, Pose pose = Pose.pie, double golpe = 0, double fuego = 0, Oficio? util, Arma? arma, String lleva = '', double alto = 0, double esc = 1, bool sombra = true, Color? panuelo}) {
+  if (p.fila >= 0) return Figura._enMapa(c, o, p, giro: giro, anda: anda, corre: corre, pose: pose, golpe: golpe, lleva: lleva, alto: alto, esc: esc, sombra: sombra, panuelo: panuelo);
   final e = p.talla * esc, paso = anda == null ? 0.0 : sin(anda), sentada = pose == Pose.sentada, que = arma?.name ?? util?.name, ruedas = lleva == 'piedra' || lleva == 'hierro';
   if (sombra) _sombraFicha(c, o + caida * alto, e);
   c.en(o, () {
@@ -206,6 +309,12 @@ void minion(Canvas c, Offset o, Pinta p, {double giro = pi / 2, double? anda, bo
 void tumbado(Canvas c, Offset o, Pinta p, {double giro = pi / 2, double t = 1, double esc = 1, double alfa = 1}) {
   final e = p.talla * esc, k = Curves.easeOutBack.transform(t.clamp(0, 1)), q = Curves.easeOut.transform(t.clamp(0, 1));
   if (alfa < 1) c.saveLayer(Rect.fromCircle(center: o, radius: 2 * e), Paint()..color = Colors.white.withValues(alpha: alfa));
+  if (p.fila >= 0) {
+    final lado = cos(giro) < 0 ? 1.0 : -1.0;
+    c.en(o + Offset(-lado * .5 * q * e, .42 * e), () => c.en(Offset(0, -.2 * q * e), () => Figura.pon(c, p.fila, Figura.dormida, Figura._px * e, vuelta: lado > 0, mala: p.mala)), giro: lado * pi / 2 * k);
+    if (alfa < 1) c.restore();
+    return;
+  }
   _corro.pon(c, o - Offset.fromDirection(giro, .2 * q * e) + caida * (.12 * e), esc: e * 1.25);
   c.en(o - Offset.fromDirection(giro, .28 * q * e), () {
     for (final s in const [-1.0, 1.0]) {
@@ -230,6 +339,12 @@ void durmiente(Canvas c, Offset o, Pinta p, {bool saco = false, double giro = 0,
     c
       ..sombraDe('f_saco', o, esc: p.talla, alfa: .5)
       ..pieza('f_saco', o, esc: p.talla * (1 + respira * .02), giro: giro, filtro: tinte(mezcla(p.abrigo, const Color(0xFFB0A590), .35)));
+  }
+  if (p.fila >= 0) {
+    // De la almohada o del saco solo asoma la cabeza, con los ojos cerrados.
+    final px = Figura._px * p.talla * (1 + respira * .02);
+    c.en(saco ? o - Offset.fromDirection(giro, .33) : o, () => c.en(Offset(-.5 * px, (Figura.pisa - 12.5) * px), () => Figura.pon(c, p.fila, Figura.dormida, px, mala: p.mala, trozo: const Rect.fromLTWH(10, 7, 13, 11))), giro: saco ? giro + pi / 2 : giro);
+    return;
   }
   final h = saco ? o - Offset.fromDirection(giro, .33) : o, e = p.talla * (.92 + respira * .015);
   c

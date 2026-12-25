@@ -75,7 +75,10 @@ class _BarraPersona extends StatelessWidget {
       decoration: _hoja(papel, sombra: 3, curva: 26),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          _sello(p, 66, fondo: p.fase > 0 ? Tono.peligro : salvia),
+          Stack(clipBehavior: Clip.none, children: [
+            Padding(padding: const EdgeInsets.only(right: 4), child: _sello(p, 66, fondo: p.fase > 0 ? Tono.peligro : salvia)),
+            Positioned(right: -8, bottom: -4, child: Muneco.de(p, 42)),
+          ]),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -349,7 +349,7 @@ _Pagina _gente(BuildContext context, Aldea a) => _Pagina('Gente', (x, pinta) {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
-                _sello(p, 44, fondo: p.menor ? Tono.aviso : papel2),
+                _figura(p, 44, fondo: p.menor ? Tono.aviso : papel2),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${p.nombre}, ${p.edad.floor()}', style: ax(Letra.boton)), Text('${_oficio(p)} · ${_estado(a, p)}', style: ax(Letra.nota, color: pizarra))])),
                 if (a.conocidas.any((f) => f.bando == p.bando)) Container(width: 12, height: 12, margin: const EdgeInsets.only(left: 8), decoration: BoxDecoration(color: Color(p.bando!.color), shape: BoxShape.circle)),
@@ -359,6 +359,26 @@ _Pagina _gente(BuildContext context, Aldea a) => _Pagina('Gente', (x, pinta) {
           ),
       ];
     }, icono: 'i_gente', color: Tono.gente);
+
+/// Un oficio para elegir: su figura, su nombre y lo bien que se le da a esta persona.
+Widget _teclaOficio(Oficio o, Persona p, VoidCallback f) => Tecla(
+      key: ValueKey('a_${o.name}'),
+      dice: '${o.nombre}, ${(p.sabe(o) * 100).round()}',
+      elegida: p.oficio == o,
+      color: p.oficio == o ? naranjaA : Tono.tabla,
+      relleno: const EdgeInsets.fromLTRB(8, 8, 10, 8),
+      alTocar: f,
+      child: Row(children: [
+        Muneco(Figura.de(o), 40),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Text(o.nombre, maxLines: 1, style: ax(Letra.boton))),
+            Text('${(p.sabe(o) * 100).round()}', style: ax(Letra.nota)),
+          ]),
+        ),
+      ]),
+    );
 
 Widget _faccion(Aldea a, Faccion f, VoidCallback pinta) {
   final b = f.bando, l = a.miembros(b), p = a.jefe(f), d = b == Bando.callados ? null : a.desea(b), n = b.name;
@@ -413,6 +433,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
         _sello(p, 96),
         const SizedBox(width: 16),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_oficio(p), style: ax(Letra.titulo)), Text(_estado(a, p), style: ax(Letra.texto, color: pizarra)), Text(p.rasgos.map((r) => r.nombre).join(', '), style: ax(Letra.texto, color: pizarra)), if (a.conocidas.any((f) => f.bando == p.bando)) Text('Con ${p.bando!.nombre}', style: ax(Letra.texto, color: Color(p.bando!.color)))])),
+        Padding(padding: const EdgeInsets.only(left: 8), child: Muneco.de(p, 82)),
       ]),
       const SizedBox(height: 10),
       for (final (t, v, k) in [('Salud', p.salud, verdeA), ('Ánimo', p.animo, brasa), if (!p.menor) (calla ? 'Apoyo que dice tener' : 'Apoyo', a.apoyoDe(p), tintaA), ('Miedo', p.miedo, rojoA)])
@@ -440,10 +461,9 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
             pinta();
           }, key: const ValueKey('cambia_oficio'), fuerte: false)
         else
-          Wrap(spacing: 6, runSpacing: 6, children: [
+          _deDosEnDos([
             for (final o in Oficio.values)
-              IntrinsicWidth(
-                child: Boton('${o.nombre} ${(p.sabe(o) * 100).round()}', () {
+              _teclaOficio(o, p, () {
                   if (!p.menor && o != p.oficio && o != p.prefiere) {
                     pide = o;
                     dicho = null;
@@ -452,8 +472,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
                     return pinta();
                   }
                   o == p.oficio ? di('Sigue en ${o.nombre.toLowerCase()}.') : di(a.obliga(p, o));
-                }, key: ValueKey('a_${o.name}'), fuerte: p.oficio == o),
-              ),
+                }),
           ]),
         if (p.fijo && !cambia && pide == null)
           Padding(
