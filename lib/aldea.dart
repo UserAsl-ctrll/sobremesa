@@ -628,7 +628,7 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       _sitio = ('solar', k);
     });
     // Que la tarjeta no lo tape.
-    _vuelaA(deP(parcelas[k]) + Offset(0, _alto * .14 / mundo.justa(_marco)), mundo.justa(_marco));
+    _vuelaA(deP(parcelas[k]) + Offset(0, _alto * .18 / mundo.justa(_marco)), mundo.justa(_marco));
   }
 
   /// Lo que has elegido en una lista, a ponerlo en el mapa. Lo que ya tiene su sitio se pide sin más.

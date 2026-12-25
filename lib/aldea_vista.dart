@@ -203,7 +203,7 @@ class _BarraSolar extends StatelessWidget {
         Text('Ahora mismo no hace falta ningún edificio nuevo. Toca uno de los que tenéis para que crezca.', style: ax(Letra.texto))
       else
         SizedBox(
-          height: 96,
+          height: 84,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: l.length,
@@ -214,7 +214,7 @@ class _BarraSolar extends StatelessWidget {
               color: l[k].que == que ? salvia : Tono.tabla,
               relleno: const EdgeInsets.fromLTRB(8, 6, 8, 6),
               alTocar: () => alElegir(l[k].que!),
-              child: SizedBox(width: 76, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icono(_iconoDe(l[k].que!, 1), 52), const SizedBox(height: 4), FittedBox(fit: BoxFit.scaleDown, child: Text(l[k].nombre, style: ax(Letra.nota)))])),
+              child: SizedBox(width: 76, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icono(_iconoDe(l[k].que!, 1), 42), const SizedBox(height: 4), FittedBox(fit: BoxFit.scaleDown, child: Text(l[k].nombre, style: ax(Letra.nota)))])),
             ),
           ),
         ),
@@ -224,14 +224,12 @@ class _BarraSolar extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           a.alcanza(x)
-              ? '${_cuesta(x)} ${Casa(x.que!, 0, x.obra).viajes} viajes al almacén.${obra == null ? '' : ' Empezará al acabar: ${(obra.futuro ?? obra.que).nombre.toLowerCase()}.'}'
+              ? '${_cuesta(x).replaceFirst(RegExp(r'\.$'), '')}, en ${Casa(x.que!, 0, x.obra).viajes} viajes.${obra == null ? '' : ' Empezará al acabar: ${(obra.futuro ?? obra.que).nombre.toLowerCase()}.'}'
               : a.loQueFalta(x),
           style: ax(Letra.texto, color: a.alcanza(x) ? pizarra : rojoA),
         ),
-        const SizedBox(height: 10),
-        _granTecla('levanta', a.alcanza(x) ? 'Levantar aquí' : 'Guardar el sitio', () => alPedir(x)),
       ],
-    ], alCerrar);
+    ], alCerrar, pie: x == null ? null : _granTecla('levanta', a.alcanza(x) ? 'Levantar aquí' : 'Guardar el sitio', () => alPedir(x)));
   }
 }
 
@@ -243,9 +241,7 @@ Widget _barraBosque(Aldea a, Punto s, {required VoidCallback alTalar, required V
       '${lejos < 17 ? 'Cerca de casa: cada viaje es corto' : lejos < 22 ? 'A media distancia' : 'Lejos: cada viaje se lleva media mañana'}. ${hachas == 0 ? 'Nadie tala ahora. Pon el fuego por delante.' : hachas == 1 ? 'Irá quien tala, en cuanto suelte lo que lleva.' : 'Irán quienes talan: $hachas.'}',
       style: ax(Letra.texto),
     ),
-    const SizedBox(height: 10),
-    _granTecla('tala', ya ? 'Dejar de talar aquí' : 'Talar aquí primero', alTalar, fuerte: !ya),
-  ], alCerrar);
+  ], alCerrar, pie: _granTecla('tala', ya ? 'Dejar de talar aquí' : 'Talar aquí primero', alTalar, fuerte: !ya));
 }
 
 /// Tú, cuando te has buscado: el siguiente toque en el suelo es un paseo.

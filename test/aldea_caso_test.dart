@@ -20,6 +20,17 @@ Aldea? hasta(int semilla, bool Function(Aldea) ya, {Aldea? de}) {
   return null;
 }
 
+/// Una partida con un caso recién abierto en la que, `luego`, se llega a lo que se quiere probar.
+/// Si por el camino muere quien abrió, la verdad sale sola y ese caso no sirve.
+T enAlguna<T>(T? Function(Aldea a) luego) {
+  for (var s = 1; s < 60; s++) {
+    final a = hasta(s, (a) => sale(a, 'puerta'));
+    if (a == null) continue;
+    if (luego(a) case final T x) return x;
+  }
+  throw StateError('ninguna partida llega');
+}
+
 bool sale(Aldea a, String tipo) => a.asuntos.firstOrNull?.tipo == tipo;
 
 /// Una partida con un caso recién abierto.
@@ -138,16 +149,19 @@ void main() {
     expect(a.caso, isNull);
     expect(a.gente.firstWhere((p) => p.id == c.culpa).preso, greaterThan(0));
 
-    final b = alJuicio(conCaso()), k = b.caso!, mal = (k.indice + 1) % 4, q = b.gente.firstWhere((p) => p.id == k.quienes[mal]), antes = q.carino;
-    b.responde(mal);
-    expect(q.carino, lessThan(antes));
-    expect(b.asuntos.first.tipo, 'puerta_no');
-    b.responde(0);
-    hasta(0, (a) => sale(a, 'puerta_verdad'), de: b);
-    expect(b.asuntos.first.quien, k.culpa);
-    expect(b.asuntos.first.texto, contains(q.nombre));
-    b.responde(0);
-    expect(b.caso, isNull);
+    enAlguna((inicio) {
+      final b = alJuicio(inicio), k = b.caso!, mal = (k.indice + 1) % 4, q = b.gente.firstWhere((p) => p.id == k.quienes[mal]), antes = q.carino;
+      b.responde(mal);
+      expect(q.carino, lessThan(antes));
+      expect(b.asuntos.first.tipo, 'puerta_no');
+      b.responde(0);
+      if (hasta(0, (a) => sale(a, 'puerta_verdad'), de: b) == null) return null;
+      expect(b.asuntos.first.quien, k.culpa);
+      expect(b.asuntos.first.texto, contains(q.nombre));
+      b.responde(0);
+      expect(b.caso, isNull);
+      return true;
+    });
   });
 
   test('callarse deja que decidan los demás', () {
@@ -157,10 +171,13 @@ void main() {
   });
 
   test('si no se hace nada, el juicio llega solo', () {
-    final a = conCaso()..responde(0);
-    final d = a.dia;
-    hasta(0, (a) => sale(a, 'puerta_juicio'), de: a);
-    expect(a.dia - d, 2);
+    final dias = enAlguna((a) {
+      final d = a.dia, c = a.caso;
+      a.responde(0);
+      hasta(0, (a) => a.caso != c || sale(a, 'puerta_juicio'), de: a);
+      return a.caso == c ? a.dia - d : null;
+    });
+    expect(dias, 2);
   });
 
   test('se guarda y se sigue igual en cualquier momento', () {

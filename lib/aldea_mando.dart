@@ -185,11 +185,14 @@ Widget _tresOrdenes(Aldea a, Orden? puesta, void Function(Orden) alMandar) => Pa
 
 /// La barra de abajo cuando se toca algo: un dibujo, un nombre, lo que hay que saber y qué se puede hacer.
 class _BarraDe extends StatelessWidget {
-  const _BarraDe(this.clave, this.titulo, this.dibujo, this.dentro, this.alCerrar);
+  const _BarraDe(this.clave, this.titulo, this.dibujo, this.dentro, this.alCerrar, {this.pie});
   final String clave, titulo;
   final Widget dibujo;
   final List<Widget> dentro;
   final VoidCallback alCerrar;
+
+  /// El botón grande. Fuera de lo que se desliza, para que se vea siempre entero.
+  final Widget? pie;
   @override
   Widget build(BuildContext context) => Container(
         key: ValueKey('barra_$clave'),
@@ -204,9 +207,10 @@ class _BarraDe extends StatelessWidget {
           ]),
           const SizedBox(height: 4),
           ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .42),
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .42 - (pie == null ? 0 : 66)),
             child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: dentro)),
           ),
+          if (pie != null) ...[const SizedBox(height: 10), pie!],
         ]),
       );
 }
