@@ -79,7 +79,11 @@ export function listen(s: State): boolean {
 /** It ends today and is paid for later: everyone sent home remembers it for a long time. */
 export function disperse(s: State): number {
   let n = 0;
-  for (const c of s.citizens) if (c.act === 'protest' || c.act === 'riot' || c.grief > 24) { remember(s, c, 'curfew'); c.act = 'idle'; c.path = []; n++; }
+  for (const c of s.citizens) if (c.act === 'protest' || c.act === 'riot' || c.act === 'meet' || c.grief > 24) { remember(s, c, 'curfew'); c.act = 'idle'; c.path = []; n++; }
+  // A strike ends here too; what they wanted is still owed to them.
+  for (const g of s.groups) if (g.phase === 'strike') s.quiet[g.topic] = s.tick + DAY * 2;
+  s.groups = s.groups.filter((g) => g.phase !== 'strike');
+  s.forced = s.tick;
   s.unrest.calm = s.tick + DAY * 0.8; s.unrest.stage = Math.min(s.unrest.stage, 2); s.unrest.site = -1;
   say(s, `La guardia disuelve la protesta. ${n} personas no lo olvidarán`, 'bad');
   return n;

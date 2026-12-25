@@ -1,8 +1,9 @@
 /** The heart: one step of time, and everything the player can order. No screen in sight. */
 import { DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, WALLS, type Bag, type Kind, type Res } from './data.ts';
 import { cannotUpgrade, heap, people, upgrade } from './agents.ts';
-import { batteryMax, grid, pipes, prices, produce, water } from './economy.ts';
+import { batteryMax, foodDays, grid, pipes, prices, produce, water } from './economy.ts';
 import { angry, beds, blockade, health, remember, society, zoneOf } from './society.ts';
+import { groups } from './groups.ts';
 import { CANAL, D, SEA, X, Y, add, at, float, get, has, isWater, note, say, spend, unregister, use, type Building, type Citizen, type State } from './state.ts';
 import { ruin, threats } from './threat.ts';
 import { dayOf, hourOf, seasonOf } from './time.ts';
@@ -18,7 +19,7 @@ export function step(s: State) {
   produce(s, () => 1);
   people(s);
   threats(s);
-  if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); }
+  if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); groups(s); }
   if (t % 30 === 0) { staff(s); health(s); wear(s); passAway(s); }
   if (t % 60 === 0) for (let i = 0; i < N * N; i++) if (s.traffic[i]) s.traffic[i] = s.traffic[i] < 0.05 ? 0 : s.traffic[i] * 0.965;
   if (t % 10 === 0) { for (const f of [s.flowIn, s.flowOut]) for (const r of Object.keys(f) as Res[]) f[r]! *= 1 - 10 / DAY; s.floats = s.floats.filter((f) => t - f.t < 40); }
@@ -75,8 +76,6 @@ function payday(s: State) {
   for (const b of s.buildings) if (KIND[b.kind].business && b.cash > 120) { const k = (b.cash - 120) * 0.6; b.cash -= k; s.treasury += k; note(s, b, 'A la caja común', -k); }
   for (const c of s.citizens) if (c.cash > 70) { const k = (c.cash - 70) * 0.35; c.cash -= k; s.treasury += k; }
 }
-export const foodDays = (s: State) => s.buildings.reduce((n, b) => n + has(b.stock, 'meals') + has(b.stock, 'rations') * 0.7, 0) / Math.max(1, s.citizens.length * 1.7);
-export const waterDays = (s: State) => s.buildings.reduce((n, b) => n + has(b.stock, 'water'), 0) / Math.max(1, s.citizens.length * 1.9);
 
 function dawn(s: State) {
   const d = dayOf(s), q = seasonOf(s), free = beds(s) - s.citizens.length;
@@ -219,6 +218,8 @@ export function load(text: string): State {
   if (o?.v !== 1 || !Array.isArray(o.elev) || !Array.isArray(o.citizens)) throw new Error('Esto no es una partida de Dique');
   for (const k of ARRAYS) o[k] = unpack(o[k]);
   o.wallHp = dense(o.wallHp); o.traffic = dense(o.traffic);
+  // Games saved before groups existed.
+  o.groups ??= []; o.quiet ??= {}; o.forced ??= -DAY * 9; for (const c of o.citizens) c.group ??= 0;
   return o as State;
 }
 

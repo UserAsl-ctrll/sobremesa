@@ -1,4 +1,4 @@
-import { N, type Bag, type Kind, type MemoryKind, type Res } from './data.ts';
+import { N, type AskId, type Bag, type Kind, type MemoryKind, type Res, type Topic } from './data.ts';
 
 export interface Site { to: number; need: Bag; got: Bag; progress: number; work: number }
 export interface Building {
@@ -20,12 +20,16 @@ export type Job = 'haul' | 'build' | 'guard' | 'work';
 export interface Memory { kind: MemoryKind; t: number; n: number }
 export interface Task { kind: 'haul'; from: number; to: number; res: Res; n: number; got: boolean }
 export interface Mover { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; carry: { res: Res; n: number } | null; task: Task | null }
-export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store';
+export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store' | 'meet';
 export interface Citizen extends Mover {
   name: string; job: Job; home: number; work: number; cash: number;
   hunger: number; thirst: number; fatigue: number; exposure: number; health: number; sick: number;
   memory: Memory[]; act: Act; target: number; until: number; wait: number; grief: number;
+  /** The group this person stands with, or 0. */
+  group: number;
 }
+/** People who remember the same thing and want one thing. `n` is how much of it; `lead` speaks for them; `site` is where their flag stands and `place` where they work, when that is the matter. */
+export interface Group { id: number; topic: Topic; ask: AskId; n: number; half: boolean; phase: 'ask' | 'promise' | 'pact' | 'strike'; since: number; until: number; held: number; lead: number; site: number; place?: Kind }
 export interface Cart extends Mover { charge: number; charging: boolean }
 export interface Barge { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; cargo: Bag; from: number; to: number; phase: 'load' | 'go' | 'unload' | 'back' | 'queue'; wait: number; on: boolean }
 export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number }
@@ -48,6 +52,8 @@ export interface State {
   storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number } | null;
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
   legitimacy: number;
+  /** Groups, when each topic may gather again, and when force was last used. */
+  groups: Group[]; quiet: Partial<Record<Topic, number>>; forced: number;
   /** Everything ever made and ever used up, so the books can be checked. */
   made: Bag; used: Bag; cashIn: number; cashOut: number;
   flowIn: Bag; flowOut: Bag; dead: number; born: number;

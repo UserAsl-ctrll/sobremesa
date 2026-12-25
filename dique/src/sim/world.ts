@@ -54,7 +54,7 @@ export function blank(seed: number): State {
     battery: 6000, grid: { supply: 0, demand: 0, solar: 0, wind: 0, burn: 0, ratio: 1 },
     pond: 70, sluice: 1, head: 1,
     storm: 0, blackout: 0, seasonShift: 0, autoWaves: true, nextWave: DAY * 4.9, waveSize: 5, alarm: 0, wave: null,
-    unrest: { stage: 0, share: 0, hold: 0, site: -1, calm: 0 }, legitimacy: 70,
+    unrest: { stage: 0, share: 0, hold: 0, site: -1, calm: 0 }, legitimacy: 70, groups: [], quiet: {}, forced: -DAY * 9,
     made: {}, used: {}, cashIn: 900, cashOut: 0, flowIn: {}, flowOut: {}, dead: 0, born: 0,
     log: [], floats: [], done: [], lost: false,
   };
@@ -97,7 +97,7 @@ export function place(s: State, kind: Kind, x: number, y: number, tier = 0, turn
 export function person(s: State, x: number, y: number): Citizen {
   const c: Citizen = {
     id: s.id++, x, y, path: [], face: 1, moving: false, carry: null, task: null, name: NAMES[int(s, NAMES.length)], job: 'work', home: 0, work: 0, cash: 40,
-    hunger: next(s) * 40, thirst: next(s) * 40, fatigue: next(s) * 30, exposure: 0, health: 100, sick: 0, memory: [], act: 'idle', target: 0, until: 0, wait: 0, grief: 0,
+    hunger: next(s) * 40, thirst: next(s) * 40, fatigue: next(s) * 30, exposure: 0, health: 100, sick: 0, memory: [], act: 'idle', target: 0, until: 0, wait: 0, grief: 0, group: 0,
   };
   s.cashIn += c.cash; s.citizens.push(c); s.born++;
   return c;
@@ -144,3 +144,7 @@ export function newWorld(seed: number): State {
   for (const [x, y] of [[63, 58], [76, 58]]) s.carts.push({ id: s.id++, x, y, path: [], face: 1, moving: false, carry: null, task: null, charge: 70 + int(s, 30), charging: false });
   return s;
 }
+
+export const gaps = (s: State) => GAPS.filter((i) => !s.wall[i]).length;
+/** How whole the wall is, 0 to 1. */
+export const wallShare = (s: State) => { let a = 0, b = 0; for (let i = 0; i < s.wall.length; i++) if (s.wall[i]) { a += s.wallHp[i]; b += WALLS[s.wall[i]].hp; } return b ? a / b : 1; };

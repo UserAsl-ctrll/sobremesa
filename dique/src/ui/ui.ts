@@ -1,9 +1,11 @@
 /** The screen around the map: what is on it, and what each touch means. It gives orders to the simulation and never changes it by hand. */
-import { DAY, KIND, N, ROADS, TIERS, WALLS, type Bag, type Kind, type Res } from '../sim/data.ts';
-import { goals, hours, tips, type Tip } from '../sim/advisor.ts';
-import { seasonOf, hourOf, dayOf } from '../sim/time.ts';
+import { DAY, KIND, N, ROADS, TIERS, TOPICS, WALLS, type Bag, type Kind, type Res } from '../sim/data.ts';
+import { foodDays, waterDays } from '../sim/economy.ts';
+import { goals, tips, type Tip } from '../sim/advisor.ts';
+import { seasonOf, hourOf, dayOf, hours } from '../sim/time.ts';
 import { SEASONS } from '../sim/data.ts';
-import { begin, build, downgrade, fleet as buyFleet, foodDays, lay, load, requisition, salvage, save, setGate, storm, upgrade, waterDays } from '../sim/sim.ts';
+import { begin, build, downgrade, fleet as buyFleet, lay, load, requisition, salvage, save, setGate, storm, upgrade } from '../sim/sim.ts';
+import { answer } from '../sim/groups.ts';
 import { disperse, listen } from '../sim/society.ts';
 import { D, X, Y, at, get, say, type State } from '../sim/state.ts';
 import { launch } from '../sim/threat.ts';
@@ -68,6 +70,7 @@ export class UI {
     if (!busy) this.set('side', p ? `<div class="scroll">${p}</div>` : '');
     document.body.classList.toggle('drawer', !!p); document.body.classList.toggle('working', this.tool.t !== 'none');
     this.set('mid', this.intro ? `<div class="hello" role="dialog" aria-label="Dique"><h1>Dique</h1><p>Veintiocho personas viven entre un canal y el mar. Nadie las manda: beben, trabajan, compran y se acuerdan de todo.</p><ul><li><b>Todo se lleva a mano.</b> Si algo falta, alguien no ha podido llevarlo. Tócalo y verás dónde empezó.</li><li><b>El muro tiene dos huecos.</b> En unos cuatro días vendrá alguien a probarlos.</li><li><b>Puedes obligar.</b> Funciona hoy y lo pagas durante días.</li></ul><div class="row">${button('start', this.saved ? 'Seguir' : 'Empezar', { kind: 'main' })}${this.saved ? button('fresh', this.open.sure === 'fresh' ? 'Sí, borrar esta partida' : 'Empezar de cero', this.open.sure === 'fresh' ? { kind: 'warn' } : {}) : ''}</div></div>` : s.lost ? `<div class="hello" role="dialog" aria-label="Fin"><h1>No queda nadie</h1><p>Aguantasteis ${dayOf(s) - 1} días. ${esc(s.log.find((l) => l.tone === 'bad' && l.text !== 'No queda nadie' && !l.text.startsWith('Muere'))?.text ?? '')}.</p><div class="row">${button('fresh', 'Otro mundo', { kind: 'main' })}</div></div>` : '');
+    const card = $('#tip').firstElementChild?.getBoundingClientRect(); const up = $('#toasts').style; up.top = card?.height ? `${Math.round(card.bottom + 8)}px` : ''; up.marginTop = card?.height ? '0' : '';
     this.toasts = this.toasts.filter((q) => { if (now < q.t) return true; q.el.remove(); return false; });
   }
   private choose(): string {
@@ -89,7 +92,8 @@ export class UI {
   /** Turns what has just happened into light notices and sounds. */
   news() {
     const s = this.s, l = s.log.filter((q) => q.t > this.seen).reverse(); if (!l.length) return; this.seen = s.tick;
-    for (const q of l) { if (/^(Muere|Llega|Llegan)/.test(q.text) && s.citizens.length > 60) continue; this.toast(q.text, q.tone, q.x, q.y); play(q.text.startsWith('Intrusión') ? 'alarm' : q.tone === 'bad' ? 'bad' : q.tone === 'good' ? 'good' : 'tap'); if (q.text.startsWith('Intrusión') && this.speed > 1) this.setSpeed(1); }
+    for (const q of l) { // What a group says is already on its card; only good news needs a notice.
+      if (q.tone !== 'good' && Object.values(TOPICS).some((t) => q.text.startsWith(t.name + ':'))) { if (q.tone === 'bad') { play('bad'); if (this.speed > 1) this.setSpeed(1); } continue; } if (/^(Muere|Llega|Llegan)/.test(q.text) && s.citizens.length > 60) continue; this.toast(q.text, q.tone, q.x, q.y); play(q.text.startsWith('Intrusión') ? 'alarm' : q.tone === 'bad' ? 'bad' : q.tone === 'good' ? 'good' : 'tap'); if (q.text.startsWith('Intrusión') && this.speed > 1) this.setSpeed(1); }
   }
   /** The phone's back button: closes what is open. False when there is nothing left to close. */
   back(): boolean {
@@ -105,6 +109,7 @@ export class UI {
   }
   go(x: number, y: number) { this.r.cam.go = this.aim(x, y); this.r.cam.vx = this.r.cam.vy = 0; }
   private choosePick(p: Pick) {
+    if (p?.type === 'group') { this.panel = 'people'; this.pick = null; this.palette = this.layers = false; this.follow = 0; return; }
     this.pick = p; this.open.sure = ''; this.panel = p ? 'pick' : this.panel === 'pick' ? null : this.panel; this.palette = this.layers = false; this.follow = 0;
     if (p?.type === 'tile' && !this.s.wall[p.id] && !this.s.road[p.id] && !this.s.works.some((w) => w.i === p.id) && this.s.ground[p.id] !== 6) { if (this.panel === 'pick') this.panel = null; this.pick = null; }
   }
@@ -144,6 +149,7 @@ export class UI {
       case 'haul': case 'build': case 'guard': s.crew[a] = Math.max(0, Math.min(s.citizens.length, s.crew[a] + +v)); break;
       case 'fleet': why = buyFleet(s, v as 'cart' | 'barge'); if (!why) play('good'); break;
       case 'route': { const g = s.barges.find((q) => q.id === this.pick?.id); if (g) g.on = !g.on; break; }
+      case 'yes': case 'half': case 'no': { const w = answer(s, +v, a); if (w) this.toast(w, 'bad'); else play(a === 'no' ? 'bad' : 'good'); break; }
       case 'listen': if (listen(s)) play('good'); break;
       case 'disperse': disperse(s); play('bad'); break;
       case 'season': s.seasonShift = (s.seasonShift + +v - seasonOf(s) + 4) % 4; break;
@@ -176,8 +182,8 @@ export class UI {
     const t = this.tip, s = this.s; if (!t) return; play('tap');
     if (t.order === 'close' || t.order === 'open') { for (let i = 0; i < N * N; i++) if (s.gate[i]) { s.gate[i] = t.order === 'close' ? 4 : 1; D(s).dirty.add(i); } play('place'); }
     else if (t.order) { s.sluice = t.order === 'keep' ? 0 : 2; play('place'); }
-    if (t.x !== undefined) this.go(t.x, t.y!);
     if (t.build) this.setTool(t.build === 'wall' ? 'wall1' : t.build); else if (t.panel) { this.panel = t.panel; this.pick = null; }
+    if (t.x !== undefined) this.go(t.x, t.y!);
   }
   replace(s: State) { this.s = s; this.pick = null; this.panel = null; this.tool = { t: 'none' }; this.intro = false; this.open.load = false; this.open.sure = ''; this.open.note = ''; this.seen = s.tick; this.hush.clear(); this.won = new Set(goals(s).filter((g) => g.done).map((g) => g.id)); this.setSpeed(1); this.go(63, 56); }
 

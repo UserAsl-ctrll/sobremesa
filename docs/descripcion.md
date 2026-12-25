@@ -15,6 +15,7 @@ La comida se ha acabado y nadie se levanta. Es el momento de Sobremesa.
 DIQUE
 Un canal que cae en cascadas, tres terrazas y el mar. Aquí viven veintiocho personas y nadie las manda: beben, trabajan, compran, enferman y se acuerdan de todo. Tú decides qué se construye, quién lleva las cosas, cuánto se cobra y qué puertas se cierran.
 Nada sale de la nada. El pan necesita biomasa, la biomasa necesita agua, el agua necesita una bomba y la bomba necesita luz. Si algo falta, tócalo: verás dónde empezó. Puedes obligar a la gente, y funciona hoy, pero lo pagarás durante días.
+Quien recuerda lo mismo se junta bajo una bandera y te pide algo concreto: una tienda cerca, un tope de precio, que no mandes a la guardia. Prometes, regateas o dices que no. Si cumples, no lo olvidan. Si rompes tu palabra, tampoco.
 El muro tiene dos huecos y alguien vendrá a probarlos. Hay veranos secos, temporales, apagones y motines. Y un laboratorio para provocarlos cuando tú quieras.
 
 PÓLVORA

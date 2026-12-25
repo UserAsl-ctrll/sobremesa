@@ -1,5 +1,5 @@
 /** Paints the world. It reads the simulation and never writes to it. */
-import { CHUNK, KIND, N, RES_INFO, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
+import { CHUNK, KIND, N, RES_INFO, TOPICS, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
 import { hash } from '../sim/rng.ts';
 import { CANAL, D, PAVE, ROCK, SEA, X, Y, at, get, has, inside, type Building, type Mover, type State } from '../sim/state.ts';
 import { angry } from '../sim/society.ts';
@@ -13,7 +13,7 @@ import { rgb, sprite, type Painter, type RGB, type Sprite } from './paint.ts';
 import { FIG, crown, diamond, figure, wire, type Pose } from './sprites.ts';
 
 export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense';
-export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'tile'; id: number } | null;
+export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'tile' | 'group'; id: number } | null;
 export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; still: boolean }
 
 const TIP: Record<string, string> = { good: '#CFF2B0', bad: '#FFB39A', info: '#F5F3EA' };
@@ -146,6 +146,7 @@ export class Renderer {
         const px = Math.round(p[0]), py = Math.round(p[1]);
         if (iso) { g.globalAlpha = 0.25; g.fillStyle = '#1C1F24'; g.fillRect(px - 5, py - 1, 10, 3); g.globalAlpha = 1; g.drawImage(figure(suit, pose, c.face, load, c.sick > 0), px - FIG.ox, py - FIG.oy); } else g.drawImage(crown(suit, c.face, load), px - 8, py - 6);
         if ((c.act === 'protest' || c.act === 'riot') && iso) { g.fillStyle = '#1C1F24'; g.fillRect(px + 5, py - 26, 1, 16); g.fillRect(px, py - 28, 12, 7); g.fillStyle = c.act === 'riot' ? '#E85D1A' : '#EAEAE6'; g.fillRect(px + 1, py - 27, 10, 5); }
+        if (c.act === 'meet' && c.id % 2 === 0 && iso) { const q = s.groups.find((z) => z.id === c.group); if (q) this.flag(px + 6, py - 8, TOPICS[q.topic].color, look.still ? 0 : now / 260 + c.id, 18, 8); }
         if (look.pick?.type === 'citizen' && look.pick.id === c.id) { g.fillStyle = '#F2A900'; const o = Math.round(Math.sin(now / 180)); g.fillRect(px - 2, py - 25 + o, 5, 2); g.fillRect(px - 1, py - 23 + o, 3, 1); g.fillRect(px, py - 22 + o, 1, 1); }
       } });
     }
@@ -156,6 +157,8 @@ export class Renderer {
     for (const c of s.carts) vehicle(c, cart, 'cart', c.carry?.res, 8, 8);
     for (const c of s.barges) vehicle(c, barge, 'barge', (Object.keys(c.cargo) as Res[])[0], 22, 8);
     for (const f of s.foes) { const [x, y] = this.place(s, f, k), p = project(v, x, y, this.z(s, x, y)); if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => { g.drawImage(wire(f.profile, look.still ? 0 : Math.floor(now / 90 + f.id) % 6, v), Math.round(p[0]) - 14, Math.round(p[1]) - 24); if (f.hp < f.maxHp) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - 7, p[1] + 5, 14, 3); g.fillStyle = '#FF5A4E'; g.fillRect(p[0] - 6, p[1] + 6, 12 * Math.max(0, f.hp / f.maxHp), 1); } } }); }
+    // A group plants its flag beside what it complains about.
+    for (const q of s.groups) { const x = X(q.site), y = Y(q.site), p = project(v, x, y, s.elev[q.site]); if (on(p[0], p[1], 40)) move.push({ r: row(x, y), f: () => this.flag(Math.round(p[0]), Math.round(p[1]), TOPICS[q.topic].color, look.still ? 0 : now / 260, 34, 18) }); }
     move.sort((a, b) => a.r - b.r);
     let m = 0;
     const flash = new Map(impacts.filter((q) => s.tick - q.t < 4).map((q) => [q.i, 1])), sway = look.still ? 0 : now / 1000;
@@ -201,7 +204,7 @@ export class Renderer {
       for (let i = 0; i < (snow ? 60 : 150); i++) { const w = cam.w / Z, h = cam.h / Z, sp = snow ? 14 : 260, x = (hash(i, 1, 5) * w + (snow ? Math.sin(now / 900 + i) * 6 : -now / 9)) % w, y = (hash(i, 2, 5) * h + (now / 1000) * sp) % h; g.fillRect(Math.round(L + (x < 0 ? x + w : x)), Math.round(T + y), 1, snow ? 1 : 5); }
       g.globalAlpha = 1;
     }
-    this.words(s, k);
+    this.words(s, k); this.counts(s);
     if (s.tick - s.alarm < 40 && s.alarm && s.foes.length) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5 * (0.5 + 0.5 * Math.sin(now / 120)); g.strokeStyle = '#E8442A'; g.lineWidth = 8 * this.dpr; g.strokeRect(0, 0, cam.w, cam.h); g.globalAlpha = 1; }
     if (this.old && now - this.turned < 260) { g.setTransform(1, 0, 0, 1, 0, 0); const a = (now - this.turned) / 260; g.globalAlpha = 1 - a; const y = cam.h * 0.5 * a * 0.25; g.drawImage(this.old, 0, -y, cam.w, cam.h + y * 2); g.globalAlpha = 1; } else this.old = null;
     this.ms = performance.now() - t0;
@@ -226,6 +229,22 @@ export class Renderer {
     for (const q of l?.smoke ?? []) { const from = u(q); for (let i = 0; i < 4; i++) { const a = (t * 0.35 + i / 4 + (b.id % 7) / 7) % 1, r = 2 + Math.round(a * 4); g.globalAlpha = 0.6 * (1 - a); g.fillStyle = b.kind === 'generator' ? '#4A4E54' : '#F1EDE2'; g.fillRect(Math.round(from[0] + Math.sin(a * 5 + i) * 2 + a * 9 - r / 2), Math.round(from[1] - a * 24), r, r - 1); } }
     g.globalAlpha = 1;
   }
+  /** A pole and a cloth that waves. */
+  private flag(x: number, y: number, c: string, t: number, h: number, w: number) {
+    const g = this.ctx, deep = w >> 1; g.fillStyle = '#1C1F24'; g.fillRect(x - 1, y - h - 1, 3, h + 2); g.fillStyle = '#D9D4C6'; g.fillRect(x, y - h, 1, h);
+    for (let i = 0; i < w; i++) { const d = Math.round(Math.sin(t - i * 0.55) * (i / w) * 2.2), e = i > w - 4 ? Math.abs(i - w + 2) + 1 : 0; g.fillStyle = '#1C1F24'; g.fillRect(x + 1 + i, y - h + d - 1, 2, deep + 2 - e); g.fillStyle = c; g.fillRect(x + 1 + i, y - h + d, 1, deep - e); }
+  }
+  /** How many stand under each flag. */
+  private counts(s: State) {
+    const g = this.ctx, d = this.dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.font = `700 ${14 * d}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const q of s.groups) {
+      const [x, y] = this.banner(s, q.site), n = String(s.citizens.filter((c) => c.group === q.id).length), w = (n.length * 9 + 14) * d, c = TOPICS[q.topic].color;
+      g.fillStyle = '#1C1F24'; g.fillRect(x - w / 2 - 2 * d, y - 13 * d, w + 4 * d, 26 * d); g.fillStyle = c; g.fillRect(x - w / 2, y - 11 * d, w, 22 * d); g.fillStyle = '#1C1F24'; g.fillText(n, x, y + d);
+      if (q.phase === 'strike' || q.phase === 'ask') { g.fillStyle = q.phase === 'strike' ? '#E8442A' : '#F2A900'; g.fillRect(x + w / 2 - 3 * d, y - 16 * d, 8 * d, 8 * d); }
+    }
+    g.textBaseline = 'alphabetic';
+  }
+  private banner(s: State, i: number): [number, number] { const p = this.cam.screen(X(i), Y(i), s.elev[i]), iso = this.cam.view === 'iso'; return [p[0], p[1] - (iso ? 36 : 12) * this.cam.zoom - 16 * this.dpr]; }
   /** Little words that say what has just happened, where it happened. */
   private words(s: State, k: number) {
     const g = this.ctx, d = this.dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.font = `600 ${13 * d}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round';
@@ -242,6 +261,7 @@ export class Renderer {
   /** What is under the finger: people and vehicles first, then buildings by their real shape, then the ground. */
   hit(s: State, sx: number, sy: number): Pick {
     const v = this.cam.view, px = sx / this.cam.zoom + this.cam.left, py = sy / this.cam.zoom + this.cam.top, slack = Math.max(8, (18 * this.dpr) / this.cam.zoom);
+    for (const q of s.groups) { const p = this.banner(s, q.site); if (Math.abs(p[0] - sx) < 24 * this.dpr && sy > p[1] - 22 * this.dpr && sy < p[1] + Math.max(24 * this.dpr, 24 * this.cam.zoom)) return { type: 'group', id: q.id }; }
     let best: Pick = null, d = slack;
     const try_ = (type: 'citizen' | 'cart' | 'barge', m: { id: number; x: number; y: number }, up: number) => { const p = project(v, m.x, m.y, this.z(s, m.x, m.y)), e = Math.hypot(p[0] - px, p[1] - (v === 'iso' ? up : 0) - py); if (e < d) { d = e; best = { type, id: m.id }; } };
     for (const c of s.citizens) { const b = get(s, c.target); if (!c.path.length && b && (c.act === 'rest' || c.act === 'work')) continue; try_('citizen', c, 8); }

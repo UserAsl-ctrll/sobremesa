@@ -117,8 +117,26 @@ export const MEMORY = {
   garden: { text: 'Vive en un vergel', w: -4, half: 2 },
   heard: { text: 'Se le escuchó', w: -16, half: 2 },
   held: { text: 'El muro aguantó', w: -9, half: 3 },
+  kept: { text: 'Cumpliste lo que pidió', w: -14, half: 4 },
+  passed: { text: 'Pidió algo y le dieron largas', w: 6, half: 2 },
+  broken: { text: 'Le prometiste algo y no cumpliste', w: 13, half: 5 },
 } as const;
 export type MemoryKind = keyof typeof MEMORY;
+
+/** Who gathers, and around what. Those who remember the same things end up under the same flag. `asks` go in order: the first one still open is what they want. */
+export type AskId = 'ration' | 'water' | 'food' | 'near' | 'aid' | 'cap' | 'till' | 'wage' | 'power' | 'gaps' | 'mend' | 'guard' | 'curfew' | 'force' | 'beds' | 'clean' | 'kits';
+interface TopicInfo { name: string; color: string; kinds: MemoryKind[]; asks: AskId[]; near: Kind[]; voice: string }
+export const TOPICS = {
+  food: { name: 'Los de la cola', color: '#F2C14E', kinds: ['hunger', 'stockout', 'ration'], asks: ['ration', 'water', 'food', 'near', 'aid'], near: ['bakery', 'depot', 'command'], voice: 'Mi hija ya cuenta hasta cien. Aprendió haciendo cola' },
+  prices: { name: 'La cuenta justa', color: '#7CC4D8', kinds: ['priceShock'], asks: ['cap', 'aid'], near: ['market', 'depot', 'command'], voice: 'Ayer valía la mitad y era el mismo pan' },
+  pay: { name: 'Sin jornal', color: '#B58BD9', kinds: ['wage'], asks: ['till', 'wage'], near: ['command'], voice: 'Trabajar gratis ya lo hacía antes del desastre' },
+  light: { name: 'Los de las velas', color: '#F6F3A0', kinds: ['blackout'], asks: ['power'], near: ['battery', 'turbine', 'command'], voice: 'De noche ya nos conocemos por la voz' },
+  wall: { name: 'La ronda del muro', color: '#C9C8C1', kinds: ['breach'], asks: ['gaps', 'mend', 'guard'], near: ['tower', 'command'], voice: 'Yo estaba delante cuando cayó. No quiero volver a verlo' },
+  street: { name: 'Las ventanas abiertas', color: '#9ED27A', kinds: ['curfew'], asks: ['curfew', 'force'], near: ['command'], voice: 'Vivimos detrás de un muro. No hace falta otro' },
+  roof: { name: 'Los del raso', color: '#E39A6F', kinds: ['homeless'], asks: ['beds'], near: ['habitat', 'command'], voice: 'Las estrellas están muy bien. Una noche' },
+  loss: { name: 'Las sillas vacías', color: '#F3B7C3', kinds: ['death'], asks: ['clean', 'kits', 'water', 'food'], near: ['clinic', 'command'], voice: 'Seguimos poniendo su plato' },
+} as const satisfies Record<string, TopicInfo>;
+export type Topic = keyof typeof TOPICS;
 
 export const UNREST = [
   { name: 'Calma', at: 0, text: 'Nadie levanta la voz' },

@@ -35,6 +35,22 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
   - 90°: `X = x · 16`, `Y = y · 16`
   - La cámara guarda `x`, `y` y aumento, por eso Tab no pierde el sitio ni la selección.
 
+## Los grupos
+
+`groups.ts`. Quien recuerda lo mismo se junta bajo una bandera, elige portavoz y pide **una cosa que se puede comprobar**: agua para 18 h, una tienda cerca, un tope de precio.
+
+```
+pide → contestas → promesa → cumplida (o trato, que debe durar tres días)
+     → no, silencio o promesa rota → plante de medio día
+```
+
+- **Piden lo que de verdad les falta.** Si la tienda está lejos, quieren una allí y plantan la bandera en el sitio.
+- **«A medias»** exige apoyo, y el tercio más enfadado se marcha.
+- **En un plante** siguen el agua, la comida y la clínica.
+- **Añadir una petición:** su nombre en `AskId` y en la lista de un tema (`data.ts`), y una entrada en `ASKS` (`groups.ts`).
+
+Medido con robots, 12 partidas de 13 días con el muro cerrado: sin contestar nunca, 168 muertes y 56 % de apoyo; prometiendo y cumpliendo, 119 y 73 %.
+
 ## La amenaza se cambia entera
 
 `threat.ts` define `ThreatAdapter` (`spawnVectors`, `attractionSignals`, `attackProfiles`, `onImpact`). Lo que hay ahora son muñecos de prueba de alambre. `useThreat(otro)` los sustituye sin tocar nada más.
@@ -44,10 +60,9 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 - El agua cruda va por tubería invisible, según la presión. Todo lo demás se lleva a mano, en carro o en gabarra.
 - El canal es un depósito con tres posiciones de compuerta, no agua que corre casilla a casilla.
 - Hay una ruta de gabarras, entre el muelle y la cantera.
-- El enfado es de cada persona; todavía no hay grupos con nombre.
+- El enfado sale de cada persona. Los grupos no pelean entre ellos: compiten por lo mismo, tus manos y tu caja.
 
 ## Entrega 2
 
 1. **Agua de verdad:** esclusas por tramo, riadas que arrancan puentes, cultivos que se inundan.
 2. **Barcos con ruta:** varias paradas, cola en el muelle, carga elegida por parada.
-3. **Facciones:** quien recuerda lo mismo se junta, pide algo y negocia.

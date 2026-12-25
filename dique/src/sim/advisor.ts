@@ -1,11 +1,13 @@
 /** Says what is wrong, where it starts and what to do about it. It only reads. */
-import { DAY, KIND, RES_INFO, UNREST, WALLS, type Kind, type Recipe, type Res } from './data.ts';
-import { batteryMax, produces, runs } from './economy.ts';
-import { foodDays, waterDays } from './sim.ts';
-import { GAPS } from './world.ts';
+import { DAY, KIND, RES_INFO, TOPICS, UNREST, WALLS, type Kind, type Recipe, type Res } from './data.ts';
+import { batteryMax, narrow, produces, runs, foodDays, waterDays } from './economy.ts';
+
+import { members, met, strikers, wants, way } from './groups.ts';
+import { hours } from './time.ts';
+import { GAPS, gaps } from './world.ts';
 import { X, Y, has, type Building, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; panel?: 'economy' | 'fleet' | 'people' | 'lab'; order?: 'close' | 'open' | 'keep' | 'spill'; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones'; order?: 'close' | 'open' | 'keep' | 'spill'; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -27,8 +29,8 @@ export function trace(s: State, b: Building): { b?: Building; res?: Res; why: st
   return l;
 }
 export const count = (s: State, k: Kind) => s.buildings.filter((b) => b.kind === k).length;
+const another = (k: Kind) => ({ do: `Otra ${KIND[k].name.toLowerCase()}`.replace('Otra invernadero', 'Otro invernadero'), build: k });
 export const openGate = (s: State) => s.gate.some((g) => g > 0 && g < 3);
-export const gaps = (s: State) => GAPS.filter((i) => !s.wall[i]).length;
 const planned = (s: State) => s.works.filter((w) => w.what === 'wall').length;
 
 export function tips(s: State): Tip[] {
@@ -44,8 +46,15 @@ export function tips(s: State): Tip[] {
     if (shut >= 0) add({ id: 'shut', urg: 45, text: 'Las puertas siguen cerradas: los carros dan un rodeo', do: 'Abrir puertas', order: 'open' });
   }
   if (s.unrest.stage >= 1) add({ id: 'unrest', urg: 40 + s.unrest.stage * 12, text: `${UNREST[s.unrest.stage].name}: ${UNREST[s.unrest.stage].text.toLowerCase()}`, do: 'Qué les pasa', panel: 'people' });
-  if (wd < 0.6) { const p = s.buildings.find((b) => b.kind === 'depot') ?? s.buildings.find((b) => b.kind === 'purifier'), r = p && trace(s, p).at(-1); add({ id: 'water', urg: wd < 0.25 ? 95 : 66, text: `Queda agua para ${hours(wd)}${r?.b && r.why ? `. ${KIND[r.b.kind].name}: ${r.why.toLowerCase()}` : ''}`, do: 'Otra bomba', build: 'pump' }); }
-  if (fd < 0.7) add({ id: 'food', urg: fd < 0.3 ? 92 : 64, text: `Queda comida para ${hours(fd)}`, do: count(s, 'greenhouse') < 4 ? 'Invernadero' : 'Cocina', build: count(s, 'greenhouse') < 4 ? 'greenhouse' : 'bakery' });
+  for (const g of s.groups) {
+    const n = members(s, g).length, name = TOPICS[g.topic].name, id = `group${g.id}${g.phase}`, x = X(g.site), y = Y(g.site), share = n / Math.max(1, s.citizens.length);
+    if (g.phase === 'ask') add({ id, urg: 59 + share * 25, text: `${name}: ${n} personas piden ${wants(g)}`, do: 'Contestar', panel: 'people', x, y });
+    else if (g.phase === 'strike') add({ id, urg: 63 + share * 25, text: `${name}: ${strikers(s, g)} personas no trabajan. Piden ${wants(g)}`, do: 'Contestar', panel: 'people', x, y });
+    else if (g.phase === 'promise' && !met(s, g)) { const a = way(s, g), left = (g.until - s.tick) / DAY; add({ id, urg: left < 0.6 ? 74 : 59, text: `Prometiste ${wants(g)}. Quedan ${hours(left)}`, do: a.text, build: a.build, panel: a.panel }); }
+  }
+  for (const k of ['pump', 'purifier', 'bakery'] as Kind[]) if (!count(s, k)) add({ id: `lost${k}`, urg: 97, text: `No queda ninguna ${KIND[k].name.toLowerCase()} en pie`, do: 'Levantar otra', build: k });
+  if (wd < 0.6) { const p = s.buildings.find((b) => b.kind === 'depot') ?? s.buildings.find((b) => b.kind === 'purifier'), r = p && trace(s, p).at(-1); add({ id: 'water', urg: wd < 0.25 ? 95 : 66, text: `Queda agua para ${hours(wd)}${r?.b && r.why ? `. ${KIND[r.b.kind].name}: ${r.why.toLowerCase()}` : ''}`, ...another(narrow(s, 'water')) }); }
+  if (fd < 0.7) add({ id: 'food', urg: fd < 0.3 ? 92 : 64, text: `Queda comida para ${hours(fd)}`, ...another(narrow(s, 'meals')) });
   if (s.grid.ratio < 0.7) add({ id: 'light', urg: 62, text: s.blackout ? 'Apagón general' : `Luz solo para el ${Math.round(s.grid.ratio * 100)} %. Lo primero que se para es lo menos urgente`, do: 'Más luz', build: count(s, 'battery') < 4 ? 'battery' : 'turbine' });
   else if (max && s.battery < max * 0.12 && s.grid.solar < 1) add({ id: 'bat', urg: 50, text: 'La batería no llega al amanecer', do: 'Batería', build: 'battery' });
   if (s.pond < 25 && s.sluice > 0) add({ id: 'pond', urg: 58, text: `La presa está al ${Math.round(s.pond)} %`, do: 'Cerrar compuerta', order: 'keep' });
@@ -59,7 +68,6 @@ export function tips(s: State): Tip[] {
   if (none > 1) add({ id: 'hands', urg: 38, text: `${none} edificios sin nadie dentro`, do: 'Repartir manos', panel: 'people' });
   return l.sort((a, b) => b.urg - a.urg);
 }
-export const hours = (d: number) => (d < 1 ? `${Math.max(1, Math.round(d * 24))} h` : `${d.toFixed(1).replace('.', ',')} días`);
 
 /** A first path, for whoever has just arrived. Each one is done when the world says so, however you got there. */
 export interface Goal { id: string; text: string; why: string; build?: Kind | 'wall'; done: boolean; x?: number; y?: number }
@@ -81,4 +89,3 @@ export function daily(s: State): string {
   const worst = (['water', 'meals', 'concrete', 'parts'] as Res[]).sort((a, b) => f(a) - f(b))[0];
   return `${s.citizens.length} personas · apoyo ${Math.round(s.legitimacy)} % · ${f(worst) < 0 ? `${RES_INFO[worst].name.toLowerCase()} ${f(worst)} al día` : 'nada en números rojos'}`;
 }
-export const wallShare = (s: State) => { let a = 0, b = 0; for (let i = 0; i < s.wall.length; i++) if (s.wall[i]) { a += s.wallHp[i]; b += WALLS[s.wall[i]].hp; } return b ? a / b : 1; };

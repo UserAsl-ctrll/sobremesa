@@ -1,6 +1,6 @@
 /** Light, production, prices and who carries what to where. */
-import { DAY, KIND, RES, RES_INFO, SEASONS, TIERS, type Recipe, type Res } from './data.ts';
-import { add, at, float, get, has, make, move, note, say, use, type Building, type Cart, type Citizen, type State, type Task } from './state.ts';
+import { DAY, KIND, RES, RES_INFO, SEASONS, TIERS, type Kind, type Recipe, type Res } from './data.ts';
+import { add, at, float, get, has, make, move, note, say, total, use, type Building, type Cart, type Citizen, type State, type Task } from './state.ts';
 import { seasonOf, sunOf } from './time.ts';
 import { noise } from './rng.ts';
 
@@ -144,13 +144,14 @@ function books(s: State): Books {
 export const stored = (b: Building) => Object.values(b.stock).reduce((n, v) => n + v, 0);
 
 export function needs(s: State, bk = books(s)): Need[] {
-  const l: Need[] = [], want = (b: Building, res: Res, goal: number, urg: number, only?: 'makers', have = has(b.stock, res)) => {
-    const n = Math.floor(goal - have - (bk.inc.get(key(b.id, res)) ?? 0));
-    if (n >= 1) l.push({ b, res, n, urg: urg * (0.35 + 0.65 * (n / goal)), only });
+  const l: Need[] = [], want = (b: Building, res: Res, goal: number, urg: number, only?: 'makers', site = false) => {
+    // A shop half full can wait; the last sack of a site cannot, or it would never be finished.
+    const have = site ? has(b.site!.got, res) : has(b.stock, res), n = Math.floor(goal - have - (bk.inc.get(key(b.id, res)) ?? 0));
+    if (n >= 1) l.push({ b, res, n, urg: site ? urg : urg * (0.35 + 0.65 * (n / goal)), only });
   };
   for (const b of s.buildings) {
     if (b.mode === 'quarantine') continue;
-    if (b.site) for (const r of Object.keys(b.site.need) as Res[]) want(b, r, b.site.need[r]!, b.tier ? 0.9 : 1.1, undefined, has(b.site.got, r));
+    if (b.site) for (const r of Object.keys(b.site.need) as Res[]) want(b, r, b.site.need[r]!, b.tier ? 0.9 : 1, undefined, true);
     if (!runs(b)) continue;
     const k = KIND[b.kind];
     for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if (q === k.recipes![0] && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * 5), b.kind === 'bakery' || b.kind === 'purifier' ? 1.35 : 1);
@@ -217,4 +218,13 @@ export function drop(s: State, m: Citizen | Cart, to: Building, from?: Building)
   if (a) { add(to.site!.got, res, a); if (from) pay(s, from, to, res, a); }
   if (n - a > 0) { add(to.stock, res, n - a); if (from) pay(s, from, to, res, n - a); }
   m.carry = null;
+}
+/** How long the stores would last with nobody making more. */
+export const foodDays = (s: State) => s.buildings.reduce((n, b) => n + has(b.stock, 'meals') + has(b.stock, 'rations') * 0.7, 0) / Math.max(1, s.citizens.length * 1.7);
+export const waterDays = (s: State) => s.buildings.reduce((n, b) => n + has(b.stock, 'water'), 0) / Math.max(1, s.citizens.length * 1.9);
+/** Which step holds back food or water: there is no use in more of what is already piling up. */
+export function narrow(s: State, r: 'water' | 'meals'): Kind {
+  const none = (k: Kind) => !s.buildings.some((b) => b.kind === k && b.tier > 0);
+  if (r === 'water') return none('pump') || total(s, 'rawWater') <= 30 && !none('purifier') ? 'pump' : 'purifier';
+  return none('bakery') ? 'bakery' : total(s, 'biomass') < 40 ? 'greenhouse' : waterDays(s) < 0.4 ? narrow(s, 'water') : 'bakery';
 }

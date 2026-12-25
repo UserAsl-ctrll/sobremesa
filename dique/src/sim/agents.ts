@@ -1,6 +1,7 @@
 /** People, carts and barges: what each one decides, and every step they take. */
 import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, type Res } from './data.ts';
 import { drop, nearest, plan, runs, spare, take } from './economy.ts';
+import { gathered } from './groups.ts';
 import { cost, route, type Walker } from './path.ts';
 import { angry, policyOf, remember, zoneOf } from './society.ts';
 import { D, X, Y, add, at, float, get, has, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type State, type Work } from './state.ts';
@@ -216,6 +217,8 @@ function decide(s: State, c: Citizen) {
     ['rest', (c.fatigue / 100) ** 2 * (night ? 2.6 : 0.95) + (shut ? 3 : 0)], ['work', c.sick > 40 ? 0.12 : night && c.fatigue > 45 ? 0.2 : 0.42],
   ];
   if (s.unrest.stage >= 4 && angry(c)) want.push([s.unrest.stage >= 5 ? 'riot' : 'protest', Math.min(0.8, 0.38 + c.grief / 110)]);
+  const g = c.group ? gathered(s, c) : null;
+  if (g) want.push(['meet', g.phase === 'strike' ? 0.75 : 0.46]);
   want.sort((a, b) => b[1] - a[1]);
   for (const [w] of want) {
     if (w === 'drink' || w === 'eat' || w === 'heal') {
@@ -229,6 +232,10 @@ function decide(s: State, c: Citizen) {
       continue;
     }
     if (w === 'rest') { c.act = 'rest'; if (home) { if (!goTo(s, c, home)) continue; c.target = home.id; } else if (next(s) < 0.5) remember(s, c, 'homeless'); return; }
+    if (w === 'meet') {
+      const x = X(g!.site), y = Y(g!.site);
+      c.act = w; c.until = s.tick + 160; c.path = route(s, c.x, c.y, x + ((c.id * 7) % 5) - 2, y + ((c.id * 3) % 3), 1, 1) ?? route(s, c.x, c.y, x, y, 1, 1) ?? []; return;
+    }
     if (w === 'protest' || w === 'riot') {
       const i = s.unrest.site; if (i < 0) continue;
       c.act = w; c.until = s.tick + 200; c.path = route(s, c.x, c.y, X(i) + ((c.id * 7) % 5) - 2, Y(i) + ((c.id * 3) % 5) - 2, 1, 1) ?? []; return;
@@ -258,6 +265,9 @@ function live(s: State, c: Citizen) {
       if (b && near(c, b)) {
         if (b.kind === 'pump') { use(s, b.stock, 'rawWater', 1); c.thirst = Math.max(0, c.thirst - 55); if (next(s) < 0.3) c.sick = 100; }
         else if (!buy(s, c, c.act, b) && c.act !== 'heal') remember(s, c, 'stockout');
+        // One trip for both, if the same place has them.
+        else if (c.act === 'drink' && c.hunger > 45 && KIND[b.kind].sells?.includes('meals')) buy(s, c, 'eat', b);
+        else if (c.act === 'eat' && c.thirst > 45 && KIND[b.kind].sells?.includes('water')) buy(s, c, 'drink', b);
       }
       return stop(c);
     case 'rest':
@@ -284,6 +294,7 @@ function live(s: State, c: Citizen) {
     }
     case 'build': case 'fix': return ply(s, c);
     case 'protest': if (s.unrest.stage < 4 || s.tick > c.until || c.thirst > 85) stop(c); return;
+    case 'meet': if (!gathered(s, c) || s.tick > c.until || c.thirst > 78 || c.hunger > 82 || s.foes.length) stop(c); return;
     case 'riot': {
       if (s.unrest.stage < 5 || s.tick > c.until || c.thirst > 85 || c.hunger > 90) return stop(c);
       const near_ = s.buildings.filter((q) => q.tier > 0 && Math.hypot(q.x - c.x, q.y - c.y) < 7)[c.id % 3];

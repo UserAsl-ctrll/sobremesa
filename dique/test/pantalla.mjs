@@ -26,6 +26,13 @@ async function run([w, h, d]) {
   await p.evaluate(() => diqueStart({ save: null, muted: true, top: 30, bottom: 20 })); await p.waitForTimeout(500); await check('hola');
   await p.tap('[data-a=start]'); await check('mapa');
   for (const k of ['economy', 'fleet', 'people', 'lab']) { await p.tap(`#rail [data-v=${k}]`); await check(k); if (!(await p.evaluate(() => dique.back()))) no(`atrás no cierra ${k}`); await p.waitForTimeout(60); }
+  // Two groups: the notice, the answers and the flag on the map.
+  await p.evaluate(() => { const s = dique.ui.s; s.autoWaves = false; s.citizens.forEach((c, i) => { if (i < 18) c.memory = [{ kind: i < 9 ? 'priceShock' : 'blackout', t: s.tick, n: 4 }]; }); }); await p.waitForFunction(() => dique.ui.s.groups.length > 1, null, { timeout: 9000 });
+  await p.waitForTimeout(400); await check('aviso'); const over = await p.evaluate(() => { const a = document.querySelector('#tip .card')?.getBoundingClientRect(), l = [...document.querySelectorAll('.toast')].map((q) => q.getBoundingClientRect()); return a && l.some((q) => q.top < a.bottom && q.bottom > a.top); }); if (over) no('una noticia tapa el aviso');
+  await p.tap('#tip [data-a=tip]'); await check('grupos'); for (const a of ['yes', 'no']) await p.evaluate((q) => dique.ui.act(q, String(dique.ui.s.groups.find((g) => g.phase === 'ask').id)), a); await check('respuesta');
+  if (await p.evaluate(() => dique.ui.s.groups.map((g) => g.phase).sort().join()) !== 'promise,strike') no('las respuestas no llegan'); await p.evaluate(() => dique.back());
+  await p.evaluate(() => { const i = dique.ui.s.groups[0].site; dique.ui.go((i % 128) - 4, (i >> 7) - 4); }); await p.waitForTimeout(900);
+  const f = await p.evaluate(() => { const [x, y] = dique.r.banner(dique.ui.s, dique.ui.s.groups[0].site); return [x / dique.r.dpr, y / dique.r.dpr]; }); await p.touchscreen.tap(f[0], f[1]); if (!(await p.evaluate(() => dique.ui.panel === 'people'))) no('tocar la bandera no abre el grupo'); await p.evaluate(() => dique.back());
   await p.tap('#bar [data-v=zones]'); await check('zones'); await p.evaluate(() => dique.back());
   await p.waitForTimeout(80); await p.tap('[data-a=palette]'); for (let g = 0; g < 6; g++) { await p.evaluate((q) => dique.ui.act('group', String(q)), g); if (!g || g === 5) await check(`pal${g}`); }
   await p.evaluate(() => dique.ui.act('tool', 'road2')); await check('tool'); await p.evaluate(() => dique.back());

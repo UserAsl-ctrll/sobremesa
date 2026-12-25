@@ -1,7 +1,8 @@
 // Plays with nobody at the wheel and prints how it goes: npm run sim -- [seed] [days]
 import { DAY, RES } from '../src/sim/data.ts';
+import { foodDays, waterDays } from '../src/sim/economy.ts';
 import { newWorld } from '../src/sim/world.ts';
-import { step, foodDays, waterDays } from '../src/sim/sim.ts';
+import { step } from '../src/sim/sim.ts';
 import { cashTotal, has, total } from '../src/sim/state.ts';
 import { causes } from '../src/sim/society.ts';
 const seed = +(process.argv[2] ?? 7), days = +(process.argv[3] ?? 6), s = newWorld(seed), t0 = performance.now();

@@ -1,12 +1,13 @@
 /** What each panel says. Everything is read from the state; every button names an order that ui.ts carries out. */
-import { DAY, GATES, KIND, MEMORY, RES, RES_INFO, ROADS, SEASONS, TIERS, UNREST, UPGRADE, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
+import { DAY, GATES, KIND, MEMORY, RES, RES_INFO, ROADS, SEASONS, TIERS, TOPICS, UNREST, UPGRADE, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
 import { cannotUpgrade } from '../sim/agents.ts';
-import { daily, hours, trace } from '../sim/advisor.ts';
+import { daily, trace } from '../sim/advisor.ts';
 import { batteryMax, needs, powerNeed, pressure, river, SLUICE, stored } from '../sim/economy.ts';
 import { angry, causes, listenCost, policyOf, weight, zoneOf } from '../sim/society.ts';
+import { ASKS, members, met, progress, speaker, strikers, trustNeeded, wants, way } from '../sim/groups.ts';
 import { FLEET } from '../sim/sim.ts';
-import { CANAL, FERTILE, PAVE, ROCK, RUINS, SEA, X, Y, get, has, isWater, total, type Building, type Citizen, type State } from '../sim/state.ts';
-import { dayOf, seasonOf } from '../sim/time.ts';
+import { CANAL, FERTILE, PAVE, ROCK, RUINS, SEA, X, Y, get, has, isWater, total, type Building, type Citizen, type Group, type State } from '../sim/state.ts';
+import { dayOf, seasonOf, hours } from '../sim/time.ts';
 import { signature } from '../sim/threat.ts';
 import { bag, bar, button, choice, dot, esc, head, num, part, pct, slider, stepper } from './kit.ts';
 import type { Pick } from '../render/draw.ts';
@@ -48,9 +49,20 @@ export function fleet(s: State): string {
 const barge = (g: State['barges'][number]) => (!g.on && g.phase === 'load' ? 'Parada' : { load: 'Cargando', go: 'De camino', unload: 'Descargando', back: 'De vuelta', queue: 'Espera sitio en el muelle' }[g.phase]);
 const crew = (s: State) => stepper('haul', 'Llevar cosas', s.crew.haul, 'Sin ellas, nada llega a ningún sitio') + stepper('build', 'Construir y reparar', s.crew.build, 'Obras, mejoras y poda') + stepper('guard', 'Guardia', s.crew.guard, 'Reparan el muro y plantan cara') + `<p class="dim">El resto trabaja: ${s.citizens.filter((c) => c.job === 'work' && c.work).length} con puesto y ${s.citizens.filter((c) => c.job === 'work' && !c.work).length} sin él.</p>`;
 
+const RANK: Record<Group['phase'], number> = { ask: 0, strike: 1, promise: 2, pact: 3 };
+/** One group: who they are, what they want, what you can answer and what comes of it. */
+function crowd(s: State, g: Group): string {
+  const t = TOPICS[g.topic], a = ASKS[g.ask], w = way(s, g), n = members(s, g).length, who = speaker(s, g), need = trustNeeded(s, g), left = hours(Math.max(0.04, (g.until - s.tick) / DAY)), less = a.half(g.n), ok = met(s, g), v = a.now(s, g);
+  const now = g.phase === 'ask' ? `Esperan respuesta ${left} más` : g.phase === 'strike' ? `No trabajan. Volverán en ${left}` : g.phase === 'pact' ? `Hay trato. Tiene que durar ${left} más` : ok ? 'Conseguido. Falta que dure unas horas' : `Lo prometiste. Quedan ${left}`;
+  const act = w.build ? button('tool', w.text, { v: w.build === 'wall' ? 'wall1' : w.build, kind: 'main' }) : w.panel === 'people' ? '' : button('panel', w.text, { v: w.panel, kind: 'main' });
+  const reply = g.phase === 'ask' || g.phase === 'strike';
+  return `<article class="crowd" style="--flag:${t.color}"><h4>${t.name}<b>${n}</b></h4><p class="say">«${t.voice}.»</p>${who ? `<button data-a="who" data-v="${who.id}" class="link">${who.name}, su portavoz</button>` : ''}<p>Piden <b>${wants(g)}</b>.</p>`
+    + (g.ask === 'force' || g.ask === 'near' || a.low && g.phase === 'pact' ? '' : a.low ? `<p class="dim">Ahora: ${a.show(v)}</p>` : bar('Ahora', progress(s, g), !ok, `${a.show(v)} de ${a.show(g.n)}`)) + `<p class="${g.phase === 'strike' ? 'neg' : ok && !reply ? 'pos' : 'dim'}">${now}.</p>`
+    + (reply ? `<div class="opt">${button('yes', 'Prometerlo', { v: g.id, kind: 'main' })}<small>${g.ask === 'force' ? 'Tres días sin mandar a la guardia' : `Tienes ${hours(a.days)}. Si no cumples, se plantan y no lo olvidan`}</small></div><div class="opt">${button('half', 'A medias', { v: g.id, off: g.half || s.legitimacy < need })}<small>${g.half ? 'Ya cedieron una vez' : s.legitimacy < need ? `Con menos del ${need} % de apoyo no aceptan` : `${less === g.n ? `Lo mismo, con ${hours(a.days * 2)}` : `Basta con ${ASKS[g.ask].text(less, g)}`}. Un tercio se irá sin conformarse`}</small></div>${g.phase === 'ask' ? `<div class="opt">${button('no', 'Decir que no', { v: g.id, kind: 'warn' })}<small>${strikers(s, g)} personas dejan de trabajar medio día</small></div>` : ''}` : g.phase === 'promise' && !ok ? `<div class="opt">${act}</div>` : '') + '</article>';
+}
 export function people(s: State): string {
   const u = s.unrest, l = causes(s), cost = listenCost(s), top = [...s.citizens].sort((a, b) => b.grief - a.grief).slice(0, 8), bad = l.filter((c) => c.w > 0).slice(0, 4), good = l.filter((c) => c.w < 0).slice(-2);
-  return head('Gente', `${s.citizens.length} personas · ${s.dead ? `${s.dead} muertes` : 'nadie ha muerto'}`) + part('Apoyo', bar('Te apoyan', s.legitimacy / 100, s.legitimacy < 50) + `<ol class="ladder">${UNREST.map((q, i) => `<li class="${i === u.stage ? 'on' : ''}">${q.name}</li>`).join('')}</ol><p>${UNREST[u.stage].text}.${u.stage ? ` Tiene motivos el ${pct(u.share)}.` : ''}</p>`)
+  return head('Gente', `${s.citizens.length} personas · ${s.dead ? `${s.dead} muertes` : 'nadie ha muerto'}`) + (s.groups.length ? part('Qué piden', [...s.groups].sort((a, b) => RANK[a.phase] - RANK[b.phase]).map((g) => crowd(s, g)).join('')) : '') + part('Apoyo', bar('Te apoyan', s.legitimacy / 100, s.legitimacy < 50) + `<ol class="ladder">${UNREST.map((q, i) => `<li class="${i === u.stage ? 'on' : ''}">${q.name}</li>`).join('')}</ol><p>${UNREST[u.stage].text}.${u.stage ? ` Tiene motivos el ${pct(u.share)}.` : ''}</p>`)
     + part('Qué recuerdan', (bad.length ? `<ul class="list">${bad.map((c) => `<li class="flat"><span>${MEMORY[c.kind].text}</span><b>${c.n}</b></li>`).join('')}</ul>` : '<p class="dim">Nada que reprochar.</p>') + (good.length ? `<p class="pos">A favor: ${good.map((c) => `${low(MEMORY[c.kind].text)} (${c.n})`).join(', ')}.</p>` : ''))
     + part('Qué puedes hacer', `<div class="opt">${button('listen', 'Escuchar y compensar', { off: !cost || s.treasury < cost, kind: 'main' })}<small>${cost ? `Cuesta ${cost}. Baja el enfado de verdad` : 'Nadie lo necesita ahora'}</small></div><div class="opt">${button('disperse', 'Disolver a la fuerza', { off: u.stage < 2, kind: 'warn' })}<small>Gratis y funciona hoy. Lo recordarán seis días</small></div>`)
     + part('Manos', crew(s)) + part('Quién está peor', `<ul class="list">${top.map((c) => `<li><button data-a="who" data-v="${c.id}"><span>${c.name}</span><b class="${angry(c) ? 'neg' : ''}">${num(c.grief)}</b><em>${c.memory[0] ? MEMORY[c.memory[0].kind].text : ''}</em></button></li>`).join('')}</ul>`);
@@ -89,11 +101,13 @@ function house(s: State, b: Building, o: Open): string {
     + (b.kind === 'pile' ? '' : part('Mejorar', (b.tier < 4 && !b.site ? `<div class="opt">${button('upgrade', `Subir a ${low(next.name)}`, { off: !!no, kind: 'main' })}<small>${no || `${bag(UPGRADE[b.tier + 1])}${next.text}`}</small></div>` : b.site && b.tier ? button('downgrade', 'Dejar la mejora') : b.tier === 4 ? '<p class="dim">No puede mejorar más.</p>' : '') + (b.tier > 1 && !b.site ? `<div class="opt">${button('downgrade', `Volver a ${low(TIERS[b.tier - 1].name)}`)}<small>Devuelve la mitad de lo que costó</small></div>` : '') + (b.kind === 'command' ? '' : `<div class="opt">${button('salvage', o.sure === `raze${b.id}` ? 'Sí, derribar' : 'Derribar', { kind: 'warn' })}<small>Queda la mitad del material y todo lo de dentro</small></div>`)))
     + (who.length ? part('Trabajan aquí', `<div class="row">${who.map((c) => button('who', c.name, { v: c.id })).join('')}</div>`) : '');
 }
-const DOES: Record<Citizen['act'], string> = { idle: 'No tiene nada que hacer', eat: 'Va a comer', drink: 'Va a beber', rest: 'Descansa', heal: 'Va a la clínica', work: 'Trabaja', haul: 'Lleva cosas', build: 'Construye', fix: 'Repara', protest: 'Corta la calle', riot: 'Rompe cosas', flee: 'Huye', store: 'Guarda lo que lleva' };
+const DOES: Record<Citizen['act'], string> = { idle: 'No tiene nada que hacer', eat: 'Va a comer', drink: 'Va a beber', rest: 'Descansa', heal: 'Va a la clínica', work: 'Trabaja', haul: 'Lleva cosas', build: 'Construye', fix: 'Repara', protest: 'Corta la calle', riot: 'Rompe cosas', meet: 'Está con su grupo', flee: 'Huye', store: 'Guarda lo que lleva' };
 const JOB: Record<Citizen['job'], string> = { haul: 'Lleva cosas', build: 'Construye y repara', guard: 'Guardia', work: 'Trabaja' };
 function person(s: State, c: Citizen): string {
   const b = get(s, c.work), h = get(s, c.home), p = policyOf(s, c);
+  const g = s.groups.find((q) => q.id === c.group);
   return head(c.name, `${b ? `${KIND[b.kind].name}` : JOB[c.job]} · ${DOES[c.act]}`)
+    + (g ? `<div class="opt">${button('panel', `${g.lead === c.id ? 'Habla por' : 'Está con'} ${low(TOPICS[g.topic].name[0])}${TOPICS[g.topic].name.slice(1)}`, { v: 'people' })}</div>` : '')
     + part('Cómo está', bar('Hambre', c.hunger / 100, c.hunger > 70) + bar('Sed', c.thirst / 100, c.thirst > 70) + bar('Cansancio', c.fatigue / 100, c.fatigue > 85) + bar('Salud', c.health / 100, c.health < 50) + (c.sick > 0 ? '<p class="neg">Tiene fiebre.</p>' : '') + (c.exposure > 20 ? '<p class="neg">Pasa frío en casa.</p>' : ''))
     + part(`Qué recuerda <small>enfado ${num(c.grief)}</small>`, c.memory.length ? `<ul class="list">${c.memory.map((m) => { const w = weight(s, m); return `<li class="flat"><span>${MEMORY[m.kind].text}<em>${when(s, m.t)}</em></span><b class="${w < 0 ? 'pos' : 'neg'}">${w > 0 ? '+' : ''}${num(w)}</b></li>`; }).join('')}</ul>` : '<p class="dim">Nada todavía.</p>')
     + part('Vida', `<p>Lleva ${num(c.cash)} encima.</p><p>${h ? `Vive en ${low(place(s, h))}${zoneOf(s, h) ? `, barrio de ${low(ZONES[zoneOf(s, h)].name)}` : ''}` : 'No tiene casa'}.</p>${p.curfew ? '<p class="neg">Con toque de queda.</p>' : ''}<div class="row">${h ? button('see', 'Ver su casa', { v: h.id }) : ''}${b ? button('see', 'Ver su trabajo', { v: b.id }) : ''}${button('follow', 'Seguir', { v: c.id })}</div>`);
