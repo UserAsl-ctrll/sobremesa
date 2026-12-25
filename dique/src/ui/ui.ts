@@ -22,19 +22,27 @@ import { LIFT } from '../render/camera.ts';
 import { mute, muted, play, wake } from '../audio.ts';
 import { phone } from '../phone.ts';
 import { charterTo, propose, repeal } from '../sim/politics.ts';
+import { RIVAL, agree, beg, gift, help, known, leave, rob } from '../sim/rival.ts';
 import { laws } from './laws.ts';
+import { rival } from './rival.ts';
 import { bag, button, esc, icon, num, pct } from './kit.ts';
 import { canal, economy, fleet, inspect, lab, log, people, zones, type Open } from './panels.ts';
 
-type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'log' | 'pick' | null;
+type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'log' | 'pick' | null;
 type Tool = { t: 'none' } | { t: 'build'; kind: Kind } | { t: 'road' | 'wall'; tier: number } | { t: 'gate' | 'raze' | 'zone' };
 const GROUPS = ['Agua y comida', 'Energía', 'Industria', 'Vida', 'Defensa', 'Calles'] as const;
 const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios']];
 export const SAVE = 'dique-1';
 const $ = (q: string) => document.querySelector(q) as HTMLElement;
 
+/** Days in as few letters as the screen allows. */
+const brief = (d: number) => (innerWidth > 900 ? hours(d) : hours(d).replace(/ días?/, ' d'));
+
 export class UI {
   s: State; speed = 1; pace = 1; intro = true;
+  /** Looking at the city upriver. Only looking: nothing can be ordered there. */
+  visit = false;
+  get view(): State { return this.visit && this.s.rival ? this.s.rival : this.s; }
   panel: Panel = null; pick: Pick = null; tool: Tool = { t: 'none' }; turned = false; palette = false; group = 0; over: Overlay = 'none'; layers = false; follow = 0;
   open: Open = { law: '', fact: '', find: '', res: null, sure: '', zone: 1, size: 10, side: 0, load: false, note: '', stop: -1 };
   private hover = -1; private line = -1; private seen = 0; private html: Record<string, string> = {}; private tip: Tip | null = null; private hush = new Map<string, number>(); private won = new Set<string>(); private toasts: { el: HTMLElement; t: number }[] = [];
@@ -42,6 +50,7 @@ export class UI {
   constructor(public r: Renderer, s: State, public saved: boolean) { this.s = s; this.won = new Set(goals(s).filter((g) => g.done).map((g) => g.id)); this.seen = s.log.length ? s.tick : 0; this.listen(); this.draw(true); }
 
   get look(): Look {
+    if (this.visit) return { overlay: 'none', pick: null, ghost: null, still: this.still };
     let ghost: Look['ghost'] = null; const t = this.tool;
     if (t.t === 'build' && this.hover >= 0) { const o = this.corner(t.kind, this.hover); ghost = { kind: t.kind, turned: this.turned, tiles: [o], ok: !cannotPlace(this.s, t.kind, X(o), Y(o), this.turned) }; }
     else if (t.t !== 'none' && this.hover >= 0) ghost = { kind: null, turned: false, tiles: this.span(), ok: true };
@@ -62,25 +71,33 @@ export class UI {
   draw(force = false) {
     const s = this.s, o = this.open, wd = waterDays(s), fd = foodDays(s), h = hourOf(s), now = performance.now();
     if (force) this.html = {};
-    const brief = (d: number) => (innerWidth > 900 ? hours(d) : hours(d).replace(/ días?/, ' d')), m = (act: string, v: string, name: string, show: string, bad: boolean) => `<button data-a="${act}" data-v="${v}" class="${bad ? 'bad' : ''}"><small>${name}</small><b>${show}</b></button>`;
+    document.body.classList.toggle('visit', this.visit); if (this.visit) return this.away();
+    const m = (act: string, v: string, name: string, show: string, bad: boolean) => `<button data-a="${act}" data-v="${v}" class="${bad ? 'bad' : ''}"><small>${name}</small><b>${show}</b></button>`;
     this.set('top', (phone ? `<button data-a="exit" class="exit" aria-label="Salir a la portada">${icon('back')}</button>` : '') + m('panel', 'log', `<span>${SEASONS[seasonOf(s)].name} · </span>${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 6) * 10).padStart(2, '0')}`, `Día ${dayOf(s)}`, false) + m('panel', 'people', 'Gente', String(s.citizens.length), false) + m('panel', 'economy', 'Agua', brief(wd), wd < 0.5) + m('panel', 'economy', 'Comida', brief(fd), fd < 0.5) + m('over', 'power', 'Luz', pct(s.grid.ratio), s.grid.ratio < 0.7) + m('panel', 'people', 'Apoyo', `${Math.round(s.legitimacy)} %`, s.legitimacy < 45) + m('panel', 'economy', 'Caja', num(s.treasury), s.treasury < 80));
     // ---- One thing at a time: the most urgent, or the next goal
     const t = tips(s).find((q) => (this.hush.get(q.id) ?? 0) < s.tick) ?? null, g = goals(s).find((q) => !q.done); this.tip = t && (t.urg >= 58 || !g) ? t : null;
     for (const q of goals(s)) if (q.done && !this.won.has(q.id)) { this.won.add(q.id); this.toast(`Hecho: ${q.text.toLowerCase()}`, 'good'); play('good'); }
     const quiet = this.intro || this.tool.t !== 'none' || this.palette;
     this.set('tip', quiet ? '' : this.tip ? `<div class="card ${this.tip.urg > 75 ? 'hot' : ''}"><p>${esc(this.tip.text)}.</p>${this.tip.do ? button('tip', this.tip.do, { kind: 'main' }) : ''}${button('hush', '✕', { v: this.tip.id, title: 'Quitar aviso' })}</div>` : g ? `<div class="card"><p><b>${g.text}</b>${esc(g.why)}</p>${g.build || g.panel || g.see || g.x !== undefined ? button('goal', 'Vamos', { v: g.id, kind: 'main' }) : ''}</div>` : '');
-    this.set('rail', ([['economy', 'Economía'], ['fleet', 'Transporte'], ['people', 'Gente'], ['laws', 'Leyes'], ['lab', 'Laboratorio']] as const).map(([k, n]) => button('panel', `${icon(k)}<span>${n}</span>`, { v: k, on: this.panel === k, title: n })).join('') + button('layers', `${icon('layers')}<span>Capas</span>`, { on: this.layers || this.over !== 'none', title: 'Capas del mapa' }) + button('sound', `${icon(muted ? 'mute' : 'sound')}<span>Sonido</span>`, { title: muted ? 'Poner sonido' : 'Quitar sonido' }) + (this.layers ? `<div class="pop">${OVER.map(([k, n]) => button('over', n, { v: k, on: this.over === k })).join('')}</div>` : ''));
+    this.set('rail', ([['economy', 'Economía'], ['fleet', 'Transporte'], ['people', 'Gente'], ['laws', 'Leyes'], ...(known(s) ? [['rival', RIVAL.name] as const] : []), ['lab', 'Laboratorio']] as const).map(([k, n]) => button('panel', `${icon(k)}<span>${n}</span>`, { v: k, on: this.panel === k, title: n })).join('') + button('layers', `${icon('layers')}<span>Capas</span>`, { on: this.layers || this.over !== 'none', title: 'Capas del mapa' }) + button('sound', `${icon(muted ? 'mute' : 'sound')}<span>Sonido</span>`, { title: muted ? 'Poner sonido' : 'Quitar sonido' }) + (this.layers ? `<div class="pop">${OVER.map(([k, n]) => button('over', n, { v: k, on: this.over === k })).join('')}</div>` : ''));
     this.set('bar', button('palette', `${icon('build')}<span>Construir</span>`, { on: this.palette || this.tool.t !== 'none', title: 'Construir (B)', kind: 'main' }) + button('panel', `${icon('zones')}<span>Barrios</span>`, { v: 'zones', on: this.panel === 'zones', title: 'Barrios' }) + '<i></i>' + [0, 1, 2, 5].map((v) => button('speed', v ? `${v}×` : icon('pause'), { v, on: this.speed === v, title: v ? `Velocidad ${v}` : 'Pausa (espacio)' })).join('') + '<i></i>' + button('view', this.r.cam.view === 'iso' ? '60°' : '90°', { title: 'Girar la cámara (Tab)' }));
     this.set('pal', this.palette ? this.choose() : this.tool.t !== 'none' && this.panel !== 'zones' ? this.using() : '');
     let p = '';
-    if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s, o); else if (this.panel === 'laws') p = laws(s, o.law, o.sure); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
+    if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s, o); else if (this.panel === 'laws') p = laws(s, o.law, o.sure); else if (this.panel === 'rival' && known(s)) p = rival(s, o.sure); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
     if (this.panel === 'pick' && !p) { this.panel = null; this.pick = null; }
     const typing = document.activeElement as HTMLInputElement | null, busy = !force && typing && $('#side').contains(typing) && ['range', 'number', 'search', 'textarea'].includes(typing.type);
     if (!busy) this.set('side', p ? `<div class="scroll">${p}</div>` : '');
     document.body.classList.toggle('drawer', !!p); document.body.classList.toggle('working', this.tool.t !== 'none');
-    this.set('mid', this.intro ? `<div class="hello" role="dialog" aria-label="Dique"><h1>Dique</h1><p>Veintiocho personas viven entre un canal y el mar. Nadie las manda: beben, trabajan, compran y se acuerdan de todo.</p><ul><li><b>Todo se lleva a mano.</b> Si algo falta, alguien no ha podido llevarlo. Tócalo y verás dónde empezó.</li><li><b>El muro tiene dos huecos.</b> En unos cuatro días vendrá alguien a probarlos.</li><li><b>Puedes obligar.</b> Funciona hoy y lo pagas durante días.</li></ul><div class="row">${button('start', this.saved ? 'Seguir' : 'Empezar', { kind: 'main' })}${this.saved ? button('fresh', this.open.sure === 'fresh' ? 'Sí, borrar esta partida' : 'Empezar de cero', this.open.sure === 'fresh' ? { kind: 'warn' } : {}) : ''}</div></div>` : s.lost ? `<div class="hello" role="dialog" aria-label="Fin"><h1>No queda nadie</h1><p>Aguantasteis ${dayOf(s) - 1} días. ${esc(s.log.find((l) => l.tone === 'bad' && l.text !== 'No queda nadie' && !l.text.startsWith('Muere'))?.text ?? '')}.</p><div class="row">${button('fresh', 'Otro mundo', { kind: 'main' })}</div></div>` : '');
+    this.set('mid', this.intro ? `<div class="hello" role="dialog" aria-label="Dique"><h1>Dique</h1><p class="quote">No heredamos un mundo muerto. Heredamos uno al que habíamos enseñado a vivir sin nosotros.</p><p>Veintiocho personas viven entre un canal y el mar. Nadie las manda, y se acuerdan de todo.</p><ul><li><b>Todo se lleva a mano.</b> Si algo falta, alguien no ha podido llevarlo. Tócalo y verás dónde empezó.</li><li><b>El muro tiene dos huecos.</b> En unos cuatro días vendrá alguien a probarlos.</li><li><b>Puedes obligar.</b> Funciona hoy y lo pagas durante días.</li></ul><div class="row">${button('start', this.saved ? 'Seguir' : 'Empezar', { kind: 'main' })}${this.saved ? button('fresh', this.open.sure === 'fresh' ? 'Sí, borrar esta partida' : 'Empezar de cero', this.open.sure === 'fresh' ? { kind: 'warn' } : {}) : ''}</div></div>` : s.lost ? `<div class="hello" role="dialog" aria-label="Fin"><h1>No queda nadie</h1><p>Aguantasteis ${dayOf(s) - 1} días. ${esc(s.log.find((l) => l.tone === 'bad' && l.text !== 'No queda nadie' && !l.text.startsWith('Muere'))?.text ?? '')}.</p><div class="row">${button('fresh', 'Otro mundo', { kind: 'main' })}</div></div>` : '');
     const card = $('#tip').firstElementChild?.getBoundingClientRect(); const up = $('#toasts').style; up.top = card?.height ? `${Math.round(card.bottom + 8)}px` : ''; up.marginTop = card?.height ? '0' : '';
     this.toasts = this.toasts.filter((q) => { if (now < q.t) return true; q.el.remove(); return false; });
+  }
+  /** Upriver there is nothing to press but the way back. */
+  private away() {
+    const r = this.view, cell = (n: string, t: string) => `<button data-a="none" tabindex="-1"><small>${n}</small><b>${t}</b></button>`;
+    this.set('top', cell('Río arriba', RIVAL.name) + cell('Gente', String(r.citizens.length)) + cell('Agua', brief(waterDays(r))) + cell('Comida', brief(foodDays(r))));
+    for (const q of ['tip', 'rail', 'pal', 'side', 'mid']) this.set(q, ''); document.body.classList.remove('drawer', 'working');
+    this.set('bar', button('visit', `${icon('back')}Volver`, { kind: 'main' }) + '<i></i>' + [1, 2, 5].map((v) => button('speed', `${v}×`, { v, on: this.speed === v })).join('') + '<i></i>' + button('view', this.r.cam.view === 'iso' ? '60°' : '90°', { title: 'Girar la cámara' }));
   }
   private choose(): string {
     const g = GROUPS[this.group], cards = this.group < 5 ? (Object.keys(KIND) as Kind[]).filter((k) => KIND[k].group === g).map((k) => `<button data-a="tool" data-v="${k}"><b>${KIND[k].name}</b><small>${KIND[k].text}</small><em>${bag(KIND[k].cost)}</em></button>`) : [];
@@ -109,6 +126,7 @@ export class UI {
   }
   /** The phone's back button: closes what is open. False when there is nothing left to close. */
   back(): boolean {
+    if (this.visit) { this.act('visit', ''); return true; }
     if (this.tool.t !== 'none' || this.palette || this.layers || this.panel) { this.tool = { t: 'none' }; this.palette = this.layers = false; this.panel = null; this.pick = null; this.draw(true); return true; }
     return false;
   }
@@ -155,6 +173,14 @@ export class UI {
       case 'goal': { const g = goals(s).find((q) => q.id === v); if (g?.panel) { this.panel = g.panel; this.pick = null; } if (g?.see) return this.act('see', `${g.see}`); if (g?.x !== undefined) this.go(g.x, g.y!); if (g?.build) this.setTool(g.build === 'wall' ? 'wall1' : g.build); break; }
       case 'tip': this.tipDo(); break;
       case 'spot': { const [x, y] = v.split(',').map(Number); if (x >= 0) this.go(x, y); break; }
+      case 'visit': this.visit = !this.visit; this.panel = this.visit ? null : 'rival'; this.pick = null; this.palette = this.layers = false; this.tool = { t: 'none' }; this.follow = 0; this.go(60, 57); break;
+      case 'agree': { const [give, n, take, m] = v.split(','); why = agree(s, { give: give as Res | 'river', n: +n, take: take as Res, m: +m, next: 0, miss: 0 }); if (!why) play('good'); break; }
+      case 'unagree': leave(s, v); break;
+      case 'succor': why = help(s, true); if (!why) play('good'); break;
+      case 'deny': help(s, false); play('bad'); break;
+      case 'beg': why = beg(s, v as Res); if (!why) { play('good'); this.toast('Salen hacia aquí', 'good'); } break;
+      case 'gift': why = gift(s); if (!why) { play('good'); this.toast('Sale por el camino del norte', 'good'); } break;
+      case 'rob': if (keep !== 'rob') o.sure = 'rob'; else { why = rob(s); if (!why) play('place'); } break;
       case 'law': o.law = o.law === v ? '' : v; break;
       case 'note': o.fact = o.fact === v ? '' : v; break;
       case 'propose': why = propose(s, v); if (!why) { play('place'); o.law = ''; } break;
@@ -237,7 +263,7 @@ export class UI {
     if (t.build) this.setTool(t.build === 'wall' ? 'wall1' : t.build); else if (t.panel) { this.panel = t.panel; this.pick = null; }
     if (t.x !== undefined) this.go(t.x, t.y!);
   }
-  replace(s: State) { this.s = s; this.pick = null; this.panel = null; this.tool = { t: 'none' }; this.intro = false; this.open.load = false; this.open.sure = ''; this.open.note = ''; this.seen = s.tick; this.hush.clear(); this.won = new Set(goals(s).filter((g) => g.done).map((g) => g.id)); this.setSpeed(1); this.go(63, 56); }
+  replace(s: State) { this.s = s; this.visit = false; this.pick = null; this.panel = null; this.tool = { t: 'none' }; this.intro = false; this.open.load = false; this.open.sure = ''; this.open.note = ''; this.seen = s.tick; this.hush.clear(); this.won = new Set(goals(s).filter((g) => g.done).map((g) => g.id)); this.setSpeed(1); this.go(63, 56); }
 
   /** A finished stroke with whatever is in hand. */
   private use() {
@@ -274,7 +300,7 @@ export class UI {
       if (moved < 6) return; const now = performance.now(), dt = Math.max(8, now - last) / 1000; last = now; cam.pan(-dx, -dy); cam.vx = cam.vx * 0.6 - (dx / dt) * 0.4; cam.vy = cam.vy * 0.6 - (dy / dt) * 0.4;
     });
     const up = (e: PointerEvent) => {
-      const had = held.delete(e.pointerId); if (!had) return; if (performance.now() - last > 90) cam.vx = cam.vy = 0; if (this.still) cam.vx = cam.vy = 0; if (held.size) return;
+      const had = held.delete(e.pointerId); if (!had) return; if (this.visit) moved = 99; if (performance.now() - last > 90) cam.vx = cam.vy = 0; if (this.still) cam.vx = cam.vy = 0; if (held.size) return;
       if (e.type === 'pointercancel') { this.line = -1; return; }
       if (paint && this.line >= 0 && this.hover >= 0) { this.use(); this.line = -1; if (e.pointerType !== 'mouse') this.hover = -1; return; }
       if (moved >= 6 || e.button > 0) return; const p = spot(e);

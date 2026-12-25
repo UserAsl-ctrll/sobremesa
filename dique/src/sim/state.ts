@@ -65,6 +65,12 @@ export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze'; i: 
 export interface Float { x: number; y: number; text: string; t: number; tone: 'good' | 'bad' | 'info' }
 export interface LogLine { t: number; text: string; tone: 'good' | 'bad' | 'info'; x: number; y: number }
 
+/** What is swapped every day with the city upriver: they give, you give. The river itself can be what they give. */
+export interface Deal { give: Res | 'river'; n: number; take: Res; m: number; next: number; miss: number }
+/** Someone on the road between the two cities: goods, help, people who move, or thieves. `back` is heading north. */
+export interface Convoy extends Mover { kind: 'envoy' | 'goods' | 'aid' | 'folk' | 'thief' | 'raid' | 'loot'; back: boolean; bag: Bag; want: { res: Res; n: number } | null; folk: Pick<Citizen, 'name' | 'hunger' | 'thirst' | 'sick' | 'memory'>[]; until: number; goal?: number; ev?: number; deal?: string }
+/** How things stand with them. `rest` says until when each thing will not happen again. */
+export interface Pact { met: number; trust: number; deals: Deal[]; ask: { res: Res; n: number; until: number; ev: number } | null; held: boolean; gone: boolean; rest: Record<string, number> }
 export interface State {
   v: 1; seed: number; rng: number; tick: number; id: number;
   elev: Uint8Array; ground: Uint8Array; tree: Uint8Array; road: Uint8Array; wall: Uint8Array; wallHp: Float32Array; gate: Uint8Array; zone: Uint8Array; traffic: Float32Array;
@@ -95,7 +101,9 @@ export interface State {
   /** Laws in force (`ev` is their entry in the chronicle), the one being voted on, who decides, until when nothing can be changed, and what each current thinks of you. */
   laws: { id: string; since: number; ev: number }[]; bill: { id: string; at: number } | null; charter: string; settle: number; trust: Record<string, number>;
   /** What happened and why, and the field notes it has earned. */
-  chron: Entry[]; notes: string[];
+  chron: Entry[]; notes: string[]; archive: string[];
+  /** The city upriver, whole, with nobody upriver of it; what there is between you, who is on the road, and how much of the river gets here. */
+  rival: State | null; pact: Pact | null; convoys: Convoy[]; pass: number;
   /** Groups, when each topic may gather again, and when force was last used. */
   groups: Group[]; quiet: Partial<Record<Topic, number>>; forced: number;
   /** Everything ever made and ever used up, so the books can be checked. */

@@ -7,6 +7,7 @@ import { route } from './path.ts';
 import { heap } from './agents.ts';
 import { fell } from './repair.ts';
 import { lately, mark } from './chronicle.ts';
+import { shield } from './rival.ts';
 import { rule } from './rules.ts';
 import { remember } from './society.ts';
 import { D, X, Y, at, float, get, has, isWater, say, unregister, use, type Building, type Foe, type State } from './state.ts';
@@ -90,7 +91,7 @@ function goal(s: State, f: Foe): Building | null {
   return best;
 }
 export function threats(s: State) {
-  if (s.autoWaves && s.tick >= s.nextWave && !s.foes.length) { launch(s, Math.round(s.waveSize * rule(s, 'attract')), s.side); s.side = Math.floor(next(s) * 3); s.nextWave = s.tick + DAY * 3; }
+  if (s.autoWaves && s.tick >= s.nextWave && !s.foes.length) { launch(s, Math.round(s.waveSize * rule(s, 'attract') * shield(s)), s.side); s.side = Math.floor(next(s) * 3); s.nextWave = s.tick + DAY * 3; }
   if (!s.foes.length) return;
   for (const f of s.foes) {
     const p = adapter.profiles[f.profile];

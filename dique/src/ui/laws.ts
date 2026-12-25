@@ -1,11 +1,10 @@
 /** Who decides, what each current thinks, and the laws: in force, being voted on and still to be put forward. */
 import { DAY } from '../sim/data.ts';
-import { NOTES, stories } from '../sim/chronicle.ts';
 import { granted, vote } from '../sim/politics.ts';
 import { CHARTERS, CURRENTS, HATE, KNOBS, LAWS, LOVE, active, charter, comply, currentOf, lawOf, shares, trust, type Current, type Knob, type Law, type Mods } from '../sim/rules.ts';
 import type { State } from '../sim/state.ts';
 import { hours } from '../sim/time.ts';
-import { bar, button, esc, head, num, part, pct } from './kit.ts';
+import { bar, button, head, part, pct } from './kit.ts';
 
 const low = (t: string) => t[0].toLowerCase() + t.slice(1), and = (l: string[]) => l.join(', ').replace(/, ([^,]*)$/, ' y $1');
 /** «Huerto +15 %», in the colour of good or bad news. */
@@ -40,15 +39,4 @@ export function laws(s: State, open: string, sure: string): string {
     + part('Qué puedes proponer', groups.map((g) => { const l = left.filter((q) => q.group === g); return l.length ? `<h4>${g}</h4><ul class="list">${l.map((q) => offer(s, q, open === q.id)).join('')}</ul>` : ''; }).join(''))
     + part('Corrientes <small>lo que piensa cada oficio</small>', CURRENTS.map((q) => current(s, q, n[q.id])).join(''))
     + decides(s, sure);
-}
-
-/** The stories of the city, from the first cause to what came of it. */
-export function story(s: State, when: (t: number) => string): string {
-  const l = stories(s); if (!l.length) return '';
-  return part('Por qué ha pasado', l.map((q) => `<ol class="chain">${q.map((e) => `<li><button data-a="spot" data-v="${e.x},${e.y}"><span class="${e.tone === 'bad' ? 'neg' : e.tone === 'good' ? 'pos' : ''}">${esc(e.text)}</span><em>${when(e.t)}</em></button></li>`).join('')}</ol>`).join(''));
-}
-/** Real things, earned by living through them here. */
-export function notes(s: State, open: string): string {
-  const l = NOTES.filter((n) => s.notes.includes(n.id)); if (!l.length) return '';
-  return part(`Notas de campo <small>${num(l.length)} de ${NOTES.length}</small>`, `<ul class="list">${l.map((n) => `<li><button data-a="note" data-v="${n.id}" aria-expanded="${open === n.id}"><span>${n.title}</span></button>${open === n.id ? `<div class="dag"><p>${n.text}</p></div>` : ''}</li>`).join('')}</ul>`);
 }

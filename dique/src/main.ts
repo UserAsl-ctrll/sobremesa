@@ -27,8 +27,8 @@ function start(from: unknown) {
     ui.steer(dt); r.cam.glide(dt);
     // The world lives behind the welcome card too, so the first thing seen is already moving.
     acc = Math.min(STEP * MOST, acc + dt * (ui.intro ? 1 : ui.speed));
-    if (acc >= STEP) { let n = 0; while (acc >= STEP) { if (acc < STEP * 2) r.mark(ui.s); if (!ui.intro || !saved) step(ui.s); acc -= STEP; n++; } ui.news(); if (ui.s.lost && !over) { over = true; keep(); } if (!ui.s.lost) over = false; if (impacts.length && impacts.at(-1)!.t > hits) { hits = impacts.at(-1)!.t; if (ui.s.tick - hits < 3) play('hit'); } void n; }
-    r.resize(); r.draw(ui.s, ui.speed || ui.intro ? acc / STEP : 1, now, ui.look);
+    if (acc >= STEP) { let n = 0; while (acc >= STEP) { if (acc < STEP * 2) r.mark(ui.view); if (!ui.intro || !saved) step(ui.s); acc -= STEP; n++; } ui.news(); if (ui.s.lost && !over) { over = true; keep(); } if (!ui.s.lost) over = false; if (impacts.length && impacts.at(-1)!.t > hits) { hits = impacts.at(-1)!.t; if (ui.s.tick - hits < 3) play('hit'); } void n; }
+    r.resize(); r.draw(ui.view, ui.speed || ui.intro ? acc / STEP : 1, now, ui.look);
     if (now - shown > 400) { shown = now; ui.draw(); }
     if (now - kept > 30000 && !ui.intro) { kept = now; keep(); }
     requestAnimationFrame(frame);

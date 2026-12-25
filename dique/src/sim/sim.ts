@@ -18,6 +18,7 @@ import { int, next } from './rng.ts';
 import { died, mark, watch } from './chronicle.ts';
 import { politics, toll } from './politics.ts';
 import { CHARTERS, LAWS, rule } from './rules.ts';
+import { found, upstream } from './rival.ts';
 import { rumors } from './rumor.ts';
 
 export function step(s: State) {
@@ -41,6 +42,7 @@ export function step(s: State) {
   if (s.front && t >= s.front) { s.front = 0; storm(s); }
   if (s.blackout > 0 && --s.blackout === 0) say(s, 'Vuelve la luz', 'good');
   if (s.storm > 0 && --s.storm === 0) say(s, 'Pasa el temporal', 'good');
+  if (s.rival) upstream(s);
 }
 
 // ---------------------------------------------------------------- Who does what
@@ -235,21 +237,26 @@ const pack = (a: Uint8Array) => { const o: number[] = []; for (let i = 0; i < a.
 const unpack = (l: number[]) => { const a = new Uint8Array(N * N); let i = 0; for (let k = 0; k < l.length; k += 2) { a.fill(l[k], i, i + l[k + 1]); i += l[k + 1]; } return a; };
 const sparse = (a: Float32Array) => { const o: number[] = []; a.forEach((v, i) => { if (v) o.push(i, v); }); return o; };
 const dense = (l: number[]) => { const a = new Float32Array(N * N); for (let k = 0; k < l.length; k += 2) a[l[k]] = l[k + 1]; return a; };
-export function save(s: State): string {
-  const o: Record<string, unknown> = { ...s, floats: [] };
+export const save = (s: State): string => JSON.stringify(flat(s));
+function flat(s: State): Record<string, unknown> {
+  const o: Record<string, unknown> = { ...s, floats: [], rival: s.rival && flat(s.rival) };
   for (const k of ARRAYS) o[k] = pack(s[k]);
   o.wallHp = sparse(s.wallHp); o.flood = sparse(s.flood); o.traffic = sparse(s.traffic);
-  return JSON.stringify(o);
+  return o;
 }
 export function load(text: string): State {
-  const o = JSON.parse(text);
+  const o = JSON.parse(text), was = 'rival' in o, s = wake(o);
+  // Games saved before there was anyone upriver: they are founded now. One that has fallen stays as it is.
+  if (!was) found(s); return s;
+}
+function wake(o: any): State {
   if (o?.v !== 1 || !Array.isArray(o.elev) || !Array.isArray(o.citizens)) throw new Error('Esto no es una partida de Dique');
   for (const k of ARRAYS) o[k] = unpack(o[k]);
   o.wallHp = dense(o.wallHp); o.traffic = dense(o.traffic);
   // Games saved before ruins were remembered. It goes first: raising the villages below already asks for them.
   o.fallen ??= []; o.holes ??= [];
   // Games saved before there were laws. One written by hand since then may also be gone from the data.
-  o.laws = (o.laws ?? []).filter((l: { id: string }) => LAWS.some((q) => q.id === l.id)); o.bill ??= null; if (o.bill && !LAWS.some((q) => q.id === o.bill.id)) o.bill = null; if (!CHARTERS.some((q) => q.id === o.charter)) o.charter = CHARTERS[0].id; o.settle ??= 0; o.trust ??= {}; o.chron ??= []; o.notes ??= [];
+  o.laws = (o.laws ?? []).filter((l: { id: string }) => LAWS.some((q) => q.id === l.id)); o.bill ??= null; if (o.bill && !LAWS.some((q) => q.id === o.bill.id)) o.bill = null; if (!CHARTERS.some((q) => q.id === o.charter)) o.charter = CHARTERS[0].id; o.settle ??= 0; o.trust ??= {}; o.chron ??= []; o.notes ??= []; o.archive ??= []; o.convoys ??= []; o.pact ??= null; o.pass ??= 1; o.rival = o.rival ? wake(o.rival) : null;
   // Games saved before the canal had four basins.
   o.canal ??= { level: [o.pond ?? 70, 60, 60, 60], gate: [o.sluice ?? 1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] }; o.surge ??= null; o.surges ??= 0; o.shut ??= null; delete o.pond; delete o.sluice; o.flood = dense(o.flood ?? []);
   // Games saved before groups existed.
@@ -264,4 +271,4 @@ export function load(text: string): State {
 }
 
 /** A new world that is already under way: everyone has a job and somewhere to go. */
-export function begin(seed: number): State { const s = newWorld(seed); for (let i = 0; i < 60; i++) step(s); return s; }
+export function begin(seed: number): State { const s = newWorld(seed); found(s); for (let i = 0; i < 60; i++) step(s); return s; }

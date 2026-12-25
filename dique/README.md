@@ -18,7 +18,7 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 | Carpeta | Qué hace | Qué no hace nunca |
 |---|---|---|
 | `src/sim` | Reglas. `data.ts` tiene todos los números y recetas; `sim.ts` da un paso | Tocar la pantalla, el reloj o `Math.random` |
-| `src/data` | Leyes, formas de decidir, corrientes y notas de campo, en JSON | Llevar código |
+| `src/data` | Leyes, formas de decidir, corrientes, la ciudad vecina, notas y archivo, en JSON | Llevar código |
 | `src/render` | Pinta un estado. `paint.ts` esculpe piezas, `models.ts` las define, `ground.ts` el suelo, `draw.ts` lo junta | Cambiar el estado |
 | `src/ui` | Paneles y controles | Aplicar reglas: solo da órdenes a `sim` |
 | `src/phone.ts` | Lo que se le pide al móvil cuando va dentro de la app. En un navegador no hace nada | |
@@ -85,6 +85,26 @@ Cada ley se probó sola en 6 ciudades durante 20 días. Son pocas para ordenarla
 - **De boca en boca** (`rumor.ts`). Quien ha vivido algo fuerte se lo cuenta a quien tiene cerca. Llega cambiado, pesa menos y guarda quién lo contó (`told`). Vivirlo en persona borra el rumor.
 - **La crónica** (`chronicle.ts`) apunta qué pasó y qué lo causó (`why`). La causa no se adivina: la pone quien escribe la entrada, o viaja en el recuerdo de la gente (`by`). El panel la enseña de la primera causa a la última. Se guardan las 160 últimas.
 - **Notas de campo** (`notes.json`). Datos de verdad que se ganan al vivir algo parecido.
+
+## Cabecera, la ciudad de río arriba
+
+No es una simulación más simple: es **otra partida entera** (`s.rival`), que avanza con el mismo `step()` y que lleva `bot.ts`, leyendo los mismos consejos que ve quien juega. Cualquier regla nueva vale para las dos sin tocar nada más. Lo que pasa entre ambas está en `rival.ts`.
+
+- **El río es el mismo.** `s.pass` es la parte del caudal que dejan pasar. En verano, sin pacto ni amistad, se quedan casi la mitad. Si cierran la presa te llega el 12 %, y la lluvia de arriba tampoco baja: el canal baja día a día y, cuando un tramo queda por debajo de un tercio, sus bombas casi no sacan. Se sale pactando, cerrando compuertas para guardar lo que hay o llevando la bomba al mar.
+- **Nada aparece de la nada.** Lo que trae un carro ha salido de sus almacenes, y lo que se lleva entra en ellos. Las pruebas cuadran las cuentas de las dos ciudades.
+- **Confianza** (`s.pact.trust`). Sube al cumplir, ayudar y regalar. Baja al fallar un pago, decir que no o robar. Por debajo de 30 cierran la presa; por debajo de 12 la abren de golpe; por encima de 60 aguantan parte de tus riadas, frenan a quien viene por el norte y te mandan agua o comida cuando te falta, sin pedirla.
+- **Con sed, no hay pacto que valga.** Lo rompen y tu crónica cuenta por qué, con las causas sacadas de la suya: «En Cabecera: se acaba el agua → rompe el pacto y cierra la presa».
+- **Robar lo hacen dos de los tuyos.** Si los pillan, uno se queda arriba, con su nombre, y aquí se nota en el apoyo.
+- **La gente se muda** a donde se vive mejor. Llega con su nombre y sus recuerdos, así que trae también los rumores de arriba.
+- **Puede caer.** Si se quedan menos de cinco, deja de contestar para siempre y quien queda baja a tu puerta.
+
+Cómo es y qué necesita está en `src/data/rival.json`.
+
+Medido con un robot, 24 ciudades de 25 días por forma de jugar: cooperando mueren 336 personas y no cae ninguna ciudad; robando, 420 y cae una; sin tratar con ella, 460 y caen dos.
+
+## El mundo de antes
+
+Las partidas empiezan en la primavera de 2091. `src/data/archive.json` guarda lo que queda escrito del mundo anterior, y cada página sale cuando aquí se repite algo parecido: la de la guerra de las cuencas, cuando te cierran el río. Son ficción, y por eso van aparte de las notas de campo, que son datos de verdad.
 
 ## El agua
 
@@ -212,5 +232,6 @@ La guardia que está en el mar falta en el muro. El panel avisa si no habrá vue
 - Dentro de un tramo del canal el nivel es el mismo en todas partes. Fuera de él, el agua sí corre casilla a casilla.
 - Las barcazas no chocan entre ellas ni se hunden. Los saqueadores solo atacan en el mar: nunca desembarcan.
 - El enfado sale de cada persona. Los grupos no pelean entre ellos: compiten por lo mismo, tus manos y tu caja.
-- Las aldeas del mar todavía no siguen las mismas reglas que tu ciudad: no tienen edificios, leyes ni corrientes propias.
+- Las tres aldeas del mar son más simples que Cabecera: no tienen edificios, leyes ni corrientes propias.
+- Cabecera está construida sobre el mismo trazado que tu ciudad. No tiene barcas ni aldeas amigas.
 - Los muros se rompen y se levantan, pero no les queda marca. La tierra se cansa y se abona, sin más capas.

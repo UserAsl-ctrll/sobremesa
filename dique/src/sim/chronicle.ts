@@ -3,14 +3,18 @@
  * Causes are never guessed from the text: whoever writes an entry knows why, or people carry it in their memory (`by`).
  */
 import NOTE from '../data/notes.json' with { type: 'json' };
+import PAST from '../data/archive.json' with { type: 'json' };
 import { DAY, type Res } from './data.ts';
 import { has, type Entry, type State } from './state.ts';
 
 export const NOTES = NOTE as { id: string; on: string; title: string; text: string }[];
+/** What is left written of the world before. It turns up when something like it happens again. */
+export const ARCHIVE = PAST as { id: string; on: string; year: string; title: string; text: string }[];
 const MOST = 160;
 export function mark(s: State, tag: string, text: string, tone: Entry['tone'] = 'info', why = 0, x = -1, y = -1): number {
   const id = s.id++; s.chron.push({ id, t: s.tick, tag, text, tone, why, x, y }); if (s.chron.length > MOST) s.chron.shift();
   for (const n of NOTES) if (tag.startsWith(n.on) && !s.notes.includes(n.id)) { s.notes.push(n.id); break; }
+  for (const n of ARCHIVE) if (tag.startsWith(n.on) && !s.archive.includes(n.id)) { s.archive.push(n.id); break; }
   return id;
 }
 /** The latest entry of any of these kinds in the last days, or 0. */

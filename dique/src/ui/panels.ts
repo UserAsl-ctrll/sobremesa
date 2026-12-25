@@ -13,10 +13,10 @@ import { feeder, left, mood, serves } from '../sim/towns.ts';
 import { buys, charges, friend, gives, nameOf, pays, plea, townOf, wanted, wants as lacks } from '../sim/trade.ts';
 import { FLEET } from '../sim/sim.ts';
 import { CANAL, FERTILE, PAVE, ROCK, RUINS, SEA, X, Y, get, has, isWater, total, type Barge, type Building, type Citizen, type Fallen, type Group, type Raider, type State, type Town } from '../sim/state.ts';
-import { dayOf, seasonOf, hours } from '../sim/time.ts';
+import { dayOf, seasonOf, hours, yearOf } from '../sim/time.ts';
 import { signature } from '../sim/threat.ts';
 import { talk } from '../sim/rumor.ts';
-import { notes, story } from './laws.ts';
+import { archive, notes, story } from './story.ts';
 import { bag, bar, button, choice, dot, esc, head, num, part, pct, slider, stepper } from './kit.ts';
 import type { Pick } from '../render/draw.ts';
 
@@ -156,7 +156,7 @@ export function lab(s: State, o: Open): string {
     + part('Oleada de prueba', slider('size', 'Cuántos', o.size, 2, 40, 1, String(o.size)) + choice('side', ['Sur', 'Norte', 'Playa'], o.side, 'Por dónde') + `<div class="row">${button('wave', 'Lanzar', { kind: 'main' })}${button('auto', s.autoWaves ? 'Oleadas solas: sí' : 'Oleadas solas: no', { on: s.autoWaves })}</div><p class="dim">Muñecos de alambre: rompemuros, enjambre y asedio. Buscan ruido, luz y calor. Tu señal ahora es ${signature(s)}.${s.autoWaves && s.nextWave > s.tick ? ` La próxima, en ${hours((s.nextWave - s.tick) / DAY)}.` : ''}</p>`)
     + part('Partida', `<div class="row"><input type="number" data-a="seed" value="${s.seed}" min="1" max="999999" aria-label="Semilla del mapa">${button('new', o.sure === 'new' ? '¿Seguro? Se pierde esta' : 'Mundo nuevo', { kind: o.sure === 'new' ? 'warn' : undefined })}</div><div class="row">${button('copy', 'Copiar partida')}${button('loader', 'Pegar partida', { on: o.load })}</div>${o.load ? `<textarea data-a="text" rows="3" placeholder="Pega aquí el texto copiado" aria-label="Texto de la partida"></textarea>${button('load', 'Cargar', { kind: 'main' })}` : ''}${o.note ? `<p role="status">${esc(o.note)}</p>` : '<p class="dim">Se guarda sola en este aparato cada medio minuto.</p>'}`);
 }
-export const log = (s: State, o: Open): string => head(`Día ${dayOf(s)}`, daily(s)) + story(s, (t) => when(s, t)) + notes(s, o.fact) + part('Qué ha pasado', !s.log.length ? '<p class="dim">Nada todavía. Cuando pase algo, tócalo aquí y te llevo.</p>' : `<ul class="list">${s.log.slice(0, 40).map((l) => `<li><button data-a="spot" data-v="${l.x},${l.y}" class="${l.tone}"><span>${esc(l.text)}</span><em>${when(s, l.t)}</em></button></li>`).join('')}</ul>`);
+export const log = (s: State, o: Open): string => head(`Día ${dayOf(s)} · año ${yearOf(s)}`, daily(s)) + story(s, (t) => when(s, t)) + archive(s, o.fact) + notes(s, o.fact) + part('Qué ha pasado', !s.log.length ? '<p class="dim">Nada todavía. Cuando pase algo, tócalo aquí y te llevo.</p>' : `<ul class="list">${s.log.slice(0, 40).map((l) => `<li><button data-a="spot" data-v="${l.x},${l.y}" class="${l.tone}"><span>${esc(l.text)}</span><em>${when(s, l.t)}</em></button></li>`).join('')}</ul>`);
 
 export function zones(s: State, o: Open): string {
   const p = s.policy[o.zone], n = s.citizens.filter((c) => zoneOf(s, get(s, c.home)) === o.zone).length;

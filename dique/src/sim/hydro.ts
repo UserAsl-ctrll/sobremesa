@@ -34,8 +34,8 @@ export function around(b: { x: number; y: number; w: number; h: number }, f: (i:
   for (let x = b.x; x < b.x + b.w; x++) { f(at(x, b.y - 1)); f(at(x, b.y + b.h)); }
   for (let y = b.y; y < b.y + b.h; y++) { f(at(b.x - 1, y)); f(at(b.x + b.w, y)); }
 }
-/** How well a pump draws: half the basin is enough; sea water has to be filtered first. */
-export function waterOf(s: State, b: Building): number { const r = basin(s, b); return r < 0 ? 0.5 : 0.35 + 0.65 * Math.min(1, s.canal.level[r] / 50); }
+/** How well a pump draws: half the basin is enough, and under a third it runs dry fast; sea water has to be filtered first. */
+export function waterOf(s: State, b: Building): number { const r = basin(s, b); if (r < 0) return 0.5; const l = s.canal.level[r]; return Math.min(1, 0.35 + 0.013 * l, 0.023 * l); }
 /** Part of its power that reaches a mill. Those on the same basin share what runs by. */
 export function millOf(s: State, b: Building): number {
   const r = basin(s, b); if (r < 0) return 0;
@@ -43,8 +43,8 @@ export function millOf(s: State, b: Building): number {
 }
 
 export const surging = (s: State) => !!s.surge && s.tick >= s.surge.from && s.tick < s.surge.until;
-/** What the river brings in a day. */
-export const inflow = (s: State) => 40 * SEASONS[seasonOf(s)].water + (s.storm > 0 ? 60 : 0) + (surging(s) ? s.surge!.size : 0);
+/** What the river brings in a day. A shut dam upriver keeps the rain that falls above it too. */
+export const inflow = (s: State) => (40 * SEASONS[seasonOf(s)].water + (s.storm > 0 ? 60 : 0)) * s.pass + (surging(s) ? s.surge!.size : 0);
 
 /** Walls hold water back, and so do shut gates and houses. */
 const dam = (s: State, i: number) => D(s).occ[i] > 0 || (s.wall[i] > 0 && s.wallHp[i] > 0 && (!s.gate[i] || s.gate[i] >= 4));

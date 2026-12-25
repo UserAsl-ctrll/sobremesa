@@ -12,11 +12,12 @@ import { lost } from './flood.ts';
 import { remedy } from './society.ts';
 import { REACH, outlook, surging, users } from './hydro.ts';
 import { CURRENTS, HATE, trust } from './rules.ts';
+import { RIVAL, WARY, drying, known } from './rival.ts';
 import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -121,6 +122,13 @@ export function tips(s: State): Tip[] {
   if (s.treasury < s.citizens.length * s.wage * 0.5) add({ id: 'cash', urg: 60, text: 'La caja no llega para los sueldos de mañana', do: 'Ajustar', panel: 'economy' });
   const worn = s.buildings.filter((b) => b.kind === 'solar' && b.tier > 0 && b.cond < 55);
   if (worn.length > 1 && !count(s, 'cellfab') && !s.buildings.some((b) => has(b.stock, 'cells') >= 1)) add({ id: 'cells', urg: 44, text: `${worn.length} placas gastadas y no hay células`, do: 'Fábrica de células', build: 'cellfab', x: worn[0].x, y: worn[0].y });
+  if (known(s) && !s.pact!.gone) {
+    const p = s.pact!, a = p.ask, n = RIVAL.name;
+    if (a) add({ id: `ask${a.until}`, urg: 62, text: `${n} pide ${a.n} de ${RES_INFO[a.res].name.toLowerCase()}. Quedan ${hours((a.until - s.tick) / DAY)}`, do: 'Contestar', panel: 'rival' });
+    if (p.held) add({ id: 'held', urg: 66, text: `${n} se queda el río: te llega el ${Math.round(s.pass * 100)} %`, do: 'Hablar', panel: 'rival' });
+    else if (drying(s)) add({ id: 'drying', urg: 64, text: `Mañana es verano y el río baja poco. Sin pacto, ${n} se queda la mitad`, do: 'Pactar', panel: 'rival' });
+    else if (p.trust < WARY + 5) add({ id: 'wary', urg: 58, text: `${n} casi no se fía de ti, y tiene la presa`, do: 'Hablar', panel: 'rival' });
+  }
   const sour = CURRENTS.find((c) => trust(s, c.id) <= HATE + 6);
   if (sour) add({ id: `sour${sour.id}`, urg: 57, text: trust(s, sour.id) <= HATE ? `${sour.name}: ${sour.hate.text.toLowerCase()}` : `${sour.name} está a punto de plantarse`, do: 'Ver las leyes', panel: 'laws' });
   const none = s.buildings.filter((b) => b.why === 'Sin nadie' && b.staff === 0).length;
@@ -139,7 +147,7 @@ function remote(s: State): { home: Building; n: number; d: number } | null {
 }
 
 /** A first path, for whoever has just arrived. Each one is done when the world says so, however you got there. */
-export interface Goal { id: string; text: string; why: string; build?: Kind | 'wall'; done: boolean; panel?: 'laws'; see?: number; x?: number; y?: number }
+export interface Goal { id: string; text: string; why: string; build?: Kind | 'wall'; done: boolean; panel?: 'laws' | 'rival'; see?: number; x?: number; y?: number }
 export function goals(s: State): Goal[] {
   const has2 = (k: Kind, n: number) => s.buildings.filter((b) => b.kind === k && b.tier > 0).length >= n;
   const night = s.nextWave - s.tick, soon = s.autoWaves && night > 0 ? ` Vienen en ${hours(night / DAY)}.` : '';
@@ -150,6 +158,7 @@ export function goals(s: State): Goal[] {
     { id: 'digester', text: 'Levanta un digestor', why: 'La depuradora deja lodo. Si rebosa, enferma a todos.', build: 'digester', done: has2('digester', 1) },
     { id: 'pump', text: 'Pon una segunda bomba', why: 'Mejor en otro tramo: cada uno se seca por su cuenta.', build: 'pump', done: has2('pump', 2), x: 72, y: 55 },
     ...(s.towns.length ? [{ id: 'trade', text: 'Haz trueque con una aldea', why: 'En las islas les falta lo que a ti te sobra.', done: s.towns.some((t) => t.traded > 0), see: s.towns[0].id }] : []),
+    ...(known(s) ? [{ id: 'rival', text: `Llega a un trato con ${RIVAL.name}`, why: 'Tu agua pasa antes por su presa.', panel: 'rival' as const, done: s.pact!.gone || s.chron.some((q) => q.tag === 'riv:deal') }] : []),
     { id: 'law', text: 'Aprueba tu primera ley', why: 'Mira antes quién la votaría y a quién molesta.', panel: 'laws', done: s.laws.length > 0 || s.chron.some((q) => q.tag.startsWith('law:')) },
     { id: 'green', text: 'Convierte tres edificios en vergel', why: 'Gastan menos, aguantan más y calman a la gente.', done: s.buildings.filter((b) => b.tier === 4).length >= 3 },
     { id: 'year', text: 'Aguanta un año entero', why: 'Veinticuatro días, con su invierno.', done: s.tick > DAY * 24 },

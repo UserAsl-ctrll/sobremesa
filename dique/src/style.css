@@ -73,3 +73,6 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
 .list .dag button { width: 100%; margin-top: 8px; padding: 8px 12px; justify-content: center; border: 1px solid #3a3e46; } .list .dag button.main { background: var(--amber); color: #1b1503; border-color: var(--amber); }
 .opt > h4, .cur > h4 { font-size: 15px; color: var(--text); } .cur + .cur { margin-top: 18px; } .cur > h4 small { font-weight: 400; } .opt + .opt { margin-top: 18px; }
 .opt small + button { margin-top: 8px; } @media (max-width: 900px) { .drawer #toasts { margin-top: 108px; } }
+/* The other city: a colder light, so nobody takes it for their own. */
+.visit canvas { filter: hue-rotate(-16deg) saturate(0.72) brightness(0.96); } .visit #top button { pointer-events: none; } @media (max-width: 900px) { .visit #top { right: 10px; grid-template-columns: 1.4fr 1fr 1fr 1fr; } } .visit #bar button:not([data-a=visit]) { min-width: 40px; } .hello .quote { font-style: italic; color: var(--dim); border-left: 3px solid var(--amber); padding-left: 12px; margin-bottom: 12px; }
+@media (max-width: 359px) { .hello { padding: 14px 16px 12px; } .hello h1 { font-size: 26px; margin-bottom: 6px; } .hello .quote { margin-bottom: 8px; } }

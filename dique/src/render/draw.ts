@@ -51,7 +51,7 @@ export class Renderer {
     this.cam.view = this.cam.view === 'iso' ? 'top' : 'iso';
   }
   /** Remembers where everyone was, to move them smoothly between two steps. */
-  mark(s: State) { this.was.clear(); for (const l of [s.citizens, s.carts, s.barges, s.skiffs, s.raiders, s.foes]) for (const m of l) this.was.set(m.id, [m.x, m.y]); }
+  mark(s: State) { this.was.clear(); for (const l of [s.citizens, s.carts, s.barges, s.skiffs, s.raiders, s.foes, s.convoys]) for (const m of l) this.was.set(m.id, [m.x, m.y]); }
 
   private sync(s: State) {
     const d = D(s), season = seasonOf(s);
@@ -177,7 +177,10 @@ export class Renderer {
       const [x, y] = this.place(s, m, k), e = m.path.length ? Math.abs(X(m.path[0]) - m.x) >= Math.abs(Y(m.path[0]) - m.y) : true, q = sprite(`${name}${e}${load}`, v, 3, 3, 30, (P) => make(e ? P : turned(P), load ? rgb(RES_INFO[load].color) : null)), p = project(v, x - (e ? dx : dy) / 16, y - (e ? dy : dx) / 16, this.z(s, x, y) + lift);
       if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => stand(q, Math.round(p[0]), Math.round(p[1]) + (name !== 'cart' && !look.still ? Math.round(Math.sin(now / 700)) : 0)) });
     };
+    const walkers = (m: Mover, suit: 'work' | 'guard', n: number) => { const [x, y] = this.place(s, m, k); for (let i = 0; i < n; i++) { const u = x + (i % 2) * 0.7 - 0.3, w = y + Math.floor(i / 2) * 0.7 - (i % 2) * 0.4, p = project(v, u, w, this.z(s, x, y)); if (!on(p[0], p[1], 16)) continue; const pose: Pose = m.moving && !look.still ? (['a', 'b', 'c', 'b'] as const)[Math.floor(now / 130 + i * 2) % 4] : 'a', load = 'bag' in m && Object.keys((m as State['convoys'][number]).bag).length ? '#E0A85A' : null; move.push({ r: row(u, w), f: () => { if (iso) g.drawImage(figure(suit, pose, m.face, load, false), Math.round(p[0]) - FIG.ox, Math.round(p[1]) - FIG.oy); else g.drawImage(crown(suit, m.face, load), Math.round(p[0]) - 8, Math.round(p[1]) - 6); } }); } };
     for (const c of s.carts) vehicle(c, cart, 'cart', c.carry?.res, 8, 8);
+    // From upriver: a cart with goods, or people on foot. Thieves carry no light.
+    for (const c of s.convoys) if (['goods', 'aid', 'envoy', 'loot'].includes(c.kind)) vehicle(c, cart, 'cart', (Object.keys(c.bag) as Res[])[0], 8, 8); else walkers(c, c.kind === 'folk' ? 'work' : 'guard', c.kind === 'folk' ? Math.min(3, c.folk.length) : 2);
     // In a lock the barge goes up or down with the water.
     for (const c of s.barges) { const crew = s.citizens.filter((q) => q.aboard === c.id).length; vehicle(c, (P, l) => barge(P, l, crew), `barge${crew}`, (Object.keys(c.cargo) as Res[])[0], 22, 8, c.phase === 'lock' && c.path.length && v === 'iso' ? (s.elev[c.path[0]] - s.elev[at(Math.round(c.x), Math.round(c.y))]) * (1 - c.wait / LOCK) : 0); }
     for (const c of s.raiders) vehicle(c, raider, 'raider', (Object.keys(c.hold) as Res[])[0], 15, 6);
