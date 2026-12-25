@@ -69,6 +69,8 @@ Los combos salen de tres reglas de `Arena` que se llaman entre sí: la patada (`
 aguanta una bala o una explosión sale despedido, y si tiene algo detrás el golpe se lo lleva eso) y las llamas (`fuegos`, donde revienta un barril). `cadena` cuenta lo que
 desataría una jugada sin destapar la suerte: es lo que se dibuja antes de confirmar. Se prueban en `test/polvora_combos_test.dart`.
 
+Al acabar se repiten los tres golpes más brutos (`Partida.proezas`, que ordena `aplica`: valor de lo comido, más lo vistoso y el remate). `Proeza.relato` los cuenta en una línea.
+
 La racha: cada victoria seguida contra el móvil da a elegir una de tres cartas (`Cartucho.locas`, `Partida.trio`), hasta `maxCartuchos`; al perder o abandonar se van todas. Lo guarda
 `lib/polvora_menu.dart` (`_apuntaRacha`) y se elige en `CartasPantalla`. Una carta nueva va al final de `Cartucho`, con su dibujo en `iconos` y su efecto en `Arena`.
 

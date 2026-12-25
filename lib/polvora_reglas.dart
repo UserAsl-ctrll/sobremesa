@@ -1860,6 +1860,20 @@ class Proeza {
   final Jugada jugada;
   final int puntos;
   final String autor;
+
+  /// Lo que se vio, en pocas palabras: «3 bajas, 1 patada y 2 carambolas».
+  late final String relato = _cuenta();
+  String _cuenta() {
+    final ev = <Evento>[], yo = antes.turno, fin = antes.juega(jugada, ev);
+    int n(Suceso s) => ev.where((e) => e.$1 == s).length;
+    final caen = [for (final (s, _, _, q) in ev) if (s == Suceso.muere && bandoDe(q) != yo) q].length;
+    final l = [
+      for (final (k, uno, mas) in [(caen, 'baja', 'bajas'), (n(Suceso.rueda), 'patada', 'patadas'), (n(Suceso.choca), 'carambola', 'carambolas'), (n(Suceso.rebota), 'rebote', 'rebotes'), (n(Suceso.explota), 'explosión', 'explosiones')])
+        if (k > 0) '$k ${k == 1 ? uno : mas}',
+      if (fin.ganador == yo) 'fin de la partida',
+    ];
+    return l.length < 2 ? l.join() : '${l.take(l.length - 1).join(', ')} y ${l.last}';
+  }
 }
 
 const _nombres = ['Curro', 'Paca', 'Chato', 'Lola', 'Tuerca', 'Nube', 'Ramona', 'Pipo', 'Greta', 'Moro', 'Candela', 'Zurdo', 'Pepa', 'Trueno', 'Berta', 'Canijo', 'Rosario', 'Lince', 'Manuela', 'Bala', 'Fermín', 'Chispa', 'Tomasa', 'Cuervo', 'Inés', 'Bigotes', 'Carmela', 'Mudo', 'Jacinta', 'Grillo', 'Olvido', 'Sable', 'Dolores', 'Topo', 'Blanca', 'Tizón', 'Remedios', 'Pulga', 'Amparo', 'Lobo', 'Perla', 'Rufo', 'Socorro', 'Gato', 'Violeta', 'Hueso', 'Salud', 'Coyote', 'Milagros', 'Yunque'];
@@ -1973,7 +1987,7 @@ class Partida {
       ..reto = j['reto'] == null ? null : Reto.values[j['reto'] as int]
       ..marcas = Marcas.deJson(j['marcas'] as List)
       ..retos = j['retos'] as int
-      ..proeza = j['proeza'] == null ? null : Proeza.deJson(j['proeza'] as Map<String, dynamic>)
+      ..proezas = [for (final x in j['proezas'] as List? ?? const []) Proeza.deJson(x as Map<String, dynamic>)]
       ..lote = j['lote'] == null ? null : Cartucho.values[j['lote'] as int]
       ..pujas = (j['pujas'] as List).cast<int>().toList()
       ..fase = Fase.values[j['fase'] as int]
@@ -2000,7 +2014,7 @@ class Partida {
   Map<String, dynamic> aJson() {
     final b = 1 - quien;
     List<List<Object>> f(List<List<Pistolero>> l) => [for (final x in l) [for (final y in x) y.aJson()]];
-    return {'version': 7, if (grande) 'tino': tino, 'partes': partes, 'combate': combate?.aJson(), 'destino': [destino.terreno.index, destino.refuerzo?.index, destino.ley?.index], 'huella': huella, 'caminos': caminos, 'forjados': [for (final x in forjados) x.aJson()], 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proeza': proeza?.aJson(), 'lote': lote?.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
+    return {'version': 7, if (grande) 'tino': tino, 'partes': partes, 'combate': combate?.aJson(), 'destino': [destino.terreno.index, destino.refuerzo?.index, destino.ley?.index], 'huella': huella, 'caminos': caminos, 'forjados': [for (final x in forjados) x.aJson()], 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proezas': [for (final x in proezas) x.aJson()], 'lote': lote?.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
   }
 
   final bool duelo;
@@ -2048,7 +2062,11 @@ class Partida {
   void _apunta(int x) => huella = (huella * 1000003 ^ x) & 0xffffffffff;
   Reto? reto;
   Marcas marcas = Marcas();
-  Proeza? proeza;
+
+  /// Los golpes más brutos de las personas, del mejor al peor.
+  List<Proeza> proezas = [];
+  static const maxProezas = 3;
+
 
   /// Monedas de cada bando. `dinero` son las de quien está comprando.
   List<int> fondos = [0, 0];
@@ -2091,6 +2109,9 @@ class Partida {
       puntos += fichaDe(q).valor + 3;
       if (boom && yo == 0) marcas.barril++;
     }
+    // Lo que se ve de lejos también cuenta: una carambola luce más que una puñalada.
+    puntos += 2 * ev.where((e) => const {Suceso.rueda, Suceso.choca, Suceso.rebota, Suceso.explota}.contains(e.$1)).length;
+    if (arena.ganador == yo) puntos += 5;
     if (esForja(m)) {
       // Lo que se forja también tiene nombre. Las piezas son nuevas: este tablero aún no lo ha visto nadie.
       for (final (s, z, _, q) in ev) {
@@ -2107,7 +2128,11 @@ class Partida {
       if (arena.ganador == 0 && c != 0) marcas.remate = fichaDe(c).index;
     }
     marcas.perdidas = arena.bajas[1];
-    if (n > 0 && persona(yo) && puntos > (proeza?.puntos ?? 0)) proeza = Proeza(antes, m, puntos, autor?.nombre ?? '');
+    if (n > 0 && persona(yo)) {
+      final i = proezas.indexWhere((x) => x.puntos < puntos);
+      proezas.insert(i < 0 ? proezas.length : i, Proeza(antes, m, puntos, autor?.nombre ?? ''));
+      if (proezas.length > maxProezas) proezas.removeLast();
+    }
     return arena;
   }
   Fase fase = Fase.coloca;

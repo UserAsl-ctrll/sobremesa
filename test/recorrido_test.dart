@@ -231,6 +231,20 @@ void main() {
         await foto(t, 'p_grande_gana');
         await toca(t, 'ronda');
         await foto(t, 'p_grande_final');
+        // Los tres golpes, con uno elegido.
+        final brutos = corta(['r..T...t', nada, nada, nada, nada, nada, nada, '.C....R.']);
+        for (final f in [['..pp.a.r', nada, '...c....', nada, nada, '..*.*...', '..T.....', '.C....R.'], ['t......r', nada, 'T.......', nada, nada, nada, nada, '......R.']]) {
+          brutos.arena = Arena.dibujada(f, partes: Parte.grande(1));
+          brutos.aplica(f[0][0] == 't' ? (16, 0) : (50, 42));
+        }
+        brutos.arena = Arena.dibujada(['r..T...t', nada, nada, nada, nada, nada, nada, '.C....R.'], partes: Parte.grande(1));
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: brutos, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await toca(t, 'c3');
+        await toca(t, 'c0');
+        await toca(t, 'ronda');
+        await t.ensureVisible(find.byKey(const ValueKey('ver_golpe1')));
+        await toca(t, 'ver_golpe1');
+        await foto(t, 'p_grande_golpes');
         await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: corta(['r..t....', nada, nada, nada, nada, '...T....', nada, '...R....']), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
         await toca(t, 'c43');
         await toca(t, 'c44');
