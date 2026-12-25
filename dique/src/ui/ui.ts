@@ -4,8 +4,10 @@ import { foodDays, waterDays } from '../sim/economy.ts';
 import { goals, tips, type Tip } from '../sim/advisor.ts';
 import { seasonOf, hourOf, dayOf, hours } from '../sim/time.ts';
 import { SEASONS } from '../sim/data.ts';
-import { begin, build, downgrade, fleet as buyFleet, lay, load, requisition, salvage, save, setGate, storm, upgrade } from '../sim/sim.ts';
+import { begin, build, downgrade, fleet as buyFleet, lay, load, requisition, rebridge, salvage, save, setGate, shutAll, storm, upgrade } from '../sim/sim.ts';
 import { answer } from '../sim/groups.ts';
+import { surge } from '../sim/flood.ts';
+import { reachOf } from '../sim/hydro.ts';
 import { disperse, listen } from '../sim/society.ts';
 import { D, X, Y, at, get, say, type State } from '../sim/state.ts';
 import { launch } from '../sim/threat.ts';
@@ -15,12 +17,12 @@ import { LIFT } from '../render/camera.ts';
 import { mute, muted, play, wake } from '../audio.ts';
 import { phone } from '../phone.ts';
 import { bag, button, esc, icon, num, pct } from './kit.ts';
-import { economy, fleet, inspect, lab, log, people, zones, type Open } from './panels.ts';
+import { canal, economy, fleet, inspect, lab, log, people, zones, type Open } from './panels.ts';
 
-type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'log' | 'pick' | null;
+type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'log' | 'pick' | null;
 type Tool = { t: 'none' } | { t: 'build'; kind: Kind } | { t: 'road' | 'wall'; tier: number } | { t: 'gate' | 'raze' | 'zone' };
 const GROUPS = ['Agua y comida', 'Energía', 'Industria', 'Vida', 'Defensa', 'Calles'] as const;
-const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios']];
+const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios']];
 export const SAVE = 'dique-1';
 const $ = (q: string) => document.querySelector(q) as HTMLElement;
 
@@ -64,7 +66,7 @@ export class UI {
     this.set('bar', button('palette', `${icon('build')}<span>Construir</span>`, { on: this.palette || this.tool.t !== 'none', title: 'Construir (B)', kind: 'main' }) + button('panel', `${icon('zones')}<span>Barrios</span>`, { v: 'zones', on: this.panel === 'zones', title: 'Barrios' }) + '<i></i>' + [0, 1, 2, 5].map((v) => button('speed', v ? `${v}×` : icon('pause'), { v, on: this.speed === v, title: v ? `Velocidad ${v}` : 'Pausa (espacio)' })).join('') + '<i></i>' + button('view', this.r.cam.view === 'iso' ? '60°' : '90°', { title: 'Girar la cámara (Tab)' }));
     this.set('pal', this.palette ? this.choose() : this.tool.t !== 'none' && this.panel !== 'zones' ? this.using() : '');
     let p = '';
-    if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'log') p = log(s); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
+    if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
     if (this.panel === 'pick' && !p) { this.panel = null; this.pick = null; }
     const typing = document.activeElement as HTMLInputElement | null, busy = !force && typing && $('#side').contains(typing) && ['range', 'number', 'search', 'textarea'].includes(typing.type);
     if (!busy) this.set('side', p ? `<div class="scroll">${p}</div>` : '');
@@ -85,7 +87,10 @@ export class UI {
     const o = t.t === 'build' && this.hover >= 0 ? this.corner(t.kind, this.hover) : -1, why = o >= 0 ? cannotPlace(this.s, (t as { kind: Kind }).kind, X(o), Y(o), this.turned) : '';
     return `<div class="using"><p><b>${name}</b>${why || (t.t === 'build' ? 'Toca dónde va' : t.t === 'gate' ? 'Toca un tramo de muro' : 'Arrastra por el suelo')}</p>${t.t === 'build' && KIND[t.kind].w !== KIND[t.kind].h ? button('turn', 'Girar') : ''}${button('done', 'Terminar', { kind: 'main' })}</div>`;
   }
+  private told = new Map<string, number>();
   toast(text: string, tone: string, x = -1, y = -1) {
+    // The same news again within a while is not news.
+    const t = performance.now(); if (t - (this.told.get(text) ?? -1e9) < (tone === 'bad' ? 12000 : 1500)) return; this.told.set(text, t);
     const e = document.createElement('button'); e.className = `toast ${tone}`; e.textContent = text; if (x >= 0) { e.dataset.a = 'spot'; e.dataset.v = `${x},${y}`; } $('#toasts').append(e);
     this.toasts.push({ el: e, t: performance.now() + 3600 }); while (this.toasts.length > 2) this.toasts.shift()!.el.remove();
   }
@@ -110,6 +115,7 @@ export class UI {
   go(x: number, y: number) { this.r.cam.go = this.aim(x, y); this.r.cam.vx = this.r.cam.vy = 0; }
   private choosePick(p: Pick) {
     if (p?.type === 'group') { this.panel = 'people'; this.pick = null; this.palette = this.layers = false; this.follow = 0; return; }
+    if (p?.type === 'sluice' || (p?.type === 'tile' && !this.s.road[p.id] && reachOf(this.s, p.id) >= 0)) { this.panel = 'canal'; this.pick = null; this.palette = this.layers = false; this.follow = 0; return; }
     this.pick = p; this.open.sure = ''; this.panel = p ? 'pick' : this.panel === 'pick' ? null : this.panel; this.palette = this.layers = false; this.follow = 0;
     if (p?.type === 'tile' && !this.s.wall[p.id] && !this.s.road[p.id] && !this.s.works.some((w) => w.i === p.id) && this.s.ground[p.id] !== 6) { if (this.panel === 'pick') this.panel = null; this.pick = null; }
   }
@@ -154,6 +160,7 @@ export class UI {
       case 'disperse': disperse(s); play('bad'); break;
       case 'season': s.seasonShift = (s.seasonShift + +v - seasonOf(s) + 4) % 4; break;
       case 'storm': storm(s); break;
+      case 'surge': surge(s, 0.12); break;
       case 'blackout': s.blackout = DAY / 4; say(s, 'Apagón general', 'bad'); break;
       case 'side': o.side = +v; break;
       case 'wave': { launch(s, o.size, o.side); const f = s.foes.at(-1); if (f) this.go(f.x, f.y); this.setSpeed(1); break; }
@@ -166,7 +173,8 @@ export class UI {
       case 'curfew': s.policy[o.zone].curfew = !s.policy[o.zone].curfew; break;
       case 'ration': s.policy[o.zone].ration = +v as 0 | 1 | 2; break;
       case 'repair': s.policy[o.zone].repair = +v; break;
-      case 'sluice': s.sluice = +v as 0 | 1 | 2; play('place'); break;
+      case 'sluice0': case 'sluice1': case 'sluice2': case 'sluice3': s.canal.gate[+a[6]] = +v as 0 | 1 | 2; play('place'); break;
+      case 'sluices': s.canal.gate = [2, 2, 2, 2]; play('place'); break;
       case 'gate': setGate(s, i, +v); play('place'); break;
       case 'rewall': lay(s, 'wall', i, +v); break;
       case 'regate': lay(s, 'gate', i, 0); break;
@@ -180,8 +188,11 @@ export class UI {
   }
   private tipDo() {
     const t = this.tip, s = this.s; if (!t) return; play('tap');
-    if (t.order === 'close' || t.order === 'open') { for (let i = 0; i < N * N; i++) if (s.gate[i]) { s.gate[i] = t.order === 'close' ? 4 : 1; D(s).dirty.add(i); } play('place'); }
-    else if (t.order) { s.sluice = t.order === 'keep' ? 0 : 2; play('place'); }
+    if (t.order === 'close') { shutAll(s); play('place'); }
+    else if (t.order === 'open') { for (let i = 0; i < N * N; i++) if (s.gate[i]) { s.gate[i] = 1; D(s).dirty.add(i); } play('place'); }
+    else if (t.order === 'bridge') { rebridge(s); play('place'); }
+    else if (t.order === 'spill') { s.canal.gate = [2, 2, 2, 2]; play('place'); this.toast('Compuertas abiertas', 'good'); return this.draw(true); }
+    else if (t.order) { s.canal.gate[+t.order[4]] = 0; play('place'); }
     if (t.build) this.setTool(t.build === 'wall' ? 'wall1' : t.build); else if (t.panel) { this.panel = t.panel; this.pick = null; }
     if (t.x !== undefined) this.go(t.x, t.y!);
   }

@@ -47,8 +47,13 @@ export interface State {
   /** One set of rules per district, in the order of ZONES. */
   policy: { curfew: boolean; ration: 0 | 1 | 2; tax: number; repair: number }[];
   battery: number; grid: { supply: number; demand: number; solar: number; wind: number; burn: number; ratio: number };
-  /** What the dam holds back, 0 to 100, how far the sluice is open (0, 1, 2) and the pressure in the pipes, 0 to 1. */
-  pond: number; sluice: 0 | 1 | 2; head: number;
+  /** The four basins from the dam to the sea: how full (100 is the brim), how far their sluice is open and what runs out a day; and the tiles of lost bridges. */
+  canal: { level: number[]; gate: (0 | 1 | 2)[]; flow: number[]; broken: number[] };
+  /** Water loose on the ground, in steps of height, and the pressure in the pipes, 0 to 1. */
+  flood: Float32Array; head: number;
+  /** Gates as they were before they were shut in a hurry. They go back on their own. */
+  shut: [number, number][] | null;
+  surge: { from: number; until: number; size: number } | null; surges: number;
   storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number } | null;
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
   legitimacy: number;

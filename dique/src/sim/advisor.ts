@@ -3,11 +3,13 @@ import { DAY, KIND, RES_INFO, TOPICS, UNREST, WALLS, type Kind, type Recipe, typ
 import { batteryMax, narrow, produces, runs, foodDays, waterDays } from './economy.ts';
 
 import { members, met, strikers, wants, way } from './groups.ts';
+import { lost } from './flood.ts';
+import { REACH, outlook, surging, users } from './hydro.ts';
 import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, type Building, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones'; order?: 'close' | 'open' | 'keep' | 'spill'; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | `hold${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -43,7 +45,7 @@ export function tips(s: State): Tip[] {
     if (t) add({ id: 'dry', urg: 85, text: count(s, 'armory') ? 'Una torre no tiene munición' : 'Torre sin munición: nadie la fabrica', do: count(s, 'armory') ? 'Ver' : 'Armería', build: count(s, 'armory') ? undefined : 'armory', x: t.x, y: t.y });
   } else {
     let shut = -1; for (let i = 0; i < s.gate.length; i++) if (s.gate[i] >= 4) shut = i;
-    if (shut >= 0) add({ id: 'shut', urg: 45, text: 'Las puertas siguen cerradas: los carros dan un rodeo', do: 'Abrir puertas', order: 'open' });
+    if (shut >= 0 && !s.shut) add({ id: 'shut', urg: 60, text: 'Las puertas siguen cerradas: los carros dan un rodeo', do: 'Abrir puertas', order: 'open' });
   }
   if (s.unrest.stage >= 1) add({ id: 'unrest', urg: 40 + s.unrest.stage * 12, text: `${UNREST[s.unrest.stage].name}: ${UNREST[s.unrest.stage].text.toLowerCase()}`, do: 'Qué les pasa', panel: 'people' });
   for (const g of s.groups) {
@@ -54,11 +56,19 @@ export function tips(s: State): Tip[] {
   }
   for (const k of ['pump', 'purifier', 'bakery'] as Kind[]) if (!count(s, k)) add({ id: `lost${k}`, urg: 97, text: `No queda ninguna ${KIND[k].name.toLowerCase()} en pie`, do: 'Levantar otra', build: k });
   if (wd < 0.6) { const p = s.buildings.find((b) => b.kind === 'depot') ?? s.buildings.find((b) => b.kind === 'purifier'), r = p && trace(s, p).at(-1); add({ id: 'water', urg: wd < 0.25 ? 95 : 66, text: `Queda agua para ${hours(wd)}${r?.b && r.why ? `. ${KIND[r.b.kind].name}: ${r.why.toLowerCase()}` : ''}`, ...another(narrow(s, 'water')) }); }
-  if (fd < 0.7) add({ id: 'food', urg: fd < 0.3 ? 92 : 64, text: `Queda comida para ${hours(fd)}`, ...another(narrow(s, 'meals')) });
+  if (fd < 1) add({ id: 'food', urg: fd < 0.3 ? 92 : 64, text: `Queda comida para ${hours(fd)}`, ...another(narrow(s, 'meals')) });
   if (s.grid.ratio < 0.7) add({ id: 'light', urg: 62, text: s.blackout ? 'Apagón general' : `Luz solo para el ${Math.round(s.grid.ratio * 100)} %. Lo primero que se para es lo menos urgente`, do: 'Más luz', build: count(s, 'battery') < 4 ? 'battery' : 'turbine' });
   else if (max && s.battery < max * 0.12 && s.grid.solar < 1) add({ id: 'bat', urg: 50, text: 'La batería no llega al amanecer', do: 'Batería', build: 'battery' });
-  if (s.pond < 25 && s.sluice > 0) add({ id: 'pond', urg: 58, text: `La presa está al ${Math.round(s.pond)} %`, do: 'Cerrar compuerta', order: 'keep' });
-  else if (s.storm > 0 && s.pond > 85 && s.sluice < 2) add({ id: 'pond', urg: 70, text: 'La presa se va a desbordar', do: 'Abrir compuerta', order: 'spill' });
+  if (s.surge) {
+    // The sluices can only do so much. When they are all open, what is left is a wall along the bank.
+    const o = outlook(s), n = o.hit.length, when = surging(s) ? 'La riada ya está aquí' : `Llega una riada en ${hours((s.surge.from - s.tick) / DAY)}`;
+    if (n) { const up = s.canal.gate.some((g) => g < 2), b = s.buildings.find((q) => q.id === o.hit[0])!; add({ id: `surge${s.surge.from}${up}`, urg: 82, text: `${when} y ${n === 1 ? 'mojará un edificio' : `mojará ${n} edificios`}`, do: up ? 'Abrir compuertas' : 'Levantar un dique', order: up ? 'spill' : undefined, build: up ? undefined : 'wall', x: b.x, y: b.y }); }
+  } else {
+    const c = s.canal, r = [1, 2, 3].find((k) => c.level[k] < 28 && c.gate[k] > 0 && users(s, k, 'pump')), dam = c.level[0] < 25 && c.gate[0] > 0;
+    if (dam) add({ id: 'pond', urg: 58, text: `La presa está al ${Math.round(c.level[0])} %`, do: 'Cerrarla', order: 'hold0' });
+    else if (r) add({ id: `low${r}`, urg: 58, text: `${REACH[r].name}: solo un ${Math.round(c.level[r])} % de agua para las bombas`, do: 'Retener el agua', order: `hold${r}` });
+  }
+  const gone = lost(s); if (gone.length) add({ id: 'bridge', urg: 68, text: 'El agua se llevó un puente', do: 'Rehacerlo', order: 'bridge', x: X(gone[0]), y: Y(gone[0]) });
   const sludge = s.buildings.find((b) => has(b.stock, 'sludge') > 20);
   if (sludge && !count(s, 'digester')) add({ id: 'sludge', urg: 48, text: 'El lodo se acumula y va a enfermar a la gente', do: 'Digestor', build: 'digester', x: sludge.x, y: sludge.y });
   if (s.treasury < s.citizens.length * s.wage * 0.5) add({ id: 'cash', urg: 60, text: 'La caja no llega para los sueldos de mañana', do: 'Ajustar', panel: 'economy' });
@@ -77,8 +87,9 @@ export function goals(s: State): Goal[] {
   return [
     { id: 'gap', text: 'Cierra los dos huecos del muro', why: `En la playa y al norte.${soon}`, build: 'wall', done: gaps(s) === 0 || gaps(s) <= planned(s), x: X(GAPS[0]), y: Y(GAPS[0]) },
     { id: 'armory', text: 'Levanta una armería', why: 'Las torres tienen 14 disparos y nadie hace más.', build: 'armory', done: has2('armory', 1), x: 73, y: 60 },
+    { id: 'bakery', text: 'Levanta una segunda cocina', why: 'Con una no hay plato para todos: tira de reservas.', build: 'bakery', done: has2('bakery', 2) },
     { id: 'digester', text: 'Levanta un digestor', why: 'La depuradora deja lodo. Si rebosa, enferma a todos.', build: 'digester', done: has2('digester', 1) },
-    { id: 'pump', text: 'Pon una segunda bomba', why: 'En verano baja el canal y se pierde presión.', build: 'pump', done: has2('pump', 2), x: 72, y: 55 },
+    { id: 'pump', text: 'Pon una segunda bomba', why: 'Mejor en otro tramo: cada uno se seca por su cuenta.', build: 'pump', done: has2('pump', 2), x: 72, y: 55 },
     { id: 'green', text: 'Convierte tres edificios en vergel', why: 'Gastan menos, aguantan más y calman a la gente.', done: s.buildings.filter((b) => b.tier === 4).length >= 3 },
     { id: 'year', text: 'Aguanta un año entero', why: 'Veinticuatro días, con su invierno.', done: s.tick > DAY * 24 },
   ];

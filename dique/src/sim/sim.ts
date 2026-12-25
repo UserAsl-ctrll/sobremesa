@@ -1,10 +1,12 @@
 /** The heart: one step of time, and everything the player can order. No screen in sight. */
 import { DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, WALLS, type Bag, type Kind, type Res } from './data.ts';
 import { cannotUpgrade, heap, people, upgrade } from './agents.ts';
-import { batteryMax, foodDays, grid, pipes, prices, produce, water } from './economy.ts';
+import { batteryMax, foodDays, waterDays, grid, pipes, press, prices, produce } from './economy.ts';
+import { lost, river, surge } from './flood.ts';
 import { angry, beds, blockade, health, remember, society, zoneOf } from './society.ts';
 import { groups } from './groups.ts';
-import { CANAL, D, SEA, X, Y, add, at, float, get, has, isWater, note, say, spend, unregister, use, type Building, type Citizen, type State } from './state.ts';
+import { nextSize } from './hydro.ts';
+import { D, SEA, X, Y, add, at, float, get, has, isWater, note, say, spend, unregister, use, type Building, type Citizen, type State } from './state.ts';
 import { ruin, threats } from './threat.ts';
 import { dayOf, hourOf, seasonOf } from './time.ts';
 import { cannotPlace, person, place, newWorld } from './world.ts';
@@ -15,10 +17,11 @@ export function step(s: State) {
   s.tick++;
   const t = s.tick;
   grid(s);
-  water(s);
+  river(s); press(s);
   produce(s, () => 1);
   people(s);
   threats(s);
+  if (s.shut && !s.foes.length && t % 20 === 0) reopen(s);
   if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); groups(s); }
   if (t % 30 === 0) { staff(s); health(s); wear(s); passAway(s); }
   if (t % 60 === 0) for (let i = 0; i < N * N; i++) if (s.traffic[i]) s.traffic[i] = s.traffic[i] < 0.05 ? 0 : s.traffic[i] * 0.965;
@@ -31,6 +34,7 @@ export function step(s: State) {
 
 // ---------------------------------------------------------------- Who does what
 
+const TABLE: Kind[] = ['pump', 'purifier', 'greenhouse', 'bakery'];
 /** Hands go where the player asked; the rest fill the workplaces, first the ones with priority. */
 export function staff(s: State) {
   const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), wantB = s.crew.build, wantG = s.crew.guard;
@@ -40,14 +44,15 @@ export function staff(s: State) {
     while (k > n) { const c = l.filter((q) => q.job === j && !q.carry).pop(); if (!c) break; c.job = 'work'; c.act = 'idle'; c.path = []; c.task = null; k--; }
     while (k < n) { const c = l.find((q) => q.job === 'work' && !q.work) ?? l.find((q) => q.job === 'work'); if (!c) break; c.job = j; c.work = 0; if (c.act === 'work' || c.act === 'idle') { c.act = 'idle'; c.path = []; } k++; }
   }
-  const open = s.buildings.filter((b) => KIND[b.kind].slots && b.tier > 0 && b.mode === 'on').sort((a, b) => b.priority - a.priority || a.id - b.id);
+  // At the same priority, whatever puts water and food on the table goes first.
+  const rank = (b: Building) => b.priority * 2 + +TABLE.includes(b.kind), open = s.buildings.filter((b) => KIND[b.kind].slots && b.tier > 0 && b.mode === 'on').sort((a, b) => rank(b) - rank(a) || a.id - b.id);
   for (const c of l) if (c.work && (c.job !== 'work' || !open.some((b) => b.id === c.work))) c.work = 0;
   for (const b of open) {
     const have = l.filter((c) => c.work === b.id);
     for (let k = have.length; k < KIND[b.kind].slots; k++) {
       const idle = l.filter((q) => q.job === 'work' && !q.work);
       // With nobody free, an important place takes hands from a lesser one.
-      const c = idle.sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0] ?? (b.priority > 0 ? l.find((q) => q.work && get(s, q.work)!.priority < b.priority && (l.filter((z) => z.work === q.work).length > 1 || get(s, q.work)!.priority === 0)) : undefined);
+      const c = idle.sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0] ?? (b.priority > 0 ? l.find((q) => { const w = get(s, q.work); return w && rank(w) < rank(b) && (l.filter((z) => z.work === q.work).length > 1 || w.priority === 0 || (w.kind === 'market' && TABLE.includes(b.kind))); }) : undefined);
       if (!c) break;
       c.work = b.id; if (c.act === 'work') { c.act = 'idle'; c.path = []; }
     }
@@ -81,7 +86,9 @@ function dawn(s: State) {
   const d = dayOf(s), q = seasonOf(s), free = beds(s) - s.citizens.length;
   if ((d - 1) % 6 === 0 && d > 1) say(s, `Empieza ${SEASONS[q].name.toLowerCase()}`, 'info');
   if (q === 3 && next(s) < 0.3) storm(s);
-  if (free > 0 && s.legitimacy > 55 && foodDays(s) > 0.5 && s.unrest.stage < 3) {
+  // The thaw and the autumn rains bring the river down. The first one comes early and small.
+  if (d === 3) surge(s, 0.4, 220); else if (d > 5 && q % 2 === 0 && next(s) < 0.28) surge(s);
+  if (free > 0 && s.legitimacy > 55 && foodDays(s) > 1 && waterDays(s) > 0.6 && s.unrest.stage < 3) {
     const n = Math.min(free, 1 + int(s, s.legitimacy > 75 ? 3 : 2));
     for (let k = 0; k < n; k++) person(s, 62, 78);
     say(s, n === 1 ? 'Llega una persona nueva' : `Llegan ${n} personas nuevas`, 'good', 62, 78);
@@ -89,7 +96,7 @@ function dawn(s: State) {
   for (const [k, ok, text] of [['week', d > 7, 'Una semana en pie'], ['forty', s.citizens.length >= 40, 'Ya son cuarenta'], ['green', s.buildings.filter((b) => b.tier === 4).length >= 3, 'Tres vergeles'], ['year', d > 24, 'Un año entero']] as const) if (ok && !s.done.includes(k)) { s.done.push(k); say(s, `Logro: ${text}`, 'good'); }
 }
 export function storm(s: State) {
-  s.storm = DAY * 0.6;
+  s.storm = DAY * 0.6; surge(s, 0.35, Math.round(nextSize(s) * 0.7));
   say(s, 'Temporal: menos sol, más viento y mar brava', 'bad');
   // The surge reaches low ground near the sea unless there is a wall in front.
   for (const b of [...s.buildings]) for (let d = 1; d < 9; d++) {
@@ -102,9 +109,6 @@ export function storm(s: State) {
 // ---------------------------------------------------------------- Wear, growth and loss
 
 function wear(s: State) {
-  // An open sluice washes the sludge away; a full dam spills over what stands by the canal.
-  if (s.sluice === 2) for (const b of s.buildings) if (has(b.stock, 'sludge') > 0) use(s, b.stock, 'sludge', 0.35);
-  if (s.pond >= 100 && s.sluice < 2 && s.storm > 0) for (const b of s.buildings) if (b.tier > 0 && s.ground[at(b.x, b.y - 1)] === CANAL) { b.hp = Math.max(1, b.hp - 5); if (next(s) < 0.2) { float(s, b.x, b.y, 'Inundación', 'bad'); say(s, 'El canal se desborda: abre la compuerta', 'bad', b.x, b.y); } }
   const growth = SEASONS[seasonOf(s)].growth, k = 30 / DAY;
   for (const b of [...s.buildings]) {
     if (b.kind === 'pile') { if (Object.values(b.stock).every((n) => n < 0.01)) { s.buildings.splice(s.buildings.indexOf(b), 1); unregister(s, b); } continue; }
@@ -149,6 +153,16 @@ export function lay(s: State, what: 'road' | 'wall' | 'gate' | 'raze', i: number
   s.works.push({ id: s.id++, what, i, tier, by: 0 });
   return '';
 }
+/** Shuts every gate while the danger lasts, and opens them again as they were. */
+export function shutAll(s: State) {
+  s.shut ??= []; for (let i = 0; i < N * N; i++) if (s.gate[i] && s.gate[i] < 4) { s.shut.push([i, s.gate[i]]); s.gate[i] = 4; D(s).dirty.add(i); }
+}
+export function reopen(s: State) {
+  for (const [i, v] of s.shut ?? []) if (s.gate[i] === 4) { s.gate[i] = v; D(s).dirty.add(i); }
+  if (s.shut?.length) say(s, 'Pasó el peligro: se abren las puertas', 'good'); s.shut = null;
+}
+/** Puts back the bridges the water took. */
+export function rebridge(s: State) { for (const i of lost(s)) lay(s, 'road', i, 2); }
 /** Gate tiles next to each other are one gate. */
 export function setGate(s: State, i: number, v: number) {
   const seen = new Set<number>(), go = [i];
@@ -210,7 +224,7 @@ const dense = (l: number[]) => { const a = new Float32Array(N * N); for (let k =
 export function save(s: State): string {
   const o: Record<string, unknown> = { ...s, floats: [] };
   for (const k of ARRAYS) o[k] = pack(s[k]);
-  o.wallHp = sparse(s.wallHp); o.traffic = sparse(s.traffic);
+  o.wallHp = sparse(s.wallHp); o.flood = sparse(s.flood); o.traffic = sparse(s.traffic);
   return JSON.stringify(o);
 }
 export function load(text: string): State {
@@ -218,6 +232,8 @@ export function load(text: string): State {
   if (o?.v !== 1 || !Array.isArray(o.elev) || !Array.isArray(o.citizens)) throw new Error('Esto no es una partida de Dique');
   for (const k of ARRAYS) o[k] = unpack(o[k]);
   o.wallHp = dense(o.wallHp); o.traffic = dense(o.traffic);
+  // Games saved before the canal had four basins.
+  o.canal ??= { level: [o.pond ?? 70, 60, 60, 60], gate: [o.sluice ?? 1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] }; o.surge ??= null; o.surges ??= 0; o.shut ??= null; delete o.pond; delete o.sluice; o.flood = dense(o.flood ?? []);
   // Games saved before groups existed.
   o.groups ??= []; o.quiet ??= {}; o.forced ??= -DAY * 9; for (const c of o.citizens) c.group ??= 0;
   return o as State;

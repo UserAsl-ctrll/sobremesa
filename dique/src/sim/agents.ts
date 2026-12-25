@@ -19,7 +19,7 @@ export function walk(s: State, m: Mover | Barge, who: Walker, pace = 1): boolean
   if (c === Infinity) { m.path = []; m.moving = false; return false; }
   const here = at(Math.round(m.x), Math.round(m.y)), r = who === 'boat' ? 1 : Math.min(s.road[here], 5), d = D(s);
   let v = (who === 'boat' ? 0.09 : ROADS[r].speed) * pace;
-  if (who !== 'boat') { if (r < 2) v /= Math.sqrt(SEASONS[seasonOf(s)].mud); if (d.crowd[i] > 3) v *= 0.6; if (d.block[i]) v *= 0.25; }
+  if (who !== 'boat') { if (r < 2) v /= Math.sqrt(SEASONS[seasonOf(s)].mud); if (d.crowd[i] > 3) v *= 0.6; if (d.block[i]) v *= 0.25; if (s.flood[here] > 0.05) v /= 1 + s.flood[here] * 5; }
   const dx = tx - m.x, dy = ty - m.y, l = Math.hypot(dx, dy);
   // Which way they face on screen: right is east or south-east.
   if (Math.abs(dx - dy) > 0.2) m.face = dx - dy > 0 ? 1 : -1;

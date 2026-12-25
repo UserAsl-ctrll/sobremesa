@@ -49,6 +49,7 @@ const make: Record<Kind, (p: P, t: number, w: number, d: number) => Part[]> = {
   market: (p) => { p.add({ u: 1, v: 1, z: 0, w: 46, d: 30, h: 1, c: C.raw, r: 3, worn: 2 }); const a = box(p, 3, 3, 1, 18, 16, 18, C.amber, [door('L', 5), visor('R', 2, 9, 11)], 4); solar(p, 4, 4, 19, 16, 13, 4); for (const [u, c] of [[23, C.orange], [35, C.water]] as [number, RGB][]) { p.add({ u, v: 8, z: 1, w: 11, d: 6, h: 6, c: C.wood }); awning(p, u, 11, 11, c); p.leaves(u + 3, 12, 9, 2.2); p.leaves(u + 7, 12, 9, 2, [rgb('#A8432C'), rgb('#D3602F'), rgb('#EB8A3E'), rgb('#F5B25C')]); } crate(p, 4, 22, 1); crate(p, 11, 23, 1, 5); barrel(p, 40, 22, C.water, 1); return [a]; },
   clinic: (p, t) => { const a = box(p, 2, 2, 0, 27, 27, 24, C.white, [visor('L', 4, 15, 18), door('L', 9), visor('R', 5, 15, 15), port('R', 9, 5)], 7), cr = (z: number) => p.add({ u: 9, v: 9, z, w: 13, d: 13, h: 1, c: C.white, top: (x, y) => ((x > 4 && x < 8 && y > 0 && y < 12) || (y > 4 && y < 8 && x > 0 && x < 12) ? C.red : null) }); if (t > 2) solar(p, 14, 5, 24, 13, 20, 4); else cr(24); p.add({ u: 13, v: 29, z: 13, w: 7, d: 0.6, h: 7, c: C.red, r: 0 }); unit(p, 5, 6, 24); return [a]; },
   solar: (p) => { for (const v of [1, 16]) solar(p, 1, v, 0, 30, 13, 7); p.leaves(3, 29, 1, 2.4); p.leaves(29, 15, 1, 2); return []; },
+  mill: (p) => { p.add({ u: 1, v: 2, z: 0, w: 14, d: 28, h: 3, c: C.conc, r: 2, worn: 2 }); for (const v of [5, 25]) { p.line(3, v, 3, 8, v, 19, C.wood2, 2); p.line(13, v, 3, 8, v, 19, C.wood2, 2); } p.add({ u: 7, v: 4, z: 19, w: 3, d: 24, h: 2, c: C.wood }); box(p, 3, 22, 3, 10, 8, 9, C.white, [vent('L', 2, 2)], 2); return []; },
   turbine: (p) => { p.add({ u: 4, v: 4, z: 0, w: 8, d: 8, h: 4, c: C.conc, r: 2, worn: 2 }); p.add({ u: 7, v: 7, z: 4, w: 2, d: 2, h: 34, c: C.white }); p.add({ u: 6, v: 7, z: 38, w: 4, d: 3, h: 3, c: C.white, r: 1 }); return []; },
   battery: (p) => { box(p, 2, 2, 0, 12, 12, 15, C.slate, [{ f: 'L', a: 3, z: 4, w: 2, h: 8, c: rgb('#9FD66E'), lit: rgb('#B9F08A') }, { f: 'L', a: 7, z: 4, w: 2, h: 8, c: rgb('#9FD66E'), lit: rgb('#B9F08A') }, hazard('R', 2, 0, 8)], 3); return []; },
   generator: (p) => { p.add({ u: 1, v: 1, z: 0, w: 30, d: 30, h: 2, c: C.conc, r: 2, worn: 2 }); const a = box(p, 3, 6, 2, 19, 19, 15, C.orange, [vent('L', 3, 4, 12), hazard('R', 2, 0, 15)], 4); p.add({ u: 24, v: 5, z: 2, w: 4, d: 4, h: 27, c: C.slate, r: 2 }); barrel(p, 24, 14, C.amber, 2); barrel(p, 24, 21, C.slate, 2); return [a]; },
@@ -82,6 +83,14 @@ export function scaffold(p: P, w: number, d: number, q: number, body = true) {
   for (const [x, y] of [[0, 0], [W - 2, 0], [0, H - 2], [W - 2, H - 2], [W >> 1, H - 2], [W - 2, H >> 1]]) p.add({ u: x, v: y, z: 0, w: 1, d: 1, h: h + 4, c: C.wood });
   for (const z of [9, h]) { p.add({ u: 0, v: H - 3, z, w: W, d: 3, h: 1, c: C.wood }); p.add({ u: W - 3, v: 0, z, w: 3, d: H, h: 1, c: C.wood }); }
   p.line(1, H - 1, 0, W >> 1, H - 1, h, C.amber); crate(p, W - 9, H - 9, h + 1, 4);
+}
+/** A sluice across the canal: two piers, a beam and a plate that goes up as it opens. The bed is at 0 and the brim at 9. */
+export function sluice(p: P, open: number) {
+  const plate = rgb('#EFA522'), z = open * 8;
+  for (const v of [-5, 47]) p.add({ u: 8, v, z: 0, w: 8, d: 6, h: 35, c: C.conc, r: 1, worn: 2, marks: [hazard('R', 0, 28, 6, 4), hazard('L', 0, 28, 8, 4)] });
+  p.add({ u: 11, v: 1, z, w: 2, d: 46, h: 14, c: plate, side: (a, y) => (y < 4 ? ((a + y) % 8 < 4 ? rgb('#E8B023') : rgb('#33302E')) : a % 9 === 0 || y === 13 ? shade(plate, 0.62) : null) });
+  for (const v of [12, 34]) p.add({ u: 11, v, z: z + 14, w: 1, d: 2, h: 22 - z, c: C.dark });
+  p.add({ u: 9, v: -5, z: 35, w: 6, d: 58, h: 3, c: C.orange, r: 1 }); p.add({ u: 10, v: 20, z: 38, w: 4, d: 8, h: 5, c: C.slate, r: 1 });
 }
 /** A stretch of wall joined to its neighbours: bits are north, east, south, west. */
 export function wall(p: P, t: number, join: number, gate: number, hurt: number) {

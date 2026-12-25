@@ -30,7 +30,7 @@ export interface Ask {
   /** The way to get it done. */
   do: Way | ((s: State) => Way);
 }
-interface Way { text: string; build?: Kind | 'wall'; panel?: 'economy' | 'people' | 'zones' }
+interface Way { text: string; build?: Kind | 'wall'; panel?: 'economy' | 'people' | 'zones' | 'canal' }
 const more = (r: 'water' | 'meals') => (s: State): Way => { const k = narrow(s, r); return { text: `Construir ${KIND[k].name.toLowerCase()}`, build: k }; };
 const pct = (v: number) => `${Math.round(v * 100)} %`, whole = (v: number) => String(Math.round(v)), up = (s: State, l: Kind[]) => s.buildings.filter((b) => b.tier > 0 && l.includes(b.kind)).length;
 const sludge = (s: State) => s.buildings.reduce((n, b) => (b.kind === 'purifier' ? Math.max(n, has(b.stock, 'sludge')) : n), 0);
@@ -60,6 +60,7 @@ export const ASKS: Record<AskId, Ask> = {
   force: { text: () => 'que no vuelvas a mandar a la guardia', now: (s, g) => +(!g || s.forced > g.since), full: () => 0, half: (n) => n, low: true, pact: true, days: 1, show: whole, do: { text: 'Ver a la gente', panel: 'people' } },
   beds: { text: (n) => `${n} camas`, now: beds, full: (s) => s.citizens.length, half: (n) => n - 3, days: 2.5, show: whole, do: { text: 'Más viviendas', build: 'habitat' } },
   clean: { fits: (s) => sludge(s) > 25, text: (n) => `menos de ${n} de lodo en la depuradora`, now: sludge, full: () => 15, half: () => 25, low: true, days: 2.5, show: whole, do: { text: 'Construir digestor', build: 'digester' } },
+  dam: { fits: (s) => s.canal.level[0] > 60, text: (n) => `que la presa no pase del ${n} %`, now: (s) => s.canal.level[0], full: () => 60, half: () => 80, low: true, pact: true, days: 1.5, show: (v) => `${Math.round(v)} %`, do: { text: 'Ver el canal', panel: 'canal' } },
   kits: { text: (n) => `${n} botiquines guardados`, now: (s) => s.buildings.reduce((n, b) => n + has(b.stock, 'medkits'), 0), full: () => 3, half: () => 2, days: 2.5, show: whole, do: { text: 'Clínica', build: 'clinic' } },
 };
 

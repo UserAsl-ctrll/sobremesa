@@ -3,7 +3,8 @@ import { N, ROADS, SEASONS } from './data.ts';
 import { D, X, Y, at, inside, isWater, type State } from './state.ts';
 import { hourOf, seasonOf } from './time.ts';
 
-const g = new Float32Array(N * N), stamp = new Uint32Array(N * N), from = new Int32Array(N * N), heap: number[] = [], key = new Float32Array(N * N);
+// 64 bits on purpose: with 32, rounding made a long way look shorter than itself and the search never ended.
+const g = new Float64Array(N * N), stamp = new Uint32Array(N * N), from = new Int32Array(N * N), heap: number[] = [], key = new Float64Array(N * N);
 let run = 0;
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1];
 
@@ -35,7 +36,7 @@ export function cost(s: State, i: number, who: Walker, season = SEASONS[seasonOf
   if (who === 'boat') return isWater(s, i) ? 1 : Infinity;
   const r = s.road[i];
   if (isWater(s, i) && r !== 4) return Infinity;
-  if (who === 'foe') return (d.occ[i] ? 14 : 1) + (s.wallHp[i] > 0 && s.gate[i] !== 1 && s.gate[i] !== 2 ? 6 + s.wallHp[i] / 12 : 0);
+  if (who === 'foe') return (d.occ[i] ? 14 : 1) + s.flood[i] * 10 + (s.wallHp[i] > 0 && s.gate[i] !== 1 && s.gate[i] !== 2 ? 6 + s.wallHp[i] / 12 : 0);
   if (d.occ[i]) return Infinity;
   if (s.wallHp[i] > 0 && (!s.gate[i] || gateShut(s, i))) return Infinity;
   let c: number = ROADS[r].cost;
@@ -43,10 +44,29 @@ export function cost(s: State, i: number, who: Walker, season = SEASONS[seasonOf
   if (who === 'cart' && r === 5) return Infinity;
   if (who === 'cart' && r === 0) c *= 2.5;
   if (s.gate[i] === 2) c += 3;
-  return c + d.crowd[i] * 0.35 + d.block[i] * 40;
+  return c + s.flood[i] * 25 + d.crowd[i] * 0.35 + d.block[i] * 40;
 }
 export function climb(s: State, a: number, b: number): number { return Math.abs(s.elev[a] - s.elev[b]); }
 
+/** Whether a building here would leave a corner nobody can get out of, or a house, its own or a neighbour's, with no way in. */
+export function boxes(s: State, x: number, y: number, w: number, h: number): boolean {
+  const inn = (i: number) => X(i) >= x && X(i) < x + w && Y(i) >= y && Y(i) < y + h, free = (i: number) => !inn(i) && cost(s, i, 'person') < Infinity, ok = new Set<number>();
+  for (let v = y - 1; v <= y + h; v++) for (let u = x - 1; u <= x + w; u++) {
+    const from = at(u, v); if (!inside(u, v) || !free(from) || ok.has(from)) continue;
+    const seen = new Set([from]), go = [from];
+    while (go.length && seen.size < 90) { const i = go.pop()!; for (let k = 0; k < 4; k++) { const a = X(i) + DX[k], b = Y(i) + DY[k], j = at(a, b); if (!inside(a, b) || seen.has(j) || !free(j)) continue; const up = climb(s, i, j); if (up > 2 && !(up < 6 && (s.road[i] === 5 || s.road[j] === 5))) continue; seen.add(j); go.push(j); } }
+    if (seen.size < 90) return true;
+    for (const i of seen) ok.add(i);
+  }
+  if (!ok.size) return true;
+  const next = new Set<number>(); for (let v = y - 1; v <= y + h; v++) for (let u = x - 1; u <= x + w; u++) if (inside(u, v)) next.add(D(s).occ[at(u, v)]);
+  for (const id of next) {
+    const b = D(s).byId.get(id); if (!b) continue; let door = false;
+    for (let k = 0; k < b.w && !door; k++) door = free(at(b.x + k, b.y - 1)) || free(at(b.x + k, b.y + b.h)); for (let k = 0; k < b.h && !door; k++) door = free(at(b.x - 1, b.y + k)) || free(at(b.x + b.w, b.y + k));
+    if (!door) return true;
+  }
+  return false;
+}
 /** From (sx, sy) to any tile touching the rectangle. With `into`, to the tile itself. Null when there is no way. */
 export function route(s: State, sx: number, sy: number, x: number, y: number, w: number, h: number, who: Walker = 'person', into = false): number[] | null {
   const start = at(Math.round(sx), Math.round(sy)), season = SEASONS[seasonOf(s)], min = who === 'boat' || who === 'foe' ? 1 : 0.55;

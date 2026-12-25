@@ -3,23 +3,21 @@ import { DAY, KIND, RES, RES_INFO, SEASONS, TIERS, type Kind, type Recipe, type 
 import { add, at, float, get, has, make, move, note, say, total, use, type Building, type Cart, type Citizen, type State, type Task } from './state.ts';
 import { seasonOf, sunOf } from './time.ts';
 import { noise } from './rng.ts';
+import { WET, depthAt, millOf, soil, waterOf } from './hydro.ts';
 
 export const runs = (b: Building) => b.tier > 0 && b.mode === 'on';
 export const produces = (b: Building, r: Res) => !!KIND[b.kind].recipes?.some((q) => q.out[r]);
 const OUT_CAP = 40, BATTERY = 3500;
+/** What a greenhouse gains when all of it stands on good soil. */
+export const SOIL = 0.35;
 
 // ---------------------------------------------------------------- Light
 
 export const windOf = (s: State) => Math.min(1.3, SEASONS[seasonOf(s)].wind * (0.45 + noise(s.tick / 260, 1, s.seed % 91) * 0.8) + (s.storm > 0 ? 0.4 : 0));
-/** What reaches the pumps: a full dam gives all of it, an empty one a third. */
-export const waterOf = (s: State) => 0.35 + 0.65 * Math.min(1, s.pond / 35);
-export const SLUICE = [{ name: 'Cerrada', out: 6 }, { name: 'A medias', out: 32 }, { name: 'Abierta', out: 72 }] as const;
-/** Points a day the river brings in and what leaves. */
-export const river = (s: State) => ({ in: 40 * SEASONS[seasonOf(s)].water + (s.storm > 0 ? 60 : 0), out: SLUICE[s.sluice].out + s.buildings.filter((b) => b.kind === 'pump' && b.eff > 0).length * 4 });
-export function water(s: State) {
-  const r = river(s); s.pond = Math.max(0, Math.min(100, s.pond + (r.in - r.out) / DAY));
+/** How hard the pumps push against everything that drinks from the pipes. */
+export function press(s: State) {
   let lift = 0, thirst = 0;
-  for (const b of s.buildings) if (runs(b)) { if (b.kind === 'pump') lift += b.staff ? b.power * waterOf(s) * TIERS[b.tier].eff : 0; else if (PIPED.has(b.kind)) thirst++; }
+  for (const b of s.buildings) if (runs(b)) { if (b.kind === 'pump') lift += b.staff ? b.power * waterOf(s, b) * TIERS[b.tier].eff : 0; else if (PIPED.has(b.kind)) thirst++; }
   s.head += (Math.min(1, lift / Math.max(1, thirst * 0.08)) - s.head) * 0.02;
 }
 const PIPED = new Set(['purifier', 'greenhouse', 'bakery', 'clinic', 'depot', 'habitat', 'market']);
@@ -41,6 +39,7 @@ export function grid(s: State) {
   let solar = 0, air = 0, demand = 0;
   for (const b of s.buildings) {
     if (runs(b) && b.kind === 'solar') solar += KIND.solar.gen! * sun * (b.cond / 100) * TIERS[b.tier].eff;
+    else if (runs(b) && b.kind === 'mill') { b.eff = millOf(s, b); air += KIND.mill.gen! * b.eff * TIERS[b.tier].eff; }
     else if (runs(b) && b.kind === 'turbine') air += KIND.turbine.gen! * wind * TIERS[b.tier].eff;
     else if (runs(b) && b.tier >= 3 && b.kind !== 'battery') solar += b.w * b.h * 0.35 * sun;
     demand += powerNeed(s, b);
@@ -85,12 +84,12 @@ export function produce(s: State, slow: (id: number) => number) {
     const lack = (Object.keys(q.in) as Res[]).find((r) => has(b.stock, r) < q.in[r]!), full = (Object.keys(q.out) as Res[]).find((r) => r !== 'sludge' && has(b.stock, r) >= OUT_CAP);
     // Machines keep turning slowly while whoever runs them is out for lunch.
     const labor = !k.slots ? 1 : b.staff ? 0.35 + 0.65 * Math.min(1, b.present / k.slots) : 0, light = b.recipe === 1 || !k.power ? 1 : b.power;
-    b.why = lack ? `Falta ${RES_INFO[lack].name.toLowerCase()}` : full ? `Lleno de ${RES_INFO[full].name.toLowerCase()}` : light < 0.15 ? 'Sin luz' : labor === 0 ? 'Sin nadie' : '';
+    b.why = depthAt(s, b) > WET ? 'Inundado' : lack ? `Falta ${RES_INFO[lack].name.toLowerCase()}` : full ? `Lleno de ${RES_INFO[full].name.toLowerCase()}` : light < 0.15 ? 'Sin luz' : labor === 0 ? 'Sin nadie' : '';
     if (b.why) { b.eff = 0; continue; }
     let e = labor * light * TIERS[b.tier].eff * b.throttle * slow(b.id);
     if (PIPED.has(b.kind)) e *= 0.45 + 0.55 * pressure(s, b);
-    if (b.kind === 'greenhouse') e *= season.growth;
-    if (b.kind === 'pump') e *= waterOf(s);
+    if (b.kind === 'greenhouse') e *= season.growth * (1 + SOIL * soil(s, b.x, b.y, b.w, b.h));
+    if (b.kind === 'pump') e *= waterOf(s, b);
     b.eff = e; b.cycle += e / q.ticks;
     if (b.cycle < 1) continue;
     b.cycle -= 1;

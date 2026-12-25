@@ -51,6 +51,40 @@ pide → contestas → promesa → cumplida (o trato, que debe durar tres días)
 
 Medido con robots, 12 partidas de 13 días con el muro cerrado: sin contestar nunca, 168 muertes y 56 % de apoyo; prometiendo y cumpliendo, 119 y 73 %.
 
+## El agua
+
+`hydro.ts` calcula y `flood.ts` moja. El canal baja en cuatro tramos (`REACH`), cada uno con su nivel y su compuerta: cerrada, a medias o abierta.
+
+```
+río → presa → tramo alto → medio → bajo → mar
+        si un tramo se llena, el agua sale por la orilla y corre por el suelo
+```
+
+- **Una riada se anuncia.** `outlook` la ensaya en una copia de la partida y dice qué edificios mojará con las compuertas como están. El aviso trae el botón que lo arregla.
+- **El agua busca lo bajo.** La paran los muros, las puertas cerradas y los edificios: un muro en la orilla es un dique.
+- **Lo que hace al pasar:** gasta edificios, echa a perder comida, enferma a quien pilla dentro y arranca los puentes de madera (`BRIDGE`).
+- **Y lo que deja:** barro. Un invernadero sobre barro da más, y la tierra se cansa con el uso.
+- **Noria:** da luz mientras su tramo corra. Con la compuerta cerrada, se para.
+
+Edificios dañados por una riada, media de 3 partidas:
+
+| Tamaño | Sin hacer nada | Todo cerrado | Todo abierto |
+|---|---|---|---|
+| 220, la primera | 1,3 | 1,0 | 0 |
+| 345 | 2,3 | 4,3 | 0 |
+| 525 | 6 | 8 | 2 |
+| 900, la mayor | 11 | 13 | 7,3 |
+
+## Aguantar el año
+
+Un robot que sigue los consejos del juego, 12 partidas de 25 días (el año tiene 24): 8 llegan al final, 5 de 6 sin ataques y 3 de 6 con ellos. Se pierden entre 20 y 51 personas, sobre todo por sed y fiebre: el margen es estrecho.
+
+Tres reglas lo sostienen:
+
+- **Nada se construye tapando el paso** (`boxes`, en `path.ts`): ni una calle, ni un rincón, ni la puerta del vecino.
+- **A igual prioridad, las manos van primero al agua y a la comida.**
+- **Las puertas que se cierran por un ataque se abren solas al acabar.**
+
 ## La amenaza se cambia entera
 
 `threat.ts` define `ThreatAdapter` (`spawnVectors`, `attractionSignals`, `attackProfiles`, `onImpact`). Lo que hay ahora son muñecos de prueba de alambre. `useThreat(otro)` los sustituye sin tocar nada más.
@@ -58,11 +92,10 @@ Medido con robots, 12 partidas de 13 días con el muro cerrado: sin contestar nu
 ## Simplificado a propósito en esta entrega
 
 - El agua cruda va por tubería invisible, según la presión. Todo lo demás se lleva a mano, en carro o en gabarra.
-- El canal es un depósito con tres posiciones de compuerta, no agua que corre casilla a casilla.
+- Dentro de un tramo del canal el nivel es el mismo en todas partes. Fuera de él, el agua sí corre casilla a casilla.
 - Hay una ruta de gabarras, entre el muelle y la cantera.
 - El enfado sale de cada persona. Los grupos no pelean entre ellos: compiten por lo mismo, tus manos y tu caja.
 
 ## Entrega 2
 
-1. **Agua de verdad:** esclusas por tramo, riadas que arrancan puentes, cultivos que se inundan.
-2. **Barcos con ruta:** varias paradas, cola en el muelle, carga elegida por parada.
+1. **Barcos con ruta:** varias paradas, cola en el muelle, carga elegida por parada.

@@ -30,6 +30,19 @@ export function slope(s: State, x: number, y: number, a: number, b: number): num
   return z;
 }
 
+/** A tile of moving water, `h` pixels above its bed. Where the bank in front is higher, the bank hides its edge. */
+const sheets = new Map<string, HTMLCanvasElement>();
+export function sheet(view: View, x: number, y: number, h: number, bank: number, mud: boolean): HTMLCanvasElement {
+  const iso = view === 'iso', cut = Math.max(0, LIFT - h), key = [view, x & 3, y & 3, bank && cut, bank, mud].join(), old = sheets.get(key); if (old) return old;
+  const c = canvas(iso ? 32 : 16, 16), g = c.getContext('2d')!, tone = mud ? [rgb('#4FA3AE'), rgb('#69B8BC'), rgb('#A4DAD2')] : RUN;
+  for (let v = 0; v < 16; v++) for (let u = 0; u < 16; u++) {
+    if (iso && ((bank & 4 && v + cut > 15) || (bank & 2 && u + cut > 15))) continue;
+    const U = (x & 3) * 16 + u, V = (y & 3) * 16 + v, f = noise(U / 11, V / 2.6, 6), rim = !mud && ((bank & 1 && v < 2) || (bank & 4 && v + (iso ? cut : 0) > 13)), q = rim ? (hash(U, V, 5) > 0.4 ? FOAM : RUN[2]) : tone[f > 0.66 ? 2 : f > 0.4 ? 1 : 0];
+    g.fillStyle = `rgb(${q[0]},${q[1]},${q[2]})`; if (iso) g.fillRect(15 + u - v, (u + v) >> 1, 2, 1); else g.fillRect(u, v, 1, 1);
+  }
+  if (sheets.size > 600) sheets.clear(); sheets.set(key, c); return c;
+}
+
 export function piece(s: State, view: View, cx: number, cy: number, season: number): HTMLCanvasElement {
   const iso = view === 'iso', [ox, oy] = pieceAt(view, cx, cy), W = iso ? PIECE_W : 256, H = iso ? PIECE_H : 256, c = canvas(W, H), g = c.getContext('2d')!, im = g.createImageData(W, H), px = new Uint32Array(im.data.buffer), far = shore(s);
   const pack = (q: RGB) => (255 << 24) | (Math.min(255, q[2]) << 16) | (Math.min(255, q[1]) << 8) | Math.min(255, q[0] | 0);
@@ -48,6 +61,8 @@ export function piece(s: State, view: View, cx: number, cy: number, season: numb
           const edge = d - 0.5; if (edge < 0.16 || (edge > 0.62 && edge < 0.72 && h > 0.35)) return FOAM;
           const t = d + (noise((U - V) / 26, (U + V) / 9, 8) - 0.5) * 2.2; return t < 1.3 ? SHOAL : t < 2.3 ? mix(SHOAL, MID, 0.55) : t < 4.2 ? MID : t < 8 ? DEEP : ABYSS;
         }
+        // The bed of the canal; how much water runs over it changes all the time, so draw.ts lays it on top.
+        if (e > 0) { const c = Math.floor(U / 6 + (Math.floor(V / 5) % 2) * 0.5), b = shade(STONE, 0.5 + hash(c, Math.floor(V / 5), 8) * 0.14); return V % 5 === 0 || (U + (Math.floor(V / 5) % 2) * 3) % 6 === 0 ? shade(STONE, 0.4) : mix(b, rgb('#3F6B5E'), noise(U / 9, V / 9, 3) * 0.55); }
         const f = noise(U / 11, V / 2.6, 6), rim = (v < 2 && G(n[0]) < CANAL) || (v > 13 && G(n[2]) < CANAL); if (rim) return h > 0.4 ? FOAM : RUN[2];
         if (E(n[3]) > e && G(n[3]) >= CANAL && u < 5 + h * 5) return h > 0.3 ? FOAM : FALL[1];
         return RUN[f > 0.66 ? 2 : f > 0.4 ? 1 : 0];
@@ -87,7 +102,7 @@ export function piece(s: State, view: View, cx: number, cy: number, season: numb
     // The drop in front: rock with a lip of grass, blocks on the quay, or falling water.
     for (const right of [false, true]) {
       const j = n[right ? 1 : 2], ramp = j >= 0 && s.road[j] > 0 && s.road[j] < 4, both = ramp && r > 0 && r < 4, drop = (e - E(j)) * LIFT + (ramp && !both && e >= E(j) ? LIFT : 0); if (j < 0 || drop <= 0) continue;
-      const fall = wet && s.ground[j] >= CANAL, built = k === PAVE || r === 4 || ((k === CANAL || s.ground[j] === CANAL) && !fall), base = (right ? y : x) * 16;
+      const fall = wet && s.ground[j] >= CANAL && e === 0, built = k === PAVE || r === 4 || ((k === CANAL || s.ground[j] === CANAL) && !fall), base = (right ? y : x) * 16;
       for (let a = 0; a < 16; a++) {
         const u = right ? 15 : a, v = right ? a : 15, zz = r && r < 4 ? Math.round((slope(s, x, y, (u - 7.5) / 16, (v - 7.5) / 16) - e) * LIFT) : 0, X = (x - y) * 16 + u - v, Y = (x + y) * 8 - 8 + ((u + v) >> 1) - e * LIFT + 1, A = base + a, lip = k === 1 ? 0 : 2 + Math.floor(hash(A >> 1, i, 3) * 5);
         

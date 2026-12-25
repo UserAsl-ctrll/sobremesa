@@ -1,5 +1,6 @@
 /** The land, and the outpost already living on it when you arrive. */
 import { DAY, KIND, N, NAMES, WALLS, ZONES, type Bag, type Kind } from './data.ts';
+import { boxes } from './path.ts';
 import { hash, int, next, noise } from './rng.ts';
 import { CANAL, D, FERTILE, PAVE, ROCK, RUINS, SEA, at, isWater, register, type Building, type Citizen, type State } from './state.ts';
 
@@ -52,7 +53,7 @@ export function blank(seed: number): State {
     treasury: 900, tax: 0.12, subsidy: 0, cap: 2, wage: 9, crew: { haul: 9, build: 3, guard: 3 },
     policy: ZONES.map(() => ({ curfew: false, ration: 0 as const, tax: 0, repair: 1 })),
     battery: 6000, grid: { supply: 0, demand: 0, solar: 0, wind: 0, burn: 0, ratio: 1 },
-    pond: 70, sluice: 1, head: 1,
+    canal: { level: [70, 60, 60, 60], gate: [1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] }, flood: new Float32Array(n), head: 1, surge: null, surges: 0, shut: null,
     storm: 0, blackout: 0, seasonShift: 0, autoWaves: true, nextWave: DAY * 4.9, waveSize: 5, alarm: 0, wave: null,
     unrest: { stage: 0, share: 0, hold: 0, site: -1, calm: 0 }, legitimacy: 70, groups: [], quiet: {}, forced: -DAY * 9,
     made: {}, used: {}, cashIn: 900, cashOut: 0, flowIn: {}, flowOut: {}, dead: 0, born: 0,
@@ -69,17 +70,20 @@ export function cannotPlace(s: State, kind: Kind, x: number, y: number, turned =
   for (let v = y - 1; v <= y + k.h; v++) for (let u = x - 1; u <= x + k.w; u++) {
     const i = at(u, v), in_ = u >= x && u < x + k.w && v >= y && v < y + k.h;
     if (k.needs === 'water' && !in_ && isWater(s, i)) near = true;
+    if (k.needs === 'canal' && !in_ && s.ground[i] === CANAL && s.elev[i] > 0) near = true;
     if (!in_) continue;
     if (isWater(s, i)) return 'Aquí hay agua';
     if (d.occ[i]) return 'Ya hay un edificio';
+    if (s.flood[i] > 0.1) return 'Está inundado';
     if (s.wall[i]) return 'Ya hay un muro';
-    if (s.road[i] >= 2) return 'Taparía la calle';
+    if (s.road[i]) return 'Taparía la calle';
     if (k.needs === 'rock' && s.ground[i] === ROCK) near = true;
     if (k.needs === 'ruins' && s.ground[i] === RUINS) near = true;
     lo = Math.min(lo, s.elev[i]); hi = Math.max(hi, s.elev[i]);
   }
   if (hi - lo > 1) return 'Demasiada pendiente';
-  return near ? '' : k.needs === 'water' ? 'Tiene que tocar el agua' : k.needs === 'rock' ? 'Tiene que ir sobre roca' : 'Tiene que ir sobre ruinas';
+  if (near && boxes(s, x, y, k.w, k.h)) return 'No dejaría pasar a la gente';
+  return near ? '' : k.needs === 'water' ? 'Tiene que tocar el agua' : k.needs === 'canal' ? 'Tiene que tocar el canal' : k.needs === 'rock' ? 'Tiene que ir sobre roca' : 'Tiene que ir sobre ruinas';
 }
 
 export function place(s: State, kind: Kind, x: number, y: number, tier = 0, turned = false): Building {

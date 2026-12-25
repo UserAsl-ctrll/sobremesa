@@ -6,7 +6,7 @@ const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? import.meta.ur
 const page = 'file://' + fileURLToPath(new URL('../../assets/dique/index.html', import.meta.url)), pics = process.argv[2], bad = [];
 const sizes = [[320, 568, 2], [360, 740, 3], [390, 844, 3], [820, 1180, 2]], b = await chromium.launch();
 async function run([w, h, d]) {
-  const name = `${w}x${h}`, no = (t) => bad.push(`${name}: ${t}`), c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: d, hasTouch: true, isMobile: true }), p = await c.newPage();
+  const name = `${w}x${h}`, no = (t) => bad.push(`${name}: ${t}`), c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: d, hasTouch: true, isMobile: true }), p = await c.newPage(); p.setDefaultTimeout(5000);
   p.on('pageerror', (e) => no(String(e))); p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) no(`pide ${r.url()}`); });
   await p.addInitScript(() => { window.sent = []; window.Movil = { postMessage: (t) => window.sent.push(JSON.parse(t)) }; });
   await p.goto(page); await p.waitForTimeout(150);
@@ -33,6 +33,11 @@ async function run([w, h, d]) {
   if (await p.evaluate(() => dique.ui.s.groups.map((g) => g.phase).sort().join()) !== 'promise,strike') no('las respuestas no llegan'); await p.evaluate(() => dique.back());
   await p.evaluate(() => { const i = dique.ui.s.groups[0].site; dique.ui.go((i % 128) - 4, (i >> 7) - 4); }); await p.waitForTimeout(900);
   const f = await p.evaluate(() => { const [x, y] = dique.r.banner(dique.ui.s, dique.ui.s.groups[0].site); return [x / dique.r.dpr, y / dique.r.dpr]; }); await p.touchscreen.tap(f[0], f[1]); if (!(await p.evaluate(() => dique.ui.panel === 'people'))) no('tocar la bandera no abre el grupo'); await p.evaluate(() => dique.back());
+  // The canal: tap a sluice on the map, open all four, see where a surge would reach.
+  await p.evaluate(() => { dique.back(); dique.ui.go(64, 49); }); await p.waitForTimeout(900);
+  const k = await p.evaluate(() => { for (let i = 0; i < 160; i++) { const x = innerWidth / 2 + ((i % 10) - 5) * 20, y = innerHeight / 2 + ((i / 10 | 0) - 8) * 20, q = dique.r.hit(dique.ui.s, x * dique.r.dpr, y * dique.r.dpr); if (q?.type === 'sluice' && document.elementFromPoint(x, y)?.tagName === 'CANVAS') return [x, y]; } return null; });
+  if (!k) return no('no hay compuerta que tocar'); else { await p.touchscreen.tap(k[0], k[1]); if (!(await p.evaluate(() => dique.ui.panel === 'canal'))) no('tocar la compuerta no abre el canal'); }
+  await check('canal'); await p.tap('#side [data-a=sluices]'); if (await p.evaluate(() => dique.ui.s.canal.gate.join()) !== '2,2,2,2') no('las cuatro compuertas no se abren'); await check('canal-abierto'); await p.evaluate(() => dique.back());
   await p.tap('#bar [data-v=zones]'); await check('zones'); await p.evaluate(() => dique.back());
   await p.waitForTimeout(80); await p.tap('[data-a=palette]'); for (let g = 0; g < 6; g++) { await p.evaluate((q) => dique.ui.act('group', String(q)), g); if (!g || g === 5) await check(`pal${g}`); }
   await p.evaluate(() => dique.ui.act('tool', 'road2')); await check('tool'); await p.evaluate(() => dique.back());

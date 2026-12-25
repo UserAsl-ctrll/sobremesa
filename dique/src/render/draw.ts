@@ -4,16 +4,17 @@ import { hash } from '../sim/rng.ts';
 import { CANAL, D, PAVE, ROCK, SEA, X, Y, at, get, has, inside, type Building, type Mover, type State } from '../sim/state.ts';
 import { angry } from '../sim/society.ts';
 import { seasonOf, sunOf } from '../sim/time.ts';
+import { REACH, millOf, outlook, reachOf } from '../sim/hydro.ts';
 import { impacts, shots } from '../sim/threat.ts';
 import { pressure, windOf } from '../sim/economy.ts';
 import { Camera, LIFT, project } from './camera.ts';
-import { PIECE_H, PIECE_W, piece, pieceAt, shore, slope } from './ground.ts';
-import { LIVE, ROOF_MILL, barge, building, cart, fence, rock, scaffold, stairs, tree, turned, wall } from './models.ts';
+import { PIECE_H, PIECE_W, piece, pieceAt, sheet, shore, slope } from './ground.ts';
+import { LIVE, ROOF_MILL, barge, building, cart, fence, rock, scaffold, sluice, stairs, tree, turned, wall } from './models.ts';
 import { rgb, sprite, type Painter, type RGB, type Sprite } from './paint.ts';
 import { FIG, crown, diamond, figure, wire, type Pose } from './sprites.ts';
 
-export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense';
-export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'tile' | 'group'; id: number } | null;
+export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense' | 'flood';
+export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'tile' | 'group' | 'sluice'; id: number } | null;
 export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; still: boolean }
 
 const TIP: Record<string, string> = { good: '#CFF2B0', bad: '#FFB39A', info: '#F5F3EA' };
@@ -24,7 +25,7 @@ export class Renderer {
   ctx: CanvasRenderingContext2D;
   dpr = 1; most = 3;
   private pieces = new Map<string, HTMLCanvasElement>();
-  private roads: Uint8Array | null = null;
+  private roads: Uint8Array | null = null; private soils: Uint8Array | null = null;
   private rows: { iso: number[][]; top: number[][] } = { iso: [], top: [] };
   private seen: State | null = null;
   private version = -1; private season = -1;
@@ -50,11 +51,11 @@ export class Renderer {
 
   private sync(s: State) {
     const d = D(s), season = seasonOf(s);
-    if (this.seen !== s || this.season !== season) { this.pieces.clear(); this.seen = s; this.season = season; this.roads = s.road.slice(); this.version = -1; d.dirty.clear(); }
+    if (this.seen !== s || this.season !== season) { this.pieces.clear(); this.seen = s; this.season = season; this.roads = s.road.slice(); this.soils = s.ground.slice(); this.version = -1; d.dirty.clear(); }
     if (d.dirty.size) {
       for (const i of d.dirty) {
-        if (this.roads![i] === s.road[i]) continue;
-        this.roads![i] = s.road[i];
+        if (this.roads![i] === s.road[i] && this.soils![i] === s.ground[i]) continue;
+        this.roads![i] = s.road[i]; this.soils![i] = s.ground[i];
         for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = X(i) + u, y = Y(i) + v; if (inside(x, y)) for (const w of ['iso', 'top']) this.pieces.delete(`${w}${(x / CHUNK) | 0},${(y / CHUNK) | 0}`); }
       }
       d.dirty.clear(); this.version = -1;
@@ -109,22 +110,39 @@ export class Renderer {
     const [cxt, cyt] = [Math.round(cam.x), Math.round(cam.y)], span = iso ? Math.ceil(Math.max(cam.w / Z / 32 + cam.h / Z / 16, 4)) + 8 : Math.ceil(Math.max(cam.w, cam.h) / Z / 32) + 3, beat = Math.floor(now / 420);
     const each = (f: (i: number, x: number, y: number) => void) => { for (let y = Math.max(0, cyt - span); y <= Math.min(N - 1, cyt + span); y++) for (let x = Math.max(0, cxt - span); x <= Math.min(N - 1, cxt + span); x++) { const i = at(x, y), p = project(v, x, y, s.elev[i]); if (on(p[0], p[1], 20)) f(i, p[0], p[1]); } };
     const tile = (x: number, y: number, c: string, a: number, line = false) => { g.globalAlpha = a; g.drawImage(this.diamond(c, line), x - 17, y - 9); g.globalAlpha = 1; };
-    const flow = look.still ? 0 : now / 1000, deep = shore(s);
+    const flow = look.still ? 0 : now / 1000, deep = shore(s), white = ['#7FD4DC', '#F2FCFB', '#CFF1F0'];
+    /** Water going over an edge: `n` threads from `top` down to `drop`, on the right face or the left one. */
+    const pour = (i: number, x: number, y: number, n: number, top: number, drop: number, right: boolean) => {
+      if (n > 3 && right) { g.fillStyle = '#5CC6D2'; g.globalAlpha = Math.min(0.9, n / 9); for (let b = 0; b < 16; b++) g.fillRect(Math.round(x + 15 - b), Math.round(y + b / 2) - top, 1, drop + top); g.globalAlpha = 1; }
+      for (let k = 0; k < n; k++) { const b = (k * 16) / n, px = Math.round(right ? x + 15 - b : x - 16 + b), py = Math.round(y + (right ? b / 2 : b / 2)) - top; g.fillStyle = white[(k * 7 + i) % 3]; g.globalAlpha = 0.45; g.fillRect(px, py, 1 + (k % 2), drop + top); g.globalAlpha = 1; g.fillStyle = '#F2FCFB'; for (const o of [0, 0.5]) g.fillRect(px, Math.round(py + ((flow * 1.7 + hash(k, i, 3) + o) % 1) * Math.max(1, drop + top - 5)), 2, 5); if (k % 2) g.fillRect(Math.round(px - 1 + Math.sin(flow * 9 + k) * 2), py + drop + top - 1 + (k % 3), 4, 2); }
+    };
+    const basin = (i: number, x: number, y: number, r: number, h: number) => {
+      const L = Math.min(1.5, s.canal.level[r] / 100), up = Math.round(L * LIFT), bank = +(s.ground[i - N] < CANAL) | (+(s.ground[i + 1] < CANAL) << 1) | (+(s.ground[i + N] < CANAL) << 2), under = s.road[i] === 4 && L < 1.12;
+      if (!under && up > 0) { g.globalAlpha = iso ? 1 : 0.35 + 0.65 * Math.min(1, L); g.drawImage(sheet(v, X(i), Y(i), up, bank, false), x - (iso ? 16 : 8), y - 8 - (iso ? up : 0)); g.globalAlpha = 1; }
+      if (!iso) { if (!under && L > 0.1) { g.fillStyle = '#C9F1F0'; g.fillRect(Math.round(x - 8 + ((flow * 14 * (0.3 + s.canal.flow[r] / 90) + h * 16) % 13)), Math.round(y - 6 + h * 11), 3, 1); } return; }
+      if (!under && up > 1) { const run = 0.25 + s.canal.flow[r] / 60; g.fillStyle = '#C9F1F0'; for (let k = 0; k < 2; k++) { const t = (flow * run + h + k / 2) % 1, a = (t - 0.5) * 16, b = ((h * 29 + k * 7) % 9) - 6; g.fillRect(Math.round(x + a - b), Math.round(y - up + (a + b) / 2), 3, 1); } }
+      const drop = (s.elev[i] - s.elev[i + 1]) * LIFT; if (drop > 6 && s.ground[i + 1] >= CANAL) { const n = Math.min(16, Math.round(s.canal.flow[r] / 7)), q = reachOf(s, i + 1); if (n) pour(i, x, y, n, Math.min(up, 3), drop - (q >= 0 ? Math.round(Math.min(1.5, s.canal.level[q] / 100) * LIFT) : 0), true); }
+    };
+    /** What has spilled: thin and muddy, running down whatever step it finds. */
+    const loose = (i: number, x: number, y: number) => {
+      const d = s.flood[i], up = iso ? Math.max(1, Math.round(d * LIFT)) : 0; g.globalAlpha = Math.min(0.9, 0.5 + d * 2); g.drawImage(sheet(v, X(i), Y(i), LIFT, 0, true), x - (iso ? 16 : 8), y - 8 - up); g.globalAlpha = 1;
+      if (iso && d > 0.05) for (const [j, right] of [[i + 1, true], [i + N, false]] as const) { const drop = (s.elev[i] - s.elev[j]) * LIFT; if (drop > 6 && !s.wall[j] && !D(s).occ[j]) pour(i, x, y, Math.min(10, 2 + Math.round(d * 20)), 0, drop, right); }
+      if (!look.still && (X(i) * 5 + Y(i) * 3 + beat) % 11 === 0) { g.fillStyle = '#DCEBDD'; g.fillRect(Math.round(x - 4), Math.round(y - up - 1), 5, 1); }
+    };
     each((i, x, y) => {
-      if (s.ground[i] < CANAL || s.road[i] === 4) return; const h = hash(X(i), Y(i), 21);
+      if (s.ground[i] < CANAL) { if (s.flood[i] > 0.02) loose(i, x, y); return; }
+      const r = reachOf(s, i), h = hash(X(i), Y(i), 21); if (r >= 0) { basin(i, x, y, r, h); return; } if (s.road[i] === 4) return;
       if (s.ground[i] === SEA) {
         const f = (beat * (look.still ? 0 : 1) + Math.floor(h * 13)) % 13; if (f > 5) return; const w = [4, 8, 11, 11, 8, 4][f], px = Math.round(x - 8 + h * 10), py = Math.round(y - 4 + ((h * 37) % 7));
         g.fillStyle = deep[i] < 3 ? '#A5E6DF' : '#58B6C4'; g.fillRect(px, py, w, 1); g.fillRect(px - 2, py + 1, 2, 1); g.fillRect(px + w, py + 1, 3, 1);
-      } else if (iso) {
-        g.fillStyle = '#C9F1F0'; for (let k = 0; k < 2; k++) { const t = (flow * 1.4 + h + k / 2) % 1, a = (t - 0.5) * 16, b = ((h * 29 + k * 7) % 12) - 6; g.fillRect(Math.round(x + a - b), Math.round(y + (a + b) / 2), 3, 1); }
-        const drop = (s.elev[i] - (s.elev[i + 1] ?? 0)) * LIFT;
-        if (s.ground[i + 1] >= CANAL && drop > 6) for (let k = 0; k < 9; k++) { const t = (flow * 1.7 + hash(k, i, 3)) % 1, b = k * 1.7; g.fillStyle = k % 3 ? '#F2FCFB' : '#7FD4DC'; g.fillRect(Math.round(x + 15 - b), Math.round(y + b / 2 + t * (drop - 6)), 2, 6); if (k % 2) { g.fillStyle = '#F2FCFB'; g.fillRect(Math.round(x + 13 - b + Math.sin(flow * 9 + k) * 3), Math.round(y + b / 2 + drop - 1 + (k % 3)), 3, 2); } }
       }
+      else if (iso) { g.fillStyle = '#C9F1F0'; for (let k = 0; k < 2; k++) { const t = (flow * 1.4 + h + k / 2) % 1, a = (t - 0.5) * 16, b = ((h * 29 + k * 7) % 12) - 6; g.fillRect(Math.round(x + a - b), Math.round(y + (a + b) / 2), 3, 1); } }
     });
     if (look.overlay === 'zones') each((i, x, y) => { if (s.zone[i]) tile(x, y, ZONES[s.zone[i]].color, 0.42); });
     if (look.overlay === 'traffic') each((i, x, y) => { const q = s.traffic[i]; if (q > 0.6) tile(x, y, q > 16 ? '#E8442A' : q > 7 ? '#F2A900' : '#7CC4D8', Math.min(0.75, 0.25 + q / 30)); });
     if (look.overlay === 'unrest') for (const c of s.citizens) { const h = get(s, c.home) ?? c, p = project(v, Math.round(c.x), Math.round(c.y), s.elev[at(Math.round(c.x), Math.round(c.y))]); tile(p[0], p[1], c.grief > 24 ? '#E8442A' : c.grief > 10 ? '#F2A900' : '#9ED27A', 0.5); void h; }
     if (look.overlay === 'defense') { for (const b of s.buildings) if (b.kind === 'tower' && b.tier) each((i, x, y) => { if (Math.hypot(X(i) - b.x, Y(i) - b.y) < 7.5) tile(x, y, has(b.stock, 'ammo') >= 1 ? '#7CC4D8' : '#E8442A', 0.16); }); }
+    if (look.overlay === 'flood') { const o = outlook(s); each((i, x, y) => { const d = o.depth[i]; if (d > 0.04) { tile(x, y, d > 0.3 ? '#E8442A' : d > 0.12 ? '#F2A900' : '#7CC4D8', 0.55); } }); }
     // Work waiting for hands
     for (const w of s.works) { const p = project(v, X(w.i), Y(w.i), s.elev[w.i]); if (on(p[0], p[1])) { const c = w.what === 'raze' ? '#E8442A' : '#F2A900'; tile(p[0], p[1], c, 0.3 + 0.12 * Math.sin(now / 300)); tile(p[0], p[1], c, 0.9, true); } }
     if (look.ghost && !look.ghost.kind) for (const i of look.ghost.tiles) { const p = project(v, X(i), Y(i), s.elev[i]); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 0.5); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 1, true); }
@@ -157,6 +175,7 @@ export class Renderer {
     for (const c of s.carts) vehicle(c, cart, 'cart', c.carry?.res, 8, 8);
     for (const c of s.barges) vehicle(c, barge, 'barge', (Object.keys(c.cargo) as Res[])[0], 22, 8);
     for (const f of s.foes) { const [x, y] = this.place(s, f, k), p = project(v, x, y, this.z(s, x, y)); if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => { g.drawImage(wire(f.profile, look.still ? 0 : Math.floor(now / 90 + f.id) % 6, v), Math.round(p[0]) - 14, Math.round(p[1]) - 24); if (f.hp < f.maxHp) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - 7, p[1] + 5, 14, 3); g.fillStyle = '#FF5A4E'; g.fillRect(p[0] - 6, p[1] + 6, 12 * Math.max(0, f.hp / f.maxHp), 1); } } }); }
+    REACH.forEach((q, r) => { const x = q.edge, y = 52, p = project(v, x - 0.5, y - 1.5, q.e); if (on(p[0], p[1], 70)) move.push({ r: row(x, y + 1), f: () => stand(sprite(`sluice${s.canal.gate[r]}`, v, 1, 3, 60, (P) => sluice(P, s.canal.gate[r])), p[0], p[1]) }); });
     // A group plants its flag beside what it complains about.
     for (const q of s.groups) { const x = X(q.site), y = Y(q.site), p = project(v, x, y, s.elev[q.site]); if (on(p[0], p[1], 40)) move.push({ r: row(x, y), f: () => this.flag(Math.round(p[0]), Math.round(p[1]), TOPICS[q.topic].color, look.still ? 0 : now / 260, 34, 18) }); }
     move.sort((a, b) => a.r - b.r);
@@ -171,6 +190,7 @@ export class Renderer {
           const q = this.spriteOf(s, b); stand(q, p[0], p[1]); this.alive(s, b, p[0], p[1], sway, look);
           if (look.overlay === 'water' && b.tier && (KIND[b.kind].recipes || b.kind === 'habitat')) { const h = pressure(s, b); this.badge(p[0] + (iso ? (b.w - b.h) * 8 : b.w * 8), p[1], h > 0.7 ? '#5CC6D2' : h > 0.4 ? '#F2A900' : '#E8442A'); }
           else if (look.overlay === 'power' && KIND[b.kind].power + (KIND[b.kind].gen ?? 0) > 0 && b.tier) this.badge(p[0] + (iso ? (b.w - b.h) * 8 : b.w * 8), p[1] + (iso ? 0 : b.h * 8 - 4), KIND[b.kind].gen ? '#CFF2B0' : b.power > 0.9 ? '#7CC4D8' : b.power > 0.3 ? '#F2A900' : '#E8442A');
+          else if (look.overlay === 'flood' && b.tier) { if (outlook(s).hit.includes(b.id)) this.badge(p[0] + (iso ? (b.w - b.h) * 8 : b.w * 8), p[1] - (iso ? 10 : 0), '#E8442A'); }
           else if (b.why && b.why !== 'En pausa' && !b.why.startsWith('Lleno') && Math.floor(now / 600) % 3 && !look.ghost) this.badge(p[0] + (iso ? (b.w - b.h) * 8 : b.w * 8), p[1] - (iso ? 34 : -4), '#E85D1A');
         } else {
           const x = X(i), y = Y(i), p = project(v, x - 0.5, y - 0.5, s.elev[i]); if (!on(p[0], p[1])) continue;
@@ -225,6 +245,11 @@ export class Renderer {
       const [cx, cy] = u(q), big = b.kind === 'turbine' ? 13 : 8, w = look.still ? b.id : t * windOf(s) * 5 + b.id;
       for (const c of ['#3A3B3E', '#F6F3EA']) { g.fillStyle = c; for (const i of spin) for (let r = 1; r < big; r++) { const a = w + (i * Math.PI * 2) / 3, o = c === '#3A3B3E' ? 1 : 0; g.fillRect(Math.round(cx + Math.cos(a) * r * (iso ? 0.8 : 1)) - o, Math.round(cy + Math.sin(a) * r) - o, 2 + o * 2 - +(r > big * 0.6), 2 + o * 2 - +(r > big * 0.6)); } }
     }
+    if (b.kind === 'mill' && b.tier) {
+      const [cx, cy] = u([8, 12, 20]), w = look.still ? b.id : t * (0.3 + millOf(s, b) * 3), R = iso ? 13 : 7;
+      for (const [c, o] of [['#3A3B3E', 1], ['#B5814E', 0]] as const) { g.fillStyle = c; for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; g.fillRect(Math.round(cx + Math.cos(a) * R * 0.7) - o, Math.round(cy + Math.sin(a) * R) - o, 2 + o * 2, 2 + o * 2); } for (let i = 0; i < 8; i++) { const a = w + (i / 8) * Math.PI * 2; for (let q = 1; q < R + 3; q++) g.fillRect(Math.round(cx + Math.cos(a) * q * 0.7) - o, Math.round(cy + Math.sin(a) * q) - o, (q > R - 2 ? 3 : 1) + o * 2, (q > R - 2 ? 3 : 1) + o * 2); } }
+      return;
+    }
     if (look.still || b.eff <= 0.05 || !b.tier) return;
     for (const q of l?.smoke ?? []) { const from = u(q); for (let i = 0; i < 4; i++) { const a = (t * 0.35 + i / 4 + (b.id % 7) / 7) % 1, r = 2 + Math.round(a * 4); g.globalAlpha = 0.6 * (1 - a); g.fillStyle = b.kind === 'generator' ? '#4A4E54' : '#F1EDE2'; g.fillRect(Math.round(from[0] + Math.sin(a * 5 + i) * 2 + a * 9 - r / 2), Math.round(from[1] - a * 24), r, r - 1); } }
     g.globalAlpha = 1;
@@ -271,6 +296,7 @@ export class Renderer {
     const l = [...s.buildings].sort((a, b) => b.x + b.y + (b.w + b.h) / 2 - a.x - a.y - (a.w + a.h) / 2);
     for (const b of l) { const p = project(v, b.x - 0.5, b.y - 0.5, s.elev[at(b.x, b.y)]), q = this.spriteOf(s, b), x = Math.floor(px - p[0] + q.ox), y = Math.floor(py - p[1] + q.oy); if (x >= 0 && y >= 0 && x < q.img.width && y < q.img.height && q.mask[y * q.img.width + x]) return { type: 'building', id: b.id }; }
     if (best) return best;
+    for (let r = 0; r < REACH.length; r++) { const q = this.cam.screen(REACH[r].edge + 0.3, 52, REACH[r].e + (v === 'iso' ? 2 : 0)), w = Math.max(22 * this.dpr, 20 * this.cam.zoom); if (Math.abs(q[0] - sx) < w && Math.abs(q[1] - sy) < w) return { type: 'sluice', id: r }; }
     const i = this.cam.pick(s, sx, sy); if (i < 0) return null;
     const o = D(s).occ[i]; return o ? { type: 'building', id: o } : { type: 'tile', id: i };
   }

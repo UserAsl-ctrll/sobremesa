@@ -95,8 +95,8 @@ export function threats(s: State) {
     if (wall !== undefined) { if (!f.hit) { strike(s, wall, p.damage); f.hit = p.every; } }
     else if (g || inWay) { if (!f.hit) { const b = g ?? get(s, inWay); if (b) hurtBuilding(s, b, p.damage); f.hit = p.every; f.repath = Math.min(f.repath, 10); } }
     else if (f.path.length) {
-      const i = f.path[0], dx = X(i) - f.x, dy = Y(i) - f.y, l = Math.hypot(dx, dy);
-      if (l < p.speed) { f.x = X(i); f.y = Y(i); f.path.shift(); } else { f.x += (dx / l) * p.speed; f.y += (dy / l) * p.speed; }
+      const i = f.path[0], dx = X(i) - f.x, dy = Y(i) - f.y, l = Math.hypot(dx, dy), v = p.speed / (1 + s.flood[at(Math.round(f.x), Math.round(f.y))] * 6);
+      if (l < v) { f.x = X(i); f.y = Y(i); f.path.shift(); } else { f.x += (dx / l) * v; f.y += (dy / l) * v; }
     }
     for (const c of s.citizens) if (!f.hit && !(c.act === 'rest' && c.home) && Math.abs(c.x - f.x) + Math.abs(c.y - f.y) < 1.4) { c.health -= p.damage; f.hit = p.every; }
   }

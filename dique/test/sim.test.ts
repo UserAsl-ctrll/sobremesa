@@ -51,8 +51,8 @@ test('a closed gate stops people and an open one does not; a bridge crosses the 
   assert.ok(isWater(s, at(62, 52)) && route(s, 62, 56, 62, 47, 1, 1)!.some((i) => s.road[i] === 4));
 });
 test('the sluice decides the summer: shut keeps water, open runs dry', () => {
-  const at6 = (v: 0 | 2) => { const s = newWorld(3); s.autoWaves = false; s.seasonShift = 1; s.sluice = v; return run(s, DAY * 3); };
-  const shut = at6(0), open = at6(2); assert.ok(shut.pond > 60 && open.pond < 10, `${shut.pond} y ${open.pond}`);
+  const at6 = (v: 0 | 2) => { const s = newWorld(3); s.autoWaves = false; s.seasonShift = 1; s.canal.gate[0] = v; return run(s, DAY * 1.6); };
+  const shut = at6(0), open = at6(2); assert.ok(shut.canal.level[0] > 60 && open.canal.level[0] < 10, `${shut.canal.level[0]} y ${open.canal.level[0]}`);
 });
 test('a stronger wall holds longer, and any adapter can attack', () => {
   const holds = (t: number) => {

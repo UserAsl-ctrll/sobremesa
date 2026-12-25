@@ -32,7 +32,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .using { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; } .using p { min-width: 170px; } .using b { display: block; }
 .res { display: inline-flex; align-items: center; margin-right: 10px; font-size: 13px; white-space: nowrap; } .dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; flex: none; outline: 1px solid #0006; }
 #side { right: 0; top: 0; bottom: 0; width: 356px; background: var(--bg); border-left: 1px solid var(--line); animation: slide .16s ease-out; } @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
-.drawer #rail { right: 366px; } .scroll { height: 100%; overflow-y: auto; padding-bottom: calc(24px + var(--sb, 0px)); overscroll-behavior: contain; }
+.drawer #rail { right: 366px; } .drawer #bar { left: calc(50% - 178px); } .scroll { height: 100%; overflow-y: auto; padding-bottom: calc(24px + var(--sb, 0px)); overscroll-behavior: contain; }
 #side header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; gap: 8px; background: var(--bg); padding: 14px 10px 10px 18px; border-bottom: 1px solid var(--line); } #side header button { border: 0; width: 44px; background: none; flex: none; }
 h2 { font-size: 20px; line-height: 1.2; } header p { color: var(--dim); } h3 { font-size: 15px; margin-bottom: 8px; } h4 { font-size: 13px; color: var(--dim); font-weight: 600; margin: 10px 0 5px; }
 section { padding: 14px 18px; border-bottom: 1px solid var(--line); } section p { margin: 5px 0; } .scroll > p { padding: 8px 18px 0; } .lead + p { color: var(--dim); }
@@ -62,3 +62,6 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
 .crowd { border-left: 4px solid var(--flag); padding: 2px 0 6px 12px; } .crowd + .crowd { margin-top: 18px; } .crowd h4 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 4px; font-size: 16px; color: var(--text); } .crowd h4 b { background: var(--flag); color: #1c1f24; padding: 1px 8px; font-size: 14px; }
 .crowd .say { color: var(--dim); } .link { display: block; border: 0; background: none; padding: 0; min-height: 44px; color: var(--amber); text-decoration: underline; }
 .card button { min-width: 44px; }
+/* The canal from the side */
+#side .canal * { stroke-width: inherit; stroke: none; } #side .canal path { stroke: #59626b; stroke-width: 2; } #side .canal text { font-weight: 600; }
+.canal { display: block; width: 100%; height: auto; margin: 4px 0 8px; background: #1f2328; padding: 8px 6px 4px; box-sizing: border-box; }

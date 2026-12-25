@@ -34,12 +34,12 @@ export const SEASONS = [
 ] as const;
 
 export interface Recipe { in: Bag; out: Bag; ticks: number }
-export type Kind = 'command' | 'habitat' | 'pump' | 'purifier' | 'greenhouse' | 'bakery' | 'depot' | 'market' | 'clinic' | 'solar' | 'turbine' | 'battery' | 'generator' | 'quarry' | 'scrapyard' | 'mixer' | 'cellfab' | 'foundry' | 'digester' | 'armory' | 'warehouse' | 'dock' | 'tower' | 'pile';
+export type Kind = 'command' | 'mill' | 'habitat' | 'pump' | 'purifier' | 'greenhouse' | 'bakery' | 'depot' | 'market' | 'clinic' | 'solar' | 'turbine' | 'battery' | 'generator' | 'quarry' | 'scrapyard' | 'mixer' | 'cellfab' | 'foundry' | 'digester' | 'armory' | 'warehouse' | 'dock' | 'tower' | 'pile';
 export interface KindDef {
   name: string; text: string; w: number; h: number; cost: Bag; group: 'Agua y comida' | 'Energía' | 'Industria' | 'Vida' | 'Defensa' | '';
   slots: number; power: number; recipes?: Recipe[]; sells?: Res[]; business?: boolean; store?: number; beds?: number; gen?: number; signal: number;
-  /** Where it can go: next to water, on rock or on ruins. */
-  needs?: 'water' | 'rock' | 'ruins';
+  /** Where it can go: next to water, by the canal, on rock or on ruins. */
+  needs?: 'water' | 'canal' | 'rock' | 'ruins';
 }
 const k = (d: Partial<KindDef> & Pick<KindDef, 'name' | 'text' | 'w' | 'h' | 'cost' | 'group'>): KindDef => ({ slots: 0, power: 0, signal: 1, ...d });
 
@@ -55,6 +55,7 @@ export const KIND: Record<Kind, KindDef> = {
   clinic: k({ name: 'Clínica', text: 'Prepara botiquines y cura', w: 2, h: 2, cost: { concrete: 12, parts: 3 }, group: 'Vida', slots: 1, power: 2, recipes: [{ in: { biomass: 2, water: 1 }, out: { medkits: 1 }, ticks: 140 }], sells: ['medkits'], business: true }),
   solar: k({ name: 'Placas solares', text: 'Hasta 7 kW a mediodía. Se gastan con el tiempo', w: 2, h: 2, cost: { cells: 2, concrete: 3 }, group: 'Energía', gen: 7, signal: 0.5 }),
   turbine: k({ name: 'Aerogenerador', text: 'Hasta 4 kW, según el viento', w: 1, h: 1, cost: { parts: 4, concrete: 3 }, group: 'Energía', gen: 4, signal: 1.5 }),
+  mill: k({ name: 'Noria', text: 'Hasta 9 kW, día y noche, según el agua que pase. Dos en el mismo tramo se la reparten', w: 1, h: 2, cost: { parts: 5, concrete: 4 }, group: 'Energía', gen: 9, needs: 'canal', signal: 0.5 }),
   battery: k({ name: 'Batería', text: 'Guarda la luz del día para la noche', w: 1, h: 1, cost: { conductors: 6, parts: 2 }, group: 'Energía', signal: 0.5 }),
   generator: k({ name: 'Generador', text: '12 kW quemando biocombustible. Solo cuando falta luz', w: 2, h: 2, cost: { concrete: 6, parts: 6 }, group: 'Energía', gen: 12, recipes: [{ in: { biofuel: 1 }, out: {}, ticks: 60 }], signal: 4 }),
   quarry: k({ name: 'Cantera', text: 'Piedra y algo de mineral', w: 2, h: 2, cost: { scrap: 14 }, group: 'Industria', slots: 2, power: 1, recipes: [{ in: {}, out: { stone: 3, ore: 1 }, ticks: 60 }], needs: 'rock', signal: 3 }),
@@ -109,6 +110,7 @@ export const MEMORY = {
   curfew: { text: 'No le dejaron salir', w: 7, half: 6 },
   breach: { text: 'Vio caer el muro', w: 11, half: 4 },
   wage: { text: 'No cobró', w: 9, half: 3 },
+  flood: { text: 'Se le inundó la casa', w: 9, half: 4 },
   death: { text: 'Murió alguien cerca', w: 10, half: 5 },
   hunger: { text: 'Pasó hambre o sed', w: 12, half: 3 },
   homeless: { text: 'Durmió al raso', w: 6, half: 2 },
@@ -124,7 +126,7 @@ export const MEMORY = {
 export type MemoryKind = keyof typeof MEMORY;
 
 /** Who gathers, and around what. Those who remember the same things end up under the same flag. `asks` go in order: the first one still open is what they want. */
-export type AskId = 'ration' | 'water' | 'food' | 'near' | 'aid' | 'cap' | 'till' | 'wage' | 'power' | 'gaps' | 'mend' | 'guard' | 'curfew' | 'force' | 'beds' | 'clean' | 'kits';
+export type AskId = 'ration' | 'water' | 'food' | 'near' | 'aid' | 'cap' | 'till' | 'wage' | 'power' | 'gaps' | 'mend' | 'guard' | 'curfew' | 'force' | 'beds' | 'clean' | 'kits' | 'dam';
 interface TopicInfo { name: string; color: string; kinds: MemoryKind[]; asks: AskId[]; near: Kind[]; voice: string }
 export const TOPICS = {
   food: { name: 'Los de la cola', color: '#F2C14E', kinds: ['hunger', 'stockout', 'ration'], asks: ['ration', 'water', 'food', 'near', 'aid'], near: ['bakery', 'depot', 'command'], voice: 'Mi hija ya cuenta hasta cien. Aprendió haciendo cola' },
@@ -134,6 +136,7 @@ export const TOPICS = {
   wall: { name: 'La ronda del muro', color: '#C9C8C1', kinds: ['breach'], asks: ['gaps', 'mend', 'guard'], near: ['tower', 'command'], voice: 'Yo estaba delante cuando cayó. No quiero volver a verlo' },
   street: { name: 'Las ventanas abiertas', color: '#9ED27A', kinds: ['curfew'], asks: ['curfew', 'force'], near: ['command'], voice: 'Vivimos detrás de un muro. No hace falta otro' },
   roof: { name: 'Los del raso', color: '#E39A6F', kinds: ['homeless'], asks: ['beds'], near: ['habitat', 'command'], voice: 'Las estrellas están muy bien. Una noche' },
+  river: { name: 'Los del barro', color: '#5FB3A1', kinds: ['flood'], asks: ['dam', 'beds'], near: ['pump', 'command'], voice: 'He barrido el río de mi cocina con una escoba' },
   loss: { name: 'Las sillas vacías', color: '#F3B7C3', kinds: ['death'], asks: ['clean', 'kits', 'water', 'food'], near: ['clinic', 'command'], voice: 'Seguimos poniendo su plato' },
 } as const satisfies Record<string, TopicInfo>;
 export type Topic = keyof typeof TOPICS;
