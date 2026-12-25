@@ -6,7 +6,8 @@ import { DAY, KIND, RES_INFO, TIERS, UPGRADE, VITAL, WALLS, type Bag, type Kind,
 import { cannotPlace, place } from './world.ts';
 import { lately, mark } from './chronicle.ts';
 import { lay } from './sim.ts';
-import { D, has, say, type Building, type Fallen, type State } from './state.ts';
+import { stain } from './scars.ts';
+import { D, at, has, say, type Building, type Fallen, type State } from './state.ts';
 
 const MALE = /^(invernadero|aerogenerador|digestor|mercado|taller|desguace|almacén|muelle|generador)/;
 export const male = (k: Kind) => MALE.test(KIND[k].name.toLowerCase());
@@ -51,7 +52,7 @@ export function price(f: Fallen): Bag {
 /** Remembers a building the moment before it is lost. */
 export function fell(s: State, b: Building) {
   if (b.kind === 'pile' || !b.tier) return;
-  const f: Fallen = { id: s.id++, kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, turned: b.turned, tier: b.tier, t: s.tick, share: share(s, b) };
+  const f: Fallen = { id: s.id++, kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, turned: b.turned, tier: b.tier, t: s.tick, share: share(s, b), ...(b.fell && { times: b.fell.n }) };
   s.fallen.push(f); mark(s, `fell:${b.kind}`, `${down(b.kind)}. ${did(f)}`, 'bad', s.wave ? lately(s, ['breach', 'wave'], 1) : 0, b.x, b.y); say(s, `${down(b.kind, true)}. ${did(f)}`, 'bad', b.x, b.y);
 }
 /** Puts it back where it was and as it was. In a hurry, it gets material and hands before anything else until it is up. Returns why it cannot be done, or nothing. */
@@ -60,10 +61,11 @@ export function raise(s: State, id: number, hurry = true): string {
   if (s.foes.length) return 'Con el ataque encima no se puede';
   const no = cannotPlace(s, f.kind, f.x, f.y, f.turned); if (no) return no;
   const b = place(s, f.kind, f.x, f.y, 0, f.turned); s.works = s.works.filter((w) => D(s).occ[w.i] !== b.id);
-  b.site = { to: f.tier, need: price(f), got: {}, progress: 0, work: 40 + b.w * b.h * 15 }; b.raised = true; if (hurry) b.priority = 2;
+  b.site = { to: f.tier, need: price(f), got: {}, progress: 0, work: 40 + b.w * b.h * 15 }; b.raised = true; b.fell = { n: (f.times ?? 0) + 1, t: f.t }; if (hurry) b.priority = 2;
   s.fallen = s.fallen.filter((q) => q !== f); return '';
 }
-export const clear = (s: State, id: number) => { s.fallen = s.fallen.filter((q) => q.id !== id); };
+/** Takes the rubble away. The ground keeps the shape of what stood there. */
+export const clear = (s: State, id: number) => { const f = s.fallen.find((q) => q.id === id); if (f) for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) stain(s, at(x, y), 2); s.fallen = s.fallen.filter((q) => q.id !== id); };
 
 /** What a site still needs that nobody has anywhere. */
 export function lacking(s: State, b: Building): { r: Res; n: number } | null {

@@ -20,6 +20,8 @@ import { prune, ready } from '../sim/monsters.ts';
 import { BEASTS, coming, jammed, mouldy, type BeastId } from '../sim/wild.ts';
 import { sprite } from '../render/beasts.ts';
 import { wild } from './wild.ts';
+import { memory } from './scars.ts';
+import { bury, forgotten, honour, scars, strengthen } from '../sim/scars.ts';
 import { cannotPlace, sizeOf } from '../sim/world.ts';
 import type { Look, Overlay, Pick, Renderer } from '../render/draw.ts';
 import { LIFT } from '../render/camera.ts';
@@ -36,12 +38,12 @@ import { codex, corp, valley, world } from './world.ts';
 import { copy, drop, hire, sell } from '../sim/corp.ts';
 import { CHAPTERS, PROLOGUE, type Service } from '../sim/valley.ts';
 
-type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'valley' | 'world' | 'corp' | 'codex' | 'wild' | 'games' | 'log' | 'pick' | null;
+type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'valley' | 'world' | 'corp' | 'codex' | 'wild' | 'memory' | 'games' | 'log' | 'pick' | null;
 type Tool = { t: 'none' } | { t: 'build'; kind: Kind } | { t: 'road' | 'wall'; tier: number } | { t: 'gate' | 'raze' | 'zone' | 'plant' };
 /** Buildings by what they are for, each with its colour, and what goes on the ground. */
 const GROUPS = ['Agua y comida', 'Energía', 'Industria', 'Vida', 'Defensa', 'Calles', 'Campo'] as const, HUES = ['#5CC6E0', '#F6D860', '#FF9A5C', '#EDA6C8', '#B7C3CC', '#E8C48A', '#A5D96F'];
 type Menu = '' | 'build' | 'city' | 'view';
-const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios']];
+const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios'], ['memory', 'Memoria']];
 export const SAVE = 'dique-1';
 const $ = (q: string) => document.querySelector(q) as HTMLElement;
 
@@ -96,9 +98,11 @@ export class UI {
     this.set('bar', key('menu', 'view', 'frame', 'Vista', this.menu === 'view' || this.over !== 'none') + key('speed', this.speed ? '0' : String(this.pace), this.speed ? 'pause' : 'play', this.speed ? 'Pausa' : 'Seguir', !this.speed) + key('fast', '', 'fast', 'Velocidad', this.speed > 1, this.speed > 1 ? `${this.speed}×` : '') + key('make', '0', 'build', 'Construir', (making && this.group < 4) || T === 'build' || (making && this.group > 5) || T === 'plant') + key('make', '4', 'wall', 'Muro', (making && this.group === 4) || T === 'wall' || T === 'gate') + key('make', '5', 'road', 'Calles', (making && this.group === 5) || T === 'road' || T === 'raze') + key('menu', 'city', 'laws', 'Ciudad', this.menu === 'city', call.size ? '!' : ''));
     this.set('pal', this.menu === 'build' ? this.choose() : this.menu === 'city' ? this.city(call) : this.menu === 'view' ? this.sights() : T !== 'none' && this.panel !== 'zones' ? this.using() : '');
     let p = '';
-    if (this.panel === 'valley') p = valley(s); else if (this.panel === 'world') p = world(s); else if (this.panel === 'corp') p = corp(s); else if (this.panel === 'wild') p = wild(s); else if (this.panel === 'codex') p = codex(s, o.fact); else if (this.panel === 'games') p = games(s, o); else if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s, o); else if (this.panel === 'laws') p = laws(s, o.law, o.sure); else if (this.panel === 'rival' && known(s)) p = rival(s, o.sure); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
+    if (this.panel === 'valley') p = valley(s); else if (this.panel === 'world') p = world(s); else if (this.panel === 'corp') p = corp(s); else if (this.panel === 'wild') p = wild(s); else if (this.panel === 'memory') p = memory(s); else if (this.panel === 'codex') p = codex(s, o.fact); else if (this.panel === 'games') p = games(s, o); else if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s, o); else if (this.panel === 'laws') p = laws(s, o.law, o.sure); else if (this.panel === 'rival' && known(s)) p = rival(s, o.sure); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
     if (this.panel === 'pick' && !p) { this.panel = null; this.pick = null; }
     const typing = document.activeElement as HTMLInputElement | null, busy = !force && typing && $('#side').contains(typing) && ['range', 'number', 'search', 'textarea'].includes(typing.type);
+    // Something else is read from the top; the same thing stays where it was.
+    const on = `${this.panel} ${this.pick?.type} ${this.pick?.id}`; if (on !== this.shown) { this.shown = on; const e = $('#side').firstElementChild; if (e) e.scrollTop = 0; }
     if (!busy) this.set('side', p ? `<div class="scroll" ${tone(this.panel!)}>${p.replace('<header>', `<header><i class="tag">${icon(this.panel === 'valley' ? 'leaf' : this.panel!)}</i>`)}</div>` : '');
     for (const c of document.querySelectorAll<HTMLCanvasElement>('canvas[data-beast]')) if (!c.dataset.done) { c.dataset.done = '1'; c.getContext('2d')!.drawImage(sprite(c.dataset.beast!, 0, 1, 'iso'), 0, 0); }
     document.body.classList.toggle('drawer', !!p); document.body.classList.toggle('intro', this.intro); document.body.classList.toggle('telling', this.intro || s.lost || (s.chapter > this.read && s.chapter === CHAPTERS.length - 1)); document.body.classList.toggle('working', this.tool.t !== 'none');
@@ -118,7 +122,7 @@ export class UI {
     const s = this.s, l = new Set<string>();
     if (s.groups.some((g) => g.phase === 'ask' || g.phase === 'strike')) l.add('people');
     if (s.corp?.offer || (known(s) && s.pact!.ask) || s.towns.some((t) => t.ask && !t.ask.yes)) l.add('world');
-    if (coming(s).length || s.foes.length || mouldy(s).length) l.add('wild'); if (s.surge) l.add('canal'); return l;
+    if (coming(s).length || s.foes.length || mouldy(s).length) l.add('wild'); if (s.surge) l.add('canal'); if (forgotten(s).some((q) => !q.done)) l.add('memory'); return l;
   }
   /** The chosen tab may be past the edge of the screen. */
   private shift() { requestAnimationFrame(() => document.querySelector('.tabs .on')?.scrollIntoView({ inline: 'center', block: 'nearest' })); }
@@ -126,7 +130,7 @@ export class UI {
   private enter() { this.intro = false; this.menu = ''; this.r.cam.zoom = Math.max(1, Math.round((innerWidth < 700 ? 1.5 : 2) * this.r.dpr)); this.setSpeed(1); }
   private city(call: Set<string>): string {
     const s = this.s, t = (v: string, n: string) => tile('panel', v, n, call.has(v));
-    return `<div class="city"><header><p><b>${s.citizens.length} personas</b><br><small>Apoyo ${Math.round(s.legitimacy)} % · caja ${num(s.treasury)}</small></p><button data-a="sound" aria-label="${muted ? 'Poner sonido' : 'Quitar sonido'}">${icon(muted ? 'mute' : 'sound')}</button>${phone ? `<button data-a="exit" aria-label="Salir a la portada">${icon('exit')}</button>` : ''}</header><div class="tiles">${t('valley', 'Valle')}${t('world', 'Mundo')}${t('people', 'Gente')}${t('wild', 'Amenazas')}${t('laws', 'Leyes')}${t('economy', 'Economía')}${t('canal', 'Canal')}${t('fleet', 'Transporte')}${t('zones', 'Barrios')}${known(s) ? t('rival', RIVAL.name) : ''}${t('codex', 'Códice')}${t('games', 'Partidas')}${t('lab', 'Pruebas')}</div></div>`;
+    return `<div class="city"><header><p><b>${s.citizens.length} personas</b><br><small>Apoyo ${Math.round(s.legitimacy)} % · caja ${num(s.treasury)}</small></p><button data-a="sound" aria-label="${muted ? 'Poner sonido' : 'Quitar sonido'}">${icon(muted ? 'mute' : 'sound')}</button>${phone ? `<button data-a="exit" aria-label="Salir a la portada">${icon('exit')}</button>` : ''}</header><div class="tiles">${t('valley', 'Valle')}${t('world', 'Mundo')}${t('people', 'Gente')}${t('wild', 'Amenazas')}${t('laws', 'Leyes')}${t('economy', 'Economía')}${t('canal', 'Canal')}${t('fleet', 'Transporte')}${t('zones', 'Barrios')}${known(s) ? t('rival', RIVAL.name) : ''}${scars(s).length ? t('memory', 'Memoria') : ''}${t('codex', 'Códice')}${t('games', 'Partidas')}${t('lab', 'Pruebas')}</div></div>`;
   }
   private sights(): string {
     return `<div class="look"><div>${button('home', `${icon('frame')}Centrar`)}${button('view', `${icon('turn')}${this.r.cam.view === 'iso' ? 'Desde arriba' : 'En perspectiva'}`)}</div><h4>Ver en el mapa</h4><div>${OVER.map(([k, n]) => button('over', n, { v: k, on: this.over === k })).join('')}</div></div>`;
@@ -144,6 +148,7 @@ export class UI {
     const o = t.t === 'build' && this.hover >= 0 ? this.corner(t.kind, this.hover) : -1, why = o >= 0 ? cannotPlace(this.s, (t as { kind: Kind }).kind, X(o), Y(o), this.turned) : '';
     return `<div class="using"><p><b>${name}</b>${why || (t.t === 'build' ? 'Toca dónde va' : t.t === 'gate' ? 'Toca un tramo de muro' : t.t === 'plant' ? 'Arrastra por la tierra muerta' : 'Arrastra por el suelo')}</p>${t.t === 'build' && KIND[t.kind].w !== KIND[t.kind].h ? button('turn', 'Girar') : ''}${button('done', 'Terminar', { kind: 'main' })}</div>`;
   }
+  private shown = '';
   private told = new Map<string, number>();
   toast(text: string, tone: string, x = -1, y = -1) {
     // The same news again within a while is not news.
@@ -267,6 +272,10 @@ export class UI {
       case 'blackout': s.blackout = DAY / 4; say(s, 'Apagón general', 'bad'); break;
       case 'side': o.side = +v; break;
       case 'beast': o.beast = +v; break;
+      case 'scar': { const q = s.scars.find((z) => z.id === +v); if (q) { this.choosePick({ type: 'scar', id: q.id }); this.go(q.stone !== undefined ? X(q.stone) : q.x, q.stone !== undefined ? Y(q.stone) : q.y); } break; }
+      case 'strengthen': why = strengthen(s, +v); if (!why) play('place'); break;
+      case 'honour': why = honour(s, +v); if (!why) { play('good'); this.act('scar', v); return; } break;
+      case 'bury': if (keep !== `bury${v}`) o.sure = `bury${v}`; else { why = bury(s, +v); if (!why) play('bad'); } break;
       case 'ready': why = ready(s, v as BeastId); if (!why) play('good'); break;
       case 'prune': prune(s, +v); play('place'); break;
       case 'wave': { const id = BEASTS[o.beast - 1]?.id; if (id) launch(s, o.size, id === 'tide' ? 3 : o.side, Array(o.size).fill(id)); else launch(s, o.size, o.side); const f = s.foes.at(-1); if (f) this.go(f.x, f.y); this.setSpeed(1); break; }
@@ -299,7 +308,7 @@ export class UI {
     if (t.order === 'stop') { const g = s.barges.find((q) => q.id === t.barge), why = g ? addStop(g, t.see!) : ''; if (why) this.toast(why, 'bad'); else play('good'); }
     if (t.order === 'raise') { this.act('raise', `${t.fell}`); if (t.x !== undefined) this.go(t.x, t.y!); return; }
     if (t.order === 'pin') { const b = get(s, t.see!); if (b) { b.pin = true; play('good'); this.go(b.x, b.y); } return this.draw(true); }
-    if (t.barge) return this.act('barge', `${t.barge}`); if (t.see) return this.act('see', `${t.see}`);
+    if (t.barge) return this.act('barge', `${t.barge}`); if (t.scar) return this.act('scar', `${t.scar}`); if (t.see) return this.act('see', `${t.see}`);
     if (t.raid) return this.act('raider', `${t.raid}`);
     if (t.order === 'harbor') return this.act('harbor', '');
     if (t.order === 'barge') return this.act('fleet', 'barge');

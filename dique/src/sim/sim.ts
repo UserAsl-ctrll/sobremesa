@@ -26,6 +26,7 @@ import { cannotPlant, gather, grow, tend } from './green.ts';
 import { firstLife } from './valley.ts';
 import { route } from './path.ts';
 import { rumors } from './rumor.ts';
+import { dwell, fame, mourn, recall } from './scars.ts';
 
 export function step(s: State) {
   if (s.lost) return;
@@ -80,7 +81,7 @@ export function staff(s: State) {
   for (const b of s.buildings) b.staff = l.filter((c) => c.work === b.id).length;
   for (const c of l) if (!get(s, c.home)) {
     c.home = 0;
-    const near = s.buildings.filter((b) => b.tier > 0 && b.mode !== 'quarantine' && (KIND[b.kind].beds ?? 0) > l.filter((q) => q.home === b.id).length).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+    const near = s.buildings.filter((b) => b.tier > 0 && b.mode !== 'quarantine' && (KIND[b.kind].beds ?? 0) > l.filter((q) => q.home === b.id).length).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - fame(s, a) * 12 - Math.hypot(b.x - c.x, b.y - c.y) + fame(s, b) * 12)[0];
     if (near) c.home = near.id;
   }
 }
@@ -104,6 +105,7 @@ function payday(s: State) {
 
 function dawn(s: State) {
   if (s.towns.length) { company(s); gather(s); }
+  dwell(s);
   const d = dayOf(s), q = seasonOf(s), free = beds(s) - s.citizens.length;
   if ((d - 1) % 6 === 0 && d > 1) say(s, `Empieza ${SEASONS[q].name.toLowerCase()}`, 'info');
   // A storm is seen coming, so there is time to bring the barges in.
@@ -150,6 +152,7 @@ function passAway(s: State) {
     s.citizens.splice(s.citizens.indexOf(c), 1);
     say(s, `Muere ${c.name}, ${CAUSES[cause]}`, 'bad', Math.round(c.x), Math.round(c.y));
     const ev = died(s, cause, CAUSES[cause], Math.round(c.x), Math.round(c.y));
+    mourn(s, c, cause, ev);
     for (const q of s.citizens) if (q.home === c.home || q.work === c.work && c.work) remember(s, q, 'death', ev);
   }
   if (!s.citizens.length) { s.lost = true; say(s, 'No queda nadie', 'bad'); }
@@ -287,6 +290,8 @@ function wake(o: any): State {
   o.chapter ??= 0; o.tend ??= true; o.free ??= false; o.corp ??= null; if (!o.life) firstLife(o); if (!o.buildings.some((b: Building) => b.kind === 'platform')) rig(o);
   // Games saved before anyone knew what lived outside.
   if (!o.wild) { o.wild = { ...fresh(), n: Math.floor(o.tick / DAY / 3.2) }; o.omen = null; o.foes = []; o.wave = null; }
+  // Games saved before the place itself remembered.
+  o.stain ??= {}; if (!o.scars) { o.scars = []; recall(o); }
   return o as State;
 }
 

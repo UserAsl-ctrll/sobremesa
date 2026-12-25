@@ -6,6 +6,7 @@ import { DAY, KIND } from './data.ts';
 import { route } from './path.ts';
 import { heap } from './agents.ts';
 import { fell } from './repair.ts';
+import { broke, held } from './scars.ts';
 import { lately, mark } from './chronicle.ts';
 import { scent, watched } from './valley.ts';
 import { LEAD, den } from './wild.ts';
@@ -64,13 +65,14 @@ export function strike(s: State, i: number, dmg: number) {
   s.wallHp[i] -= s.gate[i] === 5 ? dmg * 0.5 : dmg;
   threat().onImpact?.(s, i, dmg);
   impacts.push({ i, t: s.tick }); if (impacts.length > 60) impacts.shift();
-  D(s).dirty.add(i);
+  D(s).dirty.add(i); if (s.wave) s.wave.at = i;
   if (s.wallHp[i] > 0) return;
   s.holes = s.holes.filter((h) => h.i !== i); s.holes.push({ i, tier: s.wall[i], gate: s.gate[i] > 0 });
   s.wallHp[i] = 0; s.wall[i] = 0; s.gate[i] = 0;
   if (s.wave) s.wave.breaches++;
   float(s, X(i), Y(i), 'Brecha', 'bad'); say(s, 'Han abierto una brecha', 'bad', X(i), Y(i));
   const ev = lately(s, ['breach'], 0.3) || mark(s, 'breach', 'Abren una brecha en el muro', 'bad', s.wave?.ev ?? 0, X(i), Y(i));
+  broke(s, i, ev);
   for (const c of s.citizens) if (Math.abs(c.x - X(i)) + Math.abs(c.y - Y(i)) < 16) remember(s, c, 'breach', ev);
 }
 export function ruin(s: State, b: Building) {
@@ -134,7 +136,7 @@ export function threats(s: State) {
     const w = s.wave, took = Math.round(w.took ?? 0); s.wave = null; threat().onEnd?.(s);
     // Those who found nothing to take come back with more. Those who did, with the same: a city that has been hit gets room to stand up again.
     if (s.autoWaves && !w.fell && !took) s.waveSize = Math.min(30, s.waveSize * 1.18 + signature(s) / 60);
-    if (!w.breaches) { const ev = mark(s, 'held', 'El muro aguanta', 'good', w.ev ?? 0); for (const c of s.citizens) remember(s, c, 'held', ev); }
+    if (!w.breaches) { const ev = mark(s, 'held', 'El muro aguanta', 'good', w.ev ?? 0); for (const c of s.citizens) remember(s, c, 'held', ev); if (w.at !== undefined) held(s, w.at, w.total, ev); }
     say(s, took ? `Se van con ${took} de comida${w.breaches ? ' y dejan el muro abierto' : ''}` : w.fell ? `${w.fell === 1 ? 'Un edificio' : `${w.fell} edificios`} en ruinas. El próximo ataque no será mayor` : w.breaches ? `Rechazados con ${w.breaches === 1 ? 'una brecha' : `${w.breaches} brechas`}` : 'El muro ha aguantado', w.fell || took ? 'bad' : w.breaches ? 'info' : 'good');
   }
 }

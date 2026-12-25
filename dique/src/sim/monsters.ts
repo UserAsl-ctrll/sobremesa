@@ -7,9 +7,10 @@ import { DAY, KIND, N, RES_INFO, type Bag, type Res } from './data.ts';
 import { heap } from './agents.ts';
 import { REACH } from './hydro.ts';
 import { next } from './rng.ts';
-import { CANAL, D, SEA, X, Y, add, at, float, get, has, say, total, use, type Building, type Foe, type State } from './state.ts';
+import { CANAL, D, SEA, X, Y, add, afford, at, float, get, has, pay, say, use, type Building, type Foe, type State } from './state.ts';
 import { hurtBuilding, launch, type Spot, type ThreatAdapter } from './threat.ts';
-import { CURRENTS, trust } from './rules.ts';
+import { CURRENTS, lean, trust } from './rules.ts';
+import { stain } from './scars.ts';
 import { RENTED, grows } from './valley.ts';
 import { BEASTS, beast, bio, coming, den, jammed, mouldy, net, quiet, soft, surf, trail, type BeastId } from './wild.ts';
 
@@ -101,7 +102,6 @@ function harm(s: State, id: BeastId, n: number) {
   const b = beast(id)!, k = Math.min(n, 14 - (s.wild.harm[id] ?? 0)); if (k <= 0) return;
   s.wild.harm[id] = (s.wild.harm[id] ?? 0) + k; lean(s, b.faction, -k);
 }
-const lean = (s: State, id: string, n: number) => { s.trust[id] = Math.max(0, Math.min(100, trust(s, id) + n)); };
 
 function steal(s: State, f: Foe, b: Building): boolean {
   const bag: Bag = {}; let n = GRAB;
@@ -137,6 +137,8 @@ function tick(s: State) {
   if (s.storm > 0 && !w.sea) { w.sea = true; if (s.autoWaves && w.n >= beast('tide')!.from) launch(s, 0, 3, Array(surf(s)).fill('tide')); } else if (s.storm <= 0) w.sea = false;
   if (t % 10) return;
   for (let r = 1; r < 4; r++) if (w.jam[r]) { if (jammed(s, r)) s.canal.gate[r] = 2; else { w.jam[r] = 0; s.canal.gate[r] = 1; say(s, `${REACH[r].gate}: arreglada`, 'good', REACH[r].edge, 52); } }
+  // What it leaves when it dries never quite goes away.
+  for (const q of w.slag) if (q.until <= t) for (const d of [0, 1, -1, N, -N]) stain(s, q.i + d, 1);
   if (w.slag.length) w.slag = w.slag.filter((q) => q.until > t);
   if (w.ready.scav && s.foes.length) { let n = 0; for (const f of s.foes) if (f.profile === 'scav' && !f.away && n < BAIT) { leave(f); n++; } if (n) { w.ready.scav = 0; s.wave && (s.wave.fed = n); say(s, n === 1 ? 'Un carroñero se queda con el cebo' : `${n} carroñeros se quedan con el cebo`, 'good', s.foes[0].x, s.foes[0].y); } }
   if (w.ready.tide && t % 20 === 0) for (const b of s.buildings) if (b.kind === 'dock' && b.tier > 0) { const f = s.foes.find((q) => q.profile === 'tide' && Math.hypot(q.x - b.x, q.y - b.y) < 8); if (f) { f.hp -= 16; dockers.push({ x: b.x, y: b.y, u: f.x, v: f.y, t }); if (dockers.length > 12) dockers.shift(); } }
@@ -163,11 +165,11 @@ export function cannotReady(s: State, id: BeastId): string {
   if (isReady(s, id)) return 'Ya está hecho';
   if (!near(s, id)) return 'No viene ninguno';
   if (id === 'tide' && trust(s, 'dock') < 30) return 'Los del Muelle no se fían de ti';
-  const c = costOf(s, id), r = (Object.keys(c) as Res[]).find((q) => total(s, q) < c[q]!); return r ? `Falta ${RES_INFO[r].name.toLowerCase()}` : '';
+  return afford(s, costOf(s, id));
 }
 export function ready(s: State, id: BeastId): string {
   const why = cannotReady(s, id); if (why) return why;
-  const c = costOf(s, id), b = beast(id)!; for (const r of Object.keys(c) as Res[]) { let n = c[r]!; for (const q of s.buildings) if (n > 0 && !KIND[q.kind].away) n -= use(s, q.stock, r, n); }
+  const b = beast(id)!; pay(s, costOf(s, id));
   if (id === 'weaver') for (const q of bare(s)) q.filter = FILTERS; else s.wild.ready[id] = 1;
   for (const k of Object.keys(b.counter.likes)) lean(s, k, b.counter.likes[k]);
   if (id === 'siphon') for (const f of s.foes) if (f.profile === 'siphon') f.repath = 0;

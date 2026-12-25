@@ -1,4 +1,5 @@
 /** The first screen, the story told before playing, and the two ways it can end. */
+import { names } from './scars.ts';
 import { GOAL, PROLOGUE } from '../sim/valley.ts';
 import { dayOf, yearOf } from '../sim/time.ts';
 import type { State } from '../sim/state.ts';
@@ -12,5 +13,5 @@ export function prologue(page: number): string {
 }
 const nums = (l: [string, string | number][]) => `<div class="nums">${l.map(([n, v]) => `<div><b>${v}</b><small>${n}</small></div>`).join('')}</div>`;
 const sums = (s: State) => nums([['Días', dayOf(s) - 1], ['Verde', pct(s.green)], ['Nacidos y llegados', Math.max(0, s.born - 28)]]);
-export const won = (s: State): string => `<div class="story end" role="dialog" aria-label="El pacto verde"><h2>El pacto verde</h2><p>Año ${yearOf(s)}. ${pct(GOAL)} del valle vuelve a estar vivo, y es vuestro. ${s.citizens.length} personas lo riegan cada mañana.</p><p class="quote">No heredamos un mundo muerto. Heredamos uno al que habíamos enseñado a vivir sin nosotros. Le hemos enseñado otra cosa.</p>${sums(s)}<footer><span></span>${button('stay', 'Seguir en Dique', { kind: 'main' })}</footer></div>`;
-export const lost = (s: State): string => `<div class="story end" role="dialog" aria-label="Fin"><h2>No queda nadie</h2><p>Aguantasteis ${dayOf(s) - 1} días. ${esc(s.log.find((l) => l.tone === 'bad' && l.text !== 'No queda nadie' && !l.text.startsWith('Muere'))?.text ?? '')}.</p>${sums(s)}<footer><span></span>${button('fresh', 'Otro mundo', { kind: 'main' })}</footer></div>`;
+export const won = (s: State): string => `<div class="story end" role="dialog" aria-label="El pacto verde"><h2>El pacto verde</h2><p>Año ${yearOf(s)}. ${pct(GOAL)} del valle vuelve a estar vivo, y es vuestro. ${s.citizens.length} personas lo riegan cada mañana.</p><p class="quote">No heredamos un mundo muerto. Heredamos uno al que habíamos enseñado a vivir sin nosotros. Le hemos enseñado otra cosa.</p>${names(s)}${sums(s)}<footer><span></span>${button('stay', 'Seguir en Dique', { kind: 'main' })}</footer></div>`;
+export const lost = (s: State): string => `<div class="story end" role="dialog" aria-label="Fin"><h2>No queda nadie</h2><p>Aguantasteis ${dayOf(s) - 1} días. ${esc(s.log.find((l) => l.tone === 'bad' && l.text !== 'No queda nadie' && !l.text.startsWith('Muere'))?.text ?? '')}.</p>${names(s)}${sums(s)}<footer><span></span>${button('fresh', 'Otro mundo', { kind: 'main' })}</footer></div>`;

@@ -3,7 +3,7 @@ import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, t
 import { drop, nearest, plan, runs, spare, take, vends } from './economy.ts';
 import { PLANT, planted } from './green.ts';
 import { gathered } from './groups.ts';
-import { cost, route, type Walker } from './path.ts';
+import { boxes, cost, route, type Walker } from './path.ts';
 import { lately, mark, short } from './chronicle.ts';
 import { rule } from './rules.ts';
 import { covers, the } from './repair.ts';
@@ -15,6 +15,7 @@ import { next } from './rng.ts';
 import { place } from './world.ts';
 import { townOf } from './trade.ts';
 import { slagged } from './wild.ts';
+import { wallMax } from './scars.ts';
 
 export const near = (m: { x: number; y: number }, b: { x: number; y: number; w?: number; h?: number }, r = 1.6) => m.x > b.x - r && m.y > b.y - r && m.x < b.x + (b.w ?? 1) - 1 + r && m.y < b.y + (b.h ?? 1) - 1 + r;
 
@@ -56,12 +57,12 @@ export function finalPrice(s: State, b: Building, r: Res, c: Citizen) {
   const p = b.prices[r] ?? RES_INFO[r].price, q = policyOf(s, c);
   return q.ration === 2 ? 0 : p * (1 + s.tax + q.tax) * (1 - (s.treasury > 20 ? s.subsidy : 0));
 }
-function shop(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal'): { b: Building; r: Res } | null {
+function shop(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal', no: number[] = []): { b: Building; r: Res } | null {
   let best: { b: Building; r: Res } | null = null, v = 1e9;
   const boycott = s.unrest.stage >= 3 && angry(c) && (what === 'eat' ? c.hunger : c.thirst) < 75;
   if (boycott) return null;
   for (const r of SELL[what]) for (const b of s.buildings) {
-    if (!runs(b) || has(b.stock, r) < unit(s, c)) continue;
+    if (!runs(b) || has(b.stock, r) < unit(s, c) || no.includes(b.id)) continue;
     const free = b.kind === 'command' && r === 'rations';
     if (!free && !vends(s, b, r)) continue;
     const p = free ? 0 : finalPrice(s, b, r, c);
@@ -115,14 +116,14 @@ function craft(s: State, id: number): Craft | null {
         for (const r of Object.keys(back) as Res[]) spend(s, r, -back[r]!);
         if (Object.keys(back).length) heap(s, x, y, back);
       } else if (w.what === 'road') s.road[w.i] = w.tier;
-      else { s.wall[w.i] = w.tier; s.wallHp[w.i] = WALLS[w.tier].hp; s.gate[w.i] = w.what === 'gate' ? 1 : 0; if (w.what === 'gate') s.road[w.i] = Math.max(s.road[w.i], 1); }
+      else { s.wall[w.i] = w.tier; s.wallHp[w.i] = wallMax(s, w.i); s.gate[w.i] = w.what === 'gate' ? 1 : 0; if (w.what === 'gate') s.road[w.i] = Math.max(s.road[w.i], 1); }
       s.tree[w.i] = 0; D(s).dirty.add(w.i); s.works.splice(s.works.indexOf(w), 1);
     } };
   }
   const b = get(s, id);
   if (!b) {
     // A damaged stretch of wall, numbered below zero.
-    if (id < 0) { const i = -id - 1, t = s.wall[i]; if (!t || s.wallHp[i] >= WALLS[t].hp * 0.95) return null; const r = Object.keys(WALLS[t].cost)[0] as Res; return { x: X(i), y: Y(i), w: 1, h: 1, res: r, n: 1, time: 20, done: () => { s.wallHp[i] = Math.min(WALLS[t].hp, s.wallHp[i] + WALLS[t].hp * 0.5); } }; }
+    if (id < 0) { const i = -id - 1, t = s.wall[i]; if (!t || s.wallHp[i] >= wallMax(s, i) * 0.95) return null; const r = Object.keys(WALLS[t].cost)[0] as Res; return { x: X(i), y: Y(i), w: 1, h: 1, res: r, n: 1, time: 20, done: () => { s.wallHp[i] = Math.min(wallMax(s, i), s.wallHp[i] + wallMax(s, i) * 0.5); } }; }
     return null;
   }
   if (b.site) return { ...b, res: null, n: 0, time: 1e9, done: () => {} };
@@ -141,6 +142,8 @@ export function heap(s: State, x: number, y: number, bag: Bag) {
   for (let r = 0; r < 6; r++) for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) {
     const a = x + u, b = y + v, i = at(a, b);
     if (Math.max(Math.abs(u), Math.abs(v)) !== r || D(s).occ[i] || s.fallen.some((f) => covers(f, a, b)) || s.wall[i] || isWater(s, i) || s.road[i]) continue;
+    // Never in the only way into somewhere.
+    if (r < 5 && boxes(s, a, b, 1, 1)) continue;
     const p = place(s, 'pile', a, b, 2);
     for (const k of Object.keys(bag) as Res[]) add(p.stock, k, bag[k]!);
     return;
@@ -170,7 +173,7 @@ function hurt(s: State): number[] {
   const h = hurtAt.get(s);
   if (h && s.tick - h.t < 50) return h.l;
   const l: number[] = [];
-  for (let i = 0; i < s.wall.length; i++) if (s.wall[i] && s.wallHp[i] > 0 && s.wallHp[i] < WALLS[s.wall[i]].hp * 0.5) l.push(i);
+  for (let i = 0; i < s.wall.length; i++) if (s.wall[i] && s.wallHp[i] > 0 && s.wallHp[i] < wallMax(s, i) * 0.5) l.push(i);
   hurtAt.set(s, { t: s.tick, l });
   return l;
 }
@@ -254,8 +257,8 @@ function decide(s: State, c: Citizen) {
   for (const [w] of want) {
     if (w === 'drink' || w === 'eat' || w === 'heal') {
       if (shut) { remember(s, c, 'curfew'); continue; }
-      const f = shop(s, c, w);
-      if (f) { if (goTo(s, c, f.b)) { c.act = w; c.target = f.b.id; return; } continue; }
+      // A shop with no way in is as good as no shop: they try the next one.
+      const no: number[] = []; for (let f = shop(s, c, w); f; f = shop(s, c, w, no)) { if (goTo(s, c, f.b)) { c.act = w; c.target = f.b.id; return; } no.push(f.b.id); }
       const v = w === 'drink' ? c.thirst : c.hunger;
       if (w !== 'heal' && v > 60 && s.tick - (c.memory.find((m) => m.kind === 'stockout')?.t ?? -DAY) > DAY / 4) { remember(s, c, 'stockout', w === 'drink' ? short(s, 'water', 'el agua', sellers(s, 'water'), dear(s, c, ['water'])) : short(s, 'meals', 'la comida', [...sellers(s, 'meals'), ...sellers(s, 'rations').map((q) => ({ stock: { meals: has(q.stock, 'rations') } }))], dear(s, c, ['meals', 'rations']))); if (next(s) < 0.4) float(s, c.x, c.y, w === 'drink' ? 'Sin agua' : 'Sin comida', 'bad'); }
       // Past the limit nobody waits for a counter: they drink wherever there is clean water. Failing that, from the pump, and take their chances.

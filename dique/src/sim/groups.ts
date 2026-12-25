@@ -10,6 +10,7 @@ import { gaps, wallShare } from './world.ts';
 
 
 import { mark } from './chronicle.ts';
+import { forgotten } from './scars.ts';
 import { hated } from './politics.ts';
 import { active, lawOf } from './rules.ts';
 import { beds, remember, weight } from './society.ts';
@@ -33,7 +34,7 @@ export interface Ask {
   /** The way to get it done. */
   do: Way | ((s: State) => Way);
 }
-interface Way { text: string; build?: Kind | 'wall'; panel?: 'economy' | 'people' | 'zones' | 'canal' | 'laws' }
+interface Way { text: string; build?: Kind | 'wall'; panel?: 'economy' | 'people' | 'zones' | 'canal' | 'laws' | 'memory' }
 const more = (r: 'water' | 'meals') => (s: State): Way => { const k = narrow(s, r); return k ? { text: `Construir ${KIND[k].name.toLowerCase()}`, build: k } : { text: 'Repartir manos', panel: 'people' }; };
 const pct = (v: number) => `${Math.round(v * 100)} %`, whole = (v: number) => String(Math.round(v)), up = (s: State, l: Kind[]) => s.buildings.filter((b) => b.tier > 0 && l.includes(b.kind)).length;
 const sludge = (s: State) => s.buildings.reduce((n, b) => (b.kind === 'purifier' ? Math.max(n, has(b.stock, 'sludge')) : n), 0);
@@ -66,6 +67,7 @@ export const ASKS: Record<AskId, Ask> = {
   dam: { fits: (s) => s.canal.level[0] > 60, text: (n) => `que la presa no pase del ${n} %`, now: (s) => s.canal.level[0], full: () => 60, half: () => 80, low: true, pact: true, days: 1.5, show: (v) => `${Math.round(v)} %`, do: { text: 'Ver el canal', panel: 'canal' } },
   repeal: { text: (_, g) => (g?.law ? `que quites «${lawOf(g.law).name}»` : 'que quites una ley'), now: (s, g) => (g ? +(!!g.law && active(s, g.law)) : +(s.laws.length > 0)), full: () => 0, half: (n) => n, low: true, pact: true, days: 1, fits: (s, l) => !!hated(s, l), show: whole, do: { text: 'Ver las leyes', panel: 'laws' } },
   civil: { text: () => 'que dejes el mando de emergencia', now: (s) => +(s.charter === 'command'), full: () => 0, half: (n) => n, low: true, pact: true, days: 1, show: whole, do: { text: 'Ver quién decide', panel: 'laws' } },
+  stone: { fits: (s) => forgotten(s).length > 0, text: () => 'un recuerdo para sus muertos', now: (s) => forgotten(s).length, full: () => 0, half: (n) => n, low: true, days: 2, show: (v) => `faltan ${v}`, do: { text: 'Ver la memoria', panel: 'memory' } },
   kits: { text: (n) => `${n} botiquines guardados`, now: (s) => s.buildings.reduce((n, b) => n + has(b.stock, 'medkits'), 0), full: () => 3, half: () => 2, days: 2.5, show: whole, do: { text: 'Clínica', build: 'clinic' } },
 };
 

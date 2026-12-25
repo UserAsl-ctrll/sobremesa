@@ -143,8 +143,8 @@ export function sluice(p: P, open: number) {
   for (const v of [12, 34]) p.add({ u: 11, v, z: z + 14, w: 1, d: 2, h: 22 - z, c: C.dark });
   p.add({ u: 9, v: -5, z: 35, w: 6, d: 58, h: 3, c: C.orange, r: 1 }); p.add({ u: 10, v: 20, z: 38, w: 4, d: 8, h: 5, c: C.slate, r: 1 });
 }
-/** A stretch of wall joined to its neighbours: bits are north, east, south, west. */
-export function wall(p: P, t: number, join: number, gate: number, hurt: number) {
+/** A stretch of wall joined to its neighbours: bits are north, east, south, west. `past`: 1 mended with what there was, 2 braced with steel, 3 where it held. */
+export function wall(p: P, t: number, join: number, gate: number, hurt: number, past = 0) {
   const c = [C.conc, rgb('#A07C60'), C.conc, rgb('#B5BBA8')][t], h = [0, 17, 25, 29][t], ns = !!(join & 5) && !(join & 10), chip = (a: number, b: number) => (hurt ? -Math.floor(((a * 7 + b * 5) % 9) * hurt * 1.2) - hurt * 3 : 0);
   if (gate) {
     const shut = gate >= 3, dz = gate === 2 ? 7 : 20, dc = gate === 5 ? C.wood : rgb('#5E6469');
@@ -154,10 +154,19 @@ export function wall(p: P, t: number, join: number, gate: number, hurt: number) 
     p.add(ns ? { u: 5, v: 0, z: 29, w: 6, d: 16, h: 3, c: C.orange, r: 1 } : { u: 0, v: 5, z: 29, w: 16, d: 6, h: 3, c: C.orange, r: 1 });
     return;
   }
-  const seam = (a: number, z: number): RGB | null => (a === 0 && !hurt ? shade(c, 0.55) : t === 1 && z % 6 === 0 ? shade(c, 0.6) : null);
+  const old = (a: number, z: number): RGB | null => {
+    if (past === 2 && (z % 11 === 4 || z % 11 === 5 || a % 8 === 3)) return (z % 11 === 4 && a % 8 === 3) ? rgb('#E9E4D6') : rgb('#4E575E');
+    if (past === 1 && z < h - 1 && hash(a >> 2, (z + (a >> 2) * 2) >> 2, 41) > 0.42) return z % 4 === 0 ? rgb('#6A3F2A') : [rgb('#A8623C'), rgb('#8F7A5C'), rgb('#B98A58')][Math.floor(hash(a >> 2, (z + (a >> 2) * 2) >> 2, 42) * 3)];
+    return null;
+  };
+  const seam = (a: number, z: number): RGB | null => old(a, z) ?? (a === 0 && !hurt ? shade(c, 0.55) : t === 1 && z % 6 === 0 ? shade(c, 0.6) : null);
   if (!join || (join & 10)) { const l = join & 8 ? 0 : 5, r = join & 2 ? 16 : 11; p.add({ u: l, v: 5, z: 0, w: r - l, d: 6, h, c, worn: 3, side: (a, z) => seam(a, z), rise: chip }); p.add({ u: l, v: 3, z: 0, w: r - l, d: 10, h: 6, c, worn: 2, rise: (_a, b) => -Math.max(0, Math.abs(b - 4.5) - 3) * 2 }); }
   if (join & 5) { const l = join & 1 ? 0 : 5, r = join & 4 ? 16 : 11; p.add({ u: 5, v: l, z: 0, w: 6, d: r - l, h, c, worn: 3, side: (a, z) => seam(a, z), rise: chip }); p.add({ u: 3, v: l, z: 0, w: 10, d: r - l, h: 6, c, worn: 2, rise: (a) => -Math.max(0, Math.abs(a - 4.5) - 3) * 2 }); }
   if (t > 1 && !hurt) { const w: RGB = [120, 116, 112]; if (join & 10) for (let a = 0; a < 16; a++) p.put(a, 8, h + 2 + (a % 4 < 2 ? a % 2 : 1), w); if (join & 5) for (let a = 0; a < 16; a++) p.put(8, a, h + 2 + (a % 4 < 2 ? a % 2 : 1), w); }
+  // From above only the top shows, so each one leaves something there.
+  if (past === 1) for (const [u, v] of join & 5 ? [[5, 2], [7, 9]] : [[2, 5], [9, 7]]) p.add({ u, v, z: h - 1, w: 4, d: 4, h: 2, c: rgb('#A8623C') });
+  if (past === 2) for (const ns of [true, false]) if (ns ? join & 5 : join & 10 || !join) p.add({ u: ns ? 4 : 0, v: ns ? 0 : 4, z: h, w: ns ? 8 : 16, d: ns ? 16 : 8, h: 2, c: rgb('#5B656D'), top: (a, b) => ((ns ? b : a) % 8 === 3 && Math.abs((ns ? a : b) - 3.5) > 2 ? rgb('#E9E4D6') : null) });
+  if (past === 3) { p.add({ u: 7, v: 7, z: h, w: 1, d: 1, h: 20, c: C.wood }); p.add({ u: 8, v: 7, z: h + 10, w: 9, d: 1, h: 8, c: rgb('#9BCB62') }); }
   if (t === 3) { for (let i = 0; i < 4; i++) p.leaves(3 + i * 3, 12, h - 1, 3); p.ivy({ u: 3, v: 3, z: 0, w: 9, d: 9, h }, 0.9); }
 }
 const LEAVES = [GREENS, [rgb('#7E8A3A'), rgb('#A39C3F'), rgb('#C4B24C'), rgb('#D9C964')], [rgb('#8A4A24'), rgb('#B8672B'), rgb('#D98C36'), rgb('#EBAE4E')], [rgb('#7F948E'), rgb('#B7C6C6'), rgb('#DCE5E5'), rgb('#F6F9F8')]];

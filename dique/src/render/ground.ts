@@ -4,6 +4,7 @@ import { hash, noise } from '../sim/rng.ts';
 import { ABROAD } from '../sim/data.ts';
 import { CANAL, FERTILE, PAVE, ROCK, RUINS, SEA, at, type State } from '../sim/state.ts';
 import { LIFT, type View } from './camera.ts';
+import { stained } from './scars.ts';
 import { canvas, mix, rgb, shade, type RGB } from './paint.ts';
 
 /** Grass from dark to light for each season. */
@@ -63,7 +64,7 @@ export function* paints(s: State, view: View, cx: number, cy: number, season: nu
     // Rock, ruins and stone take the tone of the land they stand on.
     const own = alive(i), about = k === ROCK || k === RUINS ? Math.max(...n.map((j) => (j < 0 ? 0 : alive(j)))) : own, grass = about >= 2 ? green : bare[about];
     const join = n.map(P), sh = k === SEA ? [far[i], ...n.map((j) => (j < 0 ? far[i] : far[j]))] : null, flat = !r || r > 3;
-    const color = (u: number, v: number): RGB => {
+    const plain = (u: number, v: number): RGB => {
       const U = x * 16 + u, V = y * 16 + v, h = hash(U, V, 5);
       if (wet) {
         if (k === SEA) {
@@ -109,6 +110,7 @@ export function* paints(s: State, view: View, cx: number, cy: number, season: nu
       if (t > 0.93) return grass[f > 0.5 ? 1 : 0]; if (t < 0.05) return grass[3];
       return grass[f > 0.56 ? 2 : f > 0.4 ? (h > 0.12 ? 1 : 2) : h > 0.2 ? 1 : 0];
     };
+    const color = !s.stain[i] || wet || r ? plain : (u: number, v: number) => stained(s, i, plain(u, v), u, v, season);
     for (let v = 0; v < 16; v++) for (let u = 0; u < 16; u++) {
       const q = pack(color(u, v));
       if (!iso) { dot(x * 16 - 8 + u, y * 16 - 8 + v, (E(n[1]) < e && u === 15) || (E(n[2]) < e && v === 15) ? pack(CLIFF[0]) : (E(n[3]) > e + 1 && u < 4) || (E(n[0]) > e + 1 && v < 4) ? pack(shade(color(u, v), 0.72)) : q); continue; }
