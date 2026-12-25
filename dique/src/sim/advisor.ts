@@ -1,9 +1,10 @@
 /** Says what is wrong, where it starts and what to do about it. It only reads. */
-import { DAY, KIND, RES_INFO, TOPICS, UNREST, WALLS, type Kind, type Recipe, type Res } from './data.ts';
+import { DAY, KIND, RES_INFO, TOPICS, UNREST, VITAL, WALLS, type Kind, type Recipe, type Res } from './data.ts';
 import { batteryMax, light, narrow, produces, runs, foodDays, waterDays, short, vends } from './economy.ts';
 
 import { dockName, docks, doing, waiting } from './boats.ts';
 import { comes, goesOut, preyName } from './sea.ts';
+import { did, down, holes, it, lacking, male, shaky, soon, the, worst } from './repair.ts';
 import { feeder, left, serves, warned } from './towns.ts';
 import { nameOf, plea } from './trade.ts';
 import { members, met, strikers, wants, way } from './groups.ts';
@@ -12,9 +13,9 @@ import { remedy } from './society.ts';
 import { REACH, outlook, surging, users } from './hydro.ts';
 import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
-import { X, Y, has, type Building, type State } from './state.ts';
+import { X, Y, has, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | `hold${number}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `hold${number}`; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -36,8 +37,9 @@ export function trace(s: State, b: Building): { b?: Building; res?: Res; why: st
   return l;
 }
 export const count = (s: State, k: Kind) => s.buildings.filter((b) => b.kind === k).length;
-const MALE = /^(invernadero|aerogenerador|digestor|mercado|taller)/;
-const another = (s: State, k: Kind | null) => { if (!k) return { do: 'Repartir manos', panel: 'people' as const }; const n = KIND[k].name.toLowerCase(); return { do: `${!count(s, k) ? 'Construir' : MALE.test(n) ? 'Otro' : 'Otra'} ${n}`, build: k }; };
+/** Puts back what fell. */
+const again = (f: Fallen) => ({ do: `Levantar${it(f.kind)} primero`, order: 'raise' as const, fell: f.id });
+const another = (s: State, k: Kind | null) => { if (!k) return { do: 'Repartir manos', panel: 'people' as const }; const f = s.foes.length ? undefined : worst(s).find((q) => q.kind === k); if (f) return again(f); const n = KIND[k].name.toLowerCase(); return { do: `${!count(s, k) ? 'Construir' : male(k) ? 'Otro' : 'Otra'} ${n}`, build: k }; };
 export const openGate = (s: State) => s.gate.some((g) => g > 0 && g < 3);
 const planned = (s: State) => s.works.filter((w) => w.what === 'wall').length;
 
@@ -60,7 +62,15 @@ export function tips(s: State): Tip[] {
     else if (g.phase === 'strike') add({ id, urg: 63 + share * 25, text: `${name}: ${strikers(s, g)} personas no trabajan. Piden ${wants(g)}`, do: 'Contestar', panel: 'people', x, y });
     else if (g.phase === 'promise' && !met(s, g)) { const a = way(s, g), left = (g.until - s.tick) / DAY; add({ id, urg: left < 0.6 ? 74 : 59, text: `Prometiste ${wants(g)}. Quedan ${hours(left)}`, do: a.text, build: a.build, panel: a.panel }); }
   }
-  for (const k of ['pump', 'purifier', 'greenhouse', 'bakery'] as Kind[]) if (!count(s, k)) add({ id: `lost${k}`, urg: 97, text: `No queda ${MALE.test(KIND[k].name.toLowerCase()) ? 'ningún' : 'ninguna'} ${KIND[k].name.toLowerCase()} en pie`, ...another(s, k) });
+  // After an attack: what fell, then the wall, then what will not take another blow.
+  if (!s.foes.length) {
+    const f = worst(s)[0], h = holes(s), b = shaky(s), back = soon(s) ? ` Volverán en ${hours(soon(s))}` : '';
+    if (f) add({ id: `fell${f.id}`, urg: VITAL.includes(f.kind) ? 76 + f.share * 12 : 57 + f.share * 8, text: `${down(f.kind)}. ${did(f)}`, ...again(f), x: f.x, y: f.y });
+    if (h.length) add({ id: `holes${s.alarm}`, urg: soon(s) && soon(s) < 1 ? 78 : 71, text: `${h.length === 1 ? 'Queda un hueco' : `Quedan ${h.length} huecos`} en el muro.${back}`, do: h.length === 1 ? 'Cerrarlo' : 'Cerrarlos', order: 'mend', x: X(h[0].i), y: Y(h[0].i) });
+    if (b) add({ id: `shaky${b.id}`, urg: 65, text: `${KIND[b.kind].name} al ${Math.round((b.hp / b.maxHp) * 100)} %: otro golpe y cae`, do: `Reparar${it(b.kind)} primero`, order: 'pin', see: b.id, x: b.x, y: b.y });
+    for (const q of s.buildings) { const l = q.raised && lacking(s, q); if (l) { add({ id: `wait${q.id}${l.r}`, urg: 70, text: `No se puede levantar ${the(q.kind)}: ${/s$/.test(RES_INFO[l.r].name) ? 'no quedan' : 'no queda'} ${RES_INFO[l.r].name.toLowerCase()}`, do: 'Ver', see: q.id }); break; } }
+  }
+  for (const k of ['pump', 'purifier', 'greenhouse', 'bakery'] as Kind[]) if (!count(s, k)) add({ id: `lost${k}`, urg: 97, text: `No queda ${male(k) ? 'ningún' : 'ninguna'} ${KIND[k].name.toLowerCase()} en pie`, ...another(s, k) });
   // The long chains: nothing stops the day they break, and a week later there is no way to mend a pump.
   for (const [k, text] of [['quarry', 'Sin cantera no hay mineral, y sin mineral no hay piezas'], ['foundry', 'Sin taller no hay piezas para reparar'], ['scrapyard', 'Sin desguace se acaba la chatarra'], ['mixer', 'Sin hormigonera no se puede construir']] as [Kind, string][]) if (!count(s, k)) add({ id: `lost${k}`, urg: 67, text, ...another(s, k) });
   if (wd < 0.6) { const p = s.buildings.find((b) => b.kind === 'depot') ?? s.buildings.find((b) => b.kind === 'purifier'), r = p && trace(s, p).at(-1); add({ id: 'water', urg: wd < 0.25 ? 95 : 66, text: `Queda agua para ${hours(wd)}${r?.b && r.why ? `. ${KIND[r.b.kind].name}: ${r.why.toLowerCase()}` : ''}`, ...another(s, narrow(s, 'water')) }); }

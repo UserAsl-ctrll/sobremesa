@@ -14,8 +14,12 @@ export interface Building {
   pin: boolean;
   recipe: number; cycle: number; eff: number; power: number; present: number; staff: number; why: string;
   site: Site | null;
+  /** Going up again after it fell. It loses its place in the queue once it is up. */
+  raised?: boolean;
   ledger: { t: number; text: string; cash: number }[];
 }
+/** A building that was lost to an attack, kept where it stood. `share` is how much of its main product it made. */
+export interface Fallen { id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; t: number; share: number }
 export type Job = 'haul' | 'build' | 'guard' | 'work';
 export interface Memory { kind: MemoryKind; t: number; n: number }
 export interface Task { kind: 'haul'; from: number; to: number; res: Res; n: number; got: boolean }
@@ -62,6 +66,8 @@ export interface State {
   v: 1; seed: number; rng: number; tick: number; id: number;
   elev: Uint8Array; ground: Uint8Array; tree: Uint8Array; road: Uint8Array; wall: Uint8Array; wallHp: Float32Array; gate: Uint8Array; zone: Uint8Array; traffic: Float32Array;
   buildings: Building[]; citizens: Citizen[]; carts: Cart[]; barges: Barge[]; towns: Town[]; skiffs: Skiff[]; raiders: Raider[]; foes: Foe[]; works: Work[];
+  /** What attacks have left: buildings lost, and stretches of wall broken with what they were. */
+  fallen: Fallen[]; holes: { i: number; tier: number; gate: boolean }[];
   treasury: number; tax: number; subsidy: number; cap: number; wage: number;
   crew: { haul: number; build: number; guard: number };
   /** One set of rules per district, in the order of ZONES. */
@@ -80,7 +86,7 @@ export interface State {
   side: number; news: number;
   /** When raiders may come again, when a storm seen coming will break (0 if none), and whether the barges keep to the coast. */
   prowl: number; front: number; harbor: boolean;
-  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number } | null;
+  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number } | null;
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
   legitimacy: number;
   /** Groups, when each topic may gather again, and when force was last used. */

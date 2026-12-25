@@ -239,6 +239,8 @@ export function load(text: string): State {
   if (o?.v !== 1 || !Array.isArray(o.elev) || !Array.isArray(o.citizens)) throw new Error('Esto no es una partida de Dique');
   for (const k of ARRAYS) o[k] = unpack(o[k]);
   o.wallHp = dense(o.wallHp); o.traffic = dense(o.traffic);
+  // Games saved before ruins were remembered. It goes first: raising the villages below already asks for them.
+  o.fallen ??= []; o.holes ??= [];
   // Games saved before the canal had four basins.
   o.canal ??= { level: [o.pond ?? 70, 60, 60, 60], gate: [o.sluice ?? 1, 1, 1, 1], flow: [32, 32, 32, 32], broken: [] }; o.surge ??= null; o.surges ??= 0; o.shut ??= null; delete o.pond; delete o.sluice; o.flood = dense(o.flood ?? []);
   // Games saved before groups existed.

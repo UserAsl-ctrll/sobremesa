@@ -127,6 +127,23 @@ Tres islas con gente que no es tuya. `trade.ts` tiene las cuentas del trueque y 
 
 Lo que cuesta, con el robot del año entero en seis mapas: en calma mueren 31 personas tratando con las aldeas y 25 sin tratar con ellas; con ataques, 123 y 124. La primera versión costaba 69: la única barcaza se iba al mar y el barrio de la playa, que bebía de ella, se quedaba sin agua. Por eso existen las dos últimas reglas y el consejo de hacer otra barcaza.
 
+## Después de un ataque
+
+Todo en `repair.ts`. Nada se levanta solo: qué va primero lo decides tú.
+
+- **Ruinas.** Lo que cae queda en el mapa como estaba (`s.fallen`): sitio, giro, nivel y qué parte daba a la ciudad (`share`). El aviso lo dice: «Cayó la bomba. Hacía el 60 % de agua cruda».
+- **Levantarla primero** (`raise`). Vuelve al mismo sitio y al mismo nivel por la mitad de todo lo invertido (`price`). Va con prioridad alta hasta que está en pie y luego vuelve a la normal. Si falta un material y no queda en ninguna parte, el aviso dice cuál (`lacking`).
+- **Cerrar los huecos** (`mend`). Un toque vuelve a encargar todos los tramos y puertas rotos.
+- **A punto de caer** (`shaky`). Avisa de una máquina de agua, comida o salud por debajo del 45 %, y un toque la pone primero.
+- **Un respiro.** Si un ataque derriba algo, el siguiente no crece. Si no consiguen nada, vuelven con más.
+
+Medido con el robot, 24 partidas de 25 días con ataques:
+
+| | Muertes | Ciudades que caen | Vivos al final |
+|---|---|---|---|
+| Antes | 560 | 4 | 572 |
+| Con ruinas, avisos y respiro | 492 | 2 | 796 |
+
 ## El mar abierto
 
 Todo en `sea.ts`. **Junto a la costa no pasa nada; entre la costa y las islas, sí** (`exposed`). Quien no comercia no corre este riesgo.

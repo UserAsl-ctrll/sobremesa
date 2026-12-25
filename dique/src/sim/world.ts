@@ -49,7 +49,7 @@ export function blank(seed: number): State {
   return {
     v: 1, seed, rng: seed | 0, tick: Math.floor(DAY * 0.3), id: 1,
     elev: new Uint8Array(n), ground: new Uint8Array(n), tree: new Uint8Array(n), road: new Uint8Array(n), wall: new Uint8Array(n), wallHp: new Float32Array(n), gate: new Uint8Array(n), zone: new Uint8Array(n), traffic: new Float32Array(n),
-    buildings: [], citizens: [], carts: [], barges: [], towns: [], skiffs: [], side: seed % 3, news: DAY * 4.6, raiders: [], prowl: DAY * 7, front: 0, harbor: false, foes: [], works: [],
+    buildings: [], citizens: [], carts: [], barges: [], towns: [], skiffs: [], side: seed % 3, news: DAY * 4.6, raiders: [], prowl: DAY * 7, front: 0, harbor: false, foes: [], works: [], fallen: [], holes: [],
     treasury: 900, tax: 0.12, subsidy: 0, cap: 2, wage: 9, crew: { haul: 9, build: 3, guard: 3 },
     policy: ZONES.map(() => ({ curfew: false, ration: 0 as const, tax: 0, repair: 1 })),
     battery: 6000, grid: { supply: 0, demand: 0, solar: 0, wind: 0, burn: 0, ratio: 1 },
@@ -114,6 +114,7 @@ export function place(s: State, kind: Kind, x: number, y: number, tier = 0, turn
   };
   if (b.cash && s.tick > DAY * 0.31) { b.cash = Math.min(60, Math.max(0, s.treasury)); s.treasury -= b.cash; } else s.cashIn += b.cash;
   for (let v = y; v < y + k.h; v++) for (let u = x; u < x + k.w; u++) { s.tree[at(u, v)] = 0; s.road[at(u, v)] = 0; }
+  if (kind !== 'pile') s.fallen = s.fallen.filter((f) => f.x >= x + k.w || f.x + f.w <= x || f.y >= y + k.h || f.y + f.h <= y);
   s.buildings.push(b);
   register(s, b);
   return b;

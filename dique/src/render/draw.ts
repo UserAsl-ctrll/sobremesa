@@ -1,4 +1,5 @@
 /** Paints the world. It reads the simulation and never writes to it. */
+import { covers } from '../sim/repair.ts';
 import { CHUNK, KIND, N, RES_INFO, TOPICS, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
 import { hash } from '../sim/rng.ts';
 import { CANAL, D, PAVE, ROCK, SEA, X, Y, at, get, has, inside, type Building, type Mover, type State } from '../sim/state.ts';
@@ -12,12 +13,12 @@ import { pressure, windOf } from '../sim/economy.ts';
 import { Camera, LIFT, project } from './camera.ts';
 import { PIECE_H, PIECE_W, piece, pieceAt, sheet, shore, slope } from './ground.ts';
 import { friend, nameOf } from '../sim/trade.ts';
-import { LIVE, ROOF_MILL, barge, building, cart, fence, raider, rock, scaffold, skiff, sluice, stairs, tree, turned, wall } from './models.ts';
+import { LIVE, ROOF_MILL, barge, building, cart, fence, raider, rock, rubble, scaffold, skiff, sluice, stairs, tree, turned, wall } from './models.ts';
 import { rgb, sprite, type Painter, type RGB, type Sprite } from './paint.ts';
 import { FIG, crown, diamond, figure, wire, type Pose } from './sprites.ts';
 
 export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense' | 'flood';
-export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'raider' | 'tile' | 'group' | 'sluice'; id: number } | null;
+export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'raider' | 'fallen' | 'tile' | 'group' | 'sluice'; id: number } | null;
 export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; still: boolean }
 
 const TIP: Record<string, string> = { good: '#CFF2B0', bad: '#FFB39A', info: '#F5F3EA' };
@@ -183,6 +184,7 @@ export class Renderer {
     for (const c of s.skiffs) vehicle(c, skiff, 'skiff', (Object.keys(c.bag) as Res[])[0], 13, 5);
     for (const f of s.foes) { const [x, y] = this.place(s, f, k), p = project(v, x, y, this.z(s, x, y)); if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => { g.drawImage(wire(f.profile, look.still ? 0 : Math.floor(now / 90 + f.id) % 6, v), Math.round(p[0]) - 14, Math.round(p[1]) - 24); if (f.hp < f.maxHp) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - 7, p[1] + 5, 14, 3); g.fillStyle = '#FF5A4E'; g.fillRect(p[0] - 6, p[1] + 6, 12 * Math.max(0, f.hp / f.maxHp), 1); } } }); }
     REACH.forEach((q, r) => { const x = q.edge, y = 52, p = project(v, x - 0.5, y - 1.5, q.e); if (on(p[0], p[1], 70)) move.push({ r: row(x, y + 1), f: () => stand(sprite(`sluice${s.canal.gate[r]}`, v, 1, 3, 60, (P) => sluice(P, s.canal.gate[r])), p[0], p[1]) }); });
+    for (const q of s.fallen) { const p = project(v, q.x - 0.5, q.y - 0.5, s.elev[at(q.x, q.y)]); if (on(p[0], p[1], 90)) move.push({ r: row(q.x, q.y), f: () => stand(sprite(`rubble${q.w}${q.h}`, v, q.w, q.h, 24, (P) => rubble(P, q.w, q.h)), p[0], p[1]) }); }
     // A group plants its flag beside what it complains about.
     for (const q of s.groups) { const x = X(q.site), y = Y(q.site), p = project(v, x, y, s.elev[q.site]); if (on(p[0], p[1], 40)) move.push({ r: row(x, y), f: () => this.flag(Math.round(p[0]), Math.round(p[1]), TOPICS[q.topic].color, look.still ? 0 : now / 260, 34, 18) }); }
     move.sort((a, b) => a.r - b.r);
@@ -332,6 +334,7 @@ export class Renderer {
     if (best) return best;
     for (let r = 0; r < REACH.length; r++) { const q = this.cam.screen(REACH[r].edge + 0.3, 52, REACH[r].e + (v === 'iso' ? 2 : 0)), w = Math.max(22 * this.dpr, 20 * this.cam.zoom); if (Math.abs(q[0] - sx) < w && Math.abs(q[1] - sy) < w) return { type: 'sluice', id: r }; }
     const i = this.cam.pick(s, sx, sy); if (i < 0) return null;
-    const o = D(s).occ[i]; return o ? { type: 'building', id: o } : { type: 'tile', id: i };
+    const o = D(s).occ[i], f = !o && s.fallen.find((q) => covers(q, X(i), Y(i))); if (f) return { type: 'fallen', id: f.id };
+    return o ? { type: 'building', id: o } : { type: 'tile', id: i };
   }
 }

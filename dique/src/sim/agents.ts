@@ -3,6 +3,7 @@ import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, t
 import { drop, nearest, plan, runs, spare, take, vends } from './economy.ts';
 import { gathered } from './groups.ts';
 import { cost, route, type Walker } from './path.ts';
+import { covers } from './repair.ts';
 import { sails } from './sea.ts';
 import { FEVER, angry, policyOf, remember, zoneOf } from './society.ts';
 import { D, X, Y, add, at, float, get, has, inside, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type Raider, type Skiff, type State, type Work } from './state.ts';
@@ -134,7 +135,7 @@ export function heap(s: State, x: number, y: number, bag: Bag) {
   // The nearest free tile takes it.
   for (let r = 0; r < 6; r++) for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) {
     const a = x + u, b = y + v, i = at(a, b);
-    if (Math.max(Math.abs(u), Math.abs(v)) !== r || D(s).occ[i] || s.wall[i] || isWater(s, i) || s.road[i]) continue;
+    if (Math.max(Math.abs(u), Math.abs(v)) !== r || D(s).occ[i] || s.fallen.some((f) => covers(f, a, b)) || s.wall[i] || isWater(s, i) || s.road[i]) continue;
     const p = place(s, 'pile', a, b, 2);
     for (const k of Object.keys(bag) as Res[]) add(p.stock, k, bag[k]!);
     return;
@@ -197,6 +198,7 @@ function ply(s: State, c: Citizen) {
 export function finish(s: State, b: Building) {
   const t = b.site!;
   for (const r of Object.keys(t.got) as Res[]) { spend(s, r, t.got[r]!); add(s.flowOut, r, t.got[r]!); }
+  if (b.raised) { delete b.raised; b.priority = Math.min(1, b.priority); }
   b.tier = t.to; b.site = null; b.maxHp = (80 + b.w * b.h * 30) * (1 + (b.tier - 1) * 0.2); b.hp = b.maxHp;
   if (b.tier === 3) b.bio = Math.max(b.bio, 15);
   D(s).dirty.add(at(b.x, b.y)); D(s).version++;

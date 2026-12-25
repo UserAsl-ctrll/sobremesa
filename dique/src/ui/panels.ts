@@ -8,10 +8,11 @@ import { angry, causes, fever, listenCost, remedy, policyOf, weight, zoneOf } fr
 import { HOLD, berths, dockName, docks, doing, ferried, laden, waiting } from '../sim/boats.ts';
 import { ASKS, members, met, progress, speaker, strikers, trustNeeded, wants, way } from '../sim/groups.ts';
 import { aboard, comes, crewFor, escortFor, late, odds, preyName } from '../sim/sea.ts';
+import { did, it, price, worst } from '../sim/repair.ts';
 import { feeder, left, mood, serves } from '../sim/towns.ts';
 import { buys, charges, friend, gives, nameOf, pays, plea, townOf, wanted, wants as lacks } from '../sim/trade.ts';
 import { FLEET } from '../sim/sim.ts';
-import { CANAL, FERTILE, PAVE, ROCK, RUINS, SEA, X, Y, get, has, isWater, total, type Barge, type Building, type Citizen, type Group, type Raider, type State, type Town } from '../sim/state.ts';
+import { CANAL, FERTILE, PAVE, ROCK, RUINS, SEA, X, Y, get, has, isWater, total, type Barge, type Building, type Citizen, type Fallen, type Group, type Raider, type State, type Town } from '../sim/state.ts';
 import { dayOf, seasonOf, hours } from '../sim/time.ts';
 import { signature } from '../sim/threat.ts';
 import { bag, bar, button, choice, dot, esc, head, num, part, pct, slider, stepper } from './kit.ts';
@@ -158,11 +159,19 @@ export function zones(s: State, o: Open): string {
 
 export function inspect(s: State, q: NonNullable<Pick>, o: Open): string {
   if (q.type === 'building') { const b = get(s, q.id); return b ? house(s, b, o) : ''; }
+  if (q.type === 'fallen') { const f = s.fallen.find((x) => x.id === q.id); return f ? ruins(s, f, o) : ''; }
   if (q.type === 'citizen') { const c = s.citizens.find((x) => x.id === q.id); return c ? person(s, c) : ''; }
   if (q.type === 'cart') { const c = s.carts.find((x) => x.id === q.id); return c ? head('Carro', c.charging ? 'Cargando junto a la casa común' : c.path.length ? 'De camino' : 'Parado') + part('Batería', bar('Carga', c.charge / 100, c.charge < 25)) + part('Lleva', c.carry ? bag({ [c.carry.res]: c.carry.n }) : '<p class="dim">Nada.</p>') + (c.task ? part('Encargo', `<p>${num(c.task.n)} ${low(RES_INFO[c.task.res].name)}: de ${low(KIND[get(s, c.task.from)?.kind ?? 'pile'].name)} a ${low(KIND[get(s, c.task.to)?.kind ?? 'pile'].name)}</p>`) : '') : ''; }
   if (q.type === 'raider') { const r = s.raiders.find((x) => x.id === q.id); return r ? raider(s, r) : ''; }
   if (q.type === 'barge') { const g = s.barges.find((x) => x.id === q.id); return g ? barge(s, g, o) : ''; }
   return tile(s, q.id);
+}
+/** What fell: what it gave, what it costs, and whether it goes first. */
+function ruins(s: State, f: Fallen, o: Open): string {
+  const cost = price(f), more = worst(s).filter((q) => q !== f), n = it(f.kind), out = o.sure === `clear${f.id}`;
+  return head(KIND[f.kind].name, `En ruinas, ${when(s, f.t)}`) + `<p class="lead">${did(f)}.</p>`
+    + part(`Volver a levantar${n}`, `<p>Queda igual que estaba y cuesta la mitad: el resto se aprovecha de los escombros.</p><p>${bag(cost)}</p><div class="col">${button('raise', `Levantar${n} primero`, { v: f.id, kind: 'main' })}${button('raise', 'Cuando se pueda', { v: `${f.id},slow` })}${button('clear', out ? 'Sí, quitar los escombros' : 'Quitar los escombros', { v: f.id, kind: 'warn' })}</div><p class="dim">Primero: se lleva las manos y el material antes que ninguna otra obra.</p>`)
+    + (more.length ? part('También cayeron', `<ul class="list">${more.slice(0, 6).map((q) => `<li><button data-a="ruin" data-v="${q.id}"><span>${KIND[q.kind].name}</span><em>${did(q)}</em></button></li>`).join('')}</ul>`) : '');
 }
 function house(s: State, b: Building, o: Open): string {
   const v = townOf(s, b.id); if (v) return village(s, v);

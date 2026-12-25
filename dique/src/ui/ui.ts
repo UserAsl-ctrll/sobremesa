@@ -1,4 +1,5 @@
 /** The screen around the map: what is on it, and what each touch means. It gives orders to the simulation and never changes it by hand. */
+import { clear, mend, raise } from '../sim/repair.ts';
 import { DAY, KIND, N, ROADS, TIERS, TOPICS, WALLS, type Bag, type Kind, type Res } from '../sim/data.ts';
 import { foodDays, waterDays } from '../sim/economy.ts';
 import { goals, tips, type Tip } from '../sim/advisor.ts';
@@ -152,6 +153,9 @@ export class UI {
       case 'goal': { const g = goals(s).find((q) => q.id === v); if (g?.see) return this.act('see', `${g.see}`); if (g?.x !== undefined) this.go(g.x, g.y!); if (g?.build) this.setTool(g.build === 'wall' ? 'wall1' : g.build); break; }
       case 'tip': this.tipDo(); break;
       case 'spot': { const [x, y] = v.split(',').map(Number); if (x >= 0) this.go(x, y); break; }
+      case 'ruin': { const f = s.fallen.find((q) => q.id === +v); if (f) { this.choosePick({ type: 'fallen', id: f.id }); this.go(f.x + f.w / 2, f.y + f.h / 2); } break; }
+      case 'raise': { const [id, slow] = v.split(','), f = s.fallen.find((q) => q.id === +id); why = raise(s, +id, !slow); if (!why && f) { play('place'); this.toast(slow ? `${KIND[f.kind].name}: a la cola` : `${KIND[f.kind].name}: material y manos, lo primero`, 'good'); this.panel = this.pick = null; } break; }
+      case 'clear': if (keep !== `clear${v}`) o.sure = `clear${v}`; else { clear(s, +v); this.panel = this.pick = null; } break;
       case 'see': { const q = get(s, +v); if (q) { this.choosePick({ type: 'building', id: q.id }); this.go(q.x + q.w / 2, q.y + q.h / 2); } break; }
       case 'who': case 'follow': { const c = s.citizens.find((q) => q.id === +v); if (c) { this.choosePick({ type: 'citizen', id: c.id }); this.go(c.x, c.y); if (a === 'follow') this.follow = c.id; } break; }
       case 'cart': case 'barge': { const c = [...s.carts, ...s.barges].find((q) => q.id === +v); if (c) { this.choosePick({ type: a, id: c.id }); o.stop = -1; this.go(c.x, c.y); } break; }
@@ -209,6 +213,8 @@ export class UI {
     const t = this.tip, s = this.s; if (!t) return; play('tap');
     if (t.order === 'ferry') { const g = s.barges.find((q) => q.id === t.barge); if (g) { ferry(s, g); play('good'); } }
     if (t.order === 'stop') { const g = s.barges.find((q) => q.id === t.barge), why = g ? addStop(g, t.see!) : ''; if (why) this.toast(why, 'bad'); else play('good'); }
+    if (t.order === 'raise') { this.act('raise', `${t.fell}`); if (t.x !== undefined) this.go(t.x, t.y!); return; }
+    if (t.order === 'pin') { const b = get(s, t.see!); if (b) { b.pin = true; play('good'); this.go(b.x, b.y); } return this.draw(true); }
     if (t.barge) return this.act('barge', `${t.barge}`); if (t.see) return this.act('see', `${t.see}`);
     if (t.raid) return this.act('raider', `${t.raid}`);
     if (t.order === 'harbor') return this.act('harbor', '');
@@ -216,6 +222,7 @@ export class UI {
     if (t.order === 'close') { shutAll(s); play('place'); }
     else if (t.order === 'open') { for (let i = 0; i < N * N; i++) if (s.gate[i]) { s.gate[i] = 1; D(s).dirty.add(i); } play('place'); }
     else if (t.order === 'ward') return this.act('ward', '');
+    else if (t.order === 'mend') { const why = mend(s); if (why) this.toast(why, 'bad'); else play('place'); }
     else if (t.order === 'bridge') { rebridge(s); play('place'); }
     else if (t.order === 'spill') { s.canal.gate = [2, 2, 2, 2]; play('place'); this.toast('Compuertas abiertas', 'good'); return this.draw(true); }
     else if (t.order) { s.canal.gate[+t.order[4]] = 0; play('place'); }

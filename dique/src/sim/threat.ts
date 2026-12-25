@@ -5,6 +5,7 @@
 import { DAY, KIND } from './data.ts';
 import { route } from './path.ts';
 import { heap } from './agents.ts';
+import { fell } from './repair.ts';
 import { remember } from './society.ts';
 import { D, X, Y, at, float, get, has, isWater, say, unregister, use, type Building, type Foe, type State } from './state.ts';
 import { next } from './rng.ts';
@@ -58,6 +59,7 @@ export function strike(s: State, i: number, dmg: number) {
   impacts.push({ i, t: s.tick }); if (impacts.length > 60) impacts.shift();
   D(s).dirty.add(i);
   if (s.wallHp[i] > 0) return;
+  s.holes = s.holes.filter((h) => h.i !== i); s.holes.push({ i, tier: s.wall[i], gate: s.gate[i] > 0 });
   s.wallHp[i] = 0; s.wall[i] = 0; s.gate[i] = 0;
   if (s.wave) s.wave.breaches++;
   float(s, X(i), Y(i), 'Brecha', 'bad'); say(s, 'Han abierto una brecha', 'bad', X(i), Y(i));
@@ -75,7 +77,8 @@ export function hurtBuilding(s: State, b: Building, dmg: number) {
   b.hp -= dmg * (b.tier === 4 ? 0.7 : 1);
   if (b.hp > 0) return;
   if (b.kind === 'command') { b.hp = 1; return; }
-  say(s, `Se pierde: ${KIND[b.kind].name.toLowerCase()}`, 'bad', b.x, b.y); ruin(s, b);
+  if (s.wave && b.tier && b.kind !== 'pile') s.wave.fell = (s.wave.fell ?? 0) + 1;
+  fell(s, b); ruin(s, b);
 }
 function goal(s: State, f: Foe): Building | null {
   let best: Building | null = null, v = -1e9;
@@ -83,7 +86,7 @@ function goal(s: State, f: Foe): Building | null {
   return best;
 }
 export function threats(s: State) {
-  if (s.autoWaves && s.tick >= s.nextWave && !s.foes.length) { launch(s, Math.round(s.waveSize), s.side); s.side = Math.floor(next(s) * 3); s.waveSize = Math.min(30, s.waveSize * 1.18 + signature(s) / 60); s.nextWave = s.tick + DAY * 3; }
+  if (s.autoWaves && s.tick >= s.nextWave && !s.foes.length) { launch(s, Math.round(s.waveSize), s.side); s.side = Math.floor(next(s) * 3); s.nextWave = s.tick + DAY * 3; }
   if (!s.foes.length) return;
   for (const f of s.foes) {
     const p = adapter.profiles[f.profile];
@@ -110,8 +113,10 @@ export function threats(s: State) {
   s.foes = s.foes.filter((f) => f.hp > 0 && s.tick - f.born < DAY);
   if (!s.foes.length && s.wave) {
     const w = s.wave; s.wave = null;
+    // Those who found nothing to take come back with more. Those who did, with the same: a city that has been hit gets room to stand up again.
+    if (s.autoWaves && !w.fell) s.waveSize = Math.min(30, s.waveSize * 1.18 + signature(s) / 60);
     if (!w.breaches) for (const c of s.citizens) remember(s, c, 'held');
-    say(s, w.breaches ? `Rechazados con ${w.breaches === 1 ? 'una brecha' : `${w.breaches} brechas`}` : 'El muro ha aguantado', w.breaches ? 'info' : 'good');
+    say(s, w.fell ? `${w.fell === 1 ? 'Un edificio' : `${w.fell} edificios`} en ruinas. El próximo ataque no será mayor` : w.breaches ? `Rechazados con ${w.breaches === 1 ? 'una brecha' : `${w.breaches} brechas`}` : 'El muro ha aguantado', w.fell ? 'bad' : w.breaches ? 'info' : 'good');
   }
 }
 /** Only for drawing. */

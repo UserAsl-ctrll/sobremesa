@@ -105,6 +105,15 @@ export function building(p: P, k: Kind, tier: number, bio: number, w: number, d:
   // Grass and stones at the foot, so nothing looks dropped from the sky.
   if (k !== 'dock' && k !== 'pile' && k !== 'solar') for (let i = 0; i < W / 9; i++) { const f = p.rnd(); if (p.rnd() > 0.5) p.leaves(f * W, D - 3, 1, 2.6 + p.rnd() * (tier === 4 ? 2.4 : 1.4)); else p.leaves(W - 3, f * D, 1, 2.6 + p.rnd() * (tier === 4 ? 2.4 : 1.4)); }
 }
+/** What is left of a building: broken walls, slabs and bent iron. */
+export function rubble(p: P, w: number, d: number) {
+  const W = w * 16, H = d * 16, burnt = rgb('#57504A');
+  p.add({ u: 1, v: 1, z: 0, w: W - 2, d: H - 2, h: 1, c: burnt, r: 3, top: (a, b) => shade(burnt, 0.8 + hash(a >> 1, b >> 1, 5) * 0.45) });
+  const jag = (a: number) => -Math.floor(hash(a >> 1, w, 6) * 7);
+  p.add({ u: 1, v: 1, z: 1, w: 2, d: H - 5, h: 10, c: C.raw, thin: 2, rise: (_a, b) => jag(b), worn: 2 }); p.add({ u: 3, v: 1, z: 1, w: W - 8, d: 2, h: 9, c: C.raw, rise: (a) => jag(a + 9), worn: 2 });
+  for (let i = 0; i < w * d * 5; i++) { const s = 2 + Math.floor(p.rnd() * 4); p.add({ u: 3 + Math.floor(p.rnd() * (W - 10)), v: 3 + Math.floor(p.rnd() * (H - 10)), z: 1, w: s + 1, d: s, h: 1 + Math.floor(p.rnd() * 4), c: shade(p.rnd() > 0.3 ? C.conc : p.rnd() > 0.5 ? C.orange : C.slate, 0.7 + p.rnd() * 0.3), r: 1 }); }
+  for (let i = 0; i < w + d; i++) { const u = 4 + p.rnd() * (W - 10), v = 4 + p.rnd() * (H - 10); p.line(u, v, 2, u + p.rnd() * 6 - 3, v + 1, 8 + p.rnd() * 5, C.dark); }
+}
 /** Poles and planks around a work in progress, rising with it. */
 export function scaffold(p: P, w: number, d: number, q: number, body = true) {
   const W = w * 16, H = d * 16, h = 14 + Math.round(q * 16);
