@@ -44,9 +44,9 @@ double giroDe(Edificio e, int parcela) => e == Edificio.hoguera || e == Edificio
 /// Una obra, por fases.
 String obraDe(double avance) => 'obra${(avance * 4).floor().clamp(0, 3)}';
 
-/// De dónde sale el humo, desde el centro.
-Offset? tiroDe(Edificio e, int nivel) => switch (e) {
-      Edificio.cabana => Offset(0, nivel < 3 ? -1.55 : -1.2),
+/// De dónde sale el humo, desde el centro: del hogar de la sala o de la chimenea de la fragua.
+Offset? tiroDe(Edificio e, int nivel, int parcela) => switch (e) {
+      Edificio.cabana => nivel == 3 && parcela % 3 == 2 ? const Offset(.18, 0) : Offset(parcela % 3 == 0 ? -.88 : .88, .2),
       Edificio.taller => Offset(-.78, nivel < 3 ? -1.55 : -1.2),
       _ => null,
     };

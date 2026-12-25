@@ -28,6 +28,23 @@ Lo que había antes de la 0.19 y lo que se hizo.
 | Decidir quién trabaja en qué | 24 botones de más y menos | 6 mandos de cinco puntos |
 | Niveles por edificio | 1 | hasta 3 |
 
+## Sonido
+
+Todo sale de `herramientas/sonidos_empalizada.py`: no hay grabaciones de nadie. Para cambiar uno, se toca su función y se ejecuta `python3 herramientas/sonidos_empalizada.py nombre`. En el juego manda `lib/aldea_oido.dart`.
+
+| Qué | Cuándo |
+|---|---|
+| Música: `calma`, `noche`, `tension`, `horda` | `musicaDe`. Manda lo que asusta; si no, la hora. Las cuatro están en re y comparten melodía, así que una se funde con otra sin chocar |
+| Ambiente: `viento`, `ventisca`, `pajaros`, `fuego`, `agua` | `ambienteDe`. El fuego y el agua, solo si se mira cerca |
+| Golpes: hacha, pico, martillo, yunque, pasos | `golpesDesde`, justo cuando el golpe cae en el dibujo. De lejos y fuera de la pantalla no se oyen |
+| Animales: búho, lobo, perro, gallo | De noche, al llegar un ataque y al amanecer. El perro y el gallo, solo si los tenéis |
+
+- **Los bucles empiezan y acaban en silencio.** Cada móvil deja un hueco distinto al repetir, y así no se oye.
+- **La música no cambia cada poco.** Con el tiempo deprisa, el día y la noche se persiguen: cada una dura al menos 20 segundos. Un susto sí entra al momento.
+- **Lo que se repite tiene tres o cuatro variantes**, para que no suene a máquina.
+- **Suena la última pantalla que lo pide** (`Oido`): la película calla a la aldea, y al cerrarla vuelve.
+- La música se puede quitar y dejar lo demás, en «Más». El botón del menú lo calla todo.
+
 ## Interfaz
 
 ### Color
@@ -152,7 +169,7 @@ El suelo se guarda en trozos ya hechos (`Losas`): solo se calcula lo que aparece
 
 ### Cambiar o añadir una pieza
 
-1. En `herramientas/pintor`, una función que la dibuja: `edificios.py`, `trastos.py`, `lugares.py` o `fichas.py`.
+1. En `herramientas/pintor`, una función que la dibuja: `edificios.py`, `viejas.py`, `trastos.py`, `lugares.py`, `gente.py` o `fichas.py` (animales y criaturas).
    Un cuarto con la planta que se quiera es `recinto`: se le dan las esquinas, las puertas, las ventanas y los suelos.
 2. Una línea en `hornea.py`. Si algo no cabe en su lienzo, lo avisa.
 3. `python3 hornea.py nombre` la pinta sola. Hacen falta `skia-python`, `numpy`, `scipy` y `pillow`.
@@ -177,7 +194,9 @@ Cosas sin sentido, una por día los primeros doce días: un pingüino con maleta
 
 ### Edificios
 
-Cada uno se reconoce por su planta y por lo que tiene dentro: la cruz y las camillas de la enfermería, los sacos del almacén, el banco del taller, los pupitres de la escuela. Con cada nivel gana cuartos y cambia de material: troncos, yeso con el ladrillo asomando y piedra, siempre con postes claros. Ninguna es una caja: tienen porche, chimenea por fuera, tarimas y enredadera, y cada una está un poco torcida (`giroDe`). La cabaña tiene tres variantes. Donde no caben los cuartos nuevos se usa la planta estrecha (`_estrecha`). Una obra pasa por cuatro fases.
+Cada uno se reconoce por su planta y por lo que tiene dentro: la cruz y las camillas de la enfermería, los sacos del almacén, el banco del taller, los pupitres de la escuela. Con cada nivel gana cuartos y cambia de material: troncos, yeso con el ladrillo asomando y piedra, siempre con postes claros. Ninguna es una caja: la cabaña es una ele, una ele al revés o una te, con dos dormitorios y una sala con su fuego; las demás se parten en cuartos con tabiques. Las tiendas son cuatro distintas (campaña, yurta, dos canadienses y la larga con toldo). La torre crece de vigía a dos alturas y a torreón redondo; el huerto acaba en un jardín de cristal con estanque, y el calabozo tiene tres celdas y el cuarto de la guardia. Tienen porche, chimenea por fuera, tarimas y enredadera, y cada una está un poco torcida (`giroDe`). La cabaña tiene tres variantes. Donde no caben los cuartos nuevos se usa la planta estrecha (`_estrecha`). Una obra pasa por cuatro fases.
+
+**Las camas.** `lecho` (y `catre`, en las tiendas), en `edificios.py`, dibuja una cama y apunta en `piezas.json` dónde queda la almohada y hacia dónde los pies. El mapa acuesta ahí a cada cual (`Mundo.camaDe`). Para cambiar una planta basta con mover el `lecho` y volver a hornear; `test/aldea_piezas_test.dart` avisa si faltan camas para la gente que cabe.
 
 ### Muro
 
@@ -189,10 +208,25 @@ Personas vistas desde arriba, con piernas, brazos que se doblan, manos y el traj
 
 | Para | Dónde |
 |---|---|
-| Cambiar el gorro, el traje o la herramienta de un oficio | `gorro`, `traje` y `util`, en `fichas.py` |
+| Cambiar el gorro, el traje o la herramienta de un oficio | `gorro`, `traje` y `util`, en `gente.py` |
 | Cambiar cómo se mueve | `minion`, en `lib/aldea_minions.dart`. Se dice dónde va cada mano y el codo se dobla solo |
 
 Un gesto se compone de tres cosas: la postura (`Pose`), lo que salta (astillas, chispas, agua) y lo que cambia alrededor (el árbol tiembla y cae). Están en `_gestoDe`, en `lib/aldea_escena.dart`.
+
+### Huellas
+
+Quien camina deja huella: la gente, suela y tacón, izquierda y derecha; los animales y las criaturas, la suya. Se borran con las horas, y antes si hay ventisca. Cada mañana amanecen junto al muro tres rastros de animales que no se ven en el juego. Al tocar unas huellas se lee de quién son, hacia dónde van, de cuándo y en qué se conocen. Lo que se lee sale del rastro: nunca es un adorno falso.
+
+Una huella nueva es una línea en `Pisa`, en `lib/aldea_huellas.dart`: nombre, señal, tamaño, forma de andar y dibujo. Todas van en una sola imagen, así que pintar mil cuesta como pintar una.
+
+### La aldea de antes
+
+En los solares libres quedan casas de otra gente: plantas en ele y en te, con varios cuartos, helechos por dentro y vallas de cuerda. No cambian las reglas. Al construir en un solar, su casa vieja desaparece.
+
+| Para | Dónde |
+|---|---|
+| Añadir una planta | Una línea en `VIEJAS`, en `herramientas/pintor/viejas.py`, y `Vieja.plantas` en `lib/aldea_viejas.dart` |
+| Decidir dónde salen | `viejasDe`, en `lib/aldea_viejas.dart` |
 
 ### Movimiento
 
@@ -208,12 +242,12 @@ Un gesto se compone de tres cosas: la postura (`Pose`), lo que salta (astillas, 
 3. **Hordas** (`aldea_hordas`): cada siete días, con una plaga distinta por partida (muertos, setas o bichos), cada una con su manía y su jefe.
 4. **Historia** (`aldea_trama`): una de cuatro por partida, con encargos y decisiones que vuelven.
 
-Medido con `herramientas/aldea.dart`, de 40 a 86 partidas por casilla:
+Medido con `herramientas/aldea.dart`, de 63 a 112 partidas por casilla en el suave y el duro. El cruel es de una versión anterior:
 
 | Llega a primavera | Suave | Duro | Cruel |
 |---|---|---|---|
-| Solo pulsando el botón | 95 % | 50 % | 22 % |
-| Jugando bien | 100 % | 95 % | 78 % |
+| Solo pulsando el botón | 98 % | 55 % | 22 % |
+| Jugando bien | 100 % | 96 % | 78 % |
 
 La perilla es `oleada`, en `aldea_hordas`.
 
@@ -236,6 +270,32 @@ Un paso son diez minutos de los suyos. Cuántos pasos caben en un segundo lo dic
 - Al tocar a alguien se lee qué hace y cuánto lleva (`tarea`). En el mapa, el anillo se va llenando.
 
 Si cambia lo que carga cada oficio (`cupo`), lo que produce se vuelve a igualar con `viajes`.
+
+### Alguien abrió la puerta
+
+Una noche de ataque, desde el día 9, alguien descorre el cerrojo desde dentro. Pasa una o dos veces por invierno, y se juega así:
+
+1. **La noche.** Es de verdad: quien abre anda hasta la puerta y entran por ella. Quien mire el mapa puede verlo.
+2. **La mañana.** La puerta sigue abierta, con pisadas. En ella hay dos pistas, y cuatro personas bajo sospecha.
+3. **Las preguntas.** Cada cual cuenta lo suyo, y hay hasta dos testigos. No gastan la charla del día. Si alguien calla, es por cariño, por miedo o porque no te aprecia.
+4. **El fuego.** Reúnes a la gente cuando quieras, y como tarde a los dos días. Dices un nombre o te callas; entonces lo dicen los demás, y señalan a quien peor les cae.
+5. **La verdad.** Si aciertas, cuenta por qué lo hizo y decides qué hacer. Si fallas, se sabe a los dos días y te dice qué pista lo desmentía.
+
+La regla es una: **solo miente quien abrió**. Hay cinco clases de pista: huella, sombra, «vi a», «estuve con» y «su cama estaba vacía». Cada una guarda en `cabe` a quién podría señalar. `_urde` solo da por bueno un caso si todas juntas dejan a una persona, si las de la puerta no bastan y si a quien miente no se le nota por ser distinto.
+
+El motivo sale de lo vivido: lo que más le duele de ti, su facción, el miedo o la compasión.
+
+### La película del invierno
+
+Al llegar la primavera, o al acabar la partida, la aldea crece otra vez desde el claro vacío en veinte segundos. Se para en los seis momentos que mejor la cuentan. Después sale un cartel con la historia, quién se acuerda de ti y el código del valle. Una vez por semana hay otra de ocho segundos, y la larga se puede ver cuando se quiera en «La aldea».
+
+- **No se graba vídeo.** `Rollo` apunta cada hora solo lo que cambia: casas, muro y quién está. `_rueda` guarda cada momento gordo. Un invierno entero ocupa menos de 1 KB en la partida.
+- **Se representa con un doble.** `Plato` es una copia de la aldea y `pon(t)` la deja como estaba en ese segundo. El mapa la pinta como a cualquier otra. Mirarla no cambia nada de la partida.
+- **El montaje se elige solo** (`mejores`): cada clase de toma tiene un `peso`, y repetir clase resta.
+- **Todo lo que se lee pasó de verdad.** Lo que recuerdan sale de sus recuerdos (`deTi`), no de frases inventadas.
+- **El código** (`codigoDe` y `valleDe`) lleva la semilla, el invierno y una comprobación en siete letras. Da el mismo valle, la misma gente al empezar y la misma dificultad. A partir de ahí, el tiempo y las hordas cambian según lo que se decida. No pasa por internet.
+
+Las partidas de antes de la 0.36 empiezan a apuntar el día que se abren.
 
 ## Salir de casa
 
@@ -304,6 +364,9 @@ Cómo se enseña:
 | Una vivencia que marque | Una línea en `_huellas` (`aldea_mente`): cómo empieza el recuerdo, hacia qué rasgo tira y qué hace valorar |
 | Una noticia | Una entrada en `sucesos` (`aldea_hechos`) con dos lecturas o más, y una llamada a `sucede` donde pase. Al menos una tiene que dejarte bien |
 | Un propósito | Una línea en `Afan`, cuándo nace en `_posibles`, dónde se pone en `_lugarAfan`, cómo acaba en `_logra` (`aldea_afan`) y cómo lo confiesa en `_confiesa` (`aldea_charla`) |
+| Una clase de pista | Su texto y su `cabe` en `_urde` o `_declara`, y cómo se explica en `_explica` (`aldea_caso`). La prueba «todos los casos tienen una sola respuesta» lo comprueba sola |
+| Una toma de la película | Un valor en `Toma` con su peso y su sitio en `_donde` (`aldea_rollo`), una llamada a `_rueda` donde pase y su icono en `_iconoToma` (`aldea_cine`) |
+| Un motivo para abrir la puerta | Un valor en `Motivo`, cuándo empuja en `_ganas` y cómo lo confiesa en `_confesion` (`aldea_caso`) |
 | Una prueba de invierno | Una línea en `Prueba` (`aldea_anos`) y su número donde toque en `aldea_reglas` |
 | Una época | Una línea en `Epoca` y lo que pide, en `pide` (`aldea_anos`) |
 | Una clase de promesa | Un caso en `diceDe` y otro donde se comprueba si se ha cumplido (`aldea_trato`) |

@@ -18,6 +18,7 @@ part 'aldea_ajena.dart';
 part 'aldea_animales.dart';
 part 'aldea_anos.dart';
 part 'aldea_aprende.dart';
+part 'aldea_caso.dart';
 part 'aldea_charla.dart';
 part 'aldea_evolucion.dart';
 part 'aldea_fundacion.dart';
@@ -26,6 +27,7 @@ part 'aldea_jornada.dart';
 part 'aldea_mente.dart';
 part 'aldea_mundo.dart';
 part 'aldea_poder.dart';
+part 'aldea_rollo.dart';
 part 'aldea_salida.dart';
 part 'aldea_sueltos.dart';
 part 'aldea_terreno.dart';
@@ -51,6 +53,7 @@ class Punto {
   const Punto(this.x, this.y);
   final double x, y;
   double a(Punto p) => sqrt((x - p.x) * (x - p.x) + (y - p.y) * (y - p.y));
+  Punto mas(double dx, double dy) => Punto(x + dx, y + dy);
   Punto hacia(Punto p, double n) {
     final d = a(p);
     return d <= n ? p : Punto(x + (p.x - x) / d * n, y + (p.y - y) / d * n);
@@ -378,7 +381,7 @@ class Asunto {
 
 class Aldea {
   /// Con `fundada`, la aldea ya está en pie y con todo el mundo dentro: sirve para pruebas y medidas.
-  Aldea({required this.semilla, this.gobierno = Gobierno.democracia, this.invierno = Invierno.duro, bool fundada = false}) : terreno = Terreno(semilla, semilla * 2654435761 >> 11 & 3), z = Azar(semilla) {
+  Aldea({required this.semilla, this.gobierno = Gobierno.democracia, this.invierno = Invierno.duro, bool fundada = false}) : terreno = Terreno(semilla, Terreno.giroDe(semilla)), z = Azar(semilla) {
     _funda(fundada);
   }
   Aldea._(this.semilla, this.gobierno, this.invierno, int giro, int estado) : terreno = Terreno(semilla, giro), z = (Azar(1)..estado = estado);
@@ -437,10 +440,15 @@ class Aldea {
   int _firmaSuelo = -1, _huecos = 0;
 
   /// Por dónde pisa la gente, a media casilla. De ahí salen los caminos.
+  /// Quién abrió la puerta, mientras no se sepa. Nada, si no hay nada que averiguar.
+  Caso? caso;
   List<int> pisadas = List.filled(lado * lado * 4, 0);
 
   /// Comida, madera y gente al acabar cada día.
   List<(int, int, int)> historia = [];
+
+  /// Lo que se apunta para la película del invierno.
+  late Rollo rollo = Rollo(horas);
   Gobierno gobierno;
   final Invierno invierno;
   List<Faccion> facciones = [];
@@ -930,6 +938,7 @@ class Aldea {
     mentira.clear();
     marcas['eleccion'] = dia + cadaEleccion;
     marcas['plan'] = dia + 1;
+    _rueda(Toma.mando, switch (a) { Gobierno.democracia => 'Devuelves el voto a la aldea.', Gobierno.dictadura => 'Desde hoy mandas a solas.', Gobierno.comunismo => 'Desde hoy, todo es de todos.' });
     final voto = a == Gobierno.democracia, t = switch (a) { Gobierno.democracia => 'Devolviste el voto a la aldea', Gobierno.dictadura => 'Te quedaste con todo el poder', Gobierno.comunismo => 'Hiciste la revolución' };
     for (final p in adultos) {
       final d = _gusta(p, a.o) * 18;
@@ -960,6 +969,7 @@ class Aldea {
       if (p.carga > 0) _deja(p);
     }
     _yo();
+    if (caso != null && caso!.fase.index < Pesquisa.noche.index) _cerrojo();
     if (perdidos.isNotEmpty) _encuentran();
     _animales();
     _zombis();
@@ -1013,7 +1023,7 @@ class Aldea {
         ..cambio = paso;
     }
     p.hace = hace;
-    p.destino = _donde(p);
+    p.destino = _aLaPuerta(p) ?? _donde(p);
   }
 
   List<Persona> get _guardias => [for (final p in gente) if (p.oficio == Oficio.guardia) p];
@@ -1027,7 +1037,6 @@ class Aldea {
 
   Casa? _casa(Edificio e) => casas.where((c) => c.que == e && c.hecha).firstOrNull;
   Casa? get _obra => casas.where((c) => c.enObra).firstOrNull;
-  Punto _junto(Edificio e) => _cerca(_casa(e)?.sitio ?? centro, 1.4);
 
   /// Delante de la puerta de un edificio, o junto al fuego si no hay.
   Punto _ante(Edificio e, Persona p) => _casa(e) == null ? _alFuego(p) : Punto(_casa(e)!.sitio.x - .9 + p.id % 4 * .6, _casa(e)!.sitio.y + 1.9);
@@ -1039,7 +1048,8 @@ class Aldea {
   }
 
   Punto _donde(Persona p) => switch (p.hace) {
-        Hace.duerme || Hace.casa || Hace.huye => camaDe(p),
+        Hace.duerme => camaDe(p),
+        Hace.casa || Hace.huye => _enSala(p),
         Hace.cama => _camilla(p) ?? camaDe(p),
         Hace.fuego => p.menor && hora < 20 ? _juego(p) : _alFuego(p),
         Hace.busca => yo.sitio,
@@ -1056,7 +1066,7 @@ class Aldea {
         Hace.afan => _lugarAfan(p),
         Hace.escuela => _pupitre(p),
         Hace.protesta => _cerca(plaza, 2.6),
-        Hace.encierro => hay(Edificio.calabozo) ? _junto(Edificio.calabozo) : camaDe(p),
+        Hace.encierro => _enCelda(p) ?? camaDe(p),
         Hace.pelea => guerra ? _contrario(p) ?? _cerca(puertaSur, 3) : _puesto(p),
         Hace.entrega => _cerca(despensa, .7),
         Hace.trabaja => p.carga >= cupo(p.oficio!) ? _cerca(despensa, .7) : _tajo(p),
@@ -1154,6 +1164,7 @@ class Aldea {
   // ---------------------------------------------------------------- Cada hora y cada día
 
   void _cadaHora(int h) {
+    _anota();
     if (h == 0) return _cadaDia();
     _vive();
     if (h == 15 || h == 20) _escarmientan();
@@ -1182,6 +1193,7 @@ class Aldea {
         if (p.manera < 0) _eligeManera(p);
       }
     }
+    if (caso != null) _casoHora(h);
     if (h == 12 || h == 15) _saca();
     if (h == 9 || h == 14) {
       for (final p in gente) {
@@ -1376,6 +1388,7 @@ class Aldea {
             recuerda(x, 'Nació ${n.nombre}', animo: 20, con: n.id);
           }
           cuenta('Nace ${n.nombre}, de ${p.nombre} y ${q.nombre}.', gordo: true);
+          _rueda(Toma.nace, 'Nace ${n.nombre}, de ${p.nombre} y ${q.nombre}.', quien: [p, n, q]);
         }
       }
     }
@@ -1437,6 +1450,10 @@ class Aldea {
     muertos++;
     if (ataque) marcas['caido'] = paso;
     tumbas.add(terreno.tumba(tumbas.length));
+    _rueda(Toma.muere, como.isEmpty ? '${p.nombre} abre los ojos, y ya no es ${p.nombre}.' : 'Muere ${p.nombre} $como.', quien: [p], dato: tumbas.length * 100 + min(99, todos.where((q) => q.con(p.id) > 30).length));
+    rollo.vecino(p.id)!
+      ..hasta = horas
+      ..muerto = true;
     _entierran(p);
     if (!callado) cuenta('Muere ${p.nombre} $como. Tenía ${p.edad.floor()} años.', gordo: true);
     for (final q in todos) {
@@ -1692,6 +1709,7 @@ class Aldea {
 
   void _destierra(Persona p, {String hecho = ''}) {
     gente.remove(p);
+    _rueda(Toma.marcha, 'Echas a ${p.nombre} de la aldea.', quien: [p]);
     if (hecho.isNotEmpty) sucede(hecho, q: p.nombre, ven: .3, salvo: (x) => x.con(p.id) > 30);
     for (final x in todos) {
       final t = x.con(p.id);
@@ -1710,6 +1728,7 @@ class Aldea {
   String _responde(Asunto a, int i, Persona? p, Persona? q) {
     if (a.tipo.startsWith('trama_')) return _respondeTrama(i);
     if (a.tipo.startsWith('suelto_')) return _respondeSuelto(a, i);
+    if (a.tipo.startsWith('puerta')) return _respondePuerta(a, i);
     switch (a.tipo) {
       case 'primavera':
         if (i == 1 && ciclo < ultimoInvierno) return esperaAnos();
@@ -1974,7 +1993,7 @@ class Aldea {
   // ---------------------------------------------------------------- Guardar
 
   Map<String, dynamic> aJson() => {
-        'v': 8, 'ps': [for (final s in prioridades) s.name], 'pd': pedido, 'pe': [for (final g in perdidos) g.aJson()], 'vj': [for (final v in ventajas) v.name], 'of': [for (final v in oferta) v.name], 'pg': plaga.name, 'pv': [for (final (m, n) in prevista) [m.name, n]], //
+        'v': 8, 'ro': rollo.aJson(), 'cp': caso?.aJson(), 'ps': [for (final s in prioridades) s.name], 'pd': pedido, 'pe': [for (final g in perdidos) g.aJson()], 'vj': [for (final v in ventajas) v.name], 'of': [for (final v in oferta) v.name], 'pg': plaga.name, 'pv': [for (final (m, n) in prevista) [m.name, n]], //
         'or': [for (final b in [bandera, bandera2]) b == null ? null : [b.x, b.y], [for (final (p, n) in fuegos) [p.x, p.y, n]]], 'tr': [trama.name, capitulo, pistas, diario], //
         'hc': [for (final h in hechos) h.aJson()], 'ar': {for (final e in arraigos.entries) e.key.name: (e.value * 10).round()}, 'ic': inicios, 'epoca': epoca.name, 'an': [for (final (c, t) in anales) [c, t]], 'lg': logros, 'rt': retirada, //
         'yo': yo.aJson(), 'au': ausencia?.aJson(), 'vt': visita?.aJson(), 'pm': [for (final x in promesas) x.aJson()], 'bi': [for (final b in bichos) b.aJson()], 'se': semilla, 'gi': terreno.giro, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name, if (x.prisa > 0 || x.vuelto) ...[x.prisa, x.vuelto]]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
@@ -1994,6 +2013,8 @@ class Aldea {
         ..nivel = n >= 10000 ? n ~/ 10000 : (j['inv'] as List).contains('murallas') ? 2 : 1
         ..vida = n % 10000 / 1000;
     }
+    a.caso = Caso.de(j['cp']);
+    a.rollo = Rollo.de(j['ro']) ?? Rollo(((j['paso'] as int) + 8 * pasosPorHora) ~/ pasosPorHora + 24);
     a.pisadas = List.filled(lado * lado * 4, 0);
     final pi = (j['pi'] as List? ?? const []).cast<int>();
     for (var k = 0; k < pi.length; k += 2) {
@@ -2099,6 +2120,8 @@ class Aldea {
     if (j['vt'] case final Map<String, dynamic> x) a.visita = Visita.de(a, x);
     if ((j['v'] as int) < 4) a._reparteCamas();
     a._corrillo();
+    // Una partida de antes empieza a apuntar hoy, con lo que ya hay en pie.
+    if (j['ro'] == null) a._anota();
     return a;
   }
 }

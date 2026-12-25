@@ -308,6 +308,7 @@ extension Afanes on Aldea {
 
   void _seMarcha(Persona p, String por) {
     gente.remove(p);
+    _rueda(Toma.marcha, '${p.nombre} se va de madrugada y deja una nota.', quien: [p]);
     for (final x in todos) {
       final t = x.con(p.id);
       if (t > 30) {

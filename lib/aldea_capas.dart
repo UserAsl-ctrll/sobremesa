@@ -4,7 +4,7 @@ part of 'aldea_mapa.dart';
 
 /// Lo que hay en cada sitio del valle: pieza, y dónde, desde su centro.
 const _piezas = <Sitio, List<(String, double, double)>>{
-  Sitio.barrio: [('piso', -4.6, -3.6), ('casa', 4.4, -4.2), ('piso', 4.8, 3.2), ('tiendita', -4.8, 3.8), ('coche', .3, 1.5), ('garaje', 0, -5.6)],
+  Sitio.barrio: [('piso', -4.6, -3.6), ('casa', 4.4, -4.2), ('vieja2', 4.8, 1.2), ('vieja5', 3.2, 5.6), ('vieja0', -8.9, -3.8), ('tiendita', -4.8, 3.8), ('coche', .3, 1.5), ('garaje', 0, -5.6), ('cuerda0', .2, 4.4), ('cuerda1', -8.6, 3.2)],
   Sitio.granja: [('granero', -4, -2.6), ('silo', -.4, -4.2), ('casita', 4.6, -1.6), ('tractor', -1, 2.4), ('gallinas', -5, 3.6), ('pozo', 2, 3.4)],
   Sitio.hospital: [('hospital', 0, -2.6), ('farmacia', -5.2, 2.4), ('ambulancia', 1.4, 2.6), ('contenedor', 5.6, 1.6), ('tiendas', -.8, 5.6)],
   Sitio.biblioteca: [('biblioteca', 0, -2.8), ('estatua', 0, 2), ('quiosco', -4.6, 1.8), ('autobus', 5, 2.6)],
@@ -17,7 +17,7 @@ const _piezas = <Sitio, List<(String, double, double)>>{
 const _barrioVecino = <(String, double, double)>[('casa2', -4.4, -3.4), ('casa1', 4.4, -3.8), ('almacen', 4.6, 3.4), ('casa1', -4.6, 3.8), ('casa0', .2, -5.6), ('casa0', .4, 5.4)];
 
 /// El lago y lo que asoma de las ruinas junto a casa.
-const _ruinasDeCasa = <(String, double, double)>[('piso', 44.6, 4.2), ('casa', 51.8, 11.6), ('coche', 45.4, 12.4), ('caravana', 49.8, 5), ('contenedor', 41.4, 9.4)];
+const _ruinasDeCasa = <(String, double, double)>[('vieja1', 44.4, 4.4), ('vieja4', 48.8, 6.4), ('vieja3', 52.2, 11.4), ('pozo', 48.2, 10.2), ('cuerda0', 46.2, 8.6), ('cuerda2', 50.2, 13.8), ('coche', 45.4, 12.4), ('caravana', 53, 5), ('contenedor', 41.4, 9.4)];
 
 // ---------------------------------------------------------------- Las curiosidades
 
@@ -95,7 +95,7 @@ extension _Capas on MapaPintor {
       if (!vista.inflate(12).contains(o)) continue;
       if (x.caida) {
         for (final (i, (_, dx, dy)) in _barrioVecino.indexed) {
-          if (i < 4) pon(i.isEven ? 'casa' : 'piso', o + Offset(dx, dy));
+          if (i < 4) pon('vieja$i', o + Offset(dx, dy));
         }
         continue;
       }
@@ -145,8 +145,12 @@ extension _Capas on MapaPintor {
   void _alrededor(Canvas c, Casa h, Tiempo t) {
     if (h.que == Edificio.hoguera) return;
     final (a, b) = planta(h.que, max(1, h.nivel));
+    _matas(c, a, b, h.parcela * 31, t);
+  }
+
+  void _matas(Canvas c, double a, double b, int sal, Tiempo t) {
     for (var k = 0; k < 24; k++) {
-      final z = h.parcela * 31 + k, u = azarDe(z, 1) * 2 - 1, d = azarDe(z, 2) * .3;
+      final z = sal + k, u = azarDe(z, 1) * 2 - 1, d = azarDe(z, 2) * .3;
       final p = switch (k % 4) { 0 => Offset(-a - d, u * b), 1 => Offset(u * a, -b - d), 2 => Offset(a + d, u * b), _ => Offset((.55 + .45 * u.abs()) * (u < 0 ? -a : a), b + d) };
       k % 6 == 4 ? c.pieza(piedra(z, t.nevado), p, esc: .16 + .12 * azarDe(z, 3), giro: z * 1.0) : c.pieza(mata(z, t), p, esc: .4 + .36 * azarDe(z, 4));
     }
@@ -255,7 +259,9 @@ extension _Capas on MapaPintor {
       if (!ve(deP(t.sitio))) continue;
       if (medio && !t.roto) {
         final giro = y == mA ? 0.0 : y == mB ? pi : x == mB ? pi / 2 : -pi / 2;
-        if (!sombra) puerta(c, ondula(t.sitio, r), giro, abierta, nevado);
+        // La que alguien abrió se queda de par en par hasta que vas a mirarla.
+        final suya = a.caso?.fase.index ?? 0;
+        if (!sombra) puerta(c, ondula(t.sitio, r), giro, suya > Pesquisa.va.index && suya <= Pesquisa.mirar.index && a.puertaDel(a.caso!.puerta).a(t.sitio) < .1 ? 1 : abierta, nevado);
         continue;
       }
       // Al lado de la puerta queda el hueco.
@@ -273,11 +279,25 @@ extension _Capas on MapaPintor {
       }
     }
     if (sombra) return;
+    if (a.pesquisa || (a.caso?.quienes.isNotEmpty ?? false) && a.caso!.fase == Pesquisa.noche) _pasos(c, a, nevado);
     // La máquina que guarda cada puerta.
     for (final h in a.maquinas.entries) {
       final p = a.puestos[h.key], o = deP(p), tiro = a.tiros.where((t) => t.$1 == p).lastOrNull, t = tiro == null ? 9.0 : a.paso + m.parte - tiro.$4, al = tiro != null && t < 6 ? deP(tiro.$2) - o : o - const Offset(28, 28);
       maquina(c, h.value, o, m._gira(-100 - h.key, al.direction, .05), t < 1 ? t : 0);
     }
+  }
+
+  /// Las pisadas de quien abrió la puerta: van y vuelven, y se pierden donde la nieve ya está pisada.
+  void _pasos(Canvas c, Aldea a, bool nevado) {
+    final l = [for (final p in a.rastro) deP(p)], camino = <Offset>[];
+    for (final (k, o) in l.indexed) {
+      if (k > 0 && (o - l[k - 1]).distance < .1) break;
+      camino.add(o);
+    }
+    if (camino.length < 2) return;
+    // Van por un lado y vuelven por el otro.
+    List<Offset> al(double lado) => [for (final (k, o) in camino.indexed) o + Offset.fromDirection((camino[min(k + 1, camino.length - 1)] - camino[max(0, k - 1)]).direction + pi / 2, lado)];
+    pintaHuellas(c, [...camina(Pisa.bota, al(.34), esc: 1.25), ...camina(Pisa.bota, al(-.34).reversed.toList(), esc: 1.25, rastro: 1)], nevado, (_) => 1.0);
   }
 
   // ---------------------------------------------------------------- Lo que vuela y lo que estalla
@@ -324,9 +344,9 @@ extension _Capas on MapaPintor {
       if (t > 1.2) continue;
       final f = deP(de), g = deP(al), u = (g - f) / max(.1, (g - f).distance);
       if (arma == Arma.mosquete) {
-        c
-          ..drawCircle(f + u * .7, .34 * (1.2 - t), Paint()..color = const Color(0xFFFFD27A).withValues(alpha: (1.2 - t).clamp(0, 1)))
-          ..drawLine(f + u * .7, g, raya(const Color(0xFFFFE9A6).withValues(alpha: (.8 * (1 - t)).clamp(0, 1)), .06));
+        final q = (1 - t * 1.7).clamp(0.0, 1.0);
+        if (q > 0) c.pieza('f_fogonazo', f + u * 1.15, giro: u.direction, esc: .75 + q * .5, alfa: min(1, q * 2));
+        c.drawLine(f + u * 1.5, g, raya(const Color(0xFFFFE9A6).withValues(alpha: (.8 * (1 - t)).clamp(0, 1)), .06));
       } else {
         final p = Offset.lerp(f, g, min(1, t * 1.4))!;
         c
@@ -489,6 +509,7 @@ extension _Capas on MapaPintor {
     double lumbre(Casa x) {
       if (!x.hecha || a.madera <= 0 || x.que == Edificio.hoguera) return 0;
       if (x.que == Edificio.torre || x.que == Edificio.enfermeria && a.gente.any((p) => p.hace == Hace.cama)) return .9;
+      if (x.que == Edificio.calabozo && a.gente.any((p) => p.hace == Hace.encierro)) return .6;
       if (x.camas == 0) return h < 21 && h > 6 ? .8 : .12;
       final l = a.gente.where((p) => p.hogar == x.parcela);
       return l.isEmpty ? 0 : l.every((p) => p.hace == Hace.duerme) ? .4 : .95;

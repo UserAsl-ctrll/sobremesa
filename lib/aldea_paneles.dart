@@ -164,7 +164,7 @@ Widget _tarjetaLey(Aldea a, Ley l, void Function(String) dice) => _Pliego(l.name
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Boton(o.nombre, a.puedeProponer(l) ? () {
-              toque();
+              _toque();
               a.propone(l, i);
               dice(a.cronica.last.$2);
             } : null, key: ValueKey('${l.name}$i'), fuerte: false, sub: '${o.texto}. ${a.gobierno == Gobierno.dictadura ? 'Basta con ordenarlo' : '${a.gobierno == Gobierno.comunismo ? 'En el consejo, votarían' : 'Votarían'} a favor ${a.aFavor(l, i).length} de ${a.votan}'}'),
@@ -245,6 +245,7 @@ Future<void> _panelAldea(BuildContext context, Aldea a) => _panel(context, 'La a
         ?_costumbres(a),
         ?_libro(a),
         const SizedBox(height: 12),
+        if (a.hayPelicula) ...[Boton('Vuestra película', () => unawaited(_proyecta(context, a)), key: const ValueKey('aldea_pelicula'), fuerte: false, sub: 'Lo que lleváis, en veinte segundos', dibujo: const Icono('i_ritmo1', 30)), const SizedBox(height: 12)],
         Text('Qué se levanta, dónde y para quién lo deciden ellos. De ti dependen la leña, la piedra y las manos.', style: ax(Letra.nota, color: pizarra)),
       ];
     }, icono: 'i_obra', color: Tono.aldea);
@@ -363,7 +364,7 @@ Widget _faccion(Aldea a, Faccion f, VoidCallback pinta) {
   final b = f.bando, l = a.miembros(b), p = a.jefe(f), d = b == Bando.callados ? null : a.desea(b), n = b.name;
   final piensa = f.trato > 45 ? 'Te quieren' : f.trato > 12 ? 'Te miran bien' : f.trato > -12 ? 'Esperan a ver qué haces' : f.trato > -30 ? 'Desconfían de ti' : 'Quieren que caigas';
   void haz(void Function(Faccion) que) {
-    toque();
+    _toque();
     que(f);
     pinta();
   }
@@ -396,7 +397,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
       dicho = t;
       cambia = false;
       pide = null;
-      toque();
+      _toque();
       pinta();
     }
 
@@ -447,7 +448,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
                     pide = o;
                     dicho = null;
                     cambia = false;
-                    toque();
+                    _toque();
                     return pinta();
                   }
                   o == p.oficio ? di('Sigue en ${o.nombre.toLowerCase()}.') : di(a.obliga(p, o));
@@ -459,7 +460,7 @@ Future<void> _panelPersona(BuildContext context, Aldea a, Persona p) {
             padding: const EdgeInsets.only(top: 8),
             child: Boton('Que elija por su cuenta', () {
               p.menor ? a.asigna(p, null) : dicho = a.dejaElegir(p);
-              toque();
+              _toque();
               pinta();
             }, key: const ValueKey('suelta_oficio'), fuerte: false, sub: 'Ahora hace lo que le mandaste'),
           ),
@@ -508,7 +509,7 @@ Future<void> _panelCuentas(BuildContext context, Aldea a) {
         if (a.gobierno == Gobierno.comunismo) ...[
           const SizedBox(height: 8),
           Boton('Contar el almacén', a.puedeContar ? () {
-            toque();
+            _toque();
             dicho = a.cuentaDeVerdad();
             pinta();
           } : null, key: const ValueKey('recuento'), fuerte: false, sub: a.puedeContar ? 'Son los números que te dan. Al consejo no le gustará que no te fíes' : 'Se puede volver a contar el día ${a.cuando(a.marcas['recuento'] ?? 0)}'),

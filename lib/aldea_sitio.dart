@@ -179,7 +179,7 @@ class SitioPintor extends CustomPainter {
       final giro = m._gira(id, (va ? d : mira ?? Offset(sin(reloj * .2 + id * 2.1), 1.1)).direction, dt);
       cosas.add((o.dy, () {
         if (tu || id == m.elegido - 1000) _anillo(c, o, reloj, k: tu ? const Color(0xFFFFC94A) : Colors.white);
-        minion(c, o, pinta, giro: giro, anda: va ? reloj * 8 + id : null, pose: trabaja ? (busca && !pega ? Pose.agachada : Pose.golpea) : Pose.pie, golpe: t < .4 ? 0 : t < .5 ? (t - .4) * 10 : 1, arma: pega ? a.mejorArma : null, util: busca && !pega ? util : null);
+        minion(c, o, pinta, giro: giro, anda: va ? reloj * 8 + id : null, pose: trabaja ? (busca && !pega ? Pose.agachada : Pose.golpea) : Pose.pie, golpe: t < .4 ? 0 : t < .5 ? (t - .4) * 10 : 1, fuego: pega && a.mejorArma == Arma.mosquete && t > .5 ? max(0, 1 - (t - .5) * 5) : 0, arma: pega ? a.mejorArma : null, util: busca && !pega ? util : null);
         if (busca && !va) _saltan(c, o + Offset.fromDirection(giro, .5), t, const [humo, Color(0xFFC9C4BC)], n: 5, fuerza: .5);
       }));
     }
@@ -402,10 +402,11 @@ void _pisoDe(Canvas c, Rect z, Tiempo t, {required double Function(double x, dou
   }
 }
 
-/// Una noche en el camino: el fuego, quienes van contigo alrededor y el bosque a oscuras. Llena la pantalla, y el fuego queda arriba,
+/// Una noche alrededor del fuego: en el camino, quienes van contigo; en la aldea, toda la gente. Alrededor, el bosque a oscuras. Llena la pantalla, y el fuego queda arriba,
 /// que abajo va la tarjeta.
 class NochePintor extends CustomPainter {
-  NochePintor(this.a, this.m) : super(repaint: m);
+  NochePintor(this.a, this.m, {this.gente}) : super(repaint: m);
+  final List<Persona>? gente;
   final Aldea a;
   final Mundo m;
   static const _claro = Rect.fromLTRB(-14, -10, 14, 24);
@@ -440,11 +441,16 @@ class NochePintor extends CustomPainter {
       ..scale(e)
       ..drawImageRect(suelo, Offset.zero & Size(suelo.width * 1.0, suelo.height * 1.0), _claro, Paint()..filterQuality = FilterQuality.medium);
     c.cosa('hoguera1', Offset.zero, nevada: t.nevado, esc: .8);
-    final l = [Pinta.tuya(a.yo.color), for (final p in [...?a.tuya?.gente]) Pinta.de(p)];
+    final l = [Pinta.tuya(a.yo.color), for (final p in gente ?? [...?a.tuya?.gente]) Pinta.de(p)];
     for (final (k, p) in l.take(6).indexed) {
       final g = pi / 2 + (k.isEven ? -1 : 1) * (.55 + k ~/ 2 * .9), o = Offset(cos(g) * 1.65, sin(g) * 1.35);
       c.cosa('banco', o * 1.12, giro: g);
       minion(c, o, p, giro: g + pi, pose: Pose.sentada);
+    }
+    // La segunda fila, de pie.
+    for (final (k, p) in l.skip(6).take(11).indexed) {
+      final g = pi / 2 + (k.isEven ? -1 : 1) * (.3 + k ~/ 2 * .55), o = Offset(cos(g) * 2.75, sin(g) * 2.3);
+      minion(c, o, p, giro: g + pi);
     }
     for (var k = 0; k < 44; k++) {
       final g = k * .77, r = 3.4 + azarDe(k, a.semilla % 50) * (k < 26 ? 2.6 : 7);

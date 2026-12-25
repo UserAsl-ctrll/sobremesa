@@ -158,7 +158,7 @@ Future<void> _panelHabla(BuildContext context, Aldea a, Persona p) {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Boton(r.texto, () {
-              toque();
+              _toque();
               final n = p.carino;
               dicho = a.contesta(c, r);
               promesa = r.promete;
@@ -178,7 +178,7 @@ Future<void> _panelHabla(BuildContext context, Aldea a, Persona p) {
         const SizedBox(height: 14),
         if (a.puedePreguntar(p)) ...[
           Boton('«¿Qué se cuenta por ahí?»', () {
-            toque();
+            _toque();
             dicho = a.pregunta(p);
             promesa = false;
             pinta();
@@ -187,7 +187,7 @@ Future<void> _panelHabla(BuildContext context, Aldea a, Persona p) {
         ],
         if (a.puedeSincerarse(p)) ...[
           Boton('«¿Lo haces porque quieres?»', () {
-            toque();
+            _toque();
             c = a.leePreguntas(p);
             dicho = null;
             cara = a.esconde(p) ? Cara.susto : p.yugo >= 45 ? Cara.triste : Cara.normal;
@@ -214,7 +214,7 @@ Future<void> _panelRegala(BuildContext context, Aldea a, Persona p) {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Boton(r.nombre, a.tengo(r) ? () {
-                toque();
+                _toque();
                 dicho = a.regala(p, r);
                 pinta();
               } : null, key: ValueKey('regalo_${r.name}'), fuerte: p.sabes && a.gusto(p) == r, sub: a.tengo(r) ? r.precio : 'No queda bastante', dibujo: Icono(const ['i_comida', 'i_lena', 'i_hierro', 'i_medicina'][r.index], 28)),
@@ -259,7 +259,7 @@ Widget _vuestro(Aldea a, Persona p, VoidCallback pinta) => _caja([
         Boton(a.vigilada(p) ? 'Tiene un ojo encima' : 'Ponerle vigilancia', a.vigilada(p)
             ? null
             : () {
-                toque();
+                _toque();
                 a.vigila(p);
                 pinta();
               }, key: const ValueKey('vigila'), fuerte: false, sub: a.vigilada(p) ? 'Hasta el día ${a.cuando(p.vigilado)}' : 'Ocho días. Si intenta algo, le pillarán'),

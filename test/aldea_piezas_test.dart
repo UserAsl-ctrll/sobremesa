@@ -82,6 +82,22 @@ void main() {
     expect(_faltan, isEmpty);
   });
 
+  test('cada cual tiene su cama dibujada, y ninguna se pisa con otra', () {
+    for (final (e, n, son) in [(Edificio.tienda, 1, 4), (Edificio.cabana, 1, 6), (Edificio.cabana, 2, 8), (Edificio.cabana, 3, 12), (Edificio.enfermeria, 1, 4), (Edificio.enfermeria, 2, 5), (Edificio.enfermeria, 3, 6), (Edificio.calabozo, 1, 3)]) {
+      for (var k = 0; k < parcelas.length; k++) {
+        final l = [for (final (o, _) in Estampa.camasDe(casa(e, n, k))) o];
+        final (a, b) = planta(e, n);
+        expect(l, hasLength(son), reason: '$e $n $k');
+        for (final (i, o) in l.indexed) {
+          expect(o.dx.abs() < a && o.dy.abs() < b, isTrue, reason: '$e $n $k cama $i');
+          for (final q in l.skip(i + 1)) {
+            expect((o - q).distance, greaterThan(.25), reason: '$e $n $k cama $i');
+          }
+        }
+      }
+    }
+  });
+
   test('ni en el mapa de verdad: otoño, nieve, noche y de lejos', () {
     const s = Size(390, 844);
     for (final (semilla, dia, hora) in [(3, 1, 9), (5, 4, 22), (7, 16, 12), (11, 26, 23)]) {

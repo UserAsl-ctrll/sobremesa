@@ -118,6 +118,22 @@ def planta(L,x,y,r,s=1,k=(58,124,84)):
                     q=r*(1-.38*v)*rr.uniform(.85,1.1);p=skia.Path();p.moveTo(0,0);p.quadTo(q*.45,-q*.30,q,0);p.quadTo(q*.45,q*.30,0,0)
                     L.pieza(p,tono(k,rr.uniform(.8,1.1)+v*.18),.12+v*.1,.03,.07);L.tinta(linea((q*.12,0),(q*.8,0)),.02,150)
 
+VERDES=[(88,158,78),(72,142,88),(112,166,70)]
+
+def fronda(L,x,y,r=.7,s=1,k=None):
+    """Un helecho grande: hojas largas y dentadas que salen del mismo sitio, en dos pisos."""
+    rr=np.random.default_rng(s);k=k or VERDES[s%3]
+    L.mancha(circ(x+.06,y+.1,r*.8),(20,26,20),110,.12)
+    with L.en(x,y,rr.uniform(0,6)):
+        for v,(n,e,f) in enumerate(((8,1.,.82),(6,.72,1.08),(4,.42,1.34))):
+            for i in range(n):
+                with L.en(0,0,i/n*2*pi+v*.45+rr.uniform(-.17,.17)):
+                    q=r*e*rr.uniform(.85,1.14);m=7;a=[];b=[];c=rr.uniform(-.16,.16)*q
+                    for j in range(m):
+                        t=j/m;w=q*.2*sin(pi*min(1,t*1.12+.12))**.8;u=q*t;d=c*t*t
+                        a+=[(u,d-w*.45),(u+q*.10,d-w)];b+=[(u,d+w*.45),(u+q*.10,d+w)]
+                    L.pieza(poli(a+[(q*1.04,c)]+b[::-1]),tono(k,f*rr.uniform(.88,1.12)),1.05+.12*v,.022,.05,.45,.5);L.tinta(linea((q*.1,0),(q*.55,c*.3),(q*.9,c*.85)),.017,150)
+
 # ---------------------------------------------------------------- Roca
 def piedra(L,x,y,a,b=None,s=1,k=ROCA,h=None):
     rr=np.random.default_rng(s);b=b or a*rr.uniform(.7,.95);p=canto(rr,x,y,a,b);kk=tono(k,rr.uniform(.88,1.14));hh=h or a*.7

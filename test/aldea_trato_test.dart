@@ -88,7 +88,8 @@ void main() {
   test('hablar gana amistades; prometer y no cumplir hace enemigos, y siempre avisan', () {
     var amigos = 0, nada = 0, enemigos = 0, golpes = 0;
     for (var s = 0; s < 8; s++) {
-      Aldea nueva() => Aldea(semilla: s, fundada: true, invierno: Invierno.suave);
+      // Sin puertas abiertas: un juicio también da y quita cariño, y aquí se mide solo hablar.
+      Aldea nueva() => Aldea(semilla: s, fundada: true, invierno: Invierno.suave)..marcas['caso'] = 99;
       final bien = nueva(), calla = nueva(), mal = nueva();
       while (bien.dia < 24 && bien.final_ == null) {
         hasta(bien, bien.dia + 1);

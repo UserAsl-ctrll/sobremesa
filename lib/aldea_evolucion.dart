@@ -92,6 +92,7 @@ extension Evolucion on Aldea {
     for (final (k, (x, y, _)) in terreno.bosque.indexed) {
       if ((x - 28).abs() < radio + 2.6 && (y - 28).abs() < radio + 2.6) talados[k] = 99999;
     }
+    _rueda(Toma.muro, 'La aldea ya no cabe. Muro nuevo, y más grande.');
     cuenta('La aldea ya no cabía: el muro nuevo está en pie y hay sitio para catorce casas más.', gordo: true);
     for (final p in gente) {
       recuerda(p, 'Ensanchasteis el muro', animo: 6, apoyo: 3);
@@ -384,6 +385,7 @@ extension Evolucion on Aldea {
       c.nivel++;
     }
     cuenta('Terminada: ${c.nombre.toLowerCase()}.', gordo: true);
+    if (c.que != Edificio.hoguera && !rollo.tiene(Toma.casa) && rollo.desde < 48) _rueda(Toma.casa, 'El primer techo: ${c.nombre.toLowerCase()}.', dato: c.parcela);
     if (persona(marcas['autor'] ?? -1) case final p?) recuerda(p, 'Se levantó lo que pidió: ${c.nombre.toLowerCase()}', animo: 8, apoyo: 4);
     _reparteCamas();
   }
@@ -469,6 +471,7 @@ extension Evolucion on Aldea {
   void _crece() {
     if (etapa.index > (marcas['etapa'] ?? 0)) {
       marcas['etapa'] = etapa.index;
+      _rueda(Toma.villa, switch (etapa) { Etapa.aldea => 'Esto ya es una aldea.', Etapa.pueblo => 'Esto ya es un pueblo.', _ => 'Esto ya es una villa.' });
       cuenta(switch (etapa) {
         Etapa.aldea => 'Ya no es un campamento. Esto es una aldea.',
         Etapa.pueblo => 'Hay calles, humo en las chimeneas y vecinos que se quejan. Ya es un pueblo.',
@@ -546,6 +549,24 @@ extension Evolucion on Aldea {
     return Punto(c.sitio.x + d.x, c.sitio.y + d.y);
   }
 
+  /// Despierto en casa, se está en la sala, junto al fuego. En una de cada tres cabañas queda a mano izquierda: lo dibuja `cabana`, en el pintor.
+  Punto _enSala(Persona p) {
+    final c = casaDe(p);
+    if (c == null || c.que == Edificio.tienda) return camaDe(p);
+    final k = p.plaza % 6, x = k.isEven ? -.5 : 0.0;
+    return Punto(c.sitio.x + (c.parcela % 3 == 0 ? x : -x), c.sitio.y + .3 + k ~/ 2 * .38);
+  }
+
+  bool get deNoche => hora >= 22 || hora < 7;
+
+  /// Las tres celdas del calabozo, donde las dibuja `calabozo`, en el pintor. De vez en cuando se dan un paseo: tres pasos.
+  Punto? _enCelda(Persona p) {
+    final c = _casa(Edificio.calabozo);
+    if (c == null) return null;
+    final n = [for (final q in gente) if (q.hace == Hace.encierro) q].indexOf(p);
+    return Punto(c.sitio.x + (max(0, n) % 3 - 1) * .92 + (deNoche ? 0 : (paso ~/ 5 + p.id) % 3 - 1) * .18, c.sitio.y - .66);
+  }
+
   /// Quien está peor tiene cama en la enfermería.
   Punto? _camilla(Persona p) {
     final c = _casa(Edificio.enfermeria);
@@ -589,7 +610,7 @@ extension Evolucion on Aldea {
         return _ante(Edificio.taller, p);
       case Oficio.sanador:
         final c = _casa(Edificio.enfermeria), malo = gente.where((q) => q.hace == Hace.cama).firstOrNull;
-        return malo == null || c == null ? _ante(Edificio.enfermeria, p) : Punto(c.sitio.x + n % 3 * .3 - .1, c.sitio.y - .3 + n % 2 * .6);
+        return malo == null || c == null ? _ante(Edificio.enfermeria, p) : Punto(c.sitio.x + n % 3 * .2 - .2, c.sitio.y - .3 + n % 2 * .6);
       case Oficio.educador:
         final c = _casa(Edificio.escuela);
         return c == null ? const Punto(25.4, 33.4) : Punto(c.sitio.x - .2, c.sitio.y - 1);

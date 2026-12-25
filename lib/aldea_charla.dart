@@ -41,7 +41,7 @@ extension Charlas on Aldea {
   /// Cómo habla: 0, llano; 1, cálido; 2, seco.
   int voz(Persona p) => p.es(Rasgo.grunon) || p.es(Rasgo.rebelde) || p.es(Rasgo.rencoroso) || p.carino < -25 ? 2 : p.es(Rasgo.alegre) || p.es(Rasgo.generoso) || p.carino > 40 ? 1 : 0;
 
-  bool puedeCharlar(Persona p) => p.edad >= 4 && (p.charlado['charla'] ?? -9) < dia && p.preso == 0 && (esAjena(p) || !ataque && !guerra);
+  bool puedeCharlar(Persona p) => p.edad >= 4 && ((p.charlado['charla'] ?? -9) < dia || debeHablar(p)) && p.preso == 0 && (esAjena(p) || !ataque && !guerra);
   String porQueNoCharla(Persona p) => p.edad < 4 ? 'Todavía no habla' : p.preso > 0 ? 'No puede recibir a nadie' : ataque || guerra ? 'Ahora no es momento' : 'Ya habéis hablado hoy';
 
   Tema? _temaPara(Persona p) {
@@ -63,7 +63,7 @@ extension Charlas on Aldea {
 
   /// Empieza una conversación. Siempre hay algo de lo que hablar.
   Charla conversa(Persona p) {
-    final t = _temaPara(p) ?? (p.menor ? temaPeque : temaTiempo), v = voz(p), dichos = t.dice(this, p);
+    final t = (debeHablar(p) ? temaPuerta : null) ?? _temaPara(p) ?? (p.menor ? temaPeque : temaTiempo), v = voz(p), dichos = t.dice(this, p);
     return Charla(p, t, _saludo(p), dichos[v % dichos.length], t.responde(this, p));
   }
 
@@ -88,9 +88,9 @@ extension Charlas on Aldea {
       p.busca = 0;
       _carino(p, 2);
     }
-    p.charlado
-      ..['charla'] = dia
-      ..[c.tema.clave] = dia + c.tema.cada;
+    // Preguntar por la puerta no gasta la charla del día.
+    if (c.tema != temaPuerta) p.charlado['charla'] = dia;
+    p.charlado[c.tema.clave] = dia + c.tema.cada;
     _gana(p, 1.5);
     final t = r.hace();
     if (visita case final v?) v.minuto += 35;

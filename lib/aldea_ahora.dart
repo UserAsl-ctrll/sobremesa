@@ -74,7 +74,7 @@ class _TarjetaAhora extends StatelessWidget {
 typedef _Orden = (String, String, String, String, Future<void> Function(), bool);
 
 /// Todo lo que se puede mandar, dicho en una línea cada cosa. Devuelve lo elegido.
-Future<_Orden?> _panelMandar(BuildContext context, List<_Orden> l) => _panel<_Orden>(context, 'Mandar', (x, _) => [
+Future<_Orden?> _panelMandar(BuildContext context, List<_Orden> l, Memoria memoria) => _panel<_Orden>(context, 'Mandar', (x, _) => [
       for (final o in l) ...[
         const SizedBox(height: 10),
         Stack(clipBehavior: Clip.none, children: [
@@ -82,6 +82,8 @@ Future<_Orden?> _panelMandar(BuildContext context, List<_Orden> l) => _panel<_Or
           if (o.$6) Positioned(right: 14, top: 14, child: _punto(14)),
         ]),
       ],
+      const SizedBox(height: 18),
+      _Volumen(memoria),
     ], icono: 'i_oficio');
 
 /// Un sitio del valle, al tocarlo: qué es, qué hay y un botón con el equipo ya hecho.
@@ -171,7 +173,7 @@ Widget _educa(Aldea a, Persona p, void Function(String) alDecir) {
         child: Tecla(
           key: ValueKey(bien ? 'bien' : 'mal'),
           alTocar: () {
-            toque();
+            _toque();
             alDecir(a.educa(p, bien: bien));
           },
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icono(bien ? 'bien' : 'mal', 24), const SizedBox(width: 8), Flexible(child: Text(bien ? 'Bien hecho' : 'Así no', maxLines: 1, style: ax(Letra.texto)))]),

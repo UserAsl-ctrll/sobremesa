@@ -65,6 +65,7 @@ extension Tramas on Aldea {
     }
     if (ataque && !guerra) return (titulo: 'Aguantar hasta que caiga el último', texto: 'Junta a la guardia con la bandera y corta el paso con fuego', avance: null);
     if (hordaCerca case final x?) return (titulo: 'Horda esta noche, por el $hordaLado', texto: 'Refuerza ese lado y clava allí la bandera', avance: x);
+    if (pesquisa) return (titulo: '¿Quién abrió la puerta?', texto: citada ? 'Esta noche, junto al fuego, hay que decir un nombre' : 'Solo miente quien la abrió. Toca para ver el cuaderno', avance: caso!.pistas.where((p) => p.sabida).length / caso!.pistas.length);
     if (encargo case final e?) return (titulo: _cuento(e.titulo), texto: _cuento(e.texto), avance: e.avance(this).clamp(0, 1));
     if (verde) return null;
     final cada = prueba == Prueba.hordas ? 5 : 7, n = cada - diaInv % cada;
@@ -181,6 +182,7 @@ extension Tramas on Aldea {
   /// Se va por su propio pie, y sin rencor.
   void _marcha(Persona p, String t) {
     gente.remove(p);
+    _rueda(Toma.marcha, '${p.nombre} se va por su propio pie.', quien: [p]);
     _quedaSolo(p);
     for (final q in todos) {
       if (q.pareja == p.id) q.pareja = -1;

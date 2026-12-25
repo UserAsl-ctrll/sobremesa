@@ -112,10 +112,14 @@ extension Hordas on Aldea {
       ..['eran'] = n
       // Por donde vienen, se refuerza.
       ..['flanco'] = (a * 100).round();
-    if (gorda) marcas['tras'] = dia;
+    if (gorda) {
+      marcas['tras'] = dia;
+      _rueda(Toma.horda, 'Vienen $n de noche.', dato: n);
+    }
     cuenta(gorda ? 'Una horda sale del bosque: son $n.' : n == 1 ? '${_alInicio(plaga.uno)} ronda por aquí.' : 'Se acercan $n ${plaga.varios}.', gordo: gorda);
     if (zombis.any((x) => x.tipo == Muerto.jefe)) cuenta('Con ellos viene ${_min(plaga.jefe)}. ${plaga.jefeHace}.', gordo: true);
     if (gorda) _ayudan();
+    _tienta();
     for (final p in gente) {
       p.miedo = min(100, p.miedo + (p.es(Rasgo.miedoso) ? 9 : 5) * (gorda ? 2 : 1));
     }
@@ -295,11 +299,11 @@ extension Hordas on Aldea {
       }
       return;
     }
-    // Hacia el trozo de muro más cercano; si está roto, por el agujero.
-    final t = muro.reduce((a, b) => a.sitio.a(x.sitio) < b.sitio.a(x.sitio) ? a : b);
+    // Hacia el trozo de muro más cercano; si está roto, por el agujero. Una puerta abierta se ve de lejos.
+    final abierta = puertaAbierta, t = abierta != null && abierta.a(x.sitio) < 6 ? muro.firstWhere((t) => t.sitio.a(abierta) < .1) : muro.reduce((a, b) => a.sitio.a(x.sitio) < b.sitio.a(x.sitio) ? a : b);
     if (t.sitio.a(x.sitio) > 1.1) {
       x.sitio = x.sitio.hacia(t.sitio, _velocidad(x));
-    } else if (t.roto) {
+    } else if (t.roto || abierta != null && t.sitio.a(abierta) < .1) {
       x.sitio = Punto(t.sitio.x + (centro.x - t.sitio.x).sign * (t.sitio.x == muroA || t.sitio.x == muroB ? 1.1 : 0), t.sitio.y + (centro.y - t.sitio.y).sign * (t.sitio.y == muroA || t.sitio.y == muroB ? 1.1 : 0));
     } else if (x.tipo == Muerto.hinchado) {
       _revienta(x);
@@ -399,6 +403,7 @@ extension Hordas on Aldea {
   }
 
   void _caeJefe() {
+    _rueda(Toma.jefe, 'Cae ${_min(plaga.jefe)}.');
     hierro += 6;
     cuenta('Cae ${_min(plaga.jefe)}. Llevaba hierro para seis armas encima.', gordo: true);
     for (final p in gente) {
