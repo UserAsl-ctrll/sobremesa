@@ -1,4 +1,4 @@
-"""Pone docs/logo.jpg como icono de la app en Android, iPhone y web. Dentro de la app no se usa.
+"""Pone docs/logo.png como icono de la app en Android, iPhone y web. Dentro de la app no se usa.
 
 python3 herramientas/icono.py   (necesita Pillow y numpy)
 """
@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-logo = Image.open('docs/logo.jpg').convert('RGB')
+logo = Image.open('docs/logo.png').convert('RGB')
 en = lambda n: logo.resize((n, n), Image.LANCZOS)
 
 
