@@ -30,6 +30,7 @@ part 'aldea_alma.dart';
 part 'aldea_camino.dart';
 part 'aldea_cine.dart';
 part 'aldea_fuera.dart';
+part 'aldea_globos.dart';
 part 'aldea_hablar.dart';
 part 'aldea_juicio.dart';
 part 'aldea_mando.dart';
@@ -315,6 +316,15 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   bool _yo = false, _limpio = false;
   String _abierta = '';
 
+  /// Lo que acaba de llegar: su clave, y hasta cuándo se ve el letrero. Y si llevas una cara en el dedo.
+  String _asoma = '';
+  double _asomaHasta = 0;
+  int _ultimoP = 0;
+  bool _lleva = false;
+
+  static String _claveDe(Pendiente x) => '#${x.id}';
+  Pendiente? get _pendiente => a.pendientes.where((x) => x.espera && _claveDe(x) == _abierta).firstOrNull;
+
   /// La orden que espera a que señales dónde, y el consejo que se está leyendo.
   Orden? _orden;
   int _consejo = -1;
@@ -352,6 +362,9 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _ciclo = a.ciclo;
+    a.sinParar();
+    _ultimoP = a.pendientes.fold(0, (n, x) => max(n, x.id));
+    if (a.pendientes.where((x) => x.espera).firstOrNull case final x?) _abierta = _claveDe(x);
     _oido = Oido(_fondo);
     unawaited(WakelockPlus.enable().catchError((Object _) {}));
     _vida = AppLifecycleListener(onShow: mundo.despierta, onHide: () {
@@ -359,7 +372,12 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
       _guarda();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && a.asuntos.isNotEmpty) _enfoca(a.asuntos.first);
+      if (!mounted) return;
+      if (a.asuntos.isNotEmpty) {
+        _enfoca(a.asuntos.first);
+      } else if (_pendiente case final x?) {
+        _mira(x);
+      }
     });
   }
 
@@ -436,7 +454,13 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     if (!a.fuera) _golpes.oye(dt, _marco);
     // De día, con calma. De noche, si no pasa nada, corre.
     // Si vas andando, no se te hace esperar.
-    final paso = a.yo.destino != null && !a.ataque && !a.guerra ? max(ritmos[ritmo], ritmos[2]) : ritmos[ritmo];
+    var paso = a.yo.destino != null && !a.ataque && !a.guerra ? max(ritmos[ritmo], ritmos[2]) : ritmos[ritmo];
+    // Con un globo abierto el tiempo va despacio, para leer. Y mientras algo espera, no corre.
+    if (_pendiente != null || _lleva) {
+      paso = min(paso, despacio);
+    } else if (a.pendientes.any((x) => x.espera)) {
+      paso = min(paso, ritmos[2]);
+    }
     _debe += dt * paso * (a.fuera ? prisaDeViaje : !a.ataque && !a.guerra && (a.hora < 6 || a.hora > 22.6) ? prisaDeNoche : 1);
     var cambia = false;
     while (_debe >= 1) {
@@ -493,15 +517,16 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
         final n = a.ahora;
         if (n != null && n.id != _visto && (n.urge || ritmo == 4)) {
           _visto = n.id;
-          _debe = 0;
-          if (n.urge) {
-            _son('campana');
-            _limpio = false;
-          }
-          _pon(0);
-          return;
+          if (n.urge) _son('campana');
+          _avisaDe(n.id, abre: n.urge);
         }
         _visto = n?.id ?? '';
+      }
+      if (a.pendientes.lastOrNull case final x? when x.id > _ultimoP && !a.fuera) {
+        _ultimoP = x.id;
+        _son(_asuntosMalos.contains(x.clave) ? 'cuerno' : 'campana', fuerza: .6);
+        _avisaDe(_claveDe(x));
+        cambia = true;
       }
       if (a.asuntos.isNotEmpty || a.final_ != null) {
         _debe = 0;
@@ -517,6 +542,63 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     }
     mundo.avisa();
     if (cambia || mundo.reloj > _noticiaHasta && _noticia != null) setState(() {});
+  }
+
+  /// Llega algo que atender: se dice a un lado y el tiempo baja al paso normal, pero no se para.
+  void _avisaDe(String clave, {bool abre = false}) {
+    _limpio = false;
+    _asoma = clave;
+    _asomaHasta = mundo.reloj + 6;
+    if (abre && _abajoLibre && _abierta.isEmpty) _abierta = clave;
+    if (ritmo > 1) _pon(1);
+  }
+
+  /// No hay nada elegido en el mapa.
+  bool get _abajoLibre => _tocada < 0 && _sitio == null && _mide == null && !_yo;
+
+  /// La vista, a donde pasa, por debajo del globo.
+  void _mira(Pendiente x) {
+    final p = x.asunto == null ? null : a.persona(x.asunto!.quien), s = x.sitio ?? (x.clave == 'protesta' ? plaza : p?.sitio);
+    mundo.elegida = p?.id ?? -1;
+    if (s != null && mundo.escala > 0) _bajoElGlobo(s);
+    mundo.avisa();
+  }
+
+  void _bajoElGlobo(Punto s) {
+    final e = mundo.enValle ? mundo.justa(_marco) : mundo.escala;
+    _vuelaA(deP(s) - Offset(0, _alto * .2 / e), e);
+  }
+
+  /// Abre o recoge lo que espera a un lado.
+  void _despliega(String clave) {
+    _toque();
+    final ya = _abierta == clave;
+    _suelta();
+    if (ya) return;
+    setState(() {
+      _abierta = clave;
+      _asoma = '';
+    });
+    if (_pendiente case final x?) _mira(x);
+  }
+
+  void _resuelve(Pendiente x, int i) {
+    _toque();
+    final r = a.resuelve(x, i);
+    _suelta();
+    _leidas = a.cronica.length;
+    if (r.isNotEmpty) _di(r);
+    _guarda();
+    if (a.final_ != null) return unawaited(_acaba());
+    if (a.asuntos.isNotEmpty) _para();
+  }
+
+  void _envia(Pendiente x, Persona p) {
+    _toque();
+    _di(a.envia(x, p));
+    _suelta();
+    _guarda();
+    if (ritmo == 0) _pon(1);
   }
 
   void _di(String t) {
@@ -581,6 +663,10 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     final g = mundo.graciaEn(o);
     if (g >= 0) return _curiosea(g);
     final t = mundo.enAldea(o);
+    if (t case ('apuro', final id)) {
+      if (a.pendientes.where((x) => x.id == id).firstOrNull case final x?) x.espera ? _despliega(_claveDe(x)) : setState(() => _di('${a.persona(x.quien)?.nombre ?? 'Alguien'} se encarga.'));
+      return;
+    }
     if (t != null) {
       _toque();
       mundo
@@ -735,15 +821,13 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     _son(const {'mordida', 'protesta', 'plaga', 'huelga', 'choque', 'tributo'}.contains(s.tipo) ? 'cuerno' : 'campana');
   }
 
-  /// Lleva la vista a donde pasa, dejando sitio debajo para la tarjeta del asunto.
+  /// Lleva la vista a donde pasa, por debajo de la tarjeta del asunto.
   void _enfoca(Asunto x) {
     if (a.fuera) return;
     final p = a.persona(x.quien), s = x.tipo == 'puerta' ? a.puertaDel(a.caso!.puerta).hacia(centro, 1.5) : x.tipo == 'protesta' ? plaza : p?.sitio;
     mundo.elegida = p?.id ?? -1;
     if (s != null && mundo.escala > 0) {
-      mundo.margen = _alto * .5;
-      final e = mundo.enValle ? mundo.justa(_marco) : mundo.escala;
-      _vuelaA(deP(s) + Offset(0, _alto * .24 / e), e);
+      _bajoElGlobo(s);
     }
     mundo.avisa();
   }
@@ -871,7 +955,15 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
                   _foco = d.localFocalPoint;
                 },
                 onTapUp: (d) => _tocaMapa(mundo.alDibujo(d.localPosition, s)),
-                child: RepaintBoundary(child: CustomPaint(painter: _alFuego.contains(asunto?.tipo) ? NochePintor(a, mundo, gente: _corro(a)) : MapaPintor(mundo, quieto: quieto), size: Size.infinite)),
+                child: DragTarget<int>(
+                  onWillAcceptWithDetails: (_) => _pendiente?.sitio != null,
+                  onAcceptWithDetails: (d) {
+                    if (_pendiente case final x?) {
+                      if (a.persona(d.data) case final p?) _envia(x, p);
+                    }
+                  },
+                  builder: (_, _, _) => RepaintBoundary(child: CustomPaint(painter: _alFuego.contains(asunto?.tipo) ? NochePintor(a, mundo, gente: _corro(a), alto: asunto!.tipo == 'puerta_juicio' ? .235 : .78) : MapaPintor(mundo, quieto: quieto), size: Size.infinite)),
+                ),
               ),
             ),
             SafeArea(
@@ -887,21 +979,18 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
                       _medidores(),
                       const SizedBox(height: 6),
                       if (asunto == null && a.oferta.isNotEmpty && _saludo >= _bienvenida.length)
-                        Expanded(child: Align(alignment: Alignment.bottomCenter, child: _Cartas(a, _coge)))
+                        Expanded(child: Align(alignment: Alignment.topCenter, child: _Cartas(a, _coge)))
                       else if (asunto == null) ...[
                         Expanded(
                           child: Stack(children: [
-                            Align(alignment: Alignment.bottomRight, child: _lupa(s)),
-                            if (_consejo >= 0) Align(alignment: Alignment.topCenter, child: _Consejo(_consejo, () {
-                              _toque();
-                              setState(() => _consejo = -1);
-                            })) else Align(alignment: Alignment.topCenter, child: IgnorePointer(child: _noticia != null && mundo.reloj <= _noticiaHasta ? _Papel(_noticia!) : const SizedBox())),
+                            if (_pendiente == null && _saludo >= _bienvenida.length) Align(alignment: Alignment.bottomRight, child: _lupa(s)),
+                            _lado(),
                           ]),
                         ),
                         const SizedBox(height: 8),
                         _abajo(),
                       ] else
-                        Expanded(child: Align(alignment: Alignment.bottomCenter, child: asunto.tipo == 'puerta_juicio' ? _Juicio(a, asunto, _responde, key: ValueKey(a.caso), alCuaderno: () => unawaited(_abre(() => _panelCaso(context, a)))) : _Tarjeta(a, asunto, _responde))),
+                        Expanded(child: Align(alignment: asunto.tipo == 'puerta_juicio' ? Alignment.bottomCenter : Alignment.topCenter, child: asunto.tipo == 'puerta_juicio' ? _Juicio(a, asunto, _responde, key: ValueKey(a.caso), alCuaderno: () => unawaited(_abre(() => _panelCaso(context, a)))) : _Tarjeta(a, asunto, _responde))),
                     ])),
                   ),
                 ),
@@ -1109,42 +1198,102 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     }
   }
 
-  /// Siempre hay una frase y un botón: lo más urgente, o dejar pasar el rato hasta que haya algo.
+  /// Lo que falta por mandar abajo: las órdenes de la batalla, o nada. Los avisos van a un lado.
   Widget _loDeAhora() {
+    if (_saludo < _bienvenida.length) return const SizedBox();
+    if (_orden != null) return const Align(alignment: Alignment.centerLeft, child: _Tira('Toca en el mapa dónde', icono: 'i_centro'));
+    return a.ataque && !a.guerra || a.hordaCerca != null && a.ahora == null ? _tresOrdenes(a, _orden, _manda3) : const SizedBox();
+  }
+
+  /// A un lado, un disco por cada cosa que espera. A su derecha, el globo abierto o, si no, lo último que se ha dicho.
+  Widget _lado() {
     if (_saludo < _bienvenida.length) {
       final (i, t, b) = _bienvenida[_saludo];
-      return _TarjetaAhora(icono: i, texto: t, boton: b, alPulsar: () {
-        _toque();
-        if (_saludo == 0) _acerca(centro);
-        setState(() => _saludo++);
-        widget.memoria.ponNumero('aldea_saludo', _saludo);
-        if (_saludo == _bienvenida.length) _pon(1);
-      });
+      return Align(
+        alignment: Alignment.topCenter,
+        child: _Aviso(key: const ValueKey('ahora'), claveTitulo: const ValueKey('ahora_texto'), dibujo: Icono(i, 40), titulo: t, dentro: [
+          _Opcion(b, () {
+            _toque();
+            if (_saludo == 0) _acerca(centro);
+            setState(() => _saludo++);
+            widget.memoria.ponNumero('aldea_saludo', _saludo);
+            if (_saludo == _bienvenida.length) _pon(1);
+          }, key: const ValueKey('ahora_boton'), fuerte: true),
+        ]),
+      );
     }
-    final p = a.ahora;
-    if (_orden != null) return const _Papel('Toca en el mapa dónde');
-    if (a.ataque && !a.guerra || a.hordaCerca != null && p == null) return _tresOrdenes(a, _orden, _manda3);
-    if (p == null) return const SizedBox();
-    // Lo que urge se dice entero. Lo demás espera en una línea.
-    if (!p.urge && _abierta != p.id) {
-      return Align(alignment: Alignment.centerLeft, child: _Aviso(p, () {
-        _toque();
-        setState(() => _abierta = p.id);
-        if (p.sitio ?? a.persona(p.quien)?.sitio case final s? when !mundo.enValle) _vuelaA(deP(s) + Offset(0, _alto * .1 / mundo.escala), mundo.escala);
-      }));
-    }
-    return _TarjetaAhora(
-      icono: p.icono,
-      texto: p.texto,
-      boton: p.boton,
-      urge: p.urge,
-      alDejar: () {
-        _toque();
-        _abierta = '';
-        setState(() => a.luego(p));
-      },
-      alPulsar: () => _hazPaso(p),
+    final p = _orden != null || a.ataque && !a.guerra ? null : a.ahora, l = [for (final x in a.pendientes) if (x.espera) x], x = l.contains(_pendiente) ? _pendiente : null, mio = p != null && _abierta == p.id;
+    String nombra(Pendiente x) => x.asunto?.titulo ?? apuros[x.clave]!.titulo;
+    final reciente = mundo.reloj <= _asomaHasta;
+    return LayoutBuilder(
+      builder: (_, z) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (p != null || l.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (p != null) _Disco(key: const ValueKey('aviso'), dice: p.texto, dibujo: Icono(p.icono, 26), queda: p.urge ? 1 : 0, mal: p.urge, abierto: mio, alTocar: () => _abrePaso(p)),
+              for (final x in l)
+                Padding(
+                  padding: EdgeInsets.only(top: p != null || x != l.first ? 6 : 0),
+                  child: _Disco(
+                    key: ValueKey('lado_${x.id}'),
+                    dice: nombra(x),
+                    dibujo: a.persona(x.asunto?.quien ?? x.otro) != null ? _sello(a.persona(x.asunto?.quien ?? x.otro)!, 26, fondo: papel) : Icono(x.asunto == null ? apuros[x.clave]!.icono : _iconoAsunto(x.asunto!), 26),
+                    queda: (x.hasta - a.paso) / (x.hasta - x.desde),
+                    mal: (x.hasta - a.paso) < (x.hasta - x.desde) * .3,
+                    abierto: x == _pendiente,
+                    alTocar: () => _despliega(_claveDe(x)),
+                  ),
+                ),
+            ]),
+          ),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: z.maxHeight * .82),
+            child: x != null
+                ? AnimatedOpacity(
+                    opacity: _lleva ? .3 : 1,
+                    duration: const Duration(milliseconds: 120),
+                    child: x.asunto != null
+                        ? _Tarjeta(a, x.asunto!, (i) => _resuelve(x, i), alCerrar: () => _despliega(_abierta))
+                        : _TarjetaApuro(a, x, alMandar: (p) => _envia(x, p), alCoger: (v) => mounted ? setState(() => _lleva = v) : null, alCerrar: () => _despliega(_abierta)),
+                  )
+                : mio
+                    ? _Aviso(
+                        key: const ValueKey('ahora'),
+                        claveTitulo: const ValueKey('ahora_texto'),
+                        titulo: p.texto,
+                        banda: p.urge ? Tono.peligro : null,
+                        cierra: 'ahora_luego',
+                        alCerrar: () {
+                          _toque();
+                          _abierta = '';
+                          setState(() => a.luego(p));
+                        },
+                        dentro: [_Opcion(p.boton, () => _hazPaso(p), key: const ValueKey('ahora_boton'), fuerte: true)],
+                      )
+                    : _consejo >= 0
+                        ? _Consejo(_consejo, () {
+                            _toque();
+                            setState(() => _consejo = -1);
+                          })
+                        : reciente && p != null && _asoma == p.id
+                            ? _Tira(p.texto, alTocar: () => _abrePaso(p))
+                            : reciente && l.any((x) => _claveDe(x) == _asoma)
+                                ? Padding(padding: EdgeInsets.only(top: 54.0 * ((p == null ? 0 : 1) + l.indexWhere((x) => _claveDe(x) == _asoma))), child: _Tira(nombra(l.firstWhere((x) => _claveDe(x) == _asoma)), alTocar: () => _despliega(_asoma)))
+                                : _noticia != null && mundo.reloj <= _noticiaHasta
+                                    ? _Tira(_noticia!)
+                                    : const SizedBox(),
+          ),
+        ),
+      ]),
     );
+  }
+
+  void _abrePaso(Paso p) {
+    _despliega(p.id);
+    if (_abierta != p.id || mundo.enValle) return;
+    if (p.sitio ?? a.persona(p.quien)?.sitio case final s?) _bajoElGlobo(s);
   }
 
   void _hazPaso(Paso p) {
@@ -1180,67 +1329,6 @@ class _AldeaJuegoState extends State<AldeaJuego> with TickerProviderStateMixin {
     } else if (ritmo == 0) {
       _pon(_antes);
     }
-  }
-}
-
-/// Algo que pide respuesta: qué pasa, a quién y qué se puede hacer.
-class _Tarjeta extends StatelessWidget {
-  const _Tarjeta(this.a, this.s, this.alResponder);
-  final Aldea a;
-  final Asunto s;
-  final void Function(int) alResponder;
-  @override
-  Widget build(BuildContext context) => _Entra(key: ValueKey(s.titulo), child: _hojaDe(context));
-
-  Widget _hojaDe(BuildContext context) {
-    // En el invierno suave se señala la respuesta más prudente, por si no se sabe cuál elegir.
-    final bueno = a.invierno == Invierno.suave && s.opciones.length > 1 && s.tipo != 'primavera' ? a.prudente(s) : -1;
-    final p = a.quienSea(s.quien), mal = const {'mordida', 'protesta', 'plaga', 'huelga', 'choque', 'tributo', 'robo', 'trama', 'abuso', 'plan_fallo', 'sitio_cae', 'sitio_caes', 'sitio_noche', 'recelo', 'puerta', 'puerta_culpa', 'puerta_no'}.contains(s.tipo);
-    final banda = p?.bando != null && const {'exige', 'huelga', 'choque'}.contains(s.tipo) ? Color(p!.bando!.color) : mal ? Tono.peligro : salvia;
-    final dibujo = switch (s.tipo) {
-      'forasteros' => 'i_puerta',
-      'plaga' => 'i_medicina',
-      'visita' || 'socorro' => 'm_aldea',
-      'trueque' => 'trineo',
-      'tributo' => 'i_aviso',
-      'plan' || 'plan_fallo' => 'i_oficio',
-      'eleccion' || 'congreso' => 'i_apoyo',
-      'primavera' => 'i_sol',
-      'fogata' => 'i_luna',
-      'recelo' || 'despedida' || 'sitio_puerta' || 'puerta' => 'i_puerta',
-      'sitio_diario' => 'i_libro',
-      'sitio_noche' => 'i_luna',
-      'sitio_caes' => 'i_calavera',
-      'sitio_otros' => 'i_gente',
-      _ when s.tipo.startsWith('ajena_') => 'm_aldea',
-      _ when s.tipo.startsWith('camino_') => 'i_mundo',
-      _ => 'aviso',
-    };
-    return Container(
-      decoration: _hoja(papel, sombra: 4, curva: 26),
-      clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            decoration: _tablero(banda, sombra: 0),
-            child: Row(children: [
-              p != null ? _sello(p, 66, fondo: papel) : Icono(dibujo, 60),
-              const SizedBox(width: 12),
-              Expanded(child: Text(s.titulo, style: _tallada(Letra.cabecera))),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(s.texto, style: ax(Letra.texto).copyWith(height: 1.4)),
-              const SizedBox(height: 6),
-              for (final (i, (t, sub)) in s.opciones.indexed) ...[const SizedBox(height: 8), Boton(t, () => alResponder(i), key: ValueKey('opcion$i'), aUnLado: true, sub: i == bueno ? '$sub. Lo más prudente' : sub, fuerte: i == bueno)],
-            ]),
-          ),
-        ]),
-      ),
-    );
   }
 }
 

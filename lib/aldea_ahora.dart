@@ -1,6 +1,6 @@
 part of 'aldea.dart';
 
-/// Lo que se ve abajo: la tarjeta «Ahora», el menú de mandar y la ficha de cada sitio del valle.
+/// La bienvenida, el menú de mandar y la ficha de cada sitio del valle.
 
 /// Las tres primeras tarjetas de quien nunca ha jugado. Nada de manual: se aprende tocando.
 const _bienvenida = [
@@ -8,43 +8,6 @@ const _bienvenida = [
   ('i_gente', 'Trabajan solos. Mira cómo lo hacen, y toca a cualquiera para saber qué le pasa', 'Vale'),
   ('i_obra', 'Se manda tocando el mapa: un solar libre para construir, el bosque para talar. Llega a la primavera', 'Empezar'),
 ];
-
-/// Una frase y un botón.
-class _TarjetaAhora extends StatelessWidget {
-  const _TarjetaAhora({required this.icono, required this.texto, required this.boton, required this.alPulsar, this.alDejar, this.urge = false});
-  final String icono, texto, boton;
-  final VoidCallback? alPulsar, alDejar;
-
-  /// Pinta la tarjeta de aviso.
-  final bool urge;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        key: const ValueKey('ahora'),
-        padding: const EdgeInsets.all(12),
-        decoration: _hoja(urge ? Tono.aviso : papel, sombra: 3, curva: 26),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _Entra(
-            key: ValueKey(texto),
-            child: Row(children: [
-              const SizedBox(width: 4),
-              Icono(icono, 40),
-              const SizedBox(width: 12),
-              Expanded(child: Text(texto, key: const ValueKey('ahora_texto'), style: ax(Letra.boton))),
-              if (alDejar != null) ...[const SizedBox(width: 8), _redonda('i_cierra', 'Dejarlo para luego', alDejar, key: const ValueKey('ahora_luego'))],
-            ]),
-          ),
-          const SizedBox(height: 10),
-          Tecla(
-            key: const ValueKey('ahora_boton'),
-            minimo: 56,
-            color: naranjaA,
-            alTocar: alPulsar,
-            child: Center(heightFactor: 1, child: Text(boton, textAlign: TextAlign.center, style: ax(Letra.titulo))),
-          ),
-        ]),
-      );
-}
 
 typedef _Orden = (String, String, String, String, Future<void> Function(), bool);
 

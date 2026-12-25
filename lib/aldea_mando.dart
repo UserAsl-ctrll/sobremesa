@@ -28,21 +28,7 @@ class _Consejo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (i, t, s, _) = _consejos[k];
-    return _Entra(
-      key: ValueKey('consejo_$k'),
-      child: Container(
-        key: const ValueKey('consejo'),
-        constraints: const BoxConstraints(maxWidth: 420),
-        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-        decoration: _hoja(papel, sombra: 3, curva: 22),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(top: 4), child: Icono(i, 34)),
-          const SizedBox(width: 10),
-          Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: ax(Letra.boton, color: _naranja)), Text(s, style: ax(Letra.texto))])),
-          _redonda('i_cierra', 'Entendido', alCerrar, key: const ValueKey('consejo_cierra')),
-        ]),
-      ),
-    );
+    return _Aviso(key: const ValueKey('consejo'), dibujo: Icono(i, 32), titulo: t, texto: s, cierra: 'consejo_cierra', alCerrar: alCerrar);
   }
 }
 
@@ -131,23 +117,14 @@ class _Cartas extends StatelessWidget {
   final Aldea a;
   final void Function(Ventaja?) alCoger;
   @override
-  Widget build(BuildContext context) => _Entra(
-        key: const ValueKey('entran_cartas'),
-        child: Container(
-          key: const ValueKey('cartas'),
-          decoration: _hoja(papel, sombra: 4, curva: 26),
-          clipBehavior: Clip.antiAlias,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(a.oferta.first.deInicio ? '¿Qué salvasteis al huir?' : 'Habéis aguantado. ¿Qué os quedáis?', style: ax(Letra.cabecera)),
-              Text('Una de tres, para toda la partida.', style: ax(Letra.texto, color: pizarra)),
-              for (final v in a.oferta) ...[const SizedBox(height: 10), Boton(v.nombre, () => alCoger(v), key: ValueKey('carta_${v.name}'), sub: v.texto, fuerte: false, dibujo: Icono('v_${v.icono}', 48))],
-              const SizedBox(height: 8),
-              Center(child: Tecla(key: const ValueKey('sin_carta'), alTocar: () => alCoger(null), child: Center(widthFactor: 1, heightFactor: 1, child: Text('Ninguna', style: ax(Letra.texto))))),
-            ]),
-          ),
-        ),
+  Widget build(BuildContext context) => _Aviso(
+        key: const ValueKey('cartas'),
+        titulo: a.oferta.first.deInicio ? '¿Qué salvasteis al huir?' : 'Habéis aguantado. ¿Qué os quedáis?',
+        texto: 'Una de tres, para toda la partida.',
+        dentro: [
+          for (final v in a.oferta) _Opcion(v.nombre, () => alCoger(v), key: ValueKey('carta_${v.name}'), sub: v.texto, dibujo: Icono('v_${v.icono}', 34)),
+          _Opcion('Ninguna', () => alCoger(null), key: const ValueKey('sin_carta')),
+        ],
       );
 }
 

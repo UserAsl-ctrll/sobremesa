@@ -6,6 +6,9 @@ part of 'aldea_reglas.dart';
 /// Pasos por segundo: parado, las tres velocidades y «Dejar pasar el rato». A velocidad 1, un día con su noche dura algo más de dos minutos.
 const ritmos = [0.0, .8, 2.0, 5.0, 8.0];
 
+/// Lo que corre con un globo abierto: se puede leer sin prisa y la aldea no se queda quieta.
+const despacio = .3;
+
 /// Cuánto más deprisa pasa la noche si no ocurre nada, y un viaje.
 const prisaDeNoche = 3.0, prisaDeViaje = 3.0;
 
@@ -75,6 +78,7 @@ extension Jornada on Aldea {
       case Hace.huye:
         return ('Busca dónde esconderse', null);
       case Hace.rescate:
+        if (_encargo(p) case final x?) return (anda ? 'Va a un recado' : 'Está en ello', anda ? null : x.faena / 5);
         return ('Ha salido a buscar gente', null);
       case Hace.cuida:
         return ('Hace compañía a alguien', null);

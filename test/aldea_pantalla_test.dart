@@ -92,9 +92,10 @@ void main() {
       expect(asuntos.length, greaterThanOrEqualTo(22), reason: '${asuntos.keys}');
       for (final s in asuntos.values) {
         final a = Aldea.deJson(jsonDecode(s) as Map<String, dynamic>);
-        final tipo = a.asuntos.first.tipo, n = a.asuntos.length;
+        if (a.oferta.isNotEmpty) a.ningunaVentaja();
+        final tipo = a.asuntos.first.tipo, titulo = a.asuntos.first.titulo, n = a.asuntos.length;
         await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: a, semilla: 1, memoria: m)), tam: tam, letra: letra);
-        expect(find.text(a.asuntos.first.titulo), findsOneWidget, reason: tipo);
+        expect(find.text(titulo), findsOneWidget, reason: tipo);
         await retrata(t, 'c_$tipo${tam.width.toInt()}_$letra');
         await t.ensureVisible(k('opcion0'));
         await t.tap(k('opcion0'));
@@ -106,7 +107,7 @@ void main() {
           await t.tap(k('senala'));
           await t.pump();
         }
-        expect(a.asuntos.length < n || a.final_ != null, isTrue, reason: tipo);
+        expect(a.asuntos.length + a.pendientes.length < n || a.final_ != null, isTrue, reason: tipo);
         expect(t.takeException(), isNull, reason: tipo);
         if (k('pausa').evaluate().isNotEmpty) await t.tap(k('pausa'));
         await t.pumpAndSettle();

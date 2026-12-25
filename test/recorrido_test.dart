@@ -372,6 +372,35 @@ void main() {
         }
         await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
         await foto(t, 'e_mapa');
+        // Lo que pasa sin parar la aldea: un asunto y un apuro a un lado, y una cara arrastrada hasta allí.
+        a.pendientes.clear();
+        final ladron = a.adultos.firstWhere(a.puedeAcudir), sale = apuros['tronco']!.donde(a, null)!;
+        a.pendientes
+          ..add(Pendiente(9001, 'robo', a.paso - 20, a.paso + 40, asunto: Asunto('robo', '${ladron.nombre} ha robado comida', 'Faltan 6 raciones. Dice que tenía hambre, y se le nota. La justicia que has elegido es «Trabajo».', const [('Perdonar', 'La mayoría lo entiende. Quien valora el orden, no'), ('Encerrar tres días', 'Tres días sin sus manos'), ('Desterrar', 'Una boca menos. Y un ejemplo')], quien: ladron.id)))
+          ..add(Pendiente(9002, 'tronco', a.paso - 6, a.paso + 48, sitio: sale));
+        await t.pumpWidget(const SizedBox());
+        await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'e_asunto');
+        await toca(t, 'lado_9001');
+        await foto(t, 'e_lado');
+        await toca(t, 'lado_9002');
+        await foto(t, 'e_apuro');
+        final va = a.candidatos(a.pendientes.last).first, donde = t.getCenter(clave('cara_${va.id}'));
+        final dedo = await t.startGesture(donde);
+        await dedo.moveBy(const Offset(0, 30));
+        await t.pump(const Duration(milliseconds: 200));
+        await dedo.moveTo(Offset(tam.width / 2, tam.height * .72));
+        await t.pump(const Duration(milliseconds: 200));
+        await foto(t, 'e_arrastra');
+        await dedo.up();
+        await t.pump();
+        expect(a.pendientes.last.quien, va.id);
+        if (clave('pausa').evaluate().isNotEmpty) await t.tap(clave('pausa'));
+        await t.pumpAndSettle();
+        await foto(t, 'e_va');
+        a.pendientes.clear();
+        await t.pumpWidget(const SizedBox());
+        await pon(t, (m) => _app(AldeaJuego(key: UniqueKey(), aldea: a, semilla: 3, memoria: m)), tam: tam, letra: letra);
         final m = mundoDe(t), s = t.getSize(clave('mapa')), sitio = a.lugares.indexWhere((l) => l.sitio == Sitio.barrio);
         m
           ..escala = m.delValle(s)

@@ -42,6 +42,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | La memoria de cada persona de Empalizada, y si sabe que le obligas | `lib/aldea_conciencia.dart`. Se mide con `dart run herramientas/aldea.dart conciencia` |
 | Menús, letra, iconos y caras de Empalizada | `lib/aldea_materiales.dart` (madera, pergamino y troncos), `lib/aldea_piezas.dart` (todas las piezas), `lib/aldea_retrato.dart` (las caras) y `assets/aldea` (los iconos) |
 | Cuánto dura el día de Empalizada, a qué hora hace cada cual lo suyo y qué se lee al tocar a alguien | `lib/aldea_jornada.dart` |
+| Lo que pasa en Empalizada sin parar el juego: avisos con plazo y apuros a los que mandar a alguien | `lib/aldea_apuros.dart`: una lista. Añadir uno es añadir una entrada. Los globos que lo enseñan, en `lib/aldea_globos.dart` |
 | Quién abrió la puerta de Empalizada: las pistas, los motivos y el juicio | `lib/aldea_caso.dart`. Lo que se ve, en `lib/aldea_juicio.dart` |
 | La película del invierno de Empalizada, su cartel y el código del valle | Qué se cuenta y el código, en `lib/aldea_rollo.dart`. Lo que se ve, en `lib/aldea_cine.dart` |
 | El cerebro de cada persona de Empalizada | `lib/aldea_cerebro.dart`. Se mide con `dart run herramientas/aldea.dart cerebro` |
@@ -59,7 +60,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Animales; bodas, entierros y paseos | `lib/aldea_animales.dart` y `lib/aldea_vida.dart` |
 | Partidas guardadas de Empalizada | `lib/aldea_guardado.dart`: comprime y abre, también las de versiones anteriores |
 | Gente y mapa de Empalizada | Las fichas, en `lib/aldea_minions.dart`. Lo que se ve, en qué orden y con qué luz, en `lib/aldea_mapa.dart` y `lib/aldea_capas.dart`. El gesto de cada oficio, en `lib/aldea_escena.dart` |
-| Pantallas de Empalizada | `lib/aldea.dart` y `lib/aldea_paneles.dart`; hablar, regalar y la barra de persona, `lib/aldea_hablar.dart`; el objetivo, las cartas, las órdenes y los consejos, `lib/aldea_mando.dart`; la tarjeta «Ahora» y la de cada sitio, `lib/aldea_ahora.dart`; el mapa del mundo, `lib/aldea_fuera.dart`. Botones, barras, tarjetas, letra y colores, una sola vez en `lib/aldea_piezas.dart`. Cómo se usa todo, en [`docs/empalizada-diseno.md`](docs/empalizada-diseno.md) |
+| Pantallas de Empalizada | `lib/aldea.dart` y `lib/aldea_paneles.dart`; hablar, regalar y la barra de persona, `lib/aldea_hablar.dart`; el objetivo, las cartas, las órdenes y los consejos, `lib/aldea_mando.dart`; los avisos, `lib/aldea_globos.dart`; la bienvenida y la tarjeta de cada sitio, `lib/aldea_ahora.dart`; el mapa del mundo, `lib/aldea_fuera.dart`. Botones, barras, tarjetas, letra y colores, una sola vez en `lib/aldea_piezas.dart`. Cómo se usa todo, en [`docs/empalizada-diseno.md`](docs/empalizada-diseno.md) |
 | Reglas, ciegas y forma de jugar de la app en el póker | `lib/poquer_reglas.dart`, y después `dart run herramientas/poquer.dart 30 texas` (o el tipo que toque) |
 | Los tipos de póker | `enum Tipo` en `lib/poquer_reglas.dart`: nombre, texto, cartas y descartes. El menú, la sala y la red los leen de ahí |
 | Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. La mesa de póker, `lib/poquer_red.dart`; el duelo de Pólvora, `lib/polvora_red.dart` |

@@ -221,7 +221,7 @@ extension Afanes on Aldea {
         recuerda(q, 'Salió con heridas: fue ${p.nombre}', animo: -9, con: p.id);
         recuerda(p, 'Se vengó de ${q.nombre}', animo: p.es(Rasgo.rencoroso) ? 5 : -5, con: q.id);
         cuenta('${p.nombre} esperó a ${q.nombre} detrás del almacén. Venía de lejos: ${_min(x.porque)}.', gordo: true);
-        if (asuntos.isEmpty && marcas['pelea'] != dia + 4) {
+        if (!_ocupa && marcas['pelea'] != dia + 4) {
           marcas['pelea'] = dia + 4;
           asuntos.add(_pelea(p, q, 'algo que viene de lejos'));
         }

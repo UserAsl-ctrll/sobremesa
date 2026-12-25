@@ -90,7 +90,7 @@ extension Tramas on Aldea {
   }
 
   void _cuentaTrama() {
-    if (asuntos.isNotEmpty || fuera || ataque || tramaAcabada || dia < (marcas['trama'] ?? 5) || adultos.length < 2) return;
+    if (_ocupa || fuera || ataque || tramaAcabada || dia < (marcas['trama'] ?? 5) || adultos.length < 2) return;
     // Si quien llevaba la historia ya no está, alguien la recoge.
     final antes = pistas['a'], a = _prota('a');
     _prota('b');

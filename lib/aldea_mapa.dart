@@ -40,7 +40,7 @@ const cortaValle = 9.0;
 /// La pieza de un edificio en pie. Las obras van aparte, en `aldea_obra.dart`.
 String _piezaDe(Casa h) => casa(h.que, h.nivel, h.parcela);
 
-/// Lo que hay en un punto: de lejos, 'casa', 'lugar', 'vecina' o 'gracia'; de cerca, 'casa', 'muro' o 'perdidos'. Y su número.
+/// Lo que hay en un punto: de lejos, 'casa', 'lugar', 'vecina' o 'gracia'; de cerca, 'casa', 'muro', 'perdidos' o 'apuro'. Y su número.
 typedef Toque = (String, int);
 
 /// Cómo está el campo ese día.
@@ -404,6 +404,9 @@ class Mundo extends ChangeNotifier {
     for (final g in a.perdidos) {
       if ((deP(g.sitio) - toque).distance < r || (deP(g.sitio) + Offset(0, -34 / max(escala, 1)) - toque).distance < r) return ('perdidos', g.id);
     }
+    for (final x in a.pendientes) {
+      if (x.sitio case final s? when (deP(s) - toque).distance < r || (deP(s) + Offset(0, -34 / max(escala, 1)) - toque).distance < r) return ('apuro', x.id);
+    }
     if (casaEn(toque) case final h?) return ('casa', h.parcela);
     return a.muro.isNotEmpty && muroEn(toque) ? ('muro', 0) : null;
   }
@@ -706,7 +709,10 @@ class MapaPintor extends CustomPainter {
     }
     if (!m.cine) _lazos(c, a);
     _globos(c, a, e, ve);
-    if (mios && !m.lejos && !m.cine) _gritos(c, a, e, ve);
+    if (mios && !m.lejos && !m.cine) {
+      _gritos(c, a, e, ve);
+      _apuros(c, a, e, ve);
+    }
     c.restore();
     _vineta(c, s);
     if (!m.cine) _letreros(c, s);

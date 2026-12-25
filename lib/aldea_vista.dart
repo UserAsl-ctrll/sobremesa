@@ -153,37 +153,6 @@ Widget _barraMedida(Aldea a, _Medida m, {required VoidCallback alPoner, required
   ], alCerrar);
 }
 
-// ---------------------------------------------------------------- El aviso
-
-/// Algo que se puede hacer, en una línea. No tapa ni para nada: quien quiera lo toca.
-class _Aviso extends StatelessWidget {
-  const _Aviso(this.p, this.alTocar);
-  final Paso p;
-  final VoidCallback alTocar;
-  @override
-  Widget build(BuildContext context) => _Entra(
-        key: ValueKey('aviso_${p.id}'),
-        child: Semantics(
-          button: true,
-          child: GestureDetector(
-            key: const ValueKey('aviso'),
-            onTap: alTocar,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48, maxWidth: 420),
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-              decoration: BoxDecoration(color: const Color(0xEBFAEFD2), borderRadius: BorderRadius.circular(24), border: Border.all(color: tintaA, width: 2.5)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icono(p.icono, 28),
-                const SizedBox(width: 8),
-                Flexible(child: Text(p.texto, maxLines: 2, overflow: TextOverflow.ellipsis, style: ax(Letra.nota))),
-                const Icon(Icons.chevron_right_rounded, size: 22, color: tintaA),
-              ]),
-            ),
-          ),
-        ),
-      );
-}
-
 // ---------------------------------------------------------------- Construir y talar, sobre el mapa
 
 /// Qué se levanta en el solar que has tocado. Al elegir, se ve sobre la nieve antes de decidir.

@@ -405,11 +405,14 @@ void _pisoDe(Canvas c, Rect z, Tiempo t, {required double Function(double x, dou
 /// Una noche alrededor del fuego: en el camino, quienes van contigo; en la aldea, toda la gente. Alrededor, el bosque a oscuras. Llena la pantalla, y el fuego queda arriba,
 /// que abajo va la tarjeta.
 class NochePintor extends CustomPainter {
-  NochePintor(this.a, this.m, {this.gente}) : super(repaint: m);
+  NochePintor(this.a, this.m, {this.gente, this.alto = .235}) : super(repaint: m);
+
+  /// A qué altura arde el fuego: arriba si hay una hoja debajo, abajo si hay un globo encima.
+  final double alto;
   final List<Persona>? gente;
   final Aldea a;
   final Mundo m;
-  static const _claro = Rect.fromLTRB(-14, -10, 14, 24);
+  static const _claro = Rect.fromLTRB(-14, -19, 14, 24);
   static ui.Image? _suelo;
   static Object? _de;
 
@@ -430,14 +433,14 @@ class NochePintor extends CustomPainter {
 
   static void olvida() => _de = null;
   @override
-  bool shouldRepaint(NochePintor o) => false;
+  bool shouldRepaint(NochePintor o) => o.alto != alto;
   @override
   void paint(Canvas c, Size s) {
     final t = tiempoDe(a), e = max(26.0, min(s.width / 9.5, s.height * .33 / 6)), marco = _claro.inflate(12), suelo = _claroDe(t);
     c
       ..save()
       ..clipRect(Offset.zero & s)
-      ..translate(s.width / 2, s.height * .235)
+      ..translate(s.width / 2, s.height * alto)
       ..scale(e)
       ..drawImageRect(suelo, Offset.zero & Size(suelo.width * 1.0, suelo.height * 1.0), _claro, Paint()..filterQuality = FilterQuality.medium);
     c.cosa('hoguera1', Offset.zero, nevada: t.nevado, esc: .8);

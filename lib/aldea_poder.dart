@@ -160,7 +160,7 @@ extension Poder on Aldea {
         cuenta('Se acaba el plazo y no has cumplido con ${f.bando.nombre}.', gordo: true);
       }
     }
-    if (asuntos.isNotEmpty || facciones.isEmpty || dia < (marcas['faccion'] ?? 0)) return;
+    if (_ocupa || facciones.isEmpty || dia < (marcas['faccion'] ?? 0)) return;
     final f = _uno(facciones), l = miembros(f.bando), c = faccion(f.bando.contrario), p = jefe(f)!;
     if (l.length < 3 || p.preso > 0) return;
     marcas['faccion'] = dia + 2;
@@ -321,7 +321,7 @@ extension Poder on Aldea {
   void _plan() {
     final p = plan;
     if (p == null) {
-      if (asuntos.isNotEmpty || dia < (marcas['plan'] ?? 0)) return;
+      if (_ocupa || dia < (marcas['plan'] ?? 0)) return;
       final c = max(gastoComida * 1.1, media['comida'] ?? 0) * diasPlan, m = max(gastoMadera * 1.2, media['madera'] ?? 0) * diasPlan;
       asuntos.add(Asunto('plan', 'Toca hacer el plan', 'El consejo espera un plan para los próximos $diasPlan días. Con un plan se trabaja más. Si no se cumple, habrá que explicarlo.', [
         ('Comida, lo que se pueda', 'Meta: ${c.round()} raciones'),
@@ -331,7 +331,7 @@ extension Poder on Aldea {
       ]));
       return;
     }
-    if (dia < p.hasta || asuntos.isNotEmpty) return;
+    if (dia < p.hasta || _ocupa) return;
     plan = null;
     marcas['plan'] = dia + 1;
     final falta = p.meta - p.hecho, miedo = adultos.isEmpty ? 0 : adultos.fold(0.0, (n, x) => n + x.miedo) / adultos.length;

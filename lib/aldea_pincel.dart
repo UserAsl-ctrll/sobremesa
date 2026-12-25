@@ -12,6 +12,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'aldea_reglas.dart' show apuros;
+
 const tinta = Color(0xFF22222E), sombra = Color(0x5514182E);
 const madera = Color(0xFF9A6A41), maderaClara = Color(0xFFC79A64), hierroK = Color(0xFF6E7486);
 
@@ -60,7 +62,7 @@ class Texturas {
   static final materiales = ValueNotifier(false);
   static Future<void>? _carga;
   static Future<void> carga() => _carga ??= () async {
-        for (final (n, donde) in [for (final n in ['madera', 'pergamino', 'tronco', 'ruido', 'piedras']) (n, 'valle'), for (final n in _iconos) (n, 'aldea')]) {
+        for (final (n, donde) in [for (final n in ['madera', 'pergamino', 'tronco', 'ruido', 'piedras']) (n, 'valle'), for (final n in {..._iconos, for (final o in apuros.values) o.icono}) (n, 'aldea')]) {
           final d = await rootBundle.load('assets/$donde/$n.webp'), c = await ui.instantiateImageCodec(d.buffer.asUint8List());
           _hojas[n] = (await c.getNextFrame()).image;
           if (n == 'tronco') materiales.value = true;

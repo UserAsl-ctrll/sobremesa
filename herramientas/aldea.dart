@@ -614,11 +614,26 @@ void _tramas(List<String> x) {
   m.forEach((t, l) => stdout.writeln('${t.nombre}: ${l[0]} partidas, llega el ${100 * l[1] ~/ max(1, l[0])} %; de esas, acaban la historia el ${100 * l[2] ~/ max(1, l[1])} %, cumplen ${(l[3] / max(1, l[1])).toStringAsFixed(1)} encargos y salen ${(l[4] / max(1, l[1])).toStringAsFixed(1)} sueltos'));
 }
 
+/// Como en el móvil: los asuntos no paran la aldea y salen apuros. Con `pasa`, nadie contesta ni manda a nadie.
+bool alPaso = false, pasa = false;
+
+void _atiende(Aldea a, Forma f, bool manda) {
+  for (final x in [...a.pendientes]) {
+    if (a.paso - x.desde < 6 || !x.espera) continue;
+    if (x.asunto case final s?) {
+      a.resuelve(x, f.responde(a, s).clamp(0, s.opciones.length - 1));
+    } else if (a.candidatos(x) case final l when l.isNotEmpty) {
+      a.envia(x, manda ? l.reduce((p, q) => a.cuadra(x, p) >= a.cuadra(x, q) ? p : q) : l[a.paso % l.length]);
+    }
+  }
+}
+
 Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int dias = finInvierno + 2, void Function(Aldea)? mira, void Function(Aldea)? tras}) {
   final a = Aldea(semilla: semilla, gobierno: f.g, invierno: invierno)..aprendiendo = aprende
     ..pensando = piensa
     ..cerebros = cerebros
     ..conciencia = cerebros;
+  if (alPaso) a.sinParar();
   var ya = 0;
   final sinHacer = identical(f.dia, formas['no hace nada']!.dia), manda = f.dia == _estratega;
   if (probada case final v?) {
@@ -653,6 +668,7 @@ Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int
         }
       }
     }
+    if (alPaso && !pasa && a.paso % 6 == 0) _atiende(a, f, manda);
     a.tic();
     tras?.call(a);
   }
@@ -660,6 +676,11 @@ Aldea _juega(int semilla, Forma f, {bool aprende = true, bool piensa = true, int
 }
 
 void main(List<String> x) {
+  if (const {'alpaso', 'desatiende'}.contains(x.lastOrNull)) {
+    alPaso = true;
+    pasa = x.last == 'desatiende';
+    x = x.sublist(0, x.length - 1);
+  }
   if (Invierno.values.asNameMap()[x.lastOrNull] case final i?) {
     invierno = i;
     x = x.sublist(0, x.length - 1);

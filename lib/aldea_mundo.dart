@@ -410,10 +410,10 @@ extension Fuera on Aldea {
           ..aliada = false;
         final n = 1 + z.nextInt(4);
         cuenta('Hay humo en el horizonte. ${v.nombre} ha caído.', gordo: true);
-        if (asuntos.isEmpty) asuntos.add(Asunto('forasteros', 'Vienen de ${v.nombre}', 'Su muro no aguantó. Llegan $n con lo puesto. Tenéis ${max(0, techo - gente.length)} camas libres.', const [('Abrir la puerta', 'Más manos y más bocas'), ('Tres días aparte', 'Entran más tarde y sin contagiar'), ('Que sigan su camino', 'No tienen otro sitio adonde ir')], dato: n * 100 + z.nextInt(100)));
+        if (!_ocupa) asuntos.add(Asunto('forasteros', 'Vienen de ${v.nombre}', 'Su muro no aguantó. Llegan $n con lo puesto. Tenéis ${max(0, techo - gente.length)} camas libres.', const [('Abrir la puerta', 'Más manos y más bocas'), ('Tres días aparte', 'Entran más tarde y sin contagiar'), ('Que sigan su camino', 'No tienen otro sitio adonde ir')], dato: n * 100 + z.nextInt(100)));
       }
     }
-    if (asuntos.isNotEmpty || dia < (marcas['vecinas'] ?? 5)) return;
+    if (_ocupa || dia < (marcas['vecinas'] ?? 5)) return;
     final l = [for (final v in vecinas) if (!v.caida) v];
     if (l.isEmpty) return;
     marcas['vecinas'] = dia + 2 + z.nextInt(3);

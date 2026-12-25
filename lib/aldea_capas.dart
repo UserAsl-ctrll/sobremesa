@@ -338,6 +338,25 @@ extension _Capas on MapaPintor {
     }
   }
 
+  /// Donde pasa algo que se arregla mandando a alguien: un cerco que late y su dibujo. Con alguien allí, lo que lleva hecho.
+  void _apuros(Canvas c, Aldea a, double e, bool Function(Offset) ve) {
+    for (final x in a.pendientes) {
+      if (x.sitio == null) continue;
+      final o = deP(x.sitio!), l = 1 / e, va = x.quien >= 0, late = quieto ? .5 : .5 + .5 * sin(m.reloj * 3.2);
+      if (!ve(o)) continue;
+      if (!va) c.drawOval(Rect.fromCenter(center: o, width: (54 + 16 * late) * l, height: (40 + 12 * late) * l), raya(const Color(0xFFFFD35C).withValues(alpha: 1 - .5 * late), 4 * l));
+      final p = o + Offset(0, -36 * l), w = 19 * l, f = Path()
+        ..addOval(Rect.fromCircle(center: p, radius: w))
+        ..addPolygon([p + Offset(-7 * l, 14 * l), o + Offset(0, -6 * l), p + Offset(7 * l, 14 * l)], true);
+      c
+        ..drawPath(f, raya(tinta, 5 * l))
+        ..drawPath(f, Paint()..color = va ? const Color(0xFFBFE4D2) : const Color(0xFFFFF3D0));
+      _icono(c, p, apuros[x.clave]!.icono, 26 * l);
+      final n = va ? x.faena / 5 : (x.hasta - a.paso) / (x.hasta - x.desde);
+      c.drawArc(Rect.fromCircle(center: p, radius: w), -pi / 2, 2 * pi * n.clamp(0, 1), false, raya(va ? const Color(0xFF3F9C7A) : n < .3 ? const Color(0xFFF2473C) : const Color(0xFFFFB23E), 4 * l));
+    }
+  }
+
   void _efectos(Canvas c, Aldea a, double reloj) {
     for (final (de, al, arma, cuando) in a.disparos) {
       final t = a.paso + m.parte - cuando;

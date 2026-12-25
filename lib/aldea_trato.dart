@@ -204,7 +204,7 @@ extension Trato on Aldea {
   }
 
   void _actua(Persona p, List<Persona> amigas) {
-    if (vigilada(p) && asuntos.isEmpty) {
+    if (vigilada(p) && !_ocupa) {
       asuntos.add(Asunto('pillado', 'Han pillado a ${p.nombre}', 'Quien vigilaba le ha visto soltar los troncos del muro de noche. ${_porque(p)} La aldea espera a ver qué haces.', const [
         ('Hablar a solas', 'Le escuchas y le das otra oportunidad. Puede cambiarlo todo'),
         ('Encerrar tres días', 'Lo entiende todo el mundo, menos su gente'),

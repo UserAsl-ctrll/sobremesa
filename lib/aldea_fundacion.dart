@@ -95,7 +95,7 @@ extension Fundacion on Aldea {
 
   // ---------------------------------------------------------------- Encontrarse
 
-  bool _iria(Persona p) => !p.menor && !p.mayor && p.preso == 0 && !p.enferma && p.mordida < 0 && p.salud > 40 && p.regresa <= paso && !perdidos.any((g) => g.quien == p.id);
+  bool _iria(Persona p) => !p.menor && !p.mayor && p.preso == 0 && !p.enferma && p.mordida < 0 && p.salud > 40 && p.regresa <= paso && !perdidos.any((g) => g.quien == p.id) && _encargo(p) == null;
   bool puedeBuscar(Perdidos g) => perdidos.contains(g) && g.quien < 0 && !ataque && hora >= 6 && hora < 20 && gente.any(_iria);
 
   /// Sale el minion libre que esté más cerca.

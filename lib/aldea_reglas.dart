@@ -16,6 +16,7 @@ export 'aldea_datos.dart';
 part 'aldea_afan.dart';
 part 'aldea_ajena.dart';
 part 'aldea_animales.dart';
+part 'aldea_apuros.dart';
 part 'aldea_anos.dart';
 part 'aldea_aprende.dart';
 part 'aldea_caso.dart';
@@ -544,6 +545,11 @@ class Aldea {
   double caza = 1;
   List<Asunto> asuntos = [];
 
+  /// Lo que espera mientras la aldea sigue: asuntos con plazo y apuros en el mapa. Solo se usa con `alPaso`.
+  List<Pendiente> pendientes = [];
+  bool alPaso = false;
+  String ultimoApuro = '';
+
   /// Lo que ha pasado, lo último al final: (día, qué, si es importante).
   List<(int, String, bool)> cronica = [];
 
@@ -995,6 +1001,7 @@ class Aldea {
     if (guerra) _guerra();
     if (paso % pasosPorHora == 0) _cadaHora(h.round());
     if (fuera) _suple();
+    if (alPaso) _alPaso();
   }
 
   double get _iniJornada => tiene(Ventaja.madrugon) ? 6 : 8;
@@ -1007,7 +1014,7 @@ class Aldea {
         ? Hace.encierro
         : guerra && !p.menor && (p.rebelde || p.oficio == Oficio.guardia)
             ? Hace.pelea
-            : perdidos.isNotEmpty && _buscaA(p) != null || p.regresa > paso
+            : perdidos.isNotEmpty && _buscaA(p) != null || p.regresa > paso || !ataque && pendientes.isNotEmpty && _encargo(p) != null
                 ? Hace.rescate
             : ataque && !p.menor && (p.oficio == Oficio.guardia || tocando && p.salud > 30 || p.salud > 50 && (p.es(Rasgo.valiente) || (_dentro || fundando) && !p.es(Rasgo.miedoso) && !p.mayor))
                 ? Hace.pelea
@@ -1075,7 +1082,7 @@ class Aldea {
         Hace.cama => _camilla(p) ?? camaDe(p),
         Hace.fuego => p.menor && hora < 20 ? _juego(p) : _alFuego(p),
         Hace.busca => yo.sitio,
-        Hace.rescate => _buscaA(p)?.sitio ?? plaza,
+        Hace.rescate => _buscaA(p)?.sitio ?? _encargo(p)?.sitio ?? plaza,
         Hace.charla => p.sitio,
         Hace.almuerzo => _mantel(p),
         Hace.pasea => _paseo(p),
@@ -1257,7 +1264,7 @@ class Aldea {
     if (h == 9 && !guerra && !fundando) _asunto();
     if (h == 12 && !guerra && !fundando) _politica();
     // La primera vez, se pregunta cuando la gente ya ha llegado a la plaza.
-    if (h == 14 && !guerra && marcas['plaza'] == dia && asuntos.isEmpty && gente.any((p) => p.rebelde)) asuntos.add(_protesta(_lider([for (final p in gente) if (p.rebelde) p])));
+    if (h == 14 && !guerra && marcas['plaza'] == dia && !_ocupa && gente.any((p) => p.rebelde)) asuntos.add(_protesta(_lider([for (final p in gente) if (p.rebelde) p])));
   }
 
   void _cena() {
@@ -1523,7 +1530,7 @@ class Aldea {
 
   /// Por la mañana llega como mucho un asunto, y siempre por algo que está pasando.
   void _asunto() {
-    if (asuntos.isNotEmpty) return;
+    if (_ocupa) return;
     if (_planton() ?? _suelto() case final x?) {
       asuntos.add(x);
       return;
@@ -1579,7 +1586,7 @@ class Aldea {
 
   /// Al mediodía se ve cómo respira la aldea: votos, protestas y conspiraciones.
   void _politica() {
-    if (asuntos.isNotEmpty) return;
+    if (_ocupa) return;
     final contra = [for (final p in adultos) if (p.apoyo < 33 && p.preso == 0) p], parte = votan == 0 ? 0 : contra.length / votan;
     if (gobierno == Gobierno.democracia && dia >= (marcas['eleccion'] ??= cadaEleccion)) {
       marcas['eleccion'] = dia + cadaEleccion;
@@ -2020,7 +2027,7 @@ class Aldea {
         'hc': [for (final h in hechos) h.aJson()], 'ar': {for (final e in arraigos.entries) e.key.name: (e.value * 10).round()}, 'ic': inicios, 'epoca': epoca.name, 'an': [for (final (c, t) in anales) [c, t]], 'lg': logros, 'rt': retirada, //
         'yo': yo.aJson(), 'au': ausencia?.aJson(), 'vt': visita?.aJson(), 'pm': [for (final x in promesas) x.aJson()], 'bi': [for (final b in bichos) b.aJson()], 'se': semilla, 'gi': terreno.giro, 'ef': [for (final s in Sector.values) esfuerzo[s]], 'rs': reserva, 'rd': radio, 'en': ensanche, 'ta': {for (final e in talados.entries) '${e.key}': e.value}, 'pi': [for (final (k, n) in pisadas.indexed) if (n > 5) ...[k, n]], 'hi': [for (final (c, m, g) in historia) [c, m, g]], 'lu': [for (final l in lugares) [l.sitio.name, l.x, l.y, l.queda]], 've': [for (final v in vecinas) v.aJson()], 'ep': [for (final e in expediciones) e.aJson()], 'mq': {for (final e in maquinas.entries) '${e.key}': e.value.name}, 'inv_': invierno.name, 'fa': [for (final f in facciones) f.aJson()], 'pl': plan?.aJson(), 'me': mentira, 'md': media, 'ex': exigencia, 'z': z.estado, 'g': gobierno.name, 'paso': paso, 'gente': [for (final p in gente) p.aJson()], 'zombis': [for (final x in zombis) [x.id, x.sitio.x, x.sitio.y, x.vida, x.tipo.name, if (x.prisa > 0 || x.vuelto) ...[x.prisa, x.vuelto]]], 'muro': [for (final t in muro) (t.vida * 1000).round() + 10000 * t.nivel],
         'casas': [for (final c in casas) [c.que.name, c.parcela, c.falta, c.nivel, c.total, c.futuro?.name, c.acopio]], 'tumbas': tumbas.length, 'leyes': {for (final e in leyes.entries) e.key.name: e.value}, 'inv': [for (final i in inventos) i.name], 'mira': mira.name, 'armas': {for (final e in armas.entries) e.key.name: e.value},
-        'r': [comida, madera, hierro, medicina, saber, caza, _forja, piedra], 'as': [for (final a in asuntos) a.aJson()], 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
+        'r': [comida, madera, hierro, medicina, saber, caza, _forja, piedra], 'as': [for (final a in asuntos) a.aJson()], 'al': [for (final x in pendientes) x.aJson()], 'ua': ultimoApuro, 'cr': [for (final (d, t, g) in cronica) [d, t, g]], 'gu': guerra, 'fin': final_, 'pr': primavera, 'ma': marcas, 'n': [muertos, bajas, _ids], 'hoy': hoy, 'ayer': ayer, //
       };
   factory Aldea.deJson(Map<String, dynamic> j) {
     // La versión 1 no tenía facciones ni inviernos: se sigue con el suave. La 2 no tenía mundo: se crea. En la 3 mandabas tú las obras.
@@ -2103,6 +2110,8 @@ class Aldea {
       .._forja = r[6]
       ..piedra = r.length > 7 ? r[7] : 0
       ..asuntos = [for (final x in j['as'] as List) Asunto.de(x as Map<String, dynamic>)]
+      ..pendientes = [for (final x in j['al'] as List? ?? const []) Pendiente.de(x as List)]
+      ..ultimoApuro = j['ua'] as String? ?? ''
       ..cronica = [for (final x in (j['cr'] as List).cast<List<dynamic>>()) (x[0] as int, x[1] as String, x[2] as bool)]
       ..guerra = j['gu'] as bool
       ..final_ = j['fin'] as String?

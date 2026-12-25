@@ -131,7 +131,11 @@ Cuando nieva fuera, la nieve cuaja también sobre los marcos y los tableros oscu
 | `_lazo` | Lo que sois tú y esa persona: corazón o corazón roto, palabra y barra | rojo, naranja, gris, azul y verde, siempre con su palabra |
 | `_panelHabla` | Una conversación: la cara en grande y lo que dice en un `_Bocadillo` | un pergamino marca las respuestas que son una promesa |
 | Punto rojo de las tres rayas | Ahí dentro hay algo que atender. No se usa para novedades | – |
-| `_TarjetaAhora` | Abajo, siempre: qué pasa y el botón que lo hace. Sin nada urgente, «Dejar pasar el rato» corre hasta que haga falta alguien | normal, urgente (fondo de aviso), bienvenida |
+| `_Aviso` | El globo: todo lo que pide respuesta o explica algo. Arriba, a lo ancho de su texto, con borde fino. Nunca llega abajo | normal, corre prisa (borde rojo), con cruz para recogerlo o sin ella si hay que contestar |
+| `_Opcion` | Una respuesta dentro del globo: qué haces y qué pasará. 44 px de alto como poco | normal, la principal en naranja |
+| `_Disco` | A la izquierda, uno por cada cosa que espera. El borde se vacía según se acaba el plazo | normal, poco plazo, abierto |
+| `_Tira` | Una línea que sale junto a los discos y se va sola en seis segundos | – |
+| `_TarjetaApuro` | Un apuro: cuatro caras, y cada una dice cómo lo ve. Se arrastra al mapa o se toca | nadie disponible |
 | `_BarraSitio` | Un sitio del valle: qué hay, cuánto peligro y el mejor equipo ya hecho. «Elegir» abre el panel entero | se puede, no se puede y por qué, ya hay gente fuera |
 | `_Meta` | Arriba, bajo las cifras: lo que se persigue ahora y cuánto falta. Al tocarlo salen la fundación, la horda, la historia y las cartas | con barra, sin barra |
 | `_Cartas` | Elegir una ventaja de tres, al empezar y tras cada horda. El tiempo se para | – |
@@ -149,7 +153,7 @@ Todas las que se pulsan se anuncian como botón, dicen si están elegidas y admi
 | Franja del día | El color del cielo a esa hora y por dónde va el sol. Sin reloj |
 | Cuatro medidores | Fuego, comida, techo y confianza. Un aro que se vacía, sin cifras. Verde, ámbar por debajo de la mitad, rojo por debajo de un cuarto |
 | Al tocar un medidor | Lo que queda, en una frase, y la única decisión: que vaya primero. Caben dos |
-| Aviso | Una línea abajo. No para ni tapa nada. Si urge, sale ya abierto con su botón |
+| Avisos | Un disco a la izquierda y una línea que se va sola. Al tocarlos, un globo arriba. Abajo no sale nunca nada que no hayas tocado tú, salvo las tres órdenes de la batalla |
 | Corona | Te busca. Solo entonces tocar el suelo es un paseo |
 | Tocar la nieve | Quita todos los mandos. Otra vez, vuelven. Lo que urge sale igual |
 | Cámara | En la aldea, no en quien manda |
@@ -304,6 +308,46 @@ Un paso son diez minutos de los suyos. Cuántos pasos caben en un segundo lo dic
 
 Si cambia lo que carga cada oficio (`cupo`), lo que produce se vuelve a igualar con `viajes`.
 
+### Lo que pasa sin parar la aldea
+
+`lib/aldea_apuros.dart` son las reglas y `lib/aldea_globos.dart`, lo que se ve. Hay dos clases de `Pendiente`:
+
+- **Asunto:** espera una respuesta tuya. Si no llega, decide otra persona según lo que ella es, y se cuenta.
+- **Apuro:** pasa en un punto del mapa y se arregla mandando a alguien.
+
+```
+Pendiente { id, clave, desde, hasta, asunto?, sitio?, otro, quien, faena, visto }
+cuadra(x, p) = ,42 + oficio (,3) o destreza (,14) + rasgo a favor (,22) - rasgo en contra (,28)
+             + (salud - 70) / 300 + (ánimo - 50) / 400 + trato con quien lo pasa mal / 250      // de ,08 a ,96
+```
+
+Solo paran el tiempo las escenas: votar, el consejo, la hoguera, el misterio de la puerta, una despedida y lo que decides lejos de casa (`_para`).
+
+| Número | Vale | Si se pasa | Si se queda corto |
+|---|---|---|---|
+| Horas para contestar | 4 pelea, 5 mordida, 8 protesta, 16 plan, 30 historia, 10 lo demás | No hay prisa ninguna | Se decide sin ti y da rabia |
+| Horas para mandar a alguien | de 3 (fuego) a 9 (muro) | Lo mismo | No da tiempo a leer |
+| Un apuro cada | 1 o 2 días, uno a la vez, de 8 a 17 h | «Muy lioso» | Media hora mirando sin nada que hacer |
+| Tiempo con un globo abierto | ,3 pasos por segundo (`despacio`) | Se acaba el plazo mientras lees | Parece parado |
+| Con algo pendiente | ×2 como mucho | Se pasa sin verlo | Cansa |
+
+**Casos que hay que vigilar**
+
+- De noche y durante un ataque, los plazos esperan. No sale ningún apuro con la horda cerca.
+- Se muere o se va la persona de la que trata: el aviso desaparece.
+- A quien mandaste le muerden o le encierran por el camino: el apuro vuelve a quedar libre.
+- Nadie puede ir: se dice, y al acabar el plazo pasa lo que tenga que pasar.
+- A mitad del plazo, alguien que te aprecia y lo ve claro puede ir por su cuenta.
+- Partida guardada de antes: no trae pendientes y se abre igual.
+
+**Está bien si…**
+
+- Ningún aviso llega a la mitad de abajo de la pantalla con la letra normal, ni tapa el sitio del que habla.
+- Nadie muere de un apuro.
+- Solo con el botón, en invierno duro, se llega entre el 50 y el 70 % de las veces. Sin atender nada, bastantes menos.
+
+Se mide con `dart run herramientas/aldea.dart 45 "solo el botón" duro alpaso`, y sin contestar nunca, con `desatiende` en vez de `alpaso`.
+
 ### Alguien abrió la puerta
 
 Una noche de ataque, desde el día 9, alguien descorre el cerrojo desde dentro. Pasa una o dos veces por invierno, y se juega así:
@@ -446,6 +490,7 @@ Cómo se enseña:
 | Algo que pasa al rebuscar | Un caso en `_caso`, con su asunto `sitio_…`, y su respuesta en `_respondeSitio` (`aldea_visita`) |
 | Una conversación de otra aldea | Una entrada en `temasAjenos` (`aldea_ajena`), igual que las de casa. La clave empieza por `j_` |
 | Una escena de otra aldea | Una entrada en `escenasAjenas` (`aldea_ajena`): cuándo toca, qué cuenta y qué hace cada respuesta |
+| Un apuro | Una entrada en `apuros` (`aldea_apuros`): dibujo, frase, horas, a quién se le da bien, a quién le cuesta, dónde es y qué pasa si sale bien, si sale mal y si no va nadie |
 | Un animal | Una línea en `Especie`, lo que hace en `Animales` (`aldea_animales`) y su dibujo en `herramientas/pintor/fichas.py` |
 | Una manera de trabajar | Su nombre en `maneras` (`aldea_aprende`). Cuál funciona mejor lo sortea cada aldea |
 | Un paso de «Ahora» | Una función en `_pasos` (`aldea_guia`), en su sitio según lo que urja: cuándo toca, qué frase, qué botón y qué hace. Después, `dart run herramientas/aldea.dart 40 "solo el botón"` |
