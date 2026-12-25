@@ -233,8 +233,11 @@ void main() {
         final a = p.arena, m = valora(a, const Cabeza('', 2, 800, 9999), Random(1)).last.$2;
         await t.tap(clave('c${m.$1}'));
         await t.pump();
+        final antes = p.arena;
         await t.tap(clave('c${m.$2}'));
         await t.pumpAndSettle();
+        // Una explosión se enseña con el primer toque y se hace con el segundo.
+        if (identical(p.arena, antes)) await toca(t, 'c${m.$2}');
         expect(a.hechas, lessThan(60));
       }
       expect(p.arena.ganador, 1);

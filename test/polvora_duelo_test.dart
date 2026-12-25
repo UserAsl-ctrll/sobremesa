@@ -126,8 +126,11 @@ Future<void> actua(WidgetTester t, Falso d, Random z) async {
         await t.tap(clave(m.$1 < 0 ? 'refuerzo${d.lado}${-1 - m.$1}' : 'c${g(m.$1 % poder)}'));
       }
       await t.pump();
+      final pedidas = d.pedidas.length;
       await t.tap(clave('c${g(m.$2)}'));
       await t.pumpAndSettle();
+      // Una explosión se enseña con el primer toque y se pide con el segundo.
+      if (d.pedidas.length == pedidas) await toca(t, 'c${g(m.$2)}');
       expect(d.pedidas.last, ['mueve', m.$1, m.$2]);
     case Fase.subasta when p.selladas:
       await toca(t, 'cobrar');

@@ -631,8 +631,12 @@ void main() {
           await t.tap(clave(m.$1 < 0 ? 'refuerzo${p.arena.turno}${-1 - m.$1}' : 'c${m.$1 % poder}'));
         }
         await t.pump();
+        final antes = p.arena;
         await t.tap(clave('c${m.$2}'));
         await t.pumpAndSettle();
+        // Una explosión se enseña con el primer toque y se hace con el segundo.
+        if (identical(p.arena, antes)) await toca(t, 'c${m.$2}');
+        expect(identical(p.arena, antes), isFalse);
       }
       await toca(t, 'ronda');
     }

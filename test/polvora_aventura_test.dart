@@ -81,8 +81,11 @@ Future<void> juega(WidgetTester t, Memoria m, {required int pasos, Future<void> 
           await t.tap(clave(j.$1 < 0 ? 'refuerzo0${-1 - j.$1}' : 'c${j.$1 % poder}'));
         }
         await t.pump();
+        final antes = p.arena;
         await t.tap(clave('c${j.$2}'));
         await t.pumpAndSettle();
+        // Una explosión se enseña con el primer toque y se hace con el segundo.
+        if (identical(p.arena, antes)) await toca(t, 'c${j.$2}');
       }
       await foto?.call('cartel');
       await toca(t, 'ronda');

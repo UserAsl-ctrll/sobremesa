@@ -206,8 +206,16 @@ void main() {
         await toca(t, 'muro0');
         await toca(t, 'c${h.arena.reyDe(0)}');
         await foto(t, 'p_grande_rey');
-        // Ganar, lo que se cuenta al acabar, perder y las reglas.
+        // Una patada a un barril, antes de darla y con las llamas que deja.
         const nada = '........';
+        final traca = Partida.deJson({...h.aJson(), 'personas': 1, 'arena': (Arena.dibujada(['..pp.a.r', nada, '...c....', nada, nada, '..*.*...', '..T.....', '.C....R.'], partes: Parte.grande(99))..tab[3] |= 16).aJson()});
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: traca, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await toca(t, 'c50');
+        await toca(t, 'c42');
+        await foto(t, 'p_grande_traca');
+        await toca(t, 'c42');
+        await foto(t, 'p_grande_llamas');
+        // Ganar, lo que se cuenta al acabar, perder y las reglas.
         Partida corta(List<String> filas, [int turno = 0]) => Partida.grande(personas: turno == 0 ? 1 : 2, semilla: 1, partes: Parte.grande(1))..arena = Arena.dibujada(filas, turno: turno, partes: Parte.grande(1));
         await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: corta(['r..T...t', 'pp......', nada, nada, nada, nada, 'PPP.....', '.C....R.']), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
         await toca(t, 'c3');
