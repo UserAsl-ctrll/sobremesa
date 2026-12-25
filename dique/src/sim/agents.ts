@@ -1,12 +1,12 @@
 /** People and carts: what each one decides, and every step they take. */
-import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, type Res } from './data.ts';
+import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, type Res, the } from './data.ts';
 import { drop, nearest, plan, runs, spare, take, vends } from './economy.ts';
 import { PLANT, planted } from './green.ts';
 import { gathered } from './groups.ts';
 import { boxes, cost, route, type Walker } from './path.ts';
 import { lately, mark, short } from './chronicle.ts';
 import { rule } from './rules.ts';
-import { covers, the } from './repair.ts';
+import { covers } from './repair.ts';
 import { sails } from './sea.ts';
 import { FEVER, angry, policyOf, remember, zoneOf } from './society.ts';
 import { D, X, Y, add, at, float, get, has, inside, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type Raider, type Skiff, type State, type Work } from './state.ts';
@@ -15,6 +15,7 @@ import { next } from './rng.ts';
 import { place } from './world.ts';
 import { townOf } from './trade.ts';
 import { slagged } from './wild.ts';
+import { twist } from './drift.ts';
 import { wallMax } from './scars.ts';
 
 export const near = (m: { x: number; y: number }, b: { x: number; y: number; w?: number; h?: number }, r = 1.6) => m.x > b.x - r && m.y > b.y - r && m.x < b.x + (b.w ?? 1) - 1 + r && m.y < b.y + (b.h ?? 1) - 1 + r;
@@ -308,7 +309,7 @@ function live(s: State, c: Citizen) {
       }
       return stop(c);
     case 'rest':
-      c.fatigue = Math.max(0, c.fatigue - (b ? 300 : 190) / DAY);
+      c.fatigue = Math.max(0, c.fatigue - (b ? 300 * twist(b, 'rest') : 190) / DAY);
       if (s.foes.length && !b) return stop(c);
       if (c.thirst > 88 || c.hunger > 92 || (c.sick <= 0 && (c.fatigue < 3 || (!nightOf(s) && c.fatigue < 22))) || (c.sick > 0 && c.thirst > 60)) { const p = policyOf(s, c), h = hourOf(s); if (!(p.curfew && (h >= 21 || h < 6)) || c.thirst > 95) stop(c); }
       return;

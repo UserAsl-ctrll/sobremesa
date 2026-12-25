@@ -21,6 +21,7 @@ import { BEASTS, coming, jammed, mouldy, type BeastId } from '../sim/wild.ts';
 import { sprite } from '../render/beasts.ts';
 import { wild } from './wild.ts';
 import { memory } from './scars.ts';
+import { cure, embrace, turned, unsettled } from '../sim/drift.ts';
 import { bury, forgotten, honour, scars, strengthen } from '../sim/scars.ts';
 import { cannotPlace, sizeOf } from '../sim/world.ts';
 import type { Look, Overlay, Pick, Renderer } from '../render/draw.ts';
@@ -43,7 +44,7 @@ type Tool = { t: 'none' } | { t: 'build'; kind: Kind } | { t: 'road' | 'wall'; t
 /** Buildings by what they are for, each with its colour, and what goes on the ground. */
 const GROUPS = ['Agua y comida', 'Energía', 'Industria', 'Vida', 'Defensa', 'Calles', 'Campo'] as const, HUES = ['#5CC6E0', '#F6D860', '#FF9A5C', '#EDA6C8', '#B7C3CC', '#E8C48A', '#A5D96F'];
 type Menu = '' | 'build' | 'city' | 'view';
-const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios'], ['memory', 'Memoria']];
+const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios'], ['memory', 'Memoria'], ['drift', 'Cambios']];
 export const SAVE = 'dique-1';
 const $ = (q: string) => document.querySelector(q) as HTMLElement;
 
@@ -122,7 +123,7 @@ export class UI {
     const s = this.s, l = new Set<string>();
     if (s.groups.some((g) => g.phase === 'ask' || g.phase === 'strike')) l.add('people');
     if (s.corp?.offer || (known(s) && s.pact!.ask) || s.towns.some((t) => t.ask && !t.ask.yes)) l.add('world');
-    if (coming(s).length || s.foes.length || mouldy(s).length) l.add('wild'); if (s.surge) l.add('canal'); if (forgotten(s).some((q) => !q.done)) l.add('memory'); return l;
+    if (coming(s).length || s.foes.length || mouldy(s).length) l.add('wild'); if (s.surge) l.add('canal'); if (unsettled(s).some((b) => !turned(b)!.good)) l.add('zones'); if (forgotten(s).some((q) => !q.done)) l.add('memory'); return l;
   }
   /** The chosen tab may be past the edge of the screen. */
   private shift() { requestAnimationFrame(() => document.querySelector('.tabs .on')?.scrollIntoView({ inline: 'center', block: 'nearest' })); }
@@ -276,6 +277,8 @@ export class UI {
       case 'strengthen': why = strengthen(s, +v); if (!why) play('place'); break;
       case 'honour': why = honour(s, +v); if (!why) { play('good'); this.act('scar', v); return; } break;
       case 'bury': if (keep !== `bury${v}`) o.sure = `bury${v}`; else { why = bury(s, +v); if (!why) play('bad'); } break;
+      case 'embrace': { const q = get(s, +v); why = q ? embrace(s, q) : ''; if (!why) play('good'); break; }
+      case 'cure': { const q = get(s, +v); why = q ? cure(s, q) : ''; if (!why) play('place'); break; }
       case 'ready': why = ready(s, v as BeastId); if (!why) play('good'); break;
       case 'prune': prune(s, +v); play('place'); break;
       case 'wave': { const id = BEASTS[o.beast - 1]?.id; if (id) launch(s, o.size, id === 'tide' ? 3 : o.side, Array(o.size).fill(id)); else launch(s, o.size, o.side); const f = s.foes.at(-1); if (f) this.go(f.x, f.y); this.setSpeed(1); break; }
@@ -318,7 +321,7 @@ export class UI {
     else if (t.order === 'mend') { const why = mend(s); if (why) this.toast(why, 'bad'); else play('place'); }
     else if (t.order === 'bridge') { rebridge(s); play('place'); }
     else if (t.order === 'spill') { s.canal.gate = [2, 2, 2, 2]; play('place'); this.toast('Compuertas abiertas', 'good'); return this.draw(true); }
-    else if (t.order) { s.canal.gate[+t.order[4]] = 0; play('place'); }
+    else if (t.order) { s.canal.gate[+t.order[4]] = t.order.startsWith('free') ? 1 : 0; play('place'); }
     if (t.build) this.setTool(t.build === 'wall' ? 'wall1' : t.build); else if (t.panel) { this.panel = t.panel; this.pick = null; }
     if (t.x !== undefined) this.go(t.x, t.y!);
   }

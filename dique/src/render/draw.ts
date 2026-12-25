@@ -1,6 +1,7 @@
 /** Paints the world. It reads the simulation and never writes to it. */
-import { seam, wallMax } from '../sim/scars.ts';
-import { plates, shadeOf, stele } from './scars.ts';
+import { scars, seam, wallMax } from '../sim/scars.ts';
+import { driftOf, turned as turned_, turning } from '../sim/drift.ts';
+import { TINT, plates, shadeOf, stele, type Plate } from './scars.ts';
 import { covers } from '../sim/repair.ts';
 import { ABROAD, CHUNK, DAY, KIND, N, RES_INFO, TOPICS, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
 import { hash } from '../sim/rng.ts';
@@ -22,7 +23,7 @@ import { coming, type Coming } from '../sim/wild.ts';
 import { TALL, foe, front, haze, marks, mould } from './beasts.ts';
 import { FIG, crown, diamond, figure, type Pose } from './sprites.ts';
 
-export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense' | 'flood' | 'memory';
+export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense' | 'flood' | 'memory' | 'drift';
 export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'raider' | 'fallen' | 'tile' | 'group' | 'sluice' | 'foe' | 'omen' | 'scar'; id: number } | null;
 export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; still: boolean }
 
@@ -100,8 +101,8 @@ export class Renderer {
   spriteOf(s: State, b: Building): Sprite {
     const v = this.cam.view, k = KIND[b.kind];
     if (b.tier === 0) { const q = Math.round((b.site!.progress / b.site!.work) * 4) / 4; return sprite(`site${b.w}${b.h}${q}`, v, b.w, b.h, 60, (p) => scaffold(p, b.w, b.h, q)); }
-    const bio = b.tier >= 3 ? Math.round(b.bio / 25) * 25 : 0, up = !!b.site;
-    return sprite(`${b.kind}${b.tier}${bio}${up}${b.turned}`, v, b.w + (b.kind === 'dock' ? 1 : 0), b.h, k.away ? 100 : 72, (p) => { building(b.turned ? turned(p) : p, b.kind, b.tier, bio, k.w, k.h, v === 'iso'); if (up) scaffold(p, b.w, b.h, 0.5, false); });
+    const bio = b.tier >= 3 ? Math.round(b.bio / 25) * 25 : 0, up = !!b.site, st = turned_(b) ? 2 : turning(b) ? 1 : 0, dr = st ? b.drift!.id : '';
+    return sprite(`${b.kind}${b.tier}${bio}${up}${b.turned}${dr}${st}`, v, b.w + (b.kind === 'dock' ? 1 : 0), b.h, k.away ? 100 : 72, (p) => { building(b.turned ? turned(p) : p, b.kind, b.tier, bio, k.w, k.h, v === 'iso', dr, st); if (up) scaffold(p, b.w, b.h, 0.5, false); });
   }
   private diamond(color: string, line = false) { return diamond(this.cam.view, color, line); }
   /** Height under a point: flat on its tile, sloping on ramps and steps. */
@@ -167,6 +168,7 @@ export class Renderer {
     if (look.overlay === 'unrest') for (const c of s.citizens) { const h = get(s, c.home) ?? c, p = project(v, Math.round(c.x), Math.round(c.y), s.elev[at(Math.round(c.x), Math.round(c.y))]); tile(p[0], p[1], c.grief > 24 ? '#E8442A' : c.grief > 10 ? '#F2A900' : '#9ED27A', 0.5); void h; }
     if (look.overlay === 'defense') { for (const b of s.buildings) if (b.kind === 'tower' && b.tier) each((i, x, y) => { if (Math.hypot(X(i) - b.x, Y(i) - b.y) < 7.5) tile(x, y, has(b.stock, 'ammo') >= 1 ? '#7CC4D8' : '#E8442A', 0.16); }); }
     if (look.overlay === 'flood') { const o = outlook(s); each((i, x, y) => { const d = o.depth[i]; if (d > 0.04) { tile(x, y, d > 0.3 ? '#E8442A' : d > 0.12 ? '#F2A900' : '#7CC4D8', 0.55); } }); }
+    if (look.overlay === 'drift') for (const b of s.buildings) { const d = b.drift && b.drift.k > 0.2 ? driftOf(b.drift.id) : undefined; if (d) for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) { const i = at(x, y), p = project(v, x, y, s.elev[i]); if (on(p[0], p[1], 20)) tile(p[0], p[1], d.color, 0.15 + b.drift!.k * 0.45); } }
     if (look.overlay === 'memory') each((i, x, y) => { const q = shadeOf(s, i); if (q) tile(x, y, q[0], q[1]); });
     // Work waiting for hands
     for (const w of s.works) { const p = project(v, X(w.i), Y(w.i), s.elev[w.i]); if (on(p[0], p[1])) { const c = w.what === 'raze' ? '#E8442A' : w.what === 'plant' ? '#9BE06A' : '#F2A900'; tile(p[0], p[1], c, 0.3 + 0.12 * Math.sin(now / 300)); tile(p[0], p[1], c, 0.9, true); } }
@@ -262,7 +264,7 @@ export class Renderer {
       g.globalAlpha = 1;
     }
     this.words(s, k); this.counts(s, look.pick);
-    if (look.overlay === 'memory') { g.setTransform(1, 0, 0, 1, 0, 0); g.font = `700 ${14 * this.dpr}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; this.named = plates(g, s, (q) => this.banner(s, q.stone ?? at(Math.round(q.x), Math.round(q.y))), this.dpr); g.textBaseline = 'alphabetic'; } else this.named = [];
+    if (look.overlay === 'memory' || look.overlay === 'drift') { g.setTransform(1, 0, 0, 1, 0, 0); g.font = `700 ${14 * this.dpr}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; this.named = plates(g, look.overlay === 'memory' ? scars(s).map((q) => ({ name: q.name, color: TINT[q.kind], at: this.banner(s, q.stone ?? at(Math.round(q.x), Math.round(q.y))), type: 'scar', id: q.id })) : s.buildings.filter((b) => turned_(b) || turning(b)).sort((a, b) => +!!turned_(b) - +!!turned_(a)).map((b) => { const d = driftOf(b.drift!.id); return { name: turned_(b) ? d.name : `${d.name} ${Math.round(b.drift!.k * 100)} %`, color: d.color, at: this.banner(s, at(b.x, b.y)), type: 'building', id: b.id }; }), this.dpr); g.textBaseline = 'alphabetic'; } else this.named = [];
     if (s.tick - s.alarm < 40 && s.alarm && s.foes.length) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5 * (0.5 + 0.5 * Math.sin(now / 120)); g.strokeStyle = '#E8442A'; g.lineWidth = 8 * this.dpr; g.strokeRect(0, 0, cam.w, cam.h); g.globalAlpha = 1; }
     if (this.old && now - this.turned < 260) { g.setTransform(1, 0, 0, 1, 0, 0); const a = (now - this.turned) / 260; g.globalAlpha = 1 - a; const y = cam.h * 0.5 * a * 0.25; g.drawImage(this.old, 0, -y, cam.w, cam.h + y * 2); g.globalAlpha = 1; } else this.old = null;
     this.ms = performance.now() - t0;
@@ -338,7 +340,7 @@ export class Renderer {
     g.textBaseline = 'alphabetic';
   }
   /** The names on the map right now: middle, width and whose they are, to be able to touch them. */
-  private named: [number, number, number, number][] = [];
+  private named: [number, number, number, Plate][] = [];
   private omen(s: State, q: Coming): [number, number] { const i = q.side === 3 ? at(95, 62) : front(s, q); return i < 0 ? [-999, -999] : this.banner(s, i); }
   private banner(s: State, i: number): [number, number] { const p = this.cam.screen(X(i), Y(i), s.elev[i]), iso = this.cam.view === 'iso'; return [p[0], p[1] - (iso ? 36 : 12) * this.cam.zoom - 16 * this.dpr]; }
   /** Little words that say what has just happened, where it happened. */
@@ -359,7 +361,7 @@ export class Renderer {
     const v = this.cam.view, px = sx / this.cam.zoom + this.cam.left, py = sy / this.cam.zoom + this.cam.top, slack = Math.max(8, (18 * this.dpr) / this.cam.zoom);
     for (const q of s.groups) { const p = this.banner(s, q.site); if (Math.abs(p[0] - sx) < 24 * this.dpr && sy > p[1] - 22 * this.dpr && sy < p[1] + Math.max(24 * this.dpr, 24 * this.cam.zoom)) return { type: 'group', id: q.id }; }
     for (const q of coming(s)) { const p = this.omen(s, q); if (Math.abs(p[0] - sx) < 44 * this.dpr && Math.abs(p[1] - sy) < 24 * this.dpr) return { type: 'omen', id: q.side }; }
-    for (const q of this.named) if (Math.abs(q[0] - sx) < q[2] / 2 && Math.abs(q[1] - sy) < 22 * this.dpr) return { type: 'scar', id: q[3] };
+    for (const q of this.named) if (Math.abs(q[0] - sx) < q[2] / 2 && Math.abs(q[1] - sy) < 22 * this.dpr) return { type: q[3].type, id: q[3].id };
     let best: Pick = null, d = slack;
     const try_ = (type: 'citizen' | 'cart' | 'barge' | 'raider' | 'foe', m: { id: number; x: number; y: number }, up: number) => { const p = project(v, m.x, m.y, this.z(s, m.x, m.y)), e = Math.hypot(p[0] - px, p[1] - (v === 'iso' ? up : 0) - py); if (e < d) { d = e; best = { type, id: m.id }; } };
     for (const c of s.citizens) { const b = get(s, c.target); if (c.aboard) continue; if (!c.path.length && b && (c.act === 'rest' || c.act === 'work')) continue; try_('citizen', c, 8); }

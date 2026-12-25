@@ -7,6 +7,7 @@ import { answer, met, way } from './groups.ts';
 import { charterTo, propose, repeal, vote } from './politics.ts';
 import { mend, raise } from './repair.ts';
 import { active, charter, lawOf } from './rules.ts';
+import { cure, embrace, turned } from './drift.ts';
 import { honour, strengthen } from './scars.ts';
 import { build, lay, rebridge, shutAll } from './sim.ts';
 import { listen } from './society.ts';
@@ -30,7 +31,9 @@ function advice(s: State) {
   for (const t of tips(s)) {
     if (t.order === 'spill') s.canal.gate = [2, 2, 2, 2]; else if (t.order === 'bridge') rebridge(s); else if (t.order === 'raise') raise(s, t.fell!); else if (t.order === 'mend') mend(s);
     else if (t.order === 'pin') { const b = get(s, t.see!); if (b) b.pin = true; } else if (t.order === 'close') shutAll(s);
-    else if (t.order === 'open') { for (let i = 0; i < s.gate.length; i++) if (s.gate[i]) s.gate[i] = 1; } else if (t.order?.startsWith('hold')) s.canal.gate[+t.order[4]] = 0;
+    else if (t.order === 'open') { for (let i = 0; i < s.gate.length; i++) if (s.gate[i]) s.gate[i] = 1; } else if (t.order?.startsWith('hold')) s.canal.gate[+t.order[4]] = 0; else if (t.order?.startsWith('free')) s.canal.gate[+t.order[4]] = 1;
+    // What is good stays; what is not, goes, if there is anything to do it with.
+    if (t.id.startsWith('turn')) { const b = get(s, t.see!); if (b && (turned(b)?.good || cure(s, b))) embrace(s, b); }
     if (t.scar) { if (t.id.startsWith('loss')) honour(s, t.scar); else strengthen(s, t.scar); }
     // What goes by the water goes there; the rest, wherever it fits.
     if (t.build && t.build !== 'wall') { if (t.id.startsWith('far') && t.x !== undefined) put(s, t.build, t.x, t.y); else if (t.build === 'quarry') put(s, t.build, 78, 96); else if (t.build === 'scrapyard') put(s, t.build, 71, 63); else put(s, t.build); }

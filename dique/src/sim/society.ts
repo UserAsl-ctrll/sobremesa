@@ -3,6 +3,7 @@ import { DAY, KIND, MEMORY, SEASONS, UNREST, type Kind, type MemoryKind } from '
 import { D, X, Y, at, float, get, say, type Citizen, type State } from './state.ts';
 import { seasonOf } from './time.ts';
 import { next } from './rng.ts';
+import { twist } from './drift.ts';
 import { rule } from './rules.ts';
 import { lately, mark } from './chronicle.ts';
 import { light, spilled } from './economy.ts';
@@ -125,7 +126,7 @@ export function health(s: State) {
     if (c.sick <= 0 && c.immune < s.tick) {
       let p = FEVER.always + (bad ? FEVER.sludge : 0) + c.exposure * FEVER.cold + (c.memory[0]?.kind === 'ration' ? FEVER.rations : 0);
       for (const q of ill) if (q !== c && close(q, c) && zoneOf(s, q) !== 6) p += FEVER.near;
-      p *= rule(s, 'fever');
+      p *= rule(s, 'fever') * twist(home, 'fever');
       if (next(s) < p) { c.sick = 100; float(s, c.x, c.y, 'Enferma', 'bad'); }
     }
     // In bed it passes twice as fast and takes far less out of you.

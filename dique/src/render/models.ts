@@ -1,6 +1,7 @@
 /** What everything looks like. A building is a few rounded modules plus what hangs from them. 16 units per tile. */
 import type { Kind } from '../sim/data.ts';
 import { hash } from '../sim/rng.ts';
+import { grown } from './drift.ts';
 import { GREENS, Painter, mix, rgb, shade, type Mark, type RGB } from './paint.ts';
 
 const C = { white: rgb('#ECE8DC'), amber: rgb('#EFA522'), orange: rgb('#E4602A'), conc: rgb('#B9B3A6'), raw: rgb('#C6BFB0'), slate: rgb('#565C62'), dark: rgb('#2D3238'), wood: rgb('#9C6B41'), wood2: rgb('#7E5433'), sun: rgb('#27406B'), sun2: rgb('#3C5F96'), line: rgb('#B8C6D6'), water: rgb('#4FB4BE'), rust: rgb('#9A5A38'), soil: rgb('#6B4A33'), red: rgb('#C8413A'), glow: rgb('#FFDF94'), metal: rgb('#9AA2A6'), hull: rgb('#DDD8CC') };
@@ -108,13 +109,14 @@ const make: Record<Kind, (p: P, t: number, w: number, d: number) => Part[]> = {
   pile: (p) => { crate(p, 2, 2, 0, 7); crate(p, 9, 6, 0, 5); p.add({ u: 3, v: 10, z: 0, w: 6, d: 4, h: 3, c: C.rust, r: 1 }); return []; },
 };
 /** The building with what its tier adds: raw concrete first, sun on the roof at three, green all over at four. */
-export function building(p: P, k: Kind, tier: number, bio: number, w: number, d: number, mill: boolean) {
+export function building(p: P, k: Kind, tier: number, bio: number, w: number, d: number, mill: boolean, drift = '', stage = 0) {
   const parts = make[k](p, tier, w, d), W = w * 16, D = d * 16;
   if (tier === 1) for (let i = 0; i < p.px.length; i += 4) if (p.px[i + 3]) { const m = (p.px[i] * 0.3 + p.px[i + 1] * 0.55 + p.px[i + 2] * 0.15); const c = mix([p.px[i], p.px[i + 1], p.px[i + 2]], [m, m * 0.97, m * 0.9], 0.6); p.px[i] = c[0]; p.px[i + 1] = c[1]; p.px[i + 2] = c[2]; }
   const g = bio / 100;
   for (const q of parts) p.ivy(q, tier >= 3 ? 0.25 + g * 0.6 : tier === 2 ? 0.12 : 0);
   if (tier === 4) for (const q of parts) for (let i = 0; i < 4; i++) p.leaves(q.u + p.rnd() * q.w * 0.6, q.v + q.d - 2 - p.rnd() * 5, q.z + q.h + 2, 3.2);
   const m = ROOF_MILL[k]; if (m && tier >= 3 && mill) mast(p, m[0], m[1], m[2] - 14, 14);
+  if (stage) grown(p, drift, stage, parts, W, D);
   // Grass and stones at the foot, so nothing looks dropped from the sky.
   if (k !== 'dock' && k !== 'pile' && k !== 'solar') for (let i = 0; i < W / 9; i++) { const f = p.rnd(); if (p.rnd() > 0.5) p.leaves(f * W, D - 3, 1, 2.6 + p.rnd() * (tier === 4 ? 2.4 : 1.4)); else p.leaves(W - 3, f * D, 1, 2.6 + p.rnd() * (tier === 4 ? 2.4 : 1.4)); }
 }
