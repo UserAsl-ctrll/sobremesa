@@ -78,7 +78,7 @@ export const TALL: Record<string, number> = { scav: 14, ram: 25, weaver: 21, sip
 /** What is seen of them before they are: prints that come closer as the time runs out, and whatever each kind stirs up. */
 const paths = new WeakMap<Coming, number[]>();
 export function trailOf(s: State, c: Coming): number[] {
-  let l = paths.get(c); if (l) return l;
+  if (c.way) return c.way.path; let l = paths.get(c); if (l) return l;
   const o = c.side < 3 ? threat().spawnVectors(s, 'scav')[c.side] : null, w = o ? route(s, o.x, o.y, 60, 56, 5, 5, 'foe') ?? [] : [], stop = w.findIndex((i) => s.wall[i] > 0);
   l = stop > 0 ? w.slice(0, stop) : w.slice(0, 22); paths.set(c, l); return l;
 }

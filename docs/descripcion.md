@@ -25,6 +25,8 @@ La tierra se acuerda de lo que plantas. Las patatas dan más comida y la agotan,
 
 Cada persona compra en la tienda que tiene más cerca andando. Sabes cuánta gente depende de cada una, cuánto tarda en llegar y para cuánto queda. Si una se vacía, un toque manda allí primero a los repartidores. Y quien vive o trabaja lejos sale con agua y comida encima.
 
+Antes de cada ataque sabes por dónde van a entrar. Ese tramo del muro se marca en el mapa y dice si aguantará. Puedes reforzarlo, levantar una torre o llamar a voluntarios, y cada opción enseña cómo quedaría.
+
 La fiebre tiene un sitio. El mapa enseña dónde la ha cogido cada persona: junto al lodo derramado, en la cocina, en una casa. Un toque manda limpiarlo. Los enfermos ingresan en la clínica mientras haya camas, y allí no contagian.
 Río arriba hay otra ciudad, Cabecera, y vive con las mismas reglas que la tuya: pasa hambre, vota, se harta y sufre ataques. Tiene la presa. Puedes pactar, comerciar, ayudarla o robarle de noche, y ella a ti. Si te quedas sin agua, a lo mejor es que arriba tienen más sed que tú.
 Fuera viven los ecos de la Gran Fractura: carroñeros que buscan huecos en el muro, arietes que revientan compuertas, tejedores que se comen las placas, sifones que se beben la luz y levas que suben por el canal con la tormenta. Cuanto más verde está tu valle, más les atrae. Antes de llegar dejan huellas y humo, y cada uno se para de una manera. Lo que sueltan sirve, si sabes limpiarlo.

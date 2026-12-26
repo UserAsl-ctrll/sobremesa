@@ -1,5 +1,6 @@
 /** Someone else in charge of a city. It reads the same advice and gives the same orders as the player: there is no other way in. */
 import { scrub } from './fever.ts';
+import { best, take } from './defence.ts';
 import { DAY, KIND, type Kind } from './data.ts';
 import { tips } from './advisor.ts';
 import { cannotUpgrade, upgrade } from './agents.ts';
@@ -41,8 +42,11 @@ function advice(s: State) {
     // What goes by the water goes there; the rest, wherever it fits.
     if (t.build && t.build !== 'wall') { if (/^(far|side)/.test(t.id) && t.x !== undefined) put(s, t.build, t.x, t.y); else if (t.build === 'quarry') put(s, t.build, 78, 96); else if (t.build === 'scrapyard') put(s, t.build, 71, 63); else put(s, t.build); }
   }
+  brace(s);
   if (!s.surge) s.canal.gate = s.canal.gate.map((g) => (g === 2 ? 1 : g));
 }
+/** Whatever helps most where they are coming in, one thing at a time. */
+export function brace(s: State) { const o = s.omen, k = o?.way && best(s, o.way, o.list); if (k) take(s, o!.way!, k); }
 function promises(s: State) {
   for (const g of s.groups) {
     if (g.phase === 'ask') answer(s, g.id, 'yes');

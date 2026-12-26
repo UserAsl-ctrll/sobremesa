@@ -78,7 +78,9 @@ export interface Skiff { id: number; x: number; y: number; path: number[]; face:
 /** People who live off what others carry. They watch from the edge until `until`, go after `prey` (a barge or a village) and leave with what is in `hold`. `sent` is the barge that goes against them and `town` the village it was added for. */
 export interface Raider { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; crew: number; hp: number; maxHp: number; prey: number; phase: 'look' | 'come' | 'away'; until: number; hold: Bag; told: boolean; sent: number; town: number; from: number; hit: number }
 /** `home` is where it came in. `lost`: it finds no way; `away`: it goes back; `gone`: it is no longer here, and nobody killed it; `latched`: it has hold of something; `bag`: what it has taken. */
-export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number; home: number; face?: 1 | -1; lost?: boolean; away?: boolean; gone?: boolean; latched?: boolean; bag?: Bag }
+export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number; home: number; face?: 1 | -1; lost?: boolean; away?: boolean; gone?: boolean; latched?: boolean; bag?: Bag; /** The stretch of wall it goes for, until it breaks. */ via?: number }
+/** Where they mean to come in: the tile, the ones that will take blows, the last one outside, where to wait for them, and the way there. */
+export interface Way { i: number; l: number[]; out: number; in: number; path: number[] }
 /** Work on a tile: a road, a wall, a gate or a repair. */
 export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze' | 'plant' | 'scrub'; i: number; tier: number; by: number }
 export interface Float { x: number; y: number; text: string; t: number; tone: 'good' | 'bad' | 'info' }
@@ -126,9 +128,11 @@ export interface State {
   prowl: number; front: number; harbor: boolean;
   /** The shop that haulers serve before any other, or 0. */
   first?: number;
-  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number; /** Where the wall was last hit. */ at?: number } | null;
+  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number; /** Where the wall was last hit. */ at?: number; way?: Way | null } | null;
   /** The next raid, once the signs show: what comes, from where and when. */
-  omen: { at: number; side: number; list: string[] } | null;
+  omen: { at: number; side: number; list: string[]; way?: Way | null } | null;
+  /** How many have left what they were doing to stand on the wall until it is over. */
+  levy?: number;
   /** What lives outside: raids so far, kinds met, what is ready for them, sluices jammed until when, toxic ground, what they dropped, the harm done this time by kind, and whether the sea has already sent its own this storm. */
   wild: { n: number; met: string[]; ready: Record<string, number>; jam: number[]; slag: { i: number; until: number }[]; loot: { x: number; y: number; bag: Bag }[]; harm: Record<string, number>; sea: boolean };
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };

@@ -20,7 +20,7 @@ const books = (s: State) => { for (const r of RES) assert.ok(Math.abs(total(s, r
 
 test('the data is whole: every kind has its words, its price and someone it hurts', () => assert.deepEqual(faultsOf(), []));
 test('each new kind comes on its own raid, and the signs show what will really come', () => {
-  const s: State = begin(4); s.wild.n = 0; s.nextWave = s.tick + DAY; run(s, DAY * 0.3); assert.equal(s.omen, null); run(s, DAY * 0.2); assert.ok(s.omen); const l = [...(s as State).omen!.list];
+  const s: State = begin(4); s.wild.n = 0; s.nextWave = s.tick + DAY; run(s, DAY * 0.1); assert.equal(s.omen, null); run(s, DAY * 0.2); assert.ok(s.omen); const l = [...(s as State).omen!.list];
   assert.ok(l.every((p) => p === 'scav'), 'la primera vez solo vienen carroñeros'); assert.match(roll(l), /carroñeros?$/); run(s, DAY, () => s.foes.length > 0); assert.equal(s.foes.length, l.length); assert.equal(s.wild.n, 1);
   for (const n of [1, 2, 3]) { const t = newWorld(n + 3); t.wild.n = n; const w = threat().compose(8, t, 0); assert.ok(w.includes(BEASTS.find((b) => b.id !== 'tide' && b.from === n)!.id), `la ${n + 1}.ª no trae lo nuevo`); }
 });
@@ -54,7 +54,7 @@ test('weavers climb the wall; spores stop what they hold, spread, and go if they
 });
 test('a biofilter stops two of them', () => { const s = calm(); send(s, 'weaver', 1); assert.equal(ready(s, 'weaver'), ''); s.foes = []; const g = s.buildings.find((q) => q.kind === 'greenhouse')!; infect(s, g); infect(s, g); assert.ok(!g.spore); infect(s, g); assert.ok(g.spore); });
 test('a siphon drinks the battery and leaves the block dark; with everything off it finds nothing', () => {
-  const s = calm(); s.battery = 3000; send(s, 'siphon', 2); run(s, 1100, () => s.foes.some((f) => f.latched)); const f = s.foes.find((q) => q.latched)!; assert.ok(f, 'no llega a la red'); const was = s.battery; run(s, 100); assert.ok(s.battery < was || was < 1); assert.ok(get(s, f.goal) === undefined || get(s, f.goal)!.power === 0);
+  const s = calm(); for (const b of s.buildings) b.stock.ammo = 0; s.wallHp = s.wallHp.map((h) => Math.min(h, 2)); s.battery = 3000; send(s, 'siphon', 2); run(s, 1100, () => s.foes.some((f) => f.latched)); const f = s.foes.find((q) => q.latched)!; assert.ok(f, 'no llega a la red'); const was = s.battery; run(s, 100); assert.ok(s.battery < was || was < 1); assert.ok(get(s, f.goal) === undefined || get(s, f.goal)!.power === 0);
   assert.equal(ready(s, 'siphon'), ''); run(s, 1100, () => !s.foes.length); assert.equal(s.foes.length, 0); run(s, 20); assert.ok(!s.wild.ready.siphon, 'la luz no vuelve'); assert.equal(total(s, 'cores'), 0);
 });
 test('the tide swims up an open canal and is stopped by a shut sluice', () => {

@@ -283,6 +283,18 @@ Midiéndolo apareció un fallo viejo que mató a una ciudad entera: un montón d
 - **La clínica tiene camas** (`wards`: cuatro, y dos más por mejora). Ahí nadie contagia, se come, se bebe y se cura antes. Sin cama libre, se quedan en casa.
 - **Ajustar:** los números están juntos en `FEVER`.
 
+## La defensa
+
+Quien ataca elige el tramo del muro cuando salen los rastros (`LEAD`, 0,8 días antes) y **ya no lo cambia**. Lo que enseña la pantalla es lo que va a pasar.
+
+- **`breach.ts`** no depende de nada más que del estado: qué tramo es (`breachAt`), qué torres lo cubren y qué hay a medio hacer allí. Lo puede preguntar cualquiera.
+- **`defence.ts`** pone el resto. `wayIn` busca el camino. `odds` **ensaya el combate en pequeño** con los mismos golpes, balas y muros, y dice «Aguanta», «Va justo», «No aguanta» o «Está abierto». `verdict` guarda la respuesta unos instantes, porque el mapa la pide en cada imagen.
+- **Tres respuestas** (`Step`): reforzar el tramo, levantar una torre o llamar a voluntarios. Cada botón enseña cómo quedaría. Si falta material, munición o tiempo, lo dice en vez de prometer.
+- **La ciudad se da prisa.** Dos más se suman a la obra (`HELP`), nadie empieza otra cosa, y la torre nace con munición. La guardia bebe, come y duerme antes, y espera detrás del tramo. Con ellos delante, las torres tienen la luz primero. El resto se mete en la casa más cercana.
+- **Ajustar:** `TOWER` y `GUARD` en `breach.ts`; `TIGHT` y `LOST` en `defence.ts`; cuánto crecen los ataques, en `threats` (`waveSize`).
+
+En 16 ciudades de 25 días, jugadas por `bot.ts`: preparándose entran en 23 de 156 ataques y mueren 38 personas; sin prepararse, en 59 de 147 y mueren 82. Lo que anuncia se cumple unas cinco de cada seis veces.
+
 ## Edificios que cambian
 
 Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.

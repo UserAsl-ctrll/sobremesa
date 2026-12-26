@@ -2,7 +2,7 @@
 import DATA from '../data/monsters.json' with { type: 'json' };
 import { DAY, VITAL, type Bag } from './data.ts';
 import type { ThreatAdapter } from './threat.ts';
-import { X, Y, type Building, type Foe, type State } from './state.ts';
+import { X, Y, type Building, type Foe, type State, type Way } from './state.ts';
 import { GOAL, rents } from './valley.ts';
 
 export type BeastId = 'scav' | 'ram' | 'weaver' | 'siphon' | 'tide';
@@ -43,7 +43,7 @@ export const slagged = (s: State, i: number) => s.wild.slag.some((q) => Math.abs
 export const soft = (b: Building) => b.tier > 0 && (b.kind === 'solar' || b.kind === 'greenhouse' || b.tier === 4);
 export const mouldy = (s: State) => s.buildings.filter((b) => b.spore);
 /** What is on its way, soonest first. The sea only sends its own with a storm. */
-export interface Coming { at: number; side: number; list: string[] }
+export interface Coming { at: number; side: number; list: string[]; way?: Way | null }
 export function coming(s: State): Coming[] {
   const l: Coming[] = []; if (s.omen) l.push(s.omen);
   if (s.front && s.autoWaves && s.wild.n >= beast('tide')!.from) l.push({ at: s.front, side: 3, list: Array(surf(s)).fill('tide') });
@@ -54,4 +54,6 @@ export const fresh = () => ({ n: 0, met: [] as string[], ready: {} as Record<str
 /** Who decides what attacks. It lives here, away from everything, so any file can be loaded first. */
 export const den: { is?: ThreatAdapter } = {};
 /** How long before they arrive the signs show. */
-export const LEAD = DAY * 0.6;
+export const LEAD = DAY * 0.8;
+/** How long before, the guard goes to its place and the towers get light before anything else. */
+export const EARLY = DAY * 0.2;

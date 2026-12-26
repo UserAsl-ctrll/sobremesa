@@ -3,6 +3,7 @@ import { rains } from './thirst.ts';
 import { BASIC, CAUSES, DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, VITAL, WALLS, type Bag, type Cause, type Kind, type Res } from './data.ts';
 import { cannotUpgrade, heap, people, upgrade } from './agents.ts';
 import { batteryMax, foodDays, waterDays, grid, pipes, press, prices, produce } from './economy.ts';
+import { HELP, hurried } from './breach.ts';
 import { lost, river, surge } from './flood.ts';
 import { health } from './fever.ts';
 import { angry, beds, blockade, remember, society, zoneOf } from './society.ts';
@@ -64,14 +65,16 @@ export function step(s: State) {
 
 // ---------------------------------------------------------------- Who does what
 
+/** Whoever can be spared and has slept: a tired pair of hands finishes nothing in time. */
+const rested = (l: Citizen[]) => l.filter((q) => q.job === 'work' && !q.aboard && q.sick <= 0).sort((p, q) => +!!p.work - +!!q.work || p.fatigue - q.fatigue || p.id - q.id)[0];
 /** Hands go where the player asked; the rest fill the workplaces, first the ones with priority. */
 export function staff(s: State) {
-  const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), wantB = s.crew.build, wantG = s.crew.guard;
+  const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), soon = hurried(s), wantB = s.crew.build + (soon ? HELP : 0), wantG = s.crew.guard + (s.levy ?? 0);
   const count = (j: Citizen['job']) => l.filter((c) => c.job === j).length;
   for (const [j, n] of [['haul', wantH], ['build', wantB], ['guard', wantG]] as const) {
     let k = count(j);
     while (k > n) { const c = l.filter((q) => q.job === j && !q.carry).pop(); if (!c) break; c.job = 'work'; c.act = 'idle'; c.path = []; c.task = null; k--; }
-    while (k < n) { const c = l.find((q) => q.job === 'work' && !q.work) ?? l.find((q) => q.job === 'work'); if (!c) break; c.job = j; c.work = 0; if (c.act === 'work' || c.act === 'idle') { c.act = 'idle'; c.path = []; } k++; }
+    while (k < n) { const c = (soon ? rested(l) : l.find((q) => q.job === 'work' && !q.work)) ?? l.find((q) => q.job === 'work'); if (!c) break; c.job = j; c.work = 0; if (c.act === 'work' || c.act === 'idle') { c.act = 'idle'; c.path = []; } k++; }
   }
   // At the same priority, whatever puts water and food on the table, or heals, goes first.
   const rank = (b: Building) => b.priority * 2 + +VITAL.includes(b.kind), open = s.buildings.filter((b) => KIND[b.kind].slots && b.tier > 0 && b.mode === 'on').sort((a, b) => rank(b) - rank(a) || a.id - b.id);
