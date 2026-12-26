@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'cencellada.dart';
 import 'dique.dart';
 import 'memoria.dart';
 import 'polvora.dart';
@@ -44,6 +45,16 @@ final _mundos = <_Mundo>[
       final n = m.numero('dique_dias', 0);
       return m.aMedias('dique') != null ? 'Tu valle te espera' : n > 0 ? 'Lo más que aguantaste: $n días' : 'Haz que el mundo vuelva a ser verde';
     },
+  ),
+  (
+    clave: 'cencellada',
+    nombre: 'Cencellada',
+    rotulo: const TextStyle(fontFamily: 'Overpass', fontSize: 25, height: 1.1, letterSpacing: -.4, color: _negro),
+    color: const Color(0xFFC4412F),
+    letra: Colors.white,
+    escena: Image.asset('assets/portada/cencellada.webp', fit: BoxFit.cover, filterQuality: FilterQuality.none),
+    abre: (m) => CencelladaPantalla(memoria: m),
+    cuenta: (m) => m.aMedias('cencellada') != null ? 'Día ${m.numero('cencellada_dia', 1)}. El motor sigue templado' : 'Repartes cajas en la niebla, sin GPS',
   ),
 ];
 

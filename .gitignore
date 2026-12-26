@@ -50,3 +50,4 @@ app.*.map.json
 /servidor/.wrangler/
 /dique/node_modules
 /dique/dist/
+/cencellada/node_modules

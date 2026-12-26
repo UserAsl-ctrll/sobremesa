@@ -8,6 +8,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sobremesa/cencellada.dart';
 import 'package:sobremesa/dique.dart';
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_cadena_reglas.dart';
@@ -61,14 +62,11 @@ void main() {
         await espera(t, 1200);
         await foto(t, 'portada');
         // El del centro se toca y se entra. Los otros se traen al centro, tocándolos o girando la rueda, y se entra con el botón.
-        for (final (vez, (juego, pantalla)) in const [('polvora', PolvoraPantalla), ('dique', DiquePantalla), ('polvora', PolvoraPantalla)].indexed) {
+        for (final (vez, (juego, pantalla)) in const [('polvora', PolvoraPantalla), ('dique', DiquePantalla), ('cencellada', CencelladaPantalla), ('polvora', PolvoraPantalla)].indexed) {
           if (juego == 'dique') {
-            // Hacia arriba no hay nada: la rueda vuelve a su sitio.
-            await t.fling(clave('rueda'), Offset(0, tam.height * .2), 900);
-            await espera(t, 1200);
-            expect(find.text('Verdant\nCovenant'), findsOneWidget);
             await t.fling(clave('rueda'), Offset(0, -tam.height * .14), 300);
           } else if (vez > 0) {
+            // La rueda da la vuelta: del último se pasa al primero.
             await t.tap(clave(juego));
           }
           await espera(t, 1200);

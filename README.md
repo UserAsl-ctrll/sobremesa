@@ -1,6 +1,6 @@
 # Sobremesa
 
-Dos juegos en una app Flutter para Android e iOS. Sin cuentas y sin anuncios. Los duelos de Pólvora, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
+Tres juegos en una app Flutter para Android e iOS. Sin cuentas y sin anuncios. Los duelos de Pólvora, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
 La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 ![Pantallas](docs/pantallas.png)
@@ -9,6 +9,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
 | **Verdant Covenant** | El mundo se rompió y tú llevas Dique, una colonia pequeña entre un canal y el mar. Hay que devolver el verde al valle, casilla a casilla, mientras una tecnológica que sobrevivió a los gobiernos ofrece hacerlo por ti y quedárselo. Personas que beben, trabajan, compran y se acuerdan de todo. Si algo falta, lo tocas y ves dónde empezó. Quien comparte un agravio se junta y te pide algo concreto. Construyes, pones normas, sacas leyes que unos quieren y otros no, abres y cierras las compuertas antes de cada riada, guardas agua y lluvia en depósitos con la sequía avisada días antes, siembras en cada campo lo que pide su tierra antes de que se agote o se ensucie, ves qué tienda se queda corta y mandas allí primero a los repartidores, ves dónde se contagia la fiebre y lo mandas limpiar, cierras el muro, levantas primero lo que más falta hace después de un ataque, mandas barcazas a los barrios que quedan fuera, pactas el río con la ciudad de arriba, comercias con tres aldeas del mar, las defiendes de los saqueadores, paras a cinco criaturas que vienen más cuanto más verde está el valle, y vives con lo que deja cada ataque: brechas con nombre y calles de luto. Los edificios cambian según lo que tienen alrededor: un taller húmedo y oscuro se llena de setas, y un mercado vacío acaba en bazar negro | 1, sin internet |
+| **Cencellada** | Repartes cajas con una furgoneta vieja en un valle nevado, en 3D de baja resolución y con niebla. Sin GPS: te dicen por dónde se va y te aprendes el valle. La carga se apila a mano y su peso cambia cómo se conduce; lo alto se cae en las curvas. Hay que pagar la letra cada noche, así que apetece alargar el turno, y de noche la radio se oye cada vez mejor. Cuatro finales y tres contrarreloj donde el derrape quita segundos | 1, sin internet |
 
 ## Dónde se cambia cada cosa
 
@@ -22,6 +23,8 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Leyes (`Ley`), terrenos, armas (`Arma`, con lo que sale cada una), cada cuántas bajas se gana una pistola (`cadaPistola`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
 | Todo lo de Verdant Covenant (la ciudad y los archivos se llaman Dique): reglas, dibujo y menús | `dique/`, con su propia [guía](dique/README.md). Después, `cd dique && npm run build`, que rehace `assets/dique/index.html` |
 | Lo que ese juego le pide al móvil: guardar, sonido, copiar y el botón de atrás | `lib/dique.dart` y `dique/src/phone.ts` |
+| Todo lo de Cencellada: reglas, 3D, sonido y pantallas | `cencellada/`, con su propia [guía](cencellada/README.md). Después, `cd cencellada && npm run build`, que rehace `assets/cencellada/index.html` |
+| Lo que ese juego le pide al móvil: guardar, sonido, vibrar y el botón de atrás | `lib/cencellada.dart` y `cencellada/src/movil.ts` |
 | Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. El duelo de Pólvora, `lib/polvora_red.dart` |
 | Historia, personajes, combates y premios de la aventura de Pólvora | `lib/polvora_cuento.dart`: listas de textos y datos. Un combate nuevo es una `Opcion` más |
 | Qué se estrena en cada combate, cicatrices, niveles, y cuánto se adapta la app a quien juega (`tino`) | `lib/polvora_viaje.dart`, y después `dart run herramientas/polvora_aventura.dart novato` (o `normal`, `experto`) |
@@ -137,6 +140,8 @@ Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un
 ```sh
 (cd dique && npm install && npm test)                      # reglas de Verdant Covenant
 node dique/test/pantalla.mjs                              # el mismo juego a cuatro tamaños de móvil (necesita Playwright)
+(cd cencellada && npm install && npm test)                 # reglas de Cencellada, con un piloto que recorre el valle
+(cd cencellada && npm run pantalla)                       # el mismo juego a cuatro tamaños y un envío entero (necesita Playwright)
 flutter test                                              # reglas, partidas enteras y tamaño de letras y botones
 FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
 dart run herramientas/polvora.dart locas                   # cuánto ayuda cada carta de la racha en el tablero grande
@@ -153,4 +158,4 @@ dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la p
 dart run herramientas/mazmorra.dart 160 0 0              # La mazmorra: hasta dónde llega cada tipo de jugador, por nivel (0 a 3) y por quién baja (0 a 3)
 ```
 
-Dibujos propios. Letras Inter y Jersey 15, con licencia OFL (`assets/fuentes/`).
+Dibujos propios. Letras Inter, Jersey 15, Overpass y Courier Prime, con licencia OFL (`assets/fuentes/`).

@@ -1,7 +1,7 @@
 name: sobremesa
-description: "Pólvora y Verdant Covenant: dos juegos para la sobremesa."
+description: "Pólvora, Verdant Covenant y Cencellada: tres juegos para la sobremesa."
 publish_to: 'none'
-version: 0.80.0+82
+version: 0.81.0+83
 
 environment:
   sdk: ^3.14.4
@@ -31,6 +31,7 @@ flutter:
   assets:
     - assets/sonidos/
     - assets/dique/
+    - assets/cencellada/
     - assets/portada/
   fonts:
     - family: Inter
@@ -39,3 +40,6 @@ flutter:
     - family: Jersey15
       fonts:
         - asset: assets/fuentes/Jersey15.ttf
+    - family: Overpass
+      fonts:
+        - asset: assets/fuentes/Overpass.ttf

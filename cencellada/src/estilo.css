@@ -1,0 +1,57 @@
+:root { --chapa: #22292c; --chapa2: #2e373a; --raya: #46514f; --hueso: #e9e4cf; --rojo: #c4412f; --rojo2: #9c3022; --lcd: #14302e; --lcdt: #bfe6d6; --papel: #ece5d2; --tinta: #2a2623; --copia: #e9d3cc; --abajo: 0px; --alto: 62%; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #0d1116; color: var(--hueso); font: 700 16px/1.3 Overpass, sans-serif; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+body { display: flex; flex-direction: column; }
+canvas { display: block; width: 100%; height: var(--alto); flex: none; image-rendering: pixelated; touch-action: none; }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: max(var(--abajo), env(safe-area-inset-bottom)); }
+button { font: inherit; color: inherit; border: 0; background: none; min-height: 44px; min-width: 44px; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--lcdt); outline-offset: 2px; }
+button:disabled { opacity: .45; cursor: default; }
+[hidden] { display: none !important; }
+
+/* Salpicadero */
+.tablero { flex: 1; min-height: 0; display: grid; grid-template-rows: auto 48px 1fr; gap: 8px; padding: 10px 12px 12px; background: var(--chapa); border-top: 4px solid #15191b; max-width: 620px; width: 100%; margin: 0 auto; }
+.arriba { display: flex; gap: 8px; }
+.lcd { flex: 1; min-width: 0; height: 82px; text-align: left; background: var(--lcd); color: var(--lcdt); border-radius: 4px; padding: 7px 10px 5px; font: 400 14px/1.22 'Courier Prime', monospace; box-shadow: inset 0 2px 0 #0b1f1e; display: flex; flex-direction: column; overflow: hidden; }
+.lcd b { display: flex; justify-content: space-between; align-items: end; font: 700 13px/1 Overpass, sans-serif; margin-bottom: 5px; opacity: .8; }
+.lcd p { height: 3.66em; overflow: hidden; }
+.barras { display: inline-flex; gap: 2px; align-items: end; height: 12px; }
+.barras i { width: 4px; background: currentColor; opacity: .22; } .barras i.si { opacity: 1; }
+.barras i:nth-child(1) { height: 4px; } .barras i:nth-child(2) { height: 7px; } .barras i:nth-child(3) { height: 9px; } .barras i:nth-child(4) { height: 12px; }
+.hora { width: 92px; text-align: right; display: flex; flex-direction: column; justify-content: center; font-variant-numeric: tabular-nums; }
+.hora b { font: 900 25px/1 Overpass, sans-serif; } .hora span { font-size: 17px; line-height: 1.25; } .hora em { font: 700 13px/1.1 Overpass, sans-serif; color: #ff9d72; }
+.medio { display: flex; gap: 8px; }
+.medio > :first-child { flex: 1; }
+.boton { border-radius: 5px; background: var(--chapa2); padding: 0 14px; font-size: 16px; line-height: 1.15; }
+.boton.rojo { background: var(--rojo); color: #fff6ea; } .boton:active { transform: translateY(1px); filter: brightness(1.12); }
+.boton.mano.si { background: var(--rojo2); }
+.mandos { display: grid; grid-template-columns: 1.35fr .8fr 1fr; gap: 8px; min-height: 0; }
+.volante, .pedal { position: relative; border-radius: 6px; background: #1a2022; touch-action: none; min-height: 0; overflow: hidden; display: grid; place-items: center; font-size: 14px; color: #a7b0aa; }
+.volante svg { height: min(118%, 170px); pointer-events: none; }
+.pedal { background: repeating-linear-gradient(#333d40 0 9px, #293134 9px 14px); align-items: end; padding: 0 0 10px; }
+.pedal span { background: #1a2022; border-radius: 3px; padding: 3px 8px 1px; pointer-events: none; } .pedal.si { background: repeating-linear-gradient(#4b585b 0 9px, #3a4548 9px 14px); }
+.dial { display: grid; align-content: center; gap: 12px; padding: 0 6px; } .dial output { text-align: center; font: 900 30px/1 Overpass, sans-serif; } .dial input { width: 100%; height: 44px; accent-color: var(--rojo); touch-action: none; }
+
+/* Papeles: albaranes, mostrador, cartas. */
+.hoja { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--papel); color: var(--tinta); max-width: 620px; width: 100%; margin: 0 auto; font: 400 16px/1.35 'Courier Prime', monospace; }
+.hoja .rollo { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 8px; display: flex; flex-direction: column; gap: 12px; }
+.rollo > * { flex: none; }
+.hoja h1 { font: 900 24px/1.1 Overpass, sans-serif; } .hoja h2 { font: 900 17px/1.2 Overpass, sans-serif; }
+.hoja .pie { padding: 10px 18px 14px; display: flex; flex-direction: column; gap: 6px; border-top: 2px dashed #b7ab91; }
+.hoja .pie .boton { min-height: 52px; font: 700 18px/1.1 Overpass, sans-serif; } .hoja .pie .otro { min-height: 44px; font: 700 16px/1.1 Overpass, sans-serif; color: #5b4f44; }
+.fila { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 12px; background: #f6f0e1; border-radius: 3px; min-height: 52px; border: 2px solid transparent; }
+.fila > span { flex: 1; min-width: 0; } .fila b { font: 700 17px/1.2 Overpass, sans-serif; display: block; } .fila small { font-size: 14px; line-height: 1.25; display: block; color: #5a5047; } .fila strong { font: 900 19px/1 Overpass, sans-serif; white-space: nowrap; }
+.fila.si { background: var(--copia); border-color: var(--rojo); } .fila .casilla { flex: none; width: 24px; height: 24px; border: 2px solid var(--tinta); border-radius: 2px; } .fila.si .casilla { background: linear-gradient(45deg, transparent 44%, var(--rojo) 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, var(--rojo) 44% 56%, transparent 56%); }
+.dicho { font-style: normal; } .suma { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dotted #a89c84; padding: 3px 0; } .suma b { font-weight: 700; }
+details summary { min-height: 44px; display: flex; align-items: center; font: 700 16px/1 Overpass, sans-serif; cursor: pointer; } details > div { display: flex; flex-direction: column; gap: 8px; }
+.caja { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; min-height: 156px; } .caja button { background: #d9ceb4; border-radius: 3px; font: 700 15px/1.2 Overpass, sans-serif; color: var(--tinta); border-bottom: 5px solid #b9ab8a; min-height: 44px; }
+.caja button.no { opacity: .5; } .cabina { text-align: center; font: 700 14px/1 Overpass, sans-serif; color: #6d6153; }
+.teclas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .teclas button { background: #d9ceb4; border-radius: 3px; min-height: 52px; font: 900 21px/1 Overpass, sans-serif; } .cifras { text-align: center; font: 900 38px/1 Overpass, sans-serif; letter-spacing: 14px; padding-left: 14px; }
+.mapa { width: 100%; height: auto; display: block; background: #f6f0e1; }
+
+/* Portada del juego */
+.titulo { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 12px 24px 16px; max-width: 480px; width: 100%; margin: 0 auto; } .titulo h1 { font: 900 clamp(36px, 12vw, 54px)/.95 Overpass, sans-serif; letter-spacing: -.02em; margin-bottom: 2px; } .titulo p { font: 400 16px/1.35 'Courier Prime', monospace; color: #bdc6c4; margin-bottom: 8px; }
+.titulo .boton { min-height: 54px; font-size: 19px; } .titulo .dos { display: flex; gap: 8px; } .titulo .dos .boton { flex: 1; min-height: 48px; font-size: 16px; padding: 0 8px; }
+
+@media (max-width: 359px), (max-height: 600px) { .tablero { gap: 6px; padding: 8px 8px 8px; grid-template-rows: auto 44px 1fr; } .lcd { height: 76px; font-size: 13px; } .hora { width: 80px; } .hora b { font-size: 22px; } .hoja .rollo { padding: 12px 14px 6px; gap: 9px; } .hoja .pie { padding: 8px 14px 10px; } .titulo { padding: 8px 16px 10px; gap: 6px; } .titulo p { font-size: 14px; margin-bottom: 2px; } .caja { min-height: 144px; } }
+@media (orientation: landscape) and (min-width: 700px) { body { flex-direction: row; } canvas { width: 60%; height: 100%; } main { height: 100%; } .tablero, .hoja { max-width: none; } .tablero { align-content: end; } }

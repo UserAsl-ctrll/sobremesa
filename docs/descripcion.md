@@ -2,15 +2,20 @@
 
 ## En una frase
 
-Dos juegos en el móvil, para jugar en solitario, contra la app o con quien tú quieras, sin anuncios y sin cuentas.
+Tres juegos en el móvil, para jugar en solitario, contra la app o con quien tú quieras, sin anuncios y sin cuentas.
 
 ## Descripción breve para la tienda (máximo 80 caracteres)
 
-Ajedrez a cuchillo y una colonia junto al mar. Sin anuncios.
+Ajedrez a cuchillo, una colonia y un reparto en la niebla. Sin anuncios.
 
 ## Descripción completa
 
 La comida se ha acabado y nadie se levanta. Es el momento de Sobremesa.
+
+CENCELLADA
+Tienes una furgoneta a plazos, un valle nevado y cajas que llevar. No hay GPS: te dicen por dónde se va y lo demás son postes, carteles y memoria.
+La carga la apilas tú. Lo pesado atrás te levanta el morro, lo alto se bambolea y, si entras fuerte en una curva helada, se queda en la cuneta. Cada noche se cobra la letra, y la gasolina, los clavos y el café salen del mismo bolsillo.
+De noche se paga más. También hace más frío, tienes más sueño y la radio se oye mejor de lo que debería. Hay una frecuencia que no sale en ninguna lista. Cuatro finales y tres pruebas contrarreloj donde derrapar con control te quita segundos.
 
 VERDANT COVENANT
 Primero faltó el agua, luego vino la guerra y después cayeron los gobiernos. Quedan aldeas, ceniza y una gran tecnológica que sigue mandando facturas. Tú llevas Dique, una colonia pequeña con lo último verde que queda, y tienes un encargo: que el valle vuelva a estar vivo.

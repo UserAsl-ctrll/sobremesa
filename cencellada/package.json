@@ -1,0 +1,25 @@
+{
+  "name": "cencellada",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/build.mjs --serve",
+    "build": "tsc --noEmit && node tools/build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings --test test/*.test.ts",
+    "pantalla": "node test/pantalla.mjs",
+    "turnos": "node --experimental-strip-types --no-warnings tools/turnos.ts"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fontsource/courier-prime": "^6.0.0",
+    "@fontsource/overpass": "^6.0.0",
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

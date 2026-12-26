@@ -45,7 +45,7 @@ Future<void> arrastra(WidgetTester t, String a, String b) async {
 }
 
 Future<void> cargaLetras() async {
-  for (final (f, a) in [('Jersey15', 'Jersey15'), ('Inter', 'Inter')]) {
+  for (final (f, a) in [('Jersey15', 'Jersey15'), ('Inter', 'Inter'), ('Overpass', 'Overpass')]) {
     await (FontLoader(f)..addFont(Future.value(File('assets/fuentes/$a.ttf').readAsBytesSync().buffer.asByteData()))).load();
   }
   if (Platform.environment['FOTOS'] == null) return;
