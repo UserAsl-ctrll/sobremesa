@@ -8,7 +8,7 @@ El mundo se rompió. Dique, una colonia entre un canal y el mar, tiene que devol
 npm install
 npm run dev      # http://localhost:5173, se rehace al guardar
 npm run build    # ../assets/dique/index.html, la página que lleva la app
-node test/pantalla.mjs   # la abre a cuatro tamaños de móvil (necesita Playwright); con `- 320`, solo ese; con `- 320 guided`, solo la guía
+node test/pantalla.mjs   # la abre a cuatro tamaños de móvil (necesita Playwright); con `- 320`, solo ese; con `- 320 guided`, solo la guía; con `story`, las siete noches
 npm test         # reglas y libros de cuentas
 npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 ```
@@ -25,6 +25,22 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 | `src/main.ts` | El bucle que une las tres | |
 
 **Añadir un edificio:** una entrada en `KIND` (`data.ts`) y un dibujo en `models.ts`. Los menús, el transporte y las averías salen solos.
+
+## Las siete noches
+
+Es lo que se abre al tocar Jugar. Llevas a una persona con el dedo por el mismo mapa: de día vas hasta un precio y te quedas encima para construir, y de noche peleas. La ciudad de siempre sigue entera en «Ciudad libre». Las dos se guardan juntas y ninguna toca a la otra.
+
+| Archivo | Qué tiene |
+|---|---|
+| `src/sim/sagadata.ts` | Toda la historia y todos los números: bandos, precios, criaturas, noches, decisiones y finales. Para cambiar el juego casi siempre basta con esto |
+| `src/sim/saga.ts` | El motor: treinta pasos por segundo, sin pantalla. `step(g, pad)` es todo lo que hace falta para jugar |
+| `src/sim/sagabot.ts` | Alguien que juega solo, para medir. `whole(open(begin(1)), 1)` da duración, daños y noches perdidas |
+| `src/ui/saga.ts` | El dedo, la cámara y lo poco que está escrito |
+| `src/render/cast.ts` | Personas, caras e iconos, dibujados con código |
+
+Lo que se mantiene al tocar los números: la primera pelea se gana y dura menos de medio minuto; no da para comprarlo todo; quien juega regular pierde de cero a tres noches; quien no toca nada no pasa de las primeras. Lo comprueba `test/saga.test.ts`.
+
+Perder devuelve al mismo día con seis monedas más y con enemigos algo más flojos (`TOUGH`). Nunca se pierde lo construido.
 
 ## Cuándo se interrumpe
 
@@ -85,9 +101,7 @@ Ritmo medido con un robot, a 45 días y con ataques, contando las ciudades que l
 
 ## La interfaz
 
-Cristal sobre el mapa vivo. Arriba, una línea con lo que tiene la ciudad: luz, agua, comida, verde y día; cada dato abre su panel. Abajo, siete iconos: vista, pausa, velocidad, construir, muro, calles y ciudad. **Todo lo demás está en «Ciudad»**. Cada sección tiene un color (`TONE`, en `kit.ts`), el mismo en su botón, su icono y sus barras: añadir una es su color, su icono y un `t('clave', 'Nombre')` en `city()`.
-
-El desenfoque solo va en las dos barras y el aviso, y se quita solo (`.lite`) si el móvil no llega.
+Papel y tinta sobre el mapa vivo, con el mismo contorno grueso que las casas y los muros. Arriba, una línea con lo que tiene la ciudad: luz, agua, comida, verde y día; cada dato abre su panel. Abajo, siete iconos rellenos y con nombre. **Todo lo demás está en «Ciudad»**. Cada sección tiene un color (`TONE`, en `kit.ts`), el mismo en su botón, su icono y sus barras: añadir una es su color, su icono y un `t('clave', 'Nombre')` en `city()`. Cambiar el aspecto entero son las variables del principio de `style.css`.
 
 ## Los grupos
 

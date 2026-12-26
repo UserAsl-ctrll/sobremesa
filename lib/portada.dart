@@ -42,7 +42,7 @@ final _mundos = <_Mundo>[
     abre: (m) => DiquePantalla(memoria: m),
     cuenta: (m) {
       final n = m.numero('dique_dias', 0);
-      return m.aMedias('dique') != null ? 'Tu valle te espera' : n > 0 ? 'Lo más que aguantaste: $n días' : 'Haz que el mundo vuelva a ser verde';
+      return m.aMedias('dique') != null ? 'Tu valle te espera' : n > 0 ? 'Lo más que aguantaste: $n días' : 'Aguanta siete noches';
     },
   ),
 ];

@@ -55,7 +55,7 @@ export function plates(g: CanvasRenderingContext2D, l: Plate[], d: number) {
   const used: [number, number, number, Plate][] = [];
   for (const q of l) {
     const [at, y] = q.at, w = g.measureText(q.name).width + 20 * d, W = g.canvas.width, x = Math.max(w / 2 + 6 * d, Math.min(W - w / 2 - 6 * d, at)); if (at < 0 || at > W || used.some((z) => Math.abs(z[0] - x) < (z[2] + w) / 2 + 4 * d && Math.abs(z[1] - y) < 30 * d)) continue;
-    used.push([x, y, w, q]); g.fillStyle = '#23282EE6'; g.strokeStyle = q.color; g.lineWidth = 1.5 * d; g.beginPath(); g.roundRect(x - w / 2, y - 13 * d, w, 26 * d, 6 * d); g.fill(); g.stroke(); g.fillStyle = q.color; g.fillText(q.name, x, y + d);
+    used.push([x, y, w, q]); g.fillStyle = '#F7ECD3'; g.strokeStyle = '#2A2523'; g.lineWidth = 2.5 * d; g.beginPath(); g.roundRect(x - w / 2, y - 13 * d, w, 26 * d, 6 * d); g.fill(); g.stroke(); g.fillStyle = '#2A2523'; g.fillText(q.name, x, y + d);
   }
   return used;
 }
