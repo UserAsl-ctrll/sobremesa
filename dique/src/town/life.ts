@@ -3,7 +3,7 @@ import { BEDS, N, RANKS, SERVICE, TRADES, type Care } from './data.ts';
 import { ROCK, RUINS, SEA, X, Y, at, inside, isZone, net, open, people, season, size, type City, type Lot } from './city.ts';
 import { asks, draws, hands, juice, posts, smokes, tier, wet, working, works } from './economy.ts';
 import { walk } from './flood.ts';
-import { hash, next } from '../sim/rng.ts';
+import { hash, next } from './rng.ts';
 
 export const beds = (l: Lot) => Math.round(BEDS[l.lv] * size(l) * (size(l) > 1 ? 1.15 : 1));
 export const care = (c: City, l: Lot, k: Care) => (l.door < 0 ? 0 : net(c).care[k][l.door]);

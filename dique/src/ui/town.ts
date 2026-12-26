@@ -21,10 +21,10 @@ const SPEEDS = [1, 2, 4, 8];
 
 export class TownUI {
   c: City; w: Crowd; tool: Tool = { t: 'none' }; tray: Tray = ''; panel: Panel = ''; group = 'Luz y agua'; layer: Layer = ''; speed = 1; pace = 1; intro = true; picking = false; full: '' | 'rank' | 'over' | 'fresh' = '';
-  draft: Draft | null = null; ghost: View['ghost'] = null; from = -1; pick = 0; who = 0; saved: boolean; old: number; past = ''; calls = { keep: () => {}, old: () => {}, exit: () => {} };
+  draft: Draft | null = null; ghost: View['ghost'] = null; from = -1; pick = 0; who = 0; saved: boolean; past = ''; calls = { keep: () => {}, exit: () => {} };
   private root = document.getElementById('town')!; private html: Record<string, string> = {}; private told = 0; private rank: number; private acc = 0; private pops: { id: number; text: string; tone: string; x: number; y: number; until: number }[] = []; private n = 0; private bubble: { f: Folk; text: string; until: number } | null = null; private shots = new Map<string, string>(); private app: boolean;
-  constructor(public r: TownView, c: City | null, o: { app: boolean; old: number; past?: string }) {
-    this.saved = !!c; this.app = o.app; this.old = o.old; this.past = o.past ?? ''; this.c = c ?? begin(1 + Math.floor(Math.random() * 9999)); this.w = crowd(this.c); this.rank = this.c.rank; this.told = this.c.news.length ? this.c.news[this.c.news.length - 1].t : 0;
+  constructor(public r: TownView, c: City | null, o: { app: boolean; past?: string }) {
+    this.saved = !!c; this.app = o.app; this.past = o.past ?? ''; this.c = c ?? begin(1 + Math.floor(Math.random() * 9999)); this.w = crowd(this.c); this.rank = this.c.rank; this.told = this.c.news.length ? this.c.news[this.c.news.length - 1].t : 0;
     this.root.innerHTML = ['hud', 'pops', 'say', 'tray', 'dock', 'side', 'mid'].map((k) => `<div id="t-${k}"></div>`).join(''); this.root.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]'); if (b && !(b as HTMLButtonElement).disabled) { wake(); this.act(b.dataset.a!, b.dataset.v ?? ''); } });
     this.root.addEventListener('input', (e) => { const b = e.target as HTMLInputElement; if (b.dataset.a) this.slide(b.dataset.a, b.dataset.v ?? '', +b.value); }); this.home(); this.fingers(); this.draw(true);
   }
@@ -38,7 +38,7 @@ export class TownUI {
     if (a === 'hush' || a === 'go') this.pops = [];
     if (a === 'play') { if (!this.saved) { this.picking = true; } else this.start(); }
     else if (a === 'gov') { c.auto = v === 'auto'; this.picking = false; this.start(); }
-    else if (a === 'old') this.calls.old(); else if (a === 'exit') this.calls.exit();
+    else if (a === 'exit') this.calls.exit();
     else if (a === 'fresh') { if (this.full !== 'fresh' && this.intro) this.full = 'fresh'; else { this.use(begin(1 + Math.floor(Math.random() * 9999))); this.home(); this.saved = false; this.past = ''; this.picking = true; this.intro = true; } }
     else if (a === 'rewind') { try { this.use(load(this.past)); this.speed = 1; } catch { this.act('fresh', ''); } }
     else if (a === 'pause') this.speed = this.speed ? 0 : this.pace; else if (a === 'fast') { this.pace = SPEEDS[(SPEEDS.indexOf(this.pace) + 1) % SPEEDS.length]; this.speed = this.pace; }
@@ -72,11 +72,11 @@ export class TownUI {
   // ---------------------------------------------------------------- The finger
   private fingers() {
     const el = this.r.el, cam = this.r.cam, held = new Map<number, { x: number; y: number }>(), P = (e: PointerEvent | WheelEvent) => ({ x: e.clientX * this.r.dpr, y: e.clientY * this.r.dpr }); let moved = 0, two = 0, last = 0, paint = false;
-    const at = (p: { x: number; y: number }) => cam.pick({ elev: this.c.elev } as never, p.x, p.y), draw = (i: number) => { const a = this.from, t = this.tool; if (a < 0 || i < 0) return; const q = [X(a), Y(a), X(i), Y(i)] as const; this.draft = t.t === 'zone' ? draftZone(this.c, t.z, ...q) : t.t === 'road' ? draftRoad(this.c, ...q, t.kind) : t.t === 'wipe' ? draftWipe(this.c, ...q) : null; this.draw(); };
+    const at = (p: { x: number; y: number }) => cam.pick(this.c, p.x, p.y), draw = (i: number) => { const a = this.from, t = this.tool; if (a < 0 || i < 0) return; const q = [X(a), Y(a), X(i), Y(i)] as const; this.draft = t.t === 'zone' ? draftZone(this.c, t.z, ...q) : t.t === 'road' ? draftRoad(this.c, ...q, t.kind) : t.t === 'wipe' ? draftWipe(this.c, ...q) : null; this.draw(); };
     const live = () => !this.root.hidden && !this.intro && !this.full;
-    el.addEventListener('pointerdown', (e) => { if (this.root.hidden) return; wake(); el.setPointerCapture(e.pointerId); held.set(e.pointerId, P(e)); cam.go = cam.to = null; cam.vx = cam.vy = 0; if (held.size === 1) moved = 0; last = performance.now(); if (held.size === 2) { const [a, b] = [...held.values()]; two = Math.hypot(a.x - b.x, a.y - b.y); if (paint) { paint = false; this.draft = null; this.from = -1; } moved = 99; return; } paint = live() && (this.tool.t === 'zone' || this.tool.t === 'road' || this.tool.t === 'wipe') && e.button === 0; if (paint) { this.from = at(P(e)); draw(this.from); } });
+    el.addEventListener('pointerdown', (e) => { wake(); el.setPointerCapture(e.pointerId); held.set(e.pointerId, P(e)); cam.go = cam.to = null; cam.vx = cam.vy = 0; if (held.size === 1) moved = 0; last = performance.now(); if (held.size === 2) { const [a, b] = [...held.values()]; two = Math.hypot(a.x - b.x, a.y - b.y); if (paint) { paint = false; this.draft = null; this.from = -1; } moved = 99; return; } paint = live() && (this.tool.t === 'zone' || this.tool.t === 'road' || this.tool.t === 'wipe') && e.button === 0; if (paint) { this.from = at(P(e)); draw(this.from); } });
     el.addEventListener('pointermove', (e) => {
-      if (this.root.hidden) return; const p = P(e), o = held.get(e.pointerId); if (!o) return; const dx = p.x - o.x, dy = p.y - o.y; held.set(e.pointerId, p); moved += Math.hypot(dx, dy) / this.r.dpr;
+      const p = P(e), o = held.get(e.pointerId); if (!o) return; const dx = p.x - o.x, dy = p.y - o.y; held.set(e.pointerId, p); moved += Math.hypot(dx, dy) / this.r.dpr;
       if (held.size === 2) { const [a, b] = [...held.values()], d = Math.hypot(a.x - b.x, a.y - b.y); cam.pan(-dx / 2, -dy / 2); if (d > 20 && two > 20) cam.zoomAt((cam.zoom * d) / two, (a.x + b.x) / 2, (a.y + b.y) / 2); two = d; return; }
       if (paint) { draw(at(p)); return; } if (moved < 6) return; const now = performance.now(), dt = Math.max(8, now - last) / 1000; last = now; cam.pan(-dx, -dy); cam.vx = cam.vx * 0.6 - (dx / dt) * 0.4; cam.vy = cam.vy * 0.6 - (dy / dt) * 0.4;
     });
@@ -86,8 +86,8 @@ export class TownUI {
       const h = this.r.hit(p.x, p.y); if (h?.f?.suit === 'mayor') { this.panel = 'rule'; this.pick = this.who = 0; } else if (h?.f) { this.who = h.f.id; this.pick = h.f.home; this.panel = 'who'; } else if (h?.l) { this.pick = h.l.id; this.who = 0; this.panel = 'lot'; if (p.y > innerHeight * this.r.dpr * 0.36) this.show(h.l); } else { const g = i >= 0 && net(this.c).occ[i]; if (g) { this.pick = g; this.panel = 'lot'; } else { this.panel = ''; this.pick = this.who = 0; if (this.tray !== 'maps') this.tray = ''; } } if (this.panel) { this.tray = ''; this.layer = ''; play('tap'); } this.draw(true);
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', (e) => { if (this.root.hidden) return; e.preventDefault(); const p = P(e); cam.ease(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0025), p.x, p.y); }, { passive: false });
-    addEventListener('keydown', (e) => { if (this.root.hidden) return; if (e.key === 'Escape') this.back(); else if (e.key === ' ' && !this.intro) { e.preventDefault(); this.act('pause', ''); } });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); const p = P(e); cam.ease(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0025), p.x, p.y); }, { passive: false });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); else if (e.key === ' ' && !this.intro) { e.preventDefault(); this.act('pause', ''); } });
   }
 
   // ---------------------------------------------------------------- Time
@@ -175,7 +175,7 @@ export class TownUI {
     const c = this.c; if (this.intro) {
       if (this.picking) return `<div class="paper"><h2>¿Cómo quieres mandar?</h2><p>El mundo se acabó hace treinta años. Cinco familias han vuelto al valle con un carro y ${big(c.cash)} en la caja.</p>${button('gov', '<b>Mandar en lo general</b><small>El consejo levanta barrios y servicios. Tú pones impuestos, leyes, rumbo y tratos</small>', { v: 'auto', kind: 'main' })}${button('gov', '<b>Construir a mi manera</b><small>Pintas las zonas y pones cada servicio. Ellos hacen sus casas y negocios</small>', { v: 'me' })}<small class="foot">Se cambia cuando quieras, en Mandar</small></div>`;
       if (this.full === 'fresh') return `<div class="paper"><h2>¿Empezar de cero?</h2><p>Se pierde la ciudad de ${big(people(c))} vecinos.</p>${button('fresh', 'Empezar otra', { kind: 'warn' })}${button('close', 'No, seguir con la mía')}</div>`;
-      const d = date(c); return `<div class="title2">${this.app ? `<button data-a="exit" class="out2" aria-label="Salir a la portada">${icon('back')}</button>` : ''}<h1 aria-label="Verdant Covenant">VERDANT<br>COVENANT</h1><div class="go2">${button('play', this.saved ? `<b>Seguir</b><small>${RANKS[c.rank].name}, ${big(people(c))} vecinos, año ${d.year}</small>` : '<b>Jugar</b><small>Levanta una ciudad donde no quedó nada</small>', { kind: 'main' })}${this.saved ? button('fresh', 'Otra ciudad') : ''}${this.old ? button('old', `Partida antigua · día ${this.old}`) : ''}</div></div>`;
+      const d = date(c); return `<div class="title2">${this.app ? `<button data-a="exit" class="out2" aria-label="Salir a la portada">${icon('back')}</button>` : ''}<h1 aria-label="Verdant Covenant">VERDANT<br>COVENANT</h1><div class="go2">${button('play', this.saved ? `<b>Seguir</b><small>${RANKS[c.rank].name}, ${big(people(c))} vecinos, año ${d.year}</small>` : '<b>Jugar</b><small>Levanta una ciudad donde no quedó nada</small>', { kind: 'main' })}${this.saved ? button('fresh', 'Otra ciudad') : ''}</div></div>`;
     }
     if (this.full === 'rank') { const r = RANKS[c.rank], l = SERVICES.filter((k) => SERVICE[k].rank === c.rank), w = (Object.keys(LAWS) as LawId[]).filter((k) => LAWS[k].rank === c.rank); return `<div class="veil"><div class="paper"><h2>Ya sois ${r.name.toLowerCase()}</h2><p>${big(r.people)} vecinos. Llega una ayuda de <b>${big(r.gift)}</b>.</p>${l.length ? `<div class="shots">${l.slice(0, 8).map((k) => `<figure><img alt="" src="${this.shot(k)}"><figcaption>${SERVICE[k].name}</figcaption></figure>`).join('')}</div>` : ''}${w.length ? `<p>Y leyes nuevas: ${w.map((k) => LAWS[k].name.toLowerCase()).join(', ')}.</p>` : ''}${button('close', 'Seguir', { kind: 'main' })}</div></div>`; }
     if (this.full === 'over') return `<div class="veil"><div class="paper"><h2>No queda para pagar a nadie</h2><p>La ciudad llegó a ${big(Math.max(...c.past.map((m) => m.people), 0))} vecinos. Se van apagando las ventanas, una calle cada noche.</p>${this.past ? button('rewind', 'Volver a cuando iba bien', { kind: 'main' }) : ''}${button('fresh', 'Otra ciudad', this.past ? {} : { kind: 'main' })}</div></div>`;

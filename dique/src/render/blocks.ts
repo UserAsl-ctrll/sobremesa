@@ -1,7 +1,7 @@
 /** What the buildings of the city look like, by kind, level and size. 16 units per tile and one pixel per unit of height, like everything else. */
 import type { Lot } from '../town/city.ts';
 import type { ServiceId } from '../town/data.ts';
-import { C, awning, barrel, bay, beds, box, building, crate, door, garden, hazard, mast, port, solar, unit, vent, visor } from './models.ts';
+import { C, awning, barrel, bay, beds, box, building, crate, door, garden, hazard, mast, port, solar, unit, vent, visor, type Module } from './models.ts';
 import { rgb, shade, type Mark, type Painter as P, type RGB } from './paint.ts';
 
 const TIN = ['#B5653A', '#5F8F96', '#C99A3B', '#8A9A5B', '#A9A296', '#9C5B52'].map(rgb), WALL = ['#EFE9DA', '#E9C98F', '#DDA98A', '#BFD3C6', '#C9D6E2', '#F2DDA8'].map(rgb), ROOF = ['#C8553A', '#4F7F8C', '#7A9A45', '#B07A3A', '#6A6F86', '#A8433F'].map(rgb), LIT = C.glow;
@@ -34,12 +34,12 @@ function shop(p: P, lv: number, big: boolean, n: number) {
   const c = [C.orange, C.water, C.amber, rgb('#8CB34A'), rgb('#B5678E'), rgb('#5C7FC0')][n % 6], w = WALL[(n + 1) % 6];
   if (lv === 1 && !big) { p.add({ u: 2, v: 3, z: 0, w: 12, d: 6, h: 6, c: C.wood }); awning(p, 1, 6, 14, c); for (const [a, k] of [[4, '#C8553A'], [8, '#8CB34A'], [11, '#EFA522']] as [number, string][]) p.leaves(a, 9, 7, 1.7, [rgb(k), rgb(k), shade(rgb(k), 1.2), shade(rgb(k), 1.3)]); crate(p, 3, 1, 0, 5); return; }
   if (lv === 1) { p.add({ u: 1, v: 1, z: 0, w: 30, d: 30, h: 1, c: C.raw, r: 3, worn: 2 }); shack(p, 3, 3, 15, 12, 12, n, 1); for (const [u, k] of [[2, c], [17, C.amber]] as [number, RGB][]) { p.add({ u: u + 1, v: 19, z: 1, w: 12, d: 5, h: 6, c: C.wood }); awning(p, u, 21, 13, k); } crate(p, 21, 5, 1); crate(p, 24, 11, 1, 5); barrel(p, 20, 12, C.rust, 1); return; }
-  const glass = (u: number, v: number, W: number, D: number): Mark[] => [{ f: 'L', a: 2, z: 1, w: W - 4, h: 8, c: rgb('#3E6474'), rim: C.white, lit: LIT, kind: 'visor' }, { f: 'R', a: 2, z: 1, w: D - 4, h: 8, c: rgb('#3E6474'), rim: C.white, lit: LIT, kind: 'visor' }];
-  if (!big) { const h = lv === 2 ? 15 : 34; box(p, 2, 2, 0, 12, 11, h, w, [...glass(2, 2, 12, 11), ...(lv > 2 ? panes(12, 11, h, 4, 13) : [])], 1, 0); p.add({ u: 1, v: 11, z: 10, w: 14, d: 4, h: 1, c, top: (a) => (a % 4 < 2 ? C.white : c) }); p.add({ u: 3, v: 12, z: h - (lv > 2 ? 6 : 0), w: 9, d: 1, h: 5, c, marks: [{ f: 'L', a: 1, z: 1, w: 7, h: 3, c: C.white, lit: rgb('#FFF3C4') }] }); if (lv > 2) garden(p, 3, 3, h, 10, 9); else unit(p, 4, 4, h); return; }
-  const h = lv === 2 ? 20 : 30; box(p, 2, 2, 0, 28, 24, h, w, [...glass(2, 2, 28, 24), ...panes(28, 24, h, 6, 13)], 3, 0); p.add({ u: 1, v: 26, z: 11, w: 30, d: 4, h: 1, c, top: (a) => (a % 6 < 3 ? C.white : c) }); p.add({ u: 6, v: 25, z: h, w: 20, d: 2, h: 8, c, marks: [{ f: 'L', a: 2, z: 2, w: 16, h: 4, c: C.white, lit: rgb('#FFF3C4') }] });
+  const glass = (W: number, D: number): Mark[] => [{ f: 'L', a: 2, z: 1, w: W - 4, h: 8, c: rgb('#3E6474'), rim: C.white, lit: LIT, kind: 'visor' }, { f: 'R', a: 2, z: 1, w: D - 4, h: 8, c: rgb('#3E6474'), rim: C.white, lit: LIT, kind: 'visor' }];
+  if (!big) { const h = lv === 2 ? 15 : 34; box(p, 2, 2, 0, 12, 11, h, w, [...glass(12, 11), ...(lv > 2 ? panes(12, 11, h, 4, 13) : [])], 1, 0); p.add({ u: 1, v: 11, z: 10, w: 14, d: 4, h: 1, c, top: (a) => (a % 4 < 2 ? C.white : c) }); p.add({ u: 3, v: 12, z: h - (lv > 2 ? 6 : 0), w: 9, d: 1, h: 5, c, marks: [{ f: 'L', a: 1, z: 1, w: 7, h: 3, c: C.white, lit: rgb('#FFF3C4') }] }); if (lv > 2) garden(p, 3, 3, h, 10, 9); else unit(p, 4, 4, h); return; }
+  const h = lv === 2 ? 20 : 30; box(p, 2, 2, 0, 28, 24, h, w, [...glass(28, 24), ...panes(28, 24, h, 6, 13)], 3, 0); p.add({ u: 1, v: 26, z: 11, w: 30, d: 4, h: 1, c, top: (a) => (a % 6 < 3 ? C.white : c) }); p.add({ u: 6, v: 25, z: h, w: 20, d: 2, h: 8, c, marks: [{ f: 'L', a: 2, z: 2, w: 16, h: 4, c: C.white, lit: rgb('#FFF3C4') }] });
   if (lv > 2) { box(p, 7, 5, h, 16, 14, 34, WALL[4], panes(16, 14, 34, 4), 5, 0); solar(p, 8, 6, h + 34, 13, 11, 4); garden(p, 23, 5, h, 6, 16); } else { solar(p, 5, 5, h, 11, 13, 4); unit(p, 20, 8, h); garden(p, 19, 15, h, 9, 7); }
 }
-function work(p: P, lv: number, big: boolean, n: number, crop: boolean) {
+function work(p: P, lv: number, big: boolean, n: number) {
   const c = TIN[(n * 5) % 6];
   if (lv === 1 && !big) { box(p, 2, 2, 0, 12, 11, 11, c, [{ ...bay('L', 3, 7, 8) }, pane('R', 3, 5)], 0, 3); lean(p, 2, 2, 11, 12, 11, 3, C.rust); p.add({ u: 3, v: 3, z: 12, w: 3, d: 3, h: 12, c: C.slate, r: 1 }); for (let i = 0; i < 4; i++) crate(p, 2 + i * 3, 13, 0, 3); return; }
   if (lv === 1) { p.add({ u: 1, v: 1, z: 0, w: 30, d: 30, h: 1, c: C.soil, r: 3, worn: 3 }); box(p, 3, 3, 1, 17, 13, 14, c, [bay('L', 4, 9, 10), hazard('L', 1, 11, 15, 2), pane('R', 4, 6)], 0, 3); lean(p, 3, 3, 15, 17, 13, 4, C.rust); p.add({ u: 5, v: 5, z: 16, w: 4, d: 4, h: 15, c: C.slate, r: 2, side: (_a, z) => (z > 11 ? C.red : null) }); for (let i = 0; i < 16; i++) { const s = 2 + (i % 3); p.add({ u: 20 + Math.floor(p.rnd() * 8), v: 14 + Math.floor(p.rnd() * 12), z: 1 + Math.floor(p.rnd() * 6), w: s + 1, d: s, h: 2, c: TIN[i % 6] }); } p.line(27, 5, 1, 27, 5, 22, C.amber, 2); p.line(27, 5, 22, 19, 18, 22, C.amber, 2); p.line(19, 18, 22, 19, 18, 12, C.dark); return; }
@@ -50,7 +50,7 @@ function work(p: P, lv: number, big: boolean, n: number, crop: boolean) {
 function farm(p: P, lv: number, n: number, rich: number) {
   const crop = ['potato', 'beans', 'sunflower'][n % 3];
   if (lv === 1) { p.add({ u: 0, v: 0, z: 0, w: 32, d: 32, h: 1, c: rgb('#9C7A4C'), r: 2 }); beds(p, 1, 1, 0, 30, 21, { full: rich, crop }); shack(p, 2, 23, 9, 7, 7, n); barrel(p, 13, 25, C.water, 1); crate(p, 20, 25, 1, 4); p.add({ u: 28, v: 24, z: 1, w: 1, d: 1, h: 12, c: C.wood2 }); p.add({ u: 25, v: 24, z: 8, w: 7, d: 1, h: 1, c: C.wood2 }); p.add({ u: 27, v: 23, z: 12, w: 3, d: 3, h: 3, c: C.amber, r: 1 }); return; }
-  if (lv === 2) { building(p, 'greenhouse', 3, 0, 2, 2, false, '', 0, { full: 0.9, crop }); return; }
+  if (lv === 2) { building(p, 'greenhouse', 2, 2, { full: 0.9, crop }); return; }
   let z = 0; p.add({ u: 1, v: 1, z: 0, w: 30, d: 30, h: 2, c: C.white, r: 3 }); for (let k = 0; k < 4; k++) { garden(p, 4, 4, z + 2, 23, 21); for (const [a, b] of [[4, 4], [26, 4], [4, 24], [26, 24]]) p.add({ u: a, v: b, z: z + 2, w: 1, d: 1, h: 13, c: C.white }); z += 13; } solar(p, 3, 3, z + 2, 26, 24, 5);
 }
 const lawn = (p: P, W: number, c = '#86AA55') => p.add({ u: 0, v: 0, z: 0, w: W, d: W, h: 1, c: rgb(c), r: 3, top: (a, b) => ((a * 7 + b * 13) % 23 === 0 ? rgb('#A9C968') : (a * 5 + b * 3) % 31 === 0 ? rgb('#F3EBD0') : null) });
@@ -71,11 +71,10 @@ const CIVIC: Partial<Record<ServiceId, (p: P) => void>> = {
   recycler: (p) => { p.add({ u: 0, v: 0, z: 0, w: 32, d: 32, h: 1, c: C.conc, r: 2, worn: 3 }); box(p, 2, 2, 1, 18, 26, 17, rgb('#6FA048'), [bay('L', 4, 10, 11), hazard('L', 1, 13, 16, 3), vent('R', 5, 6, 10)], 2, 1); solar(p, 3, 3, 18, 15, 22, 4); for (const [v, c] of [[3, C.water], [12, C.amber], [21, C.orange]] as [number, RGB][]) { p.add({ u: 21, v, z: 1, w: 9, d: 7, h: 7, c, r: 1 }); for (let i = 0; i < 5; i++) p.add({ u: 22 + p.rnd() * 5, v: v + 1 + p.rnd() * 3, z: 8, w: 2, d: 2, h: 1 + p.rnd() * 2, c: TIN[i] }); } },
 };
 const hazardPost = (p: P, u: number, v: number) => p.add({ u, v, z: 1, w: 2, d: 2, h: 5, c: C.amber, side: (_a, z) => (z % 2 ? C.dark : null) });
-const OLD: Partial<Record<ServiceId, [Parameters<typeof building>[1], number]>> = { hall: ['command', 3], turbine: ['turbine', 3], solar: ['solar', 3], generator: ['generator', 2], pump: ['pump', 2], purifier: ['purifier', 3], clinic: ['clinic', 2], dock: ['dock', 3] };
 export function block(p: P, l: Pick<Lot, 'kind' | 'lv' | 'look' | 'w' | 'h'>, rich = 0.8) {
   const big = l.w > 1; p.seed = 1 + l.look * 37;
-  if (l.kind === 'home') home(p, l.lv, big, l.look); else if (l.kind === 'shop') shop(p, l.lv, big, l.look); else if (l.kind === 'work') work(p, l.lv, big, l.look, false); else if (l.kind === 'farm') farm(p, l.lv, l.look, rich);
-  else { const m = CIVIC[l.kind]; if (m) m(p); else { const [k, t] = OLD[l.kind]!; building(p, k, t, t > 2 ? 25 : 0, l.w, l.h, false); } }
+  if (l.kind === 'home') home(p, l.lv, big, l.look); else if (l.kind === 'shop') shop(p, l.lv, big, l.look); else if (l.kind === 'work') work(p, l.lv, big, l.look); else if (l.kind === 'farm') farm(p, l.lv, l.look, rich);
+  else { const m = CIVIC[l.kind]; if (m) m(p); else building(p, l.kind as Module, l.w, l.h); }
 }
 /** Where smoke comes out and blades turn, for what has either. */
 export const PUFF: Record<string, number[]> = { work11: [5, 5, 26], work12: [7, 7, 33], work21: [12, 5, 29], work22: [26, 5, 40], generator12: [26, 7, 30], recycler12: [], farm12: [], home12: [] };

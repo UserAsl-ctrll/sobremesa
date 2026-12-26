@@ -2,7 +2,7 @@
  * Whoever governs when the mayor only gives general orders: every few days it looks at what is worst and does one thing about it,
  * keeping some money aside. It plays by the same rules as a person, so the tests use it to measure the game.
  */
-import { next } from '../sim/rng.ts';
+import { next } from './rng.ts';
 import { LOANS, SERVICE, WAGE, ZONES, type Care, type ServiceId, type Zone } from './data.ts';
 import { GX, GY, apply, at, cannot, clear, door, draftZone, net, plan, put, say, shore, tiles, type City, type Lot, street } from './city.ts';
 import { near } from './economy.ts';

@@ -1,5 +1,5 @@
 /** The city as it is: plain data, how to read it and how to change it. Nothing here decides anything. */
-import { hash, next, noise } from '../sim/rng.ts';
+import { hash, next, noise } from './rng.ts';
 import { DAY, MONTH, N, PLANS, RANKS, ROADS, SERVICE, START, TAX, YEAR, ZONE, ZONES, type Care, type Dept, type LawId, type Plan, type ServiceId, type Zone } from './data.ts';
 
 export const at = (x: number, y: number) => y * N + x, X = (i: number) => i % N, Y = (i: number) => (i / N) | 0;

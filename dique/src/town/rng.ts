@@ -8,7 +8,6 @@ export function next(s: HasRng): number {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
-export const int = (s: HasRng, n: number) => Math.floor(next(s) * n);
 
 /** A fixed value for a cell, with no state: for terrain and decoration. */
 export function hash(x: number, y: number, k = 0): number {

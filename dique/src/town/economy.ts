@@ -3,7 +3,7 @@
  * a home is paid by those who employ it, buys in the shops it can reach and pays its taxes; a shop pays whoever made what it sells.
  */
 import { DRAWS, EATS, GROWS, INTEREST, KW, MAKES, POSTS, PRICE, SERVES, SERVICE, SMOKE, TAKES, TERM, USES, WAGE, WORKERS, type Good, type Zone } from './data.ts';
-import { RUINS, X, Y, add, at, buy, earn, get, inside, isZone, net, open, quit, raze, say, season, size, spend, tiles, type City, type Lot } from './city.ts';
+import { X, Y, add, at, buy, earn, get, inside, isZone, net, open, quit, raze, say, season, size, spend, tiles, type City, type Lot } from './city.ts';
 import { tread, walk } from './flood.ts';
 
 export const posts = (c: City, l: Lot) => (l.kind === 'home' || !open(l) ? 0 : isZone(l.kind) ? Math.max(1, Math.round(POSTS[l.kind][l.lv] * size(l) * (size(l) > 1 ? 1.1 : 1))) : Math.round(SERVICE[l.kind].jobs * (l.kind === 'hall' ? 1 : c.budget[SERVICE[l.kind].dept])));
@@ -63,13 +63,13 @@ export function home(c: City, h: Lot) {
 
 /** A month of a shop: it looks at what it sold and buys for the next one. */
 export function shop(c: City, l: Lot) {
-  close(c, l); const cap = l.staff * SERVES; l.load = cap ? l.served / cap : 0;
+  close(l); const cap = l.staff * SERVES; l.load = cap ? l.served / cap : 0;
   const folk = Math.max(l.served * 1.25, Math.min(cap, 24)); l.served = 0; const want: Record<Good, number> = { food: Math.max(0, folk * 1.1 - l.food), goods: Math.max(0, folk * USES[Math.max(1, l.lv)] * 1.1 - l.goods) };
   const take = (g: Good, n: number, p: number, from: Lot | null) => {
     n = Math.min(n, want[g], Math.max(0, l.cash - l.staff * WAGE[asks(l)] * 0.5) / p); if (n <= 0.01) return; const m = n * p; l[g] += n; want[g] -= n;
     if (from) { from[g] -= n; l.cash -= m; from.cash += m; add(l.now, 'stock', -m); add(from.now, 'sales', m); levy(c, from.kind as Zone, from, m); } else outside(c, l, 'bring', -m);
   };
-  walk(c, l.door, 520, (f, d) => { if (!open(f)) return; if (f.kind === 'farm' && f.food > 0.5) { take('food', f.food, PRICE.food.made, f); tread(c, f.door, 1.5); } else if (f.kind === 'work' && f.goods > 0.5) { take('goods', f.goods, PRICE.goods.made, f); tread(c, f.door, 1.5); } return want.food < 0.5 && want.goods < 0.5; });
+  walk(c, l.door, 520, (f) => { if (!open(f)) return; if (f.kind === 'farm' && f.food > 0.5) { take('food', f.food, PRICE.food.made, f); tread(c, f.door, 1.5); } else if (f.kind === 'work' && f.goods > 0.5) { take('goods', f.goods, PRICE.goods.made, f); tread(c, f.door, 1.5); } return want.food < 0.5 && want.goods < 0.5; });
   for (const g of ['food', 'goods'] as Good[]) take(g, want[g], PRICE[g].bring * dear(c), null);
   settle(c, l);
 }
@@ -84,7 +84,7 @@ export const smokes = (c: City, l: Lot) => (l.kind === 'work' && open(l) ? SMOKE
 export function near(c: City, l: Lot, r = 8): { n: number; list: number[] } { const list: number[] = []; let n = 0; for (let y = l.y - r; y < l.y + l.h + r; y++) for (let x = l.x - r; x < l.x + l.w + r; x++) if (inside(x, y)) { const i = at(x, y); if (c.ore[i]) { n += c.ore[i]; list.push(i); } } return { n, list }; }
 
 export function work(c: City, l: Lot) {
-  ship(c, l, 'goods'); close(c, l); const out = l.staff * MAKES[l.lv] * (0.35 + 0.65 * juice(c)) * effort(c) * (c.laws.includes('clean') ? 0.88 : 1), need = out * TAKES;
+  ship(c, l, 'goods'); close(l); const out = l.staff * MAKES[l.lv] * (0.35 + 0.65 * juice(c)) * effort(c) * (c.laws.includes('clean') ? 0.88 : 1), need = out * TAKES;
   // First what is under the ruins, then what the recycler has, and if not it has to be brought.
   if (l.scrap < need) { const q = near(c, l); q.list.sort((a, b) => Math.hypot(X(a) - l.x, Y(a) - l.y) - Math.hypot(X(b) - l.x, Y(b) - l.y)); let k = 0; while (l.scrap < need && k < q.list.length) { const i = q.list[k], n = Math.min(c.ore[i], Math.ceil(need - l.scrap)); c.ore[i] -= n; l.scrap += n; add(l.now, 'dug', n); if (!c.ore[i]) { c.ground[i] = 0; net(c).dirty.add(i); k++; } else break; } }
   if (l.scrap < need && c.scrap > 0) { const n = Math.min(c.scrap, need - l.scrap, l.cash / PRICE.scrap.made); if (n > 0) { c.scrap -= n; l.scrap += n; l.cash -= n * PRICE.scrap.made; add(l.now, 'stock', -n * PRICE.scrap.made); earn(c, 'scrap', n * PRICE.scrap.made); } }
@@ -94,11 +94,11 @@ export function work(c: City, l: Lot) {
 export const soil = (c: City, l: Lot) => { let n = 0; for (const i of tiles(l)) n += c.rich[i]; return 0.45 + (n / size(l) / 100) * 0.85; };
 const SOW = [1.1, 1.2, 1, 0.65];
 export function farm(c: City, l: Lot) {
-  ship(c, l, 'food'); close(c, l); const roof = l.lv > 1, out = l.staff * GROWS[l.lv] * soil(c, l) * (roof ? 1 : SOW[season(c)]) * (0.4 + 0.6 * wet(c)) * (roof ? 0.4 + 0.6 * juice(c) : 1) * (c.dry ? (roof ? 0.85 : 0.55) : 1) * effort(c);
+  ship(c, l, 'food'); close(l); const roof = l.lv > 1, out = l.staff * GROWS[l.lv] * soil(c, l) * (roof ? 1 : SOW[season(c)]) * (0.4 + 0.6 * wet(c)) * (roof ? 0.4 + 0.6 * juice(c) : 1) * (c.dry ? (roof ? 0.85 : 0.55) : 1) * effort(c);
   l.food += out; l.load = l.staff / Math.max(1, posts(c, l)); add(l.now, 'made', out); settle(c, l);
 }
 /** The books of the month are closed and kept to be looked at. */
-function close(c: City, l: Lot) { l.was = l.now; l.now = {}; }
+function close(l: Lot) { l.was = l.now; l.now = {}; }
 /** What is left over is shared among those who work there. Who cannot pay three months in a row shuts, and after a while somebody clears the plot. */
 function settle(c: City, l: Lot) {
   if (l.shut) { if (--l.shut <= 0) { raze(c, l); } return; }
@@ -120,4 +120,3 @@ export function books(c: City, keepRoad: number) {
   let n = 0; for (let i = 0; i < c.road.length; i++) if (c.road[i]) n += c.road[i] === 3 ? 2.5 : c.road[i] === 4 ? 4 : 1; buy(c, 'roads', n * keepRoad * c.budget.roads);
   for (const l of c.loans) { const i = l.owed * INTEREST, p = Math.min(l.owed, l.sum / TERM); buy(c, 'loan', i); spend(c, 'loan', p); l.owed -= p; l.left--; } c.loans = c.loans.filter((l) => l.owed > 0.5);
 }
-export { RUINS };

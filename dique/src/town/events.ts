@@ -1,5 +1,5 @@
 /** What arrives without being asked for. To add a question to the mayor: one entry in ASKS. */
-import { next } from '../sim/rng.ts';
+import { next } from './rng.ts';
 import { DAY, MONTH, type Good } from './data.ts';
 import { add, at, buy, earn, get, isZone, monthOf, net, open, people, raze, say, season, size, spend, type Ask, type City } from './city.ts';
 import { market } from './economy.ts';

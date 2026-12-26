@@ -1,6 +1,0 @@
-{
-  "name": "Cabecera",
-  "text": "La ciudad de arriba. Bajan de la guarnición que guardaba la presa en la guerra de las cuencas, y todavía la guardan.",
-  "charter": "command",
-  "need": { "water": 3, "meals": 2.5, "biomass": 1, "scrap": 0.9, "stone": 0.8, "concrete": 1, "parts": 0.5, "medkits": 0.15, "cells": 0.15, "ammo": 0.5 }
-}

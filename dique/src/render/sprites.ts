@@ -1,5 +1,4 @@
 /** People: small enough to be drawn by hand, row by row. */
-import type { View } from './camera.ts';
 import { INK, canvas, rgb, shade, type RGB } from './paint.ts';
 
 export class Pix {
@@ -7,7 +6,6 @@ export class Pix {
   constructor(w: number, h: number, ox: number, oy: number) { this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.d = new Uint8ClampedArray(w * h * 4); }
   set(x: number, y: number, c: RGB, a = 255) { x += this.ox; y += this.oy; if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const i = (y * this.w + x) * 4; this.d[i] = c[0]; this.d[i + 1] = c[1]; this.d[i + 2] = c[2]; this.d[i + 3] = a; }
   rect(x: number, y: number, w: number, h: number, c: RGB) { for (let v = y; v < y + h; v++) for (let u = x; u < x + w; u++) this.set(u, v, c); }
-  flip() { const { w, h, d } = this, s = d.slice(); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * w + x) * 4, b = (y * w + w - 1 - x) * 4; for (let k = 0; k < 4; k++) d[a + k] = s[b + k]; } }
   outline() { const { w, h, d } = this, s = d.slice(), on = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && s[(y * w + x) * 4 + 3] > 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) { const i = (y * w + x) * 4; d[i] = INK[0]; d[i + 1] = INK[1]; d[i + 2] = INK[2]; d[i + 3] = 255; } }
   done() { const c = canvas(this.w, this.h), g = c.getContext('2d')!, i = g.createImageData(this.w, this.h); i.data.set(this.d); g.putImageData(i, 0, 0); return c; }
 }
@@ -31,13 +29,6 @@ export const figure = (suit: string, pose: Pose, face: 1 | -1, load: string | nu
   return p.done();
 });
 export const FIG = { ox: 9, oy: 17 };
-/** Seen from above: the helmet, the visor pointing where they go and the pack behind. */
-export const crown = (suit: string, face: 1 | -1, load: string | null) => keep(`t|${suit}|${face}|${load}`, () => {
-  const p = new Pix(18, 12, 4, 2), c = rgb(SUIT[suit]), f = (x: number, w: number) => (face > 0 ? x : 9 - x - w);
-  p.rect(f(2, 6), 0, 6, 8, c); p.rect(f(1, 8), 1, 8, 6, c); p.rect(f(0, 2), 2, 2, 4, shade(c, 0.6)); p.rect(f(3, 3), 1, 3, 3, shade(c, 1.4)); p.rect(f(7, 2), 2, 2, 4, rgb('#2A2F35'));
-  if (load) p.rect(f(9, 4), 2, 4, 4, rgb(load));
-  p.outline(); return p.done();
-});
-export function diamond(view: View, color: string, line: boolean) {
-  return keep(`d|${view}|${color}|${line}`, () => { const c = rgb(color), p = new Pix(34, 18, 17, 9); if (view === 'iso') for (let r = 0; r < 16; r++) { const n = (Math.min(r, 15 - r) + 1) * 2; if (line) { p.rect(-n, r - 8, 2, 1, c); p.rect(n - 2, r - 8, 2, 1, c); } else p.rect(-n, r - 8, n * 2, 1, c); } else if (line) { p.rect(-8, -8, 16, 1, c); p.rect(-8, 7, 16, 1, c); p.rect(-8, -8, 1, 16, c); p.rect(7, -8, 1, 16, c); } else p.rect(-8, -8, 16, 16, c); return p.done(); });
+export function diamond(color: string, line: boolean) {
+  return keep(`d|${color}|${line}`, () => { const c = rgb(color), p = new Pix(34, 18, 17, 9); for (let r = 0; r < 16; r++) { const n = (Math.min(r, 15 - r) + 1) * 2; if (line) { p.rect(-n, r - 8, 2, 1, c); p.rect(n - 2, r - 8, 2, 1, c); } else p.rect(-n, r - 8, n * 2, 1, c); } return p.done(); });
 }

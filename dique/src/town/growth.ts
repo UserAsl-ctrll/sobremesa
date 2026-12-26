@@ -1,5 +1,5 @@
 /** Nobody orders a house to be built. People look at what is missing and put their own money: this is that decision, over and over. */
-import { next } from '../sim/rng.ts';
+import { next } from './rng.ts';
 import { DAYS, ZONES, type Zone } from './data.ts';
 import { X, Y, add, at, make, net, raze, size, type City, type Lot } from './city.ts';
 import { near, price } from './economy.ts';
