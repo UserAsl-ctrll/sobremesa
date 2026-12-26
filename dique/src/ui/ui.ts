@@ -27,6 +27,7 @@ import { sprite } from '../render/beasts.ts';
 import { wild } from './wild.ts';
 import { take, type Step } from '../sim/defence.ts';
 import { memory } from './scars.ts';
+import { hunt } from '../sim/cunning.ts';
 import { inShort, carve } from '../sim/tales.ts';
 import { dismiss, force, grant, teach } from '../sim/ties.ts';
 import { cure, embrace, turned, unsettled } from '../sim/drift.ts';
@@ -289,6 +290,8 @@ export class UI {
       case 'force': why = force(s, +v); if (!why) play('bad'); break;
       case 'teach': why = teach(s, +v); if (!why) play('good'); break;
       case 'dismiss': dismiss(s); play('tap'); break;
+      case 'hunt': why = hunt(s); if (!why) { play('good'); this.toast('Salen a por el ojeador', 'good'); } break;
+      case 'spy': { const i = s.omen?.eye?.i; if (i !== undefined) { this.panel = null; this.go(X(i), Y(i)); } break; }
       case 'yard': if (s.school) this.go(X(s.school.i), Y(s.school.i) + 1); break;
       case 'carve': why = carve(s, +v); if (!why) { play('good'); this.act('tale', v); return; } break;
       case 'honour': why = honour(s, +v); if (!why) { play('good'); this.act('scar', v); return; } break;

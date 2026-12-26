@@ -3,6 +3,7 @@ import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, t
 import { drop, nearest, plan, runs, spare, take, vends } from './economy.ts';
 import { PLANT, planted } from './green.ts';
 import { gathered } from './groups.ts';
+import { sent } from './cunning.ts';
 import { called } from './ties.ts';
 import { boxes, cost, route, type Walker } from './path.ts';
 import { lately, mark, short } from './chronicle.ts';
@@ -195,14 +196,14 @@ function chore(s: State, c: Citizen): number {
   for (const i of hurt(s)) if (!(only && !way?.l.includes(i)) && !slagged(s, i) && ok(Object.keys(WALLS[s.wall[i]].cost)[0] as Res, 1)) see(-i - 1, X(i), Y(i), (way?.l.includes(i) ? 100 : 34 + g) + s.policy[s.zone[i]].repair * 15);
   return best;
 }
-const hurtAt = new WeakMap<State, { t: number; l: number[] }>();
+const hurtAt = new WeakMap<State, { t: number; at?: number; l: number[] }>();
 function hurt(s: State): number[] {
-  const h = hurtAt.get(s);
-  if (h && s.tick - h.t < 50) return h.l;
+  // Looked up again as soon as they choose another stretch.
+  const h = hurtAt.get(s), way = breachAt(s);
+  if (h && s.tick - h.t < 50 && h.at === way?.i) return h.l;
   const l: number[] = [];
-  const way = breachAt(s);
   for (let i = 0; i < s.wall.length; i++) if (s.wall[i] && s.wallHp[i] > 0 && s.wallHp[i] < wallMax(s, i) * (way?.l.includes(i) ? 0.95 : 0.5)) l.push(i);
-  hurtAt.set(s, { t: s.tick, l });
+  hurtAt.set(s, { t: s.tick, at: way?.i, l });
   return l;
 }
 function ply(s: State, c: Citizen) {
@@ -283,6 +284,8 @@ function decide(s: State, c: Citizen) {
   const foe = s.foes.find((f) => Math.abs(f.x - c.x) + Math.abs(f.y - c.y) < 13);
   // Hiding ends where thirst begins: past the limit they run to the shop, whatever is outside.
   if (foe && c.job !== 'guard' && c.thirst < 86 && c.hunger < 93) { hide(s, c); return; }
+  // Two go out after whoever is watching.
+  const spy = sent(s, c); if (spy >= 0) { const p = route(s, c.x, c.y, X(spy), Y(spy), 1, 1); if (p) { c.act = 'hunt'; c.path = p; return; } }
   // Whoever holds the wall also has to drink: past the limit they leave it for a moment.
   const up = c.job === 'guard' && c.sick <= 0 && (c.fatigue < 95 || s.foes.length > 0) && c.thirst < 78 && c.hunger < 88, stand = up ? post(s) : -1;
   // Behind the stretch they are coming for, unless something is already on top of them.
@@ -395,6 +398,7 @@ function live(s: State, c: Citizen) {
     }
     case 'build': case 'fix': return ply(s, c);
     case 'protest': if (s.unrest.stage < 4 || s.tick > c.until || c.thirst > 85) stop(c); return;
+    case 'hunt': if (sent(s, c) < 0) stop(c); return;
     case 'drill': if (!called(s, c)) stop(c); return;
     case 'meet': if (!gathered(s, c) || s.tick > c.until || c.thirst > 78 || c.hunger > 82 || s.foes.length) stop(c); return;
     case 'riot': {

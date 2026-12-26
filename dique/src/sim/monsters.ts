@@ -11,6 +11,7 @@ import { CANAL, D, SEA, X, Y, add, afford, at, float, get, has, pay, say, use, t
 import { hurtBuilding, launch, type Spot, type ThreatAdapter } from './threat.ts';
 import { CURRENTS, lean, trust } from './rules.ts';
 import { stain } from './scars.ts';
+import { wary } from './cunning.ts';
 import { RENTED, grows } from './valley.ts';
 import { BEASTS, beast, bio, coming, den, jammed, mouldy, net, quiet, soft, surf, trail, type BeastId } from './wild.ts';
 
@@ -166,6 +167,7 @@ export const isReady = (s: State, id: BeastId) => (id === 'weaver' ? !bare(s).le
 export function cannotReady(s: State, id: BeastId): string {
   if (isReady(s, id)) return 'Ya está hecho';
   if (!near(s, id)) return 'No viene ninguno';
+  if (id === 'scav' && wary(s)) return 'Ya no pican: lo han visto dos veces seguidas';
   if (id === 'tide' && trust(s, 'dock') < 30) return 'Los del Muelle no se fían de ti';
   return afford(s, costOf(s, id));
 }

@@ -1,4 +1,5 @@
 /** The five that come from outside, drawn by hand and small, with four steps each. To add one: a function here and its name in LOOK. */
+import type { Trick } from '../sim/cunning.ts';
 import type { View } from './camera.ts';
 import { rgb, shade, type RGB } from './paint.ts';
 import { Pix, keep } from './sprites.ts';
@@ -105,14 +106,25 @@ export function haze(g: CanvasRenderingContext2D, c: Coming, x: number, y: numbe
   if (has('siphon') && Math.floor(t * 5) % 6 < 2) { g.globalAlpha = 1; g.fillStyle = '#D8C6FF'; let a = x - 14, h = y - 58; for (let k = 0; k < 13; k++) { g.fillRect(Math.round(a), Math.round(h), 2, 5); a += hash(k, Math.floor(t * 5), 9) * 8 - 2; h += 4.2; } }
   g.globalAlpha = 1;
 }
+/** The one who watches from outside: crouched, with a glass that catches the light now and then. */
+export function watcher(g: CanvasRenderingContext2D, x: number, y: number, view: View, now: number, still: boolean) {
+  const t = still ? 0 : now / 1000, iso = view === 'iso', s = sprite('scav', 0, 1, view); if (iso) { g.globalAlpha = 0.28; g.fillStyle = '#1C1F24'; g.beginPath(); g.ellipse(x, y, 8, 3.4, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+  g.drawImage(s, x - BEAST.ox, y - (iso ? BEAST.oy : 17)); const e = y - (iso ? 12 : 4); g.fillStyle = '#1C1F24'; g.fillRect(x + 6, e - 2, 11, 5); g.fillStyle = '#B98A3C'; g.fillRect(x + 7, e - 1, 7, 3); g.fillStyle = '#BFF3FF'; g.fillRect(x + 14, e - 1, 2, 3);
+  if (t % 2.4 < 0.5) { g.fillStyle = '#FFFFFF'; g.fillRect(x + 16, e - 6, 1, 11); g.fillRect(x + 11, e, 11, 1); }
+}
+/** What they bring against whoever is on the wall, low and thick at the foot of it. */
+export function smoke(g: CanvasRenderingContext2D, x: number, y: number, now: number, still: boolean) {
+  const t = still ? 0 : now / 1000; for (let k = 0; k < 46; k++) { const b = (t * 0.22 + hash(k, 13, 9)) % 1, w = 9 + Math.round(b * 20); g.globalAlpha = Math.min(1, (1 - b) * 1.5) * 0.7; g.fillStyle = k % 3 ? '#D8D3C8' : '#A79F94'; g.fillRect(Math.round(x + hash(k, 14, 9) * 130 - 65 + b * 12 - w / 2), Math.round(y + hash(k, 15, 9) * 44 - 22 - b * 30), w, Math.round(w * 0.6)); } g.globalAlpha = 1;
+}
 /** Green tufts and dust over whatever has been taken. */
 export function mould(g: CanvasRenderingContext2D, x: number, y: number, w: number, id: number, t: number) {
   for (let k = 0; k < 14 + w * 6; k++) { const a = hash(id, k, 11) * 2 - 1, d = (hash(id, k, 12) * 2 - 1) * (1 - Math.abs(a)), px = Math.round(x + a * w * 16), py = Math.round(y + d * w * 8 - 7), r = 3 + (k % 3); g.fillStyle = '#3F5A22'; g.fillRect(px, py, r + 2, r); g.fillStyle = k % 3 ? '#86B23F' : '#B7DB5C'; g.fillRect(px, py - 1, r + 1, r - 1); g.fillStyle = '#E6FA9A'; g.fillRect(px + 1, py - 1, 1, 1); if (k % 3 === 0) g.fillRect(px, py - 4 - ((t * 7 + k * 5) % 22), 2, 2); }
 }
-export function foe(g: CanvasRenderingContext2D, f: Foe, x: number, y: number, view: View, now: number, still: boolean) {
+export function foe(g: CanvasRenderingContext2D, f: Foe, x: number, y: number, view: View, now: number, still: boolean, trick?: Trick) {
   const iso = view === 'iso', t = still ? 0 : Math.floor(now / (f.profile === 'ram' ? 210 : 110) + f.id) % 4, up = f.profile === 'siphon' && iso ? 3 + Math.round(Math.sin(now / 300 + f.id) * 2) : 0, high = iso ? TALL[f.profile] ?? 14 : 11;
   if (iso) { const w = f.profile === 'ram' ? 14 : 7; g.globalAlpha = 0.28; g.fillStyle = '#1C1F24'; g.beginPath(); g.ellipse(x, y, w, w / 2.4, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
   g.drawImage(sprite(f.profile, t, f.face ?? 1, view), x - BEAST.ox, y - up - (iso ? BEAST.oy : 17));
+  if (trick === 'plates' && f.profile !== 'tide') { const s = f.face === -1 ? -1 : 1, X = x + (iso ? s * 7 : 0) - 4, Y = y - up - (iso ? Math.round(high * 0.62) : 8) - 5, h = f.profile === 'ram' ? 17 : 13; g.fillStyle = '#1C1F24'; g.fillRect(X - 1, Y - 1, 10, h + 2); g.fillStyle = '#8FA0AB'; g.fillRect(X, Y, 8, h); g.fillStyle = '#C9D6DD'; g.fillRect(X, Y, 8, 2); g.fillRect(X, Y, 2, h); g.fillStyle = '#B4552D'; g.fillRect(X + 4, Y + 6, 3, 3); g.fillStyle = '#1C1F24'; g.fillRect(X + 1, Y + h - 3, 2, 2); g.fillRect(X + 5, Y + h - 3, 2, 2); }
   if (f.bag) { g.fillStyle = '#1C1F24'; g.fillRect(x - 6, y - high - 2, 9, 7); g.fillStyle = '#E0A85A'; g.fillRect(x - 5, y - high - 1, 7, 5); }
   if (f.hp < f.maxHp) { g.fillStyle = '#1C1F24'; g.fillRect(x - 9, y - high - 7 - up, 18, 4); g.fillStyle = '#FF5A4E'; g.fillRect(x - 8, y - high - 6 - up, Math.round(16 * Math.max(0, f.hp / f.maxHp)), 2); }
 }

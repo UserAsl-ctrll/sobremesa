@@ -2,6 +2,7 @@
 import { DAY, the } from '../sim/data.ts';
 import { GRIT, PLATE, cannotCarve, fallen, grit, hero, up, veterans, word } from '../sim/tales.ts';
 import { SIDES } from '../sim/threat.ts';
+import { BRINGS } from './cunning.ts';
 import { taught } from './ties.ts';
 import { BEASTS, roll } from '../sim/wild.ts';
 import type { Citizen, Deed, State, Tale } from '../sim/state.ts';
@@ -20,7 +21,7 @@ const roll_ = (t: Tale) => roll(Object.entries(t.came).flatMap(([id, n]) => Arra
 /** What happened, in the order it is told: what came and how it went, who stood there, and who is missing. */
 export function telling(t: Tale): string[] {
   const post = t.who.filter((d) => d.post), n = post.length + t.more, h = hero(t), dead = fallen(t), came = Object.values(t.came).reduce((a, b) => a + b, 0), went: string[] = [], stood: string[] = [], gone: string[] = [];
-  went.push(`${came === 1 ? 'Vino' : 'Vinieron'} ${roll_(t)} por el ${SIDES[t.side]}.`);
+  went.push(`${came === 1 ? 'Vino' : 'Vinieron'} ${roll_(t)} por el ${SIDES[t.side]}${t.trick ? `, con ${BRINGS[t.trick]} contra ${t.trick === 'plates' ? 'las torres' : 'la guardia'}` : ''}.`);
   if (!t.breaches) went.push(t.left > 0.95 ? 'Al muro ni lo tocaron.' : t.left < 0.3 ? `Al muro le quedaba un ${pct(t.left)}.` : `El muro quedó al ${pct(t.left)}.`);
   else went.push(`Abrieron ${t.breaches === 1 ? 'una brecha' : `${t.breaches} brechas`}${t.fell ? ` y ${t.fell === 1 ? 'cayó un edificio' : `cayeron ${t.fell} edificios`}` : ''}${t.took ? `. Se llevaron ${t.took} de comida` : ''}.`);
   stood.push(n > 1 ? `Había ${n} personas en el muro.` : n ? `En el muro solo estaba ${post[0].name}.` : t.towers ? 'No llegó nadie al muro. Dispararon las torres.' : 'No había nadie en el muro.');

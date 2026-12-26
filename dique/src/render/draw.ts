@@ -28,7 +28,7 @@ import { coming, type Coming } from '../sim/wild.ts';
 import { breachAt } from '../sim/breach.ts';
 import { verdict } from '../sim/defence.ts';
 import { HUE, SAYS } from '../ui/defence.ts';
-import { TALL, foe, front, haze, marks, mould } from './beasts.ts';
+import { TALL, foe, front, haze, marks, mould, smoke, watcher } from './beasts.ts';
 import { FIG, crown, diamond, figure, type Pose } from './sprites.ts';
 
 export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense' | 'flood' | 'memory' | 'drift' | 'soil' | 'reach' | 'fever';
@@ -233,7 +233,8 @@ export class Renderer {
     for (const c of s.barges) { const crew = s.citizens.filter((q) => q.aboard === c.id).length; vehicle(c, (P, l) => barge(P, l, crew), `barge${crew}`, (Object.keys(c.cargo) as Res[])[0], 22, 8, c.phase === 'lock' && c.path.length && v === 'iso' ? (s.elev[c.path[0]] - s.elev[at(Math.round(c.x), Math.round(c.y))]) * (1 - c.wait / LOCK) : 0); }
     for (const c of s.raiders) vehicle(c, raider, 'raider', (Object.keys(c.hold) as Res[])[0], 15, 6);
     for (const c of s.skiffs) vehicle(c, skiff, 'skiff', (Object.keys(c.bag) as Res[])[0], 13, 5);
-    for (const f of s.foes) { const [x, y] = this.place(s, f, k), p = project(v, x, y, this.z(s, x, y)); if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => foe(g, f, Math.round(p[0]), Math.round(p[1]), v, now, look.still) }); }
+    for (const f of s.foes) { const [x, y] = this.place(s, f, k), p = project(v, x, y, this.z(s, x, y)); if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => foe(g, f, Math.round(p[0]), Math.round(p[1]), v, now, look.still, s.wave?.trick) }); }
+    const eye = s.omen?.eye?.i; if (eye !== undefined) { const p = project(v, X(eye), Y(eye), s.elev[eye]); if (on(p[0], p[1])) move.push({ r: row(X(eye), Y(eye)), f: () => watcher(g, Math.round(p[0]), Math.round(p[1]), v, now, look.still) }); }
     REACH.forEach((q, r) => { const x = q.edge, y = 52, p = project(v, x - 0.5, y - 1.5, q.e); if (on(p[0], p[1], 70)) move.push({ r: row(x, y + 1), f: () => stand(sprite(`sluice${s.canal.gate[r]}`, v, 1, 3, 60, (P) => sluice(P, s.canal.gate[r])), p[0], p[1]) }); });
     for (const c of coming(s)) { const i = c.side === 3 ? -1 : front(s, c); if (i >= 0) { const p = project(v, X(i), Y(i), s.elev[i]); if (on(p[0], p[1], 90)) move.push({ r: row(X(i), Y(i)) + 3, f: () => haze(g, c, p[0], p[1], now, look.still) }); } }
     for (const q of s.fallen) { const p = project(v, q.x - 0.5, q.y - 0.5, s.elev[at(q.x, q.y)]); if (on(p[0], p[1], 90)) move.push({ r: row(q.x, q.y), f: () => stand(sprite(`rubble${q.w}${q.h}`, v, q.w, q.h, 24, (P) => rubble(P, q.w, q.h)), p[0], p[1]) }); }
@@ -272,6 +273,7 @@ export class Renderer {
       }
       while (m < move.length && move[m].r <= r) move[m++].f();
     }
+    if (s.wave?.trick === 'smoke' && s.wave.way && s.foes.some((f) => f.via !== undefined)) { const i = s.wave.way.out, p = project(v, X(i), Y(i), s.elev[i]); if (on(p[0], p[1], 90)) smoke(g, p[0], p[1], now, look.still); }
     // Something is left unsaid, and it shows over the trees.
     for (const c of s.citizens) if (c.wont && !c.aboard) { const [x, y] = this.place(s, c, k), p = project(v, x, y, this.z(s, x, y)); if (!on(p[0], p[1], 16)) continue; const u = Math.round(p[0]) + 4, w = Math.round(p[1]) - (iso ? 27 : 14); g.fillStyle = '#1C1F24'; g.fillRect(u - 1, w - 1, 13, 8); g.fillRect(u + 1, w + 6, 3, 3); g.fillStyle = '#F6F1E2'; g.fillRect(u, w, 11, 6); g.fillRect(u + 1, w + 5, 2, 2); g.fillStyle = '#C2412A'; for (const q of [1, 4, 7]) g.fillRect(u + q, w + 2, 2, 2); }
     if (look.ghost?.kind) { const i = look.ghost.tiles[0], kd = KIND[look.ghost.kind], q = sprite(`${look.ghost.kind}20false${look.ghost.turned}`, v, 4, 4, 72, (P) => building(look.ghost!.turned ? turned(P) : P, look.ghost!.kind!, 2, 0, kd.w, kd.h, false)), p = project(v, X(i) - 0.5, Y(i) - 0.5, s.elev[i]); g.globalAlpha = 0.6; g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); g.globalAlpha = 1; }
@@ -401,6 +403,7 @@ export class Renderer {
     for (const q of s.groups) { const p = this.banner(s, q.site); if (Math.abs(p[0] - sx) < 24 * this.dpr && sy > p[1] - 22 * this.dpr && sy < p[1] + Math.max(24 * this.dpr, 24 * this.cam.zoom)) return { type: 'group', id: q.id }; }
     for (const q of coming(s)) { const p = this.omen(s, q); if (Math.abs(p[0] - sx) < 76 * this.dpr && Math.abs(p[1] - sy) < 24 * this.dpr) return { type: 'omen', id: q.side }; }
     for (const q of this.named) if (Math.abs(q[0] - sx) < q[2] / 2 && Math.abs(q[1] - sy) < 22 * this.dpr) return { type: q[3].type, id: q[3].id };
+    const eye = s.omen?.eye?.i; if (eye !== undefined) { const p = project(v, X(eye), Y(eye), s.elev[eye]); if (Math.hypot(p[0] - px, p[1] - 8 - py) < slack) return { type: 'omen', id: 3 }; }
     let best: Pick = null, d = slack;
     const try_ = (type: 'citizen' | 'cart' | 'barge' | 'raider' | 'foe', m: { id: number; x: number; y: number }, up: number) => { const p = project(v, m.x, m.y, this.z(s, m.x, m.y)), e = Math.hypot(p[0] - px, p[1] - (v === 'iso' ? up : 0) - py); if (e < d) { d = e; best = { type, id: m.id }; } };
     for (const c of s.citizens) { const b = get(s, c.target); if (c.aboard) continue; if (!c.path.length && b && (c.act === 'rest' || c.act === 'work' || abed(s, c))) continue; try_('citizen', c, 8); }

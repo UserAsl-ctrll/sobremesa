@@ -65,7 +65,7 @@ export function tell(s: State, w: NonNullable<State['wave']>, ev: number): Tale 
   for (const d of post) { const c = !d.dead && alive(d); if (!c) continue; c.stood = d.nth; delete c.sour; c.stopped = (c.stopped ?? 0) + d.stop; if (post.some((q) => q.dead)) remember(s, c, 'death', ev); }
   if (!who.length && !w.breaches && !w.killed) return null;
   const l = w.way?.l.filter((i) => s.wall[i]) ?? (w.at !== undefined && s.wall[w.at] ? [w.at] : []), i = w.way?.i ?? w.at ?? w.from ?? at(60, 60), came = w.came ?? {}, top = Object.keys(came).sort((a, b) => came[b] - came[a])[0];
-  const t: Omit<Tale, 'id' | 'name'> = { t: s.tick, side: w.side ?? 0, i, came, stop: w.killed, towers: w.towers ?? 0, breaches: w.breaches, left: l.length ? Math.min(...l.map((q) => s.wallHp[q] / wallMax(s, q))) : 1, fell: w.fell ?? 0, took: Math.round(w.took ?? 0), who: who.slice(0, 12), more: post.length - who.slice(0, 12).filter((d) => d.post).length, ev };
+  const t: Omit<Tale, 'id' | 'name'> = { t: s.tick, side: w.side ?? 0, i, came, stop: w.killed, towers: w.towers ?? 0, breaches: w.breaches, left: l.length ? Math.min(...l.map((q) => s.wallHp[q] / wallMax(s, q))) : 1, fell: w.fell ?? 0, took: Math.round(w.took ?? 0), who: who.slice(0, 12), more: post.length - who.slice(0, 12).filter((d) => d.post).length, ev, ...(w.trick && { trick: w.trick }), ...(w.fed && { fed: w.fed }) };
   const q: Tale = { id: s.id++, name: called(s, t, plural(top)), ...t }; s.tales.push(q);
   // The oldest that nobody put up on the wall makes room.
   if (s.tales.length > MOST) s.tales.splice(Math.max(0, s.tales.findIndex((z) => z.plate === undefined)), 1);

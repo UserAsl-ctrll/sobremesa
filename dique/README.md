@@ -321,6 +321,20 @@ Todo en `ties.ts`, y sale de lo que `tales.ts` apuntó. `willing` dice si se pue
 
 Medido con `bot.ts`, que concede lo que piden y pone a enseñar a quien puede, en 16 ciudades de 25 días: 16 brechas en 147 ataques y 26 muertes (antes, 17 en 147 y 33). En ocho de esas ciudades: siete negativas en cinco de ellas, y una escuela por ciudad desde el día 14 o el 17.
 
+## Los enemigos que aprenden
+
+Todo en `cunning.ts`, y **no guarda memoria propia**: sale de las historias de `s.tales`. Si la ciudad cambia de costumbre, ellos también.
+
+- **Qué traen** (`lesson`). Miran los dos últimos ataques por tierra. Si las torres pararon al 65 % o más, vienen con **chapas**. Si fue la gente, con **humo**. Lo que toque pega un 40 % menos (`blunt`). Si torres y gente se lo reparten, no traen nada. Nunca vienen con dos cosas a la vez.
+- **Por dónde** (`whence`). Donde la última vez abrieron una brecha o robaron pesa cuatro veces más. Donde no pudieron, menos cada vez.
+- **El cebo** no funciona tres veces seguidas (`wary`).
+- **El ojeador** (`s.omen.eye`). Si traen algo, alguien mira desde fuera mientras llegan las señales. Dos personas pueden ir a por él (`hunt`, `act: 'hunt'`): si llegan, el ataque viene sin truco y una vuelve con 20 de salud menos. Cada ojeador perdido hace que el siguiente se vaya antes (`s.wild.shy`). Cuando uno escapa, vuelven a confiarse.
+- **Lo que se ve es lo que pasa:** el truco se decide con las primeras señales y no cambia. `odds` ya lo cuenta, así que «Aguanta» o «No aguanta» lo incluye.
+- **Dónde se ve:** «Lo que han aprendido» en Lo de fuera, el ojeador, las chapas y el humo en el mapa, un aviso y las historias.
+- **Añadir un truco:** su nombre en `Trick`, cuándo lo traen en `lesson`, qué cambia en `blunt` y su texto en `DOES` (`ui/cunning.ts`).
+
+Medido con `bot.ts` en 16 ciudades de 25 días: 19 brechas en 142 ataques si va a por el ojeador y 23 en 157 si no va nunca. Sin que aprendieran eran 16 en 147. Mueren 43 y 41 personas, frente a 26.
+
 ## Edificios que cambian
 
 Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.

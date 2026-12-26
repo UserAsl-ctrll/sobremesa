@@ -39,7 +39,7 @@ export interface Wont { tale: number; who: string; how: 'home' | 'side' | 'pupil
 /** Whoever teaches, where, when the next lesson is, and the one that is on: until when it can go on, who was called and how much of it is done. `n` counts what has been learnt. */
 export interface School { id: number; name: string; i: number; next: number; until: number; who: number[]; done?: number; n: number }
 /** An attack, once it is over. `i` is where, `came` how many of each kind, `left` what was left of the stretch (0 to 1), `more` how many stood there that do not fit in `who`, and `plate` the piece of wall that has their names. */
-export interface Tale { id: number; name: string; t: number; side: number; i: number; came: Record<string, number>; stop: number; towers: number; breaches: number; left: number; fell: number; took: number; who: Deed[]; more: number; ev: number; plate?: number; seen?: true }
+export interface Tale { id: number; name: string; t: number; side: number; i: number; came: Record<string, number>; stop: number; towers: number; breaches: number; left: number; fell: number; took: number; who: Deed[]; more: number; ev: number; plate?: number; seen?: true; /** What they brought, and how many took the bait. */ trick?: 'plates' | 'smoke'; fed?: number }
 /** A building that was lost to an attack, kept where it stood. `share` is how much of its main product it made. */
 export interface Fallen { id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; t: number; share: number; times?: number }
 /** What a fever comes from. */
@@ -51,7 +51,7 @@ export interface Memory { kind: MemoryKind; t: number; n: number; told?: string;
 export interface Entry { id: number; t: number; tag: string; text: string; tone: 'info' | 'good' | 'bad'; why: number; x: number; y: number; n?: number }
 export interface Task { kind: 'haul'; from: number; to: number; res: Res; n: number; got: boolean }
 export interface Mover { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; carry: { res: Res; n: number } | null; task: Task | null }
-export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store' | 'meet' | 'drill' | 'board';
+export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store' | 'meet' | 'drill' | 'hunt' | 'board';
 export interface Citizen extends Mover {
   name: string; job: Job; home: number; work: number; cash: number;
   hunger: number; thirst: number; fatigue: number; exposure: number; health: number; sick: number;
@@ -140,17 +140,17 @@ export interface State {
   prowl: number; front: number; harbor: boolean;
   /** The shop that haulers serve before any other, or 0. */
   first?: number;
-  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number; /** Where the wall was last hit. */ at?: number; way?: Way | null; /** Who is doing what, what came and from where, and how many the towers have stopped. */ by?: Deed[]; came?: Record<string, number>; side?: number; from?: number; towers?: number } | null;
+  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number; /** Where the wall was last hit. */ at?: number; way?: Way | null; /** Who is doing what, what came and from where, and how many the towers have stopped. */ by?: Deed[]; came?: Record<string, number>; side?: number; from?: number; towers?: number; trick?: 'plates' | 'smoke' } | null;
   /** The attacks that are remembered, oldest first. */
   tales: Tale[];
   /** Who teaches the others to hold the wall, if anybody does. */
   school?: School | null;
   /** The next raid, once the signs show: what comes, from where and when. */
-  omen: { at: number; side: number; list: string[]; way?: Way | null } | null;
+  omen: { at: number; side: number; list: string[]; way?: Way | null; /** What they have learnt to bring, and who watches from outside, with those sent after them. */ trick?: 'plates' | 'smoke'; eye?: { i: number; by: number[] } } | null;
   /** How many have left what they were doing to stand on the wall until it is over. */
   levy?: number;
   /** What lives outside: raids so far, kinds met, what is ready for them, sluices jammed until when, toxic ground, what they dropped, the harm done this time by kind, and whether the sea has already sent its own this storm. */
-  wild: { n: number; met: string[]; ready: Record<string, number>; jam: number[]; slag: { i: number; until: number }[]; loot: { x: number; y: number; bag: Bag }[]; harm: Record<string, number>; sea: boolean };
+  wild: { n: number; met: string[]; ready: Record<string, number>; jam: number[]; slag: { i: number; until: number }[]; loot: { x: number; y: number; bag: Bag }[]; harm: Record<string, number>; /** How many watchers they have lost in a row. */ shy?: number; sea: boolean };
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
   legitimacy: number;
   /** Laws in force (`ev` is their entry in the chronicle), the one being voted on, who decides, until when nothing can be changed, and what each current thinks of you. */

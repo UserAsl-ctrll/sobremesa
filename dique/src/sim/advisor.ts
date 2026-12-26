@@ -23,6 +23,7 @@ import { GOAL } from './valley.ts';
 import { cannotReady } from './monsters.ts';
 import { turned, turning, unsettled } from './drift.ts';
 import { cannotStrengthen, forgotten } from './scars.ts';
+import { cannotHunt } from './cunning.ts';
 import { inShort, fallen, unanswered } from './tales.ts';
 import { SIDES } from './threat.ts';
 import { SCHOOL, cannotGrant, cannotTeach, masters, refusing } from './ties.ts';
@@ -77,6 +78,7 @@ export function tips(s: State): Tip[] {
   const o = coming(s)[0], kinds = o ? BEASTS.filter((b) => o.list.includes(b.id)) : [];
   const v = o && o === s.omen ? verdict(s) : null, at = v && s.omen!.way!, weak_ = v && v.plan.state !== 'hold' ? v.plan.state : '';
   if (o && !s.foes.length && (weak_ || kinds.some((b) => !cannotReady(s, b.id)))) add({ id: `omen${o.at}${weak_}`, urg: weak_ && weak_ !== 'tight' ? 77 : 72.5, text: `${weak_ ? '' : `${(kinds.at(-1) ?? BEASTS[0]).sign}. `}En ${hours((o.at - s.tick) / DAY)} llegan ${weak_ ? o.list.length : roll(o.list)} por el ${SIDES[o.side]}${weak_ ? `. ${{ tight: 'El muro va justo', fall: 'El muro no aguantará', open: 'Hay un hueco justo ahí' }[weak_]}` : ''}`, do: 'Prepararse', panel: 'wild', ...(at && { x: X(at.i), y: Y(at.i) }) });
+  if (s.omen?.eye && !cannotHunt(s)) add({ id: `eye${s.omen.at}`, urg: 73, text: `Un ojeador os mira desde fuera. Vendrán con ${s.omen.trick === 'plates' ? 'chapas contra las torres' : 'humo contra la guardia'}`, do: 'Ver', panel: 'wild', x: X(s.omen.eye.i), y: Y(s.omen.eye.i) });
   const mould = mouldy(s); if (mould.length) add({ id: `spore${mould.length}`, urg: mould.some((b) => b.kind === 'greenhouse') ? 70.5 : 60.5, text: mould.length === 1 ? `Esporas en ${the(mould[0].kind)}: no funciona` : `Esporas en ${mould.length} edificios: no funcionan`, do: mould.length === 1 ? 'Ver' : 'Decidir', ...(mould.length === 1 ? { see: mould[0].id } : { panel: 'wild' as const }) });
   // A street full of dead waits for an answer; a bad mend waits until there is something to spare.
   const loss = forgotten(s).find((q) => !q.done); if (loss && !s.foes.length) add({ id: `loss${loss.id}`, urg: 58.5, text: `${loss.name} se llevó a ${loss.n} personas. Los suyos esperan un gesto`, do: 'Decidir', scar: loss.id });

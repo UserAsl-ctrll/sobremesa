@@ -1,5 +1,6 @@
 /** Someone else in charge of a city. It reads the same advice and gives the same orders as the player: there is no other way in. */
 import { scrub } from './fever.ts';
+import { hunt } from './cunning.ts';
 import { best, take } from './defence.ts';
 import { DAY, KIND, type Kind } from './data.ts';
 import { tips } from './advisor.ts';
@@ -42,6 +43,7 @@ function advice(s: State) {
     if (t.id.startsWith('turn')) { const b = get(s, t.see!); if (b && (turned(b)?.good || cure(s, b))) embrace(s, b); }
     if (t.tale) carve(s, t.tale);
     if (t.who) { if (t.id.startsWith('teach')) teach(s, t.who); else grant(s, t.who); }
+    if (t.id.startsWith('eye') && !(globalThis as { calm?: boolean }).calm) hunt(s);
     if (t.scar) { if (t.id.startsWith('loss')) honour(s, t.scar); else strengthen(s, t.scar); }
     // What goes by the water goes there; the rest, wherever it fits.
     if (t.build && t.build !== 'wall') { if (/^(far|side)/.test(t.id) && t.x !== undefined) put(s, t.build, t.x, t.y); else if (t.build === 'quarry') put(s, t.build, 78, 96); else if (t.build === 'scrapyard') put(s, t.build, 71, 63); else put(s, t.build); }
