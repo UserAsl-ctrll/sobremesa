@@ -40,6 +40,9 @@ export interface Wont { tale: number; who: string; how: 'home' | 'side' | 'pupil
 export interface School { id: number; name: string; i: number; next: number; until: number; who: number[]; done?: number; n: number }
 /** An attack, once it is over. `i` is where, `came` how many of each kind, `left` what was left of the stretch (0 to 1), `more` how many stood there that do not fit in `who`, and `plate` the piece of wall that has their names. */
 export interface Tale { id: number; name: string; t: number; side: number; i: number; came: Record<string, number>; stop: number; towers: number; breaches: number; left: number; fell: number; took: number; who: Deed[]; more: number; ev: number; plate?: number; seen?: true; /** What they brought, and how many took the bait. */ trick?: 'plates' | 'smoke'; fed?: number }
+/** Whoever is in charge of those outside. `own` is what they have learnt from this city, `mood` goes from -3 to 3, and a plan carries what they saw when they made it. */
+export interface Chief { name: string; face: number; mood: number; own: number[]; plan?: ChiefPlan; last?: ChiefPlan; /** What they want in exchange for not coming, or give for being left alone. A bluff is known to nobody unless their watcher is caught. */ ask?: { kind: 'toll' | 'peace'; bag: Bag; until: number; bluff?: true }; /** Attacks so far when they last asked, times they have been paid and times they were called on a bluff. */ asked?: number; paid?: number; bluffs?: number }
+export interface ChiefPlan { side: number; how?: 'plates' | 'smoke'; sure: number; x: number[]; why?: string; /** Their watcher has told. */ known?: true }
 /** A building that was lost to an attack, kept where it stood. `share` is how much of its main product it made. */
 export interface Fallen { id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; t: number; share: number; times?: number }
 /** What a fever comes from. */
@@ -147,6 +150,8 @@ export interface State {
   school?: School | null;
   /** Where those outside live, once somebody has found it, and who has gone there: for what, since when, how many they counted, since when the first is there and when it began. */
   camp?: { i: number; side: number; until: number; go?: { how: 'raid' | 'steal' | 'deal'; by: number[]; t: number; n: number; near?: number; at?: number } } | null;
+  /** Who is in charge of those outside: what they mean to do next, what they did last, and what they have learnt here. */
+  chief?: Chief;
   /** The next raid, once the signs show: what comes, from where and when. */
   omen: { at: number; side: number; list: string[]; way?: Way | null; /** What they have learnt to bring, and who watches from outside, with those sent after them. */ trick?: 'plates' | 'smoke'; eye?: { i: number; by: number[] } } | null;
   /** How many have left what they were doing to stand on the wall until it is over. */

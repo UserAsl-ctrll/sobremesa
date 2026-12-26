@@ -28,7 +28,8 @@ import { coming, type Coming } from '../sim/wild.ts';
 import { breachAt } from '../sim/breach.ts';
 import { verdict } from '../sim/defence.ts';
 import { HUE, SAYS } from '../ui/defence.ts';
-import { clears, keepers } from '../sim/camp.ts';
+import { boss } from './chief.ts';
+import { clears, inFront, keepers } from '../sim/camp.ts';
 import { GUARDS, TALL, foe, front, haze, keeper, marks, mould, smoke, watcher } from './beasts.ts';
 import { FIG, crown, diamond, figure, type Pose } from './sprites.ts';
 
@@ -205,6 +206,7 @@ export class Renderer {
     const rows = iso ? this.rows.iso : this.rows.top, move: { r: number; f: () => void }[] = [], lights: [HTMLCanvasElement, number, number][] = [], row = (x: number, y: number) => Math.round((iso ? x + y : y) * 2);
     const night = 1 - Math.min(1, sunOf(s) * 2.2), D0 = D(s);
     const stand = (q: Sprite, x: number, y: number) => { g.drawImage(q.img, x - q.ox, y - q.oy); if (q.lit && night > 0.25) lights.push([q.lit, x - q.ox, y - q.oy]); };
+    const lord = (x: number, y: number) => { const p = project(v, x, y, s.elev[at(Math.round(x), Math.round(y))]); if (s.chief && on(p[0], p[1])) move.push({ r: row(x, y), f: () => boss(g, s.chief!.face, Math.round(p[0]), Math.round(p[1]), iso, now, look.still) }); };
     for (const c of s.citizens) {
       if (c.aboard) continue;
       const [x, y] = this.place(s, c, k), p = project(v, x, y, this.z(s, x, y));
@@ -235,7 +237,9 @@ export class Renderer {
     for (const c of s.raiders) vehicle(c, raider, 'raider', (Object.keys(c.hold) as Res[])[0], 15, 6);
     for (const c of s.skiffs) vehicle(c, skiff, 'skiff', (Object.keys(c.bag) as Res[])[0], 13, 5);
     for (const f of s.foes) { const [x, y] = this.place(s, f, k), p = project(v, x, y, this.z(s, x, y)); if (on(p[0], p[1])) move.push({ r: row(x, y), f: () => foe(g, f, Math.round(p[0]), Math.round(p[1]), v, now, look.still, s.wave?.trick) }); }
-    if (s.camp) { const i = s.camp.i, p = project(v, X(i) - 1.5, Y(i) - 1.5, s.elev[i]); if (on(p[0], p[1], 90)) { move.push({ r: row(X(i), Y(i)), f: () => stand(sprite('camp', v, 3, 3, 50, camp), p[0], p[1]) }); for (let k = 0; k < keepers(s); k++) { const [a, b] = GUARDS[k % GUARDS.length], q = project(v, X(i) + a, Y(i) + b, s.elev[i]); move.push({ r: row(X(i) + a, Y(i) + b), f: () => keeper(g, k, Math.round(q[0]), Math.round(q[1]), v, now, look.still) }); } } }
+    if (s.camp) { const i = s.camp.i, p = project(v, X(i) - 1.5, Y(i) - 1.5, s.elev[i]); if (on(p[0], p[1], 90)) { move.push({ r: row(X(i), Y(i)), f: () => stand(sprite('camp', v, 3, 3, 50, camp), p[0], p[1]) }); for (let k = 0; k < keepers(s); k++) { const [a, b] = GUARDS[k % GUARDS.length], q = project(v, X(i) + a, Y(i) + b, s.elev[i]); move.push({ r: row(X(i) + a, Y(i) + b), f: () => keeper(g, k, Math.round(q[0]), Math.round(q[1]), v, now, look.still) }); } if (!s.wave) lord(X(i) + 2.1, Y(i) + 2.3); } }
+    // During an attack they watch from where theirs came in.
+    if (s.wave?.from !== undefined && s.chief && s.wave.side !== 3) lord(X(s.wave.from), Y(s.wave.from));
     const eye = s.omen?.eye?.i; if (eye !== undefined) { const p = project(v, X(eye), Y(eye), s.elev[eye]); if (on(p[0], p[1])) move.push({ r: row(X(eye), Y(eye)), f: () => watcher(g, Math.round(p[0]), Math.round(p[1]), v, now, look.still) }); }
     REACH.forEach((q, r) => { const x = q.edge, y = 52, p = project(v, x - 0.5, y - 1.5, q.e); if (on(p[0], p[1], 70)) move.push({ r: row(x, y + 1), f: () => stand(sprite(`sluice${s.canal.gate[r]}`, v, 1, 3, 60, (P) => sluice(P, s.canal.gate[r])), p[0], p[1]) }); });
     for (const c of coming(s)) { const i = c.side === 3 ? -1 : front(s, c); if (i >= 0) { const p = project(v, X(i), Y(i), s.elev[i]); if (on(p[0], p[1], 90)) move.push({ r: row(X(i), Y(i)) + 3, f: () => haze(g, c, p[0], p[1], now, look.still) }); } }
@@ -268,7 +272,7 @@ export class Renderer {
             if (look.overlay === 'defense' || flash.has(i)) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - (iso ? 5 : -3), p[1] - (iso ? 22 : -7), 10, 3); g.fillStyle = hp > 0.65 ? '#CFF2B0' : hp > 0.3 ? '#F2A900' : '#E8442A'; g.fillRect(p[0] - (iso ? 4 : -4), p[1] - (iso ? 21 : -8), Math.round(8 * hp), 1); }
           } else if (s.road[i] === 5) { const west = s.elev[i - 1] - s.elev[i] > 1, up = Math.max(0, (west ? s.elev[i - 1] : s.elev[i - N]) - s.elev[i]) * LIFT, q = sprite(`steps${west}${up}`, v, 1, 1, 70, (P) => stairs(P, west, up)); g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); }
           else {
-            if (s.tree[i] && !(s.camp && clears(s.camp.i, i))) { const n = s.ground[i] === ROCK ? 7 + (Math.floor(hash(x, y, 8) * 3)) : Math.floor(hash(x, y, 8) * 9), dry = n < 7 && X(i) < ABROAD && (s.life[i] & 7) < 2, q = sprite(`tree${n}${dry ? 'x' : this.season}`, v, 1, 1, 60, (P) => (n > 6 ? rock(P, n) : dry ? snag(P, n) : tree(P, n, this.season))); g.drawImage(q.img, p[0] - q.ox + (n % 3) * 2 - 2, p[1] - q.oy + (n % 2)); }
+            if (s.tree[i] && !(s.camp && clears(s.camp.i, i)) && !(s.wave?.from !== undefined && s.chief && inFront(s.wave.from, i))) { const n = s.ground[i] === ROCK ? 7 + (Math.floor(hash(x, y, 8) * 3)) : Math.floor(hash(x, y, 8) * 9), dry = n < 7 && X(i) < ABROAD && (s.life[i] & 7) < 2, q = sprite(`tree${n}${dry ? 'x' : this.season}`, v, 1, 1, 60, (P) => (n > 6 ? rock(P, n) : dry ? snag(P, n) : tree(P, n, this.season))); g.drawImage(q.img, p[0] - q.ox + (n % 3) * 2 - 2, p[1] - q.oy + (n % 2)); }
             const f = this.edge(s, i); if (f) { const q = sprite(`fence${f}`, v, 1, 1, 14, (P) => fence(P, f === 1)); g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); }
           }
         }

@@ -147,4 +147,4 @@ export function trade(s: State, g: Barge, t: Town, vow = false): string {
 export const left = (s: State, until: number) => hours(Math.max(0.04, (until - s.tick) / DAY));
 export const mood = (t: Town) => (friend(t) ? 'Sois amigos' : t.trust < 25 ? 'No se fían de ti' : t.trust < 50 ? 'Os vais conociendo' : 'Se fían de ti');
 /** Which side the next raid will come from, if someone up there tells you. */
-export const warned = (s: State) => (s.autoWaves && !s.foes.length && s.nextWave - s.tick < DAY * 1.2 && s.towns.some((t) => t.kind === 'lighthouse' && friend(t)) ? s.side : -1);
+export const warned = (s: State) => (s.autoWaves && !s.foes.length && s.nextWave - s.tick < DAY * 1.2 && s.towns.some((t) => t.kind === 'lighthouse' && friend(t)) ? s.chief?.plan?.side ?? -1 : -1);

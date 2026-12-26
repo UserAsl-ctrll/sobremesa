@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tips } from '../src/sim/advisor.ts';
 import { lead } from '../src/sim/bot.ts';
-import { CUNNING, blunt, cannotHunt, habit, hunt, lesson, luck, spy, stays, trickOf, wary, whence, type Trick } from '../src/sim/cunning.ts';
+import { HAND } from '../src/sim/chief.ts';
+import { CUNNING, blunt, cannotHunt, habit, hunt, luck, spy, stays, trickOf, wary, type Trick } from '../src/sim/cunning.ts';
 import { DAY } from '../src/sim/data.ts';
 import { best, odds, verdict } from '../src/sim/defence.ts';
 import { cannotReady } from '../src/sim/monsters.ts';
@@ -16,15 +17,12 @@ import { telling } from '../src/ui/tales.ts';
 const city = (seed = 1): State => { const s = newWorld(seed); s.nextWave = 1e9; for (const i of GAPS) { s.wall[i] = 2; s.wallHp[i] = 220; } D(s).version++; s.crew.guard = 4; staff(s); return s; };
 const past = (s: State, stop: number, towers: number, more: Partial<Tale> = {}) => { s.tales.push({ id: s.id++, name: `Ataque ${s.id}`, t: s.tick, side: 0, i: 74 * 128 + 60, came: { scav: stop }, stop, towers, breaches: 0, left: 1, fell: 0, took: 0, who: [], more: 0, ev: 0, ...more }); };
 /** Up to the moment the signs show. */
-const signs = (s: State, n = 9) => { s.waveSize = n; s.autoWaves = true; s.nextWave = s.tick + LEAD + 2; for (let k = 0; k < 6 && !s.omen; k++) step(s); return s.omen!; };
-const seen = (stop: number, towers: number, seed = 1) => { const s = city(seed); past(s, stop, towers); past(s, stop, towers); return { s, o: signs(s) }; };
+const signs = (s: State, n = 9, how?: Trick) => { HAND.plan = () => (how === 'plates' ? 1 : how === 'smoke' ? 2 : 0); s.waveSize = n; s.autoWaves = true; s.nextWave = s.tick + LEAD + 2; for (let k = 0; k < 6 && !s.omen; k++) step(s); delete HAND.plan; if (s.chief) delete s.chief.ask; return s.omen!; };
+const seen = (stop: number, towers: number, seed = 1) => { const s = city(seed); past(s, stop, towers); past(s, stop, towers); return { s, o: signs(s, 9, towers * 2 > stop ? 'plates' : 'smoke') }; };
 
-test('one attack teaches nothing, two alike do, and sharing the work gives them nothing to go on', () => {
-  const s = city(); past(s, 9, 9); assert.equal(lesson(s), undefined); past(s, 9, 8); assert.equal(lesson(s), 'plates');
-  past(s, 9, 1); assert.equal(lesson(s), undefined); past(s, 9, 0); assert.equal(lesson(s), 'smoke'); assert.equal(habit(s).people, 17);
-  const z = city(); past(z, 2, 2); past(z, 2, 2); assert.equal(lesson(z), undefined, 'con tan pocos no se aprende');
+test('what is remembered is who stopped them in the last two, and never what came by sea', () => {
+  const s = city(); past(s, 9, 0); past(s, 9, 9); past(s, 9, 8); past(s, 9, 0, { side: 3, came: { tide: 9 } }); assert.deepEqual(habit(s), { towers: 17, people: 1, share: 17 / 18, n: 2 });
 });
-test('what comes by sea does not count', () => { const s = city(); past(s, 9, 9); past(s, 9, 9); past(s, 9, 0, { side: 3, came: { tide: 9 } }); assert.equal(lesson(s), 'plates'); });
 test('what is seen before is what comes, and only one side of the defence loses by it', () => {
   const { s, o } = seen(9, 9); assert.equal(o.trick, 'plates'); assert.equal(trickOf(s), 'plates'); assert.equal(blunt('plates', 'tower'), CUNNING.blunt); assert.equal(blunt('plates', 'guard'), 1); assert.equal(blunt('smoke', 'guard'), CUNNING.blunt); assert.equal(blunt(undefined, 'tower'), 1);
   delete o.eye; s.nextWave = o.at = s.tick; step(s); assert.equal(s.wave?.trick, 'plates');
@@ -49,10 +47,7 @@ test('each one that is caught makes the next leave sooner, until one gets away',
   const { s } = seen(9, 9), a = stays(s); s.wild.shy = 2; assert.equal(Math.round(a - stays(s)), Math.round(DAY * CUNNING.shy * 2)); s.wild.shy = 9; assert.ok(stays(s) > 0, 'siempre queda algo de tiempo');
   s.tick = Math.ceil(s.omen!.at - EARLY - DAY * CUNNING.shy * CUNNING.most) + 1; spy(s); assert.equal(s.omen!.eye, undefined); assert.equal(s.omen!.trick, 'plates'); assert.equal(s.wild.shy, 0); assert.notEqual(hunt(s), '');
 });
-test('they go back to where it went well, and tire of where it does not', () => {
-  const s = city(); past(s, 5, 2, { side: 1, breaches: 1 }); for (let k = 0; k < 3; k++) past(s, 5, 2, { side: 0 }); assert.ok(luck(s, 1)); assert.equal(luck(s, 0), undefined);
-  const n = [0, 0, 0]; for (let k = 0; k < 900; k++) n[whence(s)]++; assert.ok(n[1] > n[2] * 2 && n[2] > n[0] * 2, `${n}`); past(s, 5, 2, { side: 1 }); assert.equal(luck(s, 1), undefined, 'si allí ya no pueden, se olvida');
-});
+test('where it went well is remembered until it no longer does', () => { const s = city(); past(s, 5, 2, { side: 1, breaches: 1 }); past(s, 5, 2, { side: 0 }); assert.ok(luck(s, 1)); assert.equal(luck(s, 0), undefined); past(s, 5, 2, { side: 1 }); assert.equal(luck(s, 1), undefined); });
 test('the same bait does not work three times running', () => {
   const s = city(); for (const b of s.buildings) if (b.kind === 'command') b.stock.biomass = 90; past(s, 9, 5, { fed: 3 }); signs(s); s.omen!.list = ['scav']; assert.equal(cannotReady(s, 'scav'), ''); past(s, 9, 5, { fed: 2 }); assert.ok(wary(s)); assert.ok(cannotReady(s, 'scav').includes('no pican')); past(s, 9, 5); assert.ok(!wary(s));
 });

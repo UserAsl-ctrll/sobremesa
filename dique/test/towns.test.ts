@@ -54,8 +54,8 @@ test('people who flee wait at the dock: let in they stay, and left out they are 
 });
 test('a friend sends food when there is none, and the lighthouse says where they will come from', () => {
   const s = calm(), t = s.towns[2]; t.trust = 80; for (const b of s.buildings) { delete b.stock.meals; delete b.stock.rations; } sea(s, DAY); assert.ok(s.buildings.some((b) => b.kind === 'dock' && has(b.stock, 'meals') > 10)); books_meals(s);
-  const w = calm(); w.autoWaves = true; w.nextWave = w.tick + DAY; assert.equal(warned(w), -1); w.towns[1].trust = 80; assert.ok(friend(w.towns[1])); w.side = 2; assert.equal(warned(w), 2); assert.ok(tips(w).some((q) => /Farallón avisa.*playa/.test(q.text)));
-  w.nextWave = w.tick + 1; run(w, 2); assert.ok(w.foes.length && w.foes[0].x > 75, 'no vinieron por donde dijo');
+  const w = calm(); w.autoWaves = true; w.nextWave = w.tick + DAY; assert.equal(warned(w), -1); w.towns[1].trust = 80; assert.ok(friend(w.towns[1])); assert.equal(warned(w), -1, 'aún no lo han decidido'); run(w, 2); const by = warned(w); assert.ok(by >= 0 && by === w.chief!.plan!.side); assert.ok(tips(w).some((q) => /Farallón avisa/.test(q.text) && q.text.includes(['el sur', 'el norte', 'la playa'][by])));
+  run(w, Math.round(w.nextWave - w.tick) - 40); assert.equal(warned(w), by); assert.equal(w.omen!.side, by, 'no vienen por donde dijo');
 });
 const books_meals = (s: State) => assert.ok(has(s.made, 'meals') >= TOWNS.fishery.aid!.meals!);
 test('taking a village off the round leaves it as it was', () => {

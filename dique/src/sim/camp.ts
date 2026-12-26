@@ -5,6 +5,7 @@
 import { dist } from './breach.ts';
 import { lately, mark } from './chronicle.ts';
 import { DAY, type Bag, type Res } from './data.ts';
+import { TEMPER, feel, rethink } from './chief.ts';
 import { cost, route } from './path.ts';
 import { next } from './rng.ts';
 import { lean } from './rules.ts';
@@ -28,6 +29,8 @@ export function keepers(s: State): number {
 }
 /** Whether a tree there would stand on it or hide it from sight. */
 export const clears = (i: number, j: number) => { const u = X(j) - X(i), v = Y(j) - Y(i); return u > -3 && v > -3 && u + v < 7 && Math.abs(u - v) < 5; };
+/** The same for one person standing at `i`. */
+export const inFront = (i: number, j: number) => { const u = X(j) - X(i), v = Y(j) - Y(i); return u >= 0 && v >= 0 && u + v < 5 && Math.abs(u - v) < 3; };
 const shade = (s: State, i: number) => { let n = 0; for (let v = -2; v < 7; v++) for (let u = -2; u < 7; u++) if (inside(X(i) + u, Y(i) + v) && s.tree[at(X(i) + u, Y(i) + v)] && clears(i, at(X(i) + u, Y(i) + v))) n++; return n * 1.5; };
 /** Flat, dry and empty ground by where they come in, that somebody on foot can get to. */
 function ground(s: State, side: number): number {
@@ -83,22 +86,23 @@ export function bound(s: State, c: Citizen): number {
 const names = (l: Citizen[]) => (l.length > 1 ? `${l.slice(0, -1).map((c) => c.name).join(', ')} y ${l.at(-1)!.name}` : l[0]?.name ?? '');
 /** The attack that is on its way, or the next one, is smaller. */
 function thin(s: State, k: number) { if (s.omen) { const n = Math.max(1, Math.round(s.omen.list.length * k)), l = s.omen.list; s.omen.list = Array.from({ length: n }, (_, j) => l[Math.floor((j * l.length) / n)]); } else s.wild.thin = Math.min(s.wild.thin ?? 1, k); }
-function bring(s: State, bag: Bag) { const b = s.buildings.find((q) => q.kind === 'command'); if (!b) return; for (const r of Object.keys(bag) as Res[]) { add(b.stock, r, bag[r]!); add(s.made, r, bag[r]!); add(s.flowIn, r, bag[r]!); } }
+export function stock(s: State, bag: Bag) { const b = s.buildings.find((q) => q.kind === 'command'); if (!b) return; for (const r of Object.keys(bag) as Res[]) { add(b.stock, r, bag[r]!); add(s.made, r, bag[r]!); add(s.flowIn, r, bag[r]!); } }
 /** What there is to take: more from those who have been taking more. */
 export const spoils = (s: State, k: Way3): Bag => { const n = Math.min(30, s.waveSize); return k === 'raid' ? { scrap: Math.round(12 + n), meals: Math.round(8 + n / 2), ammo: Math.round(4 + n / 2), parts: 4 } : { ammo: Math.round(8 + n / 2), parts: 4, meals: Math.round(6 + n / 3) }; };
 function end(s: State, l: Citizen[]) { const k = s.camp!.go!.how; (s.wild.gone ??= {})[k] = times(s, k) + 1; s.camp = null; for (const c of l) { c.act = 'idle'; c.path = []; c.wait = 0; } }
 function settle(s: State, l: Citizen[]) {
   const q = s.camp!, k = q.go!.how, x = X(q.i), y = Y(q.i), ev = lately(s, ['camp'], CAMP.days + 1), who = names(l), hurt = (n: number) => { for (const c of l) { c.health -= n; float(s, c.x, c.y, `−${n}`, 'bad'); } };
   if (k === 'raid') {
-    const f = force(s, l); hurt(wounds(f));
-    if (f >= 1) { bring(s, spoils(s, k)); thin(s, CAMP.thin.raid); mark(s, 'raid', `Queman su campamento: ${who}`, 'good', ev, x, y); say(s, 'Campamento arrasado. El próximo ataque será la mitad', 'good', x, y); lean(s, 'silt', 3); }
+    const f = force(s, l); hurt(wounds(f)); feel(s, f >= 1 ? TEMPER.burnt : TEMPER.robbed);
+    if (f >= 1) { stock(s, spoils(s, k)); thin(s, CAMP.thin.raid); mark(s, 'raid', `Queman su campamento: ${who}`, 'good', ev, x, y); say(s, 'Campamento arrasado. El próximo ataque será la mitad', 'good', x, y); lean(s, 'silt', 3); }
     else { mark(s, 'raid', `Los echan del campamento: ${who}`, 'bad', ev, x, y); say(s, 'Eran demasiados. Vuelven con heridas y sin nada', 'bad', x, y); lean(s, 'silt', -4); }
   } else if (k === 'steal') {
-    if (next(s) < luckOf(s, l)) { bring(s, spoils(s, k)); thin(s, CAMP.thin.steal); mark(s, 'steal', `Les roban sin que se enteren: ${who}`, 'good', ev, x, y); say(s, `${who} vuelven cargados. Nadie los ha visto`, 'good', x, y); }
+    feel(s, TEMPER.robbed);
+    if (next(s) < luckOf(s, l)) { stock(s, spoils(s, k)); thin(s, CAMP.thin.steal); mark(s, 'steal', `Les roban sin que se enteren: ${who}`, 'good', ev, x, y); say(s, `${who} vuelven cargados. Nadie los ha visto`, 'good', x, y); }
     else { hurt(CAMP.hurt); mark(s, 'steal', `Los pillan robando: ${who}`, 'bad', ev, x, y); say(s, `Han visto a ${who}. Vuelven con heridas y sin nada`, 'bad', x, y); }
   } else {
     // Whoever was on the way turns round; if nobody was, the next ones do not come.
-    if (s.omen) { s.omen = null; s.nextWave += CAMP.calm; } else s.wild.truce = 1;
+    if (s.omen) { s.omen = null; s.nextWave += CAMP.calm; } else s.wild.truce = 1; rethink(s); feel(s, TEMPER.dealt);
     mark(s, 'deal', `Trato con los de fuera: ${who}`, 'good', ev, x, y); say(s, `${who} cierra un trato. El próximo ataque no vendrá`, 'good', x, y); lean(s, 'silt', -6);
   }
   end(s, l);

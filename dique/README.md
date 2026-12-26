@@ -323,17 +323,70 @@ Medido con `bot.ts`, que concede lo que piden y pone a enseñar a quien puede, e
 
 ## Los enemigos que aprenden
 
-Todo en `cunning.ts`, y **no guarda memoria propia**: sale de las historias de `s.tales`. Si la ciudad cambia de costumbre, ellos también.
+Lo que traen y quién mira está en `cunning.ts`. Lo decide el jefe (`chief.ts`, más abajo).
 
-- **Qué traen** (`lesson`). Miran los dos últimos ataques por tierra. Si las torres pararon al 65 % o más, vienen con **chapas**. Si fue la gente, con **humo**. Lo que toque pega un 40 % menos (`blunt`). Si torres y gente se lo reparten, no traen nada. Nunca vienen con dos cosas a la vez.
-- **Por dónde** (`whence`). Donde la última vez abrieron una brecha o robaron pesa cuatro veces más. Donde no pudieron, menos cada vez.
+- **Qué traen** (`Trick`): **chapas** contra las torres o **humo** contra la gente. Lo que toque pega un 40 % menos (`blunt`), y con algo encima vienen un 8 % menos. Nunca traen dos cosas a la vez, ni nada en los dos primeros ataques.
 - **El cebo** no funciona tres veces seguidas (`wary`).
-- **El ojeador** (`s.omen.eye`). Si traen algo, alguien mira desde fuera mientras llegan las señales. Dos personas pueden ir a por él (`hunt`, `act: 'hunt'`): si llegan, el ataque viene sin truco y una vuelve con 20 de salud menos. Cada ojeador perdido hace que el siguiente se vaya antes (`s.wild.shy`). Cuando uno escapa, vuelven a confiarse.
+- **El ojeador** (`s.omen.eye`). Desde el segundo ataque, alguien mira desde fuera mientras llegan las señales. Dos personas pueden ir a por él (`hunt`, `act: 'hunt'`): si llegan, el ataque viene sin truco, cuenta qué piensa el jefe y una vuelve con 20 de salud menos. Cada ojeador perdido hace que el siguiente se vaya antes (`s.wild.shy`). Cuando uno escapa, vuelven a confiarse.
 - **Lo que se ve es lo que pasa:** el truco se decide con las primeras señales y no cambia. `odds` ya lo cuenta, así que «Aguanta» o «No aguanta» lo incluye.
 - **Dónde se ve:** «Lo que han aprendido» en Lo de fuera, el ojeador, las chapas y el humo en el mapa, un aviso y las historias.
-- **Añadir un truco:** su nombre en `Trick`, cuándo lo traen en `lesson`, qué cambia en `blunt` y su texto en `DOES` (`ui/cunning.ts`).
+- **Añadir un truco:** su nombre en `Trick`, sus planes en `PLANS` (y volver a entrenar), qué cambia en `blunt` y su texto en `DOES` (`ui/cunning.ts`).
 
-Medido con `bot.ts` en 16 ciudades de 25 días: 19 brechas en 142 ataques si va a por el ojeador y 23 en 157 si no va nunca. Sin que aprendieran eran 16 en 147. Mueren 43 y 41 personas, frente a 26.
+## Quién manda fuera: el jefe y su cerebro
+
+Dos archivos. `brain.ts` calcula y `chief.ts` tiene carácter.
+
+**El cerebro** es una red neuronal muy pequeña: trece datos de entrada, ocho neuronas y 121 números en `src/data/brain.json`. Corre dentro del juego, sin internet, y solo piensa una vez por ataque.
+
+- **Qué ve** (`look`): lo que se ve desde fuera de cada lado (muro, huecos, torres, guardia, distancia) y lo que recuerda (cómo le fue allí, quién paró a los suyos). No ve nada que un vecino no pudiera ver.
+- **Qué decide** (`muster`): puntúa nueve planes, tres lados por tres formas de venir (sin nada, con chapas o con humo), y elige. Lo hace un día y cuarto antes. Con algo encima vienen menos.
+- **Cómo aprende de esta ciudad** (`learn`): la red no cambia mientras se juega. Al lado lleva seis notas, una por lado y una por forma de venir, que se corrigen tras cada ataque y se olvidan poco a poco. Se guardan en `s.chief.own`.
+- **Por qué** (`reasons`): se quita cada dato y se mira cuánto cambia la nota. Solo se dice si pesa y es verdad.
+- **Los primeros ataques** se equivoca más a propósito (`HEAD`), para que haya tiempo de aprender a jugar.
+
+**El jefe** hace algo con esa nota:
+
+- Si lo ve claro, **exige comida** a cambio de no venir. Quien paga gana tres días, pero los alimenta: vuelven siendo más y piden más.
+- Si no lo ve claro, puede ir **de farol**: si no se paga, se da la vuelta. No se sabe hasta que alguien pilla al ojeador.
+- Si pierde varias veces seguidas, puede **ofrecer paz**: deja materiales y vuelve con más gente.
+- Si le queman el campamento, **se venga**: no habla y va a lo más seguro. El humor (`mood`) se enfría con los días.
+
+### Volver a entrenarlo
+
+Hace falta si cambian el muro, las torres, los enemigos o lo que ve (`SEES`).
+
+```
+mkdir ataques
+node --experimental-strip-types tools/brain/play.ts 1 90 > ataques/a.jsonl
+node --experimental-strip-types tools/brain/train.ts ataques --write
+```
+
+`play.ts` guarda la partida antes de cada ataque y prueba los nueve planes desde ahí, en ciudades que se defienden de ocho formas distintas. Es lo que más tarda: conviene repartirlo por semillas entre varios procesos. `train.ts` tarda segundos y siempre mide con ciudades, o con formas de defenderse, que no ha usado para aprender.
+
+### Medido
+
+Entrenada con 465 ataques de 67 ciudades. Cuántas veces consigue entrar el plan elegido:
+
+| | Ciudades que no ha visto | Defensas que no ha visto |
+|---|---|---|
+| Al azar | 37 % | 37 % |
+| La regla de antes | 39 % | 39 % |
+| La red | 50 % | 48 % |
+| La red, aprendiendo de la ciudad | 50 % | 51 % |
+| Lo mejor posible | 67 % | 67 % |
+
+La ventaja de la red sobre la regla es clara. Lo que añade aprender de la ciudad es poco: repitiendo la medida, unos 3 puntos contra defensas que no conoce y nada contra las que sí.
+
+La partida entera, con `bot.ts` en 16 ciudades de 25 días:
+
+| | Muertes | Brechas | Ataques |
+|---|---|---|---|
+| 0.76, sin jefe | 24 | 19 | 145 |
+| Pagar solo si el muro no aguantaría | 22 | 12 | 119 |
+| Pagar siempre | 20 | 12 | 116 |
+| No pagar nunca | 26 | 17 | 141 |
+
+En esas 16 ciudades exige comida unas 29 veces, seis de ellas de farol, y ofrece paz cuatro.
 
 ## Su campamento
 

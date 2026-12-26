@@ -41,7 +41,7 @@ export const dry = (s: State) => seasonOf(s) === 1;
 /** The day before the river runs low, while there is still time to talk. */
 export const drying = (s: State) => known(s) && !s.pact!.gone && s.pact!.trust < CLOSE && !s.pact!.deals.some((d) => d.give === 'river') && seasonOf(s) === 0 && dayOf(s) % SEASON_DAYS === 0;
 /** Friends upriver stop some of what comes down the north road. */
-export const shield = (s: State) => (s.side === 1 && known(s) && !s.pact!.gone && s.pact!.trust >= CLOSE ? 0.6 : 1);
+export const shield = (s: State, side: number) => (side === 1 && known(s) && !s.pact!.gone && s.pact!.trust >= CLOSE ? 0.6 : 1);
 export const known = (s: State) => !!s.rival && !!s.pact?.met;
 
 // ---------------------------------------------------------------- What each one has too much of
