@@ -450,7 +450,7 @@ class _Tirita extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Transform.rotate(
         angle: -.6,
-        child: Container(width: lado, height: lado * .5, decoration: BoxDecoration(color: const Color(0xFFFFB98A), border: Border.all(color: noche, width: 1.5)), alignment: Alignment.center, child: Container(width: lado * .25, height: lado * .2, color: sangre)),
+        child: Container(width: lado, height: lado * .5, decoration: BoxDecoration(color: const Color(0xFFB9A9D0), border: Border.all(color: noche, width: 1.5)), alignment: Alignment.center, child: Container(width: lado * .25, height: lado * .2, color: sangre)),
       );
 }
 

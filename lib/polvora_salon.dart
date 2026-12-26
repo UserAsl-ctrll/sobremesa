@@ -78,7 +78,7 @@ class GaleriaPintor extends CustomPainter {
       caja(x + 18, suelo - 9, 6, 2, hondo);
       final f = (n + x.round()) % 3;
       caja(x + 34, suelo - 6, 3, 7, hueso);
-      caja(x + 34 + (f == 1 ? 1 : 0), suelo - 9, 2, 3, const Color(0xFFFFB65C));
+      caja(x + 34 + (f == 1 ? 1 : 0), suelo - 9, 2, 3, const Color(0xFFFFEBCF));
     }
     final flota = sin(n * .35) * 2, x = (n * 1.3) % (w + 40) - 20;
     for (final (a, b, c, d) in const [(3, 0, 8, 2), (1, 2, 12, 9), (1, 11, 3, 2), (5, 11, 3, 2), (10, 11, 3, 2)]) {
@@ -94,13 +94,13 @@ class GaleriaPintor extends CustomPainter {
     caja(0, 0, w, suelo, hondo);
     for (var x = medio % 26 - 26; x < w; x += 26) {
       caja(x, 0, 2, suelo, hierro);
-      caja(x + 5, 3, 16, 9, const Color(0xFF3B2A66));
+      caja(x + 5, 3, 16, 9, const Color(0xFF232B4A));
       caja(x + 5, 3, 16, 1, cian.withValues(alpha: .4));
     }
     caja(0, 14, w, 2, hierro);
     final t = (n * 5.0) % (w * 2.4) - w * .6;
     for (var v = 0; v < 4; v++) {
-      caja(t - v * 34, suelo - 13, 31, 11, v == 0 ? const Color(0xFFB3202B) : const Color(0xFF3D478F));
+      caja(t - v * 34, suelo - 13, 31, 11, v == 0 ? const Color(0xFFA00038) : const Color(0xFF5A5480));
       for (var k = 0; k < 4; k++) {
         caja(t - v * 34 + 3 + k * 7, suelo - 11, 4, 4, oro);
       }
@@ -129,9 +129,9 @@ class GaleriaPintor extends CustomPainter {
       caja(w * .6 + f * 11 % 50, f * 9.0 + 5, 30, 1, hondo.withValues(alpha: .4));
     }
     // La tapa, abierta un dedo.
-    caja(0, 0, w, 2, const Color(0xFFFFF1CF));
+    caja(0, 0, w, 2, const Color(0xFFFFEBCF));
     for (var k = 0; k < 6; k++) {
-      caja(medio - 50 + k * 20 + (n % 8) / 4, 2, 9, suelo - 4 - k % 3 * 5, const Color(0xFFFFE3A3).withValues(alpha: .13));
+      caja(medio - 50 + k * 20 + (n % 8) / 4, 2, 9, suelo - 4 - k % 3 * 5, const Color(0xFFFFEBCF).withValues(alpha: .13));
     }
     for (var k = 0; k < 9; k++) {
       caja((k * 53 + n) % w, (k * 17 + n * .5) % suelo, 1, 1, hueso.withValues(alpha: .6));
@@ -209,7 +209,7 @@ class GaleriaPintor extends CustomPainter {
       if (y < suelo - 6 && (n + x) % 7 != 0) caja(medio + x, y.toDouble(), 1, 1, hueso);
     }
     caja(medio - 1, 2, 1, suelo - 2, luz.withValues(alpha: .5));
-    const frio = [violeta, azul, cian, Color(0xFF454D96), oro];
+    const frio = [violeta, azul, cian, Color(0xFF5A5480), oro];
     for (final s in const [-1, 1]) {
       for (var i = 0; i < 3; i++) {
         final x = medio + s * (42 + i * 46) - 8;
@@ -225,10 +225,10 @@ class GaleriaPintor extends CustomPainter {
         caja(e + 3, 10, 4, 2, s < 0 ? violeta : hueso);
         // Antorcha, con su resplandor.
         final a = medio + s * (54 + i * 46) + (s < 0 ? -2 : 0), y = min(12.0, suelo - 16), v = (n + i * 2 + (s < 0 ? 1 : 0)) % 4;
-        c.drawCircle(Offset(a + 1, y + 1), 9 + v % 2, q..color = const Color(0xFFFFC95C).withValues(alpha: .13));
-        caja(a, y + 5, 2, 6, const Color(0xFF4A3A6B));
+        c.drawCircle(Offset(a + 1, y + 1), 9 + v % 2, q..color = const Color(0xFFFFEBCF).withValues(alpha: .13));
+        caja(a, y + 5, 2, 6, const Color(0xFF5A5480));
         caja(a - 1, y + 4, 4, 2, gris);
-        caja(a - 1, y + 1, 4, 3, const Color(0xFFFFB65C));
+        caja(a - 1, y + 1, 4, 3, const Color(0xFFFFEBCF));
         caja(a + const [0, 1, 0, -1][v], y - 1, 2, 2, oro);
         caja(a, y + 2, 2, 2, Colors.white);
       }
@@ -256,7 +256,7 @@ class GaleriaPintor extends CustomPainter {
     }
     for (final (s, quien) in lugar != 0 ? const <(int, String)>[] : const [(0, 'reina'), (1, 'monarca')]) {
       final x = medio + (s == 0 ? -17 : 3);
-      caja(x - 1, h - 23, 16, 20, const Color(0xFF4A3A6B));
+      caja(x - 1, h - 23, 16, 20, const Color(0xFF5A5480));
       caja(x, h - 25, 14, 20, violeta);
       caja(x - 1, h - 26, 2, 3, oro);
       caja(x + 13, h - 26, 2, 3, oro);
