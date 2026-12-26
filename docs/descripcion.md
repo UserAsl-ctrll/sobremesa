@@ -25,6 +25,8 @@ La tierra se acuerda de lo que plantas. Las patatas dan más comida y la agotan,
 
 Cada persona compra en la tienda que tiene más cerca andando. Sabes cuánta gente depende de cada una, cuánto tarda en llegar y para cuánto queda. Si una se vacía, un toque manda allí primero a los repartidores. Y quien vive o trabaja lejos sale con agua y comida encima.
 
+Los primeros minutos enseñan jugando, una cosa cada vez: cerrar un hueco del muro, decidir si entra una barca con cuatro personas que huyen del hambre, poner una cocina, conocer a alguien y plantar fuera. Acaban con el primer ataque y con lo que salió de tus decisiones.
+
 Antes de cada ataque sabes por dónde van a entrar. Ese tramo del muro se marca en el mapa y dice si aguantará. Puedes reforzarlo, levantar una torre o llamar a voluntarios, y cada opción enseña cómo quedaría.
 
 Y cada ataque deja una historia. Quién dejó su oficio para subir al muro, a cuántos paró y quién no volvió. Puedes poner sus nombres en el tramo que defendieron. Quien ya ha estado pega más fuerte y es a quien se llama primero, así que perder a alguien se nota.

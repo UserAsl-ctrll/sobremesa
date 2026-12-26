@@ -8,7 +8,7 @@ El mundo se rompió. Dique, una colonia entre un canal y el mar, tiene que devol
 npm install
 npm run dev      # http://localhost:5173, se rehace al guardar
 npm run build    # ../assets/dique/index.html, la página que lleva la app
-node test/pantalla.mjs   # la abre a cuatro tamaños de móvil (necesita Playwright); con `- 320`, solo ese
+node test/pantalla.mjs   # la abre a cuatro tamaños de móvil (necesita Playwright); con `- 320`, solo ese; con `- 320 guided`, solo la guía
 npm test         # reglas y libros de cuentas
 npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 ```
@@ -110,6 +110,30 @@ Cada ley se probó sola en 6 ciudades durante 20 días. Son pocas para ordenarla
 - **De boca en boca** (`rumor.ts`). Quien ha vivido algo fuerte se lo cuenta a quien tiene cerca. Llega cambiado, pesa menos y guarda quién lo contó (`told`). Vivirlo en persona borra el rumor.
 - **La crónica** (`chronicle.ts`) apunta qué pasó y qué lo causó (`why`). La causa no se adivina: la pone quien escribe la entrada, o viaja en el recuerdo de la gente (`by`). El panel la enseña de la primera causa a la última. Se guardan las 160 últimas.
 - **Notas de campo** (`notes.json`). Datos de verdad que se ganan al vivir algo parecido.
+
+## Los primeros diez minutos
+
+En `guide.ts` (reglas) y `ui/guide.ts` (textos). Una partida nueva empieza con guía: una sola cosa cada vez, en este orden (`BEATS`):
+
+| Momento | Qué se hace | Qué se aprende |
+|---|---|---|
+| `wall` | Tocar el hueco del muro | Lo que se manda, lo hace gente |
+| `boat` | Dejar entrar o no a cuatro personas | Decidir tiene precio |
+| `cook` | Poner otra cocina | Construir |
+| `folk` | Conocer a alguien | Cada persona tiene nombre y memoria |
+| `plant` | Plantar fuera | Para qué se juega |
+| `watch` | Esperar al muro, o adelantar | El tiempo es vuestro |
+| `signs` | Llamar a tres vecinos o dejar comida fuera | Los avisos y la defensa |
+| `fight`, `told` | Cerrar las puertas y ver qué ha salido de lo que se decidió | Las consecuencias |
+
+- **No hay nada fingido.** La barca, la cocina y el ataque siguen las mismas reglas de siempre. La guía decide cuándo llegan y calla lo demás: grupos, visitas, capítulos y consejos esperan.
+- **Cada paso acaba cuando el mundo lo dice** (`DONE`), se haya hecho como se haya hecho. Si nadie toca nada, el ataque llega igual a los `GUIDE.most`.
+- **La ✕ la quita** tras preguntar. Vuelve todo, sin prisa.
+- Va dentro de la partida (`s.guide`), así que se puede guardar a medias. Las partidas de antes no la tienen y no cambian.
+
+**Añadir un momento:** su nombre en `BEATS`, cuándo acaba en `DONE` y su tarjeta en `ui/guide.ts`.
+
+El primer ataque, en 24 ciudades simuladas: sin hacer nada entran en 19; llamando a tres vecinos, en 2; dejando comida fuera, en 1. A los 18 días, quien empezó con guía y quien no tienen la misma gente y las mismas muertes.
 
 ## Cabecera, la ciudad de río arriba
 

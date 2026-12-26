@@ -1,3 +1,4 @@
+import type { Guide } from './guide.ts';
 import { KIND, N, RES_INFO, type AskId, type Bag, type Cause, type Kind, type MemoryKind, type Res, type Topic, type TownKind } from './data.ts';
 
 export interface Site { to: number; need: Bag; got: Bag; progress: number; work: number }
@@ -159,6 +160,8 @@ export interface State {
   camp?: { i: number; side: number; until: number; go?: { how: 'raid' | 'steal' | 'deal'; by: number[]; t: number; n: number; near?: number; at?: number } } | null;
   /** Who is in charge of those outside: what they mean to do next, what they did last, and what they have learnt here. */
   chief?: Chief;
+  /** The first ten minutes, while they last. */
+  guide?: Guide;
   /** The next raid, once the signs show: what comes, from where and when. */
   omen: { at: number; side: number; list: string[]; way?: Way | null; /** What they have learnt to bring, and who watches from outside, with those sent after them. */ trick?: 'plates' | 'smoke'; eye?: { i: number; by: number[] } } | null;
   /** How many have left what they were doing to stand on the wall until it is over. */

@@ -1,9 +1,7 @@
 {
   "prologue": [
-    { "title": "El mundo de antes", "text": "Primero faltó el agua. Después, los países que la tenían la cerraron, y los que no la tenían fueron a buscarla. La guerra duró siete años y no la ganó nadie." },
-    { "title": "Lo que quedó", "text": "Cayeron los gobiernos. Las grandes tecnológicas se quedaron con lo que aún funcionaba. El resto del mundo es ceniza, tierra seca y gente que se las arregla." },
-    { "title": "Tú", "text": "Dique: veintiocho personas entre un canal y el mar. Dentro del muro hay hierba. Fuera, no queda nada vivo. Todavía." },
-    { "title": "El pacto", "text": "Haz que el valle vuelva a ser verde. Se planta a mano, se riega con lo que baja del río y se defiende. El 80 % es vuestro sitio en el mundo." }
+    { "title": "Lo que quedó", "text": "Primero faltó el agua. La guerra por ella duró siete años y no la ganó nadie. Queda ceniza, tierra seca y gente que se las arregla." },
+    { "title": "Dique", "text": "Veintiocho personas entre un canal y el mar, detrás de un muro a medio hacer. Dentro hay hierba. Fuera no queda nada vivo. Todavía." }
   ],
   "goal": 0.8,
   "chapters": [

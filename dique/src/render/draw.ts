@@ -37,7 +37,7 @@ import { FIG, crown, diamond, figure, type Pose } from './sprites.ts';
 
 export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense' | 'flood' | 'memory' | 'drift' | 'soil' | 'reach' | 'fever';
 export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'raider' | 'fallen' | 'tile' | 'group' | 'sluice' | 'foe' | 'omen' | 'scar' | 'tale' | 'camp'; id: number } | null;
-export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; still: boolean }
+export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; /** Tiles that ask to be touched. */ glow: number[]; still: boolean }
 
 const TIP: Record<string, string> = { good: '#CFF2B0', bad: '#FFB39A', info: '#F5F3EA' };
 const spin = [0, 1, 2];
@@ -200,6 +200,7 @@ export class Renderer {
     if (s.school) for (let k = 0; k < 9; k++) { const x = X(s.school.i) - 1 + (k % 3), y = Y(s.school.i) + Math.floor(k / 3), p = project(v, x, y, s.elev[at(x, y)]); if (on(p[0], p[1])) tile(p[0], p[1], '#C9A06A', 0.75); }
     // Work waiting for hands
     for (const w of s.works) { const p = project(v, X(w.i), Y(w.i), s.elev[w.i]); if (on(p[0], p[1])) { const c = w.what === 'raze' ? '#E8442A' : w.what === 'plant' ? '#9BE06A' : w.what === 'scrub' ? '#5CC6E0' : '#F2A900'; tile(p[0], p[1], c, 0.3 + 0.12 * Math.sin(now / 300)); tile(p[0], p[1], c, 0.9, true); } }
+    for (const i of look.glow) { const p = project(v, X(i), Y(i), s.elev[i]), a = look.still ? 0.6 : 0.5 + 0.35 * Math.sin(now / 260); tile(p[0], p[1], '#FFD45A', a); tile(p[0], p[1], '#FFF3C4', 1, true); }
     if (look.ghost && !look.ghost.kind) for (const i of look.ghost.tiles) { const p = project(v, X(i), Y(i), s.elev[i]); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 0.5); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 1, true); }
     marks(g, s, (i) => project(v, X(i), Y(i), s.elev[i]), tile, now, look.still);
     this.foot(s, look, tile);
