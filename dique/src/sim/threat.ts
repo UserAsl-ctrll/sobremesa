@@ -14,6 +14,7 @@ import { shield } from './rival.ts';
 import { GUARD, TOWER } from './breach.ts';
 import { tucked, wayIn } from './defence.ts';
 import { rule } from './rules.ts';
+import { fallen, inShort, fought, grit, pride, shattered, tell, wounded } from './tales.ts';
 import { remember } from './society.ts';
 import { D, X, Y, at, float, get, has, isWater, say, unregister, use, type Building, type Foe, type State, type Way } from './state.ts';
 import { next } from './rng.ts';
@@ -60,7 +61,8 @@ export function launch(s: State, size: number, side = Math.floor(next(s) * 3), l
   }
   const n = s.foes.length - was; if (!n || !first) return;
   const ev = mark(s, 'wave', `Atacan ${n} por el ${SIDES[side]}`, 'bad', 0, first.x, first.y);
-  if (s.wave) { s.wave.total += n; if (way) s.wave.way = way; } else s.wave = { killed: 0, breaches: 0, total: n, ev, way };
+  if (s.wave) { s.wave.total += n; if (way) s.wave.way = way; } else s.wave = { killed: 0, breaches: 0, total: n, ev, way, side, from: at(first.x, first.y) };
+  const came = (s.wave.came ??= {}); for (const f of s.foes.slice(was)) came[f.profile] = (came[f.profile] ?? 0) + 1;
   s.alarm = s.tick; threat().onArrival?.(s, list);
   say(s, `Intrusión por el ${SIDES[side]}`, 'bad', first.x, first.y);
 }
@@ -76,7 +78,7 @@ export function strike(s: State, i: number, dmg: number) {
   if (s.wave) s.wave.breaches++;
   float(s, X(i), Y(i), 'Brecha', 'bad'); say(s, 'Han abierto una brecha', 'bad', X(i), Y(i));
   const ev = lately(s, ['breach'], 0.3) || mark(s, 'breach', 'Abren una brecha en el muro', 'bad', s.wave?.ev ?? 0, X(i), Y(i));
-  broke(s, i, ev);
+  broke(s, i, ev); shattered(s, i);
   for (const c of s.citizens) if (Math.abs(c.x - X(i)) + Math.abs(c.y - Y(i)) < 16) remember(s, c, 'breach', ev);
 }
 export function ruin(s: State, b: Building) {
@@ -136,22 +138,23 @@ export function threats(s: State) {
       if (Math.abs(dx - dy) > 0.01) f.face = dx - dy > 0 ? 1 : -1;
       if (l < v) { f.x = X(i); f.y = Y(i); f.path.shift(); } else { f.x += (dx / l) * v; f.y += (dy / l) * v; }
     }
-    for (const c of s.citizens) if (!f.hit && !tucked(s, c) && Math.abs(c.x - f.x) + Math.abs(c.y - f.y) < 1.4) { c.health -= p.damage; f.hit = p.every; }
+    for (const c of s.citizens) if (!f.hit && !tucked(s, c) && Math.abs(c.x - f.x) + Math.abs(c.y - f.y) < 1.4) { c.health -= p.damage; f.hit = p.every; wounded(s, c, f.profile); }
   }
   if (s.tick % 10 === 0) for (const b of s.buildings) if (b.kind === 'tower' && b.tier > 0 && b.power > 0.2) {
-    const f = s.foes.find((q) => Math.hypot(q.x - b.x, q.y - b.y) < TOWER.reach);
-    if (f && has(b.stock, 'ammo') >= 1) { use(s, b.stock, 'ammo', 1); f.hp -= TOWER.round * (b.tier >= 3 ? 1.4 : 1); shots.push({ x: b.x, y: b.y, u: f.x, v: f.y, t: s.tick }); if (shots.length > 40) shots.shift(); } else if (f) b.why = 'Sin munición';
+    const f = s.foes.find((q) => q.hp > 0 && Math.hypot(q.x - b.x, q.y - b.y) < TOWER.reach);
+    if (f && has(b.stock, 'ammo') >= 1) { use(s, b.stock, 'ammo', 1); const was = f.hp; f.hp -= TOWER.round * (b.tier >= 3 ? 1.4 : 1); if (s.wave && was > 0 && f.hp <= 0) s.wave.towers = (s.wave.towers ?? 0) + 1; shots.push({ x: b.x, y: b.y, u: f.x, v: f.y, t: s.tick }); if (shots.length > 40) shots.shift(); } else if (f) b.why = 'Sin munición';
   }
-  if (s.tick % 14 === 0) for (const c of s.citizens) if (c.job === 'guard') { const f = s.foes.find((q) => Math.hypot(q.x - c.x, q.y - c.y) < GUARD.reach); if (f) { f.hp -= 9; shots.push({ x: c.x, y: c.y, u: f.x, v: f.y, t: s.tick }); } }
+  // Nobody hits what is already down, so each one is stopped by someone.
+  if (s.tick % 14 === 0) { const more = pride(s); for (const c of s.citizens) if (c.job === 'guard') { const f = s.foes.find((q) => q.hp > 0 && Math.hypot(q.x - c.x, q.y - c.y) < GUARD.reach); if (f) { f.hp -= 9 * grit(c) * more; fought(s, c, f); shots.push({ x: c.x, y: c.y, u: f.x, v: f.y, t: s.tick }); } } }
   for (const f of s.foes) if (f.hp <= 0 && !f.gone) { if (s.wave) s.wave.killed++; threat().onDeath?.(s, f); }
   // What finds nothing to do goes back after a day, and sooner if there is no way in.
   s.foes = s.foes.filter((f) => f.hp > 0 && !f.gone && s.tick - f.born < (f.lost ? DAY / 3 : DAY));
   if (!s.foes.length && s.wave) {
-    const w = s.wave, took = Math.round(w.took ?? 0); s.wave = null; threat().onEnd?.(s);
+    const w = s.wave, took = Math.round(w.took ?? 0), t = tell(s, w, w.ev ?? 0), tail = t && inShort(t) ? `. ${inShort(t)}` : ''; s.wave = null; threat().onEnd?.(s);
     // Those who found nothing to take come back with more. Those who did, with the same: a city that has been hit gets room to stand up again.
     if (s.autoWaves && !w.fell && !took) s.waveSize = Math.min(40, s.waveSize * 1.3 + signature(s) / 60);
     if (!w.breaches) { const ev = mark(s, 'held', 'El muro aguanta', 'good', w.ev ?? 0); for (const c of s.citizens) remember(s, c, 'held', ev); if (w.at !== undefined) held(s, w.at, w.total, ev); }
-    say(s, took ? `Se van con ${took} de comida${w.breaches ? ' y dejan el muro abierto' : ''}` : w.fell ? `${w.fell === 1 ? 'Un edificio' : `${w.fell} edificios`} en ruinas. El próximo ataque no será mayor` : w.breaches ? `Rechazados con ${w.breaches === 1 ? 'una brecha' : `${w.breaches} brechas`}` : 'El muro ha aguantado', w.fell || took ? 'bad' : w.breaches ? 'info' : 'good');
+    say(s, `${took ? `Se van con ${took} de comida${w.breaches ? ' y dejan el muro abierto' : ''}` : w.fell ? `${w.fell === 1 ? 'Un edificio' : `${w.fell} edificios`} en ruinas. El próximo ataque no será mayor` : w.breaches ? `Rechazados con ${w.breaches === 1 ? 'una brecha' : `${w.breaches} brechas`}` : 'El muro ha aguantado'}${tail}`, w.fell || took ? 'bad' : w.breaches || (t && fallen(t).length) ? 'info' : 'good');
   }
 }
 /** Only for drawing. */

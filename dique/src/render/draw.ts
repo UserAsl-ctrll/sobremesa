@@ -1,10 +1,11 @@
 /** Paints the world. It reads the simulation and never writes to it. */
 import { scars, seam, wallMax } from '../sim/scars.ts';
+import { up } from '../sim/tales.ts';
 import { cropOf, foulOf, isField, richOf } from '../sim/soil.ts';
 import { FAR, LOW, districts, left, plate } from '../sim/supply.ts';
 import { holds } from '../sim/thirst.ts';
 import { driftOf, turned as turned_, turning } from '../sim/drift.ts';
-import { TINT, plates, shadeOf, stele, type Plate } from './scars.ts';
+import { BRASS, TINT, plates, shadeOf, stele, type Plate } from './scars.ts';
 import { covers } from '../sim/repair.ts';
 import { ABROAD, CHUNK, DAY, KIND, N, RES_INFO, TOPICS, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
 import { hash } from '../sim/rng.ts';
@@ -31,7 +32,7 @@ import { TALL, foe, front, haze, marks, mould } from './beasts.ts';
 import { FIG, crown, diamond, figure, type Pose } from './sprites.ts';
 
 export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense' | 'flood' | 'memory' | 'drift' | 'soil' | 'reach' | 'fever';
-export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'raider' | 'fallen' | 'tile' | 'group' | 'sluice' | 'foe' | 'omen' | 'scar'; id: number } | null;
+export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'raider' | 'fallen' | 'tile' | 'group' | 'sluice' | 'foe' | 'omen' | 'scar' | 'tale'; id: number } | null;
 export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; still: boolean }
 
 const TIP: Record<string, string> = { good: '#CFF2B0', bad: '#FFB39A', info: '#F5F3EA' };
@@ -255,8 +256,8 @@ export class Renderer {
         } else {
           const x = X(i), y = Y(i), p = project(v, x - 0.5, y - 0.5, s.elev[i]); if (!on(p[0], p[1])) continue;
           if (s.wall[i]) {
-            const j = +(y > 0 && s.wall[i - N] > 0) | (+(s.wall[i + 1] > 0) << 1) | (+(s.wall[i + N] > 0) << 2) | (+(s.wall[i - 1] > 0) << 3), hp = s.wallHp[i] / wallMax(s, i), hurt = hp < 0.3 ? 2 : hp < 0.65 ? 1 : 0, gt = s.gate[i], z = s.scars.length ? seam(s, i) : undefined, past = !z ? 0 : z.kind === 'breach' ? (z.done ? 2 : 1) : z.tiles[0] === i ? 3 : 0;
-            const q = sprite(`wall${s.wall[i]}${j}${gt}${hurt}${past}`, v, 1, 1, past === 3 ? 64 : 40, (P) => wall(P, s.wall[i], j, gt, hurt, past)); stand(q, p[0], p[1]);
+            const j = +(y > 0 && s.wall[i - N] > 0) | (+(s.wall[i + 1] > 0) << 1) | (+(s.wall[i + N] > 0) << 2) | (+(s.wall[i - 1] > 0) << 3), hp = s.wallHp[i] / wallMax(s, i), hurt = hp < 0.3 ? 2 : hp < 0.65 ? 1 : 0, gt = s.gate[i], z = s.scars.length ? seam(s, i) : undefined, plate = s.tales.length > 0 && s.tales.some((t) => t.plate === i), past = !z ? 0 : z.kind === 'breach' ? (z.done ? 2 : 1) : z.tiles[0] === i ? 3 : 0;
+            const q = sprite(`wall${s.wall[i]}${j}${gt}${hurt}${past}${plate}`, v, 1, 1, past === 3 ? 64 : 40, (P) => wall(P, s.wall[i], j, gt, hurt, past, plate)); stand(q, p[0], p[1]);
             if (flash.has(i)) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.8; g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
             if (look.overlay === 'defense' || flash.has(i)) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - (iso ? 5 : -3), p[1] - (iso ? 22 : -7), 10, 3); g.fillStyle = hp > 0.65 ? '#CFF2B0' : hp > 0.3 ? '#F2A900' : '#E8442A'; g.fillRect(p[0] - (iso ? 4 : -4), p[1] - (iso ? 21 : -8), Math.round(8 * hp), 1); }
           } else if (s.road[i] === 5) { const west = s.elev[i - 1] - s.elev[i] > 1, up = Math.max(0, (west ? s.elev[i - 1] : s.elev[i - N]) - s.elev[i]) * LIFT, q = sprite(`steps${west}${up}`, v, 1, 1, 70, (P) => stairs(P, west, up)); g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); }
@@ -285,7 +286,7 @@ export class Renderer {
       g.globalAlpha = 1;
     }
     this.words(s, k); this.counts(s, look.pick);
-    if (look.overlay === 'memory' || look.overlay === 'drift' || look.overlay === 'soil' || look.overlay === 'reach' || look.overlay === 'fever') { g.setTransform(1, 0, 0, 1, 0, 0); g.font = `700 ${14 * this.dpr}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; this.named = plates(g, look.overlay === 'fever' ? this.sick(s) : look.overlay === 'reach' ? districts(s).list.map((d) => ({ name: plate(d), color: d.n && left(d) < LOW ? '#FF9A73' : '#A5D96F', at: this.banner(s, at(d.b.x, d.b.y)), type: 'building' as const, id: d.b.id })) : look.overlay === 'soil' ? s.buildings.filter(isField).map((b) => { const c = cropOf(b), f = foulOf(s, b); return { name: f > 35 ? `${c.name}, sucia` : `${c.name} ${Math.round(richOf(s, b))} %`, color: f > 35 ? '#E2A5F2' : c.color, at: this.banner(s, at(b.x, b.y)), type: 'building' as const, id: b.id }; }) : look.overlay === 'memory' ? scars(s).map((q) => ({ name: q.name, color: TINT[q.kind], at: this.banner(s, q.stone ?? at(Math.round(q.x), Math.round(q.y))), type: 'scar', id: q.id })) : s.buildings.filter((b) => turned_(b) || turning(b)).sort((a, b) => +!!turned_(b) - +!!turned_(a)).map((b) => { const d = driftOf(b.drift!.id); return { name: turned_(b) ? d.name : `${d.name} ${Math.round(b.drift!.k * 100)} %`, color: d.color, at: this.banner(s, at(b.x, b.y)), type: 'building', id: b.id }; }), this.dpr); g.textBaseline = 'alphabetic'; } else this.named = [];
+    if (look.overlay === 'memory' || look.overlay === 'drift' || look.overlay === 'soil' || look.overlay === 'reach' || look.overlay === 'fever') { g.setTransform(1, 0, 0, 1, 0, 0); g.font = `700 ${14 * this.dpr}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; this.named = plates(g, look.overlay === 'fever' ? this.sick(s) : look.overlay === 'reach' ? districts(s).list.map((d) => ({ name: plate(d), color: d.n && left(d) < LOW ? '#FF9A73' : '#A5D96F', at: this.banner(s, at(d.b.x, d.b.y)), type: 'building' as const, id: d.b.id })) : look.overlay === 'soil' ? s.buildings.filter(isField).map((b) => { const c = cropOf(b), f = foulOf(s, b); return { name: f > 35 ? `${c.name}, sucia` : `${c.name} ${Math.round(richOf(s, b))} %`, color: f > 35 ? '#E2A5F2' : c.color, at: this.banner(s, at(b.x, b.y)), type: 'building' as const, id: b.id }; }) : look.overlay === 'memory' ? s.tales.filter((t) => up(s, t)).map((t) => ({ name: t.name, color: BRASS, at: this.banner(s, t.plate!), type: 'tale' as Plate['type'], id: t.id })).concat(scars(s).map((q) => ({ name: q.name, color: TINT[q.kind], at: this.banner(s, q.stone ?? at(Math.round(q.x), Math.round(q.y))), type: 'scar', id: q.id }))) : s.buildings.filter((b) => turned_(b) || turning(b)).sort((a, b) => +!!turned_(b) - +!!turned_(a)).map((b) => { const d = driftOf(b.drift!.id); return { name: turned_(b) ? d.name : `${d.name} ${Math.round(b.drift!.k * 100)} %`, color: d.color, at: this.banner(s, at(b.x, b.y)), type: 'building', id: b.id }; }), this.dpr); g.textBaseline = 'alphabetic'; } else this.named = [];
     if (s.tick - s.alarm < 40 && s.alarm && s.foes.length) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5 * (0.5 + 0.5 * Math.sin(now / 120)); g.strokeStyle = '#E8442A'; g.lineWidth = 8 * this.dpr; g.strokeRect(0, 0, cam.w, cam.h); g.globalAlpha = 1; }
     if (this.old && now - this.turned < 260) { g.setTransform(1, 0, 0, 1, 0, 0); const a = (now - this.turned) / 260; g.globalAlpha = 1 - a; const y = cam.h * 0.5 * a * 0.25; g.drawImage(this.old, 0, -y, cam.w, cam.h + y * 2); g.globalAlpha = 1; } else this.old = null;
     this.ms = performance.now() - t0;
@@ -301,6 +302,7 @@ export class Renderer {
     const put = (x: number, y: number, c = '#F2A900', a = 0.9) => { const p = project(v, x, y, s.elev[at(x, y)]); tile(p[0], p[1], c, a * 0.4); tile(p[0], p[1], c, a, true); };
     if (q.type === 'building') { const b = get(s, q.id); if (b) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) put(x, y); }
     else if (q.type === 'scar') { const z = s.scars.find((c) => c.id === q.id); if (z) for (const i of z.stone !== undefined ? [z.stone] : z.tiles.length ? z.tiles : [at(Math.round(z.x), Math.round(z.y))]) put(X(i), Y(i)); }
+    else if (q.type === 'tale') { const z = s.tales.find((c) => c.id === q.id); if (z) put(X(z.plate ?? z.i), Y(z.plate ?? z.i)); }
     else if (q.type === 'tile') put(X(q.id), Y(q.id));
     else { const m = [...s.citizens, ...s.carts, ...s.barges, ...s.foes].find((c) => c.id === q.id); if (m) { for (const i of m.path) { const p = project(v, X(i), Y(i), s.elev[i]); this.ctx.fillStyle = '#F2A900'; this.ctx.fillRect(p[0] - 1, p[1] - 1, 3, 2); } if (q.type !== 'citizen') put(Math.round(m.x), Math.round(m.y)); if ('stops' in m) this.round(s, m); } }
   }

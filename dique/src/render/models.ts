@@ -165,7 +165,7 @@ export function sluice(p: P, open: number) {
   p.add({ u: 9, v: -5, z: 35, w: 6, d: 58, h: 3, c: C.orange, r: 1 }); p.add({ u: 10, v: 20, z: 38, w: 4, d: 8, h: 5, c: C.slate, r: 1 });
 }
 /** A stretch of wall joined to its neighbours: bits are north, east, south, west. `past`: 1 mended with what there was, 2 braced with steel, 3 where it held. */
-export function wall(p: P, t: number, join: number, gate: number, hurt: number, past = 0) {
+export function wall(p: P, t: number, join: number, gate: number, hurt: number, past = 0, plate = false) {
   const c = [C.conc, rgb('#A07C60'), C.conc, rgb('#B5BBA8')][t], h = [0, 17, 25, 29][t], ns = !!(join & 5) && !(join & 10), chip = (a: number, b: number) => (hurt ? -Math.floor(((a * 7 + b * 5) % 9) * hurt * 1.2) - hurt * 3 : 0);
   if (gate) {
     const shut = gate >= 3, dz = gate === 2 ? 7 : 20, dc = gate === 5 ? C.wood : rgb('#5E6469');
@@ -188,6 +188,8 @@ export function wall(p: P, t: number, join: number, gate: number, hurt: number, 
   if (past === 1) for (const [u, v] of join & 5 ? [[5, 2], [7, 9]] : [[2, 5], [9, 7]]) p.add({ u, v, z: h - 1, w: 4, d: 4, h: 2, c: rgb('#A8623C') });
   if (past === 2) for (const ns of [true, false]) if (ns ? join & 5 : join & 10 || !join) p.add({ u: ns ? 4 : 0, v: ns ? 0 : 4, z: h, w: ns ? 8 : 16, d: ns ? 16 : 8, h: 2, c: rgb('#5B656D'), top: (a, b) => ((ns ? b : a) % 8 === 3 && Math.abs((ns ? a : b) - 3.5) > 2 ? rgb('#E9E4D6') : null) });
   if (past === 3) { p.add({ u: 7, v: 7, z: h, w: 1, d: 1, h: 20, c: C.wood }); p.add({ u: 8, v: 7, z: h + 10, w: 9, d: 1, h: 8, c: rgb('#9BCB62') }); }
+  // The names of those who held it, and a light that somebody keeps lit.
+  if (plate) { const g = rgb('#E8B84A'), lines = (a: number, z: number) => (z % 3 === 1 && a > 0 && a < 8 ? rgb('#6E4A1E') : null); if (ns) p.add({ u: 11, v: 3, z: 6, w: 1, d: 9, h: 9, c: g, side: lines }); else p.add({ u: 3, v: 11, z: 6, w: 9, d: 1, h: 9, c: g, side: lines }); p.add({ u: 6, v: 6, z: h, w: 4, d: 4, h: 6, c: C.dark, r: 1, marks: [{ f: 'L', a: 1, z: 1, w: 2, h: 4, c: g, lit: C.glow }, { f: 'R', a: 1, z: 1, w: 2, h: 4, c: g, lit: C.glow }] }); p.add({ u: 7, v: 7, z: h + 6, w: 2, d: 2, h: 1, c: g }); }
   if (t === 3) { for (let i = 0; i < 4; i++) p.leaves(3 + i * 3, 12, h - 1, 3); p.ivy({ u: 3, v: 3, z: 0, w: 9, d: 9, h }, 0.9); }
 }
 const LEAVES = [GREENS, [rgb('#7E8A3A'), rgb('#A39C3F'), rgb('#C4B24C'), rgb('#D9C964')], [rgb('#8A4A24'), rgb('#B8672B'), rgb('#D98C36'), rgb('#EBAE4E')], [rgb('#7F948E'), rgb('#B7C6C6'), rgb('#DCE5E5'), rgb('#F6F9F8')]];

@@ -175,6 +175,7 @@ export const MEMORY = {
   square: { text: 'Pasó la tarde de tertulia', w: -4, half: 2 },
   heard: { text: 'Se le escuchó', w: -16, half: 2 },
   held: { text: 'El muro aguantó', w: -9, half: 3 },
+  named: { text: 'Su nombre está en el muro', w: -8, half: 5 },
   kept: { text: 'Cumpliste lo que pidió', w: -14, half: 4 },
   passed: { text: 'Pidió algo y le dieron largas', w: 6, half: 2 },
   broken: { text: 'Le prometiste algo y no cumpliste', w: 13, half: 5 },
@@ -216,4 +217,5 @@ export const UNREST = [
   { name: 'Motín', at: 0.64, text: 'Rompen lo que tienen delante y abren las puertas' },
 ] as const;
 
-export const NAMES = ['Aina', 'Bruno', 'Cloe', 'Darío', 'Elia', 'Fidel', 'Gala', 'Hugo', 'Inés', 'Joel', 'Kira', 'Leo', 'Mara', 'Nico', 'Olga', 'Pau', 'Quim', 'Rita', 'Saúl', 'Tania', 'Unai', 'Vera', 'Wanda', 'Xavi', 'Yara', 'Zoe', 'Abel', 'Berta', 'Ciro', 'Dora', 'Eloy', 'Flora', 'Gael', 'Herta', 'Iván', 'Julia', 'Lucas', 'Mina', 'Noel', 'Paz'];
+export const NAMES = ['Aina', 'Bruno', 'Cloe', 'Darío', 'Elia', 'Fidel', 'Gala', 'Hugo', 'Inés', 'Joel', 'Kira', 'Leo', 'Mara', 'Nico', 'Olga', 'Pau', 'Quim', 'Rita', 'Saúl', 'Tania', 'Unai', 'Vera', 'Wanda', 'Xavi', 'Yara', 'Zoe', 'Abel', 'Berta', 'Ciro', 'Dora', 'Eloy', 'Flora', 'Gael', 'Herta', 'Iván', 'Julia', 'Lucas', 'Mina', 'Noel', 'Paz',
+  'Alba', 'Biel', 'Carme', 'Dani', 'Emma', 'Félix', 'Greta', 'Héctor', 'Irene', 'Jana', 'Lía', 'Marc', 'Nora', 'Óscar', 'Petra', 'Ramón', 'Sara', 'Teo', 'Úrsula', 'Víctor', 'Adela', 'Blas', 'Celia', 'Diego', 'Estela', 'Gema', 'Isaac', 'Jaime', 'Lola', 'Martín', 'Nadia', 'Pilar', 'Raúl', 'Sonia', 'Tomás', 'Violeta', 'Amparo', 'Candela', 'Elvira', 'Matías'];

@@ -4,7 +4,9 @@ import { STONE, STRONG, SEAM, cannotHonour, cannotStrengthen, fame, left, scars,
 import { type Building, type Scar, type State } from '../sim/state.ts';
 import { hours } from '../sim/time.ts';
 import { TINT } from '../render/scars.ts';
+import { up } from '../sim/tales.ts';
 import { bag, button, esc, head, part, pct } from './kit.ts';
+import { attacks, longest } from './tales.ts';
 
 const ago = (s: State, t: number) => { const d = (s.tick - t) / DAY; return d < 0.04 ? 'ahora' : `hace ${hours(d)}`; };
 const more = Math.round((STRONG - 1) * 100), less = Math.round((1 - SEAM) * 100);
@@ -19,10 +21,11 @@ const row = (s: State, q: Scar) => `<li><button data-a="scar" data-v="${q.id}"><
 export function memory(s: State): string {
   const l = scars(s), ask = l.filter((q) => q.kind === 'dead' && !q.done), rest = l.filter((q) => !ask.includes(q));
   return head('Memoria', 'Lo que este sitio no olvida')
-    + (l.length ? '' : '<p class="lead">Todavía no hay nada que recordar.</p><p class="dim">Cada muro que caiga y cada calle que pierda a mucha gente se quedará aquí, con su nombre.</p>')
+    + (l.length || s.tales.length ? '' : '<p class="lead">Todavía no hay nada que recordar.</p><p class="dim">Cada muro que caiga y cada calle que pierda a mucha gente se quedará aquí, con su nombre.</p>')
     + (ask.length ? part('Esperan un gesto', `<ul class="list">${ask.map((q) => row(s, q)).join('')}</ul>`) : '')
+    + attacks(s)
     + (rest.length ? part('Lo que quedó', `<ul class="list">${rest.map((q) => row(s, q)).join('')}</ul>`) : '')
-    + (l.length ? `<section>${button('over', 'Ver los nombres en el mapa', { v: 'memory' })}</section>` : '');
+    + (l.length || s.tales.some((t) => up(s, t)) ? `<section>${button('over', 'Ver los nombres en el mapa', { v: 'memory' })}</section>` : '');
 }
 /** One of them: what happened, what it does today and what can be done. */
 export function scar(s: State, q: Scar, sure: string): string {
@@ -50,4 +53,4 @@ export function told(s: State, b: Building): string {
   return part('Memoria', (b.fell ? `<p>Ha caído ${b.fell.n === 1 ? 'una vez' : `${b.fell.n} veces`}, la última ${ago(s, b.fell.t)}, y sigue en pie.</p>` : '') + (q ? `<p class="${f < 0 ? 'neg' : 'pos'}">${f < 0 ? 'Mala fama' : 'Buena fama'}: ${pct(Math.abs(f))}</p><ul class="list">${row(s, q)}</ul>` : ''));
 }
 /** For the last page: the names that stay. */
-export const names = (s: State): string => { const l = scars(s).slice(0, 5); return l.length ? `<p><b>Lo que queda escrito.</b> ${l.map((q) => esc(q.name)).join(' · ')}</p>` : ''; };
+export const names = (s: State): string => { const l = scars(s).slice(0, 5); return `${l.length ? `<p><b>Lo que queda escrito.</b> ${l.map((q) => esc(q.name)).join(' · ')}</p>` : ''}${longest(s)}`; };

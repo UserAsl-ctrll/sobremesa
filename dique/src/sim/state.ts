@@ -32,6 +32,10 @@ export interface Building {
 }
 /** A mark that stays. `tiles` are its stretches of wall, `n` how many (dead, tiles or attackers), `stone` where its memorial stands. */
 export interface Scar { id: number; kind: 'breach' | 'dead' | 'held'; name: string; x: number; y: number; tiles: number[]; t: number; n: number; ev: number; cause?: Cause; who?: string[]; done?: 'strong' | 'stone' | 'buried'; stone?: number }
+/** What one person did in an attack: how many attacks that makes, whom they stopped, what they left to come, what got them and whether they came back. `post`: they stood at the wall. */
+export interface Deed { id: number; name: string; nth: number; stop: number; post?: true; left?: Kind; hurt?: string; dead?: true }
+/** An attack, once it is over. `i` is where, `came` how many of each kind, `left` what was left of the stretch (0 to 1), `more` how many stood there that do not fit in `who`, and `plate` the piece of wall that has their names. */
+export interface Tale { id: number; name: string; t: number; side: number; i: number; came: Record<string, number>; stop: number; towers: number; breaches: number; left: number; fell: number; took: number; who: Deed[]; more: number; ev: number; plate?: number; seen?: true }
 /** A building that was lost to an attack, kept where it stood. `share` is how much of its main product it made. */
 export interface Fallen { id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; t: number; share: number; times?: number }
 /** What a fever comes from. */
@@ -54,6 +58,8 @@ export interface Citizen extends Mover {
   away?: number; flask?: number; snack?: number; trip?: number;
   /** The group this person stands with, or 0. */
   group: number;
+  /** Attacks they have stood through at the wall, how many they stopped, and the trade they left when they were called. */
+  stood?: number; stopped?: number; left?: Kind;
   /** The barge they guard, while on board. */
   aboard?: number;
 }
@@ -89,7 +95,7 @@ export interface LogLine { t: number; text: string; tone: 'good' | 'bad' | 'info
 /** What is swapped every day with the city upriver: they give, you give. The river itself can be what they give. */
 export interface Deal { give: Res | 'river'; n: number; take: Res; m: number; next: number; miss: number }
 /** Someone on the road between the two cities: goods, help, people who move, or thieves. `back` is heading north. */
-export interface Convoy extends Mover { kind: 'envoy' | 'goods' | 'aid' | 'folk' | 'thief' | 'raid' | 'loot'; back: boolean; bag: Bag; want: { res: Res; n: number } | null; folk: Pick<Citizen, 'name' | 'hunger' | 'thirst' | 'sick' | 'memory'>[]; until: number; goal?: number; ev?: number; deal?: string }
+export interface Convoy extends Mover { kind: 'envoy' | 'goods' | 'aid' | 'folk' | 'thief' | 'raid' | 'loot'; back: boolean; bag: Bag; want: { res: Res; n: number } | null; folk: Pick<Citizen, 'name' | 'hunger' | 'thirst' | 'sick' | 'memory' | 'stood' | 'stopped'>[]; until: number; goal?: number; ev?: number; deal?: string }
 /** How things stand with them. `rest` says until when each thing will not happen again. */
 export interface Pact { met: number; trust: number; deals: Deal[]; ask: { res: Res; n: number; until: number; ev: number } | null; held: boolean; gone: boolean; rest: Record<string, number> }
 export interface State {
@@ -128,7 +134,9 @@ export interface State {
   prowl: number; front: number; harbor: boolean;
   /** The shop that haulers serve before any other, or 0. */
   first?: number;
-  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number; /** Where the wall was last hit. */ at?: number; way?: Way | null } | null;
+  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number; /** Where the wall was last hit. */ at?: number; way?: Way | null; /** Who is doing what, what came and from where, and how many the towers have stopped. */ by?: Deed[]; came?: Record<string, number>; side?: number; from?: number; towers?: number } | null;
+  /** The attacks that are remembered, oldest first. */
+  tales: Tale[];
   /** The next raid, once the signs show: what comes, from where and when. */
   omen: { at: number; side: number; list: string[]; way?: Way | null } | null;
   /** How many have left what they were doing to stand on the wall until it is over. */

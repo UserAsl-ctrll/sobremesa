@@ -46,6 +46,7 @@ export function health(s: State) {
   for (const b of s.buildings) if (b.germ) { b.germ *= FADE; if (b.germ < 0.01) delete b.germ; }
   for (const c of loose) { const b = spot(s, c); if (b && !((b.clean ?? 0) > s.tick)) b.germ = Math.min(1, (b.germ ?? 0) + LEAVE); }
   for (const c of s.citizens) {
+    if (c.health <= 0) continue; // Too late: nobody comes back from that.
     const home = get(s, c.home);
     c.exposure = Math.max(0, Math.min(100, c.exposure + (cold > 0 && (!home || home.power < 0.4) ? cold * 4 : -5)));
     if (c.sick <= 0 && c.immune < s.tick && c.aboard === undefined) {
