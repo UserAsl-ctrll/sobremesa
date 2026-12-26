@@ -38,7 +38,7 @@ test('one berth, a queue, and first come first served', () => {
 });
 test('a sluice is a lock: it costs water, and wide open it lets nobody through', () => {
   const s = calm(), g = s.barges[0], up = canalDock(s); assert.ok(tips(s).some((t) => t.order === 'stop' && t.see === up.id)); addStop(g, up.id); assert.ok(!tips(s).some((t) => t.order === 'stop')); assert.notEqual(addStop(g, up.id), ''); dropStop(g, 1);
-  s.canal.gate = [1, 1, 1, 2]; sail(s, DAY); assert.equal(g.stuck, 'open'); assert.ok(tips(s).some((t) => t.id.startsWith('boat') && t.panel === 'canal'));
+  s.canal.gate = [1, 1, 1, 2]; sail(s, DAY); assert.equal(g.stuck, 'open'); assert.ok(tips(s).some((t) => t.id.startsWith('held') && t.panel === 'canal'));
   s.canal.gate[3] = 0; const low = s.canal.level[3]; let locked = false, there = false; sail(s, DAY / 2, () => { locked ||= g.phase === 'lock'; there ||= g.phase === 'dock' && g.stops[g.at].dock === up.id; });
   assert.ok(locked && s.canal.level[3] < low); assert.ok(there, doing(s, g));
   assert.match(dockName(s, up), /tramo/);

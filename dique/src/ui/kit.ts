@@ -2,6 +2,8 @@
 import { RES_INFO, type Bag, type Res } from '../sim/data.ts';
 
 export const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+/** A sentence whose figures stay with their unit. */
+export const line = (t: string) => esc(t).replace(/(\d) (h|días?|%)/g, '$1\u00a0$2');
 export const num = (n: number, d = 0) => n.toFixed(d).replace('.', ',');
 export const pct = (n: number) => `${Math.round(n * 100)} %`;
 export const dot = (r: Res) => `<i class="dot" style="background:${RES_INFO[r].color}"></i>`;
@@ -20,6 +22,7 @@ const P: Record<string, string> = {
   laws: 'M12 4v16M8 20h8M5 7l7-1.500L19 7M5 7l-3 7a3 3 0 006 0zM19 7l-3 7a3 3 0 006 0z', bolt: 'M13 3L5 13.500h6L10 21l8-10.500h-6z', drop: 'M12 3.500c3.500 4.200 6 7.300 6 10.500a6 6 0 01-12 0c0-3.200 2.500-6.300 6-10.500z', food: 'M3 12h18c-.4 3.500-2.300 6-5 7.500H8C5.300 18 3.400 15.500 3 12zM9 8.500c-1.200-1.200 1-2 0-3.500M13.500 8.500c-1.200-1.200 1-2 0-3.500', leaf: 'M6 18C3.500 9.500 9 4.500 20 4c.5 11-5 16.500-14 14zM4 20.500C6.500 15 10 11.500 14.500 9.500', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3.500 2',
   people: 'M9 11a3.200 3.200 0 100-6.400A3.200 3.200 0 009 11zM3 19c0-3.500 2.700-6 6-6s6 2.500 6 6M16 11.500a2.700 2.700 0 10-1-5.200M17.500 13.700c2.200.6 3.500 2.600 3.500 5.300', economy: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', fleet: 'M2 7h12v10H2zM14 10h4l3 3v4h-7M6.500 19.500a2 2 0 100-4 2 2 0 000 4zM17 19.500a2 2 0 100-4 2 2 0 000 4z', canal: 'M3 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0', zones: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   world: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3.500 3.500 3.500 14.500 0 18M12 3c-3.500 3.500-3.500 14.500 0 18', rival: 'M3 20h18M4 20V11l4-2.500V20M9.500 20V8L14 4.500V20M16 20v-9l4 2.500V20', corp: 'M4 20h16M7 20V9l5-5.500L17 9v11M10 12h4M10 15.500h4M12 3.500V1.500', wreck: 'M3 14h18l-3 6H6zM7 14V9h6v5M10 9V4M13 14l5-6', lighthouse: 'M9 20l1-11h4l1 11zM10 9V5.500L12 4l2 1.500V9M4 5.500l3 1.200M20 5.500l-3 1.200M6 20h12', fishery: 'M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-3.500v7zM7.500 11h.01', dique: 'M4 20v-8l8-7 8 7v8zM10 20v-5h4v5',
+  todo: 'M4 6.500l1.500 1.500L8 5M4 12.500l1.500 1.500L8 11M4 18.500l1.500 1.500L8 17M12 6.500h8M12 12.500h8M12 18.500h8',
   memory: 'M8 20V9a4 4 0 018 0v11M4 20h16M10.500 11h3M10.500 14h3',
   chief: 'M12 3c-5 0-7 4-7 9v8h14v-8c0-5-2-9-7-9zM8 13a4 4 0 018 0v4H8zM10 13.500h.01M14 13.500h.01',
   camp: 'M3 20h18M12 5L4 20M12 5l8 15M12 5l-2-2M12 5l2-2M12 13l-3 7M12 13l3 7',

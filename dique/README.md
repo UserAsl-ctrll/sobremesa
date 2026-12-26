@@ -26,6 +26,29 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 
 **Añadir un edificio:** una entrada en `KIND` (`data.ts`) y un dibujo en `models.ts`. Los menús, el transporte y las averías salen solos.
 
+## Cuándo se interrumpe
+
+`ui/calm.ts` decide qué merece una tarjeta. El consejero (`tips`) sigue mirando todo; la tabla `WHEN` dice desde qué urgencia interrumpe cada cosa y desde cuál aparta a las demás.
+
+- **Lo que no está en la tabla no interrumpe.** Va a «Pendiente» (`ui/todo.ts`), detrás de la línea con el siguiente paso.
+- **De una en una.** La tarjeta se queda hasta que se contesta o se acaba. Después hay veinte segundos (`REST`) sin nada, salvo peligro.
+- **Lo que se quita no vuelve,** salvo que empeore. Si se le hizo caso y un día después sigue igual, lo repite.
+- **Las noticias** (`loud`) solo dicen lo que se pierde, cómo acaba un ataque y los logros. Lo demás está en el mapa y en el diario.
+- Si algo pide respuesta, la partida baja a 1×: se puede ir deprisa sin perderse una decisión.
+
+Medido con quien hace lo que dice la tarjeta, sin mirar la lista:
+
+| | Antes | Ahora |
+|---|---|---|
+| Tarjetas en los diez minutos tras la guía (8 ciudades) | 61 | 19 |
+| Noticias en esos diez minutos | 31 | 5 |
+| Muertos en los doce días siguientes (16 ciudades) | 0,4 | 0,4 |
+| Gente al final | 45 | 42 |
+
+La primera versión callaba también la falta de luz y las bombas sin canal: en una de cuatro ciudades murieron once personas de sed. Al añadir un aviso, conviene volver a medir.
+
+**Añadir un aviso:** su línea en `tips` (`sim/advisor.ts`) y, solo si pide una decisión, su nombre en `WHEN`.
+
 ## Cómo se pinta
 
 El mundo se pinta una vez, píxel a píxel, en un lienzo pequeño, y luego se amplía de un golpe (`draw.ts`). Por eso el zoom admite cualquier escala y sigue a los dedos. Los letreros van después, a la nitidez de la pantalla.

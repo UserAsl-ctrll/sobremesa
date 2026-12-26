@@ -7,7 +7,7 @@ import { answer as answerTo } from './chief.ts';
 import { hunt } from './cunning.ts';
 import { best, take, verdict } from './defence.ts';
 import { DAY, KIND, type Kind } from './data.ts';
-import { tips } from './advisor.ts';
+import { tips, type Tip } from './advisor.ts';
 import { cannotUpgrade, upgrade } from './agents.ts';
 import { foodDays, waterDays } from './economy.ts';
 import { answer, met, way } from './groups.ts';
@@ -39,23 +39,25 @@ export function lead(s: State) {
 }
 function advice(s: State) {
   for (const i of GAPS) if (!s.wall[i] && !s.works.some((w) => w.i === i)) lay(s, 'wall', i, 2);
-  for (const t of tips(s)) {
-    if (t.order === 'spill') s.canal.gate = [2, 2, 2, 2]; else if (t.order === 'bridge') rebridge(s); else if (t.order === 'raise') raise(s, t.fell!); else if (t.order === 'mend') mend(s);
-    else if (t.order === 'pin') { const b = get(s, t.see!); if (b) b.pin = true; } else if (t.order === 'close') shutAll(s);
-    else if (t.order === 'open') { for (let i = 0; i < s.gate.length; i++) if (s.gate[i]) s.gate[i] = 1; } else if (t.order?.startsWith('set')) turnTo(s, t.order); else if (t.order === 'sow') sowAll(s); else if (t.order === 'first') s.first = t.see!; else if (t.order === 'scrub') { const b = get(s, t.see!); if (b) scrub(s, b); }
-    // What is good stays; what is not, goes, if there is anything to do it with.
-    if (t.id.startsWith('turn')) { const b = get(s, t.see!); if (b && (turned(b)?.good || cure(s, b))) embrace(s, b); }
-    if (t.tale) carve(s, t.tale);
-    if (t.who) { if (t.id.startsWith('teach')) teach(s, t.who); else grant(s, t.who); }
-    if (t.id.startsWith('camp')) visit(s); if (t.id.startsWith('chief')) reply(s); if (t.id.startsWith('trap')) feign(s); if (t.id.startsWith('call')) { stand(s, AID[0] !== 'no'); } if (t.id.startsWith('plot') && AID[0] !== 'no') amends(s);
-    if (t.id.startsWith('eye') && !(globalThis as { calm?: boolean }).calm && !(s.chief?.ally && JOIN[0] === 'blind')) hunt(s);
-    if (t.scar) { if (t.id.startsWith('loss')) honour(s, t.scar); else strengthen(s, t.scar); }
-    // What goes by the water goes there; the rest, wherever it fits.
-    if (t.build && t.build !== 'wall') { if (/^(far|side)/.test(t.id) && t.x !== undefined) put(s, t.build, t.x, t.y); else if (t.build === 'quarry') put(s, t.build, 78, 96); else if (t.build === 'scrapyard') put(s, t.build, 71, 63); else put(s, t.build); }
-  }
+  for (const t of tips(s)) heed(s, t);
   if (JOIN[0] === 'sell' && s.chief?.ally) inform(s);
   brace(s);
   if (!s.surge) s.canal.gate = s.canal.gate.map((g) => (g === 2 ? 1 : g));
+}
+/** Does what one piece of advice says. */
+export function heed(s: State, t: Tip) {
+  if (t.order === 'spill') s.canal.gate = [2, 2, 2, 2]; else if (t.order === 'bridge') rebridge(s); else if (t.order === 'raise') raise(s, t.fell!); else if (t.order === 'mend') mend(s);
+  else if (t.order === 'pin') { const b = get(s, t.see!); if (b) b.pin = true; } else if (t.order === 'close') shutAll(s);
+  else if (t.order === 'open') { for (let i = 0; i < s.gate.length; i++) if (s.gate[i]) s.gate[i] = 1; } else if (t.order?.startsWith('set')) turnTo(s, t.order); else if (t.order === 'sow') sowAll(s); else if (t.order === 'first') s.first = t.see!; else if (t.order === 'scrub') { const b = get(s, t.see!); if (b) scrub(s, b); }
+  // What is good stays; what is not, goes, if there is anything to do it with.
+  if (t.id.startsWith('turn')) { const b = get(s, t.see!); if (b && (turned(b)?.good || cure(s, b))) embrace(s, b); }
+  if (t.tale) carve(s, t.tale);
+  if (t.who) { if (t.id.startsWith('teach')) teach(s, t.who); else grant(s, t.who); }
+  if (t.id.startsWith('camp')) visit(s); if (t.id.startsWith('chief')) reply(s); if (t.id.startsWith('trap')) feign(s); if (t.id.startsWith('call')) { stand(s, AID[0] !== 'no'); } if (t.id.startsWith('plot') && AID[0] !== 'no') amends(s);
+  if (t.id.startsWith('eye') && !(globalThis as { calm?: boolean }).calm && !(s.chief?.ally && JOIN[0] === 'blind')) hunt(s);
+  if (t.scar) { if (t.id.startsWith('loss')) honour(s, t.scar); else strengthen(s, t.scar); }
+  // What goes by the water goes there; the rest, wherever it fits.
+  if (t.build && t.build !== 'wall') { if (/^(far|side)/.test(t.id) && t.x !== undefined) put(s, t.build, t.x, t.y); else if (t.build === 'quarry') put(s, t.build, 78, 96); else if (t.build === 'scrapyard') put(s, t.build, 71, 63); else put(s, t.build); }
 }
 /** An assault if it can be won well, a deal if there is food to spare and they are many, and otherwise a visit by night. */
 const visit = (s: State) => { const only = ONLY[0]; const weak = s.omen && verdict(s)?.plan.state !== 'hold'; for (const k of only ? [s.omen && only !== 'deal' ? 'none' : only] : [weak && foodDays(s) > 2 && 'deal', !s.omen && force(s, party(s, 'raid')) >= 1.2 && 'raid', !s.omen && 'steal'] as const) if (k && k !== 'none' && !cannotGo(s, k as Way3)) { set(s, k as Way3); return; } };

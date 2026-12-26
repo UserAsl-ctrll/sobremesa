@@ -70,7 +70,7 @@ export function tips(s: State): Tip[] {
     if (openGate(s)) add({ id: 'gate', urg: 100, text: 'Entran por las puertas abiertas', do: 'Cerrar puertas', order: 'close', x: f.x, y: f.y });
     else add({ id: 'wave', urg: 80, text: s.foes.every((q) => q.away) ? 'Se retiran' : `Atacan ${roll(s.foes.filter((q) => !q.away).map((q) => q.profile))}`, ...(s.foes.some((q) => !q.away && !cannotReady(s, q.profile as BeastId)) ? { do: 'Qué hacer', panel: 'wild' as const } : { do: 'Ver', x: f.x, y: f.y }) });
     const t = s.buildings.find((b) => b.kind === 'tower' && b.tier > 0 && has(b.stock, 'ammo') < 1);
-    if (t) add({ id: 'dry', urg: 85, text: count(s, 'armory') ? 'Una torre no tiene munición' : 'Torre sin munición: nadie la fabrica', do: count(s, 'armory') ? 'Ver' : 'Armería', build: count(s, 'armory') ? undefined : 'armory', x: t.x, y: t.y });
+    if (t) add({ id: 'ammo', urg: 85, text: count(s, 'armory') ? 'Una torre no tiene munición' : 'Torre sin munición: nadie la fabrica', do: count(s, 'armory') ? 'Ver' : 'Armería', build: count(s, 'armory') ? undefined : 'armory', x: t.x, y: t.y });
   } else {
     let shut = -1; for (let i = 0; i < s.gate.length; i++) if (s.gate[i] >= 4) shut = i;
     if (shut >= 0 && !s.shut) add({ id: 'shut', urg: 60, text: 'Las puertas siguen cerradas: los carros dan un rodeo', do: 'Abrir puertas', order: 'open' });
@@ -78,7 +78,7 @@ export function tips(s: State): Tip[] {
   // The signs, while there is still something to be done about them.
   const o = coming(s)[0], kinds = o ? BEASTS.filter((b) => o.list.includes(b.id)) : [];
   const v = o && o === s.omen ? verdict(s) : null, at = v && s.omen!.way!, weak_ = v && v.plan.state !== 'hold' ? v.plan.state : '';
-  if (o && !s.foes.length && (weak_ || kinds.some((b) => !cannotReady(s, b.id)))) add({ id: `omen${o.at}${weak_}`, urg: weak_ && weak_ !== 'tight' ? 77 : 72.5, text: `${weak_ ? '' : `${(kinds.at(-1) ?? BEASTS[0]).sign}. `}En ${hours((o.at - s.tick) / DAY)} llegan ${weak_ ? o.list.length : roll(o.list)} por el ${SIDES[o.side]}${weak_ ? `. ${{ tight: 'El muro va justo', fall: 'El muro no aguantará', open: 'Hay un hueco justo ahí' }[weak_]}` : ''}`, do: 'Prepararse', panel: 'wild', ...(at && { x: X(at.i), y: Y(at.i) }) });
+  if (o && !s.foes.length && (weak_ || kinds.some((b) => !cannotReady(s, b.id)))) add({ id: `omen${o.at}`, urg: weak_ && weak_ !== 'tight' ? 77 : 72.5, text: `${weak_ ? '' : `${(kinds.at(-1) ?? BEASTS[0]).sign}. `}En ${hours((o.at - s.tick) / DAY)} llegan ${weak_ ? o.list.length : roll(o.list)} por el ${SIDES[o.side]}${weak_ ? `. ${{ tight: 'El muro va justo', fall: 'El muro no aguantará', open: 'Hay un hueco justo ahí' }[weak_]}` : ''}`, do: 'Prepararse', panel: 'wild', ...(at && { x: X(at.i), y: Y(at.i) }) });
   const deal = s.chief?.ask; if (deal) add({ id: `chief${deal.until}`, urg: 76, text: `${s.chief!.name} ${deal.kind === 'toll' ? `pide ${deal.bag.meals} comidas para no atacar` : deal.kind === 'ally' ? `os propone una alianza contra ${RIVAL.name}` : 'ofrece tres días de paz'}`, do: 'Contestar', panel: 'chief' });
   if (s.omen?.eye && !cannotHunt(s)) add({ id: `eye${s.omen.at}`, urg: 73, text: `Un ojeador os mira desde fuera. ${s.omen.trick ? `Vendrán con ${s.omen.trick === 'plates' ? 'chapas contra las torres' : 'humo contra la guardia'}` : 'Si lo pilláis, contará qué piensan hacer'}`, do: 'Ver', panel: 'wild', x: X(s.omen.eye.i), y: Y(s.omen.eye.i) });
   const ally = s.chief?.ally, eye = ally?.eye; if (eye && !cannotHunt(s)) add({ id: `eye${ally.at}`, urg: 73, text: `Un ojeador de ${s.chief!.name} os mira. Si lo pilláis, contará si va en serio`, do: 'Ver', panel: 'chief', x: X(eye.i), y: Y(eye.i) });
@@ -86,7 +86,7 @@ export function tips(s: State): Tip[] {
   const broke = s.chief?.past?.broke; if (broke !== undefined && s.omen && !s.foes.length && s.tick - broke < DAY / 2) add({ id: `broke${broke}`, urg: 79, text: `${s.chief!.name} os traiciona. Viene por el ${SIDES[s.omen.side]} en ${hours((s.omen.at - s.tick) / DAY)}`, do: 'Prepararse', panel: 'wild' });
   if (ally?.known && ally.plan && !ally.feign && !ally.by) add({ id: `trap${ally.at}`, urg: 77.5, text: `La alianza con ${s.chief!.name} es una trampa. Salís en ${hours((ally.at - s.tick) / DAY)}`, do: 'Decidir', panel: 'chief' });
   if (s.camp && !s.camp.go && !s.foes.length && WAYS.some((k) => !cannotGo(s, k))) add({ id: `camp${s.camp.i}`, urg: 58.7, text: `Sabéis dónde acampan los de fuera. Se irán en ${hours((s.camp.until - s.tick) / DAY)}`, do: 'Decidir', panel: 'camp', x: X(s.camp.i), y: Y(s.camp.i) });
-  const mould = mouldy(s); if (mould.length) add({ id: `spore${mould.length}`, urg: mould.some((b) => b.kind === 'greenhouse') ? 70.5 : 60.5, text: mould.length === 1 ? `Esporas en ${the(mould[0].kind)}: no funciona` : `Esporas en ${mould.length} edificios: no funcionan`, do: mould.length === 1 ? 'Ver' : 'Decidir', ...(mould.length === 1 ? { see: mould[0].id } : { panel: 'wild' as const }) });
+  const mould = mouldy(s); if (mould.length) add({ id: 'spore', urg: mould.some((b) => b.kind === 'greenhouse') ? 70.5 : 60.5, text: mould.length === 1 ? `Esporas en ${the(mould[0].kind)}: no funciona` : `Esporas en ${mould.length} edificios: no funcionan`, do: mould.length === 1 ? 'Ver' : 'Decidir', ...(mould.length === 1 ? { see: mould[0].id } : { panel: 'wild' as const }) });
   // A street full of dead waits for an answer; a bad mend waits until there is something to spare.
   const loss = forgotten(s).find((q) => !q.done); if (loss && !s.foes.length) add({ id: `loss${loss.id}`, urg: 58.5, text: `${loss.name} se llevó a ${loss.n} personas. Los suyos esperan un gesto`, do: 'Decidir', scar: loss.id });
   const t = s.foes.length ? undefined : unanswered(s); if (t) add({ id: `tale${t.id}`, urg: 58.4, text: `${inShort(t)} en el ataque. ${fallen(t).length > 1 ? 'Sus nombres pueden' : 'Su nombre puede'} quedarse en el muro`, do: 'Ver', tale: t.id });
@@ -128,7 +128,7 @@ export function tips(s: State): Tip[] {
   if (s.surge) {
     // The sluices can only do so much. When they are all open, what is left is a wall along the bank.
     const o = outlook(s), n = o.hit.length, when = surging(s) ? 'La riada ya está aquí' : `Llega una riada en ${hours((s.surge.from - s.tick) / DAY)}`;
-    if (n) { const up = s.canal.gate.some((g) => g < 2), b = s.buildings.find((q) => q.id === o.hit[0])!; add({ id: `surge${s.surge.from}${up}`, urg: 82, text: `${when} y ${n === 1 ? 'mojará un edificio' : `mojará ${n} edificios`}`, do: up ? 'Abrir compuertas' : 'Levantar un dique', order: up ? 'spill' : undefined, build: up ? undefined : 'wall', x: b.x, y: b.y }); }
+    if (n) { const up = s.canal.gate.some((g) => g < 2), b = s.buildings.find((q) => q.id === o.hit[0])!; add({ id: `surge${s.surge.from}`, urg: 82, text: `${when} y ${n === 1 ? 'mojará un edificio' : `mojará ${n} edificios`}`, do: up ? 'Abrir compuertas' : 'Levantar un dique', order: up ? 'spill' : undefined, build: up ? undefined : 'wall', x: b.x, y: b.y }); }
   } else {
     const g = sluices(s), dry = s.buildings.filter((b) => b.kind === 'pump' && b.tier > 0).every((b) => waterOf(s, b) < 0.4);
     if (g) add({ id: `gates${g.join('')}`, urg: dry ? 79 : 58.6, text: `${dry ? 'Las bombas se quedan sin canal' : a.canal ? 'El canal baja y las bombas lo van a notar' : 'El canal se puede aprovechar mejor'}`, do: 'Mover compuertas', order: `set${g.join('')}` });
@@ -159,7 +159,7 @@ export function tips(s: State): Tip[] {
   const from = s.omen ? -1 : warned(s); if (from >= 0) add({ id: `warn${s.nextWave}`, urg: 60, text: `Farallón avisa: en ${hours((s.nextWave - s.tick) / DAY)} vendrán por ${['el sur', 'el norte', 'la playa'][from]}`, do: 'Ver', ...[{ x: 62, y: 78 }, { x: 62, y: 38 }, { x: 82, y: 76 }][from] });
   // Barges: one that cannot go on, a queue, and a far shop that could be served by water.
   const held = s.barges.find((g) => g.on && (g.stuck === 'open' || g.stuck === 'way' || g.stuck === 'dry' || g.stuck === 'route'));
-  if (held && !s.surge) add({ id: `boat${held.id}${held.stuck}`, urg: 56, text: `Barcaza parada. ${doing(s, held)}`, ...(held.stuck === 'open' || held.stuck === 'dry' ? { do: 'Ver las compuertas', panel: 'canal' as const } : { do: 'Ver la ruta', barge: held.id }), x: held.x, y: held.y });
+  if (held && !s.surge) add({ id: `held${held.id}${held.stuck}`, urg: 56, text: `Barcaza parada. ${doing(s, held)}`, ...(held.stuck === 'open' || held.stuck === 'dry' ? { do: 'Ver las compuertas', panel: 'canal' as const } : { do: 'Ver la ruta', barge: held.id }), x: held.x, y: held.y });
   // One barge cannot do both: whoever lives off it goes thirsty while it is at sea.
   const torn = s.barges.length === 1 && s.barges[0].on && s.towns.some((t) => serves(s.barges[0], t)) && feeder(s, s.barges[0]);
   if (torn) add({ id: 'torn', urg: 59, text: 'La barcaza que da de beber a un barrio se va al mar', do: 'Hacer otra', order: 'barge' });
@@ -182,7 +182,7 @@ export function tips(s: State): Tip[] {
     const c = p.call, boss = s.chief?.name; if (c && !c.by && !c.no && !s.foes.length) add({ id: `call${c.at}`, urg: 76.5, text: `${boss} va a por ${n} con ${c.list.length}. Os piden gente`, do: 'Contestar', panel: 'rival' });
     else if (c && s.rival!.foes.length) add({ id: `up${c.at}`, urg: 66.5, text: `${boss} ataca ${n}${c.up ? '. Los vuestros están allí' : ''}`, do: 'Ver', panel: 'rival' });
     if (p.plot && !s.foes.length) add({ id: `plot${s.nextWave}`, urg: 76.2, text: `${n} ha pagado a ${boss} para que venga a por vosotros. Vendrán ${p.plot} más`, do: 'Decidir', panel: 'rival' });
-    if (p.held) add({ id: 'held', urg: 66, text: `${n} se queda el río: te llega el ${Math.round(s.pass * 100)} %`, do: 'Hablar', panel: 'rival' });
+    if (p.held) add({ id: 'dam', urg: 66, text: `${n} se queda el río: te llega el ${Math.round(s.pass * 100)} %`, do: 'Hablar', panel: 'rival' });
     else if (drying(s)) add({ id: 'drying', urg: 64, text: `Mañana es verano y el río baja poco. Sin pacto, ${n} se queda la mitad`, do: 'Pactar', panel: 'rival' });
     else if (p.trust < WARY + 5) add({ id: 'wary', urg: 58, text: `${n} casi no se fía de ti, y tiene la presa`, do: 'Hablar', panel: 'rival' });
   }
