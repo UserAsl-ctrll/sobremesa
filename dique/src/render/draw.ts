@@ -18,7 +18,7 @@ import { REACH, millOf, outlook, reachOf } from '../sim/hydro.ts';
 import { route } from '../sim/path.ts';
 import { impacts, shots } from '../sim/threat.ts';
 import { pressure, windOf } from '../sim/economy.ts';
-import { Camera, LIFT, project } from './camera.ts';
+import { Camera, LEAST, LIFT, project } from './camera.ts';
 import { PIECE_H, PIECE_W, paints, piece, pieceAt, sheet, shore, slope } from './ground.ts';
 import { friend, nameOf } from '../sim/trade.ts';
 import { LIVE, ROOF_MILL, barge, building, cart, fence, raider, rock, rubble, scaffold, skiff, sluice, snag, stairs, tree, turned, wall } from './models.ts';
@@ -44,7 +44,9 @@ const spin = [0, 1, 2];
 
 export class Renderer {
   cam = new Camera();
+  /** Where it is being painted: first the world, pixel by pixel, and then the screen. */
   ctx: CanvasRenderingContext2D;
+  private out: CanvasRenderingContext2D; private world = document.createElement('canvas'); private pix = this.world.getContext('2d', { alpha: false })!;
   dpr = 1; most = 3;
   private pieces = new Map<string, HTMLCanvasElement>();
   private roads: Uint8Array | null = null; private soils: Uint8Array | null = null; private stains: Record<number, number> = {};
@@ -56,13 +58,13 @@ export class Renderer {
   /** For tests and for the curious: how long the last frame took. */
   ms = 0;
   private lives: Uint8Array | null = null; private looked = 0; private late = new Set<string>(); private making: { key: string; go: Generator<void, HTMLCanvasElement> } | null = null;
-  constructor(public el: HTMLCanvasElement) { this.ctx = el.getContext('2d', { alpha: false })!; }
+  constructor(public el: HTMLCanvasElement) { this.out = this.ctx = el.getContext('2d', { alpha: false })!; }
 
   resize() {
     this.dpr = Math.min(this.most, window.devicePixelRatio || 1);
     const w = Math.round(this.el.clientWidth * this.dpr), h = Math.round(this.el.clientHeight * this.dpr);
     if (this.el.width !== w || this.el.height !== h) { this.el.width = w; this.el.height = h; }
-    this.cam.w = w; this.cam.h = h;
+    this.cam.w = w; this.cam.h = h; this.cam.dpr = this.dpr;
   }
   /** Turns between the two cameras, fading from the old picture so the eye does not lose its place. */
   turn(now: number, still: boolean) {
@@ -74,14 +76,15 @@ export class Renderer {
 
   private sync(s: State) {
     const d = D(s), season = seasonOf(s);
-    if (this.seen !== s || this.season !== season) { this.pieces.clear(); this.late.clear(); this.making = null; this.lives = null; this.seen = s; this.season = season; this.roads = s.road.slice(); this.soils = s.ground.slice(); this.stains = { ...s.stain }; this.version = -1; d.dirty.clear(); }
+    if (this.seen === s && this.season !== season) { this.season = season; this.making = null; for (const k of [...this.pieces.keys()]) this.again(k); }
+    if (this.seen !== s) { this.pieces.clear(); this.late.clear(); this.making = null; this.lives = null; this.seen = s; this.season = season; this.roads = s.road.slice(); this.soils = s.ground.slice(); this.stains = { ...s.stain }; this.version = -1; d.dirty.clear(); }
     if (d.dirty.size) {
       for (const i of d.dirty) {
         if (this.roads![i] === s.road[i] && this.soils![i] === s.ground[i] && this.stains[i] === s.stain[i]) continue;
         this.roads![i] = s.road[i]; this.soils![i] = s.ground[i]; this.stains[i] = s.stain[i];
-        for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = X(i) + u, y = Y(i) + v; if (inside(x, y)) for (const w of ['iso', 'top']) this.pieces.delete(`${w}${(x / CHUNK) | 0},${(y / CHUNK) | 0}`); }
+        for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = X(i) + u, y = Y(i) + v; if (inside(x, y)) for (const w of ['iso', 'top']) this.again(`${w}${(x / CHUNK) | 0},${(y / CHUNK) | 0}`); }
       }
-      if (this.making) { this.late.add(this.making.key.slice(3)); this.making = null; }
+      if (this.making && this.late.has(this.making.key)) this.making = null;
       d.dirty.clear(); this.version = -1;
     }
     this.sprout(s);
@@ -93,17 +96,35 @@ export class Renderer {
     for (const b of s.buildings) { iso[(b.x + b.y) * 2 + b.w + b.h - 2].push(-b.id); top[(b.y + b.h - 1) * 2].push(-b.id); }
     this.rows = { iso, top };
   }
-  /** Land comes back all the time, so a few times a day the pieces it touches are painted again: a strip per frame, and the old one stays until the new one is whole. */
+  /** What has changed is painted again when there is time, and what is not being looked at is forgotten. */
+  private again(key: string) { if (!this.pieces.has(key)) return; if (key.startsWith(this.cam.view)) this.late.add(key); else this.pieces.delete(key); }
+  /**
+   * The ground is painted a little per frame, so that nobody waits for it: first what is missing on screen, then what has changed, whose old picture stays until the new one is whole,
+   * and then whatever zooming out would show. Land comes back all the time, so a few times a day the pieces it touches are painted again.
+   */
   private sprout(s: State) {
     if (s.tick - this.looked > 240 || !this.lives || this.lives.length !== s.life.length || s.tick < this.looked) {
       const old = this.lives; this.lives = s.life.slice(); this.looked = s.tick;
-      if (old) for (let i = 0; i < N * N; i++) if ((old[i] & 7) !== (s.life[i] & 7)) this.late.add(`${(X(i) / CHUNK) | 0},${(Y(i) / CHUNK) | 0}`);
+      if (old) for (let i = 0; i < N * N; i++) if ((old[i] & 7) !== (s.life[i] & 7)) for (const w of ['iso', 'top']) this.again(`${w}${(X(i) / CHUNK) | 0},${(Y(i) / CHUNK) | 0}`);
     }
-    if (!this.making) for (const k of this.late) {
-      this.late.delete(k); const key = `${this.cam.view}${k}`, [cx, cy] = k.split(',').map(Number); this.pieces.delete(`${this.cam.view === 'iso' ? 'top' : 'iso'}${k}`);
-      if (this.pieces.has(key)) { this.making = { key, go: paints(s, this.cam.view, cx, cy, this.season) }; break; }
-    }
-    const m = this.making?.go.next(); if (m?.done) { this.pieces.set(this.making!.key, m.value); this.making = null; }
+    const v = this.cam.view, t0 = performance.now(), ask = this.near(this.cam.zoom);
+    // A city that has just been opened is shown whole.
+    if (!ask.some((k) => this.pieces.has(k))) for (const k of ask) { const [cx, cy] = k.slice(3).split(',').map(Number); this.pieces.set(k, piece(s, v, cx, cy, this.season)); }
+    const gone = ask.filter((k) => !this.pieces.has(k)), most = gone.length ? 9 : 4;
+    if (gone.length && this.making && !gone.includes(this.making.key)) { if (this.pieces.has(this.making.key)) this.late.add(this.making.key); this.making = null; }
+    do {
+      if (!this.making) {
+        const key = gone.find((k) => !this.pieces.has(k)) ?? [...this.late].find((k) => k.startsWith(v)) ?? this.near(LEAST * this.dpr).find((k) => !this.pieces.has(k)); if (!key) break;
+        this.late.delete(key); const [cx, cy] = key.slice(3).split(',').map(Number); this.making = { key, go: paints(s, v, cx, cy, this.season) };
+      }
+      const m = this.making.go.next(); if (m.done) { this.pieces.set(this.making.key, m.value); this.making = null; }
+    } while (performance.now() - t0 < most);
+  }
+  /** The pieces of ground that are seen at a scale, from the middle outwards. */
+  private near(zoom: number): string[] {
+    const v = this.cam.view, iso = v === 'iso', w = iso ? PIECE_W : 256, h = iso ? PIECE_H : 256, [mx, my] = project(v, this.cam.x, this.cam.y), a = this.cam.w / zoom / 2, b = this.cam.h / zoom / 2 + 14, l: [number, string][] = [];
+    for (let cy = 0; cy < N / CHUNK; cy++) for (let cx = 0; cx < N / CHUNK; cx++) { const [x, y] = pieceAt(v, cx, cy); if (x < mx + a && x + w > mx - a && y < my + b && y + h > my - b) l.push([Math.abs(x + w / 2 - mx) + Math.abs(y + h / 2 - my), `${v}${cx},${cy}`]); }
+    return l.sort((p, q) => p[0] - q[0]).map((q) => q[1]);
   }
   /** A drop inside the walls that asks for a fence: 1 to the east, 2 to the south. */
   private edge(s: State, i: number): number {
@@ -127,21 +148,23 @@ export class Renderer {
   private place(s: State, m: { id: number; x: number; y: number }, k: number): [number, number] { const o = this.was.get(m.id); return o && Math.abs(o[0] - m.x) + Math.abs(o[1] - m.y) < 2 ? [o[0] + (m.x - o[0]) * k, o[1] + (m.y - o[1]) * k] : [m.x, m.y]; }
 
   draw(s: State, k: number, now: number, look: Look) {
-    const t0 = performance.now(), g = this.ctx, cam = this.cam, v = cam.view, iso = v === 'iso', Z = cam.zoom, L = cam.left, T = cam.top;
-    this.sync(s);
+    const t0 = performance.now(), cam = this.cam, v = cam.view, iso = v === 'iso', Z = cam.zoom, L = Math.floor(cam.left), T = Math.floor(cam.top), W = Math.ceil(cam.w / Z) + 2, H = Math.ceil(cam.h / Z) + 2;
+    // A little larger than needed and never made again for a pixel: while zooming this changes at every frame.
+    if (this.world.width < W || this.world.height < H || this.world.width > W * 2.5 + 512) { this.world.width = Math.ceil(W / 128 + 0.5) * 128; this.world.height = Math.ceil(H / 128 + 0.5) * 128; }
+    let g = (this.ctx = this.pix); this.sync(s);
     g.imageSmoothingEnabled = false;
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    g.fillStyle = '#1B6D8A'; g.fillRect(0, 0, cam.w, cam.h);
-    g.setTransform(Z, 0, 0, Z, -L * Z, -T * Z);
-    const R = L + cam.w / Z, B = T + cam.h / Z, on = (x: number, y: number, m = 40) => x > L - m && x < R + m && y > T - m && y < B + m + (iso ? 60 : 0);
+    g.fillStyle = '#1B6D8A'; g.fillRect(0, 0, W, H);
+    g.setTransform(1, 0, 0, 1, -L, -T);
+    const R = L + W, B = T + H, on = (x: number, y: number, m = 40) => x > L - m && x < R + m && y > T - m && y < B + m + (iso ? 60 : 0);
     // ---- Ground
     const pw = iso ? PIECE_W : 256, ph = iso ? PIECE_H : 256, C8 = N / CHUNK;
     for (let d = 0; d < C8 * 2; d++) for (let cx = 0; cx < C8; cx++) {
       const cy = d - cx; if (cy < 0 || cy >= C8) continue;
       const [x, y] = pieceAt(v, cx, cy); if (x > R || y > B || x + pw < L || y + ph < T) continue;
-      const key = `${v}${cx},${cy}`; let p = this.pieces.get(key);
-      if (!p) { p = piece(s, v, cx, cy, this.season); this.pieces.set(key, p); }
-      g.drawImage(p, x, y);
+      const p = this.pieces.get(`${v}${cx},${cy}`); if (p) { g.drawImage(p, x, y); continue; }
+      // Not painted yet: its tone, for the moment it takes.
+      const i = at(cx * CHUNK + CHUNK / 2, cy * CHUNK + CHUNK / 2), [a, b] = project(v, cx * CHUNK, cy * CHUNK, s.elev[i]); g.fillStyle = s.ground[i] >= CANAL ? '#20809A' : (s.life[i] & 7) > 1 ? '#8AA54C' : '#7D756B'; if (iso) { g.beginPath(); g.moveTo(a, b - 8); g.lineTo(a + 256, b + 120); g.lineTo(a, b + 248); g.lineTo(a - 256, b + 120); g.fill(); } else g.fillRect(x, y, pw, ph);
     }
     // ---- Visible tiles: water that moves, and whatever the overlay says
     const [cxt, cyt] = [Math.round(cam.x), Math.round(cam.y)], span = iso ? Math.ceil(Math.max(cam.w / Z / 32 + cam.h / Z / 16, 4)) + 8 : Math.ceil(Math.max(cam.w, cam.h) / Z / 32) + 3, beat = Math.floor(now / 420);
@@ -292,7 +315,7 @@ export class Renderer {
 
     // ---- Light and weather
     if (night > 0 || s.storm > 0) {
-      g.globalCompositeOperation = 'multiply'; g.fillStyle = s.storm > 0 && night < 0.6 ? '#9FB0C0' : '#5B6CA6'; g.globalAlpha = s.storm > 0 ? Math.max(0.7, night * 0.8) : night * 0.8; g.fillRect(L, T, cam.w / Z + 1, cam.h / Z + 1); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = s.storm > 0 && night < 0.6 ? '#9FB0C0' : '#5B6CA6'; g.globalAlpha = s.storm > 0 ? Math.max(0.7, night * 0.8) : night * 0.8; g.fillRect(L, T, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       const live = !s.blackout && s.grid.ratio > 0.25;
       if (live) for (const [i, x, y] of lights) g.drawImage(i, x, y);
       // Lamps along the roads
@@ -303,6 +326,8 @@ export class Renderer {
       for (let i = 0; i < (snow ? 60 : 150); i++) { const w = cam.w / Z, h = cam.h / Z, sp = snow ? 14 : 260, x = (hash(i, 1, 5) * w + (snow ? Math.sin(now / 900 + i) * 6 : -now / 9)) % w, y = (hash(i, 2, 5) * h + (now / 1000) * sp) % h; g.fillRect(Math.round(L + (x < 0 ? x + w : x)), Math.round(T + y), 1, snow ? 1 : 5); }
       g.globalAlpha = 1;
     }
+    // ---- The world to the screen, and on top of it everything that is read
+    g = this.ctx = this.out; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = Z < 2 && Z % 1 > 0; g.drawImage(this.world, 0, 0, W, H, (L - cam.left) * Z, (T - cam.top) * Z, W * Z, H * Z); g.imageSmoothingEnabled = false;
     this.words(s, k); this.counts(s, look.pick);
     if (look.overlay === 'memory' || look.overlay === 'drift' || look.overlay === 'soil' || look.overlay === 'reach' || look.overlay === 'fever') { g.setTransform(1, 0, 0, 1, 0, 0); g.font = `700 ${14 * this.dpr}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; this.named = plates(g, look.overlay === 'fever' ? this.sick(s) : look.overlay === 'reach' ? districts(s).list.map((d) => ({ name: plate(d), color: d.n && left(d) < LOW ? '#FF9A73' : '#A5D96F', at: this.banner(s, at(d.b.x, d.b.y)), type: 'building' as const, id: d.b.id })) : look.overlay === 'soil' ? s.buildings.filter(isField).map((b) => { const c = cropOf(b), f = foulOf(s, b); return { name: f > 35 ? `${c.name}, sucia` : `${c.name} ${Math.round(richOf(s, b))} %`, color: f > 35 ? '#E2A5F2' : c.color, at: this.banner(s, at(b.x, b.y)), type: 'building' as const, id: b.id }; }) : look.overlay === 'memory' ? s.tales.filter((t) => up(s, t)).map((t) => ({ name: t.name, color: BRASS, at: this.banner(s, t.plate!), type: 'tale' as Plate['type'], id: t.id })).concat(scars(s).map((q) => ({ name: q.name, color: TINT[q.kind], at: this.banner(s, q.stone ?? at(Math.round(q.x), Math.round(q.y))), type: 'scar', id: q.id }))) : s.buildings.filter((b) => turned_(b) || turning(b)).sort((a, b) => +!!turned_(b) - +!!turned_(a)).map((b) => { const d = driftOf(b.drift!.id); return { name: turned_(b) ? d.name : `${d.name} ${Math.round(b.drift!.k * 100)} %`, color: d.color, at: this.banner(s, at(b.x, b.y)), type: 'building', id: b.id }; }), this.dpr); g.textBaseline = 'alphabetic'; } else this.named = [];
     if (s.tick - s.alarm < 40 && s.alarm && s.foes.length) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5 * (0.5 + 0.5 * Math.sin(now / 120)); g.strokeStyle = '#E8442A'; g.lineWidth = 8 * this.dpr; g.strokeRect(0, 0, cam.w, cam.h); g.globalAlpha = 1; }

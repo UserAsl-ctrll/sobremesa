@@ -414,7 +414,7 @@ export class UI {
 
   // ---------------------------------------------------------------- Fingers, mouse and keys
   private listen() {
-    const el = this.r.el, cam = this.r.cam, held = new Map<number, { x: number; y: number }>(); let moved = 0, two = 0, last = 0, paint = false;
+    const el = this.r.el, cam = this.r.cam, held = this.held; let moved = 0, two = 0, last = 0, paint = false;
     const spot = (e: { clientX: number; clientY: number }) => { const b = el.getBoundingClientRect(); return { x: (e.clientX - b.left) * this.r.dpr, y: (e.clientY - b.top) * this.r.dpr }; };
     document.addEventListener('click', (e) => { wake(); const b = (e.target as HTMLElement).closest?.('[data-a]') as HTMLButtonElement | null; if (b && b.tagName === 'BUTTON' && !b.disabled) this.act(b.dataset.a!, b.dataset.v ?? ''); });
     document.addEventListener('input', (e) => {
@@ -426,14 +426,14 @@ export class UI {
     document.addEventListener('change', (e) => { if ((e.target as HTMLInputElement).type === 'range') { (e.target as HTMLElement).blur(); this.draw(true); } });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
-      wake(); el.setPointerCapture(e.pointerId); held.set(e.pointerId, spot(e)); cam.go = null; cam.vx = cam.vy = 0; this.follow = 0; if (held.size === 1) moved = 0; last = performance.now();
+      wake(); el.setPointerCapture(e.pointerId); held.set(e.pointerId, spot(e)); cam.go = cam.to = null; cam.vx = cam.vy = 0; this.follow = 0; if (held.size === 1) moved = 0; last = performance.now();
       if (held.size === 2) { const [a, b] = [...held.values()]; two = Math.hypot(a.x - b.x, a.y - b.y); paint = false; this.line = -1; moved = 99; return; }
       paint = this.tool.t !== 'none' && this.tool.t !== 'build' && e.button === 0; const p = spot(e), i = cam.pick(this.s, p.x, p.y); if (this.tool.t !== 'none') this.hover = i; if (paint) this.line = i;
     });
     el.addEventListener('pointermove', (e) => {
       const p = spot(e), o = held.get(e.pointerId); if (!o) { if (this.tool.t !== 'none') this.hover = cam.pick(this.s, p.x, p.y); return; }
       const dx = p.x - o.x, dy = p.y - o.y; held.set(e.pointerId, p); moved += Math.hypot(dx, dy) / this.r.dpr;
-      if (held.size === 2) { const [a, b] = [...held.values()], d = Math.hypot(a.x - b.x, a.y - b.y); cam.pan(-dx / 2, -dy / 2); if (d / two > 1.28 || d / two < 0.78) { cam.zoomAt(cam.zoom + (d > two ? 1 : -1), (a.x + b.x) / 2, (a.y + b.y) / 2); two = d; } return; }
+      if (held.size === 2) { const [a, b] = [...held.values()], d = Math.hypot(a.x - b.x, a.y - b.y); cam.pan(-dx / 2, -dy / 2); if (d > 20 && two > 20) cam.zoomAt((cam.zoom * d) / two, (a.x + b.x) / 2, (a.y + b.y) / 2); two = d; return; }
       if (paint) { const i = cam.pick(this.s, p.x, p.y); if (i >= 0) this.hover = i; return; }
       if (moved < 6) return; const now = performance.now(), dt = Math.max(8, now - last) / 1000; last = now; cam.pan(-dx, -dy); cam.vx = cam.vx * 0.6 - (dx / dt) * 0.4; cam.vy = cam.vy * 0.6 - (dy / dt) * 0.4;
     });
@@ -448,7 +448,7 @@ export class UI {
       const h = this.r.hit(this.s, p.x, p.y); this.choosePick(h); if (h) play('tap'); this.draw(true);
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    let wheel = 0; el.addEventListener('wheel', (e) => { e.preventDefault(); const p = spot(e); if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { cam.pan(e.deltaX * this.r.dpr, e.deltaY * this.r.dpr); return; } wheel += e.deltaY; if (Math.abs(wheel) > (e.ctrlKey ? 12 : 60)) { cam.zoomAt(cam.zoom - Math.sign(wheel), p.x, p.y); wheel = 0; } }, { passive: false });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); const p = spot(e); if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { cam.pan(e.deltaX * this.r.dpr, e.deltaY * this.r.dpr); return; } cam.ease(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.0025)), p.x, p.y); }, { passive: false });
     addEventListener('keydown', (e) => {
       const f = e.target as HTMLElement; if (/INPUT|TEXTAREA/.test(f.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase(), ui = f.closest?.('#side,#pal,#mid,#bar,#top,#tip');
@@ -459,12 +459,14 @@ export class UI {
       else if (k === '1' || k === '2' || k === '3') this.act('speed', ['1', '2', '5'][+k - 1]);
       else if (k === 'b') this.act('make', '0'); else if (k === 'r') this.act('turn', '');
       else if (k === 'escape') { if (this.tool.t !== 'none' || this.menu) { this.tool = { t: 'none' }; this.menu = ''; if (this.panel === 'zones') this.panel = null; this.draw(true); } else this.act('close', ''); (document.activeElement as HTMLElement)?.blur?.(); }
-      else if (k === '+' || k === '=') cam.zoomAt(cam.zoom + 1, cam.w / 2, cam.h / 2); else if (k === '-') cam.zoomAt(cam.zoom - 1, cam.w / 2, cam.h / 2);
+      else if (k === '+' || k === '=') cam.ease(1.3, cam.w / 2, cam.h / 2); else if (k === '-') cam.ease(1 / 1.3, cam.w / 2, cam.h / 2);
       else this.keys.add(k);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => this.keys.clear());
   }
   keys = new Set<string>();
+  /** The fingers on the map. */
+  held = new Map<number, { x: number; y: number }>();
   /** Keys that move the map while held, and following someone. */
   steer(dt: number) {
     const k = this.keys, v = 620 * this.r.dpr * dt, x = +(k.has('d') || k.has('arrowright')) - +(k.has('a') || k.has('arrowleft')), y = +(k.has('s') || k.has('arrowdown')) - +(k.has('w') || k.has('arrowup'));

@@ -26,6 +26,11 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 
 **Añadir un edificio:** una entrada en `KIND` (`data.ts`) y un dibujo en `models.ts`. Los menús, el transporte y las averías salen solos.
 
+## Cómo se pinta
+
+El mundo se pinta una vez, píxel a píxel, en un lienzo pequeño, y luego se amplía de un golpe (`draw.ts`). Por eso el zoom admite cualquier escala y sigue a los dedos. Los letreros van después, a la nitidez de la pantalla.
+El suelo se prepara a ratos cortos en cada fotograma: primero lo que falta a la vista, luego lo que ha cambiado y luego lo que se vería al alejarse. Nada se pinta entero de golpe, salvo al abrir una ciudad.
+
 ## Lo que siempre se cumple
 
 - **Nada aparece ni desaparece.** Por cada recurso: al empezar + hecho − gastado = lo que hay en almacenes, obras y manos. Lo mismo con el dinero. Lo comprueba una prueba con órdenes al azar.
