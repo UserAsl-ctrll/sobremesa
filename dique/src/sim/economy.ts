@@ -11,6 +11,7 @@ import { rule } from './rules.ts';
 import { REACH, WET, basin, depthAt, millOf, waterOf } from './hydro.ts';
 import { harvest, spoil, tainted } from './soil.ts';
 import { LEND, holds, larder } from './thirst.ts';
+import { aim, haste } from './supply.ts';
 import { plea, townOf, wanted } from './trade.ts';
 
 export const runs = (b: Building) => b.tier > 0 && b.mode === 'on';
@@ -185,10 +186,10 @@ export const vends = (s: State, b: Building, r: Res) => !!KIND[b.kind].sells?.in
 export const stored = (b: Building) => Object.values(b.stock).reduce((n, v) => n + v, 0);
 
 export function needs(s: State, bk = books(s)): Need[] {
-  const l: Need[] = [], want = (b: Building, res: Res, goal: number, urg: number, only?: 'makers', site = false) => {
+  const l: Need[] = [], want = (b: Building, res: Res, goal: number, urg: number, only?: 'makers', site = false, rush = 0) => {
     // A shop half full can wait; the last sack of a site cannot, or it would never be finished.
     const have = site ? has(b.site!.got, res) : has(b.stock, res), n = Math.floor(goal - have - (bk.inc.get(key(b.id, res)) ?? 0));
-    if (n >= 1) l.push({ b, res, n, urg: site ? urg : urg * (0.35 + 0.65 * (n / goal)), only });
+    if (n >= 1) l.push({ b, res, n, urg: site ? urg : urg * (0.35 + 0.65 * (n / goal)) + rush * (n / goal), only });
   };
   for (const b of s.buildings) {
     if (b.mode === 'quarantine') continue;
@@ -197,8 +198,8 @@ export function needs(s: State, bk = books(s)): Need[] {
     const k = KIND[b.kind];
     for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if ((q === k.recipes![0] || b.kind === 'digester') && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * (b.kind === 'bakery' ? 10 : 5)), b.kind === 'bakery' || b.kind === 'purifier' || b.kind === 'clinic' ? 1.35 : 1);
     // Nobody crosses the city for three litres: a cistern waits for a full load.
-    if (b.kind === 'cistern') { if (holds(b) - has(b.stock, 'water') >= 10) want(b, 'water', holds(b), 0.8, 'makers'); want(b, 'meals', larder(s, b), 1.3); }
-    for (const r of k.sells ?? []) if (!produces(b, r)) want(b, r, GOAL, r === 'rations' ? 0.3 : 1.3);
+    if (b.kind === 'cistern') { if ((b.folk ?? 0) > 1 && has(b.stock, 'water') < aim(s, b)) want(b, 'water', aim(s, b), 1.3, undefined, false, haste(s, b)); else if (holds(b) - has(b.stock, 'water') >= 10) want(b, 'water', holds(b), 0.8, 'makers'); want(b, 'meals', larder(s, b), 1.3); }
+    for (const r of k.sells ?? []) if (!produces(b, r)) want(b, r, r === 'rations' ? GOAL : aim(s, b), r === 'rations' ? 0.3 : 1.3, undefined, false, r === 'rations' ? 0 : haste(s, b));
     if (b.kind === 'tower') want(b, 'ammo', 14, 0.9);
     if (b.kind === 'command') { want(b, 'rations', 20, 0.4); want(b, 'parts', 12, 0.35); }
     // A dock only asks for what a barge is going to take away.

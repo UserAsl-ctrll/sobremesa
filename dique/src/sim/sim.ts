@@ -24,6 +24,7 @@ import { CHARTERS, LAWS, rule } from './rules.ts';
 import { found, upstream } from './rival.ts';
 import { company } from './corp.ts';
 import { cannotPlant, gather, grow, tend } from './green.ts';
+import { supplies } from './supply.ts';
 import { firstSoil, soils } from './soil.ts';
 import { firstLife } from './valley.ts';
 import { route } from './path.ts';
@@ -45,6 +46,7 @@ export function step(s: State) {
   if (t % 30 === 15) rumors(s);
   if (t % 150 === 75) drifts(s);
   if (t % 150 === 0) soils(s);
+  if (t % 120 === 90) supplies(s);
   // The city upriver has land of its own, and nobody looks at it closely enough.
   if (s.towns.length) { if (t % 60 === 0) grow(s); if (t % 120 === 60) tend(s); }
   if (t % 30 === 0) { rains(s); staff(s); health(s); wear(s); passAway(s); }

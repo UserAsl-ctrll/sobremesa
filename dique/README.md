@@ -262,6 +262,17 @@ Midiéndolo apareció un fallo viejo que mató a una ciudad entera: un montón d
 - **Fuera de los campos** el humo mancha y ahí no agarra casi nada. Lo vivo limpia y da fuerza. Una riada deja barro muy bueno, o lodo si se había vertido.
 - La tierra muy fuerte se ve en el mapa como tierra labrada (`FERTILE`), y deja de verse cuando se cansa.
 
+## Dónde compra la gente
+
+`supply.ts`. Cada tienda con agua tiene su gente: quienes la tienen más cerca **andando**, rodeando muros y pasando puentes (`spread`, en `path.ts`).
+
+- **`survey`** mira la ciudad: cuánta gente tiene cada tienda, cuánto tarda quien vive más lejos y para cuánto queda. La ficha, la lista de Transporte, el mapa «Tiendas» y el aviso salen de ahí.
+- **`supplies`**, cada 120 pasos, deja escrito en la partida lo que usan las reglas: `b.folk` (gente por tienda) y `c.away` (lo lejos que queda cada persona). Así una partida guardada sigue exactamente igual.
+- **Reparto:** una tienda pide agua y comida para un día de su gente (`aim`) y corre más prisa cuanta más tenga (`haste`). `s.first` es la que se sirve antes que ninguna otra; se quita sola al llenarse.
+- **Quien va lejos lleva algo encima** (`flask`, `snack`): si vive o trabaja lejos, si ha andado mucho para comprar o si sale a una obra apartada. No vacían una tienda para eso.
+- **Un depósito es tienda solo si no hay otra cerca** (`sole`). Al lado de una tienda, guarda lo que sobra.
+- **Eligen por el camino, no en línea recta** (`shops`, en `agents.ts`), y si la tienda se queda sin nada mientras van, cambian de idea. Esconderse de un ataque termina donde empieza la sed.
+
 ## Edificios que cambian
 
 Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.

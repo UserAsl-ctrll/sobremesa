@@ -1,4 +1,5 @@
 /** Says what is wrong, where it starts and what to do about it. It only reads. */
+import { districts, left as lasts, starved } from './supply.ts';
 import { asking, suits } from './soil.ts';
 import { dryside, forecast, isCistern, sluices } from './thirst.ts';
 import { DAY, KIND, RES_INFO, SEASON_DAYS, TOPICS, UNREST, VITAL, WALLS, type Kind, type Recipe, type Res, male, the } from './data.ts';
@@ -27,7 +28,7 @@ import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, total, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `set${string}` | 'sow'; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `set${string}` | 'sow' | 'first'; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -120,11 +121,12 @@ export function tips(s: State): Tip[] {
   const tanks = s.buildings.filter((b) => b.kind === 'cistern').length, brim = s.buildings.filter((b) => b.kind === 'purifier' && b.tier > 0).every((b) => has(b.stock, 'water') > 24), summer = seasonOf(s) === 0 && ((s.tick / DAY) % SEASON_DAYS) > SEASON_DAYS - 3;
   if (tanks < Math.ceil(s.citizens.length / 25) && (brim || summer) && s.tick > DAY && count(s, 'purifier')) add({ id: `tank${tanks}${summer}`, urg: summer ? 58.4 : 51, text: summer ? `El verano llega en ${hours(SEASON_DAYS - ((s.tick / DAY) % SEASON_DAYS))}, y con él baja el canal. Hay agua para ${hours(wd)}` : 'La depuradora se para: no cabe más agua limpia', do: 'Depósito', build: 'cistern' });
   const side = dryside(s); if (side) add({ id: `side${side.home.id}`, urg: s.omen ? 72.8 : 58.5, text: `${side.n === 1 ? 'Una persona vive' : `${side.n} personas viven`} fuera del muro. Con las puertas cerradas no tienen agua ni comida`, do: 'Depósito allí', build: 'cistern', x: side.home.x, y: side.home.y });
-  const out = remote(s);
-  if (out) {
+  const thin = starved(s); if (thin && !s.first && wd > 0.8 && s.tick > DAY / 2) add({ id: `thin${thin.b.id}`, urg: 73, text: `A ${thin.n} personas les queda ${thin.food >= 0 && thin.food < thin.water ? 'comida' : 'agua'} para ${lasts(thin) < 0.04 ? 'nada' : hours(lasts(thin))} en su ${KIND[thin.b.kind].name.toLowerCase()}. En otras tiendas hay`, do: 'Llevar allí primero', order: 'first', see: thin.b.id });
+  const out = districts(s).worst;
+  if (out && out.walk > DAY / 3) {
     // With a dock close by, a barge does it and no new shop is needed.
     const pier = docks(s).find((d) => Math.abs(d.x - out.home.x) + Math.abs(d.y - out.home.y) < 16), g = pier && s.barges.find((q) => q.stops.some((t) => t.dock === pier.id));
-    add({ id: `far${out.home.id}${!!g}`, urg: 57, text: `${out.n} personas viven a ${out.d} casillas del agua. Alguien no llegará`, ...(g ? { do: 'Llevársela en barcaza', order: 'ferry' as const, barge: g.id } : { do: 'Un mercado allí', build: 'market' as const }), x: out.home.x, y: out.home.y });
+    add({ id: `far${out.home.id}${!!g}`, urg: 57, text: `${out.n === 1 ? 'Una persona tarda' : `${out.n} personas tardan`} ${hours(out.walk / DAY)} en llegar al agua`, ...(g ? { do: 'Llevársela en barcaza', order: 'ferry' as const, barge: g.id } : { do: 'Un mercado allí', build: 'market' as const }), x: out.home.x, y: out.home.y });
   }
   // The villages: who asks, who is on the way, and what a friend can see from up there.
   for (const t of s.towns) if (t.ask) {
@@ -168,16 +170,6 @@ export function tips(s: State): Tip[] {
   const none = s.buildings.filter((b) => b.why === 'Sin nadie' && b.staff === 0).length;
   if (none > 1) add({ id: 'hands', urg: 38, text: `${none} edificios sin nadie dentro`, do: 'Repartir manos', panel: 'people' });
   return l.sort((a, b) => b.urg - a.urg);
-}
-
-/** The home that is worst placed to buy water, if it is a real walk. */
-function remote(s: State): { home: Building; n: number; d: number } | null {
-  const shops = s.buildings.filter((b) => vends(s, b, 'water') || isCistern(b)); let top: { home: Building; n: number; d: number } | null = null;
-  for (const home of s.buildings) if (KIND[home.kind].beds && home.tier > 0) {
-    const d = Math.min(...shops.map((b) => Math.abs(b.x - home.x) + Math.abs(b.y - home.y))), n = s.citizens.filter((c) => c.home === home.id).length;
-    if (n && d > 30 && d < 999 && d > (top?.d ?? 0)) top = { home, n, d };
-  }
-  return top;
 }
 
 /** A first path, for whoever has just arrived. Each one is done when the world says so, however you got there. */

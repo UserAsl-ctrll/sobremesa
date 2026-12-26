@@ -33,7 +33,7 @@ function advice(s: State) {
   for (const t of tips(s)) {
     if (t.order === 'spill') s.canal.gate = [2, 2, 2, 2]; else if (t.order === 'bridge') rebridge(s); else if (t.order === 'raise') raise(s, t.fell!); else if (t.order === 'mend') mend(s);
     else if (t.order === 'pin') { const b = get(s, t.see!); if (b) b.pin = true; } else if (t.order === 'close') shutAll(s);
-    else if (t.order === 'open') { for (let i = 0; i < s.gate.length; i++) if (s.gate[i]) s.gate[i] = 1; } else if (t.order?.startsWith('set')) turnTo(s, t.order); else if (t.order === 'sow') sowAll(s);
+    else if (t.order === 'open') { for (let i = 0; i < s.gate.length; i++) if (s.gate[i]) s.gate[i] = 1; } else if (t.order?.startsWith('set')) turnTo(s, t.order); else if (t.order === 'sow') sowAll(s); else if (t.order === 'first') s.first = t.see!;
     // What is good stays; what is not, goes, if there is anything to do it with.
     if (t.id.startsWith('turn')) { const b = get(s, t.see!); if (b && (turned(b)?.good || cure(s, b))) embrace(s, b); }
     if (t.scar) { if (t.id.startsWith('loss')) honour(s, t.scar); else strengthen(s, t.scar); }

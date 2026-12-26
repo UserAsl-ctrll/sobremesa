@@ -54,7 +54,7 @@ export function climb(s: State, a: number, b: number): number { return Math.abs(
 
 /** Whether a building here would leave a corner nobody can get out of, or a house, its own or a neighbour's, with no way in. */
 export function boxes(s: State, x: number, y: number, w: number, h: number): boolean {
-  const inn = (i: number) => X(i) >= x && X(i) < x + w && Y(i) >= y && Y(i) < y + h, free = (i: number) => !inn(i) && cost(s, i, 'person') < Infinity, ok = new Set<number>();
+  const inn = (i: number) => X(i) >= x && X(i) < x + w && Y(i) >= y && Y(i) < y + h, free = (i: number) => i >= 0 && i < N * N && !inn(i) && cost(s, i, 'person') < Infinity, ok = new Set<number>();
   for (let v = y - 1; v <= y + h; v++) for (let u = x - 1; u <= x + w; u++) {
     const from = at(u, v); if (!inside(u, v) || !free(from) || ok.has(from)) continue;
     const seen = new Set([from]), go = [from];
@@ -70,6 +70,22 @@ export function boxes(s: State, x: number, y: number, w: number, h: number): boo
     if (!door) return true;
   }
   return false;
+}
+/** From every tile to the closest of these places, on foot: how long it takes, in ticks (-1, no way), and which one it is. */
+export function spread(s: State, l: { x: number; y: number; w: number; h: number }[]): { t: Float32Array; who: Int16Array } {
+  const t = new Float32Array(N * N).fill(-1), who = new Int16Array(N * N).fill(-1), season = SEASONS[seasonOf(s)], mud = Math.sqrt(season.mud), step = (i: number) => (s.road[i] < 2 ? mud : 1) / ROADS[Math.min(s.road[i], 5)].speed;
+  run++; heap.length = 0; const open = (i: number, v: number, q: number) => { if (stamp[i] === run && g[i] <= v + 1e-6) return; g[i] = v; stamp[i] = run; key[i] = v; who[i] = q; push(i); };
+  l.forEach((b, q) => { for (let k = 0; k < b.w; k++) for (const y of [b.y - 1, b.y + b.h]) if (inside(b.x + k, y) && cost(s, at(b.x + k, y), 'person', season) < Infinity) open(at(b.x + k, y), 0, q); for (let k = 0; k < b.h; k++) for (const x of [b.x - 1, b.x + b.w]) if (inside(x, b.y + k) && cost(s, at(x, b.y + k), 'person', season) < Infinity) open(at(x, b.y + k), 0, q); });
+  while (heap.length) {
+    const i = pop(); if (t[i] >= 0) continue; t[i] = g[i]; const u = X(i), v = Y(i);
+    for (let k = 0; k < 8; k++) {
+      const a = u + DX[k], b = v + DY[k]; if (!inside(a, b)) continue; const j = at(a, b); if (t[j] >= 0 || cost(s, j, 'person', season) === Infinity) continue;
+      if (climb(s, i, j) > 2 && !(climb(s, i, j) < 6 && k < 4 && (s.road[i] === 5 || s.road[j] === 5))) continue;
+      if (k > 3 && (cost(s, at(a, v), 'person', season) === Infinity || cost(s, at(u, b), 'person', season) === Infinity)) continue;
+      open(j, g[i] + (k > 3 ? 1.414 : 1) * step(j), who[i]);
+    }
+  }
+  return { t, who };
 }
 /** From (sx, sy) to any tile touching the rectangle. With `into`, to the tile itself. Null when there is no way. */
 export function route(s: State, sx: number, sy: number, x: number, y: number, w: number, h: number, who: Walker = 'person', into = false): number[] | null {

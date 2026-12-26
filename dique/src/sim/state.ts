@@ -14,6 +14,8 @@ export interface Building {
   floor: number;
   /** Repair this one first. */
   pin: boolean;
+  /** How many people buy here. */
+  folk?: number;
   /** Since when it has spores, and how many weavers its filter will still stop. */
   spore?: number; filter?: number;
   recipe: number; cycle: number; eff: number; power: number; present: number; staff: number; why: string;
@@ -44,6 +46,8 @@ export interface Citizen extends Mover {
   /** Until when a past fever protects them. */
   immune: number;
   memory: Memory[]; act: Act; target: number; until: number; wait: number; grief: number;
+  /** Ticks on foot from home or work to the closest shop, what they carry on them, and when they last got ready to go far. */
+  away?: number; flask?: number; snack?: number; trip?: number;
   /** The group this person stands with, or 0. */
   group: number;
   /** The barge they guard, while on board. */
@@ -114,6 +118,8 @@ export interface State {
   side: number; news: number;
   /** When raiders may come again, when a storm seen coming will break (0 if none), and whether the barges keep to the coast. */
   prowl: number; front: number; harbor: boolean;
+  /** The shop that haulers serve before any other, or 0. */
+  first?: number;
   storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number; /** Where the wall was last hit. */ at?: number } | null;
   /** The next raid, once the signs show: what comes, from where and when. */
   omen: { at: number; side: number; list: string[] } | null;

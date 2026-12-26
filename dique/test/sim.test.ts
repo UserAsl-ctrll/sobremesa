@@ -41,9 +41,9 @@ test('nothing appears or vanishes: goods and money add up, whatever the player d
     books(s);
   }
 });
-test('left alone it holds a week; it does not hold forever', () => {
+test('left alone it holds its first days; by day 25 it is in trouble', () => {
   let alive = 0, hurt = 0;
-  for (const seed of [2, 7, 9, 21]) { const s = run(newWorld(seed), DAY * 5); alive += +(s.citizens.length >= 26 && s.legitimacy > 60); run(s, DAY * 11); hurt += +(s.dead > 0 || s.unrest.stage > 0); }
+  for (const seed of [2, 7, 9, 21]) { const s = run(newWorld(seed), DAY * 5); alive += +(s.citizens.length >= 26 && s.legitimacy > 60); run(s, DAY * 20); hurt += +(s.dead > 0 || s.unrest.stage > 0); }
   assert.ok(alive >= 4, `solo ${alive} de 4 llegan bien al día 6`); assert.ok(hurt >= 3, `${hurt} de 4 sufren si nadie manda`);
 });
 test('a closed gate stops people and an open one does not; a bridge crosses the canal', () => {
