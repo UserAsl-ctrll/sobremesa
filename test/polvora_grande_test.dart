@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_reglas.dart';
+import 'package:sobremesa/polvora_sprites.dart';
+import 'package:sobremesa/polvora_escena.dart';
 
 import 'ayuda.dart';
 
@@ -240,11 +242,27 @@ void main() {
       expect(clave('muro0'), findsOneWidget);
     });
 
-    testWidgets('con sitio, las casillas son más altas que anchas, y el dedo sigue cayendo donde toca', (t) async {
+    testWidgets('la cara de un forzudo cuenta su situación', (t) async {
+      final g = Partida.grande(personas: 1, semilla: 1, partes: Parte.grande(0))..arena = Arena.dibujada(['r.......', _nada, _nada, _nada, _nada, 't..T....', _nada, 'P......R'], partes: Parte.grande(0));
+      await pon(t, (m) => app(PolvoraJuego(partida: g, memoria: m, clave: 'polvora_grande')));
+      TableroPintor pintor() => t.widget<TableroTactil>(find.byType(TableroTactil)).pintor;
+      // Los dos se amenazan. Al elegir la torre, ella se enfada y la rival se asusta.
+      expect((pintor().gesto(0), pintor().gesto(63)), (Gesto.normal, Gesto.normal));
+      await toca(t, 'c43');
+      expect((pintor().gesto(43), pintor().gesto(40)), (Gesto.fiero, Gesto.miedo));
+      // La cara cabe en todas, con cualquier gesto.
+      for (final f in Ficha.values) {
+        for (final x in Gesto.values) {
+          expect(Estampas.pieza(codigo(1, f), gesto: x).height, 20);
+        }
+      }
+    });
+
+    testWidgets('las casillas son cuadradas y el dedo cae donde toca', (t) async {
       final g = Partida.grande(personas: 1, semilla: 4, partes: Parte.grande(0));
       await pon(t, (m) => app(PolvoraJuego(partida: g, memoria: m, clave: 'polvora_grande')));
       final c = t.getSize(clave('c52'));
-      expect(c.height, greaterThan(c.width * 1.1));
+      expect(c.height, c.width);
       final e = t.widget<TableroTactil>(find.byType(TableroTactil)).escena, dedo = await t.startGesture(t.getCenter(clave('c52')));
       for (final i in [44, 36]) {
         await dedo.moveTo(t.getCenter(clave('c$i')));

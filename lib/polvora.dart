@@ -172,7 +172,7 @@ class _ReglamentoState extends State<_Reglamento> {
 }
 
 /// Rojo que se lee sobre la noche.
-const _alerta = Color(0xFFFF8A8F);
+const _alerta = Color(0xFFFF1F4F);
 
 bool Function(Arena, int) _llevo(bool Function(int) f) => (a, b) => a.tab.any((c) => esPieza(c) && bandoDe(c) == b && f(c));
 const _nombresDuo = ['Marfil', 'Medianoche'];
@@ -264,7 +264,7 @@ Future<bool?> _preguntaSeguir(BuildContext context, Partida antes) => showModalB
     );
 
 class _Caja extends StatelessWidget {
-  const _Caja({required this.child, this.borde = const Color(0xFF454D96), this.margen = 10});
+  const _Caja({required this.child, this.borde = const Color(0xFF5A5480), this.margen = 10});
   final Widget child;
   final Color borde;
   final double margen;
@@ -1243,7 +1243,7 @@ class _SorteoState extends State<_Sorteo> with SingleTickerProviderStateMixin {
 
   late final _tiras = [
     [for (final x in Terreno.values) Estampas.de(_dibujoTerreno[x.index])],
-    [for (final x in Ficha.values) Estampas.de(x.name)],
+    [for (final x in Ficha.values) Estampas.pieza(codigo(0, x))],
     [if (widget.p.destino.ley == null) Estampas.de('navaja') else for (final x in Ley.values) Estampas.de(x.name)],
   ];
 
@@ -1325,28 +1325,26 @@ class TableroTactil extends StatelessWidget {
   /// Lo que se ve encima del tablero cuando sobra sitio.
   final WidgetBuilder? galeria;
 
-  /// Si sobra alto, las casillas lo aprovechan: a lo ancho el tablero ya ocupa todo el móvil. Así las piezas no se tapan.
-  static const alta = 1.2;
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, k) {
-        final a = arena, cabe = k.maxHeight / (a.alto + .4), u = min(k.maxWidth / a.ancho, cabe).floorToDouble(), v = min(u * alta, cabe).floorToDouble(), sobra = k.maxHeight - v * (a.alto + .4);
+        final a = arena, cabe = k.maxHeight / (a.alto + .4), u = min(k.maxWidth / a.ancho, cabe).floorToDouble(), sobra = k.maxHeight - u * (a.alto + .4);
         return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          if (galeria case final f? when sobra >= 50) SizedBox(width: double.infinity, height: min(sobra, 150), child: f(context)),
+          if (galeria case final f? when sobra >= 50) SizedBox(width: double.infinity, height: min(sobra, 90), child: f(context)),
           // Las piezas asoman un poco por encima de la primera fila.
-          SizedBox(height: v * .2),
+          SizedBox(height: u * .2),
           SizedBox(
             key: losas,
             width: u * a.ancho,
-            height: v * (a.alto + .2),
-            child: _dedo(context, u, v, Stack(clipBehavior: Clip.none, children: [
-              Positioned(left: 0, top: 0, width: u * a.ancho, height: v * a.alto, child: RepaintBoundary(child: CustomPaint(painter: pintor))),
+            height: u * (a.alto + .2),
+            child: _dedo(context, u, Stack(clipBehavior: Clip.none, children: [
+              Positioned(left: 0, top: 0, width: u * a.ancho, height: u * a.alto, child: RepaintBoundary(child: CustomPaint(painter: pintor))),
               if (alTocar case final f?)
                 for (var i = 0; i < a.tab.length; i++)
                   Positioned(
                     left: i % a.ancho * u,
-                    top: i ~/ a.ancho * v,
+                    top: i ~/ a.ancho * u,
                     width: u,
-                    height: v,
+                    height: u,
                     child: Semantics(button: true, label: voz?.call(i), child: GestureDetector(key: ValueKey('c$i'), behavior: HitTestBehavior.opaque, onTap: () => f(i))),
                   ),
             ])),
@@ -1354,10 +1352,10 @@ class TableroTactil extends StatelessWidget {
         ]);
       });
 
-  Widget _dedo(BuildContext context, double u, double v, Widget tablero) {
+  Widget _dedo(BuildContext context, double u, Widget tablero) {
     final coge = alCoger, suelta = alSoltar;
     if (coge == null || suelta == null) return tablero;
-    int en(Offset o) => o.dx < 0 || o.dy < 0 || o.dx >= u * arena.ancho || o.dy >= v * arena.alto ? -1 : o.dy ~/ v * arena.ancho + o.dx ~/ u;
+    int en(Offset o) => o.dx < 0 || o.dy < 0 || o.dx >= u * arena.ancho || o.dy >= u * arena.alto ? -1 : o.dy ~/ u * arena.ancho + o.dx ~/ u;
     void fin() {
       if (escena.llevada case final i when i >= 0) suelta(i, escena.sobre);
     }
@@ -1375,9 +1373,9 @@ class TableroTactil extends StatelessWidget {
         onPanStart: (x) {
           final i = en(x.localPosition);
           if (i < 0 || !coge(i)) return;
-          escena.coge(i, x.localPosition.dx / u, x.localPosition.dy / v);
+          escena.coge(i, x.localPosition.dx / u, x.localPosition.dy / u);
         },
-        onPanUpdate: (x) => escena.lleva(x.localPosition.dx / u, x.localPosition.dy / v, {...pintor.destinos.keys, ...pintor.zona}, {for (final MapEntry(:key, :value) in pintor.destinos.entries) if (value) key}),
+        onPanUpdate: (x) => escena.lleva(x.localPosition.dx / u, x.localPosition.dy / u, {...pintor.destinos.keys, ...pintor.zona}, {for (final MapEntry(:key, :value) in pintor.destinos.entries) if (value) key}),
         onPanEnd: (_) => fin(),
         onPanCancel: fin,
         child: tablero,
@@ -1401,7 +1399,7 @@ class _Mecha extends StatelessWidget {
       child: LayoutBuilder(builder: (_, w) => Row(children: [
         _cabe(w.maxWidth * .5, a.hechas >= a.doce ? 'Medianoche: el suelo cae en $n' : a.hechas >= a.doce - 10 ? 'Medianoche en ${a.doce - a.hechas}' : n <= 6 || a.caidas >= Arena.trozo ? 'El suelo cae en $n' : 'Mecha', k),
         const SizedBox(width: 8),
-        for (var i = 0; i < Arena.mechaLarga; i++) Expanded(child: Container(height: i == n - 1 ? 10 : 6, margin: const EdgeInsets.only(right: 3), decoration: BoxDecoration(color: i == n - 1 ? (n <= 2 ? sangre : const Color(0xFFFF9A3C)) : (i < n ? cian : noche2)))),
+        for (var i = 0; i < Arena.mechaLarga; i++) Expanded(child: Container(height: i == n - 1 ? 10 : 6, margin: const EdgeInsets.only(right: 3), decoration: BoxDecoration(color: i == n - 1 ? (n <= 2 ? sangre : const Color(0xFFFF1F4F)) : (i < n ? cian : noche2)))),
         if (a.via >= 0) _cabe(w.maxWidth * .28, '  Tren en ${a.faltan}', a.faltan <= 2 ? sangre : oro),
       ])),
     );
@@ -1867,7 +1865,7 @@ class _TiendaState extends State<_Tienda> with SingleTickerProviderStateMixin {
       child: Container(
         key: const ValueKey('maquina'),
         padding: const EdgeInsets.all(12),
-        decoration: const Losa(filo: cian, cara: violeta, luz: Color(0xFF8478D0), canto: Color(0xFF433A86), grosor: 9),
+        decoration: const Losa(filo: cian, cara: violeta, luz: Color(0xFF9888B8), canto: Color(0xFF5A5480), grosor: 9),
         child: Column(children: [
           Text(
             girando ? 'Toca para parar' : (elegir ? (p.gordo ? '¡PREMIO! Te llevas dos' : 'Quédate con una') : (gratis ? 'Una tirada gratis' : 'Tira de la palanca')),
@@ -2032,7 +2030,7 @@ class _PalancaPintor extends CustomPainter {
       caja(6, f, 2, 1, cian);
       caja(8, f, 1, 1, violeta);
     }
-    final [luz, cara, canto] = activa ? const [hueso, Color(0xFFFFC95C), Color(0xFFDDA24A)] : const [cian, gris, violeta];
+    final [luz, cara, canto] = activa ? const [hueso, Color(0xFFFFEBCF), Color(0xFF9888B8)] : const [cian, gris, violeta];
     caja(4, y - 4, 7, 9, noche);
     caja(3, y - 3, 9, 7, noche);
     caja(5, y - 3, 5, 7, cara);

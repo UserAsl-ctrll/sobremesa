@@ -404,7 +404,7 @@ class _MazmorraPantallaState extends State<MazmorraPantalla> with SingleTickerPr
           child: Row(children: [
             Text(m.mecha == 0 ? '¡Cae el techo!' : 'Mecha', style: tx(15, color: m.mecha == 0 ? _alerta : cian)),
             const SizedBox(width: 10),
-            for (var i = 0; i < m.mechaLarga; i++) Expanded(child: Container(height: i == m.mecha - 1 ? 12 : 6, margin: const EdgeInsets.only(right: 3), color: i == m.mecha - 1 ? (m.mecha <= 2 ? sangre : const Color(0xFFFF9A3C)) : i < m.mecha ? cian : azul)),
+            for (var i = 0; i < m.mechaLarga; i++) Expanded(child: Container(height: i == m.mecha - 1 ? 12 : 6, margin: const EdgeInsets.only(right: 3), color: i == m.mecha - 1 ? (m.mecha <= 2 ? sangre : const Color(0xFFFF1F4F)) : i < m.mecha ? cian : azul)),
           ]),
         ),
         SizedBox(
@@ -513,7 +513,7 @@ class _Pizcas extends StatelessWidget {
   final bool vale;
   @override
   Widget build(BuildContext context) => Wrap(spacing: 3, runSpacing: 3, children: [
-        for (var i = 0; i < n + hueco; i++) Container(width: lado, height: lado, decoration: BoxDecoration(color: i >= n ? noche2 : vale ? const Color(0xFFFF9A3C) : gris, border: Border.all(color: i >= n ? borde : noche, width: 2))),
+        for (var i = 0; i < n + hueco; i++) Container(width: lado, height: lado, decoration: BoxDecoration(color: i >= n ? noche2 : vale ? const Color(0xFFFF1F4F) : gris, border: Border.all(color: i >= n ? borde : noche, width: 2))),
       ]);
 }
 
@@ -546,7 +546,7 @@ class _Carta extends StatelessWidget {
             height: MediaQuery.sizeOf(context).height < 620 ? 78 : 92,
             margin: EdgeInsets.only(top: puesta ? 0 : 8, bottom: puesta ? 8 : 0),
             padding: EdgeInsets.all(MediaQuery.sizeOf(context).height < 620 ? 6 : 8),
-            decoration: vale ? Losa(filo: puesta ? violeta : const Color(0xFFC09A8C), cara: hueso, luz: Colors.white, canto: const Color(0xFFEBCFA8), grosor: 5) : tela(),
+            decoration: vale ? Losa(filo: puesta ? violeta : const Color(0xFF9888B8), cara: hueso, luz: Colors.white, canto: const Color(0xFFFFEBCF), grosor: 5) : tela(),
             child: MediaQuery.withNoTextScaling(
               child: Column(children: [
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -632,9 +632,9 @@ class _MazmorraPintor extends TableroPintor {
         (0, 21, 24, 3, junta),
       ]);
     }
-    const madera = Color(0xFFB07A55), oscura = Color(0xFF532C22);
+    const madera = Color(0xFF9888B8), oscura = Color(0xFF232B4A);
     en(salida, abierta
-        ? [(2, 2, 20, 20, oro), (4, 4, 16, 16, noche), (5, 6, 14, 3, madera), (6, 11, 12, 3, const Color(0xFF7A5038)), (7, 16, 10, 2, oscura)]
+        ? [(2, 2, 20, 20, oro), (4, 4, 16, 16, noche), (5, 6, 14, 3, madera), (6, 11, 12, 3, const Color(0xFF5A5480)), (7, 16, 10, 2, oscura)]
         : [(2, 2, 20, 20, oscura), for (var k = 0; k < 4; k++) (3 + k * 5, 3, 4, 18, madera), (3, 6, 18, 2, gris), (3, 16, 18, 2, gris), (10, 10, 5, 5, noche), (12, 11, 1, 3, oro)]);
     for (final i in rejas) {
       en(i, [
@@ -643,7 +643,7 @@ class _MazmorraPintor extends TableroPintor {
         for (final f in const [5, 15]) ...[(0, f, 24, 4, noche), (0, f + 1, 24, 2, gris)],
       ]);
     }
-    void cosa(String que, int i) => estampa(c, Estampas.de(que), Rect.fromLTWH((i % Mazmorra.ancho + .21) * u, (i ~/ Mazmorra.ancho + .21) * u, u * .58, u * .58));
+    void cosa(String que, int i) => Estampas.pon(c, Estampas.de(que), Rect.fromLTWH((i % Mazmorra.ancho + .21) * u, (i ~/ Mazmorra.ancho + .21) * u, u * .58, u * .58));
     if (engranaje >= 0) cosa('engranaje', engranaje);
     for (final i in escudos) {
       cosa('escudo', i);
@@ -654,11 +654,10 @@ class _MazmorraPintor extends TableroPintor {
   @override
   void paint(Canvas c, Size z) {
     super.paint(c, z);
-    encima(c, z, (u) {
-      // En el suelo, por encima de la marca de destino.
-      if (llaveEn >= 0) estampa(c, Estampas.de('llave'), Rect.fromLTWH((llaveEn % Mazmorra.ancho + .2) * u, (llaveEn ~/ Mazmorra.ancho + (this.destinos.containsKey(llaveEn) ? .02 : .2)) * u, u * .6, u * .6));
-      final r = m.rivales.where((r) => r.llave).firstOrNull;
-      if (r != null && llaveVista) estampa(c, Estampas.de('llave'), Rect.fromLTWH((r.en % Mazmorra.ancho + .58) * u, (r.en ~/ Mazmorra.ancho - .12) * u, u * .46, u * .46));
-    });
+    final u = z.width / Mazmorra.ancho;
+    // En el suelo, por encima de la marca de destino.
+    if (llaveEn >= 0) Estampas.pon(c, Estampas.de('llave'), Rect.fromLTWH((llaveEn % Mazmorra.ancho + .2) * u, (llaveEn ~/ Mazmorra.ancho + (this.destinos.containsKey(llaveEn) ? .02 : .2)) * u, u * .6, u * .6));
+    final r = m.rivales.where((r) => r.llave).firstOrNull;
+    if (r != null && llaveVista) Estampas.pon(c, Estampas.de('llave'), Rect.fromLTWH((r.en % Mazmorra.ancho + .58) * u, (r.en ~/ Mazmorra.ancho - .12) * u, u * .46, u * .46));
   }
 }

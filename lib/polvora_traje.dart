@@ -27,7 +27,7 @@ class Dibujo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = codigo ?? (Ficha.values.asNameMap()[nombre] == null ? null : Ficha.values.byName(nombre).index + 1 | bando << 3);
-    return RawImage(image: c == null ? Estampas.de(nombre) : Estampas.pieza(c, nombre: codigo == null ? '' : nombre), width: lado, height: lado, fit: BoxFit.contain, alignment: esPieza(c ?? 0) ? Alignment.bottomCenter : Alignment.center, filterQuality: FilterQuality.none, opacity: apagado ? const AlwaysStoppedAnimation(.35) : null);
+    return RawImage(image: c == null ? Estampas.de(nombre) : Estampas.pieza(c, nombre: codigo == null ? '' : nombre, suelta: true), width: lado, height: lado, fit: BoxFit.contain, alignment: esPieza(c ?? 0) ? Alignment.bottomCenter : Alignment.center, filterQuality: FilterQuality.none, opacity: apagado ? const AlwaysStoppedAnimation(.35) : null);
   }
 }
 
@@ -81,7 +81,7 @@ class _LosaPintor extends BoxPainter {
 }
 
 /// La caja de los menús.
-Losa tela({Color filo = borde, bool viva = false, double p = 3}) => Losa(filo: filo, cara: viva ? azul : noche2, luz: viva ? borde : azul, canto: const Color(0xFF12163F), p: p);
+Losa tela({Color filo = borde, bool viva = false, double p = 3}) => Losa(filo: filo, cara: viva ? azul : noche2, luz: viva ? borde : azul, canto: const Color(0xFF18213D), p: p);
 
 /// Una marca pequeña: el hueco de un cartucho, una casilla, una ficha.
 Losa marca(Color cara, {Color? filo}) => Losa(filo: filo ?? cara, cara: cara, luz: Color.lerp(cara, Colors.white, .35)!, canto: Color.lerp(cara, noche, .35)!, p: 2);
@@ -135,30 +135,12 @@ class _Rejilla {
   }
 }
 
-/// El fondo de los menús: el muro de cada sitio, a ladrillos.
+/// El fondo de los menús: tinta lisa, para que mande lo que hay encima.
 class Noche extends CustomPainter {
   const Noche(this.lugar);
   final int lugar;
   @override
-  void paint(Canvas c, Size z) {
-    final l = lugares[lugar], g = _Rejilla(c, 3), w = (z.width / 3).ceil(), h = (z.height / 3).ceil();
-    final junta = Color.lerp(l.cielo, Colors.black, .28)!, luz = Color.lerp(l.cielo, l.muro, .75)!;
-    c
-      ..save()
-      ..clipRect(Offset.zero & z);
-    g.caja(0, 0, w, h, Color.lerp(l.cielo, l.muro, .3)!);
-    for (var f = 0; f * 10 < h; f++) {
-      g.caja(0, f * 10 + 9, w, 1, junta);
-      for (var x = f.isEven ? 0 : -12; x < w; x += 24) {
-        g.caja(x + 23, f * 10, 1, 9, junta);
-        g.caja(x, f * 10, 23, 1, luz);
-        // Algún ladrillo, siempre el mismo, sale más claro.
-        if ((f * 7 + x ~/ 12 * 5) % 11 == 0) g.caja(x, f * 10 + 1, 23, 8, Color.lerp(l.cielo, l.muro, .6)!);
-      }
-    }
-    c.restore();
-  }
-
+  void paint(Canvas c, Size z) => c.drawRect(Offset.zero & z, Paint()..color = lugares[lugar].cielo);
   @override
   bool shouldRepaint(Noche o) => o.lugar != lugar;
 }
@@ -171,7 +153,7 @@ class Telon extends CustomPainter {
   @override
   void paint(Canvas c, Size z) {
     final p = min(z.height / 52, z.width / 60).clamp(2, 6).roundToDouble(), g = _Rejilla(c, p), l = lugares[lugar], w = (z.width / p).ceil(), h = (z.height / p).ceil(), suelo = (h * .8).round(), medio = w ~/ 2;
-    final fondo = Color.lerp(l.canto, l.losa2, .18)!, clara = lugar == 3 ? const Color(0xFFFFC27A) : lugar == 2 ? const Color(0xFFFFD9A0) : const Color(0xFFE9E6FF);
+    final fondo = Color.lerp(l.canto, l.losa2, .18)!, clara = lugar == 3 ? const Color(0xFFFFEBCF) : lugar == 2 ? const Color(0xFFFFEBCF) : const Color(0xFFFFFFFF);
     c
       ..save()
       ..clipRect(Offset.zero & z);
@@ -242,7 +224,7 @@ class Telon extends CustomPainter {
           g
             ..caja(x, 2, 9, b, violeta)
             ..caja(x, 2, 1, b, cian)
-            ..caja(x + 8, 2, 1, b, const Color(0xFF433A86))
+            ..caja(x + 8, 2, 1, b, const Color(0xFF5A5480))
             ..caja(x, 2 + b, 3, 2, violeta)
             ..caja(x + 6, 2 + b, 3, 2, violeta)
             ..bola(x + 4, 2 + b ~/ 2, 2, oro);
@@ -263,10 +245,10 @@ class Telon extends CustomPainter {
     for (final x in [if (velas) ...[w * .13, w * .87], if (lugar == 1) ...[w * .25, w * .76]]) {
       final o = x.round(), y = suelo + 2;
       g
-        ..halo(o, y - 9, 9, const Color(0xFFFFB45C).withValues(alpha: .4))
+        ..halo(o, y - 9, 9, const Color(0xFFFFEBCF).withValues(alpha: .4))
         ..caja(o - 1, y - 6, 3, 7, hueso)
-        ..caja(o + 1, y - 6, 1, 7, const Color(0xFFC09A8C))
-        ..caja(o - 1, y - 9, 3, 2, const Color(0xFFFF9A3C))
+        ..caja(o + 1, y - 6, 1, 7, const Color(0xFF9888B8))
+        ..caja(o - 1, y - 9, 3, 2, const Color(0xFFFF1F4F))
         ..caja(o, y - 11, 1, 4, oro);
     }
     c.restore();
@@ -304,9 +286,9 @@ class BotonNoche extends StatefulWidget {
 class _BotonNocheState extends State<BotonNoche> {
   bool _hundido = false;
 
-  static const _dorado = Losa(filo: Color(0xFFB9772D), cara: Color(0xFFFFC95C), luz: hueso, canto: Color(0xFFDDA24A), grosor: 6), //
-      _rojo = Losa(filo: Color(0xFF7A0F2E), cara: Color(0xFFB5173F), luz: sangre, canto: Color(0xFF7A0F2E), grosor: 6),
-      _discreto = Losa(filo: azul, cara: Color(0xFF3D478F), luz: Color(0xFF6A74C8), canto: azul, grosor: 6),
+  static const _dorado = Losa(filo: Color(0xFFB9A9D0), cara: hueso, luz: Colors.white, canto: Color(0xFF9888B8), grosor: 6), //
+      _rojo = Losa(filo: Color(0xFFA00038), cara: Color(0xFFA00038), luz: sangre, canto: Color(0xFFA00038), grosor: 6),
+      _discreto = Losa(filo: azul, cara: Color(0xFF5A5480), luz: Color(0xFF9888B8), canto: azul, grosor: 6),
       _muerto = Losa(filo: azul, cara: noche2, luz: noche2, canto: noche2);
 
   @override
@@ -328,7 +310,7 @@ class _BotonNocheState extends State<BotonNoche> {
           decoration: hondo ? Losa(filo: l.filo, cara: l.canto, luz: l.filo, canto: l.canto) : l,
           child: FittedBox(
             child: Row(children: [
-              Text(widget.t, style: tx(widget.letra, color: !vale ? cian : l == _dorado ? const Color(0xFF2A1B3D) : hueso)),
+              Text(widget.t, style: tx(widget.letra, color: !vale ? cian : l == _dorado ? const Color(0xFF18213D) : hueso)),
               if (widget.moneda) Padding(padding: const EdgeInsets.only(left: 6), child: Dibujo('moneda', 26, apagado: !vale)),
             ]),
           ),
