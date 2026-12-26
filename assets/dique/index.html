@@ -9959,6 +9959,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
 
   // src/render/camera.ts
   var LIFT = 9;
+  var LEAST2 = 0.42;
+  var MOST6 = 2.7;
   var project = (v, x, y, z = 0) => v === "iso" ? [(x - y) * 16, (x + y) * 8 - z * LIFT] : [x * 16, y * 16];
   var Camera = class {
     constructor() {
@@ -9966,19 +9968,23 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       /** The tile in the middle of the screen. Turning the camera never moves it. */
       __publicField(this, "x", 62);
       __publicField(this, "y", 60);
-      /** Device pixels per world pixel, always a whole number. */
+      /** Device pixels per world pixel. */
       __publicField(this, "zoom", 3);
+      /** The scale it is easing towards, and the point on screen that stays still. */
+      __publicField(this, "to", null);
       __publicField(this, "vx", 0);
       __publicField(this, "vy", 0);
       __publicField(this, "w", 1);
       __publicField(this, "h", 1);
+      __publicField(this, "dpr", 1);
       __publicField(this, "go", null);
     }
+    // On a whole pixel of the screen, so that nothing trembles while it moves.
     get left() {
-      return Math.round(project(this.view, this.x, this.y)[0] - this.w / this.zoom / 2);
+      return Math.round(project(this.view, this.x, this.y)[0] * this.zoom - this.w / 2) / this.zoom;
     }
     get top() {
-      return Math.round(project(this.view, this.x, this.y)[1] - this.h / this.zoom / 2) - (this.view === "iso" ? 12 : 0);
+      return Math.round((project(this.view, this.x, this.y)[1] - (this.view === "iso" ? 12 : 0)) * this.zoom - this.h / 2) / this.zoom;
     }
     /** Moves by screen pixels. */
     pan(dx, dy) {
@@ -9995,6 +10001,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     /** Eases to a stop after letting go, and glides when asked to go somewhere. */
     glide(dt) {
+      if (this.to) {
+        const { z, x, y } = this.to, near4 = Math.abs(z / this.zoom - 1) < 4e-3;
+        this.zoomAt(near4 ? z : this.zoom * Math.pow(z / this.zoom, 1 - Math.exp(-dt * 14)), x, y);
+        if (near4) this.to = null;
+      }
       if (this.go) {
         const k3 = 1 - Math.exp(-dt * 7);
         this.x += (this.go.x - this.x) * k3;
@@ -10014,12 +10025,17 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     /** Zooms around the point under the finger. */
     zoomAt(z, sx, sy) {
-      z = Math.max(1, Math.min(8, Math.round(z)));
+      z = Math.max(LEAST2 * this.dpr, Math.min(MOST6 * this.dpr, z));
       if (z === this.zoom) return;
-      const ox = sx - this.w / 2, oy = sy - this.h / 2, old = this.zoom;
+      const ox = sx - this.w / 2, oy = sy - this.h / 2;
       this.pan(ox, oy);
       this.zoom = z;
       this.pan(-ox, -oy);
+    }
+    /** The same for a wheel or a key, which go in jumps: it gets there smoothly. */
+    ease(times2, sx, sy) {
+      var _a3, _b3;
+      this.to = { z: Math.max(LEAST2 * this.dpr, Math.min(MOST6 * this.dpr, ((_b3 = (_a3 = this.to) == null ? void 0 : _a3.z) != null ? _b3 : this.zoom) * times2)), x: sx, y: sy };
     }
     screen(x, y, z = 0) {
       const p = project(this.view, x, y, z);
@@ -11709,7 +11725,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     constructor(el) {
       this.el = el;
       __publicField(this, "cam", new Camera());
+      /** Where it is being painted: first the world, pixel by pixel, and then the screen. */
       __publicField(this, "ctx");
+      __publicField(this, "out");
+      __publicField(this, "world", document.createElement("canvas"));
+      __publicField(this, "pix", this.world.getContext("2d", { alpha: false }));
       __publicField(this, "dpr", 1);
       __publicField(this, "most", 3);
       __publicField(this, "pieces", /* @__PURE__ */ new Map());
@@ -11732,7 +11752,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       __publicField(this, "way", { key: "", path: [] });
       /** The names on the map right now: middle, width and whose they are, to be able to touch them. */
       __publicField(this, "named", []);
-      this.ctx = el.getContext("2d", { alpha: false });
+      this.out = this.ctx = el.getContext("2d", { alpha: false });
     }
     resize() {
       this.dpr = Math.min(this.most, window.devicePixelRatio || 1);
@@ -11743,6 +11763,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
       this.cam.w = w;
       this.cam.h = h;
+      this.cam.dpr = this.dpr;
     }
     /** Turns between the two cameras, fading from the old picture so the eye does not lose its place. */
     turn(now2, still) {
@@ -11763,7 +11784,12 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     sync(s) {
       const d = D(s), season2 = seasonOf(s);
-      if (this.seen !== s || this.season !== season2) {
+      if (this.seen === s && this.season !== season2) {
+        this.season = season2;
+        this.making = null;
+        for (const k2 of [...this.pieces.keys()]) this.again(k2);
+      }
+      if (this.seen !== s) {
         this.pieces.clear();
         this.late.clear();
         this.making = null;
@@ -11784,13 +11810,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
           this.stains[i] = s.stain[i];
           for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
             const x = X(i) + u, y = Y(i) + v;
-            if (inside(x, y)) for (const w of ["iso", "top"]) this.pieces.delete(`${w}${x / CHUNK | 0},${y / CHUNK | 0}`);
+            if (inside(x, y)) for (const w of ["iso", "top"]) this.again(`${w}${x / CHUNK | 0},${y / CHUNK | 0}`);
           }
         }
-        if (this.making) {
-          this.late.add(this.making.key.slice(3));
-          this.making = null;
-        }
+        if (this.making && this.late.has(this.making.key)) this.making = null;
         d.dirty.clear();
         this.version = -1;
       }
@@ -11808,31 +11831,59 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
       this.rows = { iso, top: top2 };
     }
-    /** Land comes back all the time, so a few times a day the pieces it touches are painted again: a strip per frame, and the old one stays until the new one is whole. */
+    /** What has changed is painted again when there is time, and what is not being looked at is forgotten. */
+    again(key4) {
+      if (!this.pieces.has(key4)) return;
+      if (key4.startsWith(this.cam.view)) this.late.add(key4);
+      else this.pieces.delete(key4);
+    }
+    /**
+     * The ground is painted a little per frame, so that nobody waits for it: first what is missing on screen, then what has changed, whose old picture stays until the new one is whole,
+     * and then whatever zooming out would show. Land comes back all the time, so a few times a day the pieces it touches are painted again.
+     */
     sprout(s) {
-      var _a3;
+      var _a3, _b3;
       if (s.tick - this.looked > 240 || !this.lives || this.lives.length !== s.life.length || s.tick < this.looked) {
         const old = this.lives;
         this.lives = s.life.slice();
         this.looked = s.tick;
         if (old) {
-          for (let i = 0; i < N * N; i++) if ((old[i] & 7) !== (s.life[i] & 7)) this.late.add(`${X(i) / CHUNK | 0},${Y(i) / CHUNK | 0}`);
+          for (let i = 0; i < N * N; i++) if ((old[i] & 7) !== (s.life[i] & 7)) for (const w of ["iso", "top"]) this.again(`${w}${X(i) / CHUNK | 0},${Y(i) / CHUNK | 0}`);
         }
       }
-      if (!this.making) for (const k2 of this.late) {
-        this.late.delete(k2);
-        const key4 = `${this.cam.view}${k2}`, [cx, cy] = k2.split(",").map(Number);
-        this.pieces.delete(`${this.cam.view === "iso" ? "top" : "iso"}${k2}`);
-        if (this.pieces.has(key4)) {
-          this.making = { key: key4, go: paints(s, this.cam.view, cx, cy, this.season) };
-          break;
-        }
+      const v = this.cam.view, t0 = performance.now(), ask = this.near(this.cam.zoom);
+      if (!ask.some((k2) => this.pieces.has(k2))) for (const k2 of ask) {
+        const [cx, cy] = k2.slice(3).split(",").map(Number);
+        this.pieces.set(k2, piece(s, v, cx, cy, this.season));
       }
-      const m = (_a3 = this.making) == null ? void 0 : _a3.go.next();
-      if (m == null ? void 0 : m.done) {
-        this.pieces.set(this.making.key, m.value);
+      const gone = ask.filter((k2) => !this.pieces.has(k2)), most2 = gone.length ? 9 : 4;
+      if (gone.length && this.making && !gone.includes(this.making.key)) {
+        if (this.pieces.has(this.making.key)) this.late.add(this.making.key);
         this.making = null;
       }
+      do {
+        if (!this.making) {
+          const key4 = (_b3 = (_a3 = gone.find((k2) => !this.pieces.has(k2))) != null ? _a3 : [...this.late].find((k2) => k2.startsWith(v))) != null ? _b3 : this.near(LEAST2 * this.dpr).find((k2) => !this.pieces.has(k2));
+          if (!key4) break;
+          this.late.delete(key4);
+          const [cx, cy] = key4.slice(3).split(",").map(Number);
+          this.making = { key: key4, go: paints(s, v, cx, cy, this.season) };
+        }
+        const m = this.making.go.next();
+        if (m.done) {
+          this.pieces.set(this.making.key, m.value);
+          this.making = null;
+        }
+      } while (performance.now() - t0 < most2);
+    }
+    /** The pieces of ground that are seen at a scale, from the middle outwards. */
+    near(zoom) {
+      const v = this.cam.view, iso = v === "iso", w = iso ? PIECE_W : 256, h = iso ? PIECE_H : 256, [mx, my] = project(v, this.cam.x, this.cam.y), a = this.cam.w / zoom / 2, b = this.cam.h / zoom / 2 + 14, l = [];
+      for (let cy = 0; cy < N / CHUNK; cy++) for (let cx = 0; cx < N / CHUNK; cx++) {
+        const [x, y] = pieceAt(v, cx, cy);
+        if (x < mx + a && x + w > mx - a && y < my + b && y + h > my - b) l.push([Math.abs(x + w / 2 - mx) + Math.abs(y + h / 2 - my), `${v}${cx},${cy}`]);
+      }
+      return l.sort((p, q) => p[0] - q[0]).map((q) => q[1]);
     }
     /** A drop inside the walls that asks for a fence: 1 to the east, 2 to the south. */
     edge(s, i) {
@@ -11872,29 +11923,42 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     draw(s, k2, now2, look2) {
       var _a3, _b3, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w;
-      const t0 = performance.now(), g2 = this.ctx, cam = this.cam, v = cam.view, iso = v === "iso", Z = cam.zoom, L = cam.left, T2 = cam.top;
+      const t0 = performance.now(), cam = this.cam, v = cam.view, iso = v === "iso", Z = cam.zoom, L = Math.floor(cam.left), T2 = Math.floor(cam.top), W = Math.ceil(cam.w / Z) + 2, H = Math.ceil(cam.h / Z) + 2;
+      if (this.world.width < W || this.world.height < H || this.world.width > W * 2.5 + 512) {
+        this.world.width = Math.ceil(W / 128 + 0.5) * 128;
+        this.world.height = Math.ceil(H / 128 + 0.5) * 128;
+      }
+      let g2 = this.ctx = this.pix;
       this.sync(s);
       g2.imageSmoothingEnabled = false;
       g2.setTransform(1, 0, 0, 1, 0, 0);
       g2.globalAlpha = 1;
       g2.globalCompositeOperation = "source-over";
       g2.fillStyle = "#1B6D8A";
-      g2.fillRect(0, 0, cam.w, cam.h);
-      g2.setTransform(Z, 0, 0, Z, -L * Z, -T2 * Z);
-      const R = L + cam.w / Z, B = T2 + cam.h / Z, on2 = (x, y, m2 = 40) => x > L - m2 && x < R + m2 && y > T2 - m2 && y < B + m2 + (iso ? 60 : 0);
+      g2.fillRect(0, 0, W, H);
+      g2.setTransform(1, 0, 0, 1, -L, -T2);
+      const R = L + W, B = T2 + H, on2 = (x, y, m2 = 40) => x > L - m2 && x < R + m2 && y > T2 - m2 && y < B + m2 + (iso ? 60 : 0);
       const pw = iso ? PIECE_W : 256, ph = iso ? PIECE_H : 256, C8 = N / CHUNK;
       for (let d = 0; d < C8 * 2; d++) for (let cx = 0; cx < C8; cx++) {
         const cy = d - cx;
         if (cy < 0 || cy >= C8) continue;
         const [x, y] = pieceAt(v, cx, cy);
         if (x > R || y > B || x + pw < L || y + ph < T2) continue;
-        const key4 = `${v}${cx},${cy}`;
-        let p = this.pieces.get(key4);
-        if (!p) {
-          p = piece(s, v, cx, cy, this.season);
-          this.pieces.set(key4, p);
+        const p = this.pieces.get(`${v}${cx},${cy}`);
+        if (p) {
+          g2.drawImage(p, x, y);
+          continue;
         }
-        g2.drawImage(p, x, y);
+        const i = at(cx * CHUNK + CHUNK / 2, cy * CHUNK + CHUNK / 2), [a, b] = project(v, cx * CHUNK, cy * CHUNK, s.elev[i]);
+        g2.fillStyle = s.ground[i] >= CANAL ? "#20809A" : (s.life[i] & 7) > 1 ? "#8AA54C" : "#7D756B";
+        if (iso) {
+          g2.beginPath();
+          g2.moveTo(a, b - 8);
+          g2.lineTo(a + 256, b + 120);
+          g2.lineTo(a, b + 248);
+          g2.lineTo(a - 256, b + 120);
+          g2.fill();
+        } else g2.fillRect(x, y, pw, ph);
       }
       const [cxt, cyt] = [Math.round(cam.x), Math.round(cam.y)], span = iso ? Math.ceil(Math.max(cam.w / Z / 32 + cam.h / Z / 16, 4)) + 8 : Math.ceil(Math.max(cam.w, cam.h) / Z / 32) + 3, beat = Math.floor(now2 / 420);
       const each = (f) => {
@@ -12312,7 +12376,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         g2.globalCompositeOperation = "multiply";
         g2.fillStyle = s.storm > 0 && night < 0.6 ? "#9FB0C0" : "#5B6CA6";
         g2.globalAlpha = s.storm > 0 ? Math.max(0.7, night * 0.8) : night * 0.8;
-        g2.fillRect(L, T2, cam.w / Z + 1, cam.h / Z + 1);
+        g2.fillRect(L, T2, W, H);
         g2.globalAlpha = 1;
         g2.globalCompositeOperation = "source-over";
         const live2 = !s.blackout && s.grid.ratio > 0.25;
@@ -12335,6 +12399,13 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         }
         g2.globalAlpha = 1;
       }
+      g2 = this.ctx = this.out;
+      g2.setTransform(1, 0, 0, 1, 0, 0);
+      g2.globalAlpha = 1;
+      g2.globalCompositeOperation = "source-over";
+      g2.imageSmoothingEnabled = Z < 2 && Z % 1 > 0;
+      g2.drawImage(this.world, 0, 0, W, H, (L - cam.left) * Z, (T2 - cam.top) * Z, W * Z, H * Z);
+      g2.imageSmoothingEnabled = false;
       this.words(s, k2);
       this.counts(s, look2.pick);
       if (look2.overlay === "memory" || look2.overlay === "drift" || look2.overlay === "soil" || look2.overlay === "reach" || look2.overlay === "fever") {
@@ -13609,6 +13680,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       __publicField(this, "shown", "");
       __publicField(this, "told", /* @__PURE__ */ new Map());
       __publicField(this, "keys", /* @__PURE__ */ new Set());
+      /** The fingers on the map. */
+      __publicField(this, "held", /* @__PURE__ */ new Map());
       this.s = s;
       this.won = new Set(goals(s).filter((g2) => g2.done).map((g2) => g2.id));
       this.seen = s.log.length ? s.tick : 0;
@@ -14948,7 +15021,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     // ---------------------------------------------------------------- Fingers, mouse and keys
     listen() {
-      const el = this.r.el, cam = this.r.cam, held2 = /* @__PURE__ */ new Map();
+      const el = this.r.el, cam = this.r.cam, held2 = this.held;
       let moved = 0, two = 0, last3 = 0, paint = false;
       const spot6 = (e) => {
         const b = el.getBoundingClientRect();
@@ -14996,7 +15069,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         wake();
         el.setPointerCapture(e.pointerId);
         held2.set(e.pointerId, spot6(e));
-        cam.go = null;
+        cam.go = cam.to = null;
         cam.vx = cam.vy = 0;
         this.follow = 0;
         if (held2.size === 1) moved = 0;
@@ -15026,10 +15099,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         if (held2.size === 2) {
           const [a, b] = [...held2.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
           cam.pan(-dx / 2, -dy / 2);
-          if (d / two > 1.28 || d / two < 0.78) {
-            cam.zoomAt(cam.zoom + (d > two ? 1 : -1), (a.x + b.x) / 2, (a.y + b.y) / 2);
-            two = d;
-          }
+          if (d > 20 && two > 20) cam.zoomAt(cam.zoom * d / two, (a.x + b.x) / 2, (a.y + b.y) / 2);
+          two = d;
           return;
         }
         if (paint) {
@@ -15090,7 +15161,6 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       };
       el.addEventListener("pointerup", up3);
       el.addEventListener("pointercancel", up3);
-      let wheel = 0;
       el.addEventListener("wheel", (e) => {
         e.preventDefault();
         const p = spot6(e);
@@ -15098,11 +15168,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
           cam.pan(e.deltaX * this.r.dpr, e.deltaY * this.r.dpr);
           return;
         }
-        wheel += e.deltaY;
-        if (Math.abs(wheel) > (e.ctrlKey ? 12 : 60)) {
-          cam.zoomAt(cam.zoom - Math.sign(wheel), p.x, p.y);
-          wheel = 0;
-        }
+        cam.ease(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (e.ctrlKey ? 0.012 : 25e-4)), p.x, p.y);
       }, { passive: false });
       addEventListener("keydown", (e) => {
         var _a3, _b3, _c;
@@ -15134,8 +15200,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
             this.draw(true);
           } else this.act("close", "");
           (_c = (_b3 = document.activeElement) == null ? void 0 : _b3.blur) == null ? void 0 : _c.call(_b3);
-        } else if (k2 === "+" || k2 === "=") cam.zoomAt(cam.zoom + 1, cam.w / 2, cam.h / 2);
-        else if (k2 === "-") cam.zoomAt(cam.zoom - 1, cam.w / 2, cam.h / 2);
+        } else if (k2 === "+" || k2 === "=") cam.ease(1.3, cam.w / 2, cam.h / 2);
+        else if (k2 === "-") cam.ease(1 / 1.3, cam.w / 2, cam.h / 2);
         else this.keys.add(k2);
       });
       addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
@@ -15159,7 +15225,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
 
   // src/main.ts
   var STEP3 = 0.1;
-  var MOST6 = 12;
+  var MOST7 = 12;
   function start(from2) {
     var _a3, _b3, _c;
     let s = null, saved = false;
@@ -15196,17 +15262,18 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       const dt = Math.min(0.25, (now2 - last3) / 1e3);
       last3 = now2;
       slow = dt > 0.03 && dt < 0.2 ? slow + 1 : Math.max(0, slow - 0.5);
-      if (slow > 45 && r.most > 1.5) {
+      if (slow > 45 && r.most > 1.5 && !ui.held.size) {
         const was = r.dpr;
         r.most = Math.max(1.5, was - 0.75);
         slow = 0;
         document.body.classList.add("lite");
         r.resize();
-        r.cam.zoom = Math.max(1, Math.round(r.cam.zoom * r.dpr / was));
+        r.cam.zoom *= r.dpr / was;
+        r.cam.to = null;
       }
       ui.steer(dt);
       r.cam.glide(dt);
-      acc = Math.min(STEP3 * MOST6, acc + dt * (ui.intro ? 1 : ui.speed));
+      acc = Math.min(STEP3 * MOST7, acc + dt * (ui.intro ? 1 : ui.speed));
       if (acc >= STEP3) {
         let n = 0;
         while (acc >= STEP3) {

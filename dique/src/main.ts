@@ -22,8 +22,8 @@ function start(from: unknown) {
   let slow = 0;
   const frame = (now: number) => {
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
-    // A phone that cannot keep up gets fewer pixels, never fewer rules.
-    slow = dt > 0.03 && dt < 0.2 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 45 && r.most > 1.5) { const was = r.dpr; r.most = Math.max(1.5, was - 0.75); slow = 0; document.body.classList.add('lite'); r.resize(); r.cam.zoom = Math.max(1, Math.round((r.cam.zoom * r.dpr) / was)); }
+    // A phone that cannot keep up gets fewer pixels, never fewer rules, and never with a finger on the map.
+    slow = dt > 0.03 && dt < 0.2 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 45 && r.most > 1.5 && !ui.held.size) { const was = r.dpr; r.most = Math.max(1.5, was - 0.75); slow = 0; document.body.classList.add('lite'); r.resize(); r.cam.zoom *= r.dpr / was; r.cam.to = null; }
     ui.steer(dt); r.cam.glide(dt);
     // The world lives behind the welcome card too, so the first thing seen is already moving.
     acc = Math.min(STEP * MOST, acc + dt * (ui.intro ? 1 : ui.speed));
