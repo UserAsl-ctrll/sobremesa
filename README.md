@@ -40,7 +40,8 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Llevar piezas con el dedo, y cuánto vibra cada cosa | `TableroTactil._dedo` en `lib/polvora.dart`, y `coge`, `lleva`, `deja` y `_tacto` en `lib/polvora_escena.dart` |
 | Qué apunta el cuaderno de pruebas | `lib/polvora_cuaderno.dart` |
 | Lecciones de la escuela de cuchillo y pistas de la primera partida | `_lecciones`, `_pistas` y `_primerasGrande` en `lib/polvora.dart` |
-| Figuras del tablero de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
+| Figuras del tablero de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Cada pieza tiene su altura y su silueta (`cimas` y `miradas` dicen dónde quedan la cabeza y los ojos), y el cuchillo solo se ve en la que se elige. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
+| Cuánto más altas que anchas son las casillas | `TableroTactil.alta` en `lib/polvora.dart`. El pintor estira el suelo y no las piezas (`_derecho`) |
 | El salón, la luna y el público de Pólvora | `lib/polvora_salon.dart` |
 | Cómo anda cada pieza (`_camina`), cómo apuñala (`_apunala` y `_punaladas`), cómo remata a cámara lenta (`_remata`), cómo ataca cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` y `herramientas/sonidos_comunes.py` |
 

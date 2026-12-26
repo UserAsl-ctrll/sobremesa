@@ -44,15 +44,15 @@ class Estampas {
 
       if (fuerte) {
         // Los brazos, pegados al cuerpo a la altura del pecho.
-        final brazo = sprites['brazo']!, medio = filas[17].join(), izq = medio.indexOf(RegExp('[^.]')), der = medio.lastIndexOf(RegExp('[^.]'));
-        encima(brazo, max(0, izq - 5), 12);
-        encima([for (final l in brazo) l.split('').reversed.join()], min(filas[0].length - 8, der - 2), 12);
+        final brazo = sprites['brazo']!, mira = miradas[f]!, medio = filas[17 + max(0, mira)].join(), izq = medio.indexOf(RegExp('[^.]')), der = medio.lastIndexOf(RegExp('[^.]'));
+        encima(brazo, max(0, izq - 5), 12 + max(0, mira));
+        encima([for (final l in brazo) l.split('').reversed.join()], min(filas[0].length - 8, der - 2), 12 + max(0, mira));
       }
       if (x != null) encima(almas[x.name]!, 6 + mx, max(0, cimas[f]! - almas[x.name]!.length + 1));
-      if (adorno case (final col, final fila, final dibujo)?) encima(dibujo, col + mx, fila);
+      if (adorno case (final col, final fila, final dibujo)?) encima(dibujo, col + mx, max(0, fila + miradas[f]!));
       if (conChaleco(c)) encima(sprites['puesto']!, mx, 0);
       if (armaDe(c) case final a?) {
-        encima(sprites[a.name]!, (a == Arma.pistola ? 14 : 10) + mx, a == Arma.pistola ? 17 : 19);
+        encima(sprites[a == Arma.cesta ? 'cestita' : a.name]!, (a == Arma.pistola || a == Arma.cesta ? 14 : 11) + mx, a == Arma.pistola ? 17 : 19);
       } else if (manos) {
         encima(sprites['navaja']!, (f == 'caballo' ? 0 : 15) + mx * (f == 'caballo' ? 0 : 2), fuerte ? 10 : 14);
       }
@@ -1294,6 +1294,29 @@ class TableroPintor extends CustomPainter {
   final Jugada? ultima;
   final int lugar, via, faltan;
 
+  /// Las casillas son más altas que anchas. Se pinta como si fueran cuadradas y el lienzo las estira; lo que no debe
+  /// deformarse, como las piezas y los dibujos, pasa por [_derecho].
+  double _alta = 1;
+  void _derecho(Canvas c, Offset o, VoidCallback f) {
+    c.save();
+    c.translate(o.dx, o.dy);
+    c.scale(1, 1 / _alta);
+    c.translate(-o.dx, -o.dy);
+    f();
+    c.restore();
+  }
+
+  /// Un dibujo sin estirar dentro de su sitio.
+  void estampa(Canvas c, ui.Image m, Rect z) => _derecho(c, z.center, () => Estampas.pon(c, m, z));
+
+  /// Para quien pinta algo más encima, con las mismas medidas que [bajo].
+  void encima(Canvas c, Size z, void Function(double u) f) {
+    c.save();
+    c.scale(1, _alta);
+    f(z.width / e.ancho);
+    c.restore();
+  }
+
   /// Lo que hay entre el suelo y las piezas, para quien añada algo suyo al tablero.
   void bajo(Canvas c, double u) {}
 
@@ -1316,7 +1339,11 @@ class TableroPintor extends CustomPainter {
   }
 
   @override
-  void paint(Canvas c, Size z) {
+  void paint(Canvas c, Size real) {
+    final z = Size(real.width, real.width / e.ancho * e.alto);
+    _alta = real.height / z.height;
+    c.save();
+    c.scale(1, _alta);
     final Lugar(:losa1, :losa2, canto: tierra) = lugares[lugar];
     final u = z.width / e.ancho, q = Paint()..isAntiAlias = false, azar = Random((e._ahora * 60).round());
     c.save();
@@ -1340,25 +1367,12 @@ class TableroPintor extends CustomPainter {
       c.save();
       c.translate(k * u + cae * u * .5, f * u + cae * u * 1.5 + cae * u * .5);
       c.scale(1 - cae);
-      final base = (f + k).isEven ? losa1 : losa2, luz = Color.lerp(base, Colors.white, .5)!, sombra = Color.lerp(base, tierra, .35)!;
+      // El suelo va en calma, para que manden las piezas: dos tonos cercanos, un filo de luz y poco más.
+      final base = (f + k).isEven ? Color.lerp(losa1, losa2, .12)! : Color.lerp(losa2, losa1, .22)!;
       caja(0, 0, u, u, base);
-      caja(0, 0, u, d, luz);
-      caja(0, 0, d, u, luz);
-      caja(0, u - 2 * d, u, 2 * d, sombra);
-      caja(u - d, 0, d, u, sombra);
-      // Cada losa tiene sus desconchones, siempre los mismos.
-      final m = Random(i * 31 + 7);
-      caja(2 * d, 2 * d, 2 * d, d, luz);
-      for (var n = 0; n < 3; n++) {
-        final x = (3 + m.nextInt(16)) * d, y = (4 + m.nextInt(15)) * d;
-        caja(x, y, (1 + m.nextInt(3)) * d, d, Color.lerp(base, tierra, .16)!);
-      }
-      if (m.nextInt(4) == 0) {
-        for (final (x, y, w) in const [(3, 18, 5), (7, 17, 3), (9, 16, 2), (10, 15, 4)]) {
-          caja(x * d, y * d, w * d, d, Color.lerp(base, tierra, .3)!);
-        }
-      }
-      _losa(caja, d, base, luz, tierra, i, k, f);
+      caja(0, 0, u, d, Color.lerp(base, Colors.white, .28)!);
+      caja(0, u - d, u, d, Color.lerp(base, tierra, .2)!);
+      _losa(caja, d, base, tierra, i);
       if (e._marcas[i] case final x?) _destrozo(caja, d, i, x, tierra);
       if (f == via) {
         // Las vías: se ponen rojas cuando el tren está al llegar.
@@ -1398,7 +1412,10 @@ class TableroPintor extends CustomPainter {
       }
       // El canto de la losa se ve cuando debajo no hay nada.
       final j = i + e.ancho;
-      if (j >= e.ancho * e.alto || e._huecos.contains(j)) caja(0, u, u, 3 * p, tierra);
+      if (j >= e.ancho * e.alto || e._huecos.contains(j)) {
+        caja(0, u, u, 3 * p, Color.lerp(base, tierra, .55)!);
+        caja(0, u + 2 * p, u, p, tierra);
+      }
       c.restore();
     }
     _luces(c, z, u);
@@ -1412,7 +1429,7 @@ class TableroPintor extends CustomPainter {
           caja(a + h * 11 * p, b + v * 14 * p, 5 * p, 2 * p, k);
           caja(a + h * 14 * p, b + v * 11 * p, 2 * p, 5 * p, k);
         }
-        Estampas.pon(c, Estampas.de('mision_${x.que.name}'), Rect.fromLTWH(a + 4 * p, b + 4 * p, 8 * p, 8 * p));
+        estampa(c, Estampas.de('mision_${x.que.name}'), Rect.fromLTWH(a + 4 * p, b + 4 * p, 8 * p, 8 * p));
       }
     }
     bajo(c, u);
@@ -1437,10 +1454,10 @@ class TableroPintor extends CustomPainter {
     for (final MapEntry(key: i, value: (que, sube)) in e._cosas.entries) {
       final x = (i % e.ancho + .5) * u, y = (i ~/ e.ancho + .5) * u, flota = (e._pulso + i) % 6 < 3 ? 0 : d;
       c.drawOval(Rect.fromCenter(center: Offset(x, y + u * .32), width: u * .5 / (1 + sube), height: u * .12), Paint()..color = const Color(0x550B0D2A));
-      Estampas.pon(c, Estampas.de(que.name), Rect.fromCenter(center: Offset(x, y - sube * u - flota - (destinos.containsKey(i) ? 3 * p : 0)), width: u * .58, height: u * .58));
+      estampa(c, Estampas.de(que.name), Rect.fromCenter(center: Offset(x, y - sube * u - flota - (destinos.containsKey(i) ? 3 * p : 0)), width: u * .58, height: u * .58));
     }
     for (final (pieza, x, y, alfa) in e._estela) {
-      _pieza(c, u, pieza, (x + .5) * u, (y + .5) * u - u * .04, alfa: alfa);
+      _pieza(c, u, pieza, (x + .5) * u, (y + .5) * u - u * .04, alfa: alfa, manos: false);
     }
     // De dónde sale, el camino y por dónde anda el dedo.
     if (e._cogida case (final j, _, _)? when e._iman) camino(c, u, j, e._sobre, (destinos[e._sobre] ?? false) ? sangre : hueso);
@@ -1455,7 +1472,7 @@ class TableroPintor extends CustomPainter {
       if (e._cogida case (final j, _, _)? when j == i) {
         // Va colgada del dedo, un poco más grande, con su sombra debajo, y en su casilla queda el hueco.
         final fx = e._vx, fy = e._vy, l = 1 + .2 * e._alzada;
-        _pieza(c, u, a.pieza, (j % e.ancho + .5) * u, (j ~/ e.ancho + .5) * u - u * .04, alfa: .28);
+        _pieza(c, u, a.pieza, (j % e.ancho + .5) * u, (j ~/ e.ancho + .5) * u - u * .04, alfa: .28, manos: false);
         c.drawOval(Rect.fromCenter(center: Offset(fx * u, fy * u + u * .3), width: u * .6, height: u * .16), Paint()..color = const Color(0x880B0D2A));
         _pieza(c, u, a.pieza, fx * u, (fy - Escena._alza * e._alzada) * u, giro: e._ladeo, sx: l, sy: l, nombre: e.nombra(a.pieza));
         continue;
@@ -1467,7 +1484,7 @@ class TableroPintor extends CustomPainter {
         final miedo = (avisos.contains(i) || e._iman && e._sobre == i) && a.salto == 0 && e._latido != null && (e._pulso + i).isEven ? d * .8 : 0.0;
         final fuera = max(0, max(-x, x - e.ancho + 1)), cx = (x + .5) * u + miedo, alfa = e.redondo ? a.alfa * max(0, 1 - fuera * 1.4) : a.alfa;
         if (alfa <= 0) continue;
-        if (cae == 0) c.drawOval(Rect.fromCenter(center: Offset(cx, cy + u * .4), width: u * (esForzudo(a.pieza) ? .92 : .7) / (1 + salto), height: u * .16), Paint()..color = const Color(0x550B0D2A));
+        if (cae == 0) c.drawOval(Rect.fromCenter(center: Offset(cx, cy + u * .4), width: u * (esForzudo(a.pieza) ? .82 : .62) / (1 + salto), height: u * .16), Paint()..color = const Color(0x550B0D2A));
         // Una leyenda brilla por debajo, y el brillo gira.
         if (esLeyenda(a.pieza) && cae == 0) {
           for (var n = 0; n < 8; n++) {
@@ -1475,9 +1492,9 @@ class TableroPintor extends CustomPainter {
             caja(cx + cos(g) * u * .5 - l / 2, cy + u * .36 + sin(g) * u * .16 - l / 2, l, l, oro.withValues(alpha: alfa));
           }
         }
-        _pieza(c, u, a.pieza, cx, cy - salto * u - u * .04, giro: a.ladeo, sx: a.escala * a.gordo * (i == e._pulsada ? 1.08 : 1) * (1 - cae), sy: a.escala * (a.alto - baja) * (i == e._pulsada ? .88 : 1) * (1 - cae), alfa: alfa, golpe: a.golpe, manos: a.manos, nombre: e.nombra(a.pieza), corte: a.corte);
+        _pieza(c, u, a.pieza, cx, cy - salto * u - u * .04, giro: a.ladeo, sx: a.escala * a.gordo * (i == e._pulsada ? 1.08 : 1) * (1 - cae), sy: a.escala * (a.alto - baja) * (i == e._pulsada ? .88 : 1) * (1 - cae), alfa: alfa, golpe: a.golpe, manos: a.manos && sel == i, nombre: e.nombra(a.pieza), corte: a.corte);
       }
-      if (avisos.contains(i) && a.salto == 0) _letra(c, '!', Offset((a.x + .88) * u, (a.y + .14) * u), u * .42, sangre);
+      if (avisos.contains(i) && a.salto == 0) _derecho(c, Offset((a.x + .88) * u, (a.y + .14) * u), () => _letra(c, '!', Offset((a.x + .88) * u, (a.y + .14) * u), u * .42, sangre));
     }
     // Punto de mira sobre lo que puedes atacar.
     for (final MapEntry(key: i, value: riesgo) in destinos.entries) {
@@ -1520,7 +1537,7 @@ class TableroPintor extends CustomPainter {
         final o = Offset((i % e.ancho + .79) * u, (i ~/ e.ancho + .78) * u);
         c.drawCircle(o, u * .22, Paint()..color = violeta);
         c.drawCircle(o, u * .22, Paint()..color = cian..style = PaintingStyle.stroke..strokeWidth = d);
-        Estampas.pon(c, Estampas.alma(fichaDe(v)), Rect.fromCenter(center: o, width: u * .36, height: u * .26));
+        estampa(c, Estampas.alma(fichaDe(v)), Rect.fromCenter(center: o, width: u * .36, height: u * .26));
       }
     }
     if (e._alma case (final x0, final y0, final x1, final y1, final k)?) {
@@ -1613,25 +1630,27 @@ class TableroPintor extends CustomPainter {
         c.drawRect(Rect.fromLTWH(-u * .4, y, z.width + u * .8, u * .9 * e._cerca), q..color = noche);
       }
     }
-    if (e._dicho != null) _bocadillo(c, z, u);
-    if (e._corte != null) _cortinilla(c, z, u);
-    if (e._maquina != null) _tragaperras(c, z);
+    c.restore();
+    if (e._dicho != null) _bocadillo(c, real, u, u * _alta);
+    if (e._corte != null) _cortinilla(c, real, u);
+    if (e._maquina != null) _tragaperras(c, real);
     for (final l in e._letreros) {
-      _letra(c, l.t, Offset(((l.x + .5) * u).clamp(u * .8, z.width - u * .8), max(u * .3, (l.y + .3 - Curves.easeOut.transform(l.k) * .8) * u)), u * .5 * (l.k < .15 ? .6 + l.k * 4 : 1.2), l.color.withValues(alpha: l.k > .7 ? (1 - l.k) / .3 : 1));
+      _letra(c, l.t, Offset(((l.x + .5) * u).clamp(u * .8, z.width - u * .8), max(u * .3, (l.y + .3 - Curves.easeOut.transform(l.k) * .8) * u * _alta)), u * .5 * (l.k < .15 ? .6 + l.k * 4 : 1.2), l.color.withValues(alpha: l.k > .7 ? (1 - l.k) / .3 : 1));
     }
   }
 
-  static void _pieza(Canvas c, double u, int pieza, double cx, double cy, {double giro = 0, double sx = 1, double sy = 1, double alfa = 1, double golpe = 0, bool manos = true, String nombre = '', double corte = 0}) {
+  void _pieza(Canvas c, double u, int pieza, double cx, double cy, {double giro = 0, double sx = 1, double sy = 1, double alfa = 1, double golpe = 0, bool manos = true, String nombre = '', double corte = 0}) {
     c.save();
     // Todo se apoya en los pies: al aplastarse no se despega del suelo.
     c.translate(cx, cy + u * .46);
+    c.scale(1, 1 / _alta);
     if (giro != 0) {
       c.translate(0, -u * .5);
       c.rotate(giro);
       c.translate(0, u * .5);
     }
     c.scale(sx, sy);
-    final m = Estampas.pieza(pieza, manos: manos, nombre: nombre), fuerte = esForzudo(pieza), e = u / 24 * (fuerte ? (tipoDe(pieza) == 1 ? 1.24 : 1.1) : 1) * (esLeyenda(pieza) ? 1.06 : 1) * (28 / m.height), w = m.width * e;
+    final m = Estampas.pieza(pieza, manos: manos, nombre: nombre), fuerte = esForzudo(pieza), e = u / 24 * (fuerte ? (tipoDe(pieza) == 1 ? 1.08 : 1) : 1) * (esLeyenda(pieza) ? 1.06 : 1) * (28 / m.height), w = m.width * e;
     final q = Paint()..filterQuality = FilterQuality.none..color = Color.fromRGBO(0, 0, 0, alfa.clamp(0, 1));
     if (golpe > 0) q.colorFilter = ColorFilter.mode(Colors.white.withValues(alpha: golpe), BlendMode.srcATop);
     final alta = m.height * e, de = Rect.fromLTWH(0, 0, m.width.toDouble(), m.height.toDouble()), en = Rect.fromLTWH(-w / 2, -alta, w, alta);
@@ -1663,54 +1682,30 @@ class TableroPintor extends CustomPainter {
     }
   }
 
-  /// Lo propio del suelo de cada sitio: mármol, piedra con musgo, chapa o tablones.
-  void _losa(void Function(double, double, double, double, Color) caja, double d, Color base, Color luz, Color tierra, int i, int k, int f) {
-    final m = Random(i * 17 + 5), junta = Color.lerp(base, tierra, .42)!, suave = Color.lerp(base, tierra, .18)!;
+  /// Lo propio del suelo de cada sitio, muy bajito: mármol, piedra con musgo, chapa o tablones.
+  void _losa(void Function(double, double, double, double, Color) caja, double d, Color base, Color tierra, int i) {
+    final m = Random(i * 17 + 5), suave = Color.lerp(base, tierra, .1)!;
     switch (lugar) {
       case 1:
-        // Losas partidas, y musgo en las juntas.
-        final a = 7 + m.nextInt(9);
-        caja(0, a * d, 24 * d, d, junta);
-        caja(a * d, m.nextBool() ? 0 : a * d, d, a * d, junta);
-        for (var n = 0; n < 5; n++) {
-          if (m.nextInt(3) == 0) caja((2 + m.nextInt(19)) * d, (a - 1) * d, 3 * d, 2 * d, const Color(0xFF5E9A86));
-        }
-        if (m.nextInt(9) == 0) {
-          // Un hueso olvidado.
-          caja(14 * d, 17 * d, 6 * d, 2 * d, luz);
-          caja(13 * d, 16 * d, 2 * d, 4 * d, luz);
-          caja(19 * d, 16 * d, 2 * d, 4 * d, luz);
+        if (m.nextInt(3) == 0) {
+          final x = 2 + m.nextInt(12), y = 3 + m.nextInt(16);
+          caja(x * d, y * d, 7 * d, d, suave);
+          caja((x + 2) * d, (y + 1) * d, 3 * d, d, Color.lerp(base, const Color(0xFF5E9A86), .5)!);
         }
       case 2:
-        // Chapa con remaches y rayas de peligro en los bordes.
-        for (final (x, y) in const [(3, 3), (19, 3), (3, 18), (19, 18)]) {
-          caja(x * d, y * d, 2 * d, 2 * d, junta);
-          caja(x * d, y * d, d, d, luz);
-        }
-        if (k == 0 || k == e.ancho - 1) {
-          for (var n = 0; n < 4; n++) {
-            caja((k == 0 ? 0 : 22) * d, (n * 6 + 1) * d, 2 * d, 3 * d, const Color(0xFFDDA24A));
-          }
+        for (final (x, y) in const [(2, 3), (21, 3), (2, 20), (21, 20)]) {
+          caja(x * d, y * d, d, d, Color.lerp(base, tierra, .22)!);
         }
       case 3:
-        // Tablones con su veta y sus clavos.
-        for (final y in const [6, 12, 18]) {
-          caja(0, y * d, 24 * d, d, junta);
-        }
-        for (var n = 0; n < 4; n++) {
-          caja(m.nextInt(16) * d, (n * 6 + 2 + m.nextInt(3)) * d, (4 + m.nextInt(7)) * d, d, suave);
-          caja((n.isEven ? 2 : 20) * d, (n * 6 + 3) * d, 1.4 * d, 1.4 * d, tierra);
-        }
-        if (m.nextInt(5) == 0) {
-          caja(10 * d, 14 * d, 5 * d, 3 * d, junta);
-          caja(11 * d, 15 * d, 3 * d, d, tierra);
+        for (final y in const [8, 16]) {
+          caja(0, y * d, 24 * d, d, suave);
         }
       default:
-        // Mármol con vetas y una taracea.
-        caja(4 * d, 4 * d, 16 * d, d, suave);
-        caja(4 * d, 19 * d, 16 * d, d, suave);
-        caja(4 * d, 4 * d, d, 16 * d, suave);
-        caja(19 * d, 4 * d, d, 16 * d, suave);
+        if (m.nextInt(3) == 0) {
+          for (final (n, w) in const [(0, 5), (1, 4), (2, 6)]) {
+            caja((4 + n * 4) * d, (17 - n * 2) * d, w * d, d, suave);
+          }
+        }
     }
   }
 
@@ -1752,7 +1747,7 @@ class TableroPintor extends CustomPainter {
   /// La luz: el centro claro y las esquinas en sombra, con un temblor de antorcha.
   void _luces(Canvas c, Size z, double u) {
     final r = Offset.zero & z, t = (e._pulso % 5 - 2) * .012, tono = const [Color(0xFFFFD9A0), Color(0xFF9FE0D8), Color(0xFFFFB0C8), Color(0xFFFFC078)][lugar];
-    c.drawRect(r, Paint()..shader = ui.Gradient.radial(r.center, z.longestSide * .68, [tono.withValues(alpha: .16 + t), const Color(0x00000000), lugares[lugar].cielo.withValues(alpha: .5)], const [0, .5, 1]));
+    c.drawRect(r, Paint()..shader = ui.Gradient.radial(r.center, z.longestSide * .68, [tono.withValues(alpha: .16 + t), const Color(0x00000000), lugares[lugar].cielo.withValues(alpha: .26)], const [0, .5, 1]));
     if (sel case final s?) {
       final o = Offset((s % e.ancho + .5) * u, (s ~/ e.ancho + .5) * u);
       c.drawCircle(o, u * 1.5, Paint()..shader = ui.Gradient.radial(o, u * 1.5, [oro.withValues(alpha: .42), oro.withValues(alpha: 0)]));
@@ -1826,11 +1821,11 @@ class TableroPintor extends CustomPainter {
     }
   }
 
-  void _bocadillo(Canvas c, Size z, double u) {
+  void _bocadillo(Canvas c, Size z, double u, double v) {
     final (x, y, t, k) = e._dicho!;
     if (k > .97) return;
     final l = TextPainter(textDirection: TextDirection.ltr, text: TextSpan(text: t, style: px(u * .28, color: noche)))..layout(maxWidth: z.width * .8);
-    final w = l.width + u * .3, h = l.height + u * .16, cx = ((x + .5) * u).clamp(w / 2, z.width - w / 2), arriba = y >= 1, sy = arriba ? y * u - h - u * .02 : (y + 1) * u + u * .12, q = Paint()..isAntiAlias = false;
+    final w = l.width + u * .3, h = l.height + u * .16, cx = ((x + .5) * u).clamp(w / 2, z.width - w / 2), arriba = y >= 1, sy = arriba ? y * v - h - u * .02 : (y + 1) * v + u * .12, q = Paint()..isAntiAlias = false;
     final m = Rect.fromLTWH(cx - w / 2, sy, w, h);
     c.drawRect(m.inflate(u * .04), q..color = noche);
     c.drawRect(m, q..color = Colors.white);

@@ -1324,26 +1324,29 @@ class TableroTactil extends StatelessWidget {
 
   /// Lo que se ve encima del tablero cuando sobra sitio.
   final WidgetBuilder? galeria;
+
+  /// Si sobra alto, las casillas lo aprovechan: a lo ancho el tablero ya ocupa todo el móvil. Así las piezas no se tapan.
+  static const alta = 1.2;
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, k) {
-        final a = arena, u = min(k.maxWidth / a.ancho, k.maxHeight / (a.alto + .4)).floorToDouble(), sobra = k.maxHeight - u * (a.alto + .4);
+        final a = arena, cabe = k.maxHeight / (a.alto + .4), u = min(k.maxWidth / a.ancho, cabe).floorToDouble(), v = min(u * alta, cabe).floorToDouble(), sobra = k.maxHeight - v * (a.alto + .4);
         return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           if (galeria case final f? when sobra >= 50) SizedBox(width: double.infinity, height: min(sobra, 150), child: f(context)),
           // Las piezas asoman un poco por encima de la primera fila.
-          SizedBox(height: u * .2),
+          SizedBox(height: v * .2),
           SizedBox(
             key: losas,
             width: u * a.ancho,
-            height: u * (a.alto + .2),
-            child: _dedo(context, u, Stack(clipBehavior: Clip.none, children: [
-              Positioned(left: 0, top: 0, width: u * a.ancho, height: u * a.alto, child: RepaintBoundary(child: CustomPaint(painter: pintor))),
+            height: v * (a.alto + .2),
+            child: _dedo(context, u, v, Stack(clipBehavior: Clip.none, children: [
+              Positioned(left: 0, top: 0, width: u * a.ancho, height: v * a.alto, child: RepaintBoundary(child: CustomPaint(painter: pintor))),
               if (alTocar case final f?)
                 for (var i = 0; i < a.tab.length; i++)
                   Positioned(
                     left: i % a.ancho * u,
-                    top: i ~/ a.ancho * u,
+                    top: i ~/ a.ancho * v,
                     width: u,
-                    height: u,
+                    height: v,
                     child: Semantics(button: true, label: voz?.call(i), child: GestureDetector(key: ValueKey('c$i'), behavior: HitTestBehavior.opaque, onTap: () => f(i))),
                   ),
             ])),
@@ -1351,10 +1354,10 @@ class TableroTactil extends StatelessWidget {
         ]);
       });
 
-  Widget _dedo(BuildContext context, double u, Widget tablero) {
+  Widget _dedo(BuildContext context, double u, double v, Widget tablero) {
     final coge = alCoger, suelta = alSoltar;
     if (coge == null || suelta == null) return tablero;
-    int en(Offset o) => o.dx < 0 || o.dy < 0 || o.dx >= u * arena.ancho || o.dy >= u * arena.alto ? -1 : o.dy ~/ u * arena.ancho + o.dx ~/ u;
+    int en(Offset o) => o.dx < 0 || o.dy < 0 || o.dx >= u * arena.ancho || o.dy >= v * arena.alto ? -1 : o.dy ~/ v * arena.ancho + o.dx ~/ u;
     void fin() {
       if (escena.llevada case final i when i >= 0) suelta(i, escena.sobre);
     }
@@ -1372,9 +1375,9 @@ class TableroTactil extends StatelessWidget {
         onPanStart: (x) {
           final i = en(x.localPosition);
           if (i < 0 || !coge(i)) return;
-          escena.coge(i, x.localPosition.dx / u, x.localPosition.dy / u);
+          escena.coge(i, x.localPosition.dx / u, x.localPosition.dy / v);
         },
-        onPanUpdate: (x) => escena.lleva(x.localPosition.dx / u, x.localPosition.dy / u, {...pintor.destinos.keys, ...pintor.zona}, {for (final MapEntry(:key, :value) in pintor.destinos.entries) if (value) key}),
+        onPanUpdate: (x) => escena.lleva(x.localPosition.dx / u, x.localPosition.dy / v, {...pintor.destinos.keys, ...pintor.zona}, {for (final MapEntry(:key, :value) in pintor.destinos.entries) if (value) key}),
         onPanEnd: (_) => fin(),
         onPanCancel: fin,
         child: tablero,
