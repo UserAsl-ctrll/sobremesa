@@ -176,6 +176,8 @@ export const MEMORY = {
   heard: { text: 'Se le escuchó', w: -16, half: 2 },
   held: { text: 'El muro aguantó', w: -9, half: 3 },
   named: { text: 'Su nombre está en el muro', w: -8, half: 5 },
+  learnt: { text: 'Le enseñaron a defenderse', w: -3, half: 3 },
+  made: { text: 'Le obligaron a subir al muro', w: 14, half: 5 },
   kept: { text: 'Cumpliste lo que pidió', w: -14, half: 4 },
   passed: { text: 'Pidió algo y le dieron largas', w: 6, half: 2 },
   broken: { text: 'Le prometiste algo y no cumpliste', w: 13, half: 5 },

@@ -308,6 +308,158 @@ Todo en `tales.ts`. Mientras dura, `s.wave.by` apunta golpe a golpe quién dispa
 
 Medido con `bot.ts` en 16 ciudades de 25 días, preparándose: entran en 17 de 147 ataques y mueren 33 personas. Antes de esto eran 23 de 156 y 38: la dificultad apenas cambia.
 
+## La gente que cambia la ciudad
+
+Todo en `ties.ts`, y sale de lo que `tales.ts` apuntó. `willing` dice si se puede llamar a alguien al muro; `eager`, quién va antes.
+
+- **Quien enseña** (`s.school`). Con tres ataques a la espalda alguien puede dejar el muro y enseñar, una persona cada vez. Cada 0,8 días llama a tres que estén en condiciones. Van andando al patio (`act: 'drill'`) y la lección **solo cuenta para quien llega y si el maestro está**. Cada una vale como un ataque vivido (`drill`), con el mismo tope del 30 %. Si muere o se va, se acaba la escuela. El patio busca otro sitio si se construye encima.
+- **Quien no quiere subir** (`c.wont`). Al caer alguien en un ataque, `grieve` busca a quien más ha aguantado entre quienes aprendieron de esa persona, vivían con ella o habían estado a su lado en dos ataques. Hay tres a la vez como mucho.
+- **Lo que pide** sale de cómo pasó (`wish`): una torre si nada cubría ese tramo, un muro mejor si se rompió, y si no, su nombre en el muro. Un toque lo hace (`grant`), pero vuelve cuando está **terminado**. Desde entonces sube por quien perdió (`vow`): va la primera y pega un 10 % más.
+- **Obligarle** (`force`) lo devuelve hoy, con un 30 % menos de fuerza en el siguiente ataque y tres puntos menos de apoyo. **Sin hacer nada**, se le pasa en cinco días.
+- **Dónde se ve:** el patio y el bocadillo en el mapa, la ficha de cada persona, «Quién defiende el muro» en Gente, un aviso del consejero y las historias de los ataques.
+- **Añadir algo que pedir:** una línea en `wish`, `granted`, `TOLL` y `grant`, y su texto en `ASK` (`ui/ties.ts`).
+
+Medido con `bot.ts`, que concede lo que piden y pone a enseñar a quien puede, en 16 ciudades de 25 días: 16 brechas en 147 ataques y 26 muertes (antes, 17 en 147 y 33). En ocho de esas ciudades: siete negativas en cinco de ellas, y una escuela por ciudad desde el día 14 o el 17.
+
+## Los enemigos que aprenden
+
+Lo que traen y quién mira está en `cunning.ts`. Lo decide el jefe (`chief.ts`, más abajo).
+
+- **Qué traen** (`Trick`): **chapas** contra las torres o **humo** contra la gente. Lo que toque pega un 40 % menos (`blunt`), y con algo encima vienen un 8 % menos. Nunca traen dos cosas a la vez, ni nada en los dos primeros ataques.
+- **El cebo** no funciona tres veces seguidas (`wary`).
+- **El ojeador** (`s.omen.eye`). Desde el segundo ataque, alguien mira desde fuera mientras llegan las señales. Dos personas pueden ir a por él (`hunt`, `act: 'hunt'`): si llegan, el ataque viene sin truco, cuenta qué piensa el jefe y una vuelve con 20 de salud menos. Cada ojeador perdido hace que el siguiente se vaya antes (`s.wild.shy`). Cuando uno escapa, vuelven a confiarse.
+- **Lo que se ve es lo que pasa:** el truco se decide con las primeras señales y no cambia. `odds` ya lo cuenta, así que «Aguanta» o «No aguanta» lo incluye.
+- **Dónde se ve:** «Lo que han aprendido» en Lo de fuera, el ojeador, las chapas y el humo en el mapa, un aviso y las historias.
+- **Añadir un truco:** su nombre en `Trick`, sus planes en `PLANS` (y volver a entrenar), qué cambia en `blunt` y su texto en `DOES` (`ui/cunning.ts`).
+
+## Quién manda fuera: el jefe y su cerebro
+
+Dos archivos. `brain.ts` calcula y `chief.ts` tiene carácter.
+
+**El cerebro** es una red neuronal muy pequeña: trece datos de entrada, ocho neuronas y 121 números en `src/data/brain.json`. Corre dentro del juego, sin internet, y solo piensa una vez por ataque.
+
+- **Qué ve** (`look`): lo que se ve desde fuera de cada lado (muro, huecos, torres, guardia, distancia) y lo que recuerda (cómo le fue allí, quién paró a los suyos). No ve nada que un vecino no pudiera ver.
+- **Qué decide** (`muster`): puntúa nueve planes, tres lados por tres formas de venir (sin nada, con chapas o con humo), y elige. Lo hace un día y cuarto antes. Con algo encima vienen menos.
+- **Cómo aprende de esta ciudad** (`learn`): la red no cambia mientras se juega. Al lado lleva seis notas, una por lado y una por forma de venir, que se corrigen tras cada ataque y se olvidan poco a poco. Se guardan en `s.chief.own`.
+- **Por qué** (`reasons`): se quita cada dato y se mira cuánto cambia la nota. Solo se dice si pesa y es verdad.
+- **Los primeros ataques** se equivoca más a propósito (`HEAD`), para que haya tiempo de aprender a jugar.
+
+**El jefe** hace algo con esa nota:
+
+- Si lo ve claro, **exige comida** a cambio de no venir. Quien paga gana tres días, pero los alimenta: vuelven siendo más y piden más.
+- Si no lo ve claro, puede ir **de farol**: si no se paga, se da la vuelta. No se sabe hasta que alguien pilla al ojeador.
+- Si pierde varias veces seguidas, puede **ofrecer paz**: deja materiales y vuelve con más gente.
+- Si le queman el campamento, **se venga**: no habla y va a lo más seguro. El humor (`mood`) se enfría con los días.
+
+### La alianza y la traición
+
+Todo en `ally.ts`. Tras un trato cumplido (pagar, aceptar la paz o cerrar un trato en su campamento), y si no está enfadado, el jefe propone asaltar Cabecera juntos en vez de atacar (`proposes`).
+
+- **Se prepara en dos días.** Se elige cuánta guardia va: dos, tres o cuatro. Mientras tanto no ataca.
+- **No hay dados en la traición** (`tempted`). Diecinueve horas antes de salir, la red mira vuestro muro sin quienes se van y el de Cabecera con todos los que irán. Si el vuestro le parece más fácil, os traiciona. Lo que os debe (`faith`) solo inclina un poco la balanza. Un muro mejor o menos gente fuera lo cambia.
+- **Se puede saber.** Cuando ya lo ha decidido manda un ojeador. Si lo pilláis, cuenta si va en serio.
+- **Si es una trampa y lo sabéis,** la guardia puede fingir que se va y esperarlo en casa. Si no lo sabéis, llega con esa gente en el camino del norte.
+- **Si cumple,** el asalto se juega de verdad en la partida de Cabecera (`launch` sobre `s.rival`): sus torres, su muro y su gente. Si entran, la mitad del botín sale de sus almacenes y la presa queda abierta cuatro días. En los dos casos se acaban los tratos y la confianza baja 35.
+- **También podéis traicionarlo vosotros** (`inform`): Cabecera se fía más, el jefe pierde gente y vuelve a vengarse.
+- Quien ha traicionado o ha sido vendido no vuelve a proponerlo. Tras un asalto ganado hace falta otro trato.
+
+### Tres bandos
+
+En `third.ts`, con una sola regla (`turn`): antes de cada ataque, el jefe compara vuestro muro con el de Cabecera y va a por el más fácil. Cada ataque seguido que se estrella contra vosotros le hace mirar más río arriba. Empieza tras el tercer ataque y no se repite en cinco días.
+
+Cuando le toca a Cabecera, busca a alguien:
+
+- **Si se fía de vosotros** (confianza de 30 o más) pide gente. Podéis mandar a dos de la guardia. Saben que viene, pero no por dónde: quien va se lo dice, y su guardia ya está en el muro cuando empieza. Sola, la pillan por sorpresa. Se probó a elegir cuántos van y no cambiaba nada: lo que decide es el aviso.
+- **Si no se fía,** paga al jefe con comida de sus almacenes para que venga a por vosotros, y ese ataque trae más gente. Se deshace haciendo las paces: les dais algo que les falte.
+
+**La gente que va es la misma que vuelve** (`lend.ts`). Mientras está allí no cuenta aquí, y nadie ocupa su puesto en la guardia. El combate se juega en la partida de Cabecera. Vuelven con sus heridas y sus recuerdos, y quien cae se llora aquí. Van de azul, el color de quien ha venido a ayudar.
+
+**Cabecera recuerda** (`pact.past`): cuántas veces la ayudasteis, avisasteis, dejasteis sola o asaltasteis. Eso mueve el punto al que vuelve su confianza con los días (`settles`). Quien la ayudó recibe el favor: manda dos guardias cuando vuestro muro no parece aguantar.
+
+El jefe también lo ve: ayudar a Cabecera le molesta.
+
+Medido en 12 ciudades de 28 días, con `bot.ts`:
+
+| | Llamadas | Sobornos | Cabecera aguanta | Favores devueltos | Confianza al final | Muertes aquí |
+|---|---|---|---|---|---|---|
+| Ir siempre | 28 | 0 | 18 de 26 | 16 | 70 % | 15 |
+| No ir nunca | 13 | 14 | 5 de 13 | 0 | 12 % | 14 |
+
+Y desde la misma llamada, jugando los dos futuros (19 llamadas): sola, entran en 14; con dos de los vuestros, en 2.
+
+### Volver a entrenarlo
+
+Hace falta si cambian el muro, las torres, los enemigos o lo que ve (`SEES`).
+
+```
+mkdir ataques
+node --experimental-strip-types tools/brain/play.ts 1 90 > ataques/a.jsonl
+node --experimental-strip-types tools/brain/play.ts 1 60 25 upriver > ataques/cabecera.jsonl
+node --experimental-strip-types tools/brain/train.ts ataques --write
+```
+
+`play.ts` guarda la partida antes de cada ataque y prueba los nueve planes desde ahí, en ciudades que se defienden de ocho formas distintas. Con `upriver` los ataques son contra Cabecera: sin ellos la red la cree mucho más fuerte de lo que es y traicionaría siempre. Es lo que más tarda: conviene repartirlo por semillas entre varios procesos. `train.ts` tarda segundos y siempre mide con ciudades, o con formas de defenderse, que no ha usado para aprender.
+
+### Medido
+
+Entrenada con 828 ataques en 114 partidas, 363 de ellos contra Cabecera. Cuántas veces consigue entrar el plan elegido:
+
+| | Ciudades que no ha visto | Defensas que no ha visto |
+|---|---|---|
+| Al azar | 45 % | 45 % |
+| La regla de antes | 46 % | 46 % |
+| La red | 55 % | 55 % |
+| La red, aprendiendo de la ciudad | 54 % | 56 % |
+| Lo mejor posible | 71 % | 71 % |
+
+La red gana a la regla. Lo que añade aprender de la ciudad es poco: entre uno y tres puntos contra defensas que no conoce y nada contra las que sí. Contra una ciudad que lo tiene todo acierta lo mismo que la regla: ahí casi nada entra. Sus números se pueden comparar entre ciudades, que es lo que pide la alianza: cuando dice 53 % contra Cabecera, entran el 53 % de las veces, y contra la vuestra el 55 %.
+
+La partida entera, con `bot.ts` en 16 ciudades de 25 días y la red de la 0.77:
+
+| | Muertes | Brechas | Ataques |
+|---|---|---|---|
+| 0.76, sin jefe | 24 | 19 | 145 |
+| Pagar solo si el muro no aguantaría | 22 | 12 | 119 |
+| Pagar siempre | 20 | 12 | 116 |
+| No pagar nunca | 26 | 17 | 141 |
+
+La alianza, con la red de la 0.78 y Cabecera jugando, en 12 ciudades de 28 días:
+
+| | Muertes | Alianzas | Traiciones | Asaltos ganados |
+|---|---|---|---|---|
+| Decir siempre que no | 19 | 0 | | |
+| Aceptar a ciegas | 14 | 16 | 6 | 5 de 7 |
+| Aceptar y cazar al ojeador | 15 | 16 | 6 | 4 de 8 |
+
+Con 12 ciudades, esas diferencias de muertes pueden ser suerte. Lo que se buscaba es que ninguna respuesta sea siempre la buena.
+
+En las 16 ciudades de la primera tabla exige comida unas 29 veces, seis de ellas de farol, y ofrece paz cuatro.
+
+## Su campamento
+
+Todo en `camp.ts`. Es la forma de adelantarse en vez de esperar el siguiente ataque.
+
+- **Se encuentra** al pillar a un ojeador (`found`). Es un sitio real, fuera del muro y al alcance a pie, y dura cuatro días (`s.camp`).
+- **Se va andando** (`set`, `act: 'camp'`): comen y beben antes de salir, se esperan al llegar y mientras tanto faltan en casa. Solo da tiempo a una cosa.
+- **Asaltarlo** (cinco personas): se compara la fuerza de quienes van con cuántos lo guardan (`force`). Si ganan, traen botín y el próximo ataque es la mitad. Siempre vuelven con heridas.
+- **Robarles** (dos): la suerte depende de lo que saben (`luckOf`). Si sale bien, botín y un ataque un 35 % menor.
+- **Pagarles** (una): comida a cambio de que el próximo ataque no venga. Si ya venía, se da la vuelta. A Los Cimentadores no les gusta.
+- **Repetir cuesta más** (`s.wild.gone`): más guardias, menos suerte o un precio más alto.
+- **Lo que se dice es lo que pasa:** la ficha usa las mismas funciones que deciden, y lo que se contó al salir es lo que se encuentran (`go.n`). Si alguien no llega, la fuerza baja. Durante un ataque casi no queda nadie guardándolo.
+- **Añadir otra salida:** su nombre en `Way3` y `WAYS`, sus números en `CAMP`, qué pasa en `settle` y su texto en `ui/camp.ts`.
+
+Medido en 16 ciudades de 25 días, con el jugador automático:
+
+| Qué se hace con el campamento | Muertes | Brechas |
+|---|---|---|
+| Nada | 41 | 18 |
+| Siempre asaltar | 32 | 16 |
+| Siempre robar | 33 | 18 |
+| Siempre pagar | 35 | 15 |
+| Lo que convenga cada vez | 24 | 19 |
+
+Las brechas apenas cambian: lo que baja son las muertes. Entre las tres salidas la diferencia es demasiado pequeña para ordenarlas.
+
 ## Edificios que cambian
 
 Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.

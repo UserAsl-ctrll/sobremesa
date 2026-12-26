@@ -27,7 +27,15 @@ import { sprite } from '../render/beasts.ts';
 import { wild } from './wild.ts';
 import { take, type Step } from '../sim/defence.ts';
 import { memory } from './scars.ts';
+import { set, type Way3 } from '../sim/camp.ts';
+import { hunt, spied } from '../sim/cunning.ts';
+import { ALLY, crew, feign, inform, quit } from '../sim/ally.ts';
+import { answer as settle } from '../sim/chief.ts';
+import { visage } from '../render/chief.ts';
+import { camp } from './camp.ts';
+import { chiefly } from './chief.ts';
 import { inShort, carve } from '../sim/tales.ts';
+import { dismiss, force, grant, teach } from '../sim/ties.ts';
 import { cure, embrace, turned, unsettled } from '../sim/drift.ts';
 import { bury, forgotten, honour, scars, strengthen } from '../sim/scars.ts';
 import { cannotPlace, sizeOf } from '../sim/world.ts';
@@ -38,6 +46,7 @@ import { phone } from '../phone.ts';
 import { charterTo, propose, repeal } from '../sim/politics.ts';
 import { RIVAL, agree, beg, gift, help, known, leave, rob } from '../sim/rival.ts';
 import { laws } from './laws.ts';
+import { amends, stand } from '../sim/third.ts';
 import { rival } from './rival.ts';
 import { TONE, bag, button, esc, icon, num, pct, tile, tone } from './kit.ts';
 import { canal, economy, fleet, games, inspect, lab, log, people, zones, type Open } from './panels.ts';
@@ -46,7 +55,7 @@ import { codex, corp, valley, world } from './world.ts';
 import { copy, drop, hire, sell } from '../sim/corp.ts';
 import { CHAPTERS, PROLOGUE, type Service } from '../sim/valley.ts';
 
-type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'valley' | 'world' | 'corp' | 'codex' | 'wild' | 'memory' | 'games' | 'log' | 'pick' | null;
+type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'valley' | 'world' | 'corp' | 'codex' | 'wild' | 'camp' | 'chief' | 'memory' | 'games' | 'log' | 'pick' | null;
 type Tool = { t: 'none' } | { t: 'build'; kind: Kind } | { t: 'road' | 'wall'; tier: number } | { t: 'gate' | 'raze' | 'zone' | 'plant' };
 /** Buildings by what they are for, each with its colour, and what goes on the ground. */
 const GROUPS = ['Agua y comida', 'Energía', 'Industria', 'Vida', 'Defensa', 'Calles', 'Campo'] as const, HUES = ['#5CC6E0', '#F6D860', '#FF9A5C', '#EDA6C8', '#B7C3CC', '#E8C48A', '#A5D96F'];
@@ -106,13 +115,14 @@ export class UI {
     this.set('bar', key('menu', 'view', 'frame', 'Vista', this.menu === 'view' || this.over !== 'none') + key('speed', this.speed ? '0' : String(this.pace), this.speed ? 'pause' : 'play', this.speed ? 'Pausa' : 'Seguir', !this.speed) + key('fast', '', 'fast', 'Velocidad', this.speed > 1, this.speed > 1 ? `${this.speed}×` : '') + key('make', '0', 'build', 'Construir', (making && this.group < 4) || T === 'build' || (making && this.group > 5) || T === 'plant') + key('make', '4', 'wall', 'Muro', (making && this.group === 4) || T === 'wall' || T === 'gate') + key('make', '5', 'road', 'Calles', (making && this.group === 5) || T === 'road' || T === 'raze') + key('menu', 'city', 'laws', 'Ciudad', this.menu === 'city', call.size ? '!' : ''));
     this.set('pal', this.menu === 'build' ? this.choose() : this.menu === 'city' ? this.city(call) : this.menu === 'view' ? this.sights() : T !== 'none' && this.panel !== 'zones' ? this.using() : '');
     let p = '';
-    if (this.panel === 'valley') p = valley(s); else if (this.panel === 'world') p = world(s); else if (this.panel === 'corp') p = corp(s); else if (this.panel === 'wild') p = wild(s); else if (this.panel === 'memory') p = memory(s); else if (this.panel === 'codex') p = codex(s, o.fact); else if (this.panel === 'games') p = games(s, o); else if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s, o); else if (this.panel === 'laws') p = laws(s, o.law, o.sure); else if (this.panel === 'rival' && known(s)) p = rival(s, o.sure); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
+    if (this.panel === 'valley') p = valley(s); else if (this.panel === 'world') p = world(s); else if (this.panel === 'corp') p = corp(s); else if (this.panel === 'wild') p = wild(s); else if (this.panel === 'camp') p = camp(s); else if (this.panel === 'chief') p = chiefly(s); else if (this.panel === 'memory') p = memory(s); else if (this.panel === 'codex') p = codex(s, o.fact); else if (this.panel === 'games') p = games(s, o); else if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s, o); else if (this.panel === 'laws') p = laws(s, o.law, o.sure); else if (this.panel === 'rival' && known(s)) p = rival(s, o.sure); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
     if (this.panel === 'pick' && !p) { this.panel = null; this.pick = null; }
     const typing = document.activeElement as HTMLInputElement | null, busy = !force && typing && $('#side').contains(typing) && ['range', 'number', 'search', 'textarea'].includes(typing.type);
     // Something else is read from the top; the same thing stays where it was.
     const on = `${this.panel} ${this.pick?.type} ${this.pick?.id}`; if (on !== this.shown) { this.shown = on; const e = $('#side').firstElementChild; if (e) e.scrollTop = 0; }
     if (!busy) this.set('side', p ? `<div class="scroll" ${tone(this.panel!)}>${p.replace('<header>', `<header><i class="tag">${icon(this.panel === 'valley' ? 'leaf' : this.panel!)}</i>`)}</div>` : '');
     for (const c of document.querySelectorAll<HTMLCanvasElement>('canvas[data-beast]')) if (!c.dataset.done) { c.dataset.done = '1'; c.getContext('2d')!.drawImage(sprite(c.dataset.beast!, 0, 1, 'iso'), 0, 0); }
+    for (const c of document.querySelectorAll<HTMLCanvasElement>('canvas[data-face]')) if (!c.dataset.done) { c.dataset.done = '1'; const [n, m] = c.dataset.face!.split('|'); c.getContext('2d')!.drawImage(visage(+n, +m as -1 | 0 | 1), 0, 0); }
     document.body.classList.toggle('drawer', !!p); document.body.classList.toggle('intro', this.intro); document.body.classList.toggle('telling', this.intro || s.lost || (s.chapter > this.read && s.chapter === CHAPTERS.length - 1)); document.body.classList.toggle('working', this.tool.t !== 'none');
     this.set('mid', this.intro ? (this.page < 0 ? title(s, this.saved, !!phone) : prologue(this.page)) : s.lost ? lost(s) : s.chapter > this.read && s.chapter === CHAPTERS.length - 1 ? won(s) : '');
     const card = $('#tip').firstElementChild?.getBoundingClientRect(); const up = $('#toasts').style; up.top = card?.height ? `${Math.round(card.bottom + 8)}px` : '';
@@ -129,7 +139,7 @@ export class UI {
   private calls(): Set<string> {
     const s = this.s, l = new Set<string>();
     if (s.groups.some((g) => g.phase === 'ask' || g.phase === 'strike')) l.add('people');
-    if (s.corp?.offer || (known(s) && s.pact!.ask) || s.towns.some((t) => t.ask && !t.ask.yes)) l.add('world');
+    if (s.corp?.offer || (known(s) && (s.pact!.ask || s.pact!.plot || (s.pact!.call && !s.pact!.call.by && !s.pact!.call.no))) || s.towns.some((t) => t.ask && !t.ask.yes)) l.add('world');
     if (coming(s).length || s.foes.length || mouldy(s).length) l.add('wild'); if (s.surge || forecast(s).days < 3) l.add('canal'); if (unsettled(s).some((b) => !turned(b)!.good)) l.add('zones'); if (forgotten(s).some((q) => !q.done)) l.add('memory'); return l;
   }
   /** The chosen tab may be past the edge of the screen. */
@@ -187,6 +197,7 @@ export class UI {
   go(x: number, y: number) { this.r.cam.go = this.aim(x, y); this.r.cam.vx = this.r.cam.vy = 0; }
   private choosePick(p: Pick) {
     if (p?.type === 'omen') { this.panel = 'wild'; this.pick = null; this.menu = ''; this.follow = 0; this.draw(true); const w = p.id < 3 && this.s.omen?.way; if (w) this.go(X(w.i), Y(w.i)); return; }
+    if (p?.type === 'camp') { this.panel = 'camp'; this.pick = null; this.menu = ''; this.follow = 0; this.go(p.id % 128, p.id >> 7); return; }
     if (p?.type === 'group') { this.panel = 'people'; this.pick = null; this.menu = ''; this.follow = 0; return; }
     if (p?.type === 'sluice' || (p?.type === 'tile' && !this.s.road[p.id] && reachOf(this.s, p.id) >= 0)) { this.panel = 'canal'; this.pick = null; this.menu = ''; this.follow = 0; return; }
     if (p?.type === 'building' && get(this.s, p.id)?.kind === 'platform') { this.panel = 'corp'; this.pick = null; this.menu = ''; this.follow = 0; this.draw(true); return; }
@@ -233,12 +244,14 @@ export class UI {
       case 'goal': { const g = goals(s).find((q) => q.id === v); if (g?.panel) { this.panel = g.panel; this.pick = null; } if (g?.see) return this.act('see', `${g.see}`); if (g?.x !== undefined) this.go(g.x, g.y!); if (g?.build) this.setTool(g.build === 'wall' ? 'wall1' : g.build); break; }
       case 'tip': this.tipDo(); break;
       case 'spot': { const [x, y] = v.split(',').map(Number); if (x >= 0) this.go(x, y); break; }
-      case 'visit': this.visit = !this.visit; this.panel = this.visit ? null : 'rival'; this.pick = null; this.menu = ''; this.tool = { t: 'none' }; this.follow = 0; this.go(60, 57); break;
+      case 'visit': this.visit = !this.visit; this.panel = this.visit ? null : 'rival'; this.pick = null; this.menu = ''; this.tool = { t: 'none' }; this.follow = 0; { const f = this.visit ? this.s.rival?.foes[0] : undefined; this.go(f?.x ?? 60, f?.y ?? 57); } break;
       case 'agree': { const [give, n, take, m] = v.split(','); why = agree(s, { give: give as Res | 'river', n: +n, take: take as Res, m: +m, next: 0, miss: 0 }); if (!why) play('good'); break; }
       case 'unagree': leave(s, v); break;
       case 'succor': why = help(s, true); if (!why) play('good'); break;
       case 'deny': help(s, false); play('bad'); break;
       case 'beg': why = beg(s, v as Res); if (!why) { play('good'); this.toast('Salen hacia aquí', 'good'); } break;
+      case 'stand': why = stand(s, v === 'yes'); if (!why) { play(v === 'yes' ? 'good' : 'place'); if (v !== 'yes') this.panel = null; } break;
+      case 'amends': why = amends(s); if (!why) play('good'); break;
       case 'gift': why = gift(s); if (!why) { play('good'); this.toast('Sale por el camino del norte', 'good'); } break;
       case 'rob': if (keep !== 'rob') o.sure = 'rob'; else { why = rob(s); if (!why) play('place'); } break;
       case 'law': o.law = o.law === v ? '' : v; break;
@@ -284,6 +297,19 @@ export class UI {
       case 'strengthen': why = strengthen(s, +v); if (!why) play('place'); break;
       case 'tale': { const q = s.tales.find((z) => z.id === +v); if (q) { q.seen = true; this.choosePick({ type: 'tale', id: q.id }); this.go(X(q.plate ?? q.i), Y(q.plate ?? q.i)); } break; }
       case 'ground': { const q = s.tales.find((z) => z.id === +v); if (q) { this.act('close', ''); this.go(X(q.plate ?? q.i), Y(q.plate ?? q.i)); } break; }
+      case 'grant': why = grant(s, +v); if (!why) play('good'); break;
+      case 'force': why = force(s, +v); if (!why) play('bad'); break;
+      case 'teach': why = teach(s, +v); if (!why) play('good'); break;
+      case 'dismiss': dismiss(s); play('tap'); break;
+      case 'chief': why = settle(s, v === 'yes'); if (!why) { play(v === 'yes' ? 'good' : 'place'); this.panel = null; } break;
+      case 'camp': why = set(s, v as Way3); if (!why) { play('good'); this.toast('Salen hacia el campamento', 'good'); } break;
+      case 'crew': why = crew(s, ALLY.folk[+v]); break;
+      case 'feign': why = feign(s); if (!why) { play('good'); this.toast('La guardia se quedará en casa', 'good'); } break;
+      case 'inform': why = inform(s); if (!why) { play('place'); this.panel = null; } break;
+      case 'quit': why = quit(s); if (!why) { play('place'); this.panel = null; } break;
+      case 'hunt': why = hunt(s); if (!why) { play('good'); this.toast('Salen a por el ojeador', 'good'); } break;
+      case 'spy': { const i = spied(s)?.eye?.i; if (i !== undefined) { this.panel = null; this.go(X(i), Y(i)); } break; }
+      case 'yard': if (s.school) this.go(X(s.school.i), Y(s.school.i) + 1); break;
       case 'carve': why = carve(s, +v); if (!why) { play('good'); this.act('tale', v); return; } break;
       case 'honour': why = honour(s, +v); if (!why) { play('good'); this.act('scar', v); return; } break;
       case 'bury': if (keep !== `bury${v}`) o.sure = `bury${v}`; else { why = bury(s, +v); if (!why) play('bad'); } break;
@@ -332,7 +358,7 @@ export class UI {
     if (t.order === 'first') { serveFirst(s, t.see!); const b = get(s, t.see!); play('good'); this.toast('Los repartidores van allí primero', 'good'); if (b) this.go(b.x, b.y); return this.draw(true); }
     if (t.order === 'scrub') { this.act('scrub', String(t.see)); const b = get(s, t.see!); this.toast('Van a limpiarlo', 'good'); if (b) this.go(b.x, b.y); return this.draw(true); }
     if (t.order === 'sow') return this.act('sowall', '');
-    if (t.barge) return this.act('barge', `${t.barge}`); if (t.scar) return this.act('scar', `${t.scar}`); if (t.tale) return this.act('tale', `${t.tale}`); if (t.see) return this.act('see', `${t.see}`);
+    if (t.barge) return this.act('barge', `${t.barge}`); if (t.scar) return this.act('scar', `${t.scar}`); if (t.tale) return this.act('tale', `${t.tale}`); if (t.who) { if (t.id.startsWith('teach')) s.quiet.school = s.tick + DAY * 4; return this.act('who', `${t.who}`); } if (t.see) return this.act('see', `${t.see}`);
     if (t.raid) return this.act('raider', `${t.raid}`);
     if (t.order === 'harbor') return this.act('harbor', '');
     if (t.order === 'barge') return this.act('fleet', 'barge');

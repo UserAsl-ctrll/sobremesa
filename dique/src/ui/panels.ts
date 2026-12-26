@@ -1,5 +1,6 @@
 /** What each panel says. Everything is read from the state; every button names an order that ui.ts carries out. */
 import { served, tale, written } from './tales.ts';
+import { refusal, taught, watchmen } from './ties.ts';
 import { CAUSES, DAY, GATES, GOODS, KIND, MEMORY, RES, RES_INFO, ROADS, SEASONS, TIERS, TOPICS, TOWNS, UNREST, UPGRADE, WALLS, ZONES, type Cause, type Kind, type Res } from '../sim/data.ts';
 import { cannotUpgrade } from '../sim/agents.ts';
 import { daily, trace } from '../sim/advisor.ts';
@@ -152,10 +153,10 @@ function mouths(s: State): string {
 }
 export function people(s: State): string {
   const u = s.unrest, l = causes(s), cost = listenCost(s), top = [...s.citizens].sort((a, b) => b.grief - a.grief).slice(0, 8), bad = l.filter((c) => c.w > 0).slice(0, 4), good = l.filter((c) => c.w < 0).slice(-2);
-  return head('Gente', `${s.citizens.length} personas · ${s.dead ? `${s.dead} muertes` : 'nadie ha muerto'}`) + (s.groups.length ? part('Qué piden', [...s.groups].sort((a, b) => RANK[a.phase] - RANK[b.phase]).map((g) => crowd(s, g)).join('')) : '') + illness(s, (b) => place(s, b)) + lost(s) + part('Apoyo', bar('Te apoyan', s.legitimacy / 100, s.legitimacy < 50) + `<ol class="ladder">${UNREST.map((q, i) => `<li class="${i === u.stage ? 'on' : ''}">${q.name}</li>`).join('')}</ol><p>${UNREST[u.stage].text}.${u.stage ? ` Tiene motivos el ${pct(u.share)}.` : ''}</p>`)
+  return head('Gente', `${s.citizens.length} personas · ${s.dead ? `${s.dead} ${s.dead === 1 ? 'muerte' : 'muertes'}` : 'nadie ha muerto'}`) + (s.groups.length ? part('Qué piden', [...s.groups].sort((a, b) => RANK[a.phase] - RANK[b.phase]).map((g) => crowd(s, g)).join('')) : '') + illness(s, (b) => place(s, b)) + lost(s) + part('Apoyo', bar('Te apoyan', s.legitimacy / 100, s.legitimacy < 50) + `<ol class="ladder">${UNREST.map((q, i) => `<li class="${i === u.stage ? 'on' : ''}">${q.name}</li>`).join('')}</ol><p>${UNREST[u.stage].text}.${u.stage ? ` Tiene motivos el ${pct(u.share)}.` : ''}</p>`)
     + part('Qué recuerdan', (bad.length ? `<ul class="list">${bad.map((c) => `<li class="flat"><span>${MEMORY[c.kind].text}</span><b>${c.n}</b></li>`).join('')}</ul>` : '<p class="dim">Nada que reprochar.</p>') + (good.length ? `<p class="pos">A favor: ${good.map((c) => `${low(MEMORY[c.kind].text)} (${c.n})`).join(', ')}.</p>` : ''))
     + mouths(s) + part('Qué puedes hacer', `<div class="opt">${button('listen', 'Escuchar y compensar', { off: !cost || s.treasury < cost, kind: 'main' })}<small>${cost ? `Cuesta ${cost}. Baja el enfado de verdad` : 'Nadie lo necesita ahora'}</small></div><div class="opt">${button('disperse', 'Disolver a la fuerza', { off: u.stage < 2, kind: 'warn' })}<small>Gratis y funciona hoy. Lo recordarán seis días</small></div>`)
-    + part('Manos', crew(s)) + part('Quién está peor', `<ul class="list">${top.map((c) => `<li><button data-a="who" data-v="${c.id}"><span>${c.name}</span><b class="${angry(c) ? 'neg' : ''}">${num(c.grief)}</b><em>${c.memory[0] ? MEMORY[c.memory[0].kind].text : ''}</em></button></li>`).join('')}</ul>`);
+    + watchmen(s) + part('Manos', crew(s)) + part('Quién está peor', `<ul class="list">${top.map((c) => `<li><button data-a="who" data-v="${c.id}"><span>${c.name}</span><b class="${angry(c) ? 'neg' : ''}">${num(c.grief)}</b><em>${c.memory[0] ? MEMORY[c.memory[0].kind].text : ''}</em></button></li>`).join('')}</ul>`);
 }
 export function lab(s: State, o: Open): string {
   return head('Laboratorio', 'Fuerza lo que quieras y mira qué se rompe') + part('Estación', choice('season', SEASONS.map((q) => q.name), seasonOf(s), 'Estación') + `<p class="dim">Sol ×${num(SEASONS[seasonOf(s)].solar, 2)} · viento ×${num(SEASONS[seasonOf(s)].wind, 2)} · canal ×${num(SEASONS[seasonOf(s)].water, 2)} · cosecha ×${num(SEASONS[seasonOf(s)].growth, 2)}</p>`)
@@ -207,13 +208,14 @@ function house(s: State, b: Building, o: Open): string {
     + (b.kind === 'pile' ? '' : part('Mejorar', (b.tier < 4 && !b.site ? `<div class="opt">${button('upgrade', `Subir a ${low(next.name)}`, { off: !!no, kind: 'main' })}<small>${no || `${bag(UPGRADE[b.tier + 1])}${next.text}`}</small></div>` : b.site && b.tier ? button('downgrade', 'Dejar la mejora') : b.tier === 4 ? '<p class="dim">No puede mejorar más.</p>' : '') + (b.tier > 1 && !b.site ? `<div class="opt">${button('downgrade', `Volver a ${low(TIERS[b.tier - 1].name)}`)}<small>Devuelve la mitad de lo que costó</small></div>` : '') + (b.kind === 'command' ? '' : `<div class="opt">${button('salvage', o.sure === `raze${b.id}` ? 'Sí, derribar' : 'Derribar', { kind: 'warn' })}<small>Queda la mitad del material y todo lo de dentro</small></div>`)))
     + (who.length ? part('Trabajan aquí', `<div class="row">${who.map((c) => button('who', c.name, { v: c.id })).join('')}</div>`) : '');
 }
-const DOES: Record<Citizen['act'], string> = { idle: 'No tiene nada que hacer', eat: 'Va a comer', drink: 'Va a beber', rest: 'Descansa', heal: 'Va a la clínica', work: 'Trabaja', haul: 'Lleva cosas', build: 'Construye', fix: 'Repara', protest: 'Corta la calle', riot: 'Rompe cosas', meet: 'Está con su grupo', board: 'Escolta una barcaza', flee: 'Huye', store: 'Guarda lo que lleva' };
+const DOES: Record<Citizen['act'], string> = { idle: 'No tiene nada que hacer', eat: 'Va a comer', drink: 'Va a beber', rest: 'Descansa', heal: 'Va a la clínica', work: 'Trabaja', haul: 'Lleva cosas', build: 'Construye', fix: 'Repara', protest: 'Corta la calle', riot: 'Rompe cosas', meet: 'Está con su grupo', drill: 'Entrena en el patio', hunt: 'Va a por el ojeador', camp: 'Va al campamento de fuera', board: 'Escolta una barcaza', flee: 'Huye', store: 'Guarda lo que lleva' };
 const JOB: Record<Citizen['job'], string> = { haul: 'Lleva cosas', build: 'Construye y repara', guard: 'Guardia', work: 'Trabaja' };
 function person(s: State, c: Citizen): string {
   const b = get(s, c.work), h = get(s, c.home), p = policyOf(s, c);
   const g = s.groups.find((q) => q.id === c.group);
-  return head(c.name, `${b ? `${KIND[b.kind].name}` : JOB[c.job]} · ${DOES[c.act]}`)
+  return head(c.name, `${c.guest !== undefined ? 'Ha venido a ayudar' : b ? `${KIND[b.kind].name}` : JOB[c.job]} · ${DOES[c.act]}`)
     + (g ? `<div class="opt">${button('panel', `${g.lead === c.id ? 'Habla por' : 'Está con'} ${low(TOPICS[g.topic].name[0])}${TOPICS[g.topic].name.slice(1)}`, { v: 'people' })}</div>` : '')
+    + refusal(s, c)
     + part('Cómo está', bar('Hambre', c.hunger / 100, c.hunger > 70) + bar('Sed', c.thirst / 100, c.thirst > 70) + bar('Cansancio', c.fatigue / 100, c.fatigue > 85) + bar('Salud', c.health / 100, c.health < 50) + ails(s, c) + (c.exposure > 20 ? '<p class="neg">Pasa frío en casa.</p>' : '') + pocket(c))
     + served(s, c)
     + part(`Qué recuerda <small>enfado ${num(c.grief)}</small>`, c.memory.length ? `<ul class="list">${c.memory.map((m) => { const w = weight(s, m); return `<li class="flat"><span>${MEMORY[m.kind].text}<em>${m.told ? `se lo contó ${m.told}, ` : ''}${when(s, m.t)}</em></span><b class="${w < 0 ? 'pos' : 'neg'}">${w > 0 ? '+' : ''}${num(w)}</b></li>`; }).join('')}</ul>` : '<p class="dim">Nada todavía.</p>')

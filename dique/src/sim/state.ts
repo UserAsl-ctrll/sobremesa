@@ -33,9 +33,19 @@ export interface Building {
 /** A mark that stays. `tiles` are its stretches of wall, `n` how many (dead, tiles or attackers), `stone` where its memorial stands. */
 export interface Scar { id: number; kind: 'breach' | 'dead' | 'held'; name: string; x: number; y: number; tiles: number[]; t: number; n: number; ev: number; cause?: Cause; who?: string[]; done?: 'strong' | 'stone' | 'buried'; stone?: number }
 /** What one person did in an attack: how many attacks that makes, whom they stopped, what they left to come, what got them and whether they came back. `post`: they stood at the wall. */
-export interface Deed { id: number; name: string; nth: number; stop: number; post?: true; left?: Kind; hurt?: string; dead?: true }
+export interface Deed { id: number; name: string; nth: number; stop: number; post?: true; left?: Kind; hurt?: string; dead?: true; /** Who taught them, who they went up for, and who they lived with, until the account is closed. */ by?: string; vow?: string; kin?: number[] }
+/** Why someone will not go up to the wall: the attack, who they lost in it, how close they were, and what they ask for. `n`, for a wall, is how strong it was. */
+export interface Wont { tale: number; who: string; how: 'home' | 'side' | 'pupil'; k: number; t: number; ask: 'names' | 'wall' | 'tower' | 'time'; n?: number }
+/** Whoever teaches, where, when the next lesson is, and the one that is on: until when it can go on, who was called and how much of it is done. `n` counts what has been learnt. */
+export interface School { id: number; name: string; i: number; next: number; until: number; who: number[]; done?: number; n: number }
 /** An attack, once it is over. `i` is where, `came` how many of each kind, `left` what was left of the stretch (0 to 1), `more` how many stood there that do not fit in `who`, and `plate` the piece of wall that has their names. */
-export interface Tale { id: number; name: string; t: number; side: number; i: number; came: Record<string, number>; stop: number; towers: number; breaches: number; left: number; fell: number; took: number; who: Deed[]; more: number; ev: number; plate?: number; seen?: true }
+export interface Tale { id: number; name: string; t: number; side: number; i: number; came: Record<string, number>; stop: number; towers: number; breaches: number; left: number; fell: number; took: number; who: Deed[]; more: number; ev: number; plate?: number; seen?: true; /** What they brought, and how many took the bait. */ trick?: 'plates' | 'smoke'; fed?: number }
+/** Whoever is in charge of those outside. `own` is what they have learnt from this city, `mood` goes from -3 to 3, and a plan carries what they saw when they made it. */
+export interface Chief { name: string; face: number; mood: number; own: number[]; plan?: ChiefPlan; last?: ChiefPlan; /** What they want in exchange for not coming, or give for being left alone. A bluff is known to nobody unless their watcher is caught. */ ask?: { kind: 'toll' | 'peace' | 'ally'; bag: Bag; until: number; bluff?: true }; /** Attacks so far when they last asked, times they have been paid and times they were called on a bluff. */ asked?: number; paid?: number; bluffs?: number; peace?: number; ally?: Ally; /** When they last turned on you, whether you sold them, and how many times you have won together. */ past?: { broke?: number; sold?: number; joint?: number } }
+/** An alliance: when they leave and how many of yours. `set` once they have made up their mind, and `plan` is the attack on you if they are going to turn. `known`: their watcher has told; `feign`: your people only pretend to go.
+ * `by`, who went, since `t`, the first there at `near`; `fight`, since when they are at it up there, with the last attack before it (`was`) and how big theirs were (`size`). */
+export interface Ally { at: number; n: number; set?: true; plan?: ChiefPlan; known?: true; feign?: true; eye?: { i: number; by: number[] }; by?: number[]; t?: number; near?: number; fight?: number; was?: number; size?: number }
+export interface ChiefPlan { side: number; how?: 'plates' | 'smoke'; sure: number; x: number[]; why?: string; /** Their watcher has told. */ known?: true }
 /** A building that was lost to an attack, kept where it stood. `share` is how much of its main product it made. */
 export interface Fallen { id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; t: number; share: number; times?: number }
 /** What a fever comes from. */
@@ -47,7 +57,7 @@ export interface Memory { kind: MemoryKind; t: number; n: number; told?: string;
 export interface Entry { id: number; t: number; tag: string; text: string; tone: 'info' | 'good' | 'bad'; why: number; x: number; y: number; n?: number }
 export interface Task { kind: 'haul'; from: number; to: number; res: Res; n: number; got: boolean }
 export interface Mover { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; carry: { res: Res; n: number } | null; task: Task | null }
-export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store' | 'meet' | 'board';
+export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store' | 'meet' | 'drill' | 'hunt' | 'camp' | 'board';
 export interface Citizen extends Mover {
   name: string; job: Job; home: number; work: number; cash: number;
   hunger: number; thirst: number; fatigue: number; exposure: number; health: number; sick: number;
@@ -59,7 +69,9 @@ export interface Citizen extends Mover {
   /** The group this person stands with, or 0. */
   group: number;
   /** Attacks they have stood through at the wall, how many they stopped, and the trade they left when they were called. */
-  stood?: number; stopped?: number; left?: Kind;
+  stood?: number; stopped?: number; left?: Kind; /** Who they are at home, for those who have come from the other city to help, and what they had on them, for those who have gone. */ guest?: number; purse?: number;
+  /** Lessons they have had and from whom, who they go up for, why they will not, and that they were made to. */
+  drill?: number; by?: string; vow?: string; wont?: Wont; sour?: true;
   /** The barge they guard, while on board. */
   aboard?: number;
 }
@@ -97,7 +109,11 @@ export interface Deal { give: Res | 'river'; n: number; take: Res; m: number; ne
 /** Someone on the road between the two cities: goods, help, people who move, or thieves. `back` is heading north. */
 export interface Convoy extends Mover { kind: 'envoy' | 'goods' | 'aid' | 'folk' | 'thief' | 'raid' | 'loot'; back: boolean; bag: Bag; want: { res: Res; n: number } | null; folk: Pick<Citizen, 'name' | 'hunger' | 'thirst' | 'sick' | 'memory' | 'stood' | 'stopped'>[]; until: number; goal?: number; ev?: number; deal?: string }
 /** How things stand with them. `rest` says until when each thing will not happen again. */
-export interface Pact { met: number; trust: number; deals: Deal[]; ask: { res: Res; n: number; until: number; ev: number } | null; held: boolean; gone: boolean; rest: Record<string, number> }
+export interface Pact { met: number; trust: number; deals: Deal[]; ask: { res: Res; n: number; until: number; ev: number } | null; held: boolean; gone: boolean; rest: Record<string, number>;
+  /** What they remember of you, and how many times they have paid you back. */ past?: { sacked?: number; warned?: number; aided?: number; left?: number; repaid?: number };
+  /** They are the ones being attacked, at `at`, with that plan: that you will not go, who is on the road, how many have got there; and the last attack before it (`was`) and how big theirs were (`size`). `told`, that yours have said which way it comes; `on`, since when they are at it. */
+  call?: { at: number; list: string[]; way: Way | null; plan: ChiefPlan; ev: number; was: number; size: number; no?: true; by?: number[]; t?: number; up?: number; told?: true; on?: number };
+  /** How many more are coming for you with their money. */ plot?: number; /** Theirs are at your wall until this attack is over, and since when they have been leaving. */ guests?: number; leave?: number }
 export interface State {
   v: 1; seed: number; rng: number; tick: number; id: number;
   elev: Uint8Array; ground: Uint8Array; tree: Uint8Array; road: Uint8Array; wall: Uint8Array; wallHp: Float32Array; gate: Uint8Array; zone: Uint8Array; traffic: Float32Array;
@@ -134,15 +150,21 @@ export interface State {
   prowl: number; front: number; harbor: boolean;
   /** The shop that haulers serve before any other, or 0. */
   first?: number;
-  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number; /** Where the wall was last hit. */ at?: number; way?: Way | null; /** Who is doing what, what came and from where, and how many the towers have stopped. */ by?: Deed[]; came?: Record<string, number>; side?: number; from?: number; towers?: number } | null;
+  storm: number; blackout: number; seasonShift: number; autoWaves: boolean; nextWave: number; waveSize: number; alarm: number; wave: { killed: number; breaches: number; total: number; fell?: number; took?: number; fed?: number; ev?: number; /** Where the wall was last hit. */ at?: number; way?: Way | null; /** Who is doing what, what came and from where, and how many the towers have stopped. */ by?: Deed[]; came?: Record<string, number>; side?: number; from?: number; towers?: number; trick?: 'plates' | 'smoke' } | null;
   /** The attacks that are remembered, oldest first. */
   tales: Tale[];
+  /** Who teaches the others to hold the wall, if anybody does. */
+  school?: School | null;
+  /** Where those outside live, once somebody has found it, and who has gone there: for what, since when, how many they counted, since when the first is there and when it began. */
+  camp?: { i: number; side: number; until: number; go?: { how: 'raid' | 'steal' | 'deal'; by: number[]; t: number; n: number; near?: number; at?: number } } | null;
+  /** Who is in charge of those outside: what they mean to do next, what they did last, and what they have learnt here. */
+  chief?: Chief;
   /** The next raid, once the signs show: what comes, from where and when. */
-  omen: { at: number; side: number; list: string[]; way?: Way | null } | null;
+  omen: { at: number; side: number; list: string[]; way?: Way | null; /** What they have learnt to bring, and who watches from outside, with those sent after them. */ trick?: 'plates' | 'smoke'; eye?: { i: number; by: number[] } } | null;
   /** How many have left what they were doing to stand on the wall until it is over. */
   levy?: number;
   /** What lives outside: raids so far, kinds met, what is ready for them, sluices jammed until when, toxic ground, what they dropped, the harm done this time by kind, and whether the sea has already sent its own this storm. */
-  wild: { n: number; met: string[]; ready: Record<string, number>; jam: number[]; slag: { i: number; until: number }[]; loot: { x: number; y: number; bag: Bag }[]; harm: Record<string, number>; sea: boolean };
+  wild: { n: number; met: string[]; ready: Record<string, number>; jam: number[]; slag: { i: number; until: number }[]; loot: { x: number; y: number; bag: Bag }[]; harm: Record<string, number>; /** How many watchers they have lost in a row. */ shy?: number; /** The next one does not come, or comes with fewer, and how many times each thing has been tried at their camp. */ truce?: number; thin?: number; gone?: Partial<Record<'raid' | 'steal' | 'deal', number>>; sea: boolean };
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
   legitimacy: number;
   /** Laws in force (`ev` is their entry in the chronicle), the one being voted on, who decides, until when nothing can be changed, and what each current thinks of you. */
@@ -150,9 +172,9 @@ export interface State {
   /** What happened and why, and the field notes it has earned. */
   chron: Entry[]; notes: string[]; archive: string[];
   /** The city upriver, whole, with nobody upriver of it; what there is between you, who is on the road, and how much of the river gets here. */
-  rival: State | null; pact: Pact | null; convoys: Convoy[]; pass: number;
+  rival: State | null; pact: Pact | null; /** Whoever is fighting for the other city, as they left. */ lent?: Citizen[]; convoys: Convoy[]; pass: number;
   /** Groups, when each topic may gather again, and when force was last used. */
-  groups: Group[]; quiet: Partial<Record<Topic, number>>; forced: number;
+  groups: Group[]; quiet: Partial<Record<Topic | 'school', number>>; forced: number;
   /** Everything ever made and ever used up, so the books can be checked. */
   made: Bag; used: Bag; cashIn: number; cashOut: number;
   flowIn: Bag; flowOut: Bag; dead: number; born: number; died: Partial<Record<Cause, number>>;

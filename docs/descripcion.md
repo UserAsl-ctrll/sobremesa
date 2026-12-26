@@ -29,6 +29,14 @@ Antes de cada ataque sabes por dónde van a entrar. Ese tramo del muro se marca 
 
 Y cada ataque deja una historia. Quién dejó su oficio para subir al muro, a cuántos paró y quién no volvió. Puedes poner sus nombres en el tramo que defendieron. Quien ya ha estado pega más fuerte y es a quien se llama primero, así que perder a alguien se nota.
 
+Esa gente también cambia la ciudad. Quien más ha aguantado puede dejar el muro y enseñar a los demás en un patio. Y quien pierde a alguien no quiere volver a subir hasta que le des lo que pide: su nombre en el muro, una torre, un tramo más fuerte. Puedes dárselo, esperar u obligarle.
+
+Los de fuera también aprenden. Si siempre los paran tus torres, vuelven con chapas; si siempre los para tu gente, con humo. Y regresan por donde les fue bien. Antes de cada ataque un ojeador os mira desde fuera: puedes mandar a dos personas a echarlo para que vengan a ciegas.
+
+Y si lo pillan, sus huellas llevan a su campamento. Ahí decides tú: asaltarlo, robarles o pagarles para que no vengan. Tu gente va andando, tarda en volver y mientras tanto falta en casa.
+
+Fuera manda alguien con nombre, cara y memoria. Piensa con una inteligencia artificial muy pequeña que va dentro de la app, sin internet: mira vuestro muro, compara por dónde entrar y aprende de cada ataque. Puede exigir comida, ir de farol, ofrecer paz o venir a vengarse. Si cumplís un trato, puede proponeros una alianza contra la otra ciudad del río. Cumplirá o no según qué muro le parezca más fácil, el vuestro o el de ella. Y la otra ciudad también juega: si va a por ella y se fía de vosotros, os pide gente y luego devuelve el favor. Si no se fía, le paga para que venga aquí.
+
 La fiebre tiene un sitio. El mapa enseña dónde la ha cogido cada persona: junto al lodo derramado, en la cocina, en una casa. Un toque manda limpiarlo. Los enfermos ingresan en la clínica mientras haya camas, y allí no contagian.
 Río arriba hay otra ciudad, Cabecera, y vive con las mismas reglas que la tuya: pasa hambre, vota, se harta y sufre ataques. Tiene la presa. Puedes pactar, comerciar, ayudarla o robarle de noche, y ella a ti. Si te quedas sin agua, a lo mejor es que arriba tienen más sed que tú.
 Fuera viven los ecos de la Gran Fractura: carroñeros que buscan huecos en el muro, arietes que revientan compuertas, tejedores que se comen las placas, sifones que se beben la luz y levas que suben por el canal con la tormenta. Cuanto más verde está tu valle, más les atrae. Antes de llegar dejan huellas y humo, y cada uno se para de una manera. Lo que sueltan sirve, si sabes limpiarlo.

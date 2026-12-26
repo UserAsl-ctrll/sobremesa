@@ -11,6 +11,7 @@ import { wallMax } from './scars.ts';
 import { EARLY } from './wild.ts';
 import { build, lay, staff } from './sim.ts';
 import { D, X, Y, at, afford, get, has, type Building, type Citizen, type Foe, type State, type Way } from './state.ts';
+import { blunt, trickOf } from './cunning.ts';
 import { grit, pride } from './tales.ts';
 import { goal, threat } from './threat.ts';
 import { GAPS, cannotPlace } from './world.ts';
@@ -49,11 +50,12 @@ export interface Odds { /** Damage the worst stretch will take, against what it 
 /** What a new tower would find to shoot with: what is kept anywhere but in the other towers, and what the armoury turns out meanwhile. */
 const rounds = (s: State) => Math.min(14, Math.floor(s.buildings.reduce((n, b) => n + (b.tier && b.kind !== 'tower' ? spare(s, b, 'ammo') + (b.kind === 'armory' && b.staff && has(b.stock, 'parts') >= 1 ? 6 : 0) : 0), 0)));
 /** With what is already on its way finished in time, and one thing more. */
-export type Plus = 'plan' | Step;
+export type Plus = 'plan' | 'blind' | Step;
 /** The fight in small: the same shots, the same walls and the same blows, five ticks at a time and without moving anybody. */
-export function odds(s: State, w: Way, list: string[], plus?: Plus): Odds {
-  const q = threat().profiles, t = towersAt(s, w).filter((b) => (plus && !b.tier) || armed(s, b)).map((b) => ({ far: dist(w.out, b.x, b.y), hit: TOWER.round * (b.tier >= 3 ? 1.4 : 1), ammo: b.tier ? has(b.stock, 'ammo') : rounds(s) })), l = s.citizens.filter(fit), g = l.length + (plus === 'levy' ? LEVY : 0), hit = (l.reduce((n, c) => n + grit(c), 0) + (plus === 'levy' ? LEVY : 0)) * pride(s);
-  if (plus === 'tower') t.push({ far: 3, hit: TOWER.round, ammo: rounds(s) });
+export function odds(s: State, w: Way, list: string[], what?: Plus): Odds {
+  const trick = what === 'blind' ? undefined : trickOf(s), plus = what === 'blind' ? undefined : what, off = blunt(trick, 'tower');
+  const q = threat().profiles, t = towersAt(s, w).filter((b) => (plus && !b.tier) || armed(s, b)).map((b) => ({ far: dist(w.out, b.x, b.y), hit: TOWER.round * (b.tier >= 3 ? 1.4 : 1) * off, ammo: b.tier ? has(b.stock, 'ammo') : rounds(s) })), l = s.citizens.filter(fit), g = l.length + (plus === 'levy' ? LEVY : 0), hit = (l.reduce((n, c) => n + grit(c), 0) + (plus === 'levy' ? LEVY : 0)) * pride(s) * blunt(trick, 'guard');
+  if (plus === 'tower') t.push({ far: 3, hit: TOWER.round * off, ammo: rounds(s) });
   const tier = (i: number) => (plus === 'fort' ? Math.min(3, Math.max(2, s.wall[i] + 1)) : plus && s.works.find((k) => k.i === i && k.what === 'wall')?.tier) || 0;
   const hp = w.l.map((i) => (s.gate[i] ? 2 : 1) * Math.max(1, s.wallHp[i], tier(i) > s.wall[i] ? WALLS[tier(i)].hp : 0)), hurt = w.l.map(() => 0), stand = Math.min(4, dist(w.out, X(w.in), Y(w.in)));
   let bait = s.wild.ready.scav ? 6 : 0; const come = list.map((p, k) => ({ p, k, hp: q[p].hp, far: w.path.length + (k >> 2) })).filter((f) => q[f.p].way !== 'wade' && !(f.p === 'scav' && bait-- > 0));
@@ -115,6 +117,8 @@ const TRY: [Step, (s: State, w: Way) => string][] = [['fort', cannotFortify], ['
 export function best(s: State, w: Way, list: string[]): Step | null {
   const o = odds(s, w, list, 'plan'); if (o.state === 'hold') return null; const l = TRY.filter(([, no]) => !no(s, w)).map(([k]) => k);
   if (o.state === 'open') return l.includes('fort') ? 'fort' : l[0] ?? null;
+  // Against what they bring for one, the other.
+  if (trickOf(s) === 'plates' && l.includes('levy')) return 'levy'; if (trickOf(s) === 'smoke' && l.includes('tower')) return 'tower';
   // More hands and towers cut the fight short; a better wall only buys time.
   return (o.towers < 2 && l.includes('tower') ? 'tower' : l.includes('fort') ? 'fort' : l.includes('tower') ? 'tower' : l[0]) ?? null;
 }
@@ -123,7 +127,7 @@ export const take = (s: State, w: Way, k: Step): string => (k === 'fort' ? forti
 /** The same answer for everyone who asks within a few ticks: the map asks at every frame. */
 const known = new WeakMap<State, { key: string; now: Odds; plan: Odds }>();
 export function verdict(s: State): { now: Odds; plan: Odds } | null {
-  const o = s.omen; if (!o?.way) return null; const key = `${o.at}|${s.tick >> 4}|${s.works.length}|${s.levy ?? 0}|${s.buildings.length}|${s.wild.ready.ram ?? 0}${s.wild.ready.scav ?? 0}`, k = known.get(s); if (k?.key === key) return k;
+  const o = s.omen; if (!o?.way) return null; const key = `${o.at}|${s.tick >> 4}|${s.works.length}|${s.levy ?? 0}|${s.buildings.length}|${s.wild.ready.ram ?? 0}${s.wild.ready.scav ?? 0}${o.trick ?? ''}${o.list.length}`, k = known.get(s); if (k?.key === key) return k;
   const n = { key, now: odds(s, o.way, o.list), plan: odds(s, o.way, o.list, 'plan') }; known.set(s, n); return n;
 }
 

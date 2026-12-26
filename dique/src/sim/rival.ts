@@ -17,11 +17,14 @@ import { beds, remember } from './society.ts';
 import { D, get, has, make, say, total, unregister, use, type Building, type Citizen, type Convoy, type Deal, type Pact, type State } from './state.ts';
 import { impacts, shots } from './threat.ts';
 import { dayOf, nightOf, seasonOf } from './time.ts';
+import { settles } from './third.ts';
+import { recall } from './lend.ts';
 import { GAPS, cannotPlace, newWorld, person, place } from './world.ts';
 
 export const RIVAL = WHO as { name: string; text: string; charter: string; need: Partial<Record<Res, number>> };
 /** Where the road north leaves the map, how often they think, how much of the river gets past when they hold it, and the trust that changes things. */
-const ROAD = [62, 30] as const, THINK = 60, SHARED = 0.55;
+export const ROAD = [62, 30] as const;
+const THINK = 60, SHARED = 0.55;
 export const HELD = 0.12;
 export const WARY = 30, CLOSE = 60;
 
@@ -41,7 +44,7 @@ export const dry = (s: State) => seasonOf(s) === 1;
 /** The day before the river runs low, while there is still time to talk. */
 export const drying = (s: State) => known(s) && !s.pact!.gone && s.pact!.trust < CLOSE && !s.pact!.deals.some((d) => d.give === 'river') && seasonOf(s) === 0 && dayOf(s) % SEASON_DAYS === 0;
 /** Friends upriver stop some of what comes down the north road. */
-export const shield = (s: State) => (s.side === 1 && known(s) && !s.pact!.gone && s.pact!.trust >= CLOSE ? 0.6 : 1);
+export const shield = (s: State, side: number) => (side === 1 && known(s) && !s.pact!.gone && s.pact!.trust >= CLOSE ? 0.6 : 1);
 export const known = (s: State) => !!s.rival && !!s.pact?.met;
 
 // ---------------------------------------------------------------- What each one has too much of
@@ -52,7 +55,7 @@ const GOODS = Object.keys(RIVAL.need) as Res[];
 const plenty = (s: State, r: Res) => ratio(s, r) >= (r === 'water' || r === 'meals' ? 1.8 : 1.1);
 /** What it is best for one to give the other, or nothing. */
 const extra = (from: State, to: State, ...not: (Res | undefined)[]) => GOODS.filter((r) => !not.includes(r) && plenty(from, r)).sort((a, b) => Math.min(3, ratio(from, b)) - ratio(to, b) - (Math.min(3, ratio(from, a)) - ratio(to, a)))[0];
-const amount = (from: State, r: Res, worth: number) => Math.max(1, Math.min(Math.round(worth / RES_INFO[r].price), Math.floor(total(from, r) * 0.3)));
+export const amount = (from: State, r: Res, worth: number) => Math.max(1, Math.min(Math.round(worth / RES_INFO[r].price), Math.floor(total(from, r) * 0.3)));
 /** A daily swap that suits both, at a price that depends on how much they trust you. */
 export function offer(s: State): Deal | null {
   const r = s.rival!, p = s.pact!, give = extra(r, s), take = give && extra(s, r, give, p.deals[0]?.take); if (!give || !take || p.trust < WARY || p.deals.some((d) => d.give !== 'river')) return null;
@@ -64,8 +67,8 @@ export function river(s: State): Deal | null {
   const take = extra(s, s.rival!, 'water') ?? 'meals'; return { give: 'river', n: 0, take, m: Math.max(1, Math.round((34 - p.trust / 5) / RES_INFO[take].price)), next: 0, miss: 0 };
 }
 /** Takes from wherever there is most. */
-function pull(s: State, r: Res, n: number): number {
-  let k = 0; for (const b of s.buildings.filter((q) => has(q.stock, r) > 0).sort((a, b) => has(b.stock, r) - has(a.stock, r))) { if (k >= n) break; k += use(s, b.stock, r, n - k); } return k;
+export function pull(s: State, r: Res, n: number, to?: State): number {
+  let k = 0; for (const b of s.buildings.filter((q) => has(q.stock, r) > 0).sort((a, b) => has(b.stock, r) - has(a.stock, r))) { if (k >= n) break; k += use(s, b.stock, r, n - k); } if (to && k) stow(to, { [r]: k }); return k;
 }
 const hall = (s: State) => s.buildings.find((b) => b.kind === 'command');
 const stow = (s: State, bag: Bag, to?: Building) => { const b = to ?? hall(s) ?? s.buildings[0]; if (b) for (const r of Object.keys(bag) as Res[]) make(s, b.stock, r, bag[r]!); };
@@ -158,23 +161,23 @@ function because(s: State, r: State, tags: string[], days = 2): number {
 }
 function think(s: State, r: State, p: Pact) {
   const wet = waterDays(r), fed = foodDays(r), pact = p.deals.some((d) => d.give === 'river'), calm = !s.foes.length;
-  p.trust += (((pact ? 60 : 45) - p.trust) * THINK * 0.05) / DAY;
+  p.trust += ((settles(p) + (pact ? 15 : 0) - p.trust) * THINK * 0.05) / DAY;
 
   // The river. With a deal they only break it when they are dying of thirst.
   // In summer there is little of it, and whoever is upstream drinks first unless there is a deal or they are friends.
-  let pass = pact ? (wet < 0.12 ? HELD : 1) : p.trust < WARY || wet < 0.3 ? HELD : dry(s) && p.trust < CLOSE ? SHARED : 1;
-  if (s.pass === HELD && pass > HELD && !(wet > (pact ? 0.4 : 0.8) && (pact || p.trust >= WARY + 4))) pass = HELD;
+  let pass = s.tick < (p.rest.dam ?? 0) ? 1 : pact ? (wet < 0.12 ? HELD : 1) : p.trust < WARY || wet < 0.3 ? HELD : dry(s) && p.trust < CLOSE ? SHARED : 1;
+  if (s.pass === HELD && pass > HELD && s.tick >= (p.rest.dam ?? 0) && !(wet > (pact ? 0.4 : 0.8) && (pact || p.trust >= WARY + 4))) pass = HELD;
   if (pass > s.pass || (pass < s.pass && rested(s, p, pass === HELD ? 'hold' : 'share', 1.5))) {
     const less = pass < s.pass; s.pass = pass; p.held = pass < 1;
     if (less) {
-      const why = (wet < 0.3 ? because(s, r, ['short:water', 'denied:water', 'fell:pump', 'dead:thirst', 'dark']) : 0) || (pass === HELD ? lately(s, ['riv:raid', 'riv:refused', 'riv:missed', 'riv:broken'], 9) : 0);
+      const why = (wet < 0.3 ? because(s, r, ['short:water', 'denied:water', 'fell:pump', 'dead:thirst', 'dark']) : 0) || (pass === HELD ? lately(s, ['riv:raid', 'riv:sack', 'riv:refused', 'riv:missed', 'riv:broken'], 9) : 0);
       if (pact) p.deals = p.deals.filter((d) => d.give !== 'river');
       const text = pact ? `${RIVAL.name} rompe el pacto y cierra la presa` : pass === HELD ? `${RIVAL.name} cierra la presa y se queda el río` : `Verano: ${RIVAL.name} se queda medio río`; mark(s, 'riv:hold', text, 'bad', why, 44, 52); say(s, text, 'bad', 44, 52);
     } else if (!p.held) { mark(s, 'riv:open', `${RIVAL.name} suelta el río`, 'good', lately(s, ['riv:deal', 'riv:hold'], 20), 44, 52); say(s, `${RIVAL.name} suelta el río`, 'good', 44, 52); }
   }
   // A flood goes through their hands first.
   if (s.surge && s.tick < s.surge.from && p.rest.eased !== s.surge.from) { p.rest.eased = s.surge.from; if (p.trust >= CLOSE) { s.surge.size = Math.round(s.surge.size * 0.7); say(s, `${RIVAL.name} aguanta parte de la riada`, 'good', 44, 52); } }
-  if (p.trust < 12 && !s.surge && calm && rested(s, p, 'flood', 12)) { const why = lately(s, ['riv:raid', 'riv:refused', 'riv:missed', 'riv:broken'], 12); mark(s, 'riv:flood', `${RIVAL.name} abre la presa de golpe`, 'bad', why, 44, 52); say(s, `${RIVAL.name} abre la presa de golpe`, 'bad', 44, 52); surge(s, 0.25, Math.round(nextSize(s) * 0.8)); }
+  if (p.trust < 12 && !s.surge && calm && rested(s, p, 'flood', 12)) { const why = lately(s, ['riv:raid', 'riv:sack', 'riv:refused', 'riv:missed', 'riv:broken'], 12); mark(s, 'riv:flood', `${RIVAL.name} abre la presa de golpe`, 'bad', why, 44, 52); say(s, `${RIVAL.name} abre la presa de golpe`, 'bad', 44, 52); surge(s, 0.25, Math.round(nextSize(s) * 0.8)); }
 
   // What was agreed, every day.
   if (calm) for (const d of [...p.deals]) if (s.tick >= d.next) {
@@ -198,7 +201,7 @@ function think(s: State, r: State, p: Pact) {
 }
 /** Whoever has least to hold them here leaves the city, with their name and what they remember. */
 function pick(s: State, n: number): Convoy['folk'] {
-  const go: Citizen[] = s.citizens.filter((c) => !c.carry && !c.aboard && c.health > 40).sort((a, b) => b.grief - a.grief || a.id - b.id).slice(0, n); if (go.length < n) return [];
+  const go: Citizen[] = s.citizens.filter((c) => !c.carry && !c.aboard && c.health > 40 && c.guest === undefined && !s.pact?.call?.by?.includes(c.id)).sort((a, b) => b.grief - a.grief || a.id - b.id).slice(0, n); if (go.length < n) return [];
   for (const c of go) { s.citizens.splice(s.citizens.indexOf(c), 1); s.treasury += c.cash; }
   return go.map((c) => ({ name: c.name, hunger: c.hunger, thirst: c.thirst, sick: c.sick, memory: c.memory.slice(0, 4), ...(c.stood && { stood: c.stood, stopped: c.stopped }) }));
 }
@@ -214,7 +217,7 @@ function wander(s: State, r: State) {
 }
 /** Nobody answers from up there any more. */
 function silent(s: State, r: State, p: Pact) {
-  p.gone = true; p.deals = []; p.ask = null; p.held = false; s.pass = 1; const why = because(s, r, ['dead', 'fell', 'short', 'wave', 'riot'], 6);
+  if (s.lent) recall(s, r, ...ROAD); p.gone = true; p.deals = []; p.ask = null; p.held = false; s.pass = 1; const why = because(s, r, ['dead', 'fell', 'short', 'wave', 'riot'], 6);
   const ev = mark(s, 'riv:gone', `${RIVAL.name} se queda en silencio`, 'bad', why, ...ROAD); say(s, `${RIVAL.name} se queda en silencio`, 'bad', ...ROAD);
   if (r.citizens.length) { send(s, { kind: 'folk', folk: r.citizens.map((c) => ({ name: c.name, hunger: c.hunger, thirst: c.thirst, sick: c.sick, memory: c.memory.slice(0, 4) })), ev }); r.citizens = []; }
 }
@@ -246,6 +249,10 @@ export const present = (s: State): Res | undefined => extra(s, s.rival!);
 export function gift(s: State): string {
   const p = s.pact!, r = present(s); if (p.gone) return 'Ya no contesta nadie'; if (!r) return 'No te sobra nada que les sirva'; if (s.tick < (p.rest.gift ?? 0)) return 'Acabas de mandarles algo';
   p.rest.gift = s.tick + DAY; const n = amount(s, r, 30); send(s, { kind: 'aid', bag: { [r]: pull(s, r, n) } }, true); p.trust = Math.min(100, p.trust + 9); mark(s, 'riv:gift', `Mandas ${list({ [r]: n })} a ${RIVAL.name}`, 'good'); return '';
+}
+/** What is carried off after getting in: of what you lack most, and half of it is for whoever came with you. */
+export function sack(s: State): Bag {
+  const r = s.rival!, out: Bag = {}; for (const k of GOODS.filter((q) => total(r, q) >= 4).sort((a, b) => ratio(s, a) - ratio(s, b)).slice(0, 2)) { const n = Math.floor(pull(r, k, Math.min(total(r, k) * 0.5, 120 / RES_INFO[k].price)) / 2); if (n) out[k] = n; } return out;
 }
 /** What there is to steal, and whether it is likely to go well. */
 export const prize = (s: State): Res | undefined => extra(s.rival!, s);

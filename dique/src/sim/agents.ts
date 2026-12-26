@@ -3,6 +3,9 @@ import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, t
 import { drop, nearest, plan, runs, spare, take, vends } from './economy.ts';
 import { PLANT, planted } from './green.ts';
 import { gathered } from './groups.ts';
+import { bound } from './camp.ts';
+import { sent } from './cunning.ts';
+import { called } from './ties.ts';
 import { boxes, cost, route, type Walker } from './path.ts';
 import { lately, mark, short } from './chronicle.ts';
 import { rule } from './rules.ts';
@@ -194,14 +197,14 @@ function chore(s: State, c: Citizen): number {
   for (const i of hurt(s)) if (!(only && !way?.l.includes(i)) && !slagged(s, i) && ok(Object.keys(WALLS[s.wall[i]].cost)[0] as Res, 1)) see(-i - 1, X(i), Y(i), (way?.l.includes(i) ? 100 : 34 + g) + s.policy[s.zone[i]].repair * 15);
   return best;
 }
-const hurtAt = new WeakMap<State, { t: number; l: number[] }>();
+const hurtAt = new WeakMap<State, { t: number; at?: number; l: number[] }>();
 function hurt(s: State): number[] {
-  const h = hurtAt.get(s);
-  if (h && s.tick - h.t < 50) return h.l;
+  // Looked up again as soon as they choose another stretch.
+  const h = hurtAt.get(s), way = breachAt(s);
+  if (h && s.tick - h.t < 50 && h.at === way?.i) return h.l;
   const l: number[] = [];
-  const way = breachAt(s);
   for (let i = 0; i < s.wall.length; i++) if (s.wall[i] && s.wallHp[i] > 0 && s.wallHp[i] < wallMax(s, i) * (way?.l.includes(i) ? 0.95 : 0.5)) l.push(i);
-  hurtAt.set(s, { t: s.tick, l });
+  hurtAt.set(s, { t: s.tick, at: way?.i, l });
   return l;
 }
 function ply(s: State, c: Citizen) {
@@ -282,6 +285,10 @@ function decide(s: State, c: Citizen) {
   const foe = s.foes.find((f) => Math.abs(f.x - c.x) + Math.abs(f.y - c.y) < 13);
   // Hiding ends where thirst begins: past the limit they run to the shop, whatever is outside.
   if (foe && c.job !== 'guard' && c.thirst < 86 && c.hunger < 93) { hide(s, c); return; }
+  // Those on their way to the camp.
+  const camp = bound(s, c); if (camp >= 0) { if (Math.hypot(c.x - X(camp), c.y - Y(camp)) < 1.2) { c.act = 'camp'; return; } const p = route(s, c.x, c.y, X(camp), Y(camp), 1, 1, 'person', true); if (p) { c.act = 'camp'; c.path = p; return; } }
+  // Two go out after whoever is watching.
+  const spy = sent(s, c); if (spy >= 0) { const p = route(s, c.x, c.y, X(spy), Y(spy), 1, 1); if (p) { c.act = 'hunt'; c.path = p; return; } }
   // Whoever holds the wall also has to drink: past the limit they leave it for a moment.
   const up = c.job === 'guard' && c.sick <= 0 && (c.fatigue < 95 || s.foes.length > 0) && c.thirst < 78 && c.hunger < 88, stand = up ? post(s) : -1;
   // Behind the stretch they are coming for, unless something is already on top of them.
@@ -303,6 +310,7 @@ function decide(s: State, c: Citizen) {
   if (s.unrest.stage >= 4 && angry(c)) want.push([s.unrest.stage >= 5 ? 'riot' : 'protest', Math.min(0.8, 0.38 + c.grief / 110)]);
   const g = c.group ? gathered(s, c) : null;
   if (g) want.push(['meet', g.phase === 'strike' ? 0.75 : 0.46]);
+  const yard = called(s, c); if (yard) want.push(['drill', 0.7]);
   want.sort((a, b) => b[1] - a[1]);
   // Nobody goes to bed thirsty with a shop open.
   if (want[0][0] === 'rest' && !shut) { if (c.hunger > 55) want.unshift(['eat', 9]); if (c.thirst > 45) want.unshift(['drink', 9]); }
@@ -320,6 +328,7 @@ function decide(s: State, c: Citizen) {
       continue;
     }
     if (w === 'rest') { c.act = 'rest'; if (home) { if (!goTo(s, c, home)) continue; c.target = home.id; } else if (next(s) < 0.5) remember(s, c, 'homeless'); return; }
+    if (w === 'drill') { const p = route(s, c.x, c.y, yard![0], yard![1], 1, 1); if (!p) continue; c.act = w; c.path = p; return; }
     if (w === 'meet') {
       const x = X(g!.site), y = Y(g!.site);
       c.act = w; c.until = s.tick + 160; c.path = route(s, c.x, c.y, x + ((c.id * 7) % 5) - 2, y + ((c.id * 3) % 3), 1, 1) ?? route(s, c.x, c.y, x, y, 1, 1) ?? []; return;
@@ -392,6 +401,9 @@ function live(s: State, c: Citizen) {
     }
     case 'build': case 'fix': return ply(s, c);
     case 'protest': if (s.unrest.stage < 4 || s.tick > c.until || c.thirst > 85) stop(c); return;
+    // Nobody gives them anything else to do on the way.
+    case 'camp': case 'hunt': { const i = c.act === 'camp' ? bound(s, c) : sent(s, c); if (i < 0) stop(c); else if (s.tick % 10 === c.id % 10 && Math.hypot(c.x - X(i), c.y - Y(i)) > 1.6) decide(s, c); return; }
+    case 'drill': if (!called(s, c)) stop(c); return;
     case 'meet': if (!gathered(s, c) || s.tick > c.until || c.thirst > 78 || c.hunger > 82 || s.foes.length) stop(c); return;
     case 'riot': {
       if (s.unrest.stage < 5 || s.tick > c.until || c.thirst > 85 || c.hunger > 90) return stop(c);

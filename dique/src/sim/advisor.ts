@@ -23,14 +23,17 @@ import { GOAL } from './valley.ts';
 import { cannotReady } from './monsters.ts';
 import { turned, turning, unsettled } from './drift.ts';
 import { cannotStrengthen, forgotten } from './scars.ts';
+import { WAYS, cannotGo } from './camp.ts';
+import { cannotHunt } from './cunning.ts';
 import { inShort, fallen, unanswered } from './tales.ts';
 import { SIDES } from './threat.ts';
+import { SCHOOL, cannotGrant, cannotTeach, masters, refusing } from './ties.ts';
 import { BEASTS, coming, mouldy, roll, type BeastId } from './wild.ts';
 import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, total, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; tale?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'scrub' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `set${string}` | 'sow' | 'first'; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; tale?: number; who?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'camp' | 'chief' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'scrub' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `set${string}` | 'sow' | 'first'; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -76,10 +79,20 @@ export function tips(s: State): Tip[] {
   const o = coming(s)[0], kinds = o ? BEASTS.filter((b) => o.list.includes(b.id)) : [];
   const v = o && o === s.omen ? verdict(s) : null, at = v && s.omen!.way!, weak_ = v && v.plan.state !== 'hold' ? v.plan.state : '';
   if (o && !s.foes.length && (weak_ || kinds.some((b) => !cannotReady(s, b.id)))) add({ id: `omen${o.at}${weak_}`, urg: weak_ && weak_ !== 'tight' ? 77 : 72.5, text: `${weak_ ? '' : `${(kinds.at(-1) ?? BEASTS[0]).sign}. `}En ${hours((o.at - s.tick) / DAY)} llegan ${weak_ ? o.list.length : roll(o.list)} por el ${SIDES[o.side]}${weak_ ? `. ${{ tight: 'El muro va justo', fall: 'El muro no aguantará', open: 'Hay un hueco justo ahí' }[weak_]}` : ''}`, do: 'Prepararse', panel: 'wild', ...(at && { x: X(at.i), y: Y(at.i) }) });
+  const deal = s.chief?.ask; if (deal) add({ id: `chief${deal.until}`, urg: 76, text: `${s.chief!.name} ${deal.kind === 'toll' ? `pide ${deal.bag.meals} comidas para no atacar` : deal.kind === 'ally' ? `os propone una alianza contra ${RIVAL.name}` : 'ofrece tres días de paz'}`, do: 'Contestar', panel: 'chief' });
+  if (s.omen?.eye && !cannotHunt(s)) add({ id: `eye${s.omen.at}`, urg: 73, text: `Un ojeador os mira desde fuera. ${s.omen.trick ? `Vendrán con ${s.omen.trick === 'plates' ? 'chapas contra las torres' : 'humo contra la guardia'}` : 'Si lo pilláis, contará qué piensan hacer'}`, do: 'Ver', panel: 'wild', x: X(s.omen.eye.i), y: Y(s.omen.eye.i) });
+  const ally = s.chief?.ally, eye = ally?.eye; if (eye && !cannotHunt(s)) add({ id: `eye${ally.at}`, urg: 73, text: `Un ojeador de ${s.chief!.name} os mira. Si lo pilláis, contará si va en serio`, do: 'Ver', panel: 'chief', x: X(eye.i), y: Y(eye.i) });
+  if (ally?.fight) add({ id: `joint${ally.fight}`, urg: 71, text: `${s.chief!.name} y tu gente asaltan ${RIVAL.name}`, do: 'Ver', panel: 'chief' });
+  const broke = s.chief?.past?.broke; if (broke !== undefined && s.omen && !s.foes.length && s.tick - broke < DAY / 2) add({ id: `broke${broke}`, urg: 79, text: `${s.chief!.name} os traiciona. Viene por el ${SIDES[s.omen.side]} en ${hours((s.omen.at - s.tick) / DAY)}`, do: 'Prepararse', panel: 'wild' });
+  if (ally?.known && ally.plan && !ally.feign && !ally.by) add({ id: `trap${ally.at}`, urg: 77.5, text: `La alianza con ${s.chief!.name} es una trampa. Salís en ${hours((ally.at - s.tick) / DAY)}`, do: 'Decidir', panel: 'chief' });
+  if (s.camp && !s.camp.go && !s.foes.length && WAYS.some((k) => !cannotGo(s, k))) add({ id: `camp${s.camp.i}`, urg: 58.7, text: `Sabéis dónde acampan los de fuera. Se irán en ${hours((s.camp.until - s.tick) / DAY)}`, do: 'Decidir', panel: 'camp', x: X(s.camp.i), y: Y(s.camp.i) });
   const mould = mouldy(s); if (mould.length) add({ id: `spore${mould.length}`, urg: mould.some((b) => b.kind === 'greenhouse') ? 70.5 : 60.5, text: mould.length === 1 ? `Esporas en ${the(mould[0].kind)}: no funciona` : `Esporas en ${mould.length} edificios: no funcionan`, do: mould.length === 1 ? 'Ver' : 'Decidir', ...(mould.length === 1 ? { see: mould[0].id } : { panel: 'wild' as const }) });
   // A street full of dead waits for an answer; a bad mend waits until there is something to spare.
   const loss = forgotten(s).find((q) => !q.done); if (loss && !s.foes.length) add({ id: `loss${loss.id}`, urg: 58.5, text: `${loss.name} se llevó a ${loss.n} personas. Los suyos esperan un gesto`, do: 'Decidir', scar: loss.id });
   const t = s.foes.length ? undefined : unanswered(s); if (t) add({ id: `tale${t.id}`, urg: 58.4, text: `${inShort(t)} en el ataque. ${fallen(t).length > 1 ? 'Sus nombres pueden' : 'Su nombre puede'} quedarse en el muro`, do: 'Ver', tale: t.id });
+  // Whoever will not go up has something to say, and whoever has held it most has something to teach.
+  const no = s.foes.length ? undefined : refusing(s).find((c) => !cannotGrant(s, c.wont!)); if (no) add({ id: `wont${no.id}`, urg: 58.35, text: `${no.name} no quiere volver al muro desde que cayó ${no.wont!.who}. Pide algo`, do: 'Ver', who: no.id });
+  const old = s.foes.length || s.school || (s.quiet.school ?? 0) > s.tick ? undefined : masters(s).find((c) => c.stood! > SCHOOL.from && !cannotTeach(s, c)); if (old) add({ id: `teach${old.id}`, urg: 58.25, text: `${old.name} ha aguantado ${old.stood} ataques y puede enseñar a los demás`, do: 'Ver', who: old.id });
   const weak = s.foes.length ? undefined : s.scars.find((q) => !cannotStrengthen(s, q)); if (weak && total(s, 'concrete') > 50) add({ id: `weak${weak.id}`, urg: 58.2, text: `${weak.name}: el remiendo aguanta menos que el resto del muro`, do: 'Ver', scar: weak.id });
   // Something has become something else. What people would rather not have goes first.
   const odd = unsettled(s)[0], d = odd && turned(odd); if (d) add({ id: `turn${odd.id}${d.id}`, urg: d.good ? 47 : 58.3, text: `Hay ${d.one} en ${the(odd.kind)}`, do: 'Decidir', see: odd.id });
@@ -165,6 +178,9 @@ export function tips(s: State): Tip[] {
   if (known(s) && !s.pact!.gone) {
     const p = s.pact!, a = p.ask, n = RIVAL.name;
     if (a) add({ id: `ask${a.until}`, urg: 62, text: `${n} pide ${a.n} de ${RES_INFO[a.res].name.toLowerCase()}. Quedan ${hours((a.until - s.tick) / DAY)}`, do: 'Contestar', panel: 'rival' });
+    const c = p.call, boss = s.chief?.name; if (c && !c.by && !c.no && !s.foes.length) add({ id: `call${c.at}`, urg: 76.5, text: `${boss} va a por ${n} con ${c.list.length}. Os piden gente`, do: 'Contestar', panel: 'rival' });
+    else if (c && s.rival!.foes.length) add({ id: `up${c.at}`, urg: 66.5, text: `${boss} ataca ${n}${c.up ? '. Los vuestros están allí' : ''}`, do: 'Ver', panel: 'rival' });
+    if (p.plot && !s.foes.length) add({ id: `plot${s.nextWave}`, urg: 76.2, text: `${n} ha pagado a ${boss} para que venga a por vosotros. Vendrán ${p.plot} más`, do: 'Decidir', panel: 'rival' });
     if (p.held) add({ id: 'held', urg: 66, text: `${n} se queda el río: te llega el ${Math.round(s.pass * 100)} %`, do: 'Hablar', panel: 'rival' });
     else if (drying(s)) add({ id: 'drying', urg: 64, text: `Mañana es verano y el río baja poco. Sin pacto, ${n} se queda la mitad`, do: 'Pactar', panel: 'rival' });
     else if (p.trust < WARY + 5) add({ id: 'wary', urg: 58, text: `${n} casi no se fía de ti, y tiene la presa`, do: 'Hablar', panel: 'rival' });

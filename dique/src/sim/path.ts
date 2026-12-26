@@ -7,6 +7,9 @@ import { hourOf, seasonOf } from './time.ts';
 // 64 bits on purpose: with 32, rounding made a long way look shorter than itself and the search never ended.
 const g = new Float64Array(N * N), stamp = new Uint32Array(N * N), from = new Int32Array(N * N), heap: number[] = [], key = new Float64Array(N * N);
 let run = 0;
+/** What each tile costs is worked out once in each search: it is asked for up to a dozen times. */
+const fee = new Float64Array(N * N), paid = new Uint32Array(N * N);
+const price = (s: State, i: number, who: Walker, season: (typeof SEASONS)[number]): number => { if (paid[i] !== run) { paid[i] = run; fee[i] = cost(s, i, who, season); } return fee[i]; };
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1];
 
 function push(i: number) {
@@ -75,13 +78,13 @@ export function boxes(s: State, x: number, y: number, w: number, h: number): boo
 export function spread(s: State, l: { x: number; y: number; w: number; h: number }[]): { t: Float32Array; who: Int16Array } {
   const t = new Float32Array(N * N).fill(-1), who = new Int16Array(N * N).fill(-1), season = SEASONS[seasonOf(s)], mud = Math.sqrt(season.mud), step = (i: number) => (s.road[i] < 2 ? mud : 1) / ROADS[Math.min(s.road[i], 5)].speed;
   run++; heap.length = 0; const open = (i: number, v: number, q: number) => { if (stamp[i] === run && g[i] <= v + 1e-6) return; g[i] = v; stamp[i] = run; key[i] = v; who[i] = q; push(i); };
-  l.forEach((b, q) => { for (let k = 0; k < b.w; k++) for (const y of [b.y - 1, b.y + b.h]) if (inside(b.x + k, y) && cost(s, at(b.x + k, y), 'person', season) < Infinity) open(at(b.x + k, y), 0, q); for (let k = 0; k < b.h; k++) for (const x of [b.x - 1, b.x + b.w]) if (inside(x, b.y + k) && cost(s, at(x, b.y + k), 'person', season) < Infinity) open(at(x, b.y + k), 0, q); });
+  l.forEach((b, q) => { for (let k = 0; k < b.w; k++) for (const y of [b.y - 1, b.y + b.h]) if (inside(b.x + k, y) && price(s, at(b.x + k, y), 'person', season) < Infinity) open(at(b.x + k, y), 0, q); for (let k = 0; k < b.h; k++) for (const x of [b.x - 1, b.x + b.w]) if (inside(x, b.y + k) && price(s, at(x, b.y + k), 'person', season) < Infinity) open(at(x, b.y + k), 0, q); });
   while (heap.length) {
     const i = pop(); if (t[i] >= 0) continue; t[i] = g[i]; const u = X(i), v = Y(i);
     for (let k = 0; k < 8; k++) {
-      const a = u + DX[k], b = v + DY[k]; if (!inside(a, b)) continue; const j = at(a, b); if (t[j] >= 0 || cost(s, j, 'person', season) === Infinity) continue;
+      const a = u + DX[k], b = v + DY[k]; if (!inside(a, b)) continue; const j = at(a, b); if (t[j] >= 0 || price(s, j, 'person', season) === Infinity) continue;
       if (climb(s, i, j) > 2 && !(climb(s, i, j) < 6 && k < 4 && (s.road[i] === 5 || s.road[j] === 5))) continue;
-      if (k > 3 && (cost(s, at(a, v), 'person', season) === Infinity || cost(s, at(u, b), 'person', season) === Infinity)) continue;
+      if (k > 3 && (price(s, at(a, v), 'person', season) === Infinity || price(s, at(u, b), 'person', season) === Infinity)) continue;
       open(j, g[i] + (k > 3 ? 1.414 : 1) * step(j), who[i]);
     }
   }
@@ -107,14 +110,14 @@ export function route(s: State, sx: number, sy: number, x: number, y: number, w:
     for (let k = 0; k < 8; k++) {
       const a = u + DX[k], b = v + DY[k];
       if (!inside(a, b)) continue;
-      const j = at(a, b), c = cost(s, j, who, season);
+      const j = at(a, b), c = price(s, j, who, season);
       if (c === Infinity) continue;
       const up = who === 'boat' ? 0 : climb(s, i, j);
       // A drop needs a ramp, or wooden steps that no cart can take.
       // From one basin to the next only through an open sluice.
       if (who === 'wade' && up <= 4 && (isWater(s, i) || isWater(s, j))) { const a = reachOf(s, i), b = reachOf(s, j); if (a !== b && isWater(s, i) && isWater(s, j) && !s.canal.gate[a < 0 ? b : b < 0 ? a : Math.min(a, b)]) continue; }
       else if (up > (who === 'cart' ? 1 : 2) && !(who !== 'cart' && up < 6 && k < 4 && (s.road[i] === 5 || s.road[j] === 5))) continue;
-      if (k > 3 && (cost(s, at(a, v), who, season) === Infinity || cost(s, at(u, b), who, season) === Infinity)) continue;
+      if (k > 3 && (price(s, at(a, v), who, season) === Infinity || price(s, at(u, b), who, season) === Infinity)) continue;
       const n = base + (k > 3 ? 1.4 : 1) * c + up * 1.2;
       if (stamp[j] === run && g[j] <= n + 1e-6) continue;
       g[j] = n; stamp[j] = run; from[j] = i; key[j] = n + guess(j); push(j);
