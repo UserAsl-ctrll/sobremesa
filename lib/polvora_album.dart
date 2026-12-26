@@ -104,6 +104,7 @@ class _RepasoState extends State<_Repaso> {
   /// La jugada, contada.
   String _cuenta(Jugada m) {
     final a = p.arena;
+    if (esGuerra(m)) return 'Usar una carta: ${Ataque.values[m.$1 - guerra].nombre.toLowerCase()}';
     if (esTirada(m)) return 'Tirar de la máquina';
     if (esForja(m)) return 'Forjar: ${Receta.values[m.$1 - forja].nombre.toLowerCase()}';
     if (esMuro(m)) return 'Levantar una barrera';
