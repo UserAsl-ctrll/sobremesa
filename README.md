@@ -8,7 +8,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
-| **Verdant Covenant** | Una ciudad que vive sola después del fin del mundo. Tú pintas barrios, pones impuestos, leyes y rumbo, o dejas que construya el consejo; los vecinos levantan sus casas, trabajan, compran, quiebran y se mudan por su cuenta. Cada edificio tiene sus cuentas y se pueden mirar | 1, sin internet |
+| **Verdant Covenant** | Una ciudad que vive sola después del fin del mundo. Tú marcas zonas, levantas lo de todos, repartes manos y reservas, y pactas con cuatro bandos. Cada vecino vive a sus horas, recuerda lo que haces y puede cambiar de bando | 1, sin internet |
 
 ## Dónde se cambia cada cosa
 

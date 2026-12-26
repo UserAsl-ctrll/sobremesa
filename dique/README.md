@@ -1,6 +1,6 @@
 # Verdant Covenant
 
-Una ciudad que vive sola después del fin del mundo. Tú pintas barrios, pones impuestos, leyes y rumbo; los vecinos construyen, trabajan, compran, quiebran y se mudan por su cuenta. Uno de los dos juegos de Sobremesa; los archivos se llaman Dique. TypeScript y Canvas, sin dependencias en marcha y sin una sola imagen: todos los píxeles se calculan.
+Una ciudad que vive sola después del fin del mundo. Tú marcas zonas, levantas lo de todos, repartes manos y reservas, y pactas con cuatro bandos; cada vecino vive su vida y se acuerda de lo que haces. Uno de los dos juegos de Sobremesa; los archivos se llaman Dique. TypeScript y Canvas, sin dependencias en marcha y sin una sola imagen: todos los píxeles se calculan.
 
 ## Ponerlo en marcha
 
@@ -16,7 +16,7 @@ npm test         # reglas y libros de cuentas
 
 | Carpeta | Qué hace | Qué no hace nunca |
 |---|---|---|
-| `src/town` | Reglas y cuentas, sin pantalla | Tocar la pantalla o el reloj. Solo `people.ts`, la gente que se ve, usa `Math.random` |
+| `src/town` | Reglas y cuentas, sin pantalla | Tocar la pantalla o el reloj, o usar `Math.random`: la suerte se guarda con la partida |
 | `src/render` | Pinta un estado. `paint.ts` esculpe piezas, `models.ts` y `blocks.ts` las definen, `ground.ts` el suelo, `town.ts` lo junta | Cambiar el estado |
 | `src/ui` | Paneles y controles | Aplicar reglas: solo da órdenes a `town` |
 | `src/phone.ts` | Lo que se le pide al móvil cuando va dentro de la app. En un navegador no hace nada | |
@@ -24,24 +24,28 @@ npm test         # reglas y libros de cuentas
 
 ## La ciudad
 
-Todo está en `src/town`, unas novecientas líneas. Se pinta con `src/render/town.ts` y `blocks.ts`, y se maneja con `src/ui/town.ts`.
+Todo está en `src/town`. Se pinta con `src/render/town.ts`, `blocks.ts` y `sprites.ts`, y se maneja con `src/ui/town.ts` (qué hace cada botón) y `panels.ts` (qué dice cada ficha).
 
 | Archivo | Qué tiene |
 |---|---|
-| `data.ts` | **Todos los números:** zonas, sueldos, precios, servicios, rangos, leyes y rumbos. Para cambiar el juego casi siempre basta con esto |
-| `city.ts` | El valle, las parcelas, las calles, el dinero y la partida guardada. `draft…` propone y `apply` lo hace |
-| `economy.ts` | El mes de una casa, una tienda, un taller, una huerta y un servicio |
-| `life.ts` | Luz, agua, humo, valor del suelo, ánimo y qué le falta a cada edificio para crecer |
+| `data.ts` | **Todos los números:** duración del día, zonas, materiales, precios, edificios, rangos, bandos y leyes. Para cambiar el juego casi siempre basta con esto |
+| `city.ts` | El valle, las parcelas, las calles, el almacén, el dinero y la partida guardada. `draft…` propone y `apply` lo hace |
+| `folk.ts` | Cada persona: qué hace ahora, a dónde va, qué lleva y por qué |
+| `memory.ts` | Qué recuerda, cuánto le pesa, cómo se le pasa y cómo le cambia el ánimo o el bando |
+| `politics.ts` | Los veinte asientos, las votaciones, las promesas y las decisiones que llegan |
+| `economy.ts` | Las cajas de cada negocio, los préstamos y la caravana |
+| `life.ts` | Luz, agua, humo, suelo, tiempo, ánimo y servicios |
 | `growth.ts` | Qué hace falta, quién construye, quién llega y quién se va |
-| `events.ts` | Preguntas, préstamos, incendios, sequías y robos |
-| `council.ts` | El consejo: quien construye cuando tú solo marcas el rumbo |
+| `council.ts` | El consejo: construye y reparte cuando el jugador no quiere |
 | `advice.ts` | La frase de arriba: una cosa cada vez y el menú que la arregla |
-| `people.ts` | La gente que se ve. Es una muestra, y cada cual va adonde trabaja o compra de verdad |
+| `path.ts`, `mayor.ts` | Caminos por el mapa, y el personaje del jugador |
 
-**Cómo corre el dinero.** Un taller paga sueldos; la casa los cobra, paga impuestos y compra comida y cosas en una tienda a la que se llega andando; la tienda las compra a una huerta y a un taller de aquí o, más caras, a las caravanas; lo que sobra se vende fuera, a un precio que baja cuanto más vendes. Cada edificio tiene su caja. Quien la vacía tres meses, cierra, y sus trabajadores buscan otra cosa.
+**Tiempo.** Diez pasos por segundo. Un día son 24 horas y dura seis minutos; una estación, siete días; un año, cuatro estaciones. La gente trabaja, cena y duerme a sus horas. Se puede ir a ×3 y ×8, y saltar la noche.
 
-**Lo que siempre se cumple**, y se prueba en `test/town.test.ts`: no se crea ni se pierde una moneda; sin nadie que mande la ciudad no prospera; haciendo solo lo que dice la frase de arriba se llega a aldea; un barrio cuesta lo que dice y sale unido a la entrada; lo guardado sigue igual.
+**Cómo corren las cosas.** Comida, madera, chatarra y piezas existen de verdad: alguien las cultiva, las corta o las saca de una ruina y las lleva en bici o carretilla. Una obra no avanza hasta que llega su material y hay manos. Lo que pasa de la reserva que marca el jugador se lo lleva la caravana.
 
-**Tiempo.** Diez pasos por segundo, un día por segundo, treinta días al mes. La gente anda siempre al mismo paso: lo que se acelera es el calendario. Medido con el consejo en ocho valles: aldea en el mes 2 a 4, pueblo en el 7 a 10 y las primeras casas de dos plantas hacia el 14 a 18.
+**Lo que siempre se cumple**, y se prueba en `test/town.test.ts`: no se crea ni se pierde una moneda; no hay vehículo sin carga, dueño y destino; sin nadie que mande no se prospera; haciendo solo lo que dice la frase de arriba se llega a aldea; una ley sale si junta once asientos; una promesa rota se recuerda; ningún bando desaparece.
 
-**Añadir un servicio:** una entrada en `SERVICE` y un dibujo en `render/blocks.ts`. Añadir una pregunta: una entrada en `ASKS`. Los menús salen solos.
+**Partidas de antes.** Las de versiones anteriores a la 0.87 no caben en estas reglas. No se borran: `main.ts` las deja como estaban en `old`.
+
+**Añadir un edificio:** una entrada en `SERVICE` y un dibujo en `render/blocks.ts`. **Una ley:** una entrada en `LAWS` y su efecto donde toque. **Una decisión:** una entrada en `MATTERS`. **Un recuerdo:** una entrada en `KIND`. Los menús salen solos.

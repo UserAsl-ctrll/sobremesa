@@ -2,12 +2,12 @@
 import { mute } from './audio.ts';
 import { phone, type Hello } from './phone.ts';
 import { TownView } from './render/town.ts';
-import { date, load, type City } from './town/index.ts';
+import { dayOf, load, type City } from './town/index.ts';
 import { TownUI } from './ui/town.ts';
 
 declare global { interface Window { claude?: { hot?: { snapshot?: (f: () => unknown) => void; ready?: (f: (v: unknown) => void) => void } }; dique?: { town: TownUI; r: TownView; keep: () => void; back: () => boolean } } }
-/** `past` is how the city was when it was last doing well. */
-interface Box { box?: number; town?: string | null; past?: string }
+/** `past` is how the city was when it was last doing well. `old`, one made with rules that are no longer these: it is kept as it was. */
+interface Box { box?: number; town?: string | null; past?: string; old?: string }
 const SAVE = 'dique-1';
 
 function put(text: string | null, day: number) {
@@ -16,17 +16,17 @@ function put(text: string | null, day: number) {
 }
 function start(from: unknown) {
   let c: City | null = null, box: Box = {}, before = false;
-  try { const t = typeof from === 'string' ? from : phone ? null : localStorage.getItem(SAVE), o = t ? JSON.parse(t) : {}; before = !!t && (!o.box || 'city' in o); if (o.box) box = { town: o.town, past: o.past }; } catch { /* No storage here, or nothing anybody can read. */ }
-  try { if (box.town) c = load(box.town); if (c?.over) c = null; } catch { box.town = null; }
-  const pack = () => JSON.stringify({ box: 2, town: box.town, past: box.past }), day = () => (c ? Math.floor(c.tick / 10) : 0);
+  try { const t = typeof from === 'string' ? from : phone ? null : localStorage.getItem(SAVE), o = t ? JSON.parse(t) : {}; before = !!t && (!o.box || 'city' in o); if (o.box) box = { town: o.town, past: o.past, old: o.old }; } catch { /* No storage here, or nothing anybody can read. */ }
+  try { if (box.town) c = load(box.town); if (c?.over) c = null; } catch { box = { old: box.old ?? box.town ?? undefined }; }
+  const pack = () => JSON.stringify({ box: 2, town: box.town, past: box.past, old: box.old }), day = () => (c ? dayOf(c) + 1 : 0);
   // The city from before 0.85 no longer exists: whatever was left of it goes.
-  if (before) put(box.town ? pack() : null, day());
+  if (before) put(box.town || box.old ? pack() : null, day());
   const el = document.querySelector('canvas')!, r = new TownView(el); r.resize(); r.cam.zoom = Math.max(1, Math.round((innerWidth < 700 ? 0.8 : 1) * r.dpr));
-  const town = new TownUI(r, c, { app: !!phone, past: box.past }); let year = c ? date(c).year : 0, last = performance.now(), kept = last, shown = 0, slow = 0;
+  const town = new TownUI(r, c, { app: !!phone, past: box.past, old: !!box.old }); let week = c ? Math.floor(dayOf(c) / 7) : 0, last = performance.now(), kept = last, shown = 0, slow = 0;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const keep = () => {
     if (!town.saved || town.intro) return; c = town.c;
-    if (c.over) box.town = null; else { box.town = town.save(); if (date(c).year !== year && c.cash > 0) { year = date(c).year; box.past = town.past = box.town; } }
+    if (c.over) box.town = null; else { box.town = town.save(); const w = Math.floor(dayOf(c) / 7); if (w !== week && c.cash > 0 && c.folk.length > 10) { week = w; box.past = town.past = box.town; } }
     if (box.town) put(pack(), day());
   };
   town.calls = { keep, exit: () => { keep(); phone?.ask({ t: 'exit' }); } }; window.dique = { town, r, keep, back: () => town.back() };

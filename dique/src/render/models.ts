@@ -42,19 +42,17 @@ export const awning = (p: P, u: number, v: number, w: number, c: RGB) => { p.add
 type Part = { u: number; v: number; z: number; w: number; d: number; h: number };
 
 /** Those made of rounded modules. Each gives back the parts that ivy can climb. The rest are in blocks.ts. */
-export type Module = 'hall' | 'pump' | 'purifier' | 'greenhouse' | 'clinic' | 'solar' | 'turbine' | 'generator' | 'dock';
+export type Module = 'hall' | 'pump' | 'greenhouse' | 'clinic' | 'solar' | 'turbine' | 'dock';
 const make: Record<Module, (p: P, look: Look) => Part[]> = {
   hall: (p) => { const a = box(p, 3, 3, 0, 32, 40, 22, C.white, [visor('L', 5, 12, 18), door('L', 20), port('R', 8, 12), vent('R', 28, 4)], 7), b = box(p, 6, 6, 22, 24, 26, 16, C.white, [visor('L', 4, 6, 16), visor('R', 6, 6, 14)], 6), c = box(p, 34, 14, 0, 12, 28, 16, C.orange, [door('L', 2), visor('R', 5, 7, 14)], 4); solar(p, 35, 17, 16, 10, 20, 4); garden(p, 14, 12, 38, 14, 16); unit(p, 40, 6); mast(p, 8, 26, 38, 14); p.add({ u: 9, v: 26, z: 47, w: 7, d: 1, h: 5, c: C.amber }); return [a, b, c]; },
   pump: (p) => { p.add({ u: 1, v: 3, z: 0, w: 30, d: 27, h: 3, c: C.conc, r: 2, worn: 2 }); const a = box(p, 4, 9, 3, 12, 17, 16, C.white, [door('L', 2), port('R', 6, 8)], 4); p.add({ u: 20, v: 10, z: 3, w: 9, d: 9, h: 13, c: C.water, r: 4.5, side: (_a, z) => (z % 5 === 0 ? shade(C.water, 0.6) : null) }); pipe(p, [[24, 20, 6], [24, 27, 6], [10, 27, 6]], C.water); pipe(p, [[24, 10, 8], [24, -3, 8], [24, -3, -4]], C.water); return [a]; },
-  purifier: (p) => { p.add({ u: 1, v: 1, z: 0, w: 30, d: 30, h: 2, c: C.conc, r: 2, worn: 2 }); const tank = (u: number, v: number) => p.add({ u, v, z: 2, w: 13, d: 13, h: 11, c: C.white, r: 6.5, worn: 1, top: (a, b) => ((a - 6) ** 2 + (b - 6) ** 2 < 25 ? (a + b * 2) % 9 < 2 ? shade(C.water, 1.5) : C.water : null) }); tank(3, 2); tank(17, 2); const a = box(p, 4, 17, 2, 24, 12, 15, C.amber, [door('L', 8), visor('R', 1, 7, 9), port('L', 18, 6)], 4); pipe(p, [[9, 15, 5], [9, 19, 5]], C.water); return [a]; },
   greenhouse: (p, look) => { const W = 44, D = 26; p.add({ u: 2, v: 3, z: 0, w: W, d: D, h: 5, c: C.white, r: 3, worn: 1, marks: [hazard('L', 4, 0, 10, 2)] }); beds(p, 5, 6, 5, W - 6, D - 6, look); const g = rgb('#CFE6DF'); for (const a of [2, 16, 30, W + 1]) { for (const v of [3, D + 2]) p.add({ u: a, v, z: 5, w: 1, d: 1, h: 11, c: g }); p.line(a, 3, 16, a, 16, 21, g); p.line(a, 16, 21, a, D + 2, 16, g); } for (const v of [3, D + 2]) p.line(2, v, 16, W + 1, v, 16, g); p.line(2, 16, 21, W + 1, 16, 21, g); return [{ u: 2, v: 3, z: 0, w: W, d: D, h: 5 }]; },
   clinic: (p) => { const a = box(p, 2, 2, 0, 27, 27, 24, C.white, [visor('L', 4, 15, 18), door('L', 9), visor('R', 5, 15, 15), port('R', 9, 5)], 7); p.add({ u: 9, v: 9, z: 24, w: 13, d: 13, h: 1, c: C.white, top: (x, y) => ((x > 4 && x < 8 && y > 0 && y < 12) || (y > 4 && y < 8 && x > 0 && x < 12) ? C.red : null) }); p.add({ u: 13, v: 29, z: 13, w: 7, d: 0.6, h: 7, c: C.red, r: 0 }); unit(p, 5, 6, 24); return [a]; },
   solar: (p) => { for (const v of [1, 16]) solar(p, 1, v, 0, 30, 13, 7); p.leaves(3, 29, 1, 2.4); p.leaves(29, 15, 1, 2); return []; },
   turbine: (p) => { p.add({ u: 4, v: 4, z: 0, w: 8, d: 8, h: 4, c: C.conc, r: 2, worn: 2 }); p.add({ u: 7, v: 7, z: 4, w: 2, d: 2, h: 34, c: C.white }); p.add({ u: 6, v: 7, z: 38, w: 4, d: 3, h: 3, c: C.white, r: 1 }); return []; },
-  generator: (p) => { p.add({ u: 1, v: 1, z: 0, w: 30, d: 30, h: 2, c: C.conc, r: 2, worn: 2 }); const a = box(p, 3, 6, 2, 19, 19, 15, C.orange, [vent('L', 3, 4, 12), hazard('R', 2, 0, 15)], 4); p.add({ u: 24, v: 5, z: 2, w: 4, d: 4, h: 27, c: C.slate, r: 2 }); barrel(p, 24, 14, C.amber, 2); barrel(p, 24, 21, C.slate, 2); return [a]; },
   dock: (p) => { p.add({ u: 0, v: 0, z: 0, w: 32, d: 32, h: 1, c: C.raw, worn: 2, top: (a, b) => (a % 16 === 0 || b % 11 === 0 ? shade(C.raw, 0.75) : null) }); const a = box(p, 2, 3, 1, 15, 18, 14, C.orange, [bay('L', 3, 9, 11), port('R', 6, 6)], 4); solar(p, 3, 4, 15, 13, 15, 3); p.add({ u: 24, v: 5, z: 1, w: 3, d: 3, h: 26, c: C.amber }); p.add({ u: 20, v: 6, z: 26, w: 22, d: 1.5, h: 2, c: C.amber }); p.line(39, 6, 26, 39, 6, 14, C.dark); crate(p, 36, 4, 8, 6); crate(p, 5, 24, 1); crate(p, 12, 25, 1, 5); barrel(p, 24, 23, C.slate, 1); return [a]; },
 };
-const IVY: Partial<Record<Module, number>> = { pump: 0.12, clinic: 0.12, generator: 0.12, greenhouse: 0.25 };
+const IVY: Partial<Record<Module, number>> = { pump: 0.12, clinic: 0.12, greenhouse: 0.25 };
 export function building(p: P, k: Module, w: number, d: number, look: Look = {}) {
   const W = w * 16, D = d * 16; for (const q of make[k](p, look)) p.ivy(q, IVY[k] ?? 0.4);
   // Grass and stones at the foot, so nothing looks dropped from the sky.
@@ -68,7 +66,7 @@ export function scaffold(p: P, w: number, d: number, q: number, body = true) {
   for (const z of [9, h]) { p.add({ u: 0, v: H - 3, z, w: W, d: 3, h: 1, c: C.wood }); p.add({ u: W - 3, v: 0, z, w: 3, d: H, h: 1, c: C.wood }); }
   p.line(1, H - 1, 0, W >> 1, H - 1, h, C.amber); crate(p, W - 9, H - 9, h + 1, 4);
 }
-const LEAVES = [GREENS, [rgb('#7E8A3A'), rgb('#A39C3F'), rgb('#C4B24C'), rgb('#D9C964')], [rgb('#8A4A24'), rgb('#B8672B'), rgb('#D98C36'), rgb('#EBAE4E')], [rgb('#7F948E'), rgb('#B7C6C6'), rgb('#DCE5E5'), rgb('#F6F9F8')]];
+const LEAVES = [GREENS, [rgb('#33632F'), rgb('#478238'), rgb('#62A043'), rgb('#8ABF56')], [rgb('#8A4A24'), rgb('#B8672B'), rgb('#D98C36'), rgb('#EBAE4E')], [rgb('#7F948E'), rgb('#B7C6C6'), rgb('#DCE5E5'), rgb('#F6F9F8')]];
 export function tree(p: P, n: number, season: number) {
   const pal = n % 4 === 3 && season !== 3 ? GREENS : LEAVES[season === 1 && n % 2 ? 0 : season];
   if (n < 5) { p.add({ u: 7, v: 7, z: 0, w: 3, d: 3, h: 14, c: C.wood2, r: 1 }); const k = 1 + (n % 3) * 0.12; for (const [a, b, z, r] of [[8, 8, 26, 12], [2, 9, 19, 9], [14, 6, 20, 9], [8, 14, 17, 9], [9, 6, 33, 8]]) p.leaves(a, b, z * k, r * k, pal); }
@@ -82,8 +80,9 @@ export function snag(p: P, n: number) {
 }
 const GREY = [rgb('#5E5A55'), rgb('#7E7972'), rgb('#A09A8F'), rgb('#BDB7AA')];
 export function rock(p: P, n: number) { p.leaves(8, 8, 3, 4 + (n % 3) * 1.5, GREY, 0.8); if (n % 2) p.leaves(12, 5, 2, 3.5, GREY, 0.8); p.leaves(5, 12, 0, 2); p.leaves(12, 12, 0, 1.8); }
-export function cart(p: P, load: RGB | null) {
-  for (const [a, b] of [[2, 3], [11, 3], [2, 11], [11, 11]]) p.add({ u: a, v: b, z: 0, w: 3, d: 2, h: 4, c: C.dark, r: 1 });
-  p.add({ u: 0, v: 4, z: 3, w: 16, d: 8, h: 4, c: C.amber, r: 1, marks: [hazard('R', 0, 0, 8, 2)] }); p.add({ u: 11, v: 4, z: 7, w: 5, d: 8, h: 6, c: C.white, r: 1, marks: [{ f: 'R', a: 1, z: 2, w: 6, h: 3, c: C.dark, lit: C.glow }] });
-  if (load) p.add({ u: 1, v: 5, z: 7, w: 9, d: 6, h: 5, c: load, r: 1 });
+/** The caravan: electric, with its panels on the roof and what it carries behind. */
+export function van(p: P, load: RGB | null) {
+  for (const [a, b] of [[3, 3], [20, 3], [3, 13], [20, 13]]) p.add({ u: a, v: b, z: 0, w: 5, d: 2, h: 5, c: C.dark, r: 2 });
+  p.add({ u: 0, v: 4, z: 3, w: 28, d: 10, h: 3, c: C.slate, r: 1 }); p.add({ u: 20, v: 4, z: 6, w: 8, d: 10, h: 10, c: C.white, r: 2, marks: [{ f: 'R', a: 1, z: 4, w: 8, h: 4, c: C.dark, lit: C.glow }, { f: 'L', a: 2, z: 4, w: 5, h: 4, c: C.dark }] });
+  p.add({ u: 1, v: 4, z: 6, w: 18, d: 10, h: 2, c: C.wood }); if (load) for (const [a, h] of [[2, 6], [8, 8], [14, 5]]) p.add({ u: a, v: 5, z: 8, w: 5, d: 8, h, c: load, r: 1 }); solar(p, 1, 4, 16, 18, 10, 1);
 }

@@ -6,7 +6,7 @@ import { LIFT } from './camera.ts';
 import { canvas, mix, rgb, shade, type RGB } from './paint.ts';
 
 /** Grass from dark to light for each season. */
-const GRASS = [['#66833B', '#7D9A46', '#93AE52', '#ABC364'], ['#7F8A3C', '#98A048', '#AFB356', '#C6C66C'], ['#8A7434', '#A48A3F', '#BC9F4C', '#D0B662'], ['#AFC0BE', '#CBD8D8', '#E0E9E9', '#F3F8F8']].map((l) => l.map(rgb));
+const GRASS = [['#66833B', '#7D9A46', '#93AE52', '#ABC364'], ['#557A34', '#6B9340', '#83A94A', '#A3C15E'], ['#8A7434', '#A48A3F', '#BC9F4C', '#D0B662'], ['#AFC0BE', '#CBD8D8', '#E0E9E9', '#F3F8F8']].map((l) => l.map(rgb));
 /** Land with nothing alive on it, and land that is only thirsty. Under snow both go pale. */
 const ASH = ['#575350', '#6A645D', '#7D756B', '#91887B'].map(rgb), DRY = ['#8F7447', '#A58A57', '#B99E69', '#CBB380'].map(rgb), SNOW = rgb('#DDE5E6');
 const BARE = [ASH, DRY].map((l) => [l, l.map((c) => mix(c, SNOW, 0.55))]);
