@@ -28,8 +28,10 @@ test('rain fills a cistern up to the brim, never over it, and not in summer', ()
   s.storm = 1e6; for (let k = 0; k < (DAY / 30) * 3; k++) rains(s); assert.equal(Math.round(has(b.stock, 'water')), holds(b));
   s.storm = 0; b.stock.water = 0; s.tick = DAY * (SEASON_DAYS + 1); rains(s); assert.equal(has(b.stock, 'water'), 0);
 });
-test('people carry clean water to a cistern, and it stays there', () => {
-  const s = calm(), b = tank(s, s.buildings.find((q) => q.kind === 'purifier')!); run(s, DAY * 2); assert.ok(has(b.stock, 'water') > 15, String(has(b.stock, 'water')));
+test('people carry the clean water that is left over to a cistern, and it stays there', () => {
+  const s = calm(), b = tank(s, s.buildings.find((q) => q.kind === 'purifier')!); let top = 0;
+  for (let k = 0; k < DAY * 1.5; k++) { if (k < DAY) for (const q of s.buildings) if (['market', 'depot', 'purifier'].includes(q.kind)) q.stock.water = 48; step(s); if (k < DAY) top = has(b.stock, 'water'); }
+  assert.ok(top > 25, String(top)); assert.ok(has(b.stock, 'water') > top * 0.5, `${top} ${has(b.stock, 'water')}`);
 });
 test('while the wall has gaps nobody is left outside', () => { assert.equal(cutOff(newWorld(7)).length, 0); });
 test('the beach is on its own when the gates shut, and a cistern there changes that', () => {

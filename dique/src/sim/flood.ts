@@ -1,4 +1,5 @@
 /** What loose water does to people, houses and fields, and when the river comes down in a surge. */
+import { fall } from './fever.ts';
 import { lately, mark } from './chronicle.ts';
 import { DAY, KIND, N, type Res } from './data.ts';
 import { WET, depthAt, nextSize, pools, reachOf, water } from './hydro.ts';
@@ -36,7 +37,7 @@ function soak(s: State) {
     say(s, 'El canal se sale y entra en los edificios', 'bad', b.x, b.y);
     for (const r of SPOILS) if (has(b.stock, r) > 0) use(s, b.stock, r, has(b.stock, r) * 0.08);
     if (b.kind === 'greenhouse') { b.cycle = 0; let n = 0; for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (s.rich[at(x, y)] < 80 && next(s) < 0.2) { silt(s, at(x, y)); n++; } if (n) float(s, b.x, b.y, 'Deja limo', 'good'); }
-    if (KIND[b.kind].beds) for (const q of s.citizens) if (q.home === b.id && next(s) < 0.3) { remember(s, q, 'flood', lately(s, ['surge'], 2)); if (q.sick <= 0 && next(s) < 0.02) q.sick = 100; }
+    if (KIND[b.kind].beds) for (const q of s.citizens) if (q.home === b.id && next(s) < 0.3) { remember(s, q, 'flood', lately(s, ['surge'], 2)); if (q.sick <= 0 && next(s) < 0.02) fall(s, q, 'flood', b); }
   }
   for (const q of s.citizens) if (s.flood[at(Math.round(q.x), Math.round(q.y))] > 0.45) { q.health -= 2; float(s, q.x, q.y, 'Le lleva el agua', 'bad'); }
   for (let i = 0; i < N * N; i++) if (s.road[i] === 4) { const r = reachOf(s, i); if (r >= 0 && c.level[r] > BRIDGE && next(s) < 0.04) { snap(s, i); break; } }
@@ -46,7 +47,7 @@ function snap(s: State, from: number) {
   const seen = new Set<number>(), go = [from]; let bank = -1;
   while (go.length) { const i = go.pop()!; if (seen.has(i)) continue; if (!isWater(s, i)) { if (s.road[i] && bank < 0) bank = i; continue; } if (s.road[i] !== 4) continue; seen.add(i); go.push(i + 1, i - 1, i + N, i - N); }
   for (const i of seen) { s.road[i] = 0; D(s).dirty.add(i); s.canal.broken.push(i); }
-  if (bank >= 0) for (const m of [...s.citizens, ...s.carts]) if (seen.has(at(Math.round(m.x), Math.round(m.y)))) { m.x = X(bank); m.y = Y(bank); m.path = []; if ('health' in m) { m.health -= 25; m.sick = Math.max(m.sick, 40); remember(s, m, 'flood'); } }
+  if (bank >= 0) for (const m of [...s.citizens, ...s.carts]) if (seen.has(at(Math.round(m.x), Math.round(m.y)))) { m.x = X(bank); m.y = Y(bank); m.path = []; if ('health' in m) { m.health -= 25; fall(s, m, 'flood', undefined, undefined, 40); remember(s, m, 'flood'); } }
   say(s, 'El agua se lleva un puente', 'bad', X(from), Y(from)); float(s, X(from), Y(from), '¡El puente!', 'bad');
 }
 /** Tiles of lost bridges that nobody has put back. */

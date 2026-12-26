@@ -10,6 +10,7 @@ import { ABROAD, CHUNK, DAY, KIND, N, RES_INFO, TOPICS, WALLS, ZONES, type Kind,
 import { hash } from '../sim/rng.ts';
 import { CANAL, D, PAVE, ROCK, SEA, X, Y, at, get, has, inside, type Building, type Mover, type State } from '../sim/state.ts';
 import { angry } from '../sim/society.ts';
+import { BACK, DIRTY, abed, hot, leaking, reek, scrubbing } from '../sim/fever.ts';
 import { hours, seasonOf, sunOf } from '../sim/time.ts';
 import { LOCK, berth, docks, waiting } from '../sim/boats.ts';
 import { REACH, millOf, outlook, reachOf } from '../sim/hydro.ts';
@@ -26,7 +27,7 @@ import { coming, type Coming } from '../sim/wild.ts';
 import { TALL, foe, front, haze, marks, mould } from './beasts.ts';
 import { FIG, crown, diamond, figure, type Pose } from './sprites.ts';
 
-export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense' | 'flood' | 'memory' | 'drift' | 'soil' | 'reach';
+export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense' | 'flood' | 'memory' | 'drift' | 'soil' | 'reach' | 'fever';
 export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'raider' | 'fallen' | 'tile' | 'group' | 'sluice' | 'foe' | 'omen' | 'scar'; id: number } | null;
 export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; still: boolean }
 
@@ -176,13 +177,19 @@ export class Renderer {
       if (s.ground[i] >= CANAL && !s.road[i] || s.ground[i] === ROCK || X(i) >= ABROAD) return; const v = t[i] / DAY;
       tile(x, y, v < 0 ? '#5B2A3C' : v < 0.1 ? '#3FA34D' : v < FAR / DAY ? '#A8C94A' : v < 0.45 ? '#F0A040' : '#D9502E', v < 0 ? 0.6 : 0.5);
     }); }
+    if (look.overlay === 'fever') {
+      // Green, the reach of the spill; red, places that carry it, the redder the worse; a dot, each person who caught it, where they did.
+      each((i, x, y) => { const v = reek(s, X(i), Y(i)); if (v > 0.03 && s.ground[i] < CANAL && X(i) < ABROAD) tile(x, y, '#9DBF2F', 0.15 + v * 0.45); });
+      for (const b of s.buildings) if ((b.germ ?? 0) >= DIRTY || (b.clean ?? 0) > s.tick) for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) { const i = at(x, y), p = project(v, x, y, s.elev[i]); if (on(p[0], p[1], 20)) tile(p[0], p[1], (b.germ ?? 0) >= DIRTY ? '#E8442A' : '#7CC4D8', (b.germ ?? 0) >= DIRTY ? 0.35 + b.germ! * 0.45 : 0.4); }
+      for (const q of s.cases ?? []) if (s.tick - q.t < BACK) { const p = project(v, X(q.i), Y(q.i), s.elev[q.i]); if (on(p[0], p[1], 20)) { g.fillStyle = '#1C1F24'; g.fillRect(p[0] - 4, p[1] - 4, 9, 8); g.fillStyle = '#FFD9CE'; g.fillRect(p[0] - 3, p[1] - 3, 7, 6); g.fillStyle = '#E8442A'; g.fillRect(p[0] - 1, p[1] - 1, 3, 2); } }
+    }
     if (look.overlay === 'soil') each((i, x, y) => {
       if (s.ground[i] >= CANAL || s.ground[i] === ROCK || X(i) >= ABROAD) return; const r = s.rich[i], f = s.foul[i];
       if (f > 15) tile(x, y, '#A83FC4', 0.35 + f / 200); else tile(x, y, r < 35 ? '#D9502E' : r < 50 ? '#F0A040' : r < 66 ? '#D8D36A' : '#3FA34D', r < 50 || r >= 66 ? 0.62 : 0.42);
     });
     if (look.overlay === 'memory') each((i, x, y) => { const q = shadeOf(s, i); if (q) tile(x, y, q[0], q[1]); });
     // Work waiting for hands
-    for (const w of s.works) { const p = project(v, X(w.i), Y(w.i), s.elev[w.i]); if (on(p[0], p[1])) { const c = w.what === 'raze' ? '#E8442A' : w.what === 'plant' ? '#9BE06A' : '#F2A900'; tile(p[0], p[1], c, 0.3 + 0.12 * Math.sin(now / 300)); tile(p[0], p[1], c, 0.9, true); } }
+    for (const w of s.works) { const p = project(v, X(w.i), Y(w.i), s.elev[w.i]); if (on(p[0], p[1])) { const c = w.what === 'raze' ? '#E8442A' : w.what === 'plant' ? '#9BE06A' : w.what === 'scrub' ? '#5CC6E0' : '#F2A900'; tile(p[0], p[1], c, 0.3 + 0.12 * Math.sin(now / 300)); tile(p[0], p[1], c, 0.9, true); } }
     if (look.ghost && !look.ghost.kind) for (const i of look.ghost.tiles) { const p = project(v, X(i), Y(i), s.elev[i]); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 0.5); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 1, true); }
     marks(g, s, (i) => project(v, X(i), Y(i), s.elev[i]), tile, now, look.still);
     this.foot(s, look, tile);
@@ -196,7 +203,7 @@ export class Renderer {
       const [x, y] = this.place(s, c, k), p = project(v, x, y, this.z(s, x, y));
       if (!on(p[0], p[1], 16)) continue;
       const b = get(s, c.target);
-      if (!c.path.length && b && (c.act === 'rest' || (c.act === 'work' && !['quarry', 'scrapyard', 'greenhouse', 'dock'].includes(b.kind)))) continue;
+      if (!c.path.length && b && (c.act === 'rest' || abed(s, c) || (c.act === 'work' && !['quarry', 'scrapyard', 'greenhouse', 'dock'].includes(b.kind)))) continue;
       const suit = angry(c) ? 'angry' : c.job === 'work' ? 'work' : c.job, load = c.carry ? RES_INFO[c.carry.res].color : null, step = Math.floor(now / 130 + c.id) % 4;
       const busy = (c.act === 'work' || c.act === 'build' || c.act === 'fix') && !c.path.length;
       const pose: Pose = c.moving && !look.still ? (['a', 'b', 'c', 'b'] as const)[step] : busy ? (step < 2 ? 'work1' : 'work2') : c.act === 'rest' ? 'sit' : 'a';
@@ -275,10 +282,15 @@ export class Renderer {
       g.globalAlpha = 1;
     }
     this.words(s, k); this.counts(s, look.pick);
-    if (look.overlay === 'memory' || look.overlay === 'drift' || look.overlay === 'soil' || look.overlay === 'reach') { g.setTransform(1, 0, 0, 1, 0, 0); g.font = `700 ${14 * this.dpr}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; this.named = plates(g, look.overlay === 'reach' ? districts(s).list.map((d) => ({ name: plate(d), color: d.n && left(d) < LOW ? '#FF9A73' : '#A5D96F', at: this.banner(s, at(d.b.x, d.b.y)), type: 'building' as const, id: d.b.id })) : look.overlay === 'soil' ? s.buildings.filter(isField).map((b) => { const c = cropOf(b), f = foulOf(s, b); return { name: f > 35 ? `${c.name}, sucia` : `${c.name} ${Math.round(richOf(s, b))} %`, color: f > 35 ? '#E2A5F2' : c.color, at: this.banner(s, at(b.x, b.y)), type: 'building' as const, id: b.id }; }) : look.overlay === 'memory' ? scars(s).map((q) => ({ name: q.name, color: TINT[q.kind], at: this.banner(s, q.stone ?? at(Math.round(q.x), Math.round(q.y))), type: 'scar', id: q.id })) : s.buildings.filter((b) => turned_(b) || turning(b)).sort((a, b) => +!!turned_(b) - +!!turned_(a)).map((b) => { const d = driftOf(b.drift!.id); return { name: turned_(b) ? d.name : `${d.name} ${Math.round(b.drift!.k * 100)} %`, color: d.color, at: this.banner(s, at(b.x, b.y)), type: 'building', id: b.id }; }), this.dpr); g.textBaseline = 'alphabetic'; } else this.named = [];
+    if (look.overlay === 'memory' || look.overlay === 'drift' || look.overlay === 'soil' || look.overlay === 'reach' || look.overlay === 'fever') { g.setTransform(1, 0, 0, 1, 0, 0); g.font = `700 ${14 * this.dpr}px ui-sans-serif, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; this.named = plates(g, look.overlay === 'fever' ? this.sick(s) : look.overlay === 'reach' ? districts(s).list.map((d) => ({ name: plate(d), color: d.n && left(d) < LOW ? '#FF9A73' : '#A5D96F', at: this.banner(s, at(d.b.x, d.b.y)), type: 'building' as const, id: d.b.id })) : look.overlay === 'soil' ? s.buildings.filter(isField).map((b) => { const c = cropOf(b), f = foulOf(s, b); return { name: f > 35 ? `${c.name}, sucia` : `${c.name} ${Math.round(richOf(s, b))} %`, color: f > 35 ? '#E2A5F2' : c.color, at: this.banner(s, at(b.x, b.y)), type: 'building' as const, id: b.id }; }) : look.overlay === 'memory' ? scars(s).map((q) => ({ name: q.name, color: TINT[q.kind], at: this.banner(s, q.stone ?? at(Math.round(q.x), Math.round(q.y))), type: 'scar', id: q.id })) : s.buildings.filter((b) => turned_(b) || turning(b)).sort((a, b) => +!!turned_(b) - +!!turned_(a)).map((b) => { const d = driftOf(b.drift!.id); return { name: turned_(b) ? d.name : `${d.name} ${Math.round(b.drift!.k * 100)} %`, color: d.color, at: this.banner(s, at(b.x, b.y)), type: 'building', id: b.id }; }), this.dpr); g.textBaseline = 'alphabetic'; } else this.named = [];
     if (s.tick - s.alarm < 40 && s.alarm && s.foes.length) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5 * (0.5 + 0.5 * Math.sin(now / 120)); g.strokeStyle = '#E8442A'; g.lineWidth = 8 * this.dpr; g.strokeRect(0, 0, cam.w, cam.h); g.globalAlpha = 1; }
     if (this.old && now - this.turned < 260) { g.setTransform(1, 0, 0, 1, 0, 0); const a = (now - this.turned) / 260; g.globalAlpha = 1 - a; const y = cam.h * 0.5 * a * 0.25; g.drawImage(this.old, 0, -y, cam.w, cam.h + y * 2); g.globalAlpha = 1; } else this.old = null;
     this.ms = performance.now() - t0;
+  }
+  /** What each place that spreads fever wears on the map. */
+  private sick(s: State) {
+    const leak = leaking(s), l = hot(s).filter((q) => q.b !== leak).map((q) => ({ b: q.b, name: scrubbing(s, q.b) ? 'Van a limpiar' : `${KIND[q.b.kind].name}: ${q.n}` }));
+    return [...(leak ? [{ b: leak, name: scrubbing(s, leak) ? 'Van a limpiar' : 'Lodo en la calle' }] : []), ...l].map((q) => ({ name: q.name, color: scrubbing(s, q.b) ? '#9ADCF0' : '#FF9A73', at: this.banner(s, at(q.b.x, q.b.y)), type: 'building' as const, id: q.b.id }));
   }
   /** Corners around what is selected, and the way it is going. */
   private foot(s: State, look: Look, tile: (x: number, y: number, c: string, a: number, line?: boolean) => void) {
@@ -375,7 +387,7 @@ export class Renderer {
     for (const q of this.named) if (Math.abs(q[0] - sx) < q[2] / 2 && Math.abs(q[1] - sy) < 22 * this.dpr) return { type: q[3].type, id: q[3].id };
     let best: Pick = null, d = slack;
     const try_ = (type: 'citizen' | 'cart' | 'barge' | 'raider' | 'foe', m: { id: number; x: number; y: number }, up: number) => { const p = project(v, m.x, m.y, this.z(s, m.x, m.y)), e = Math.hypot(p[0] - px, p[1] - (v === 'iso' ? up : 0) - py); if (e < d) { d = e; best = { type, id: m.id }; } };
-    for (const c of s.citizens) { const b = get(s, c.target); if (c.aboard) continue; if (!c.path.length && b && (c.act === 'rest' || c.act === 'work')) continue; try_('citizen', c, 8); }
+    for (const c of s.citizens) { const b = get(s, c.target); if (c.aboard) continue; if (!c.path.length && b && (c.act === 'rest' || c.act === 'work' || abed(s, c))) continue; try_('citizen', c, 8); }
     for (const c of s.carts) try_('cart', c, 4);
     for (const c of s.barges) try_('barge', c, 4);
     for (const c of s.raiders) try_('raider', c, 12);

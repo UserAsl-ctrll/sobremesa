@@ -93,49 +93,6 @@ export function disperse(s: State): number {
   return n;
 }
 
-// ---------------------------------------------------------------- Health
+// ---------------------------------------------------------------- Homes
 
-/** Chances of falling ill, each half hour. The panel reads the same numbers. */
-export const FEVER = { always: 0.0006, sludge: 0.005, cold: 0.00008, rations: 0.0012, near: 0.0035, immune: 8 * DAY };
-export const resting = (c: Citizen) => c.act === 'rest' && !c.path.length && !!c.home;
-/** Where today's fever comes from, worst first: how much each thing adds to the chances of the whole town. */
-export function fever(s: State): { why: 'near' | 'sludge' | 'cold' | 'rations'; share: number }[] {
-  const n = { near: 0, sludge: 0, cold: 0, rations: 0 }, ill = s.citizens.filter((c) => c.sick > 0), bad = spilled(s);
-  for (const c of s.citizens) if (c.sick <= 0 && c.immune < s.tick) {
-    if (bad) n.sludge += FEVER.sludge; n.cold += c.exposure * FEVER.cold; if (c.memory[0]?.kind === 'ration') n.rations += FEVER.rations;
-    for (const q of ill) if (close(q, c) && zoneOf(s, q) !== 6) n.near += FEVER.near;
-  }
-  const all = n.near + n.sludge + n.cold + n.rations;
-  return (Object.keys(n) as (keyof typeof n)[]).map((why) => ({ why, share: all ? n[why] / all : 0 })).filter((q) => q.share > 0.05).sort((a, b) => b.share - a.share);
-}
-const close = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 3;
-/** What would help most against the fever right now. */
-export function remedy(s: State): { text: string; do: string; build?: Kind; order?: 'ward' } {
-  const top = fever(s)[0]?.why, clinic = s.buildings.some((b) => b.kind === 'clinic');
-  if (top === 'sludge') return { text: 'El lodo ha llegado a la calle', do: s.buildings.some((b) => b.kind === 'digester') ? 'Otro digestor' : 'Construir digestor', build: 'digester' };
-  if (!clinic) return { text: 'No hay clínica', do: 'Construir clínica', build: 'clinic' };
-  if (top === 'near') return { text: 'Se contagia de cerca', do: 'Aislar un barrio', order: 'ward' };
-  if (top === 'cold') return { text: 'Hay casas sin luz y con frío', do: 'Más luz', build: light(s) };
-  return { text: 'Faltan botiquines', do: 'Otra clínica', build: 'clinic' };
-}
-export function health(s: State) {
-  const cold = SEASONS[seasonOf(s)].cold, bad = spilled(s), ill = s.citizens.filter((c) => c.sick > 0);
-  for (const c of s.citizens) {
-    const home = get(s, c.home);
-    c.exposure = Math.max(0, Math.min(100, c.exposure + (cold > 0 && (!home || home.power < 0.4) ? cold * 4 : -5)));
-    if (c.sick <= 0 && c.immune < s.tick) {
-      let p = FEVER.always + (bad ? FEVER.sludge : 0) + c.exposure * FEVER.cold + (c.memory[0]?.kind === 'ration' ? FEVER.rations : 0);
-      for (const q of ill) if (q !== c && close(q, c) && zoneOf(s, q) !== 6) p += FEVER.near;
-      p *= rule(s, 'fever') * twist(home, 'fever');
-      if (next(s) < p) { c.sick = 100; float(s, c.x, c.y, 'Enferma', 'bad'); }
-    }
-    // In bed it passes twice as fast and takes far less out of you.
-    if (c.sick > 0) { const bed = resting(c); c.sick = Math.max(0, c.sick - (bed ? 2.4 : 1.2)); c.health -= bed ? 0.4 : 0.7; if (!c.sick) c.immune = s.tick + FEVER.immune; }
-    if (c.hunger >= 100 || c.thirst >= 100) { c.health -= 1.6; if (next(s) < 0.1) remember(s, c, 'hunger'); }
-    if (c.exposure > 80) c.health -= 0.8;
-    if (!c.sick && c.hunger < 70 && c.thirst < 70) c.health = Math.min(100, c.health + 1.2);
-    if (home && home.power < 0.2 && next(s) < 0.05) remember(s, c, 'blackout', lately(s, ['dark'], 1));
-    if (home && home.tier === 4 && next(s) < 0.012) remember(s, c, 'garden');
-  }
-}
 export const beds = (s: State) => s.buildings.reduce((n, b) => n + (b.tier > 0 && b.mode !== 'quarantine' ? KIND[b.kind].beds ?? 0 : 0), 0);

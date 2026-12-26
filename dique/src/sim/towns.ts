@@ -2,6 +2,7 @@
  * The villages across the sea. They swap what they have for what they lack, ask for help against the clock, and
  * remember who came. What they swap travels in your barges; people who flee and gifts come in their own boats.
  */
+import { fall as ill } from './fever.ts';
 import { DAY, KIND, RES_INFO, TOWNS, type Res } from './data.ts';
 import { near, walk } from './agents.ts';
 import { berth, docks } from './boats.ts';
@@ -87,7 +88,7 @@ function sail(s: State, g: Skiff) {
 }
 function land(s: State, g: Skiff, b: Building) {
   let x = b.x, y = b.y; for (let r = 1, ok = false; r < 9 && !ok; r++) for (let v = -r; v <= r && !ok; v++) for (let u = -r; u <= r && !ok; u++) if (inside(b.x + u, b.y + v) && cost(s, at(b.x + u, b.y + v), 'person') < Infinity) { x = b.x + u; y = b.y + v; ok = true; }
-  for (let k = 0; k < g.people; k++) { const c = person(s, x, y); c.hunger = 45 + int(s, 25); c.thirst = 45 + int(s, 25); if (g.sick && k % 2 === 0) c.sick = 60; remember(s, c, 'welcome'); }
+  for (let k = 0; k < g.people; k++) { const c = person(s, x, y); c.hunger = 45 + int(s, 25); c.thirst = 45 + int(s, 25); if (g.sick && k % 2 === 0) ill(s, c, 'boat', undefined, undefined, 60); remember(s, c, 'welcome'); }
   for (const c of s.citizens) if (c.id % 3 === 0) remember(s, c, 'welcome');
   const t = townOf(s, g.town); if (t) t.trust = Math.min(100, t.trust + 8);
   say(s, `Desembarcan ${g.people} personas${g.sick ? '. Alguna trae fiebre' : ''}`, 'good', b.x, b.y); g.people = 0; g.phase = 'back';

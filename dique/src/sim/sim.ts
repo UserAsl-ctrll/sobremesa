@@ -4,7 +4,8 @@ import { BASIC, CAUSES, DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, VITAL, 
 import { cannotUpgrade, heap, people, upgrade } from './agents.ts';
 import { batteryMax, foodDays, waterDays, grid, pipes, press, prices, produce } from './economy.ts';
 import { lost, river, surge } from './flood.ts';
-import { angry, beds, blockade, health, remember, society, zoneOf } from './society.ts';
+import { health } from './fever.ts';
+import { angry, beds, blockade, remember, society, zoneOf } from './society.ts';
 import { boats } from './boats.ts';
 import { atSea } from './sea.ts';
 import { friend, townOf } from './trade.ts';

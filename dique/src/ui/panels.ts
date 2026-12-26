@@ -4,7 +4,7 @@ import { cannotUpgrade } from '../sim/agents.ts';
 import { daily, trace } from '../sim/advisor.ts';
 import { batteryMax, needs, powerNeed, pressure, short, stored, waterDays } from '../sim/economy.ts';
 import { REACH, SLUICE, inflow, outlook, surging, users, basin } from '../sim/hydro.ts';
-import { angry, causes, fever, listenCost, remedy, policyOf, weight, zoneOf } from '../sim/society.ts';
+import { angry, causes, listenCost, policyOf, weight, zoneOf } from '../sim/society.ts';
 import { HOLD, berths, dockName, docks, doing, ferried, laden, waiting } from '../sim/boats.ts';
 import { ASKS, members, met, progress, speaker, strikers, trustNeeded, wants, way } from '../sim/groups.ts';
 import { aboard, comes, crewFor, escortFor, late, odds, preyName } from '../sim/sea.ts';
@@ -25,6 +25,7 @@ import { field, land } from './soil.ts';
 import { district, pocket, supply } from './supply.ts';
 import { coming, tank } from './water.ts';
 import { story } from './story.ts';
+import { ails, germs, illness } from './fever.ts';
 import { bag, bar, button, choice, dot, esc, head, num, part, pct, slider, stepper } from './kit.ts';
 import type { Pick } from '../render/draw.ts';
 
@@ -139,12 +140,9 @@ function crowd(s: State, g: Group): string {
     + (g.ask === 'force' || g.ask === 'near' || a.low && g.phase === 'pact' ? '' : a.low ? `<p class="dim">Ahora: ${a.show(v)}</p>` : bar('Ahora', progress(s, g), !ok, `${a.show(v)} de ${a.show(g.n)}`)) + `<p class="${g.phase === 'strike' ? 'neg' : ok && !reply ? 'pos' : 'dim'}">${now}.</p>`
     + (reply ? `<div class="opt">${button('yes', 'Prometerlo', { v: g.id, kind: 'main' })}<small>${g.ask === 'force' ? 'Tres días sin mandar a la guardia' : `Tienes ${hours(a.days)}. Si no cumples, se plantan y no lo olvidan`}</small></div><div class="opt">${button('half', 'A medias', { v: g.id, off: g.half || s.legitimacy < need })}<small>${g.half ? 'Ya cedieron una vez' : s.legitimacy < need ? `Con menos del ${need} % de apoyo no aceptan` : `${less === g.n ? `Lo mismo, con ${hours(a.days * 2)}` : `Basta con ${ASKS[g.ask].text(less, g)}`}. Un tercio se irá sin conformarse`}</small></div>${g.phase === 'ask' ? `<div class="opt">${button('no', 'Decir que no', { v: g.id, kind: 'warn' })}<small>${strikers(s, g)} personas dejan de trabajar medio día</small></div>` : ''}` : g.phase === 'promise' && !ok ? `<div class="opt">${act}</div>` : '') + '</article>';
 }
-const FROM = { near: 'Contagio de cerca', sludge: 'Lodo en la calle', cold: 'Casas frías', rations: 'Comer solo raciones' };
-function sick(s: State): string {
-  const n = s.citizens.filter((c) => c.sick > 0).length, safe = s.citizens.filter((c) => c.immune >= s.tick).length, l = fever(s), r = remedy(s), dead = (Object.keys(CAUSES) as Cause[]).filter((k) => s.died[k]).sort((a, b) => s.died[b]! - s.died[a]!);
-  return part('Salud', `<p>${n ? `${n === 1 ? 'Una persona tiene' : `${n} personas tienen`} fiebre. En cama se cura en un día` : 'Nadie tiene fiebre'}.${safe ? ` ${safe === 1 ? 'Una ya la pasó y está' : `${safe} ya la pasaron y están`} a salvo unos días.` : ''}</p>`
-    + (n && l.length ? `<h4>De dónde viene</h4>${l.map((q) => bar(FROM[q.why], q.share, q === l[0])).join('')}<div class="opt">${r.order ? button(r.order, r.do) : button('tool', r.do, { v: r.build })}<small>${r.text}</small></div>` : '')
-    + (dead.length ? `<h4>De qué han muerto</h4><ul class="list">${dead.map((k) => `<li class="flat"><span>${CAUSES[k][0].toUpperCase()}${CAUSES[k].slice(1)}</span><b>${s.died[k]}</b></li>`).join('')}</ul>` : ''));
+function lost(s: State): string {
+  const dead = (Object.keys(CAUSES) as Cause[]).filter((k) => s.died[k]).sort((a, b) => s.died[b]! - s.died[a]!);
+  return dead.length ? part('De qué han muerto', `<ul class="list">${dead.map((k) => `<li class="flat"><span>${CAUSES[k][0].toUpperCase()}${CAUSES[k].slice(1)}</span><b>${s.died[k]}</b></li>`).join('')}</ul>`) : '';
 }
 /** What goes from mouth to mouth. */
 function mouths(s: State): string {
@@ -153,7 +151,7 @@ function mouths(s: State): string {
 }
 export function people(s: State): string {
   const u = s.unrest, l = causes(s), cost = listenCost(s), top = [...s.citizens].sort((a, b) => b.grief - a.grief).slice(0, 8), bad = l.filter((c) => c.w > 0).slice(0, 4), good = l.filter((c) => c.w < 0).slice(-2);
-  return head('Gente', `${s.citizens.length} personas · ${s.dead ? `${s.dead} muertes` : 'nadie ha muerto'}`) + (s.groups.length ? part('Qué piden', [...s.groups].sort((a, b) => RANK[a.phase] - RANK[b.phase]).map((g) => crowd(s, g)).join('')) : '') + sick(s) + part('Apoyo', bar('Te apoyan', s.legitimacy / 100, s.legitimacy < 50) + `<ol class="ladder">${UNREST.map((q, i) => `<li class="${i === u.stage ? 'on' : ''}">${q.name}</li>`).join('')}</ol><p>${UNREST[u.stage].text}.${u.stage ? ` Tiene motivos el ${pct(u.share)}.` : ''}</p>`)
+  return head('Gente', `${s.citizens.length} personas · ${s.dead ? `${s.dead} muertes` : 'nadie ha muerto'}`) + (s.groups.length ? part('Qué piden', [...s.groups].sort((a, b) => RANK[a.phase] - RANK[b.phase]).map((g) => crowd(s, g)).join('')) : '') + illness(s, (b) => place(s, b)) + lost(s) + part('Apoyo', bar('Te apoyan', s.legitimacy / 100, s.legitimacy < 50) + `<ol class="ladder">${UNREST.map((q, i) => `<li class="${i === u.stage ? 'on' : ''}">${q.name}</li>`).join('')}</ol><p>${UNREST[u.stage].text}.${u.stage ? ` Tiene motivos el ${pct(u.share)}.` : ''}</p>`)
     + part('Qué recuerdan', (bad.length ? `<ul class="list">${bad.map((c) => `<li class="flat"><span>${MEMORY[c.kind].text}</span><b>${c.n}</b></li>`).join('')}</ul>` : '<p class="dim">Nada que reprochar.</p>') + (good.length ? `<p class="pos">A favor: ${good.map((c) => `${low(MEMORY[c.kind].text)} (${c.n})`).join(', ')}.</p>` : ''))
     + mouths(s) + part('Qué puedes hacer', `<div class="opt">${button('listen', 'Escuchar y compensar', { off: !cost || s.treasury < cost, kind: 'main' })}<small>${cost ? `Cuesta ${cost}. Baja el enfado de verdad` : 'Nadie lo necesita ahora'}</small></div><div class="opt">${button('disperse', 'Disolver a la fuerza', { off: u.stage < 2, kind: 'warn' })}<small>Gratis y funciona hoy. Lo recordarán seis días</small></div>`)
     + part('Manos', crew(s)) + part('Quién está peor', `<ul class="list">${top.map((c) => `<li><button data-a="who" data-v="${c.id}"><span>${c.name}</span><b class="${angry(c) ? 'neg' : ''}">${num(c.grief)}</b><em>${c.memory[0] ? MEMORY[c.memory[0].kind].text : ''}</em></button></li>`).join('')}</ul>`);
@@ -199,7 +197,7 @@ function house(s: State, b: Building, o: Open): string {
   const work = b.tier > 0 && k.recipes && b.kind !== 'pile' ? part('Producción', (b.why ? chain(s, b) : `<p class="pos">Al ${pct(b.eff)}</p>`) + recipes(b.kind)) : '';
   const facts = [k.slots && b.tier ? `${b.staff} de ${k.slots} puestos` : '', k.beds ? `${live.length} de ${k.beds} camas` : '', k.power && b.tier ? `${num(powerNeed(s, b), 1)} kW, le llega el ${pct(b.power)}` : '', b.tier && ['purifier', 'greenhouse', 'bakery', 'clinic'].includes(b.kind) ? `presión del ${pct(pressure(s, b))}` : '', b.kind === 'battery' ? `Entre todas guardan el ${pct(s.battery / Math.max(1, batteryMax(s)))}` : '', k.store ? `${num(stored(b))} guardadas de ${k.store}` : '', b.kind === 'mill' && b.tier ? `da ${num(k.gen! * b.eff * TIERS[b.tier].eff, 1)} kW` : '', b.kind === 'pump' ? (basin(s, b) < 0 ? 'bebe del mar: saca la mitad' : `bebe del ${low(REACH[basin(s, b)].name).replace('presa', 'embalse')}, al ${num(s.canal.level[basin(s, b)])} %`) : ''].filter(Boolean);
   const now = turned(b);
-  return head(b.kind === 'dock' ? dockName(s, b) : now ? now.name : place(s, b), now ? `${place(s, b)} · ${low(TIERS[b.tier].name)}` : b.tier ? TIERS[b.tier].name : 'Plano') + `<p class="lead">${k.text}.</p>${facts.length ? `<p>${facts.join(' · ')}</p>` : ''}` + spores(b) + field(s, b) + district(s, b) + tank(s, b) + change(s, b) + site + work
+  return head(b.kind === 'dock' ? dockName(s, b) : now ? now.name : place(s, b), now ? `${place(s, b)} · ${low(TIERS[b.tier].name)}` : b.tier ? TIERS[b.tier].name : 'Plano') + `<p class="lead">${k.text}.</p>${facts.length ? `<p>${facts.join(' · ')}</p>` : ''}` + spores(b) + germs(s, b) + field(s, b) + district(s, b) + tank(s, b) + change(s, b) + site + work
     + part('Estado', bar('Aguante', b.hp / b.maxHp, b.hp < b.maxHp * 0.5) + (b.kind === 'solar' ? bar('Placas', b.cond / 100, b.cond < 55) : '') + (b.tier >= 3 ? bar('Verde', b.bio / 100, b.bio >= 99, `${num(b.bio)} %`) + (b.tier === 4 ? '<p class="dim">Si llega al 100 % agrieta el hormigón. Lo podan solos si hay manos libres para construir.</p>' : '') : ''))
     + told(s, b) + part('Dentro', bag(b.stock)) + (b.kind === 'dock' && b.tier ? calls(s, b) : '')
     + (k.business && b.tier ? part('Negocio', `<p>En caja ${num(b.cash)}</p>${(k.sells ?? []).map((r) => `<p>${dot(r)}${RES_INFO[r].name}: ${num(b.prices[r] ?? RES_INFO[r].price, 1)} <span class="dim">normal ${num(RES_INFO[r].price, 1)}</span></p>`).join('')}${b.ledger.length ? `<ul class="list">${b.ledger.slice(0, 4).map((l) => `<li class="flat"><span>${l.text}</span><b class="${l.cash < 0 ? 'neg' : 'pos'}">${l.cash > 0 ? '+' : ''}${num(l.cash)}</b></li>`).join('')}</ul>` : ''}${k.sells ? `<div class="opt">${button('requisition', 'Requisar')}<small>Va a la casa común. Quien trabaja aquí lo recordará</small></div>` : ''}`) : '')
@@ -214,7 +212,7 @@ function person(s: State, c: Citizen): string {
   const g = s.groups.find((q) => q.id === c.group);
   return head(c.name, `${b ? `${KIND[b.kind].name}` : JOB[c.job]} · ${DOES[c.act]}`)
     + (g ? `<div class="opt">${button('panel', `${g.lead === c.id ? 'Habla por' : 'Está con'} ${low(TOPICS[g.topic].name[0])}${TOPICS[g.topic].name.slice(1)}`, { v: 'people' })}</div>` : '')
-    + part('Cómo está', bar('Hambre', c.hunger / 100, c.hunger > 70) + bar('Sed', c.thirst / 100, c.thirst > 70) + bar('Cansancio', c.fatigue / 100, c.fatigue > 85) + bar('Salud', c.health / 100, c.health < 50) + (c.sick > 0 ? '<p class="neg">Tiene fiebre.</p>' : '') + (c.exposure > 20 ? '<p class="neg">Pasa frío en casa.</p>' : '') + pocket(c))
+    + part('Cómo está', bar('Hambre', c.hunger / 100, c.hunger > 70) + bar('Sed', c.thirst / 100, c.thirst > 70) + bar('Cansancio', c.fatigue / 100, c.fatigue > 85) + bar('Salud', c.health / 100, c.health < 50) + ails(s, c) + (c.exposure > 20 ? '<p class="neg">Pasa frío en casa.</p>' : '') + pocket(c))
     + part(`Qué recuerda <small>enfado ${num(c.grief)}</small>`, c.memory.length ? `<ul class="list">${c.memory.map((m) => { const w = weight(s, m); return `<li class="flat"><span>${MEMORY[m.kind].text}<em>${m.told ? `se lo contó ${m.told}, ` : ''}${when(s, m.t)}</em></span><b class="${w < 0 ? 'pos' : 'neg'}">${w > 0 ? '+' : ''}${num(w)}</b></li>`; }).join('')}</ul>` : '<p class="dim">Nada todavía.</p>')
     + part('Vida', `<p>Lleva ${num(c.cash)} encima.</p><p>${h ? `Vive en ${low(place(s, h))}${zoneOf(s, h) ? `, barrio de ${low(ZONES[zoneOf(s, h)].name)}` : ''}` : 'No tiene casa'}.</p>${p.curfew ? '<p class="neg">Con toque de queda.</p>' : ''}<div class="row">${h ? button('see', 'Ver su casa', { v: h.id }) : ''}${b ? button('see', 'Ver su trabajo', { v: b.id }) : ''}${button('follow', 'Seguir', { v: c.id })}</div>`);
 }

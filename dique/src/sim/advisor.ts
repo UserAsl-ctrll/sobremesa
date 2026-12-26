@@ -12,7 +12,7 @@ import { feeder, left, serves, warned } from './towns.ts';
 import { nameOf, plea } from './trade.ts';
 import { members, met, strikers, wants, way } from './groups.ts';
 import { lost } from './flood.ts';
-import { remedy } from './society.ts';
+import { hot, leaking, remedy, scrubbing } from './fever.ts';
 import { SLUICE, outlook, surging, waterOf } from './hydro.ts';
 import { seasonOf } from './time.ts';
 import { CURRENTS, HATE, agree, trust } from './rules.ts';
@@ -28,7 +28,7 @@ import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, total, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `set${string}` | 'sow' | 'first'; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'scrub' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `set${string}` | 'sow' | 'first'; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -121,7 +121,7 @@ export function tips(s: State): Tip[] {
   const tanks = s.buildings.filter((b) => b.kind === 'cistern').length, brim = s.buildings.filter((b) => b.kind === 'purifier' && b.tier > 0).every((b) => has(b.stock, 'water') > 24), summer = seasonOf(s) === 0 && ((s.tick / DAY) % SEASON_DAYS) > SEASON_DAYS - 3;
   if (tanks < Math.ceil(s.citizens.length / 25) && (brim || summer) && s.tick > DAY && count(s, 'purifier')) add({ id: `tank${tanks}${summer}`, urg: summer ? 58.4 : 51, text: summer ? `El verano llega en ${hours(SEASON_DAYS - ((s.tick / DAY) % SEASON_DAYS))}, y con él baja el canal. Hay agua para ${hours(wd)}` : 'La depuradora se para: no cabe más agua limpia', do: 'Depósito', build: 'cistern' });
   const side = dryside(s); if (side) add({ id: `side${side.home.id}`, urg: s.omen ? 72.8 : 58.5, text: `${side.n === 1 ? 'Una persona vive' : `${side.n} personas viven`} fuera del muro. Con las puertas cerradas no tienen agua ni comida`, do: 'Depósito allí', build: 'cistern', x: side.home.x, y: side.home.y });
-  const thin = starved(s); if (thin && !s.first && wd > 0.8 && s.tick > DAY / 2) add({ id: `thin${thin.b.id}`, urg: 73, text: `A ${thin.n} personas les queda ${thin.food >= 0 && thin.food < thin.water ? 'comida' : 'agua'} para ${lasts(thin) < 0.04 ? 'nada' : hours(lasts(thin))} en su ${KIND[thin.b.kind].name.toLowerCase()}. En otras tiendas hay`, do: 'Llevar allí primero', order: 'first', see: thin.b.id });
+  const thin = starved(s); if (thin && !s.first && wd > 0.8 && s.tick > DAY / 2) add({ id: `thin${thin.b.id}`, urg: 73, text: `${lasts(thin) < 0.04 ? `${thin.n} personas se han quedado sin ${thin.food >= 0 && thin.food < thin.water ? 'comida' : 'agua'}` : `A ${thin.n} personas les queda ${thin.food >= 0 && thin.food < thin.water ? 'comida' : 'agua'} para ${hours(lasts(thin))}`} en ${the(thin.b.kind)}. En otras tiendas hay`, do: 'Llevar allí primero', order: 'first', see: thin.b.id });
   const out = districts(s).worst;
   if (out && out.walk > DAY / 3) {
     // With a dock close by, a barge does it and no new shop is needed.
@@ -148,8 +148,10 @@ export function tips(s: State): Tip[] {
   const idle = docks(s).find((b) => s.barges.length && !s.barges.some((g) => g.stops.some((t) => t.dock === b.id)));
   if (idle) { const g = s.barges.find((q) => q.stops.length < 6); if (g) add({ id: `idle${idle.id}`, urg: 55, text: `Ninguna barcaza para en el ${dockName(s, idle).replace('Muelle', 'muelle')}`, do: 'Añadirlo a la ruta', order: 'stop', barge: g.id, see: idle.id }); }
   const jam = docks(s).find((b) => waiting(s, b) > 1); if (jam) add({ id: `jam${jam.id}`, urg: 46, text: `${waiting(s, jam)} barcazas hacen cola en el ${dockName(s, jam).replace('Muelle', 'muelle')}`, do: 'Ver el muelle', see: jam.id });
-  const ill = s.citizens.filter((c) => c.sick > 0).length;
-  if (ill > 3 && ill > s.citizens.length * 0.12) { const r = remedy(s); add({ id: 'fever', urg: 69, ...r, text: `${ill} personas con fiebre. ${r.text}` }); }
+  const ill = s.citizens.filter((c) => c.sick > 0).length, leak = leaking(s), bad = hot(s).find((q) => !scrubbing(s, q.b));
+  if (leak && !scrubbing(s, leak)) add({ id: 'leak', urg: 72, text: 'El lodo ha salido a la calle y enferma a quien pasa cerca', do: 'Limpiar la calle', order: 'scrub', see: leak.id, x: leak.x, y: leak.y });
+  else if (bad && bad.n > 1) add({ id: `hot${bad.b.id}`, urg: 71, text: `${bad.n} personas han cogido la fiebre en ${the(bad.b.kind)}`, do: 'Limpiarlo', order: 'scrub', see: bad.b.id, x: bad.b.x, y: bad.b.y });
+  else if (ill > 3 && ill > s.citizens.length * 0.12) { const r = remedy(s); add({ id: 'fever', urg: 69, ...r, text: `${ill} personas con fiebre. ${r.text}` }); }
   const gone = lost(s); if (gone.length) add({ id: 'bridge', urg: 68, text: 'El agua se llevó un puente', do: 'Rehacerlo', order: 'bridge', x: X(gone[0]), y: Y(gone[0]) });
   const sludge = s.buildings.find((b) => has(b.stock, 'sludge') > 20);
   if (sludge && !count(s, 'digester')) add({ id: 'sludge', urg: 48, text: 'El lodo se acumula y va a enfermar a la gente', do: 'Digestor', build: 'digester', x: sludge.x, y: sludge.y });

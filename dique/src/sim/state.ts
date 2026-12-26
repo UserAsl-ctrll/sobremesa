@@ -16,6 +16,8 @@ export interface Building {
   pin: boolean;
   /** How many people buy here. */
   folk?: number;
+  /** Fever left here by the ill, 0 to 1, and until when it stays clean after a wash. */
+  germ?: number; clean?: number;
   /** Since when it has spores, and how many weavers its filter will still stop. */
   spore?: number; filter?: number;
   recipe: number; cycle: number; eff: number; power: number; present: number; staff: number; why: string;
@@ -32,6 +34,8 @@ export interface Building {
 export interface Scar { id: number; kind: 'breach' | 'dead' | 'held'; name: string; x: number; y: number; tiles: number[]; t: number; n: number; ev: number; cause?: Cause; who?: string[]; done?: 'strong' | 'stone' | 'buried'; stone?: number }
 /** A building that was lost to an attack, kept where it stood. `share` is how much of its main product it made. */
 export interface Fallen { id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; t: number; share: number; times?: number }
+/** What a fever comes from. */
+export type Why = 'sludge' | 'place' | 'near' | 'cold' | 'rations' | 'pump' | 'flood' | 'boat' | 'chance';
 export type Job = 'haul' | 'build' | 'guard' | 'work';
 /** `told` is who they heard it from, if they were not there; `by` is the entry of the chronicle it comes from. */
 export interface Memory { kind: MemoryKind; t: number; n: number; told?: string; by?: number }
@@ -43,8 +47,8 @@ export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' |
 export interface Citizen extends Mover {
   name: string; job: Job; home: number; work: number; cash: number;
   hunger: number; thirst: number; fatigue: number; exposure: number; health: number; sick: number;
-  /** Until when a past fever protects them. */
-  immune: number;
+  /** Until when a past fever protects them, and where the one they have now comes from. */
+  immune: number; caught?: { t: number; why: Why; b: number; by?: string };
   memory: Memory[]; act: Act; target: number; until: number; wait: number; grief: number;
   /** Ticks on foot from home or work to the closest shop, what they carry on them, and when they last got ready to go far. */
   away?: number; flask?: number; snack?: number; trip?: number;
@@ -76,7 +80,7 @@ export interface Raider { id: number; x: number; y: number; path: number[]; face
 /** `home` is where it came in. `lost`: it finds no way; `away`: it goes back; `gone`: it is no longer here, and nobody killed it; `latched`: it has hold of something; `bag`: what it has taken. */
 export interface Foe { id: number; x: number; y: number; hp: number; maxHp: number; profile: string; path: number[]; repath: number; hit: number; born: number; goal: number; home: number; face?: 1 | -1; lost?: boolean; away?: boolean; gone?: boolean; latched?: boolean; bag?: Bag }
 /** Work on a tile: a road, a wall, a gate or a repair. */
-export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze' | 'plant'; i: number; tier: number; by: number }
+export interface Work { id: number; what: 'road' | 'wall' | 'gate' | 'raze' | 'plant' | 'scrub'; i: number; tier: number; by: number }
 export interface Float { x: number; y: number; text: string; t: number; tone: 'good' | 'bad' | 'info' }
 export interface LogLine { t: number; text: string; tone: 'good' | 'bad' | 'info'; x: number; y: number }
 
@@ -113,6 +117,8 @@ export interface State {
   shut: [number, number][] | null;
   /** When sludge last reached the street. */
   spill: number;
+  /** Where the last sludge ran out, and the fevers of the last two days: when, from what, on which tile and in which building. */
+  leak?: { x: number; y: number }; cases?: { t: number; why: Why; i: number; b: number }[];
   surge: { from: number; until: number; size: number } | null; surges: number;
   /** Which side the next raid comes from, and when a village may have news again. */
   side: number; news: number;

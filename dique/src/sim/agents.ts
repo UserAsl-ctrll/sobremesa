@@ -10,7 +10,8 @@ import { POCKET, lonely, roams, sip } from './supply.ts';
 import { FARTHER, isCistern, serve } from './thirst.ts';
 import { covers } from './repair.ts';
 import { sails } from './sea.ts';
-import { FEVER, angry, policyOf, remember, zoneOf } from './society.ts';
+import { abed, aware, bedsFor, fall, scrubbed, tend, wards } from './fever.ts';
+import { angry, policyOf, remember, zoneOf } from './society.ts';
 import { D, X, Y, add, at, float, get, has, inside, isWater, note, say, spend, use, type Barge, type Building, type Cart, type Citizen, type Mover, type Raider, type Skiff, type State, type Work } from './state.ts';
 import { hourOf, nightOf, seasonOf } from './time.ts';
 import { next } from './rng.ts';
@@ -54,19 +55,19 @@ function stop(c: Citizen, wait = 0) { c.act = 'idle'; c.target = 0; c.path = [];
 
 // ---------------------------------------------------------------- Buying
 
-const SELL: Record<'eat' | 'drink' | 'heal', Res[]> = { eat: ['meals', 'rations'], drink: ['water'], heal: ['medkits'] };
+const SELL: Record<'eat' | 'drink', Res[]> = { eat: ['meals', 'rations'], drink: ['water'] };
 const unit = (s: State, c: Citizen) => (policyOf(s, c).ration === 1 ? 0.5 : 1);
 export function finalPrice(s: State, b: Building, r: Res, c: Citizen) {
   const p = b.prices[r] ?? RES_INFO[r].price, q = policyOf(s, c);
   return q.ration === 2 ? 0 : p * (1 + s.tax + q.tax) * (1 - (s.treasury > 20 ? s.subsidy : 0));
 }
 /** Where they could go for it, best first. The closest in a straight line may be on the other side of the wall: the way itself decides. */
-function shops(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal'): Building[] {
+function shops(s: State, c: Citizen, what: 'eat' | 'drink'): Building[] {
   const l: { b: Building; e: number }[] = [];
   const boycott = s.unrest.stage >= 3 && angry(c) && (what === 'eat' ? c.hunger : c.thirst) < 75;
   if (boycott) return [];
   // Whoever has no shop at hand drinks, and eats if there is anything put by, from the cistern next door.
-  const kept = what === 'drink' ? 'water' : 'meals'; if (what !== 'heal') for (const b of s.buildings) if (isCistern(b) && b.mode !== 'quarantine' && has(b.stock, kept) >= 1) l.push({ b, e: FARTHER });
+  const kept = what === 'drink' ? 'water' : 'meals'; for (const b of s.buildings) if (isCistern(b) && b.mode !== 'quarantine' && has(b.stock, kept) >= 1) l.push({ b, e: FARTHER });
   for (const r of SELL[what]) for (const b of s.buildings) {
     if (!runs(b) || has(b.stock, r) < unit(s, c)) continue;
     const free = b.kind === 'command' && r === 'rations';
@@ -80,7 +81,7 @@ function shops(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal'): Building[]
   let best = -1, v = 1e9; for (let k = 0; k < l.length && k < 4 && line(l[k]) < v; k++) { const b = l[k].b, p = route(s, c.x, c.y, b.x, b.y, b.w, b.h), e = p ? p.length + l[k].e : 1e9; if (e < v) { v = e; best = k; } }
   if (best > 0) l.unshift(...l.splice(best, 1)); return l.map((q) => q.b);
 }
-function buy(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal', b: Building): boolean {
+function buy(s: State, c: Citizen, what: 'eat' | 'drink', b: Building): boolean {
   const n = unit(s, c), r = SELL[what].find((q) => has(b.stock, q) >= n && (b.kind === 'command' || finalPrice(s, b, q, c) <= c.cash));
   if (!r) return false;
   if (b.kind !== 'command') {
@@ -96,7 +97,6 @@ function buy(s: State, c: Citizen, what: 'eat' | 'drink' | 'heal', b: Building):
   }
   use(s, b.stock, r, n);
   if (r === 'water') c.thirst = Math.max(0, c.thirst - 62 * (n < 1 ? 0.65 : 1));
-  else if (r === 'medkits') { c.sick = Math.max(0, c.sick - 70); if (!c.sick) c.immune = s.tick + FEVER.immune; c.health = Math.min(100, c.health + 35); }
   else { c.hunger = Math.max(0, c.hunger - (r === 'meals' ? 62 : 45) * (n < 1 ? 0.65 : 1)); remember(s, c, r === 'meals' ? 'meal' : 'ration'); }
   return true;
 }
@@ -107,6 +107,7 @@ interface Craft { x: number; y: number; w: number; h: number; res: Res | null; n
 export const workCost = (w: Work): [Res | null, number] => {
   if (w.what === 'raze') return [null, 0];
   if (w.what === 'road') return ROADS[w.tier].res ? ['concrete', ROADS[w.tier].res] : [null, 0];
+  if (w.what === 'scrub') return ['water', 2];
   if (w.what === 'gate') return ['concrete', 2]; if (w.what === 'plant') return ['biomass', PLANT];
   const [r, n] = Object.entries(WALLS[w.tier].cost)[0] as [Res, number];
   return [r, n];
@@ -115,6 +116,7 @@ function craft(s: State, id: number): Craft | null {
   const w = s.works.find((q) => q.id === id);
   if (w) {
     const x = X(w.i), y = Y(w.i), [res, n] = workCost(w);
+    if (w.what === 'scrub') { const b = get(s, D(s).occ[w.i]); return { x, y, w: b?.w ?? 1, h: b?.h ?? 1, res, n, time: 30, done: () => { scrubbed(s, w.i); s.works.splice(s.works.indexOf(w), 1); } }; }
     return { x, y, w: 1, h: 1, res, n, time: w.what === 'road' ? 14 : 26, done: () => {
       if (w.what === 'plant') { planted(s, w.i, !w.tier); s.works.splice(s.works.indexOf(w), 1); return; }
       if (w.what === 'raze') {
@@ -184,7 +186,7 @@ function chore(s: State, c: Citizen): number {
   }
   const can = new Map<Res, boolean>(), ok = (r: Res | null, n: number) => { if (!r || (c.carry?.res === r && c.carry.n >= n)) return true; if (!can.has(r)) can.set(r, !!nearest(s, c.x, c.y, r, n)); return can.get(r)!; };
   // Planting can wait: what is broken goes first, and what they plant on their own goes last.
-  for (const w of s.works) { const [r, n] = workCost(w); if (!slagged(s, w.i) && ok(r, n)) see(w.id, X(w.i), Y(w.i), (w.what !== 'plant' ? 62 : w.tier ? 22 : 44) - g); }
+  for (const w of s.works) { const [r, n] = workCost(w); if (!slagged(s, w.i) && ok(r, n)) see(w.id, X(w.i), Y(w.i), (w.what === 'scrub' ? (s.foes.length ? 45 : 90) : w.what !== 'plant' ? 62 : w.tier ? 22 : 44) - g); }
   for (const i of hurt(s)) if (!slagged(s, i) && ok(Object.keys(WALLS[s.wall[i]].cost)[0] as Res, 1)) see(-i - 1, X(i), Y(i), 34 + g + s.policy[s.zone[i]].repair * 15);
   return best;
 }
@@ -258,6 +260,8 @@ const loose = (s: State, b: Building, r: Res) => b.kind !== 'pump' && !townOf(s,
 const dear = (s: State, c: Citizen, l: Res[]) => l.some((r) => sellers(s, r).some((b) => runs(b) && has(b.stock, r) >= 1 && finalPrice(s, b, r, c) > c.cash));
 const sellers = (s: State, r: Res) => s.buildings.filter((b) => b.tier > 0 && !townOf(s, b.id) && vends(s, b, r));
 
+/** How many tiles someone with a fever will walk to a clinic. */
+const TREK = 32;
 function decide(s: State, c: Citizen) {
   c.path = []; c.task = null; c.until = 0; c.target = 0;
   const night = nightOf(s), h = hourOf(s), q = policyOf(s, c), home = get(s, c.home), shut = q.curfew && (h >= 21 || h < 6);
@@ -265,10 +269,12 @@ function decide(s: State, c: Citizen) {
   // Hiding ends where thirst begins: past the limit they run to the shop, whatever is outside.
   if (foe && c.job !== 'guard' && c.thirst < 86 && c.hunger < 93) { c.act = 'flee'; if (home) goTo(s, c, home); c.until = s.tick + 120; return; }
   // Whoever holds the wall also has to drink: past the limit they leave it for a moment.
-  if (s.foes.length && c.job === 'guard' && c.fatigue < 95 && c.thirst < 78 && c.hunger < 88) { const f = s.foes[c.id % s.foes.length], g = get(s, f.goal); const p = route(s, c.x, c.y, Math.round(f.x), Math.round(f.y), 1, 1); c.path = p ? p.slice(0, Math.max(0, p.length - 3)) : []; if (!p && g) goTo(s, c, g); c.act = 'idle'; c.wait = s.tick + 15; return; }
+  if (s.foes.length && c.job === 'guard' && c.sick <= 0 && c.fatigue < 95 && c.thirst < 78 && c.hunger < 88) { const f = s.foes[c.id % s.foes.length], g = get(s, f.goal); const p = route(s, c.x, c.y, Math.round(f.x), Math.round(f.y), 1, 1); c.path = p ? p.slice(0, Math.max(0, p.length - 3)) : []; if (!p && g) goTo(s, c, g); c.act = 'idle'; c.wait = s.tick + 15; return; }
+  // The ill go to the clinic while there is a bed. If not, or if the walk would do them more harm than the fever, home.
+  if (aware(s, c) && c.thirst < 76 && c.hunger < 84) for (const b of bedsFor(s, c)) if (goTo(s, c, b)) { if (home && c.path.length > TREK) continue; c.act = 'heal'; c.target = b.id; return; }
   const want: [Citizen['act'], number][] = [
-    ['drink', (c.thirst / 100) ** 2 * 1.5], ['eat', (c.hunger / 100) ** 2 * 1.4], ['heal', c.sick > 0 ? 0.6 : 0],
-    ['rest', (c.fatigue / 100) ** 2 * (night ? 2.6 : 0.95) + (shut ? 3 : 0) + (c.sick > 0 ? 0.35 : 0)], ['work', c.sick > 40 ? 0.12 : night && c.fatigue > 45 ? 0.2 : 0.42],
+    ['drink', (c.thirst / 100) ** 2 * 1.5], ['eat', (c.hunger / 100) ** 2 * 1.4],
+    ['rest', (c.fatigue / 100) ** 2 * (night ? 2.6 : 0.95) + (shut ? 3 : 0) + (aware(s, c) ? 0.6 : 0)], ['work', c.sick > 40 && aware(s, c) ? 0.12 : night && c.fatigue > 45 ? 0.2 : 0.42],
   ];
   if (s.unrest.stage >= 4 && angry(c)) want.push([s.unrest.stage >= 5 ? 'riot' : 'protest', Math.min(0.8, 0.38 + c.grief / 110)]);
   const g = c.group ? gathered(s, c) : null;
@@ -277,14 +283,14 @@ function decide(s: State, c: Citizen) {
   // Nobody goes to bed thirsty with a shop open.
   if (want[0][0] === 'rest' && !shut) { if (c.hunger > 55) want.unshift(['eat', 9]); if (c.thirst > 45) want.unshift(['drink', 9]); }
   for (const [w] of want) {
-    if (w === 'drink' || w === 'eat' || w === 'heal') {
+    if (w === 'drink' || w === 'eat') {
       if (shut) { remember(s, c, 'curfew'); continue; }
       // A shop with no way in is as good as no shop: they try the next one.
       for (const b of shops(s, c, w)) if (goTo(s, c, b)) { c.act = w; c.target = b.id; if (c.path.length > 25) c.trip = s.tick; return; }
       const v = w === 'drink' ? c.thirst : c.hunger;
-      if (w !== 'heal' && v > 60 && s.tick - (c.memory.find((m) => m.kind === 'stockout')?.t ?? -DAY) > DAY / 4) { remember(s, c, 'stockout', w === 'drink' ? short(s, 'water', 'el agua', sellers(s, 'water'), dear(s, c, ['water'])) : short(s, 'meals', 'la comida', [...sellers(s, 'meals'), ...sellers(s, 'rations').map((q) => ({ stock: { meals: has(q.stock, 'rations') } }))], dear(s, c, ['meals', 'rations']))); if (next(s) < 0.4) float(s, c.x, c.y, w === 'drink' ? 'Sin agua' : 'Sin comida', 'bad'); }
+      if (v > 60 && s.tick - (c.memory.find((m) => m.kind === 'stockout')?.t ?? -DAY) > DAY / 4) { remember(s, c, 'stockout', w === 'drink' ? short(s, 'water', 'el agua', sellers(s, 'water'), dear(s, c, ['water'])) : short(s, 'meals', 'la comida', [...sellers(s, 'meals'), ...sellers(s, 'rations').map((q) => ({ stock: { meals: has(q.stock, 'rations') } }))], dear(s, c, ['meals', 'rations']))); if (next(s) < 0.4) float(s, c.x, c.y, w === 'drink' ? 'Sin agua' : 'Sin comida', 'bad'); }
       // Past the limit nobody waits for a counter: they take it wherever there is some. Failing that, they drink from the pump, and take their chances.
-      if (w !== 'heal' && v > 85) {
+      if (v > 85) {
         const l = s.buildings.filter((b) => loose(s, b, w === 'drink' ? 'water' : 'meals')).sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y)).slice(0, 4).find((b) => goTo(s, c, b)); if (l) { c.act = w; c.target = l.id; return; }
         const p = w === 'drink' && s.buildings.find((b) => b.kind === 'pump' && has(b.stock, 'rawWater') >= 1); if (p && goTo(s, c, p)) { c.act = 'drink'; c.target = p.id; return; } }
       continue;
@@ -323,13 +329,14 @@ function live(s: State, c: Citizen) {
   c.moving = false;
   const b = get(s, c.target);
   switch (c.act) {
-    case 'eat': case 'drink': case 'heal':
+    case 'heal': if (b && near(c, b) && tend(s, c, b)) return; return stop(c);
+    case 'eat': case 'drink':
       if (b && near(c, b)) {
-        if (b.kind === 'pump') { use(s, b.stock, 'rawWater', 1); c.thirst = Math.max(0, c.thirst - 55); if (next(s) < 0.3 && c.immune < s.tick) c.sick = 100; }
+        if (b.kind === 'pump') { use(s, b.stock, 'rawWater', 1); c.thirst = Math.max(0, c.thirst - 55); if (next(s) < 0.3 && c.immune < s.tick) fall(s, c, 'pump', b); }
         else if ((c.act === 'drink' || c.act === 'eat') && isCistern(b)) serve(s, c, b);
         else if (c.act === 'eat' && loose(s, b, 'meals')) { use(s, b.stock, 'meals', 1); c.hunger = Math.max(0, c.hunger - 62); }
         else if (c.act === 'drink' && loose(s, b, 'water')) { use(s, b.stock, 'water', 1); c.thirst = Math.max(0, c.thirst - 62); }
-        else if (!buy(s, c, c.act, b)) { if (c.act !== 'heal') remember(s, c, 'stockout'); }
+        else if (!buy(s, c, c.act, b)) remember(s, c, 'stockout');
         // One trip for both, if the same place has them.
         else { if (vends(s, b, 'water')) fill(s, c, 'drink', b); if (vends(s, b, 'meals')) fill(s, c, 'eat', b); }
         if (roams(s, c)) pack(s, c, b);
@@ -384,7 +391,7 @@ export function people(s: State) {
   for (const c of s.carts) roll(s, c);
   if (s.tick % 5 === 0) {
     const calm = !s.foes.length, night = nightOf(s);
-    plan(s, s.citizens.filter((c) => c.job === 'haul' && c.act === 'idle' && !c.path.length && !c.carry && calm && c.wait <= s.tick && c.thirst < 62 && c.hunger < 68 && c.fatigue < (night ? 45 : 84) && !(c.sick > 40)).slice(0, 6), (m, t) => {
+    plan(s, s.citizens.filter((c) => c.job === 'haul' && c.act === 'idle' && !c.path.length && !c.carry && calm && c.wait <= s.tick && c.thirst < 62 && c.hunger < 68 && c.fatigue < (night ? 45 : 84) && !(c.sick > 40 && aware(s, c))).slice(0, 6), (m, t) => {
       const c = m as Citizen, f = get(s, t.from)!;
       if (goTo(s, c, f)) { c.act = 'haul'; c.task = t; c.target = 0; } else c.wait = s.tick + 40;
     });

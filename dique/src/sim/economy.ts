@@ -111,7 +111,7 @@ export function produce(s: State, slow: (id: number) => number) {
     for (const r of Object.keys(q.out) as Res[]) make(s, b.stock, foul && r === 'biomass' ? 'tainted' : r, q.out[r]!);
     const top = (Object.keys(q.out) as Res[])[0];
     if (top && ['concrete', 'meals', 'parts', 'cells', 'medkits', 'ammo'].includes(top)) float(s, b.x + b.w / 2, b.y, `+${q.out[top]} ${RES_INFO[top].name}`, 'good');
-    if (has(b.stock, 'sludge') > 30) { use(s, b.stock, 'sludge', 10); spoil(s, b, 3, 8); float(s, b.x, b.y, 'Vierte lodo', 'bad'); say(s, 'La depuradora vierte lodo: enferma a la gente. Falta un digestor', 'bad', b.x, b.y); s.unrest.calm = 0; if (!spilled(s)) mark(s, 'spill', 'El lodo llega a la calle', 'bad', 0, b.x, b.y); s.spill = s.tick; }
+    if (has(b.stock, 'sludge') > 30) { use(s, b.stock, 'sludge', 10); spoil(s, b, 3, 8); float(s, b.x, b.y, 'Vierte lodo', 'bad'); say(s, 'La depuradora vierte lodo: enferma a la gente. Falta un digestor', 'bad', b.x, b.y); s.unrest.calm = 0; if (!spilled(s)) mark(s, 'spill', 'El lodo llega a la calle', 'bad', 0, b.x, b.y); s.spill = s.tick; s.leak = { x: b.x, y: b.y }; }
   }
 }
 export const spilled = (s: State) => s.tick - s.spill < DAY;
@@ -199,6 +199,8 @@ export function needs(s: State, bk = books(s)): Need[] {
     for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if ((q === k.recipes![0] || b.kind === 'digester') && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * (b.kind === 'bakery' ? 10 : 5)), b.kind === 'bakery' || b.kind === 'purifier' || b.kind === 'clinic' ? 1.35 : 1);
     // Nobody crosses the city for three litres: a cistern waits for a full load.
     if (b.kind === 'cistern') { if ((b.folk ?? 0) > 1 && has(b.stock, 'water') < aim(s, b)) want(b, 'water', aim(s, b), 1.3, undefined, false, haste(s, b)); else if (holds(b) - has(b.stock, 'water') >= 10) want(b, 'water', holds(b), 0.8, 'makers'); want(b, 'meals', larder(s, b), 1.3); }
+    // A clinic with people in its beds also gives them something to drink and eat.
+    if (b.kind === 'clinic' && s.citizens.some((c) => c.act === 'heal' && c.target === b.id)) { want(b, 'water', 14, 1.35); want(b, 'meals', 6, 1.2); }
     for (const r of k.sells ?? []) if (!produces(b, r)) want(b, r, r === 'rations' ? GOAL : aim(s, b), r === 'rations' ? 0.3 : 1.3, undefined, false, r === 'rations' ? 0 : haste(s, b));
     if (b.kind === 'tower') want(b, 'ammo', 14, 0.9);
     if (b.kind === 'command') { want(b, 'rations', 20, 0.4); want(b, 'parts', 12, 0.35); }

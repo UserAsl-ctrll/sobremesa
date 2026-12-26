@@ -4,7 +4,7 @@ import { step } from '../src/sim/sim.ts';
 import { cannotPlace, newWorld, place } from '../src/sim/world.ts';
 import { D, get, type State } from '../src/sim/state.ts';
 import { DAY } from '../src/sim/data.ts';
-import { fever, remedy } from '../src/sim/society.ts';
+import { fall, fever, remedy } from '../src/sim/fever.ts';
 import { light, narrow } from '../src/sim/economy.ts';
 import { tips } from '../src/sim/advisor.ts';
 
@@ -29,9 +29,8 @@ test('fever passes sooner in bed, and does not come back at once', () => {
   assert.ok(a.sick < b.sick, `${a.sick} ${b.sick}`); while (a.sick > 0) step(s); assert.ok(a.immune > s.tick + DAY * 5);
 });
 test('it says where the fever comes from and what to do', () => {
-  const s = calm(); s.spill = s.tick; assert.equal(fever(s)[0].why, 'sludge'); assert.equal(remedy(s).build, 'digester');
-  s.spill = -9999; for (const c of s.citizens) { c.x = 60; c.y = 60; } for (const c of s.citizens.slice(0, 6)) c.sick = 100;
-  assert.equal(fever(s)[0].why, 'near'); assert.ok(tips(s).some((t) => t.id === 'fever' && t.order === 'ward'));
+  const s = calm(); s.spill = s.tick; for (const c of s.citizens.slice(0, 2)) fall(s, c, 'sludge'); assert.equal(fever(s)[0].why, 'sludge'); assert.equal(remedy(s).build, 'digester');
+  s.spill = -9999; for (const c of s.citizens.slice(2, 8)) fall(s, c, 'near'); assert.equal(fever(s)[0].why, 'near'); assert.ok(tips(s).some((t) => t.id === 'fever' && t.order === 'ward'));
 });
 test('dark kitchens need light, not more kitchens; empty ones need hands', () => {
   const s = calm(); for (const b of s.buildings) { b.power = 1; b.staff = 1; if (b.kind === 'depot') b.stock.water = 99; if (b.kind === 'greenhouse') b.stock.biomass = 60; }

@@ -18,6 +18,7 @@ import { answer } from '../sim/groups.ts';
 import { surge } from '../sim/flood.ts';
 import { reachOf } from '../sim/hydro.ts';
 import { disperse, listen } from '../sim/society.ts';
+import { scrub } from '../sim/fever.ts';
 import { D, X, Y, at, get, say, type State } from '../sim/state.ts';
 import { launch } from '../sim/threat.ts';
 import { prune, ready } from '../sim/monsters.ts';
@@ -48,7 +49,7 @@ type Tool = { t: 'none' } | { t: 'build'; kind: Kind } | { t: 'road' | 'wall'; t
 /** Buildings by what they are for, each with its colour, and what goes on the ground. */
 const GROUPS = ['Agua y comida', 'Energía', 'Industria', 'Vida', 'Defensa', 'Calles', 'Campo'] as const, HUES = ['#5CC6E0', '#F6D860', '#FF9A5C', '#EDA6C8', '#B7C3CC', '#E8C48A', '#A5D96F'];
 type Menu = '' | 'build' | 'city' | 'view';
-const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios'], ['memory', 'Memoria'], ['drift', 'Cambios'], ['soil', 'Tierra'], ['reach', 'Tiendas']];
+const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios'], ['memory', 'Memoria'], ['drift', 'Cambios'], ['soil', 'Tierra'], ['reach', 'Tiendas'], ['fever', 'Fiebre']];
 export const SAVE = 'dique-1';
 const $ = (q: string) => document.querySelector(q) as HTMLElement;
 
@@ -299,6 +300,7 @@ export class UI {
       case 'sluice0': case 'sluice1': case 'sluice2': case 'sluice3': if (jammed(s, +a[6])) { why = 'Está atrancada: hay que esperar a que la arreglen'; break; } s.canal.gate[+a[6]] = +v as 0 | 1 | 2; play('place'); break;
       case 'sow': { const [id, crop] = v.split(':'), q = get(s, +id); if (q) { sow(s, q, crop); play('place'); } break; }
       case 'sowall': { const n = sowAll(s); if (n) { play('good'); this.toast(n > 1 ? `Siembran ${n} campos` : 'Siembran un campo', 'good'); } break; }
+      case 'scrub': { const b = get(s, +v); why = b ? scrub(s, b) : ''; if (!why) play('place'); break; }
       case 'first': serveFirst(s, +v); play('place'); break;
       case 'gates': turnTo(s, `set${v}`); play('place'); break;
       case 'tankat': { const q = get(s, +v); this.setTool('cistern'); if (q) this.go(q.x, q.y); break; }
@@ -321,6 +323,7 @@ export class UI {
     if (t.order === 'raise') { this.act('raise', `${t.fell}`); if (t.x !== undefined) this.go(t.x, t.y!); return; }
     if (t.order === 'pin') { const b = get(s, t.see!); if (b) { b.pin = true; play('good'); this.go(b.x, b.y); } return this.draw(true); }
     if (t.order === 'first') { serveFirst(s, t.see!); const b = get(s, t.see!); play('good'); this.toast('Los repartidores van allí primero', 'good'); if (b) this.go(b.x, b.y); return this.draw(true); }
+    if (t.order === 'scrub') { this.act('scrub', String(t.see)); const b = get(s, t.see!); this.toast('Van a limpiarlo', 'good'); if (b) this.go(b.x, b.y); return this.draw(true); }
     if (t.order === 'sow') return this.act('sowall', '');
     if (t.barge) return this.act('barge', `${t.barge}`); if (t.scar) return this.act('scar', `${t.scar}`); if (t.see) return this.act('see', `${t.see}`);
     if (t.raid) return this.act('raider', `${t.raid}`);

@@ -273,6 +273,16 @@ Midiéndolo apareció un fallo viejo que mató a una ciudad entera: un montón d
 - **Un depósito es tienda solo si no hay otra cerca** (`sole`). Al lado de una tienda, guarda lo que sobra.
 - **Eligen por el camino, no en línea recta** (`shops`, en `agents.ts`), y si la tienda se queda sin nada mientras van, cambian de idea. Esconderse de un ataque termina donde empieza la sed.
 
+## La fiebre
+
+`fever.ts`. Cada contagio pasa en un sitio, y queda apuntado en `s.cases` (dos días): el mapa, el panel y el aviso solo cuentan esa lista.
+
+- **De dónde viene.** El lodo derramado (`s.leak`) enferma a quien está cerca y se apaga a 13 casillas. Quien tiene fiebre deja suciedad (`b.germ`) donde se para, y otros la cogen ahí. También cuentan el frío, el contagio de cerca y beber de la bomba.
+- **Al principio no se nota** (`aware`): unas siete horas siguen con su vida y dejan rastro.
+- **Limpiar** (`scrub`) es una obra más: va quien construye, con dos de agua. Se acaba el vertido o la suciedad, y el sitio queda limpio dos días.
+- **La clínica tiene camas** (`wards`: cuatro, y dos más por mejora). Ahí nadie contagia, se come, se bebe y se cura antes. Sin cama libre, se quedan en casa.
+- **Ajustar:** los números están juntos en `FEVER`.
+
 ## Edificios que cambian
 
 Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.

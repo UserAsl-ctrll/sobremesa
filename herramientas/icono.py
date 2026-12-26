@@ -1,4 +1,4 @@
-"""Pone docs/logo.png como icono de la app en Android, iPhone y web. Dentro de la app no se usa.
+"""Pone docs/logo.png como icono de la app y en la pantalla de arranque, en Android, iPhone y web.
 
 python3 herramientas/icono.py   (necesita Pillow y numpy)
 """
@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 logo = Image.open('docs/logo.png').convert('RGB')
-en = lambda n: logo.resize((n, n), Image.LANCZOS)
+en = lambda n: logo.resize((n, n), Image.BOX)  # son cuadros: así no salen halos
 
 
 def redondo(n):
@@ -33,5 +33,8 @@ res = 'android/app/src/main/res'
 for nombre, k in {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.items():
     redondo(round(48 * k)).save(f'{res}/mipmap-{nombre}/ic_launcher.png', optimize=True)
     holgado(round(108 * k)).save(f'{res}/mipmap-{nombre}/ic_launcher_fondo.png', optimize=True)
+    en(round(192 * k)).save(f'{res}/mipmap-{nombre}/arranque.png', optimize=True)
+for nombre, k in {'': 1, '@2x': 2, '@3x': 3}.items():
+    en(192 * k).save(f'ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage{nombre}.png', optimize=True)
 for f in glob.glob('ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png') + glob.glob('web/icons/*.png') + ['web/favicon.png']:
     en(Image.open(f).width).save(f, optimize=True)
