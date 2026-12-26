@@ -91,8 +91,21 @@ const _reglas = <(Parte?, String)>[
 
 const _dibujoRegla = {Parte.rey: 'ascenso', Parte.muros: 'barrera', Parte.arsenal: 'guerra_tanque', Parte.ordago: 'ordago', Parte.suelo: 'pozo', Parte.gracia: 'lapida', Parte.leyes: 'redondo', Parte.cosas: 'manzana', Parte.armas: 'pistola', Parte.barriles: 'barril', Parte.almas: 'relicario', Parte.poderes: 'bala', Parte.forja: 'yunque', Parte.maquina: 'trucada'};
 
+/// Lo que quieren decir las marcas del tablero, pintadas como se ven en él.
+class _Marcas extends StatelessWidget {
+  const _Marcas();
+  static const _son = ['Puedes ir ahí', 'Puedes ir, pero te pueden dar', 'Puedes atacar a esa pieza', 'Se recoge al pasar por encima', 'De aquí salió, o aquí llegó, la última jugada'];
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Las marcas del tablero', style: tx(20, color: oro)),
+        for (final (n, t) in _son.indexed) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [CustomPaint(size: const Size.square(40), painter: MarcaPintor(n)), const SizedBox(width: 12), Expanded(child: Text(t, style: tx(17)))])),
+        Padding(padding: const EdgeInsets.only(top: 12), child: Text('¿Dudas de qué es algo? Tócalo y lo pone debajo del tablero.', style: tx(17, color: cian))),
+      ]);
+}
+
 /// Las reglas de lo que hay en juego, cada una con su dibujo.
 List<Widget> _lasReglas(int partes) => [
+      const Padding(padding: EdgeInsets.only(top: 8), child: _Marcas()),
       for (final (x, t) in [...hayParte(partes, Parte.rey) ? _reglasGrande : _reglasRapidas, ..._reglas])
         if (x == null || hayParte(partes, x))
           Padding(
@@ -126,7 +139,7 @@ final _primeras = <(bool Function(Arena, int), String)>[
   ((a, b) => a.hechas < 2, 'Arrastra una de tus piezas, o tócala: verás adónde puede ir.'),
   ((a, b) => a.jugadas.any((m) => m.$2 >= 0 && m.$2 < a.tab.length && esPieza(a.tab[m.$2]) && bandoDe(a.tab[m.$2]) != b), 'Hay alguien a tu alcance. Lleva tu pieza hasta la suya: ganas cuando no le quede nadie.'),
   ((a, b) => a.amenazadas(b).isNotEmpty, 'Quien lleva una ! puede caer en el próximo turno. Quítalo de ahí, o ataca antes.'),
-  ((a, b) => a.hechas > 5, 'Marca blanca: ahí no te alcanza nadie. Marca roja: te pueden dar.'),
+  ((a, b) => a.hechas > 5, 'Un cuadro es adonde puedes ir. Si lleva una !, ahí te pueden dar. Con marco rojo, atacas.'),
 ];
 
 /// Y lo primero en el tablero de 8 × 8.
@@ -917,12 +930,13 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     if (sel != null && _destinos.containsKey(i)) {
       unawaited(_manda((_conPoder ? poder + sel! : sel!, i)));
     } else {
-      final antes = _mirada, suya = esPieza(c) && bandoDe(c) != p.arena.turno;
+      final antes = _mirada, suya = esPieza(c) && bandoDe(c) != p.arena.turno, algo = suya || _queEs(i) != null;
       setState(() {
         _elige(esPieza(c) && !suya && sel != i ? i : null);
-        if (suya && antes != i) {
+        if (algo && antes != i) {
+          _pista = null;
           final l = <Jugada>[];
-          p.arena.deCasilla(i, l);
+          if (suya) p.arena.deCasilla(i, l);
           _mirada = i;
           _alcance = {for (final m in l) m.$2};
         }
@@ -1094,7 +1108,8 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       return s < 0 ? '$quien: elige dónde entra' : quien;
     }
     if (_palanca) return 'Elige quién tira de la palanca';
-    if (_mirada case final i? when a.tab[i] != 0) return '${p.quienEs(a.tab[i])?.nombre ?? nombreDe(a.tab[i])}: llega hasta lo rojo';
+    if (_mirada case final i? when !esPieza(a.tab[i])) return _queEs(i)?.$1 ?? '';
+    if (_mirada case final i?) return '${p.quienEs(a.tab[i])?.nombre ?? nombreDe(a.tab[i])}: llega hasta lo rojo';
     if (_forja case final x?) return x.crea == null ? 'Elige dónde cae la bomba' : (_destinos.isEmpty ? 'No hay sitio en tus filas' : 'Forja: elige dónde ${x == Receta.pareja ? 'entran' : 'entra'}');
     if (_conPoder) return 'Elige quién suelta su poder';
     if (_jaque) return '¡Jaque! Pueden comerte el rey';
@@ -1104,11 +1119,25 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     return 'Te toca';
   }
 
-  /// Un segundo renglón con lo que hace la pieza que se ha tocado.
+  /// Qué es lo que hay en una casilla sin pieza, y para qué sirve. Se toca y se lee.
+  (String, String)? _queEs(int i) {
+    final a = p.arena, c = a.tab[i], rival = 1 - a.turno;
+    if (esPieza(c)) return null;
+    if (c != 0) return (_bulto(c), _queHace(c));
+    if (a.cosa(i) case final x?) return (x.nombre, '${x.texto}.');
+    if (a.minas.contains(i * 2 + rival)) return ('Mina rival', 'Explota si la pisa alguien tuyo.');
+    if (a.minas.contains(i * 2 + a.turno)) return ('Tu mina', 'Explota si la pisa un rival.');
+    if (a.arde(i)) return ('Llamas', 'Quien entra se lleva un golpe.');
+    if (a.gaseada(i)) return ('Nube tóxica', 'Quien empieza su turno dentro no se mueve.');
+    return null;
+  }
+
+  /// Un segundo renglón con lo que hace lo que se ha tocado.
   String get _detalle {
     if (p.fase != Fase.juega || ocupada || _conPoder || _seguro != null) return '';
     final i = sel ?? _mirada, a = p.arena;
     if (i == null) return '';
+    if (i >= 0 && !esPieza(a.tab[i])) return _queEs(i)?.$2 ?? '';
     final c = i < 0 ? a.reservas[a.turno][-1 - i] : a.tab[i];
     return c == 0 ? '' : _queHace(c);
   }
@@ -1193,7 +1222,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
             child: TableroTactil(
               escena: escena,
               arena: v,
-              galeria: (_) => Galeria(lugar: p.lugar, escena: escena, roja: a.hechas >= a.doce, quieta: PolvoraJuego.quieto),
+              galeria: (_) => Opacity(opacity: .65, child: Galeria(lugar: p.lugar, escena: escena, roja: a.hechas >= a.doce, quieta: PolvoraJuego.quieto)),
               pintor: TableroPintor(
                 escena,
                 sel: sel != null && sel! >= 0 ? _g(sel!) : null,
@@ -1580,7 +1609,7 @@ class _Banda extends StatelessWidget {
     return Container(
       height: 54,
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: tela(filo: toca ? c : borde, p: 2),
+      decoration: tela(filo: toca ? c : borde, viva: toca, p: 2),
       child: Row(children: [
         Expanded(
           child: Semantics(
@@ -1591,7 +1620,7 @@ class _Banda extends StatelessWidget {
               onTap: p.grande && p.cartuchos[b].isEmpty ? null : cartel ?? () => _hoja(context, p.grande ? (b == 1 ? p.nombreTropa(1) ?? 'Sus cartas' : 'Tus cartas') : 'Cartuchos de $nombre', p.cartuchos[b].isEmpty ? [Text('Ninguno todavía. Se consiguen entre rondas.', style: tx(17))] : [for (final x in p.cartuchos[b]) Padding(padding: const EdgeInsets.only(top: 14), child: _Linea(x, ajeno: b == 1 && p.personas == 1))]),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: p.grande ? _botin(c) : FittedBox(
+                child: p.grande ? _botin(c, MediaQuery.sizeOf(context).width >= 360) : FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Row(children: [
                     Text(nombre, style: tx(17, color: c)),
@@ -1625,6 +1654,7 @@ class _Banda extends StatelessWidget {
         else if (p.grande)
           _Boton(
             key: ValueKey('muro$b'),
+            nombre: 'Barrera',
             voz: 'Barreras: quedan ${a.muros[b]}',
             puesto: tapiando,
             vivo: toca && a.muros[b] > 0,
@@ -1640,7 +1670,7 @@ class _Banda extends StatelessWidget {
 
 extension on _Banda {
   /// Quién es, cuánto lleva de ventaja y a quién ha comido.
-  Widget _botin(Color c) {
+  Widget _botin(Color c, bool ancha) {
     final yo = _hay(b), el = _hay(1 - b);
     var ventaja = 0;
     for (final f in Ficha.values) {
@@ -1648,7 +1678,7 @@ extension on _Banda {
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
       // Cada renglón se ajusta por su cuenta: con muchas piezas comidas, el nombre se sigue leyendo.
-      FittedBox(fit: BoxFit.scaleDown, child: Row(children: [Text(b == 1 ? p.nombreTropa(1) ?? nombre : nombre, style: tx(17, color: c)), if (ventaja > 0) Text('  +$ventaja', style: tx(16, color: oro)), if (p.cartuchos[b].isNotEmpty) ...[const SizedBox(width: 8), const Dibujo('cartas', 18), Text(' ${p.cartuchos[b].length}', style: tx(16, color: oro))]])),
+      FittedBox(fit: BoxFit.scaleDown, child: Row(children: [if (ancha) ...[Dibujo('peon', 20, bando: b), const SizedBox(width: 4)], Text(b == 1 ? p.nombreTropa(1) ?? nombre : nombre, style: tx(17, color: c)), if (ventaja > 0) Text('  +$ventaja', style: tx(16, color: oro)), if (p.cartuchos[b].isNotEmpty) ...[const SizedBox(width: 8), const Dibujo('cartas', 18), Text(' ${p.cartuchos[b].length}', style: tx(16, color: oro))]])),
       SizedBox(
         height: 20,
         child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(children: [
@@ -1673,8 +1703,10 @@ extension on _Banda {
 
 /// Un hueco de la banda que se toca: barreras, forja y poder.
 class _Boton extends StatelessWidget {
-  const _Boton({super.key, required this.voz, required this.puesto, required this.vivo, required this.alTocar, required this.child, this.fondo});
-  final String voz;
+  const _Boton({super.key, required this.nombre, required this.voz, required this.puesto, required this.vivo, required this.alTocar, required this.child, this.fondo});
+
+  /// Lo que pone debajo del dibujo.
+  final String nombre, voz;
   final bool puesto, vivo;
   final VoidCallback alTocar;
   final Color? fondo;
@@ -1688,11 +1720,14 @@ class _Boton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: alTocar,
           child: Container(
-            width: 56,
-            height: 46,
-            margin: const EdgeInsets.only(left: 6),
+            width: 58,
+            height: 44,
+            margin: const EdgeInsets.only(left: 5),
             decoration: marca(fondo ?? (puesto ? violeta : noche2), filo: puesto ? hueso : vivo ? oro : borde),
-            child: child,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              SizedBox(height: 21, child: Center(child: child)),
+              Text(nombre, maxLines: 1, softWrap: false, textScaler: TextScaler.noScaling, style: tx(13, color: fondo == null ? hueso : noche)),
+            ]),
           ),
         ),
       );
@@ -1708,14 +1743,15 @@ class _Carga extends StatelessWidget {
   Widget build(BuildContext context) {
     final llena = n >= Arena.cargaLlena;
     return _Boton(
+      nombre: puesta ? 'Apunta' : 'Poder',
       voz: llena ? 'Poder listo' : 'Poder: $n de ${Arena.cargaLlena}',
       puesto: puesta,
       vivo: viva && llena,
       alTocar: alTocar,
       fondo: llena ? (puesta ? cian : (viva ? oro : gris)) : null,
       child: llena
-          ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Dibujo('bala', 22), FittedBox(child: Text(puesta ? 'Apunta' : 'Poder', textScaler: TextScaler.noScaling, style: tx(14, color: noche)))])
-          : Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 0; i < Arena.cargaLlena; i++) Container(width: 7, height: 24, margin: const EdgeInsets.symmetric(horizontal: 1.5), decoration: BoxDecoration(color: i < n ? oro : borde))]),
+          ? const Dibujo('bala', 22)
+          : Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 0; i < Arena.cargaLlena; i++) Container(width: 6, height: 14, margin: const EdgeInsets.symmetric(horizontal: 1.5), decoration: BoxDecoration(color: i < n ? oro : borde))]),
     );
   }
 }
@@ -1728,12 +1764,13 @@ class _Yunque extends StatelessWidget {
   final VoidCallback alTocar;
   @override
   Widget build(BuildContext context) => _Boton(
+        nombre: 'Forja',
         voz: 'Forja: ${l.isEmpty ? 'sin materiales' : [for (final i in l) Resto.values[i].nombre.toLowerCase()].join(', ')}${lista ? '. Puedes usarlos' : ''}',
         puesto: puesta,
         vivo: lista && viva,
         alTocar: alTocar,
-        child: Wrap(alignment: WrapAlignment.center, runAlignment: WrapAlignment.center, spacing: 3, runSpacing: 1, children: [
-          for (var i = 0; i < Arena.bolsillo; i++) SizedBox.square(dimension: 19, child: Center(child: i < l.length ? Dibujo(Resto.values[l[i]].name, 18) : Container(width: 6, height: 6, decoration: const BoxDecoration(color: borde)))),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < Arena.bolsillo; i++) SizedBox(width: 12, height: 18, child: Center(child: i < l.length ? OverflowBox(maxWidth: 16, maxHeight: 16, child: Dibujo(Resto.values[l[i]].name, 14)) : Container(width: 6, height: 6, color: borde))),
         ]),
       );
 }
