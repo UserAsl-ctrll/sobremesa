@@ -55,7 +55,7 @@ Al ganar, en vez de una carta de tres, eliges entre **dos tratos**: una carta pa
 ### 3. El órdago (de Marvel Snap y Buckshot Roulette, con nombre de mus)
 Una vez por partida, cualquiera puede cantar órdago y la partida vale doble. El otro acepta o se retira perdiendo solo lo sencillo, con un «Te has escapado».
 - **Por qué:** se puede farolear, y es lo que la gente cuenta después. En un duelo es donde más luce.
-- **Condición:** se apuestan coronas del juego, nunca dinero ni nada que se compre.
+- **Condición:** se apuestan victorias del juego, nunca dinero ni nada que se compre.
 - **Coste:** el mayor de los tres. Cambia lo que se mandan los móviles y hay que enseñar a la app a aceptar y a farolear.
 
 ## Qué evitar

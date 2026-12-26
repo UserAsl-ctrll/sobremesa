@@ -894,6 +894,7 @@ const iconos = {
   'atras': ['...........', '....yy.....', '...yyy.....', '..yyy......', '.yyyyyyyyy.', 'yyyyyyyyyyt', '.yyyyyyyyyt', '..yyy.ttttt', '...yyy.....', '....yy.....', '.....t.....'],
   'adelante': ['...........', '.....yy....', '.....yyy...', '......yyy..', '.yyyyyyyyy.', '.yyyyyyyyyy', '.yyyyyyyyyt', '.ttttyyyt..', '.....yyyt..', '.....yyt...', '......t....'],
   'ayuda': ['..yyyyyy...', '.yyyyyyyy..', 'yyyttttyyy.', 'yyt....yyyt', '......yyyt.', '....yyyyt..', '....yyyt...', '.....tt....', '....yyy....', '....yyyt...', '.....tt....'],
+  'ordago': ['yyyyyyyyyyy', 'yoooooooooy', 'yoooooowwoy', 'yowowoooowy', 'yowowooowoy', 'yoowooowooy', 'yowowoowwwy', 'yowowoooooy', 'yoooooooooy', 'yyyyyyyyyyy', '.ttttttttt.'],
   'charla': ['.wwwwwwwww.', 'wwwwwwwwwww', 'wwwwwwwwwww', 'wwowwowwoww', 'wwowwowwoww', 'wwwwwwwwwww', 'wwwwwwwwwwg', '.ggwwwggggg', '..www......', '..wwg......', '..gg.......'],
   'visto': ['...........', '.........oo', '........ooo', '.......ooo.', 'oo....ooo..', 'ooo..ooo...', '.oooooo....', '..oooo.....', '...oo......', '...........', '...........'],
   'ajustes': ['...........', '..yyy......', 'ggytygggggg', 'hhyyyhhhhhh', '......yyy..', 'ggggggytygg', 'hhhhhhyyyhh', '...yyy.....', 'gggytyggggg', 'hhhyyyhhhhh', '...........'],

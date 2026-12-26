@@ -64,7 +64,9 @@ salen de `lib/polvora_misiones_reglas.dart`; sus tableros (`semillasMision`) los
 
 Al acabar se repiten los tres golpes más brutos (`Partida.proezas`, que ordena `aplica`: valor de lo comido, más lo vistoso y el remate). `Proeza.relato` los cuenta en una línea.
 
-La racha: cada victoria seguida contra el móvil da a elegir una de tres cartas (`Cartucho.locas`, `Partida.trio`), hasta `maxCartuchos`; al perder o abandonar se van todas. Lo guarda
+La cuenta del golpe, los tratos y el órdago están en `lib/polvora_ordago.dart` (reglas) y `lib/polvora_lances.dart` (pantalla). La cuenta suma lo que desata una jugada y solo se enseña; lo que vale cada suceso está en `puntosDe`. El órdago dobla `enJuego` una vez por partida: quien se retira pierde lo sencillo y, contra el móvil, conserva la racha.
+
+La racha: cada victoria seguida contra el móvil da a elegir entre dos tratos (`tratos`): una carta para ti (`Cartucho.locas`) y otra para él (`pegas`, las más suaves), hasta `maxCartuchos`; al perder o abandonar se van todas. Lo guarda
 `lib/polvora_menu.dart` (`_apuntaRacha`) y se elige en `CartasPantalla`. Una carta nueva va al final de `Cartucho`, con su dibujo en `iconos` y su efecto en `Arena`.
 
 ### Cómo se ajusta la dificultad de Pólvora
@@ -141,6 +143,7 @@ flutter test                                              # reglas, partidas ent
 FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
 dart run herramientas/polvora.dart locas                   # cuánto ayuda cada carta de la racha en el tablero grande
 dart run herramientas/polvora.dart racha 60 1 0            # cuánto se gana según las victorias seguidas (0 a 2: quién juega)
+dart run herramientas/polvora.dart ordago 60               # cuánto canta y acepta órdagos la app, y cuánto suman los golpes
 dart run herramientas/polvora.dart tropas 120 1            # cuánto gana cada ejército a los demás (50 % es lo justo)
 dart run herramientas/polvora.dart misiones 60 1 1         # cuánto se gana en cada nivel de cada misión (0 a 2: quién juega)
 dart run herramientas/polvora.dart elige 170 1 0           # busca los tableros de una misión (0 bomba, 1 fuga, 2 plaza)

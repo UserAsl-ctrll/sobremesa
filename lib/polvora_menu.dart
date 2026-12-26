@@ -11,7 +11,7 @@ int nivelDe(double tino) => 1 + tino.round().clamp(0, 11);
 
 /// La siguiente partida contra el móvil. Cada una abre una parte más del juego.
 Partida partidaGrande(Memoria m) =>
-    Partida.grande(personas: 1, tino: tinoDe(m), partes: _partesGrande(m), cartas: [cartasDe(m), const []], tropas: hayTropas(m) ? [tropaDe(m), Tropa.values[Random().nextInt(Tropa.values.length)]] : null);
+    Partida.grande(personas: 1, tino: tinoDe(m), partes: _partesGrande(m), cartas: [cartasDe(m), suyasDe(m)], tropas: hayTropas(m) ? [tropaDe(m), Tropa.values[Random().nextInt(Tropa.values.length)]] : null);
 
 /// Los ejércitos distintos se abren tras tres partidas: antes ya hay bastante que aprender. El del móvil sale a suertes.
 const tropasDesde = 3;
@@ -67,32 +67,38 @@ class TropasPantalla extends StatelessWidget {
 }
 int _partesGrande(Memoria m) => Parte.grande(m.numero('polvora_grandes', 0));
 
-// La racha: con cada victoria seguida contra el móvil se elige una carta de tres. Al perder, se van todas.
+// La racha: con cada victoria seguida contra el móvil se elige entre dos tratos: una carta para ti y otra para él. Al perder, se van todas.
 
 int rachaDe(Memoria m) => m.numero('polvora_racha', 0);
 List<Cartucho> cartasDe(Memoria m) => Partida.desmascara(m.numero('polvora_cartas', 0));
+List<Cartucho> suyasDe(Memoria m) => Partida.desmascara(m.numero('polvora_suyas', 0));
 
-/// Hay una victoria sin cobrar.
-bool tocaCarta(Memoria m) => m.numero('polvora_elige', 0) == 1;
+/// Los tratos que quedan por elegir: uno por victoria, y dos si valía doble.
+bool tocaCarta(Memoria m) => m.numero('polvora_elige', 0) > 0;
 
-/// Las tres que tocan. Salen de lo que se lleva jugado, así que salir y volver a entrar no las cambia.
-List<Cartucho> trioDe(Memoria m) => Partida.trio(Random(m.numero('polvora_grandes', 0) * 7919 + m.numero('polvora_cartas', 0)), [...cartasDe(m), if (hayTropas(m)) ...tropaDe(m).cartas], _partesGrande(m));
+/// Los que tocan. Salen de lo que se lleva jugado, así que salir y volver a entrar no los cambia.
+List<Trato> tratosDe(Memoria m) => tratos(Random(m.numero('polvora_grandes', 0) * 7919 + m.numero('polvora_cartas', 0)), [...cartasDe(m), if (hayTropas(m)) ...tropaDe(m).cartas], suyasDe(m), _partesGrande(m));
 
-void _apuntaRacha(Memoria m, bool gana) {
-  final n = gana ? rachaDe(m) + 1 : 0;
+void _apuntaRacha(Memoria m, Partida p) {
+  // Quien se retira de un órdago no suma, pero conserva lo que llevaba.
+  if (p.retirado == 0) return;
+  final gana = p.arena.ganador == 0, n = gana ? rachaDe(m) + p.enJuego : 0;
   m.ponNumero('polvora_racha', n);
   m.ponNumero('polvora_racha_mejor', max(n, m.numero('polvora_racha_mejor', 0)));
-  if (!gana) m.ponNumero('polvora_cartas', 0);
-  m.ponNumero('polvora_elige', gana && cartasDe(m).length < maxCartuchos ? 1 : 0);
+  if (!gana) {
+    m.ponNumero('polvora_cartas', 0);
+    m.ponNumero('polvora_suyas', 0);
+  }
+  m.ponNumero('polvora_elige', gana ? min(p.enJuego, maxCartuchos - cartasDe(m).length) : 0);
 }
 
-/// La siguiente contra el móvil. Si hay carta que elegir, primero eso; si se echa atrás, nada.
+/// La siguiente contra el móvil. Si hay trato que elegir, primero eso; si se echa atrás, nada.
 Future<Partida?> siguienteGrande(BuildContext context, Memoria m) async {
   if (tocaCarta(m) && await Navigator.push(context, MaterialPageRoute<bool>(builder: (_) => CartasPantalla(memoria: m))) != true) return null;
   return partidaGrande(m);
 }
 
-/// Elegir una carta de tres. Se toca una, se ve marcada, y el botón la confirma.
+/// Elegir entre dos tratos. Se toca uno, se ve marcado, y el botón lo confirma.
 class CartasPantalla extends StatefulWidget {
   const CartasPantalla({super.key, required this.memoria});
   final Memoria memoria;
@@ -101,40 +107,49 @@ class CartasPantalla extends StatefulWidget {
 }
 
 class _CartasPantallaState extends State<CartasPantalla> {
-  late final trio = trioDe(widget.memoria), lleva = cartasDe(widget.memoria);
-  Cartucho? elegida;
+  Memoria get m => widget.memoria;
+  late List<Trato> hay = tratosDe(m);
+  int? elegido;
 
   void _coge() {
-    final m = widget.memoria;
+    final x = hay[elegido!];
     golpe('gordo');
-    m.ponNumero('polvora_cartas', m.numero('polvora_cartas', 0) | elegida!.bit);
-    m.ponNumero('polvora_elige', 0);
-    Navigator.pop(context, true);
+    m.ponNumero('polvora_cartas', m.numero('polvora_cartas', 0) | x.tuya.bit);
+    m.ponNumero('polvora_suyas', m.numero('polvora_suyas', 0) | x.suya.bit);
+    m.ponNumero('polvora_elige', m.numero('polvora_elige', 0) - 1);
+    if (!tocaCarta(m)) return Navigator.pop(context, true);
+    setState(() {
+      hay = tratosDe(m);
+      elegido = null;
+    });
   }
 
-  Widget _carta(Cartucho c, int n) => TweenAnimationBuilder<double>(
+  Widget _mitad(String t, Color c, Cartucho x, bool ajeno) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: tx(16, color: c)), const SizedBox(height: 4), _Linea(x, ajeno: ajeno)]);
+
+  Widget _trato(Trato x, int n) => TweenAnimationBuilder<double>(
+        key: ValueKey('${x.tuya.name}${x.suya.name}'),
         tween: Tween(begin: 1, end: 0),
         duration: Duration(milliseconds: 260 + 120 * n),
         curve: Curves.easeOutBack,
         builder: (_, k, w) => Transform.translate(offset: Offset(0, 60 * k), child: w),
         child: Semantics(
           button: true,
-          selected: elegida == c,
+          selected: elegido == n,
           child: GestureDetector(
-            key: ValueKey('carta_${c.name}'),
+            key: ValueKey('trato$n'),
             behavior: HitTestBehavior.opaque,
             onTap: () {
               toque('papel');
-              setState(() => elegida = c);
+              setState(() => elegido = n);
             },
             child: Container(
-              margin: const EdgeInsets.only(top: 12),
+              margin: const EdgeInsets.only(top: 14),
               padding: const EdgeInsets.all(14),
-              decoration: tela(filo: elegida == c ? oro : borde),
-              child: Row(children: [
-                Container(padding: const EdgeInsets.all(8), decoration: marca(noche, filo: elegida == c ? oro : borde), child: Dibujo(c.name, 48)),
-                const SizedBox(width: 14),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(c.nombre, style: tx(21, color: oro)), Text(c.texto, style: tx(17))])),
+              decoration: tela(filo: elegido == n ? oro : borde),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _mitad('Para ti', oro, x.tuya, false),
+                Container(height: 2, margin: const EdgeInsets.symmetric(vertical: 12), color: borde),
+                _mitad('Para el móvil', cian, x.suya, true),
               ]),
             ),
           ),
@@ -142,29 +157,34 @@ class _CartasPantallaState extends State<CartasPantalla> {
       );
 
   @override
-  Widget build(BuildContext context) => _Marco(
-        titulo: 'Racha de ${rachaDe(widget.memoria)}',
-        child: Column(children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Elige una carta', textAlign: TextAlign.center, style: tx(30, color: oro)),
-                Text('Va contigo hasta que pierdas.', textAlign: TextAlign.center, style: tx(17)),
-                for (final (n, c) in trio.indexed) _carta(c, n),
-                if (lleva.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  Text('Ya llevas: ${[for (final c in lleva) c.nombre.toLowerCase()].join(', ')}.', textAlign: TextAlign.center, style: tx(16, color: cian)),
-                ],
-              ]),
-            ),
+  Widget build(BuildContext context) {
+    final llevo = cartasDe(m), suyas = suyasDe(m), quedan = m.numero('polvora_elige', 0);
+    String lista(List<Cartucho> l) => [for (final c in l) c.nombre.toLowerCase()].join(', ');
+    return _Marco(
+      titulo: 'Racha de ${rachaDe(m)}',
+      child: Column(children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Elige un trato', textAlign: TextAlign.center, style: tx(30, color: oro)),
+              Text(quedan > 1 ? 'Valía doble: eliges $quedan veces.' : 'Vale hasta que pierdas.', textAlign: TextAlign.center, style: tx(17)),
+              for (final (n, x) in hay.indexed) _trato(x, n),
+              if (llevo.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Text('Ya llevas: ${lista(llevo)}.', textAlign: TextAlign.center, style: tx(16, color: oro)),
+                if (suyas.isNotEmpty) Text('El móvil: ${lista(suyas)}.', textAlign: TextAlign.center, style: tx(16, color: cian)),
+              ],
+            ]),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-            child: SizedBox(width: double.infinity, child: BotonNoche(elegida == null ? 'Toca una carta' : 'Jugar con ella', elegida == null ? null : _coge, key: const ValueKey('coge_carta'), alto: 56, letra: 22)),
-          ),
-        ]),
-      );
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+          child: SizedBox(width: double.infinity, child: BotonNoche(elegido == null ? 'Toca un trato' : 'Trato hecho', elegido == null ? null : _coge, key: const ValueKey('coge_carta'), alto: 56, letra: 22)),
+        ),
+      ]),
+    );
+  }
 }
 
 /// Apunta una partida contra el móvil: quién gana, el nivel y lo que se abre. Devuelve el nivel de antes y el de ahora.
@@ -172,8 +192,8 @@ class _CartasPantallaState extends State<CartasPantalla> {
 (int, int) apuntaGrande(Memoria m, Partida p) {
   final antes = tinoDe(m), gana = p.arena.ganador == 0, k = gana ? 'polvora_gv' : 'polvora_gd';
   ponTino(m, Partida.ajusta(antes, gana, p.arena.hechas));
-  m.ponNumero(k, m.numero(k, 0) + 1);
-  _apuntaRacha(m, gana);
+  m.ponNumero(k, m.numero(k, 0) + p.enJuego);
+  _apuntaRacha(m, p);
   if (p.arena.ganador != null) m.ponNumero('polvora_grandes', m.numero('polvora_grandes', 0) + 1);
   return (nivelDe(antes), nivelDe(tinoDe(m)));
 }

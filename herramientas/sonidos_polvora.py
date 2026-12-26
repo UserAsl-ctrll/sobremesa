@@ -45,6 +45,10 @@ traca = cae(grave(ruido(1.2), 9), 1.2) * (.5 + .5 * np.sign(np.sin(2 * np.pi * 9
 guarda("tren", suma(traca * 2, une(cae(silba(.8), 2), np.zeros(10)) * .35))
 guarda("martillo", suma(cae(tono(240, 90, .18), 22), cae(grave(ruido(.2), 3), 30)))
 
+# La cuenta del golpe: cada sumando, una nota más arriba.
+for n, f in enumerate((523, 587, 659, 784, 880, 1047, 1175, 1319)):
+    guarda(f"suma{n + 1}", suma(cae(tono(f, f, .22), 14), cae(tono(f * 2, f * 2, .12, False), 24) * .5), .55)
+
 # Música: galope en mi menor. Melodía propia; `lucha` es la misma idea más rápida y con más bombo.
 NOTA = {n: i for i, n in enumerate(["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"])}
 hz = lambda n: 440 * 2 ** ((NOTA[n[:-1]] + 12 * int(n[-1]) - 57) / 12)

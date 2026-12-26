@@ -38,7 +38,7 @@ Proeza? _muestra(Parte x) {
   return a0.jugadas.contains((de, a)) ? Proeza(a0, (de, a), 0, '') : null;
 }
 
-const _dibujoParte = {Parte.barriles: 'barril', Parte.suelo: 'pozo', Parte.cosas: 'manzana', Parte.armas: 'bazuca', Parte.almas: 'relicario', Parte.poderes: 'bala', Parte.forja: 'yunque', Parte.maquina: 'ficha', Parte.leyes: 'redondo', Parte.gracia: 'navaja'};
+const _dibujoParte = {Parte.ordago: 'ordago', Parte.barriles: 'barril', Parte.suelo: 'pozo', Parte.cosas: 'manzana', Parte.armas: 'bazuca', Parte.almas: 'relicario', Parte.poderes: 'bala', Parte.forja: 'yunque', Parte.maquina: 'ficha', Parte.leyes: 'redondo', Parte.gracia: 'navaja'};
 
 class AventuraPantalla extends StatefulWidget {
   const AventuraPantalla({super.key, required this.memoria});
