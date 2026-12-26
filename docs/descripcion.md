@@ -13,6 +13,14 @@ Ajedrez a cuchillo y una colonia junto al mar. Sin anuncios.
 La comida se ha acabado y nadie se levanta. Es el momento de Sobremesa.
 
 VERDANT COVENANT
+En siete noches baja la crecida, y quien tenga la presa ese día beberá un año entero. Tú eres quien la guarda.
+
+Mueves a tu personaje con un dedo. De día recorres la ciudad y levantas lo que puedas pagar: muros, torres, casas, un cuartel. Nunca llega para todo. De noche vienen, y peleas en la calle con los tuyos. Cada criatura se vence de una manera.
+
+Dentro hay tres jefes: Candela quiere muros, Elvira quiere árboles y puertas abiertas, Tomás quiere máquinas. Cada día uno te pide algo que a otro le duele. Si alguien deja de fiarse, se va y se lleva a los suyos. Y fuera está Cardo, que conoce cada piedra de la ciudad. Hay cinco finales.
+
+Cuando quieras ir despacio, la Ciudad libre te deja llevar Dique entera sin prisa.
+
 Primero faltó el agua, luego vino la guerra y después cayeron los gobiernos. Quedan aldeas, ceniza y una gran tecnológica que sigue mandando facturas. Tú llevas Dique, una colonia pequeña con lo último verde que queda, y tienes un encargo: que el valle vuelva a estar vivo.
 Fuera del muro la tierra está muerta. Se planta a mano, lo vivo contagia a lo que tiene al lado y el mapa entero va cambiando de color. Un valle verde baja las riadas, da de comer y trae gente, y también atrae a quien vive fuera. Meridiano, la tecnológica, puede hacerlo por ti: su semilla crece sola, pero es suya, sube de precio cada día y muere si dejas de pagar. Puedes alquilarla, venderles el valle entero o encontrar a quien sepa copiarla.
 Dique es un canal que cae en cascadas, tres terrazas y el mar. Aquí viven veintiocho personas y nadie las manda: beben, trabajan, compran, enferman y se acuerdan de todo. Tú decides qué se construye, quién lleva las cosas, cuánto se cobra y qué puertas se cierran.

@@ -6,7 +6,8 @@ import type { State } from '../sim/state.ts';
 import { button, esc, icon, pct } from './kit.ts';
 
 export const NAME = ['Verdant', 'Covenant'];
-export const title = (s: State, saved: boolean, app: boolean): string => `<div class="title">${app ? `<button data-a="exit" class="out" aria-label="Salir a la portada">${icon('back')}</button>` : ''}<h1 aria-label="${NAME.join(' ')}">${NAME.join('<br>').toUpperCase()}</h1><div class="go">${saved ? `<p>Día ${dayOf(s)} · ${pct(s.green)} del valle, verde</p>` : ''}<div>${button('panel', 'CARGAR', { v: 'games' })}${button('start', 'JUGAR', { kind: 'main' })}${button('panel', 'CÓDICE', { v: 'codex' })}</div></div></div>`;
+/** `nights` is how far the story has gone, or -1 if it has not been begun. */
+export const title = (s: State, saved: boolean, app: boolean, nights = -1): string => `<div class="title">${app ? `<button data-a="exit" class="out" aria-label="Salir a la portada">${icon('back')}</button>` : ''}<h1 aria-label="${NAME.join(' ')}">${NAME.join('<br>').toUpperCase()}</h1><div class="go"><p>${nights > 0 ? `Vas por el día ${nights} de 7` : 'Aguanta siete noches'}</p>${button('saga', nights >= 0 ? 'CONTINUAR' : 'JUGAR', { kind: 'main' })}${button('start', saved ? `Ciudad libre · día ${dayOf(s)}` : 'Ciudad libre')}</div></div>`;
 export function prologue(page: number): string {
   const p = PROLOGUE[page], last = page === PROLOGUE.length - 1;
   return `<div class="story" role="dialog" aria-label="${esc(p.title)}"><h2>${p.title}</h2><p>${p.text}</p><footer>${PROLOGUE.map((_, i) => `<i class="${i === page ? 'on' : ''}"></i>`).join('')}<span></span>${last ? '' : button('skip', 'Saltar')}${button('page', last ? 'Empezar' : 'Seguir', { kind: 'main' })}</footer></div>`;

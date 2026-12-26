@@ -64,7 +64,7 @@ function stairs(s: State): string {
   const W = 78, H = 30, l = REACH.map((r, i) => {
     const x = i * W, y = 14 + i * 22, v = Math.min(1.35, s.canal.level[i] / 100), top = y + H - v * 24, g = s.canal.gate[i], over = v > 1, w = Math.min(9, 1 + s.canal.flow[i] / 22);
     return `<rect x="${x}" y="${top}" width="${W - 6}" height="${y + H - top}" fill="${over ? '#7FD8DA' : '#3DAFBD'}"/><rect x="${x}" y="${top}" width="${W - 6}" height="2" fill="#E6F6F2"/><path d="M${x} ${y + H}h${W}" stroke="#6C6862" stroke-width="4"/><path d="M${x} ${y + 6}h${W - 8}" stroke="${over ? '#E8442A' : '#59626B'}" stroke-dasharray="3 3"/>`
-      + (s.canal.flow[i] > 3 ? `<rect x="${x + W - 1}" y="${y + H - 6}" width="${w}" height="${i < 3 ? Math.max(8, 22 - Math.min(1.35, s.canal.level[i + 1] / 100) * 24 + 26) : 20}" fill="#A8E4E8"/>` : '') + `<rect x="${x + W - 6}" y="${y - 2 - g * 7}" width="5" height="${H}" fill="#F2A900"/><text x="${x + 4}" y="${y + H + 17}" fill="#EAEAE6" font-size="13">${num(s.canal.level[i])} %</text>`;
+      + (s.canal.flow[i] > 3 ? `<rect x="${x + W - 1}" y="${y + H - 6}" width="${w}" height="${i < 3 ? Math.max(8, 22 - Math.min(1.35, s.canal.level[i + 1] / 100) * 24 + 26) : 20}" fill="#A8E4E8"/>` : '') + `<rect x="${x + W - 6}" y="${y - 2 - g * 7}" width="5" height="${H}" fill="#F2A900"/><text x="${x + 4}" y="${y + H + 17}" fill="#2A2523" font-size="13">${num(s.canal.level[i])} %</text>`;
   }).join('');
   return `<svg class="canal" viewBox="0 0 326 134" role="img" aria-label="${REACH.map((r, i) => `${r.name}, ${num(s.canal.level[i])} %`).join('; ')}">${l}</svg>`;
 }

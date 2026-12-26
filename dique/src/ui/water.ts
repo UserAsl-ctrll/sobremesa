@@ -13,7 +13,7 @@ function columns(line: number[]): string {
   const l = line.filter((_, k) => k % 2 === 0), top = Math.max(2, ...l), W = 326 / l.length;
   return `<svg class="ahead" viewBox="0 0 326 104" role="img" aria-label="${l.map((v, k) => `${k ? `En ${k} días` : 'Hoy'}: ${hours(v)}`).join('; ')}">${l.map((v, k) => {
     const h = Math.max(3, (v / top) * 58), x = k * W + 4, dry = v < 0.6;
-    return `<rect x="${x}" y="${78 - h}" width="${W - 8}" height="${h}" rx="3" fill="${dry ? '#FF8A5C' : '#5CC6E0'}"/><text x="${x + W / 2 - 4}" y="${72 - h}" text-anchor="middle" fill="${dry ? '#FFB394' : '#EAF4F4'}" font-size="13">${v < 0.05 ? '0' : num(v, 1)}</text><text x="${x + W / 2 - 4}" y="98" text-anchor="middle" fill="#B8CCCF" font-size="13">${k ? `+${k}` : 'Hoy'}</text>`;
+    return `<rect x="${x}" y="${78 - h}" width="${W - 8}" height="${h}" rx="3" fill="${dry ? '#E2572B' : '#3FA9CF'}"/><text x="${x + W / 2 - 4}" y="${72 - h}" text-anchor="middle" fill="${dry ? '#A5311A' : '#2A2523'}" font-size="13">${v < 0.05 ? '0' : num(v, 1)}</text><text x="${x + W / 2 - 4}" y="98" text-anchor="middle" fill="#5F5247" font-size="13">${k ? `+${k}` : 'Hoy'}</text>`;
   }).join('')}</svg>`;
 }
 export function coming(s: State): string {
