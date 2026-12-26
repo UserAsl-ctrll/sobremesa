@@ -1,4 +1,4 @@
-/// Pasa por las pantallas de los tres juegos y mide cada una.
+/// Pasa por las pantallas de los juegos y mide cada una.
 /// Para verlas: `FOTOS=carpeta flutter test test/recorrido_test.dart`.
 library;
 
@@ -16,7 +16,6 @@ import 'package:sobremesa/polvora_red.dart';
 import 'package:sobremesa/polvora_misiones_reglas.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 import 'package:sobremesa/polvora_viaje.dart';
-import 'package:sobremesa/poquer.dart' hide Partida;
 import 'package:sobremesa/portada.dart';
 import 'package:sobremesa/red.dart' as red;
 import 'package:sobremesa/red_lejos.dart';
@@ -62,60 +61,25 @@ void main() {
         await espera(t, 1200);
         await foto(t, 'portada');
         // El del centro se toca y se entra. Los otros se traen al centro, tocándolos o girando la rueda, y se entra con el botón.
-        for (final (juego, pantalla) in const [('poquer', PoquerPantalla), ('polvora', PolvoraPantalla), ('dique', DiquePantalla)]) {
-          if (juego == 'polvora') await t.tap(clave(juego));
-          if (juego == 'dique') await t.fling(clave('rueda'), Offset(0, -tam.height * .14), 300);
+        for (final (vez, (juego, pantalla)) in const [('polvora', PolvoraPantalla), ('dique', DiquePantalla), ('polvora', PolvoraPantalla)].indexed) {
+          if (juego == 'dique') {
+            // Hacia arriba no hay nada: la rueda vuelve a su sitio.
+            await t.fling(clave('rueda'), Offset(0, tam.height * .2), 900);
+            await espera(t, 1200);
+            expect(find.text('Verdant\nCovenant'), findsOneWidget);
+            await t.fling(clave('rueda'), Offset(0, -tam.height * .14), 300);
+          } else if (vez > 0) {
+            await t.tap(clave(juego));
+          }
           await espera(t, 1200);
           await foto(t, 'portada_$juego');
-          await t.tap(clave(juego == 'poquer' ? juego : 'jugar'));
+          await t.tap(clave(vez == 0 ? juego : 'jugar'));
           await espera(t, 600);
           expect(find.byType(pantalla), findsOneWidget);
           Navigator.of(t.element(find.byType(pantalla))).pop();
           await espera(t, 600);
           expect(find.byType(pantalla), findsNothing);
         }
-      });
-
-      testWidgets('póker', (t) async {
-        await pon(t, (m) => _app(PoquerPantalla(memoria: m, azar: Random(7))), tam: tam, letra: letra);
-        await foto(t, 'k_menu');
-        await t.drag(find.byType(Scrollable).first, const Offset(0, -600));
-        await t.pumpAndSettle();
-        await foto(t, 'k_menu_b');
-        await toca(t, 'normas');
-        await foto(t, 'k_normas');
-        await toca(t, 'rivales3');
-        await toca(t, 'listo');
-        await toca(t, 'cara');
-        await foto(t, 'k_quien');
-        await toca(t, 'listo');
-        await toca(t, 'elige_tipo');
-        await foto(t, 'k_tipos');
-        await toca(t, 'como_va');
-        await foto(t, 'k_manos');
-        await toca(t, 'entendido');
-        await toca(t, 'tipo_texas');
-        await toca(t, 'plan_amigos');
-        await foto(t, 'k_corro');
-        Navigator.of(t.element(clave('repartir'))).pop();
-        await t.pumpAndSettle();
-        await toca(t, 'aprende');
-        await foto(t, 'k_escuela');
-        Navigator.of(t.element(clave('clase0'))).pop();
-        await t.pumpAndSettle();
-        await t.ensureVisible(clave('solo'));
-        await t.tap(clave('solo'));
-        await espera(t, 4000);
-        await foto(t, 'k_mesa');
-        await t.tap(clave('sube'));
-        await espera(t, 600);
-        await foto(t, 'k_subir');
-        await t.tap(clave('cierra_subir'));
-        await espera(t, 600);
-        await t.tap(clave('mas'));
-        await espera(t, 600);
-        await foto(t, 'k_mas');
-        await t.pumpWidget(const SizedBox());
       });
 
       testWidgets('pólvora', (t) async {
