@@ -210,7 +210,7 @@ void main() {
         await toca(t, 'carta_aereo');
         await toca(t, 'c13');
         await foto(t, 'p_guerra_apunta');
-        for (final (carta, casilla, veces, ms) in const [('tanque', 'c13', 2, 780), ('dron', 'c29', 2, 420)]) {
+        for (final (carta, casilla, veces, ms) in const [('tanque', 'c12', 2, 600), ('dron', 'c29', 2, 420)]) {
           await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: Partida.deJson(guerrero.aJson()), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
           await toca(t, 'arsenal0');
           await toca(t, 'carta_$carta');
@@ -223,6 +223,7 @@ void main() {
           }
           await foto(t, 'p_guerra_$carta');
           await t.pumpAndSettle();
+          expect(find.byKey(const ValueKey('arsenal0')), findsOneWidget);
         }
         final puja = Partida.deJson({...guerrero.aJson(), 'fase': Fase.subasta.index, 'premio': Ataque.gas.index, 'pujas': [-1, -1], 'quien': 0});
         await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: puja, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
