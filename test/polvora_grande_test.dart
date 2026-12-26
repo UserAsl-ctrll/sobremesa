@@ -236,8 +236,8 @@ void main() {
       expect(find.text('En la próxima estrenas'), findsOneWidget);
       expect(m.aMedias('polvora_grande'), isNull);
       await toca(t, 'otra');
-      // Viene de ganar: primero, la carta.
-      await toca(t, 'carta_${trioDe(m).first.name}');
+      // Viene de ganar: primero, el trato.
+      await toca(t, 'trato0');
       await toca(t, 'coge_carta');
       expect(clave('arsenal0'), findsOneWidget);
     });
@@ -294,7 +294,7 @@ void main() {
       m.ponNumero('polvora_cartas', 0);
       for (var n = 3; n < 60; n++) {
         m.ponNumero('polvora_grandes', n);
-        expect(trioDe(m).any(Tropa.jinetes.cartas.contains), isFalse);
+        expect(tratosDe(m).any((x) => Tropa.jinetes.cartas.contains(x.tuya)), isFalse);
       }
     });
 

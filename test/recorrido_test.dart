@@ -249,8 +249,31 @@ void main() {
         await toca(t, 'cartuchos1');
         await foto(t, 'p_grande_sus_cartas');
         // Elegir carta con cuatro encima, y jugar con cinco.
-        await pon(t, (m) => _app(CartasPantalla(memoria: m..ponNumero('polvora_racha', 5)..ponNumero('polvora_grandes', 12)..ponNumero('polvora_elige', 1)..ponNumero('polvora_cartas', Partida.mascara(Cartucho.locas.take(4).toList())))), tam: tam, letra: letra);
+        await pon(t, (m) => _app(CartasPantalla(memoria: m..ponNumero('polvora_racha', 5)..ponNumero('polvora_grandes', 12)..ponNumero('polvora_elige', 1)..ponNumero('polvora_cartas', Partida.mascara(Cartucho.locas.take(4).toList()))..ponNumero('polvora_suyas', Partida.mascara(pegas.take(4).toList())))), tam: tam, letra: letra);
         await foto(t, 'p_cartas');
+        await toca(t, 'trato1');
+        await foto(t, 'p_trato');
+        // El órdago: el botón, lo que supone y las dos caras de la respuesta.
+        Partida envite(int turno) => Partida.deJson({...h.aJson(), 'personas': 1})..arena = (h.arena.copia()..turno = turno);
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: envite(0), memoria: m..ponNumero('polvora_primeras_g', 0xFFFFFF)..ponNumero('polvora_pistas', 0xFFFFFF), clave: 'polvora_grande')), tam: tam, letra: letra);
+        await toca(t, 'ordago');
+        await foto(t, 'p_ordago');
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: envite(1)..cantaOrdago(1), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await foto(t, 'p_ordago_contesta');
+        await toca(t, 'retira');
+        await foto(t, 'p_ordago_escapa');
+        // La cuenta de un golpe, a mitad y con su nombre.
+        final tunda = Partida.grande(personas: 1, semilla: 1, partes: Parte.grande(4))..arena = Arena.dibujada(['..pp.a.r', '........', '...c....', '........', '........', '..*.*...', '..T.....', '.C....R.'], partes: Parte.grande(4));
+        final mt2 = await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: tunda, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await toca(t, 'c50');
+        await toca(t, 'c42');
+        await t.tap(find.byKey(const ValueKey('c42')));
+        for (var n = 0; n < 300 && (find.byKey(const ValueKey('cuenta')).evaluate().isEmpty || find.textContaining('!').evaluate().isEmpty); n++) {
+          await t.pump(const Duration(milliseconds: 30));
+        }
+        await foto(t, 'p_cuenta');
+        await t.pumpAndSettle();
+        mt2..ponNumero('polvora_primeras_g', 0)..ponNumero('polvora_pistas', 0);
         final m0 = await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: Partida.deJson({...h.aJson(), 'personas': 1, 'cartuchos': [[for (final c in Cartucho.locas.take(5)) c.index], <int>[]]}), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
         await foto(t, 'p_grande_cartas');
         await toca(t, 'cartuchos0');

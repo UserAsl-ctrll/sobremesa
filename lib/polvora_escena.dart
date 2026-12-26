@@ -177,6 +177,9 @@ class _Letrero {
   double k = 0;
 }
 
+/// Lo que lleva sumado el golpe que se está viendo: el total, el último sumando, cuántos van y, al acabar, su nombre.
+typedef Golpe = ({int total, int suma, int van, int bando, String? nombre});
+
 class Escena extends ChangeNotifier {
   Escena(TickerProvider v) {
     _reloj = v.createTicker(_tic);
@@ -373,6 +376,7 @@ class Escena extends ChangeNotifier {
 
   /// Lo que se nota en la mano con cada sonido: 1 un roce, 2 un toque, 3 un golpe, 4 un mazazo y 5 dos mazazos.
   static const _tacto = {
+    'suma1': 1, 'suma2': 1, 'suma3': 2, 'suma4': 2, 'suma5': 3, 'suma6': 3, 'suma7': 4, 'suma8': 4, //
     'paso': 1, 'tope': 1, 'rodillo': 1, 'papel': 1, 'silba': 1, 'moneda8': 1, 'bocado': 1, 'silbato': 2, 'clinc': 2, 'tajo': 2, 'cesta': 2, 'alma': 2, 'encoge': 2, 'yunque': 3, 'plaf': 2, //
     'clava': 3, 'baja': 3, 'crece': 3, 'empuje': 3, 'madera': 3, 'poder': 3, 'palanca': 3, 'premio8': 3, 'campana': 4, 'derrumbe': 4, 'rayo': 4, 'gordo': 5, 'bum': 5, 'tren': 5,
   };
@@ -934,7 +938,28 @@ class Escena extends ChangeNotifier {
   }
 
   /// Representa una jugada entera y deja la escena igual que `fin`.
-  Future<void> representa(List<Evento> ev, Arena fin, int bando) async {
+  /// Lo que se lleva sumado, para enseñarlo fuera del tablero.
+  final cuenta = ValueNotifier<Golpe?>(null);
+
+  void _suma(int n, int bando) {
+    final c = cuenta.value, van = (c?.van ?? 0) + 1;
+    cuenta.value = (total: (c?.total ?? 0) + n, suma: n, van: van, bando: bando, nombre: null);
+    _suena('suma${min(8, van)}');
+  }
+
+  /// El total se queda un momento a la vista, sin parar el juego.
+  void _cierraCuenta(int? record) {
+    final c = cuenta.value;
+    if (c == null) return;
+    final x = cuenta.value = (total: c.total, suma: c.suma, van: c.van, bando: c.bando, nombre: record != null && c.total > record ? '¡Tu récord!' : nombreGolpe(c.total));
+    _suena('premio8');
+    unawaited(espera(1500).then((_) => !_muerta && cuenta.value == x ? cuenta.value = null : null));
+  }
+
+  /// `record`: lo más que se ha sumado nunca, si este golpe puede superarlo.
+  Future<void> representa(List<Evento> ev, Arena fin, int bando, {int? record}) async {
+    cuenta.value = null;
+    final cuentan = cuentaGolpe(ev, bando, fin.ganador).length > 1;
     if (_de != bando) _de = bando;
     // Lo que no es andar o apuñalar se hace desde casa. Y en el mundo redondo, el camino puede ir por fuera.
     if (_traida case final a when a >= 0) {
@@ -955,6 +980,9 @@ class Escena extends ChangeNotifier {
       // Lo primero tras la puñalada es ver qué le pasa a la víctima; después, quien no se queda allí vuelve.
       if (_fuera case (final de, final hasta) when n > 0 && ev[n - 1].$1 != Suceso.dispara && !ev.skip(n).any((e) => e.$1 == Suceso.mueve && e.$2 == de && e.$3 == hasta)) await _vuelve();
       final yo = _actores[a];
+      if (cuentan) {
+        if (puntosDe((s, a, b, c), bando) case final n when n > 0) _suma(n, bando);
+      }
       switch (s) {
         case Suceso.dispara:
           final f = fichaDe(c);
@@ -1347,6 +1375,10 @@ class Escena extends ChangeNotifier {
           _temblor = .6;
       }
     }
+    if (cuentan && !_muerta) {
+      if (fin.ganador == bando) _suma(porRematar, bando);
+      _cierraCuenta(record);
+    }
     if (_fuera != null && !_muerta) await _vuelve();
     if (_cerca > 0 && !_muerta) await _suelta();
     // Quien sale de debajo de la cesta la manda por los aires.
@@ -1366,6 +1398,7 @@ class Escena extends ChangeNotifier {
     _muerta = true;
     _latido?.cancel();
     _reloj.dispose();
+    cuenta.dispose();
     super.dispose();
   }
 }

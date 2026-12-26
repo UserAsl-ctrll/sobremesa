@@ -1,5 +1,5 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|misiones|elige|tropas|profundidad|azar|palanca|tiempo|arsenal [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|misiones|elige|tropas|profundidad|azar|palanca|tiempo|arsenal|ordago [segundos] [semilla]
 library;
 
 import 'dart:io';
@@ -127,15 +127,42 @@ void main(List<String> x) {
       for (final q in Ataque.values) {
         stdout.writeln('  ${q.nombre}: ${(usos[q.index] / partidas).toStringAsFixed(1)} por partida, ${(mueve[q.index] / max(1, usos[q.index])).toStringAsFixed(1)} de material (cuesta ${q.precio})');
       }
+    case 'ordago':
+      // Cuántas veces canta la app y si va ganando entonces; qué contesta según cómo le va, y cuánto suman los golpes con cuenta.
+      final canta = [0, 0], contesta = {for (final k in const ['va muy mal', 'va mal', 'igualada', 'va bien']) k: [0, 0]}, golpes = <int>[];
+      var n = 0, jugadas = 0;
+      while (queda(1)) {
+        final p = Partida.grande(personas: 1, tino: 5, semilla: z.nextInt(1 << 30));
+        n++;
+        var cantado = false;
+        while (p.arena.ganador == null) {
+          final yo = p.arena.turno;
+          if (!cantado && p.cantaApp) {
+            cantado = true;
+            canta[ventaja(p.arena) > 0 ? 0 : 1]++;
+          }
+          if (p.puedeCantar(0) && p.arena.hechas % 10 == 0) {
+            final v = -ventaja(p.arena), l = contesta[v < -8 ? 'va muy mal' : v < -2.5 ? 'va mal' : v < 2.5 ? 'igualada' : 'va bien']!;
+            l[p.aceptaApp ? 0 : 1]++;
+          }
+          final ev = <Evento>[], a = p.aplica(piensa(p.arena, yo == 0 ? gente[1].$2 : p.cabeza, z), ev), l = cuentaGolpe(ev, yo, a.ganador);
+          jugadas++;
+          if (l.length > 1) golpes.add(l.fold(0, (x, y) => x + y));
+        }
+      }
+      golpes.sort();
+      stdout.writeln('$n partidas. La app canta en ${(100 * (canta[0] + canta[1]) / n).round()} %, y de farol en ${(100 * canta[1] / n).round()} %');
+      contesta.forEach((k, l) => stdout.writeln('Si $k, acepta ${(100 * l[0] / max(1, l[0] + l[1])).round()} % de ${l[0] + l[1]}'));
+      stdout.writeln('Golpes con cuenta por partida: ${(golpes.length / n).toStringAsFixed(1)} en ${jugadas ~/ n} jugadas. Suman ${[for (final q in const [.25, .5, .75, .9, .98]) golpes[(golpes.length * q).floor()]].join(', ')} y el mayor ${golpes.last}');
     case 'racha':
-      // Tandas de 25 partidas contra el móvil: con cada victoria, una carta; al perder, fuera todas. El tercer número elige quién juega.
-      final quien = x.length > 3 ? int.parse(x[3]) : 0;
+      // Tandas de 25 partidas contra el móvil: con cada victoria, un trato; al perder, fuera todos. El tercer número elige quién juega; con un 0 de cuarto, el móvil no recibe nada.
+      final quien = x.length > 3 ? int.parse(x[3]) : 0, recibe = x.length < 5 || x[4] != '0';
       final n = List.filled(8, 0), g = List.filled(8, 0), rachas = <int>[];
       var tras = 0, trasGana = 0, nivel = 0.0, jugadas = 0, todas = 0;
       while (queda(1)) {
-        var tino = 1.0, lleva = <Cartucho>[], seguidas = 0, caida = false;
+        var tino = 1.0, lleva = <Cartucho>[], suyas = <Cartucho>[], seguidas = 0, caida = false;
         for (var k = 0; k < 25 && queda(1); k++) {
-          final p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30), cartas: [lleva, const []], tropas: [for (final _ in [0, 1]) Tropa.values[z.nextInt(Tropa.values.length)]]);
+          final p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30), cartas: [lleva, suyas], tropas: [for (final _ in [0, 1]) Tropa.values[z.nextInt(Tropa.values.length)]]);
           while (p.arena.ganador == null) {
             p.aplica(piensa(p.arena, p.arena.turno == 0 ? gente[quien].$2 : p.cabeza, z));
           }
@@ -153,11 +180,16 @@ void main(List<String> x) {
           tino = Partida.ajusta(tino, bien, p.arena.hechas);
           if (bien) {
             seguidas++;
-            if (lleva.length < maxCartuchos) lleva = [...lleva, Partida.trio(z, lleva, p.partes).first];
+            if (lleva.length < maxCartuchos) {
+              final x = tratos(z, lleva, suyas, p.partes).first;
+              lleva = [...lleva, x.tuya];
+              if (recibe) suyas = [...suyas, x.suya];
+            }
           } else {
             if (seguidas > 0) rachas.add(seguidas);
             seguidas = 0;
             lleva = [];
+            suyas = [];
           }
         }
       }

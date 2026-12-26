@@ -8,6 +8,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 part 'polvora_arsenal.dart';
+part 'polvora_ordago.dart';
 
 enum Ficha {
   peon('Peón', 1),
@@ -230,15 +231,16 @@ enum Parte {
   gracia('Golpe de gracia', 'Una pieza sola contra tres o más está vendida: se acaba la ronda'),
   rey('El rey manda', 'Tablero de siempre, de ocho por ocho. Si cae tu rey, has perdido'),
   muros('Tus barreras', 'En vez de mover, levanta una barrera donde haga falta. Se rompe de un golpe'),
-  arsenal('Arsenal', 'Cartas de guerra: elige una de salida, compra más con tus monedas y puja por las que salgan');
+  arsenal('Arsenal', 'Cartas de guerra: elige una de salida, compra más con tus monedas y puja por las que salgan'),
+  ordago('Órdago', 'Una vez por partida, dobla lo que se juega. El otro acepta o se retira');
 
   const Parte(this.nombre, this.texto);
   final String nombre, texto;
   static int junta(Iterable<Parte> l) => l.fold(0, (m, x) => m | 1 << x.index);
-  static final todas = junta(values.where((x) => x != rey && x != muros && x != arsenal)), sencillas = junta(const [barriles, suelo, cosas, armas, gracia]);
+  static final todas = junta(values.where((x) => x != rey && x != muros && x != arsenal && x != ordago)), sencillas = junta(const [barriles, suelo, cosas, armas, gracia]);
 
   /// El tablero grande se abre de partida en partida: de salida, manzanas y armas, y luego cada una estrena una cosa.
-  static const estrenos = [cosas, arsenal, armas, barriles, almas, poderes, maquina, forja, leyes];
+  static const estrenos = [cosas, arsenal, armas, barriles, almas, ordago, poderes, maquina, forja, leyes];
   static int grande(int partidas) => junta([rey, muros, suelo, ...estrenos.take(partidas + 2)]);
 }
 
@@ -2140,6 +2142,9 @@ class Partida {
       ..tropas = j['tropas'] == null ? null : [for (final x in j['tropas'] as List) Tropa.values[x as int]]
       ..tino = (j['tino'] as num? ?? 0).toDouble()
       ..huella = j['huella'] as int
+      ..ordago = switch (j['ordago']) { [final int x, _] => Ordago.values[x], _ => Ordago.libre }
+      ..canta = switch (j['ordago']) { [_, final int b] => b, _ => 0 }
+      ..marcador = (j['marcador'] as List? ?? const [0, 0]).cast<int>().toList()
       ..caminos = (j['caminos'] as num).toDouble()
       ..reto = j['reto'] == null ? null : Reto.values[j['reto'] as int]
       ..marcas = Marcas.deJson(j['marcas'] as List)
@@ -2172,7 +2177,7 @@ class Partida {
   Map<String, dynamic> aJson() {
     final b = 1 - quien;
     List<List<Object>> f(List<List<Pistolero>> l) => [for (final x in l) [for (final y in x) y.aJson()]];
-    return {'version': 7, if (grande) 'tino': tino, if (tropas case final l?) 'tropas': [for (final x in l) x.index], 'partes': partes, 'combate': combate?.aJson(), 'destino': [destino.terreno.index, destino.refuerzo?.index, destino.ley?.index], 'huella': huella, 'caminos': caminos, 'forjados': [for (final x in forjados) x.aJson()], 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proezas': [for (final x in proezas) x.aJson()], 'lote': lote?.index, if (premio case final x?) 'premio': x.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
+    return {'version': 7, if (grande) 'tino': tino, if (tropas case final l?) 'tropas': [for (final x in l) x.index], 'partes': partes, if (ordago != Ordago.libre) 'ordago': [ordago.index, canta], if (marcador.any((x) => x > 0)) 'marcador': marcador, 'combate': combate?.aJson(), 'destino': [destino.terreno.index, destino.refuerzo?.index, destino.ley?.index], 'huella': huella, 'caminos': caminos, 'forjados': [for (final x in forjados) x.aJson()], 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proezas': [for (final x in proezas) x.aJson()], 'lote': lote?.index, if (premio case final x?) 'premio': x.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
   }
 
   final bool duelo;
@@ -2187,6 +2192,13 @@ class Partida {
 
   /// Lo bien que juega la app en la partida grande, de 0 a 12.
   double tino = 0;
+
+  /// Si se ha doblado lo que se juega, y quién lo pidió.
+  Ordago ordago = Ordago.libre;
+  int canta = 0;
+
+  /// Partidas ganadas hoy por cada cual en un mismo móvil, antes de esta.
+  List<int> marcador = [0, 0];
 
   /// En el tablero grande, el ejército de cada bando. Sin elegir, los dos llevan el de siempre y nadie tiene cartas de salida.
   List<Tropa>? tropas;
@@ -2275,17 +2287,15 @@ class Partida {
     _apunta(m.$1 * 1000 + m.$2 + 1);
     _apunta(arena.azar);
     final c = m.$1 >= forja ? 0 : m.$1 >= poder ? antes.tab[m.$1 - poder] : (m == pasar || m.$1 < 0 ? 0 : antes.tab[m.$1]), autor = c == 0 ? null : quienEs(c);
-    var n = 0, puntos = 0, boom = false;
+    // Lo que se ve de lejos también cuenta: una carambola luce más que una puñalada.
+    final puntos = cuentaGolpe(ev, yo, arena.ganador).fold(0, (x, y) => x + y);
+    var n = 0, boom = false;
     for (final (s, _, _, q) in ev) {
       if (s == Suceso.explota && q == barril) boom = true;
       if (s != Suceso.muere || bandoDe(q) == yo) continue;
       n++;
-      puntos += fichaDe(q).valor + 3;
       if (boom && yo == 0) marcas.barril++;
     }
-    // Lo que se ve de lejos también cuenta: una carambola luce más que una puñalada.
-    puntos += 2 * ev.where((e) => const {Suceso.rueda, Suceso.choca, Suceso.rebota, Suceso.explota}.contains(e.$1)).length;
-    if (arena.ganador == yo) puntos += 5;
     if (esForja(m)) {
       // Lo que se forja también tiene nombre. Las piezas son nuevas: este tablero aún no lo ha visto nadie.
       for (final (s, z, _, q) in ev) {
@@ -2424,9 +2434,6 @@ class Partida {
     }
     return e;
   }
-
-  /// Tres cartas de la racha para elegir una: sin repetir, y solo de lo que ya se ha abierto.
-  static List<Cartucho> trio(Random z, List<Cartucho> lleva, int partes) => ([for (final c in Cartucho.locas) if (!lleva.contains(c) && (c.pide == null || hayParte(partes, c.pide!))) c]..shuffle(z)).take(3).toList();
 
   static List<Cartucho> desmascara(int m) => [for (final c in Cartucho.values) if (m & c.bit != 0) c];
   static int mascara(List<Cartucho> l) => l.fold(0, (m, c) => m | c.bit);
@@ -2680,7 +2687,9 @@ class Partida {
     quien = b;
     final compra = fase == Fase.tienda && !listos[b];
     return switch (o) {
-      ['mueve', final int d, final int h] => fase == Fase.juega && arena.ganador == null && arena.turno == b && arena.jugadas.contains((d, h)),
+      ['mueve', final int d, final int h] => fase == Fase.juega && ordago != Ordago.cantado && arena.ganador == null && arena.turno == b && arena.jugadas.contains((d, h)),
+      ['ordago'] => puedeCantar(b),
+      ['acepta'] || ['retira'] => ordago == Ordago.cantado && canta != b,
       ['cambia', final int x, final int y] => fase == Fase.coloca && !listos[b] && _mia(x) && _mia(y),
       ['listo'] => aLaVez && !listos[b] && switch (fase) { Fase.coloca => true, Fase.juega => arena.ganador != null, Fase.subasta => selladas, Fase.tienda => salida.isEmpty, Fase.fin => false },
       ['tira'] => compra && hayTirada,
@@ -2698,6 +2707,10 @@ class Partida {
   void hace(int b, List<Object?> o) {
     quien = b;
     switch (o) {
+      case ['ordago']:
+        cantaOrdago(b);
+      case ['acepta'] || ['retira']:
+        responde(o.first == 'acepta');
       case ['mueve', final int d, final int h]:
         aplica((d, h));
       case ['cambia', final int x, final int y]:
