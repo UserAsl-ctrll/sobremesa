@@ -14,7 +14,7 @@ export class Pix {
 const cache = new Map<string, HTMLCanvasElement>();
 export const keep = (k: string, make: () => HTMLCanvasElement) => { let c = cache.get(k); if (!c) { c = make(); cache.set(k, c); } return c; };
 
-export const SUIT: Record<string, string> = { haul: '#F2A900', build: '#F2A900', guard: '#E85D1A', guest: '#2F6BD8', work: '#EAEAE6', angry: '#4A525C' };
+export const SUIT: Record<string, string> = { haul: '#F2A900', build: '#F2A900', guard: '#E85D1A', guest: '#2F6BD8', work: '#EAEAE6', angry: '#4A525C', science: '#35B3A4', mayor: '#9A4FD6', farmer: '#7FB03C' };
 /** A capsule with a sunken visor and a pack: b body, a its shade, l its light, p pack, v visor, g glint. */
 const BODY = ['....bbb...', '...lbbbb..', '..lbbbbbb.', '..lbvvvvv.', '.pbbvgvvv.', 'pplbvvvvv.', 'pplbbbbba.', 'pplbbbbba.', 'pplbbbbba.', '.pbbbbbaa.', '..bbbbaaa.'];
 const LEGS: Record<string, string[]> = { a: ['..bb..aa..', '..dd..dd..'], b: ['.bb....aa.', '.dd....dd.'], c: ['...bbaa...', '...dddd...'], sit: ['.bbbbbaaa.', '.ddd..ddd.'] };

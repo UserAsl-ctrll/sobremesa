@@ -72,8 +72,8 @@ const $ = (q: string) => document.querySelector(q) as HTMLElement;
 const brief = (d: number) => (innerWidth > 900 ? hours(d) : hours(d).replace(/ días?/, ' d'));
 
 export class UI {
-  /** The story: how far it has gone, and how to go into it. */
-  nights = -1; story = () => {};
+  /** While the other game is on screen this one hears nothing, and how to go back to it. */
+  off = false; leave = () => {};
   s: State; speed = 1; pace = 1; intro = true;
   /** The page of the story, or -1 on the title. */
   page = -1; private read = 0;
@@ -133,7 +133,7 @@ export class UI {
     for (const c of document.querySelectorAll<HTMLCanvasElement>('canvas[data-beast]')) if (!c.dataset.done) { c.dataset.done = '1'; c.getContext('2d')!.drawImage(sprite(c.dataset.beast!, 0, 1, 'iso'), 0, 0); }
     for (const c of document.querySelectorAll<HTMLCanvasElement>('canvas[data-face]')) if (!c.dataset.done) { c.dataset.done = '1'; const [n, m] = c.dataset.face!.split('|'); c.getContext('2d')!.drawImage(visage(+n, +m as -1 | 0 | 1), 0, 0); }
     document.body.classList.toggle('drawer', !!p); document.body.classList.toggle('intro', this.intro); document.body.classList.toggle('telling', this.intro || s.lost || s.guide?.at === 'told' || (s.chapter > this.read && s.chapter === CHAPTERS.length - 1)); document.body.classList.toggle('working', this.tool.t !== 'none');
-    this.set('mid', this.intro ? (this.page < 0 ? title(s, this.saved, !!phone, this.nights) : prologue(this.page)) : s.lost ? lost(s) : s.guide?.at === 'told' ? firstTale(s) : s.chapter > this.read && s.chapter === CHAPTERS.length - 1 ? won(s) : '');
+    this.set('mid', this.intro ? (this.page < 0 ? title(s, this.saved) : prologue(this.page)) : s.lost ? lost(s) : s.guide?.at === 'told' ? firstTale(s) : s.chapter > this.read && s.chapter === CHAPTERS.length - 1 ? won(s) : '');
     const card = $('#tip').firstElementChild?.getBoundingClientRect(); const up = $('#toasts').style; up.top = card?.height ? `${Math.round(card.bottom + 8)}px` : '';
     this.toasts = this.toasts.filter((q) => { if (now < q.t) return true; q.el.remove(); return false; });
   }
@@ -239,7 +239,6 @@ export class UI {
     if (a !== 'tip') play('tap');
     switch (a) {
       case 'start': if (this.panel) this.panel = null; if (!this.saved && this.page < 0) { this.page = 0; break; } this.enter(); break;
-      case 'saga': this.menu = ''; this.panel = null; this.story(); return;
       case 'page': if (++this.page < PROLOGUE.length) break; this.enter(); break;
       case 'skip': this.enter(); break;
       case 'unguide': if (v !== 'end' && keep !== 'unguide') { o.sure = 'unguide'; this.toast('Toca otra vez para jugar sin guía', 'info'); } else { const told = s.guide?.at === 'told'; ends(s); this.beat = ''; this.calm = calm(s.tick + REST); if (told) this.setSpeed(1); } break;
@@ -262,7 +261,7 @@ export class UI {
       case 'copyseed': why = copy(s); if (!why) play('good'); break;
       case 'unsold': sell(s, false); play('good'); break;
       case 'sold': if (keep !== 'sold') { o.sure = 'sold'; this.toast('Toca otra vez para firmar', 'bad'); } else { sell(s, true); play('bad'); } break;
-      case 'exit': window.dique?.keep(); phone?.ask({ t: 'exit' }); break;
+      case 'exit': this.leave(); return;
       case 'fresh': if (this.intro && keep !== 'fresh') { o.sure = 'fresh'; break; } this.replace(begin(1 + Math.floor(Math.random() * 99999))); break;
       case 'panel': this.panel = this.panel === v ? null : (v as Panel); this.pick = null; this.menu = ''; this.tool = this.panel === 'zones' ? { t: 'zone' } : { t: 'none' }; break;
       case 'close': this.panel = null; this.pick = null; this.tool = { t: 'none' }; break;
@@ -431,11 +430,12 @@ export class UI {
     document.addEventListener('change', (e) => { if ((e.target as HTMLInputElement).type === 'range') { (e.target as HTMLElement).blur(); this.draw(true); } });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
-      wake(); el.setPointerCapture(e.pointerId); held.set(e.pointerId, spot(e)); cam.go = cam.to = null; cam.vx = cam.vy = 0; this.follow = 0; if (held.size === 1) moved = 0; last = performance.now();
+      if (this.off) return; wake(); el.setPointerCapture(e.pointerId); held.set(e.pointerId, spot(e)); cam.go = cam.to = null; cam.vx = cam.vy = 0; this.follow = 0; if (held.size === 1) moved = 0; last = performance.now();
       if (held.size === 2) { const [a, b] = [...held.values()]; two = Math.hypot(a.x - b.x, a.y - b.y); paint = false; this.line = -1; moved = 99; return; }
       paint = this.tool.t !== 'none' && this.tool.t !== 'build' && e.button === 0; const p = spot(e), i = cam.pick(this.s, p.x, p.y); if (this.tool.t !== 'none') this.hover = i; if (paint) this.line = i;
     });
     el.addEventListener('pointermove', (e) => {
+      if (this.off) return;
       const p = spot(e), o = held.get(e.pointerId); if (!o) { if (this.tool.t !== 'none') this.hover = cam.pick(this.s, p.x, p.y); return; }
       const dx = p.x - o.x, dy = p.y - o.y; held.set(e.pointerId, p); moved += Math.hypot(dx, dy) / this.r.dpr;
       if (held.size === 2) { const [a, b] = [...held.values()], d = Math.hypot(a.x - b.x, a.y - b.y); cam.pan(-dx / 2, -dy / 2); if (d > 20 && two > 20) cam.zoomAt((cam.zoom * d) / two, (a.x + b.x) / 2, (a.y + b.y) / 2); two = d; return; }
@@ -453,9 +453,9 @@ export class UI {
       const h = this.r.hit(this.s, p.x, p.y); this.choosePick(h); if (h) play('tap'); this.draw(true);
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', (e) => { e.preventDefault(); const p = spot(e); if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { cam.pan(e.deltaX * this.r.dpr, e.deltaY * this.r.dpr); return; } cam.ease(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.0025)), p.x, p.y); }, { passive: false });
+    el.addEventListener('wheel', (e) => { if (this.off) return; e.preventDefault(); const p = spot(e); if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { cam.pan(e.deltaX * this.r.dpr, e.deltaY * this.r.dpr); return; } cam.ease(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.0025)), p.x, p.y); }, { passive: false });
     addEventListener('keydown', (e) => {
-      const f = e.target as HTMLElement; if (/INPUT|TEXTAREA/.test(f.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const f = e.target as HTMLElement; if (this.off || /INPUT|TEXTAREA/.test(f.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase(), ui = f.closest?.('#side,#pal,#mid,#bar,#top,#tip');
       if (this.intro) { if (k === 'enter' && !ui) { e.preventDefault(); this.act('start', ''); } return; }
       // Tab turns the camera, as asked; while a menu has the focus it keeps its usual meaning.

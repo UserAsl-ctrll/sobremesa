@@ -1,6 +1,6 @@
 # Verdant Covenant
 
-El mundo se rompió. Dique, una colonia entre un canal y el mar, tiene que devolver el verde al valle. Uno de los tres juegos de Sobremesa; la ciudad y los archivos se llaman Dique. TypeScript y Canvas, sin dependencias en marcha y sin una sola imagen: todos los píxeles se calculan.
+Una ciudad que vive sola después del fin del mundo. Tú pintas barrios, pones impuestos, leyes y rumbo; los vecinos construyen, trabajan, compran, quiebran y se mudan por su cuenta. Uno de los dos juegos de Sobremesa; los archivos se llaman Dique. TypeScript y Canvas, sin dependencias en marcha y sin una sola imagen: todos los píxeles se calculan.
 
 ## Ponerlo en marcha
 
@@ -8,7 +8,8 @@ El mundo se rompió. Dique, una colonia entre un canal y el mar, tiene que devol
 npm install
 npm run dev      # http://localhost:5173, se rehace al guardar
 npm run build    # ../assets/dique/index.html, la página que lleva la app
-node test/pantalla.mjs   # la abre a cuatro tamaños de móvil (necesita Playwright); con `- 320`, solo ese; con `- 320 guided`, solo la guía; con `story`, las siete noches
+node test/ciudad.mjs     # la juega con el dedo a cuatro tamaños de móvil (necesita Playwright); con `- 320`, solo ese
+node test/pantalla.mjs   # lo mismo con la partida antigua; con `- 320 guided`, solo su guía
 npm test         # reglas y libros de cuentas
 npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 ```
@@ -17,7 +18,8 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 
 | Carpeta | Qué hace | Qué no hace nunca |
 |---|---|---|
-| `src/sim` | Reglas. `data.ts` tiene todos los números y recetas; `sim.ts` da un paso | Tocar la pantalla, el reloj o `Math.random` |
+| `src/town` | **La ciudad que se juega.** Reglas y cuentas, sin pantalla | Tocar la pantalla o el reloj. Solo `people.ts`, la gente que se ve, usa `Math.random` |
+| `src/sim` | La ciudad de antes de la 0.85, que solo ve quien tenía una. `data.ts` tiene todos los números y recetas; `sim.ts` da un paso | Tocar la pantalla, el reloj o `Math.random` |
 | `src/data` | La historia (`world.json`), leyes, formas de decidir, corrientes, la ciudad vecina, notas y archivo, en JSON | Llevar código |
 | `src/render` | Pinta un estado. `paint.ts` esculpe piezas, `models.ts` las define, `ground.ts` el suelo, `draw.ts` lo junta | Cambiar el estado |
 | `src/ui` | Paneles y controles | Aplicar reglas: solo da órdenes a `sim` |
@@ -26,21 +28,33 @@ npm run sim -- 7 10   # diez días de la semilla 7 sin pantalla
 
 **Añadir un edificio:** una entrada en `KIND` (`data.ts`) y un dibujo en `models.ts`. Los menús, el transporte y las averías salen solos.
 
-## Las siete noches
+## La ciudad
 
-Es lo que se abre al tocar Jugar. Llevas a una persona con el dedo por el mismo mapa: de día vas hasta un precio y te quedas encima para construir, y de noche peleas. La ciudad de siempre sigue entera en «Ciudad libre». Las dos se guardan juntas y ninguna toca a la otra.
+Todo está en `src/town`, unas novecientas líneas. Se pinta con `src/render/town.ts` y `blocks.ts`, y se maneja con `src/ui/town.ts`.
 
 | Archivo | Qué tiene |
 |---|---|
-| `src/sim/sagadata.ts` | Toda la historia y todos los números: bandos, precios, criaturas, noches, decisiones y finales. Para cambiar el juego casi siempre basta con esto |
-| `src/sim/saga.ts` | El motor: treinta pasos por segundo, sin pantalla. `step(g, pad)` es todo lo que hace falta para jugar |
-| `src/sim/sagabot.ts` | Alguien que juega solo, para medir. `whole(open(begin(1)), 1)` da duración, daños y noches perdidas |
-| `src/ui/saga.ts` | El dedo, la cámara y lo poco que está escrito |
-| `src/render/cast.ts` | Personas, caras e iconos, dibujados con código |
+| `data.ts` | **Todos los números:** zonas, sueldos, precios, servicios, rangos, leyes y rumbos. Para cambiar el juego casi siempre basta con esto |
+| `city.ts` | El valle, las parcelas, las calles, el dinero y la partida guardada. `draft…` propone y `apply` lo hace |
+| `economy.ts` | El mes de una casa, una tienda, un taller, una huerta y un servicio |
+| `life.ts` | Luz, agua, humo, valor del suelo, ánimo y qué le falta a cada edificio para crecer |
+| `growth.ts` | Qué hace falta, quién construye, quién llega y quién se va |
+| `events.ts` | Preguntas, préstamos, incendios, sequías y robos |
+| `council.ts` | El consejo: quien construye cuando tú solo marcas el rumbo |
+| `advice.ts` | La frase de arriba: una cosa cada vez y el menú que la arregla |
+| `people.ts` | La gente que se ve. Es una muestra, y cada cual va adonde trabaja o compra de verdad |
 
-Lo que se mantiene al tocar los números: la primera pelea se gana y dura menos de medio minuto; no da para comprarlo todo; quien juega regular pierde de cero a tres noches; quien no toca nada no pasa de las primeras. Lo comprueba `test/saga.test.ts`.
+**Cómo corre el dinero.** Un taller paga sueldos; la casa los cobra, paga impuestos y compra comida y cosas en una tienda a la que se llega andando; la tienda las compra a una huerta y a un taller de aquí o, más caras, a las caravanas; lo que sobra se vende fuera, a un precio que baja cuanto más vendes. Cada edificio tiene su caja. Quien la vacía tres meses, cierra, y sus trabajadores buscan otra cosa.
 
-Perder devuelve al mismo día con seis monedas más y con enemigos algo más flojos (`TOUGH`). Nunca se pierde lo construido.
+**Lo que siempre se cumple**, y se prueba en `test/town.test.ts`: no se crea ni se pierde una moneda; sin nadie que mande la ciudad no prospera; haciendo solo lo que dice la frase de arriba se llega a aldea; un barrio cuesta lo que dice y sale unido a la entrada; lo guardado sigue igual.
+
+**Tiempo.** Diez pasos por segundo, un día por segundo, treinta días al mes. La gente anda siempre al mismo paso: lo que se acelera es el calendario. Medido con el consejo en ocho valles: aldea en el mes 2 a 4, pueblo en el 7 a 10 y las primeras casas de dos plantas hacia el 14 a 18.
+
+**Añadir un servicio:** una entrada en `SERVICE` y un dibujo en `render/blocks.ts`. Añadir una pregunta: una entrada en `ASKS`. Los menús salen solos.
+
+# La partida antigua
+
+Lo que sigue cuenta la ciudad de antes de la 0.85. Solo la ve quien tenía una guardada, en «Partida antigua».
 
 ## Cuándo se interrumpe
 

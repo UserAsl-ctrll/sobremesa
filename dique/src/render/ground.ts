@@ -54,7 +54,7 @@ export function* paints(s: State, view: View, cx: number, cy: number, season: nu
   const iso = view === 'iso', [ox, oy] = pieceAt(view, cx, cy), W = iso ? PIECE_W : 256, H = iso ? PIECE_H : 256, c = canvas(W, H), g = c.getContext('2d')!, im = g.createImageData(W, H), px = new Uint32Array(im.data.buffer), far = shore(s);
   const pack = (q: RGB) => (255 << 24) | (Math.min(255, q[2]) << 16) | (Math.min(255, q[1]) << 8) | Math.min(255, q[0] | 0);
   const dot = (x: number, y: number, q: number) => { x -= ox; y -= oy; if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = q; };
-  const green = GRASS[season], bare = BARE.map((l) => l[+(season === 3)]), alive = (j: number) => (j % N >= ABROAD ? 3 : s.life[j] & 7), x0 = cx * CHUNK, y0 = cy * CHUNK, tile = (x: number, y: number) => (x < 0 || y < 0 || x >= N || y >= N ? -1 : at(x, y));
+  const green = GRASS[season], bare = BARE.map((l) => l[+(season === 3)]), alive = (j: number) => (s.towns && j % N >= ABROAD ? 3 : s.life[j] & 7), x0 = cx * CHUNK, y0 = cy * CHUNK, tile = (x: number, y: number) => (x < 0 || y < 0 || x >= N || y >= N ? -1 : at(x, y));
   const list: number[] = []; for (let y = y0; y < y0 + CHUNK; y++) for (let x = x0; x < x0 + CHUNK; x++) list.push(at(x, y));
   if (iso) list.sort((a, b) => (a % N) + ((a / N) | 0) - (b % N) - ((b / N) | 0));
   let done = 0;

@@ -4,22 +4,22 @@ import { hash } from '../sim/rng.ts';
 import { grown } from './drift.ts';
 import { GREENS, Painter, mix, rgb, shade, type Mark, type RGB } from './paint.ts';
 
-const C = { white: rgb('#ECE8DC'), amber: rgb('#EFA522'), orange: rgb('#E4602A'), conc: rgb('#B9B3A6'), raw: rgb('#C6BFB0'), slate: rgb('#565C62'), dark: rgb('#2D3238'), wood: rgb('#9C6B41'), wood2: rgb('#7E5433'), sun: rgb('#27406B'), sun2: rgb('#3C5F96'), line: rgb('#B8C6D6'), water: rgb('#4FB4BE'), rust: rgb('#9A5A38'), soil: rgb('#6B4A33'), red: rgb('#C8413A'), glow: rgb('#FFDF94'), metal: rgb('#9AA2A6'), hull: rgb('#DDD8CC') };
+export const C = { white: rgb('#ECE8DC'), amber: rgb('#EFA522'), orange: rgb('#E4602A'), conc: rgb('#B9B3A6'), raw: rgb('#C6BFB0'), slate: rgb('#565C62'), dark: rgb('#2D3238'), wood: rgb('#9C6B41'), wood2: rgb('#7E5433'), sun: rgb('#27406B'), sun2: rgb('#3C5F96'), line: rgb('#B8C6D6'), water: rgb('#4FB4BE'), rust: rgb('#9A5A38'), soil: rgb('#6B4A33'), red: rgb('#C8413A'), glow: rgb('#FFDF94'), metal: rgb('#9AA2A6'), hull: rgb('#DDD8CC') };
 type P = Painter;
-const visor = (f: 'L' | 'R', a: number, z: number, w = 13): Mark => ({ f, a, z, w, h: 6, c: C.dark, rim: rgb('#8F8B82'), lit: C.glow, round: true, kind: 'visor' });
-const door = (f: 'L' | 'R', a: number, z = 0): Mark => ({ f, a, z, w: 8, h: 12, c: rgb('#4E5F70'), rim: rgb('#7D7A74'), round: true });
-const port = (f: 'L' | 'R', a: number, z: number): Mark => ({ f, a, z, w: 4, h: 5, c: C.dark, rim: rgb('#8F8B82'), lit: C.glow });
-const vent = (f: 'L' | 'R', a: number, z: number, w = 6): Mark => ({ f, a, z, w, h: 5, c: C.slate, kind: 'slats' });
-const hazard = (f: 'L' | 'R', a: number, z: number, w: number, h = 3): Mark => ({ f, a, z, w, h, c: C.amber, kind: 'hazard' });
-const bay = (f: 'L' | 'R', a: number, w: number, h = 13): Mark => ({ f, a, z: 0, w, h, c: rgb('#3B332E'), rim: rgb('#6E6962'), lit: rgb('#D9A860'), round: true });
+export const visor = (f: 'L' | 'R', a: number, z: number, w = 13): Mark => ({ f, a, z, w, h: 6, c: C.dark, rim: rgb('#8F8B82'), lit: C.glow, round: true, kind: 'visor' });
+export const door = (f: 'L' | 'R', a: number, z = 0): Mark => ({ f, a, z, w: 8, h: 12, c: rgb('#4E5F70'), rim: rgb('#7D7A74'), round: true });
+export const port = (f: 'L' | 'R', a: number, z: number): Mark => ({ f, a, z, w: 4, h: 5, c: C.dark, rim: rgb('#8F8B82'), lit: C.glow });
+export const vent = (f: 'L' | 'R', a: number, z: number, w = 6): Mark => ({ f, a, z, w, h: 5, c: C.slate, kind: 'slats' });
+export const hazard = (f: 'L' | 'R', a: number, z: number, w: number, h = 3): Mark => ({ f, a, z, w, h, c: C.amber, kind: 'hazard' });
+export const bay = (f: 'L' | 'R', a: number, w: number, h = 13): Mark => ({ f, a, z: 0, w, h, c: rgb('#3B332E'), rim: rgb('#6E6962'), lit: rgb('#D9A860'), round: true });
 
-const box = (p: P, u: number, v: number, z: number, w: number, d: number, h: number, c: RGB, marks: Mark[] = [], r = 5, worn = 1) => { p.add({ u, v, z, w, d, h, c, r, marks, worn }); return { u, v, z, w, d, h }; };
+export const box = (p: P, u: number, v: number, z: number, w: number, d: number, h: number, c: RGB, marks: Mark[] = [], r = 5, worn = 1) => { p.add({ u, v, z, w, d, h, c, r, marks, worn }); return { u, v, z, w, d, h }; };
 /** Tilted panels on a frame, facing the viewer's left. */
-function solar(p: P, u: number, v: number, z: number, w: number, d: number, tilt = 5) {
+export function solar(p: P, u: number, v: number, z: number, w: number, d: number, tilt = 5) {
   for (const [a, b] of [[1, 1], [w - 2, 1], [1, d - 2], [w - 2, d - 2]]) p.add({ u: u + a, v: v + b, z, w: 1, d: 1, h: Math.max(1, 2 + tilt * (1 - b / d)), c: C.slate });
   p.add({ u, v, z: z + 2, w, d, h: 0, c: C.sun, thin: 2, rise: (_a, b) => tilt * (1 - b / d), side: () => rgb('#B9BDC0'), top: (a, b) => (a === 0 || b === 0 || a === w - 1 || b === d - 1 ? C.line : a % 8 === 0 ? C.line : b % 6 === 0 ? rgb('#7E93AE') : (a % 8 === 4 || b % 3 === 0) ? shade(C.sun, 1.12) : (a + b) % 16 < 4 ? C.sun2 : C.sun) });
 }
-function garden(p: P, u: number, v: number, z: number, w: number, d: number) {
+export function garden(p: P, u: number, v: number, z: number, w: number, d: number) {
   p.add({ u, v, z, w, d, h: 3, c: C.metal, r: 1, top: (a, b) => (a < 1 || b < 1 || a > w - 2 || b > d - 2 ? shade(C.metal, 1.3) : b % 5 < 2 ? shade(C.soil, 0.8) : C.soil) });
   for (let b = 3; b < d - 2; b += 5) for (let a = 3; a < w - 1; a += 4) p.leaves(u + a, v + b, z + 4, 2.4 + p.rnd() * 0.8);
 }
@@ -27,7 +27,7 @@ function garden(p: P, u: number, v: number, z: number, w: number, d: number) {
 export interface Look { full?: number; crop?: string; foul?: boolean }
 const LEAF: Record<string, RGB[]> = { potato: ['#3F6B34', '#557F3C', '#6B9447', '#86A85A'].map(rgb), beans: ['#5B9A4B', '#74B45C', '#92CB74', '#B4E08F'].map(rgb), sunflower: ['#4C7A35', '#5F8F3E', '#76A64A', '#8DB85A'].map(rgb) };
 /** The beds of a field: dark soil when it is strong, pale and half empty when it is worn out, purple stains when it is dirty. */
-function beds(p: P, u: number, v: number, z: number, w: number, d: number, { full = 0.7, crop = '', foul = false }: Look) {
+export function beds(p: P, u: number, v: number, z: number, w: number, d: number, { full = 0.7, crop = '', foul = false }: Look) {
   const base = full > 0.8 ? shade(C.soil, 0.75) : full > 0.5 ? C.soil : full > 0.2 ? rgb('#A9865A') : rgb('#CDB083'), bad = rgb('#8A4D9C');
   p.add({ u, v, z, w, d, h: 3, c: C.metal, r: 1, top: (a, b) => (a < 1 || b < 1 || a > w - 2 || b > d - 2 ? shade(C.metal, 1.3) : foul && (a * 7 + b * 5) % 11 < 4 ? bad : full < 0.5 && (a * 3 + b * 7) % 17 === 0 ? shade(base, 0.7) : b % 5 < 2 ? shade(base, 0.8) : base) });
   for (let b = 3; b < d - 2; b += 5) for (let a = 3; a < w - 1; a += 4) {
@@ -37,12 +37,12 @@ function beds(p: P, u: number, v: number, z: number, w: number, d: number, { ful
     if (crop === 'sunflower') { for (let k = 0; k < 6; k++) p.put(x, y, z + 4 + k, rgb('#5F8F3E')); for (const [i, k] of [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) p.put(x + i * 0.5, y - i * 0.5, z + 11 + k, rgb('#F7C62E')); p.put(x, y, z + 11, rgb('#6A3F1E')); }
   }
 }
-const crate = (p: P, u: number, v: number, z: number, s = 6) => p.add({ u, v, z, w: s, d: s, h: s, c: C.wood, side: (a, y, r) => shade(a === 0 || a === s - 1 || y === 0 || y === s - 1 || a === y ? C.wood2 : C.wood, r ? 0.75 : 1), top: (a, b) => (a === 0 || b === 0 || a === s - 1 || b === s - 1 || a === b ? C.wood2 : shade(C.wood, 1.2)) });
-const barrel = (p: P, u: number, v: number, c: RGB, z = 0) => p.add({ u, v, z, w: 5, d: 5, h: 7, c, r: 2.5, side: (_a, y, r) => (y === 2 || y === 5 ? shade(c, r ? 0.5 : 0.7) : null) });
-const unit = (p: P, u: number, v: number, z = 0, c = C.metal) => { p.add({ u, v, z, w: 7, d: 6, h: 7, c, r: 1, marks: [vent('L', 1, 1, 5)] }); };
-const mast = (p: P, u: number, v: number, z: number, h: number) => p.add({ u, v, z, w: 1, d: 1, h, c: C.metal });
+export const crate = (p: P, u: number, v: number, z: number, s = 6) => p.add({ u, v, z, w: s, d: s, h: s, c: C.wood, side: (a, y, r) => shade(a === 0 || a === s - 1 || y === 0 || y === s - 1 || a === y ? C.wood2 : C.wood, r ? 0.75 : 1), top: (a, b) => (a === 0 || b === 0 || a === s - 1 || b === s - 1 || a === b ? C.wood2 : shade(C.wood, 1.2)) });
+export const barrel = (p: P, u: number, v: number, c: RGB, z = 0) => p.add({ u, v, z, w: 5, d: 5, h: 7, c, r: 2.5, side: (_a, y, r) => (y === 2 || y === 5 ? shade(c, r ? 0.5 : 0.7) : null) });
+export const unit = (p: P, u: number, v: number, z = 0, c = C.metal) => { p.add({ u, v, z, w: 7, d: 6, h: 7, c, r: 1, marks: [vent('L', 1, 1, 5)] }); };
+export const mast = (p: P, u: number, v: number, z: number, h: number) => p.add({ u, v, z, w: 1, d: 1, h, c: C.metal });
 const pipe = (p: P, pts: number[][], c: RGB) => { for (let i = 1; i < pts.length; i++) p.line(pts[i - 1][0], pts[i - 1][1], pts[i - 1][2], pts[i][0], pts[i][1], pts[i][2], c, 3); };
-const awning = (p: P, u: number, v: number, w: number, c: RGB) => { p.add({ u, v, z: 12, w, d: 7, h: 0, c, thin: 2, rise: (_a, b) => -b * 0.5, top: (a) => (a % 6 < 3 ? c : C.white), side: (a) => (a % 6 < 3 ? c : C.white) }); for (const a of [0, w - 1]) p.add({ u: u + a, v: v + 6, z: 0, w: 1, d: 1, h: 10, c: C.wood2 }); };
+export const awning = (p: P, u: number, v: number, w: number, c: RGB) => { p.add({ u, v, z: 12, w, d: 7, h: 0, c, thin: 2, rise: (_a, b) => -b * 0.5, top: (a) => (a % 6 < 3 ? c : C.white), side: (a) => (a % 6 < 3 ? c : C.white) }); for (const a of [0, w - 1]) p.add({ u: u + a, v: v + 6, z: 0, w: 1, d: 1, h: 10, c: C.wood2 }); };
 type Part = { u: number; v: number; z: number; w: number; d: number; h: number };
 
 /** Where blades turn and smoke comes out, for the renderer to animate. */

@@ -37,7 +37,7 @@ import { FIG, crown, diamond, figure, type Pose } from './sprites.ts';
 
 export type Overlay = 'none' | 'zones' | 'power' | 'water' | 'traffic' | 'unrest' | 'defense' | 'flood' | 'memory' | 'drift' | 'soil' | 'reach' | 'fever';
 export type Pick = { type: 'building' | 'citizen' | 'cart' | 'barge' | 'raider' | 'fallen' | 'tile' | 'group' | 'sluice' | 'foe' | 'omen' | 'scar' | 'tale' | 'camp'; id: number } | null;
-export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; /** Tiles that ask to be touched. */ glow: number[]; still: boolean; /** Whoever is not in the simulation of the city, painted among the rest and in order. */ cast?: { x: number; y: number; z?: number; paint: (g: CanvasRenderingContext2D, x: number, y: number) => void }[]; /** Over the light of the hour, still in the pixels of the world. */ over?: (g: CanvasRenderingContext2D) => void }
+export interface Look { overlay: Overlay; pick: Pick; /** What is about to be placed. */ ghost: { kind: Kind | null; turned: boolean; tiles: number[]; ok: boolean } | null; /** Tiles that ask to be touched. */ glow: number[]; still: boolean; }
 
 const TIP: Record<string, string> = { good: '#CFF2B0', bad: '#FFB39A', info: '#F5F3EA' };
 const spin = [0, 1, 2];
@@ -276,7 +276,6 @@ export class Renderer {
     if (s.school) { const i = s.school.i, p = project(v, X(i) - 0.5, Y(i) - 0.5, s.elev[i]); if (on(p[0], p[1], 40)) move.push({ r: row(X(i), Y(i)), f: () => stand(sprite('dummy', v, 1, 1, 40, dummy), p[0], p[1]) }); }
     // A group plants its flag beside what it complains about.
     for (const q of s.groups) { const x = X(q.site), y = Y(q.site), p = project(v, x, y, s.elev[q.site]); if (on(p[0], p[1], 40)) move.push({ r: row(x, y), f: () => this.flag(Math.round(p[0]), Math.round(p[1]), TOPICS[q.topic].color, look.still ? 0 : now / 260, 34, 18) }); }
-    for (const c of look.cast ?? []) { const p = project(v, c.x, c.y, c.z ?? this.z(s, c.x, c.y)); if (on(p[0], p[1], 90)) move.push({ r: row(c.x, c.y), f: () => c.paint(g, Math.round(p[0]), Math.round(p[1])) }); }
     move.sort((a, b) => a.r - b.r);
     let m = 0;
     const flash = new Map(impacts.filter((q) => s.tick - q.t < 4).map((q) => [q.i, 1])), sway = look.still ? 0 : now / 1000;
@@ -327,7 +326,6 @@ export class Renderer {
       for (let i = 0; i < (snow ? 60 : 150); i++) { const w = cam.w / Z, h = cam.h / Z, sp = snow ? 14 : 260, x = (hash(i, 1, 5) * w + (snow ? Math.sin(now / 900 + i) * 6 : -now / 9)) % w, y = (hash(i, 2, 5) * h + (now / 1000) * sp) % h; g.fillRect(Math.round(L + (x < 0 ? x + w : x)), Math.round(T + y), 1, snow ? 1 : 5); }
       g.globalAlpha = 1;
     }
-    look.over?.(g);
     // ---- The world to the screen, and on top of it everything that is read
     g = this.ctx = this.out; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = Z < 2 && Z % 1 > 0; g.drawImage(this.world, 0, 0, W, H, (L - cam.left) * Z, (T - cam.top) * Z, W * Z, H * Z); g.imageSmoothingEnabled = false;
     this.words(s, k); this.counts(s, look.pick);
