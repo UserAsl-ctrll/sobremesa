@@ -5,6 +5,8 @@ import { hash, noise } from '../sim/rng.ts';
 import { mix, rgb, shade, type Painter, type RGB } from './paint.ts';
 
 export const TINT: Record<Scar['kind'], string> = { breach: '#F2A05A', dead: '#F3B7C3', held: '#B9E58A' };
+/** The names on the wall. */
+export const BRASS = '#F0C36A';
 const ROCK = rgb('#A9A79E'), MOSS = rgb('#6B8A4E'), SLAG = rgb('#2F2A2D'), STONE = rgb('#BDB8AA'), DUST = rgb('#B9A27C'), FLOWER = [rgb('#F3EBD0'), rgb('#EDC35A'), rgb('#DE8AA0')];
 
 /** A stone with their names, a candle that never goes out and what people leave at its foot. */
@@ -26,7 +28,7 @@ export function stained(s: State, i: number, q: RGB, u: number, v: number, seaso
 /** How a street is spoken of, over its tiles. */
 export function shadeOf(s: State, i: number): [string, number] | null { if (isWater(s, i)) return null; const f = fame(s, { x: X(i), y: Y(i) }); return Math.abs(f) < 0.06 ? null : [f < 0 ? TINT.dead : TINT.held, Math.min(0.6, Math.abs(f) * 0.8)]; }
 /** The names, newest first. Those that would cover another one are left out. */
-export interface Plate { name: string; color: string; at: [number, number]; type: 'scar' | 'building'; id: number }
+export interface Plate { name: string; color: string; at: [number, number]; type: 'scar' | 'building' | 'tale'; id: number }
 export function plates(g: CanvasRenderingContext2D, l: Plate[], d: number) {
   const used: [number, number, number, Plate][] = [];
   for (const q of l) {

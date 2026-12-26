@@ -11,6 +11,7 @@ import { mend, raise } from './repair.ts';
 import { active, charter, lawOf } from './rules.ts';
 import { cure, embrace, turned } from './drift.ts';
 import { honour, strengthen } from './scars.ts';
+import { carve } from './tales.ts';
 import { build, lay, rebridge, shutAll } from './sim.ts';
 import { listen } from './society.ts';
 import { X, Y, get, total, type State } from './state.ts';
@@ -38,6 +39,7 @@ function advice(s: State) {
     else if (t.order === 'open') { for (let i = 0; i < s.gate.length; i++) if (s.gate[i]) s.gate[i] = 1; } else if (t.order?.startsWith('set')) turnTo(s, t.order); else if (t.order === 'sow') sowAll(s); else if (t.order === 'first') s.first = t.see!; else if (t.order === 'scrub') { const b = get(s, t.see!); if (b) scrub(s, b); }
     // What is good stays; what is not, goes, if there is anything to do it with.
     if (t.id.startsWith('turn')) { const b = get(s, t.see!); if (b && (turned(b)?.good || cure(s, b))) embrace(s, b); }
+    if (t.tale) carve(s, t.tale);
     if (t.scar) { if (t.id.startsWith('loss')) honour(s, t.scar); else strengthen(s, t.scar); }
     // What goes by the water goes there; the rest, wherever it fits.
     if (t.build && t.build !== 'wall') { if (/^(far|side)/.test(t.id) && t.x !== undefined) put(s, t.build, t.x, t.y); else if (t.build === 'quarry') put(s, t.build, 78, 96); else if (t.build === 'scrapyard') put(s, t.build, 71, 63); else put(s, t.build); }

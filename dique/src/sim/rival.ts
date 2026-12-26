@@ -133,7 +133,7 @@ function arrive(s: State, c: Convoy) {
 /** They keep their name and what they went through, and they will tell it. */
 function settle(s: State, c: Convoy, ev: number, glad = true) {
   const b = hall(s); if (!b) return;
-  for (const q of c.folk) { const n = person(s, Math.round(c.x), Math.round(c.y)); n.name = q.name; n.hunger = q.hunger; n.thirst = q.thirst; n.sick = q.sick; n.memory = q.memory.map((m) => { const { by, ...z } = m; return ev ? { ...z, by: ev } : z; }); if (glad) remember(s, n, 'welcome'); }
+  for (const q of c.folk) { const n = person(s, Math.round(c.x), Math.round(c.y)); n.name = s.citizens.some((z) => z !== n && z.name === q.name) ? `${q.name} de ${RIVAL.name}` : q.name; if (q.stood) { n.stood = q.stood; n.stopped = q.stopped; } n.hunger = q.hunger; n.thirst = q.thirst; n.sick = q.sick; n.memory = q.memory.map((m) => { const { by, ...z } = m; return ev ? { ...z, by: ev } : z; }); if (glad) remember(s, n, 'welcome'); }
 }
 
 // ---------------------------------------------------------------- Every tick
@@ -200,7 +200,7 @@ function think(s: State, r: State, p: Pact) {
 function pick(s: State, n: number): Convoy['folk'] {
   const go: Citizen[] = s.citizens.filter((c) => !c.carry && !c.aboard && c.health > 40).sort((a, b) => b.grief - a.grief || a.id - b.id).slice(0, n); if (go.length < n) return [];
   for (const c of go) { s.citizens.splice(s.citizens.indexOf(c), 1); s.treasury += c.cash; }
-  return go.map((c) => ({ name: c.name, hunger: c.hunger, thirst: c.thirst, sick: c.sick, memory: c.memory.slice(0, 4) }));
+  return go.map((c) => ({ name: c.name, hunger: c.hunger, thirst: c.thirst, sick: c.sick, memory: c.memory.slice(0, 4), ...(c.stood && { stood: c.stood, stopped: c.stopped }) }));
 }
 /** How good a place is to live, in the eyes of whoever lives in the other. */
 export const appeal = (s: State) => s.legitimacy + 25 * Math.min(1.2, foodDays(s)) + 25 * Math.min(1.2, waterDays(s)) - (s.unrest.stage > 2 ? 20 : 0) - (beds(s) <= s.citizens.length ? 25 : 0);

@@ -33,6 +33,7 @@ import { route } from './path.ts';
 import { rumors } from './rumor.ts';
 import { drifts } from './drift.ts';
 import { dwell, fame, mourn, recall } from './scars.ts';
+import { downed } from './tales.ts';
 
 export function step(s: State) {
   if (s.lost) return;
@@ -67,14 +68,16 @@ export function step(s: State) {
 
 /** Whoever can be spared and has slept: a tired pair of hands finishes nothing in time. */
 const rested = (l: Citizen[]) => l.filter((q) => q.job === 'work' && !q.aboard && q.sick <= 0).sort((p, q) => +!!p.work - +!!q.work || p.fatigue - q.fatigue || p.id - q.id)[0];
+/** Whoever has already stood at the wall is called first and sent back last. */
+const known = (p: Citizen, q: Citizen) => (q.stood ?? 0) - (p.stood ?? 0);
 /** Hands go where the player asked; the rest fill the workplaces, first the ones with priority. */
 export function staff(s: State) {
   const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), soon = hurried(s), wantB = s.crew.build + (soon ? HELP : 0), wantG = s.crew.guard + (s.levy ?? 0);
   const count = (j: Citizen['job']) => l.filter((c) => c.job === j).length;
   for (const [j, n] of [['haul', wantH], ['build', wantB], ['guard', wantG]] as const) {
     let k = count(j);
-    while (k > n) { const c = l.filter((q) => q.job === j && !q.carry).pop(); if (!c) break; c.job = 'work'; c.act = 'idle'; c.path = []; c.task = null; k--; }
-    while (k < n) { const c = (soon ? rested(l) : l.find((q) => q.job === 'work' && !q.work)) ?? l.find((q) => q.job === 'work'); if (!c) break; c.job = j; c.work = 0; if (c.act === 'work' || c.act === 'idle') { c.act = 'idle'; c.path = []; } k++; }
+    while (k > n) { const c = l.filter((q) => q.job === j && !q.carry).sort(known).pop(); if (!c) break; c.job = 'work'; delete c.left; c.act = 'idle'; c.path = []; c.task = null; k--; }
+    while (k < n) { const c = (j === 'guard' ? l.filter((q) => q.job === 'work' && q.stood && q.sick <= 0).sort(known)[0] : undefined) ?? (soon ? rested(l) : l.find((q) => q.job === 'work' && !q.work)) ?? l.find((q) => q.job === 'work'); if (!c) break; if (j === 'guard' && s.levy) { const b = get(s, c.work); if (b) c.left = b.kind; } c.job = j; c.work = 0; if (c.act === 'work' || c.act === 'idle') { c.act = 'idle'; c.path = []; } k++; }
   }
   // At the same priority, whatever puts water and food on the table, or heals, goes first.
   const rank = (b: Building) => b.priority * 2 + +VITAL.includes(b.kind), open = s.buildings.filter((b) => KIND[b.kind].slots && b.tier > 0 && b.mode === 'on').sort((a, b) => rank(b) - rank(a) || a.id - b.id);
@@ -163,7 +166,7 @@ function passAway(s: State) {
     s.citizens.splice(s.citizens.indexOf(c), 1);
     say(s, `Muere ${c.name}, ${CAUSES[cause]}`, 'bad', Math.round(c.x), Math.round(c.y));
     const ev = died(s, cause, CAUSES[cause], Math.round(c.x), Math.round(c.y));
-    mourn(s, c, cause, ev);
+    mourn(s, c, cause, ev); if (cause === 'blow') downed(s, c);
     for (const q of s.citizens) if (q.home === c.home || q.work === c.work && c.work) remember(s, q, 'death', ev);
   }
   if (!s.citizens.length) { s.lost = true; say(s, 'No queda nadie', 'bad'); }
@@ -302,7 +305,7 @@ function wake(o: any): State {
   // Games saved before anyone knew what lived outside.
   if (!o.wild) { o.wild = { ...fresh(), n: Math.floor(o.tick / DAY / 3.2) }; o.omen = null; o.foes = []; o.wave = null; }
   // Games saved before the place itself remembered.
-  o.stain ??= {}; if (!o.scars) { o.scars = []; recall(o); }
+  o.tales ??= []; o.stain ??= {}; if (!o.scars) { o.scars = []; recall(o); }
   return o as State;
 }
 

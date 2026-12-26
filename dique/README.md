@@ -295,6 +295,19 @@ Quien ataca elige el tramo del muro cuando salen los rastros (`LEAD`, 0,8 días 
 
 En 16 ciudades de 25 días, jugadas por `bot.ts`: preparándose entran en 23 de 156 ataques y mueren 38 personas; sin prepararse, en 59 de 147 y mueren 82. Lo que anuncia se cumple unas cinco de cada seis veces.
 
+## Lo que cuenta cada ataque
+
+Todo en `tales.ts`. Mientras dura, `s.wave.by` apunta golpe a golpe quién dispara (`fought`), quién recibe (`wounded`) y quién muere (`downed`). Al acabar, `tell` cierra la cuenta en `s.tales` y le pone nombre. **No se inventa nada:** cada frase de `ui/tales.ts` sale de un dato apuntado.
+
+- **El nombre** es lo primero que lo distingue y no se ha usado: quién cayó, qué se llevaron, quién paró a más, cuántos había. Nunca hay dos iguales.
+- **Haber estado cuenta.** Cada ataque en el muro suma un 10 % a los golpes de esa persona, hasta un 30 % (`GRIT`). La guardia llama primero a quien ya ha estado y lo devuelve a su oficio el último.
+- **Sus nombres en el muro** (`carve`): una placa con una luz, en un tramo en pie junto a donde golpearon. Cuesta 4 de hormigón. Quien defienda ese tramo pega un 15 % más, y `odds` lo tiene en cuenta. Si el muro cae ahí, la placa se pierde y se puede volver a poner.
+- **Nadie dispara a lo que ya ha caído**, así que a cada uno lo para una sola persona o una torre.
+- **Dónde se ve:** el aviso del final (al tocarlo se abre la historia), el panel «Memoria», la ficha de cada persona, la de cada tramo, la capa «Memoria» y la última pantalla. El consejero solo pregunta si alguien cayó.
+- Se guardan 24. La más antigua sin placa deja sitio.
+
+Medido con `bot.ts` en 16 ciudades de 25 días, preparándose: entran en 17 de 147 ataques y mueren 33 personas. Antes de esto eran 23 de 156 y 38: la dificultad apenas cambia.
+
 ## Edificios que cambian
 
 Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.

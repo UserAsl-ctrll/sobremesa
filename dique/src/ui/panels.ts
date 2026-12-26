@@ -1,4 +1,5 @@
 /** What each panel says. Everything is read from the state; every button names an order that ui.ts carries out. */
+import { served, tale, written } from './tales.ts';
 import { CAUSES, DAY, GATES, GOODS, KIND, MEMORY, RES, RES_INFO, ROADS, SEASONS, TIERS, TOPICS, TOWNS, UNREST, UPGRADE, WALLS, ZONES, type Cause, type Kind, type Res } from '../sim/data.ts';
 import { cannotUpgrade } from '../sim/agents.ts';
 import { daily, trace } from '../sim/advisor.ts';
@@ -180,6 +181,7 @@ export function inspect(s: State, q: NonNullable<Pick>, o: Open): string {
   if (q.type === 'foe') { const f = s.foes.find((x) => x.id === q.id); return f ? creature(s, f) : ''; }
   if (q.type === 'raider') { const r = s.raiders.find((x) => x.id === q.id); return r ? raider(s, r) : ''; }
   if (q.type === 'barge') { const g = s.barges.find((x) => x.id === q.id); return g ? barge(s, g, o) : ''; }
+  if (q.type === 'tale') { const z = s.tales.find((x) => x.id === q.id); return z ? tale(s, z) : ''; }
   if (q.type === 'scar') { const z = s.scars.find((x) => x.id === q.id); return z ? scar(s, z, o.sure) : ''; }
   return tile(s, q.id);
 }
@@ -213,6 +215,7 @@ function person(s: State, c: Citizen): string {
   return head(c.name, `${b ? `${KIND[b.kind].name}` : JOB[c.job]} · ${DOES[c.act]}`)
     + (g ? `<div class="opt">${button('panel', `${g.lead === c.id ? 'Habla por' : 'Está con'} ${low(TOPICS[g.topic].name[0])}${TOPICS[g.topic].name.slice(1)}`, { v: 'people' })}</div>` : '')
     + part('Cómo está', bar('Hambre', c.hunger / 100, c.hunger > 70) + bar('Sed', c.thirst / 100, c.thirst > 70) + bar('Cansancio', c.fatigue / 100, c.fatigue > 85) + bar('Salud', c.health / 100, c.health < 50) + ails(s, c) + (c.exposure > 20 ? '<p class="neg">Pasa frío en casa.</p>' : '') + pocket(c))
+    + served(s, c)
     + part(`Qué recuerda <small>enfado ${num(c.grief)}</small>`, c.memory.length ? `<ul class="list">${c.memory.map((m) => { const w = weight(s, m); return `<li class="flat"><span>${MEMORY[m.kind].text}<em>${m.told ? `se lo contó ${m.told}, ` : ''}${when(s, m.t)}</em></span><b class="${w < 0 ? 'pos' : 'neg'}">${w > 0 ? '+' : ''}${num(w)}</b></li>`; }).join('')}</ul>` : '<p class="dim">Nada todavía.</p>')
     + part('Vida', `<p>Lleva ${num(c.cash)} encima.</p><p>${h ? `Vive en ${low(place(s, h))}${zoneOf(s, h) ? `, barrio de ${low(ZONES[zoneOf(s, h)].name)}` : ''}` : 'No tiene casa'}.</p>${p.curfew ? '<p class="neg">Con toque de queda.</p>' : ''}<div class="row">${h ? button('see', 'Ver su casa', { v: h.id }) : ''}${b ? button('see', 'Ver su trabajo', { v: b.id }) : ''}${button('follow', 'Seguir', { v: c.id })}</div>`);
 }
@@ -220,7 +223,7 @@ const LAND: Record<number, string> = { 0: 'Hierba', 1: 'Playa', [ROCK]: 'Roca', 
 const GATE_TEXT = ['Pasa todo el mundo, también lo que venga de fuera', 'Se pasa más despacio. No frena a los intrusos', 'De noche no pasa nadie', 'No pasa nadie', 'No pasa nadie y aguanta el doble. Hay que volver a abrirla'];
 function tile(s: State, i: number): string {
   const w = s.wall[i], g = s.gate[i], job = s.works.find((q) => q.i === i);
-  if (g) return head('Puerta', GATES[g - 1]) + part('Quién pasa', `<div class="col">${GATES.map((t, k) => button('gate', t, { v: k + 1, on: g === k + 1 })).join('')}</div><p>${GATE_TEXT[g - 1]}.</p>`) + part('Estado', bar('Aguante', s.wallHp[i] / wallMax(s, i), s.wallHp[i] < wallMax(s, i) * 0.5)) + past(s, i);
-  if (w) return head(WALLS[w].name, `Tramo ${X(i)}, ${Y(i)}`) + part('Estado', bar('Aguante', s.wallHp[i] / wallMax(s, i), s.wallHp[i] < wallMax(s, i) * 0.5, `${num(s.wallHp[i])} de ${num(wallMax(s, i))}`)) + past(s, i) + part('Órdenes', `<div class="col">${w < 3 ? button('rewall', `Subir a ${low(WALLS[w + 1].name)}`, { v: w + 1, kind: 'main' }) : ''}${button('regate', 'Poner una puerta aquí')}${button('unwall', 'Quitar este tramo', { kind: 'warn' })}</div><p class="dim">Para muchos tramos a la vez, usa Construir, Defensa.</p>`);
+  if (g) return head('Puerta', GATES[g - 1]) + part('Quién pasa', `<div class="col">${GATES.map((t, k) => button('gate', t, { v: k + 1, on: g === k + 1 })).join('')}</div><p>${GATE_TEXT[g - 1]}.</p>`) + part('Estado', bar('Aguante', s.wallHp[i] / wallMax(s, i), s.wallHp[i] < wallMax(s, i) * 0.5)) + written(s, i) + past(s, i);
+  if (w) return head(WALLS[w].name, `Tramo ${X(i)}, ${Y(i)}`) + part('Estado', bar('Aguante', s.wallHp[i] / wallMax(s, i), s.wallHp[i] < wallMax(s, i) * 0.5, `${num(s.wallHp[i])} de ${num(wallMax(s, i))}`)) + written(s, i) + past(s, i) + part('Órdenes', `<div class="col">${w < 3 ? button('rewall', `Subir a ${low(WALLS[w + 1].name)}`, { v: w + 1, kind: 'main' }) : ''}${button('regate', 'Poner una puerta aquí')}${button('unwall', 'Quitar este tramo', { kind: 'warn' })}</div><p class="dim">Para muchos tramos a la vez, usa Construir, Defensa.</p>`);
   return head(LAND[s.ground[i]] ?? 'Terreno', `${X(i)}, ${Y(i)} · altura ${s.elev[i]}`) + (s.road[i] ? part('Calle', `<p>${ROADS[s.road[i]].name}. Tráfico: ${s.traffic[i] > 16 ? 'atascada' : s.traffic[i] > 7 ? 'mucho' : s.traffic[i] > 1 ? 'normal' : 'casi nada'}.</p>`) : '') + (job ? part('Pendiente', `<p>Espera manos y material.</p>${button('unwork', 'Cancelar')}`) : '') + `<p class="lead">${isWater(s, i) ? 'Aquí solo cabe un puente.' : s.ground[i] === ROCK ? 'Sirve para una cantera.' : s.ground[i] === RUINS ? 'Sirve para un desguace.' : 'Se puede construir.'}</p>${land(s, i)}${s.zone[i] ? `<p>Barrio: ${low(ZONES[s.zone[i]].name)}</p>` : ''}`;
 }

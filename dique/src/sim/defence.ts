@@ -11,6 +11,7 @@ import { wallMax } from './scars.ts';
 import { EARLY } from './wild.ts';
 import { build, lay, staff } from './sim.ts';
 import { D, X, Y, at, afford, get, has, type Building, type Citizen, type Foe, type State, type Way } from './state.ts';
+import { grit, pride } from './tales.ts';
 import { goal, threat } from './threat.ts';
 import { GAPS, cannotPlace } from './world.ts';
 
@@ -51,7 +52,7 @@ const rounds = (s: State) => Math.min(14, Math.floor(s.buildings.reduce((n, b) =
 export type Plus = 'plan' | Step;
 /** The fight in small: the same shots, the same walls and the same blows, five ticks at a time and without moving anybody. */
 export function odds(s: State, w: Way, list: string[], plus?: Plus): Odds {
-  const q = threat().profiles, t = towersAt(s, w).filter((b) => (plus && !b.tier) || armed(s, b)).map((b) => ({ far: dist(w.out, b.x, b.y), hit: TOWER.round * (b.tier >= 3 ? 1.4 : 1), ammo: b.tier ? has(b.stock, 'ammo') : rounds(s) })), g = s.citizens.filter(fit).length + (plus === 'levy' ? LEVY : 0);
+  const q = threat().profiles, t = towersAt(s, w).filter((b) => (plus && !b.tier) || armed(s, b)).map((b) => ({ far: dist(w.out, b.x, b.y), hit: TOWER.round * (b.tier >= 3 ? 1.4 : 1), ammo: b.tier ? has(b.stock, 'ammo') : rounds(s) })), l = s.citizens.filter(fit), g = l.length + (plus === 'levy' ? LEVY : 0), hit = (l.reduce((n, c) => n + grit(c), 0) + (plus === 'levy' ? LEVY : 0)) * pride(s);
   if (plus === 'tower') t.push({ far: 3, hit: TOWER.round, ammo: rounds(s) });
   const tier = (i: number) => (plus === 'fort' ? Math.min(3, Math.max(2, s.wall[i] + 1)) : plus && s.works.find((k) => k.i === i && k.what === 'wall')?.tier) || 0;
   const hp = w.l.map((i) => (s.gate[i] ? 2 : 1) * Math.max(1, s.wallHp[i], tier(i) > s.wall[i] ? WALLS[tier(i)].hp : 0)), hurt = w.l.map(() => 0), stand = Math.min(4, dist(w.out, X(w.in), Y(w.in)));
@@ -60,7 +61,7 @@ export function odds(s: State, w: Way, list: string[], plus?: Plus): Odds {
     for (const f of come) { const v = q[f.p]; if (f.far > 0 || v.way) f.far -= v.speed * DT; else hurt[f.k % w.l.length] += (v.damage / v.every) * DT * (f.p === 'ram' && s.wild.ready.ram ? 0.5 : 1); }
     const first = (reach: number) => come.find((f) => f.hp > 0 && f.far > -6 && Math.max(0, f.far) < reach);
     if (k % 10 === 0) for (const b of t) { const f = b.ammo >= 1 && first(TOWER.reach - b.far); if (f) { b.ammo--; f.hp -= b.hit; } }
-    const f = first(GUARD.reach - stand); if (f) f.hp -= g * SHOWS * GUARD.rate * DT;
+    const f = first(GUARD.reach - stand); if (f) f.hp -= hit * SHOWS * GUARD.rate * DT;
     for (let n = come.length - 1; n >= 0; n--) if (come[n].hp <= 0 || come[n].far < -6) come.splice(n, 1);
   }
   const share = Math.max(...hurt.map((n, k) => n / hp[k]));

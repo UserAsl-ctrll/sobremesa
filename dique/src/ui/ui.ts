@@ -27,6 +27,7 @@ import { sprite } from '../render/beasts.ts';
 import { wild } from './wild.ts';
 import { take, type Step } from '../sim/defence.ts';
 import { memory } from './scars.ts';
+import { inShort, carve } from '../sim/tales.ts';
 import { cure, embrace, turned, unsettled } from '../sim/drift.ts';
 import { bury, forgotten, honour, scars, strengthen } from '../sim/scars.ts';
 import { cannotPlace, sizeOf } from '../sim/world.ts';
@@ -137,7 +138,7 @@ export class UI {
   private enter() { this.intro = false; this.menu = ''; this.r.cam.zoom = Math.max(1, Math.round((innerWidth < 700 ? 1.5 : 2) * this.r.dpr)); this.setSpeed(1); }
   private city(call: Set<string>): string {
     const s = this.s, t = (v: string, n: string) => tile('panel', v, n, call.has(v));
-    return `<div class="city"><header><p><b>${s.citizens.length} personas</b><br><small>Apoyo ${Math.round(s.legitimacy)} % · caja ${num(s.treasury)}</small></p><button data-a="sound" aria-label="${muted ? 'Poner sonido' : 'Quitar sonido'}">${icon(muted ? 'mute' : 'sound')}</button>${phone ? `<button data-a="exit" aria-label="Salir a la portada">${icon('exit')}</button>` : ''}</header><div class="tiles">${t('valley', 'Valle')}${t('world', 'Mundo')}${t('people', 'Gente')}${t('wild', 'Amenazas')}${t('laws', 'Leyes')}${t('economy', 'Economía')}${t('canal', 'Canal')}${t('fleet', 'Transporte')}${t('zones', 'Barrios')}${known(s) ? t('rival', RIVAL.name) : ''}${scars(s).length ? t('memory', 'Memoria') : ''}${t('codex', 'Códice')}${t('games', 'Partidas')}${t('lab', 'Pruebas')}</div></div>`;
+    return `<div class="city"><header><p><b>${s.citizens.length} personas</b><br><small>Apoyo ${Math.round(s.legitimacy)} % · caja ${num(s.treasury)}</small></p><button data-a="sound" aria-label="${muted ? 'Poner sonido' : 'Quitar sonido'}">${icon(muted ? 'mute' : 'sound')}</button>${phone ? `<button data-a="exit" aria-label="Salir a la portada">${icon('exit')}</button>` : ''}</header><div class="tiles">${t('valley', 'Valle')}${t('world', 'Mundo')}${t('people', 'Gente')}${t('wild', 'Amenazas')}${t('laws', 'Leyes')}${t('economy', 'Economía')}${t('canal', 'Canal')}${t('fleet', 'Transporte')}${t('zones', 'Barrios')}${known(s) ? t('rival', RIVAL.name) : ''}${scars(s).length || s.tales.length ? t('memory', 'Memoria') : ''}${t('codex', 'Códice')}${t('games', 'Partidas')}${t('lab', 'Pruebas')}</div></div>`;
   }
   private sights(): string {
     return `<div class="look"><div>${button('home', `${icon('frame')}Centrar`)}${button('view', `${icon('turn')}${this.r.cam.view === 'iso' ? 'Desde arriba' : 'En perspectiva'}`)}</div><h4>Ver en el mapa</h4><div>${OVER.map(([k, n]) => button('over', n, { v: k, on: this.over === k })).join('')}</div></div>`;
@@ -157,17 +158,17 @@ export class UI {
   }
   private shown = '';
   private told = new Map<string, number>();
-  toast(text: string, tone: string, x = -1, y = -1) {
+  toast(text: string, tone: string, x = -1, y = -1, tale = 0) {
     // The same news again within a while is not news.
     const t = performance.now(); if (t - (this.told.get(text) ?? -1e9) < (tone === 'bad' ? 12000 : 1500)) return; this.told.set(text, t);
-    const e = document.createElement('button'); e.className = `toast ${tone}`; e.textContent = text; if (x >= 0) { e.dataset.a = 'spot'; e.dataset.v = `${x},${y}`; } $('#toasts').append(e);
+    const e = document.createElement('button'); e.className = `toast ${tone}`; e.textContent = text; if (tale) { e.dataset.a = 'tale'; e.dataset.v = `${tale}`; } else if (x >= 0) { e.dataset.a = 'spot'; e.dataset.v = `${x},${y}`; } $('#toasts').append(e);
     this.toasts.push({ el: e, t: performance.now() + 3600 }); while (this.toasts.length > 2) this.toasts.shift()!.el.remove();
   }
   /** Turns what has just happened into light notices and sounds. */
   news() {
     const s = this.s, l = s.log.filter((q) => q.t > this.seen).reverse(); if (!l.length) return; this.seen = s.tick;
     for (const q of l) { // What a group says is already on its card; only good news needs a notice.
-      if (q.tone !== 'good' && Object.values(TOPICS).some((t) => q.text.startsWith(t.name + ':'))) { if (q.tone === 'bad') { play('bad'); if (this.speed > 1) this.setSpeed(1); } continue; } if (/^(Muere|Llega|Llegan)/.test(q.text) && s.citizens.length > 60) continue; this.toast(q.text, q.tone, q.x, q.y); play(q.text.startsWith('Intrusión') ? 'alarm' : q.tone === 'bad' ? 'bad' : q.tone === 'good' ? 'good' : 'tap'); if (q.text.startsWith('Intrusión') && this.speed > 1) this.setSpeed(1); }
+      if (q.tone !== 'good' && Object.values(TOPICS).some((t) => q.text.startsWith(t.name + ':'))) { if (q.tone === 'bad') { play('bad'); if (this.speed > 1) this.setSpeed(1); } continue; } if (/^(Muere|Llega|Llegan)/.test(q.text) && s.citizens.length > 60) continue; { const z = s.tales.at(-1); this.toast(q.text, q.tone, q.x, q.y, z?.t === q.t && inShort(z) && q.text.endsWith(inShort(z)) ? z.id : 0); } play(q.text.startsWith('Intrusión') ? 'alarm' : q.tone === 'bad' ? 'bad' : q.tone === 'good' ? 'good' : 'tap'); if (q.text.startsWith('Intrusión') && this.speed > 1) this.setSpeed(1); }
   }
   /** The phone's back button: closes what is open. False when there is nothing left to close. */
   back(): boolean {
@@ -281,6 +282,9 @@ export class UI {
       case 'beast': o.beast = +v; break;
       case 'scar': { const q = s.scars.find((z) => z.id === +v); if (q) { this.choosePick({ type: 'scar', id: q.id }); this.go(q.stone !== undefined ? X(q.stone) : q.x, q.stone !== undefined ? Y(q.stone) : q.y); } break; }
       case 'strengthen': why = strengthen(s, +v); if (!why) play('place'); break;
+      case 'tale': { const q = s.tales.find((z) => z.id === +v); if (q) { q.seen = true; this.choosePick({ type: 'tale', id: q.id }); this.go(X(q.plate ?? q.i), Y(q.plate ?? q.i)); } break; }
+      case 'ground': { const q = s.tales.find((z) => z.id === +v); if (q) { this.act('close', ''); this.go(X(q.plate ?? q.i), Y(q.plate ?? q.i)); } break; }
+      case 'carve': why = carve(s, +v); if (!why) { play('good'); this.act('tale', v); return; } break;
       case 'honour': why = honour(s, +v); if (!why) { play('good'); this.act('scar', v); return; } break;
       case 'bury': if (keep !== `bury${v}`) o.sure = `bury${v}`; else { why = bury(s, +v); if (!why) play('bad'); } break;
       case 'embrace': { const q = get(s, +v); why = q ? embrace(s, q) : ''; if (!why) play('good'); break; }
@@ -328,7 +332,7 @@ export class UI {
     if (t.order === 'first') { serveFirst(s, t.see!); const b = get(s, t.see!); play('good'); this.toast('Los repartidores van allí primero', 'good'); if (b) this.go(b.x, b.y); return this.draw(true); }
     if (t.order === 'scrub') { this.act('scrub', String(t.see)); const b = get(s, t.see!); this.toast('Van a limpiarlo', 'good'); if (b) this.go(b.x, b.y); return this.draw(true); }
     if (t.order === 'sow') return this.act('sowall', '');
-    if (t.barge) return this.act('barge', `${t.barge}`); if (t.scar) return this.act('scar', `${t.scar}`); if (t.see) return this.act('see', `${t.see}`);
+    if (t.barge) return this.act('barge', `${t.barge}`); if (t.scar) return this.act('scar', `${t.scar}`); if (t.tale) return this.act('tale', `${t.tale}`); if (t.see) return this.act('see', `${t.see}`);
     if (t.raid) return this.act('raider', `${t.raid}`);
     if (t.order === 'harbor') return this.act('harbor', '');
     if (t.order === 'barge') return this.act('fleet', 'barge');
