@@ -24,6 +24,9 @@ import { LIVE, ROOF_MILL, barge, building, cart, fence, raider, rock, rubble, sc
 import { rgb, sprite, type Painter, type RGB, type Sprite } from './paint.ts';
 import { dockers } from '../sim/monsters.ts';
 import { coming, type Coming } from '../sim/wild.ts';
+import { breachAt } from '../sim/breach.ts';
+import { verdict } from '../sim/defence.ts';
+import { HUE, SAYS } from '../ui/defence.ts';
 import { TALL, foe, front, haze, marks, mould } from './beasts.ts';
 import { FIG, crown, diamond, figure, type Pose } from './sprites.ts';
 
@@ -356,15 +359,21 @@ export class Renderer {
       const p = this.cam.screen(r.x, r.y, 0), y = p[1] - 46 * this.cam.zoom - 12 * d, w = 104 * d;
       g.fillStyle = '#1C1F24'; g.fillRect(p[0] - w / 2 - 2 * d, y - 12 * d, w + 4 * d, 28 * d); g.fillStyle = '#E8442A'; g.fillRect(p[0] - w / 2, y - 10 * d, w, 20 * d); g.fillStyle = '#FFFFFF'; g.fillText('Saqueadores', p[0], y + d); g.fillStyle = '#FF9A8A'; g.fillRect(p[0] - w / 2, y + 11 * d, w * Math.max(0, r.hp / r.maxHp), 3 * d);
     }
+    // The stretch they have chosen, in the colour of its odds, over trees and all.
+    const way = breachAt(s); if (way) {
+      const up = this.cam.view === 'iso' ? 26 * this.cam.zoom : 0, p = way.l.map((i) => this.cam.screen(X(i), Y(i), s.elev[i])), [a, b] = [p[0], p[p.length - 1]], e = way.l.length > 1 ? 0.5 / (way.l.length - 1) : 0, dx = e ? (b[0] - a[0]) * e : 10 * d, dy = (b[1] - a[1]) * e;
+      const line = (c: string, w: number) => { g.strokeStyle = c; g.lineWidth = w * d; g.beginPath(); g.moveTo(a[0] - dx, a[1] - dy - up); g.lineTo(b[0] + dx, b[1] + dy - up); g.stroke(); };
+      g.lineCap = 'round'; line('#1C1F24', 9); line(HUE[verdict(s)?.now.state ?? 'fall'], 5); g.lineCap = 'butt';
+    }
     // When they come, over the last print.
-    for (const q of coming(s)) { const [x, y] = this.omen(s, q), n = `En ${hours((q.at - s.tick) / DAY)}`, w = (n.length * 8 + 20) * d; g.fillStyle = '#5B1F16E6'; g.strokeStyle = '#FFB39A'; g.lineWidth = 1.5 * d; g.beginPath(); g.roundRect(x - w / 2, y - 14 * d, w, 28 * d, 14 * d); g.fill(); g.stroke(); g.fillStyle = '#FFE3D6'; g.fillText(n, x, y + d); }
+    for (const q of coming(s)) { const [x, y] = this.omen(s, q), o = q === s.omen ? verdict(s) : null, n = `En ${hours((q.at - s.tick) / DAY)}${o ? `: ${SAYS[o.now.state].toLowerCase()}` : ''}`, w = (n.length * 7.6 + 22) * d; g.fillStyle = o?.now.state === 'hold' ? '#24401FE6' : '#5B1F16E6'; g.strokeStyle = o ? HUE[o.now.state] : '#FFB39A'; g.lineWidth = 1.5 * d; g.beginPath(); g.roundRect(x - w / 2, y - 14 * d, w, 28 * d, 14 * d); g.fill(); g.stroke(); g.fillStyle = '#FFE3D6'; g.fillText(n, x, y + d); }
     // How many barges wait at a dock.
     for (const b of docks(s)) { const n = waiting(s, b); if (!n) continue; const [x, y] = this.banner(s, at(b.x, b.y)); g.fillStyle = '#1C1F24'; g.fillRect(x - 32 * d, y - 13 * d, 64 * d, 26 * d); g.fillStyle = '#F2A900'; g.fillRect(x - 30 * d, y - 11 * d, 60 * d, 22 * d); g.fillStyle = '#1C1F24'; g.fillText(`cola ${n}`, x, y + d); }
     g.textBaseline = 'alphabetic';
   }
   /** The names on the map right now: middle, width and whose they are, to be able to touch them. */
   private named: [number, number, number, Plate][] = [];
-  private omen(s: State, q: Coming): [number, number] { const i = q.side === 3 ? at(95, 62) : front(s, q); return i < 0 ? [-999, -999] : this.banner(s, i); }
+  private omen(s: State, q: Coming): [number, number] { const i = q.side === 3 ? at(95, 62) : q.way?.i ?? front(s, q); return i < 0 ? [-999, -999] : this.banner(s, i); }
   private banner(s: State, i: number): [number, number] { const p = this.cam.screen(X(i), Y(i), s.elev[i]), iso = this.cam.view === 'iso'; return [p[0], p[1] - (iso ? 36 : 12) * this.cam.zoom - 16 * this.dpr]; }
   /** Little words that say what has just happened, where it happened. */
   private words(s: State, k: number) {
@@ -383,7 +392,7 @@ export class Renderer {
   hit(s: State, sx: number, sy: number): Pick {
     const v = this.cam.view, px = sx / this.cam.zoom + this.cam.left, py = sy / this.cam.zoom + this.cam.top, slack = Math.max(8, (18 * this.dpr) / this.cam.zoom);
     for (const q of s.groups) { const p = this.banner(s, q.site); if (Math.abs(p[0] - sx) < 24 * this.dpr && sy > p[1] - 22 * this.dpr && sy < p[1] + Math.max(24 * this.dpr, 24 * this.cam.zoom)) return { type: 'group', id: q.id }; }
-    for (const q of coming(s)) { const p = this.omen(s, q); if (Math.abs(p[0] - sx) < 44 * this.dpr && Math.abs(p[1] - sy) < 24 * this.dpr) return { type: 'omen', id: q.side }; }
+    for (const q of coming(s)) { const p = this.omen(s, q); if (Math.abs(p[0] - sx) < 76 * this.dpr && Math.abs(p[1] - sy) < 24 * this.dpr) return { type: 'omen', id: q.side }; }
     for (const q of this.named) if (Math.abs(q[0] - sx) < q[2] / 2 && Math.abs(q[1] - sy) < 22 * this.dpr) return { type: q[3].type, id: q[3].id };
     let best: Pick = null, d = slack;
     const try_ = (type: 'citizen' | 'cart' | 'barge' | 'raider' | 'foe', m: { id: number; x: number; y: number }, up: number) => { const p = project(v, m.x, m.y, this.z(s, m.x, m.y)), e = Math.hypot(p[0] - px, p[1] - (v === 'iso' ? up : 0) - py); if (e < d) { d = e; best = { type, id: m.id }; } };

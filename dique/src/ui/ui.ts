@@ -25,6 +25,7 @@ import { prune, ready } from '../sim/monsters.ts';
 import { BEASTS, coming, jammed, mouldy, type BeastId } from '../sim/wild.ts';
 import { sprite } from '../render/beasts.ts';
 import { wild } from './wild.ts';
+import { take, type Step } from '../sim/defence.ts';
 import { memory } from './scars.ts';
 import { cure, embrace, turned, unsettled } from '../sim/drift.ts';
 import { bury, forgotten, honour, scars, strengthen } from '../sim/scars.ts';
@@ -184,7 +185,7 @@ export class UI {
   }
   go(x: number, y: number) { this.r.cam.go = this.aim(x, y); this.r.cam.vx = this.r.cam.vy = 0; }
   private choosePick(p: Pick) {
-    if (p?.type === 'omen') { this.panel = 'wild'; this.pick = null; this.menu = ''; this.follow = 0; this.draw(true); return; }
+    if (p?.type === 'omen') { this.panel = 'wild'; this.pick = null; this.menu = ''; this.follow = 0; this.draw(true); const w = p.id < 3 && this.s.omen?.way; if (w) this.go(X(w.i), Y(w.i)); return; }
     if (p?.type === 'group') { this.panel = 'people'; this.pick = null; this.menu = ''; this.follow = 0; return; }
     if (p?.type === 'sluice' || (p?.type === 'tile' && !this.s.road[p.id] && reachOf(this.s, p.id) >= 0)) { this.panel = 'canal'; this.pick = null; this.menu = ''; this.follow = 0; return; }
     if (p?.type === 'building' && get(this.s, p.id)?.kind === 'platform') { this.panel = 'corp'; this.pick = null; this.menu = ''; this.follow = 0; this.draw(true); return; }
@@ -285,6 +286,8 @@ export class UI {
       case 'embrace': { const q = get(s, +v); why = q ? embrace(s, q) : ''; if (!why) play('good'); break; }
       case 'cure': { const q = get(s, +v); why = q ? cure(s, q) : ''; if (!why) play('place'); break; }
       case 'ready': why = ready(s, v as BeastId); if (!why) play('good'); break;
+      case 'brace': { const w = s.omen?.way; why = w ? take(s, w, v as Step) : 'Ya no vienen'; if (!why) { play(v === 'levy' ? 'good' : 'place'); this.toast({ tower: 'Levantan una torre allí', fort: 'Van a reforzarlo', levy: 'Se suman a la guardia' }[v as Step], 'good'); } break; }
+      case 'entry': { const w = s.omen?.way; this.panel = null; if (w) this.go(X(w.i), Y(w.i)); break; }
       case 'prune': prune(s, +v); play('place'); break;
       case 'wave': { const id = BEASTS[o.beast - 1]?.id; if (id) launch(s, o.size, id === 'tide' ? 3 : o.side, Array(o.size).fill(id)); else launch(s, o.size, o.side); const f = s.foes.at(-1); if (f) this.go(f.x, f.y); this.setSpeed(1); break; }
       case 'auto': s.autoWaves = !s.autoWaves; if (s.nextWave < s.tick) s.nextWave = s.tick + DAY; break;

@@ -136,6 +136,8 @@ function tick(s: State) {
   // A storm brings its own, on top of whatever else is going on.
   if (s.storm > 0 && !w.sea) { w.sea = true; if (s.autoWaves && w.n >= beast('tide')!.from) launch(s, 0, 3, Array(surf(s)).fill('tide')); } else if (s.storm <= 0) w.sea = false;
   if (t % 10) return;
+  // The sea takes its own back: they do not stay for a siege.
+  for (const f of s.foes) if (f.profile === 'tide' && !f.away && t - f.born > DAY * 0.4) leave(f);
   for (let r = 1; r < 4; r++) if (w.jam[r]) { if (jammed(s, r)) s.canal.gate[r] = 2; else { w.jam[r] = 0; s.canal.gate[r] = 1; say(s, `${REACH[r].gate}: arreglada`, 'good', REACH[r].edge, 52); } }
   // What it leaves when it dries never quite goes away.
   for (const q of w.slag) if (q.until <= t) for (const d of [0, 1, -1, N, -N]) stain(s, q.i + d, 1);

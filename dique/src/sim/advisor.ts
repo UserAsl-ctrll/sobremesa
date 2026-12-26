@@ -7,6 +7,7 @@ import { batteryMax, light, narrow, produces, runs, foodDays, waterDays, short, 
 
 import { dockName, docks, doing, waiting } from './boats.ts';
 import { comes, goesOut, preyName } from './sea.ts';
+import { verdict } from './defence.ts';
 import { did, down, holes, it, lacking, shaky, soon, worst } from './repair.ts';
 import { feeder, left, serves, warned } from './towns.ts';
 import { nameOf, plea } from './trade.ts';
@@ -72,7 +73,8 @@ export function tips(s: State): Tip[] {
   }
   // The signs, while there is still something to be done about them.
   const o = coming(s)[0], kinds = o ? BEASTS.filter((b) => o.list.includes(b.id)) : [];
-  if (o && !s.foes.length && kinds.some((b) => !cannotReady(s, b.id))) add({ id: `omen${o.at}`, urg: 72.5, text: `${(kinds.at(-1) ?? BEASTS[0]).sign}. En ${hours((o.at - s.tick) / DAY)} llegan ${roll(o.list)} por el ${SIDES[o.side]}`, do: 'Prepararse', panel: 'wild' });
+  const v = o && o === s.omen ? verdict(s) : null, at = v && s.omen!.way!, weak_ = v && v.plan.state !== 'hold' ? v.plan.state : '';
+  if (o && !s.foes.length && (weak_ || kinds.some((b) => !cannotReady(s, b.id)))) add({ id: `omen${o.at}${weak_}`, urg: weak_ && weak_ !== 'tight' ? 77 : 72.5, text: `${weak_ ? '' : `${(kinds.at(-1) ?? BEASTS[0]).sign}. `}En ${hours((o.at - s.tick) / DAY)} llegan ${weak_ ? o.list.length : roll(o.list)} por el ${SIDES[o.side]}${weak_ ? `. ${{ tight: 'El muro va justo', fall: 'El muro no aguantará', open: 'Hay un hueco justo ahí' }[weak_]}` : ''}`, do: 'Prepararse', panel: 'wild', ...(at && { x: X(at.i), y: Y(at.i) }) });
   const mould = mouldy(s); if (mould.length) add({ id: `spore${mould.length}`, urg: mould.some((b) => b.kind === 'greenhouse') ? 70.5 : 60.5, text: mould.length === 1 ? `Esporas en ${the(mould[0].kind)}: no funciona` : `Esporas en ${mould.length} edificios: no funcionan`, do: mould.length === 1 ? 'Ver' : 'Decidir', ...(mould.length === 1 ? { see: mould[0].id } : { panel: 'wild' as const }) });
   // A street full of dead waits for an answer; a bad mend waits until there is something to spare.
   const loss = forgotten(s).find((q) => !q.done); if (loss && !s.foes.length) add({ id: `loss${loss.id}`, urg: 58.5, text: `${loss.name} se llevó a ${loss.n} personas. Los suyos esperan un gesto`, do: 'Decidir', scar: loss.id });

@@ -2,7 +2,7 @@
 import { DAY, KEEP, KIND, RES, RES_INFO, SEASONS, TIERS, VITAL, type Kind, type Recipe, type Res } from './data.ts';
 import { add, at, float, get, has, make, move, note, say, total, use, type Building, type Cart, type Citizen, type State, type Task, type Town } from './state.ts';
 import { seasonOf, sunOf } from './time.ts';
-import { dim, quiet, siphons } from './wild.ts';
+import { EARLY, dim, quiet, siphons } from './wild.ts';
 import { POWER, rents } from './valley.ts';
 import { noise } from './rng.ts';
 import { mark } from './chronicle.ts';
@@ -13,6 +13,7 @@ import { harvest, spoil, tainted } from './soil.ts';
 import { LEND, holds, larder } from './thirst.ts';
 import { aim, haste } from './supply.ts';
 import { plea, townOf, wanted } from './trade.ts';
+import { breachAt, rushed, towersAt } from './breach.ts';
 
 export const runs = (b: Building) => b.tier > 0 && b.mode === 'on';
 export const produces = (b: Building, r: Res) => !!KIND[b.kind].recipes?.some((q) => q.out[r]);
@@ -68,7 +69,9 @@ export function grid(s: State) {
     supply += burn;
   }
   let rest = supply;
-  for (let p = 5; p >= 0; p--) for (const b of s.buildings) if (b.priority * 2 + +VITAL.includes(b.kind) === p) {
+  // With something at the wall, or about to be, the towers come before anything.
+  const watch = s.foes.length > 0 || (!!s.omen && s.omen.at - s.tick < EARLY), rank = (b: Building) => (watch && b.kind === 'tower' ? 6 : b.priority * 2 + +VITAL.includes(b.kind));
+  for (let p = 6; p >= 0; p--) for (const b of s.buildings) if (rank(b) === p) {
     if (dark.includes(b)) { b.power = 0; continue; }
     const n = powerNeed(s, b);
     if (n === 0) { b.power = runs(b) && KIND[b.kind].power ? (rest > 0 ? 1 : 0) : 1; continue; }
@@ -191,9 +194,10 @@ export function needs(s: State, bk = books(s)): Need[] {
     const have = site ? has(b.site!.got, res) : has(b.stock, res), n = Math.floor(goal - have - (bk.inc.get(key(b.id, res)) ?? 0));
     if (n >= 1) l.push({ b, res, n, urg: site ? urg : urg * (0.35 + 0.65 * (n / goal)) + rush * (n / goal), only });
   };
+  const way = breachAt(s);
   for (const b of s.buildings) {
     if (b.mode === 'quarantine') continue;
-    if (b.site) for (const r of Object.keys(b.site.need) as Res[]) want(b, r, b.site.need[r]!, b.tier ? 0.9 : 1, undefined, true);
+    if (b.site) for (const r of Object.keys(b.site.need) as Res[]) want(b, r, b.site.need[r]!, rushed(s, b) ? 3 : b.tier ? 0.9 : 1, undefined, true);
     if (!runs(b)) continue;
     const k = KIND[b.kind];
     for (const q of k.recipes ?? []) for (const r of Object.keys(q.in) as Res[]) if ((q === k.recipes![0] || b.kind === 'digester') && !(r === 'rawWater' && s.head > 0.3)) want(b, r, Math.max(8, q.in[r]! * (b.kind === 'bakery' ? 10 : 5)), b.kind === 'bakery' || b.kind === 'purifier' || b.kind === 'clinic' ? 1.35 : 1);
@@ -202,7 +206,7 @@ export function needs(s: State, bk = books(s)): Need[] {
     // A clinic with people in its beds also gives them something to drink and eat.
     if (b.kind === 'clinic' && s.citizens.some((c) => c.act === 'heal' && c.target === b.id)) { want(b, 'water', 14, 1.35); want(b, 'meals', 6, 1.2); }
     for (const r of k.sells ?? []) if (!produces(b, r)) want(b, r, r === 'rations' ? GOAL : aim(s, b), r === 'rations' ? 0.3 : 1.3, undefined, false, r === 'rations' ? 0 : haste(s, b));
-    if (b.kind === 'tower') want(b, 'ammo', 14, 0.9);
+    if (b.kind === 'tower') want(b, 'ammo', 14, way && towersAt(s, way).includes(b) ? 2.5 : 0.9);
     if (b.kind === 'command') { want(b, 'rations', 20, 0.4); want(b, 'parts', 12, 0.35); }
     // A dock only asks for what a barge is going to take away.
     if (b.kind === 'dock') { if (stored(b) < k.store!) for (const r of RES) if (ships(s, b, r)) { const t = abroad(s, b, r), vow = t.some((z) => z.ask?.yes && plea(z)!.res === r); want(b, r, asked(s, b, r), vow ? 1 : FED.includes(r) && !t.length ? 0.9 : 0.5, t.length ? undefined : 'makers'); } }

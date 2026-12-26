@@ -6,6 +6,7 @@ import { cannotReady, costOf, isReady } from '../sim/monsters.ts';
 import { currentOf } from '../sim/rules.ts';
 import { hours } from '../sim/time.ts';
 import { BEASTS, ORIGIN, beast, bio, coming, mouldy, net, roll, trail, type Beast } from '../sim/wild.ts';
+import { entrance } from './defence.ts';
 import { bag, bar, button, head, num, part } from './kit.ts';
 
 const by = (side: number) => (side === 3 ? 'por el mar' : `por el ${SIDES[side]}`);
@@ -20,7 +21,8 @@ export function wild(s: State): string {
   const when = here.length ? `Ya están aquí: ${roll(here.map((f) => f.profile))}` : l[0] ? `${roll(l[0].list)} ${by(l[0].side)}, en ${hours((l[0].at - s.tick) / DAY)}` : s.autoWaves && s.nextWave > s.tick ? `Nada a la vista. Vendrán en ${hours((s.nextWave - s.tick) / DAY)}` : 'Nada a la vista';
   return head('Lo de fuera', when)
     + (ill.length ? part('Esporas', `<p>${ill.length === 1 ? 'Hay un edificio parado' : `Hay ${ill.length} edificios parados`}: ${ill.map((b) => KIND[b.kind].name.toLowerCase()).join(', ')}.</p>${cut(ill.length > 1, 0)}`) : '')
-    + (all.length ? part('Prepararse', BEASTS.filter((b) => all.includes(b.id)).map((b) => card(s, b, all.filter((p) => p === b.id).length)).join('')) : '')
+    + (here.length ? '' : entrance(s))
+    + (all.length ? part('Con cada uno', BEASTS.filter((b) => all.includes(b.id)).map((b) => card(s, b, all.filter((p) => p === b.id).length)).join('')) : '')
     + part('Qué los atrae', bar('El verde y el agua', bio(s), bio(s) > 0.66) + '<p class="dim">Trae tejedores y arietes, y hace los ataques más grandes.</p>' + bar('La luz y el ruido', net(s), net(s) > 0.5) + '<p class="dim">Trae sifones. Las antenas que alquila Meridiano les sirven de baliza.</p>' + bar('La semilla alquilada', Math.min(1, trail(s)), trail(s) > 0.5) + `<p class="dim">Trae carroñeros y tejedores. ${s.corp?.miss ? 'La debes, y se nota mucho más.' : 'Si la debes, mucho más.'}</p>`)
     + part('Lo que sueltan', `<ul class="list">${(['tainted', 'scrap', 'conductors', 'cores'] as Res[]).map((r) => `<li class="flat"><i class="dot" style="background:${RES_INFO[r].color}"></i><span>${RES_INFO[r].name}<small>${{ tainted: 'Un digestor la limpia', scrap: 'La que más, los arietes', conductors: 'De los sifones', cores: 'Con tres, la semilla de Meridiano es vuestra' }[r as 'cores']}</small></span></li>`).join('')}</ul><p class="dim">Se recoge cuando acaba el ataque.</p>`);
 }
@@ -29,7 +31,7 @@ export const spores = (b: Building): string => (b.spore ? part('Esporas', `<p>Es
 
 export function creature(s: State, f: Foe): string {
   const b = beast(f.profile); if (!b) return head('Intruso');
-  const g = get(s, f.goal), does = f.away ? (f.bag ? 'Huye con lo que ha cogido' : 'Se vuelve por donde vino') : f.latched ? 'Se está bebiendo la luz' : f.goal < 0 ? 'Va a por una compuerta' : g ? `Va a por: ${KIND[g.kind].name.toLowerCase()}` : 'Busca por dónde entrar';
+  const g = get(s, f.goal), does = f.away ? (f.bag ? 'Huye con lo que ha cogido' : 'Se vuelve por donde vino') : f.latched ? 'Se está bebiendo la luz' : f.goal < 0 ? 'Va a por una compuerta' : g ? `Va a por: ${KIND[g.kind].name.toLowerCase()}` : f.via !== undefined ? 'Va a romper el muro' : 'Busca por dónde entrar';
   return head(b.name, does) + `<section><canvas class="mug big" data-beast="${b.id}" width="40" height="34"></canvas>${bar('Aguante', f.hp / f.maxHp, true)}<p>${b.text}.</p><p><b>Cómo se para.</b> ${b.stop}.</p>${f.bag ? `<p>Lleva ${bag(f.bag)}</p>` : ''}${button('panel', 'Prepararse', { v: 'wild', kind: 'main' })}</section>`;
 }
 /** Their pages in the book: only the ones already met. */
