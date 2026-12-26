@@ -10,6 +10,7 @@ import { CHAPTERS, FACTIONS, GOAL, lush, rents, roots, share, yieldOf } from '..
 import { bag, bar, button, head, icon, num, part, pct } from './kit.ts';
 import { feel } from './rival.ts';
 import { bestiary } from './wild.ts';
+import { fields } from './soil.ts';
 import { archive, notes } from './story.ts';
 
 /** How fast it goes, in words, and what is holding it back. */
@@ -19,6 +20,7 @@ export function valley(s: State): string {
   return head('El valle', `Capítulo ${s.chapter + 1}: ${c.name}`)
     + `<section><div class="verdant"><b>${pct(s.green)}</b><span>del valle está vivo.<br>El pacto se cumple con el ${pct(GOAL)}</span></div><div class="road" role="img" aria-label="${pct(s.green)} de ${pct(GOAL)}"><i style="width:${Math.min(100, (s.green / GOAL) * 100)}%"></i>${CHAPTERS.slice(1).map((q) => `<em style="left:calc(${(q.at / GOAL) * 100}% - 4px)"></em>`).join('')}</div><p>${c.text}</p>${n ? `<p class="dim">El capítulo ${s.chapter + 2} empieza con el ${pct(n.at)}.</p>` : ''}${hired > 0.001 ? `<p class="neg">Otro ${pct(hired)} creció con semilla de ${CORP.name}: no cuenta mientras no sea vuestra.</p>` : ''}</section>`
     + part('Plantar', `<div class="opt">${button('tool', 'Elegir dónde plantar', { v: 'plant', kind: 'main' })}<small>Cada viaje cubre unas veinte casillas y gasta ${PLANT} de biomasa. Lo hace quien construye${wait ? `. Hay ${wait} ${wait > 1 ? 'viajes' : 'viaje'} pendientes` : ''}</small></div><div class="opt">${button('tend', s.tend ? 'Plantan solos: sí' : 'Plantan solos: no', { on: s.tend })}<small>Si no hay obras ni peligro, salen por su cuenta. Donde eliges tú agarra mejor</small></div>`)
+    + fields(s, (b) => { const l = s.buildings.filter((q) => q.kind === b.kind); return `${KIND[b.kind].name} ${l.indexOf(b) + 1}`; })
     + part('Cómo se extiende', `<p>Lo verde contagia a lo que tiene al lado, más deprisa cerca del canal. Lo pisan los intrusos y lo salva una riada.</p><p>${PACE[seasonOf(s)]}.</p>${slow.map((t) => `<p class="neg">${t}.</p>`).join('')}`)
     + part('Qué os devuelve', `<ul class="list"><li class="flat"><span>Biomasa del campo cada mañana</span><b>+${num(yieldOf(s))}</b></li><li class="flat"><span>Las riadas bajan</span><b>−${pct(1 - roots(s))}</b></li><li class="flat"><span>Sequía del verano</span><b>−${pct(lush(s) / 2)}</b></li></ul>`);
 }

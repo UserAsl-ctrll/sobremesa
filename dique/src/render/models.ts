@@ -23,6 +23,20 @@ function garden(p: P, u: number, v: number, z: number, w: number, d: number) {
   p.add({ u, v, z, w, d, h: 3, c: C.metal, r: 1, top: (a, b) => (a < 1 || b < 1 || a > w - 2 || b > d - 2 ? shade(C.metal, 1.3) : b % 5 < 2 ? shade(C.soil, 0.8) : C.soil) });
   for (let b = 3; b < d - 2; b += 5) for (let a = 3; a < w - 1; a += 4) p.leaves(u + a, v + b, z + 4, 2.4 + p.rnd() * 0.8);
 }
+/** What a building shows of its state: how full it is, or how strong its soil; what grows in it and whether it is dirty. */
+export interface Look { full?: number; crop?: string; foul?: boolean }
+const LEAF: Record<string, RGB[]> = { potato: ['#3F6B34', '#557F3C', '#6B9447', '#86A85A'].map(rgb), beans: ['#5B9A4B', '#74B45C', '#92CB74', '#B4E08F'].map(rgb), sunflower: ['#4C7A35', '#5F8F3E', '#76A64A', '#8DB85A'].map(rgb) };
+/** The beds of a field: dark soil when it is strong, pale and half empty when it is worn out, purple stains when it is dirty. */
+function beds(p: P, u: number, v: number, z: number, w: number, d: number, { full = 0.7, crop = '', foul = false }: Look) {
+  const base = full > 0.8 ? shade(C.soil, 0.75) : full > 0.5 ? C.soil : full > 0.2 ? rgb('#A9865A') : rgb('#CDB083'), bad = rgb('#8A4D9C');
+  p.add({ u, v, z, w, d, h: 3, c: C.metal, r: 1, top: (a, b) => (a < 1 || b < 1 || a > w - 2 || b > d - 2 ? shade(C.metal, 1.3) : foul && (a * 7 + b * 5) % 11 < 4 ? bad : full < 0.5 && (a * 3 + b * 7) % 17 === 0 ? shade(base, 0.7) : b % 5 < 2 ? shade(base, 0.8) : base) });
+  for (let b = 3; b < d - 2; b += 5) for (let a = 3; a < w - 1; a += 4) {
+    const r = p.rnd(); if (r > 0.45 + full * 0.75) continue;
+    const x = u + a, y = v + b, size = (1.5 + full + p.rnd() * 0.8) * (crop === 'sunflower' ? 0.75 : 1); p.leaves(x, y, z + 4, size, foul ? ['#6B5A4A', '#84705A', '#9C8A66', '#B0A070'].map(rgb) : LEAF[crop]);
+    if (crop === 'potato' && r < 0.4) p.put(x, y, z + 7, rgb('#F4EEF8')); if (crop === 'beans') for (let k = 0; k < 7; k++) p.put(x, y, z + 4 + k, k % 3 ? rgb('#8E6B3E') : rgb('#E8F2C0'));
+    if (crop === 'sunflower') { for (let k = 0; k < 6; k++) p.put(x, y, z + 4 + k, rgb('#5F8F3E')); for (const [i, k] of [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) p.put(x + i * 0.5, y - i * 0.5, z + 11 + k, rgb('#F7C62E')); p.put(x, y, z + 11, rgb('#6A3F1E')); }
+  }
+}
 const crate = (p: P, u: number, v: number, z: number, s = 6) => p.add({ u, v, z, w: s, d: s, h: s, c: C.wood, side: (a, y, r) => shade(a === 0 || a === s - 1 || y === 0 || y === s - 1 || a === y ? C.wood2 : C.wood, r ? 0.75 : 1), top: (a, b) => (a === 0 || b === 0 || a === s - 1 || b === s - 1 || a === b ? C.wood2 : shade(C.wood, 1.2)) });
 const barrel = (p: P, u: number, v: number, c: RGB, z = 0) => p.add({ u, v, z, w: 5, d: 5, h: 7, c, r: 2.5, side: (_a, y, r) => (y === 2 || y === 5 ? shade(c, r ? 0.5 : 0.7) : null) });
 const unit = (p: P, u: number, v: number, z = 0, c = C.metal) => { p.add({ u, v, z, w: 7, d: 6, h: 7, c, r: 1, marks: [vent('L', 1, 1, 5)] }); };
@@ -40,14 +54,14 @@ export const LIVE: Partial<Record<Kind, Live>> = {
 /** Small turbine on the roof of what has been retrofitted. */
 export const ROOF_MILL: Partial<Record<Kind, number[]>> = { habitat: [6, 5, 44], command: [8, 7, 56], clinic: [6, 5, 40], foundry: [26, 6, 34], warehouse: [44, 5, 32] };
 
-const make: Record<Kind, (p: P, t: number, w: number, d: number, full?: number) => Part[]> = {
+const make: Record<Kind, (p: P, t: number, w: number, d: number, look: Look) => Part[]> = {
   command: (p, t) => { const a = box(p, 3, 3, 0, 32, 40, 22, C.white, [visor('L', 5, 12, 18), door('L', 20), port('R', 8, 12), vent('R', 28, 4)], 7), b = box(p, 6, 6, 22, 24, 26, 16, C.white, [visor('L', 4, 6, 16), visor('R', 6, 6, 14)], 6), c = box(p, 34, 14, 0, 12, 28, 16, C.orange, [door('L', 2), visor('R', 5, 7, 14)], 4); solar(p, 35, 17, 16, 10, 20, 4); if (t < 3) crate(p, 12, 12, 38); else garden(p, 14, 12, 38, 14, 16); unit(p, 40, 6); mast(p, 8, 26, 38, 14); p.add({ u: 9, v: 26, z: 47, w: 7, d: 1, h: 5, c: C.amber }); return [a, b, c]; },
   habitat: (p, t) => { const a = box(p, 2, 2, 0, 21, 27, t > 1 ? 34 : 22, C.white, t > 1 ? [visor('L', 3, 24, 14), visor('R', 5, 24, 15), door('L', 9), port('R', 6, 9), port('R', 16, 9), port('L', 3, 11)] : [door('L', 9), port('R', 7, 10)], 6), l = [a]; if (t > 1) l.push(box(p, 20, 9, 0, 10, 19, 17, C.orange, [visor('R', 4, 8, 11), vent('L', 2, 3)], 4)); if (t > 2) solar(p, 6, 6, 34, 15, 19, 6); else if (t > 1) { crate(p, 6, 8, 34); crate(p, 13, 10, 34, 5); unit(p, 7, 18, 34); } return l; },
   pump: (p, t) => { p.add({ u: 1, v: 3, z: 0, w: 30, d: 27, h: 3, c: C.conc, r: 2, worn: 2 }); const a = box(p, 4, 9, 3, 12, 17, 16, C.white, [door('L', 2), port('R', 6, 8)], 4); if (t > 2) solar(p, 4, 10, 19, 12, 14, 4); p.add({ u: 20, v: 10, z: 3, w: 9, d: 9, h: 13, c: C.water, r: 4.5, side: (_a, z) => (z % 5 === 0 ? shade(C.water, 0.6) : null) }); pipe(p, [[24, 20, 6], [24, 27, 6], [10, 27, 6]], C.water); pipe(p, [[24, 10, 8], [24, -3, 8], [24, -3, -4]], C.water); return [a]; },
   purifier: (p) => { p.add({ u: 1, v: 1, z: 0, w: 30, d: 30, h: 2, c: C.conc, r: 2, worn: 2 }); const tank = (u: number, v: number) => p.add({ u, v, z: 2, w: 13, d: 13, h: 11, c: C.white, r: 6.5, worn: 1, top: (a, b) => ((a - 6) ** 2 + (b - 6) ** 2 < 25 ? (a + b * 2) % 9 < 2 ? shade(C.water, 1.5) : C.water : null) }); tank(3, 2); tank(17, 2); const a = box(p, 4, 17, 2, 24, 12, 15, C.amber, [door('L', 8), visor('R', 1, 7, 9), port('L', 18, 6)], 4); pipe(p, [[9, 15, 5], [9, 19, 5]], C.water); return [a]; },
-  greenhouse: (p) => { const W = 44, D = 26; p.add({ u: 2, v: 3, z: 0, w: W, d: D, h: 5, c: C.white, r: 3, worn: 1, marks: [hazard('L', 4, 0, 10, 2)] }); garden(p, 5, 6, 5, W - 6, D - 6); const g = rgb('#CFE6DF'); for (const a of [2, 16, 30, W + 1]) { for (const v of [3, D + 2]) p.add({ u: a, v, z: 5, w: 1, d: 1, h: 11, c: g }); p.line(a, 3, 16, a, 16, 21, g); p.line(a, 16, 21, a, D + 2, 16, g); } for (const v of [3, D + 2]) p.line(2, v, 16, W + 1, v, 16, g); p.line(2, 16, 21, W + 1, 16, 21, g); return [{ u: 2, v: 3, z: 0, w: W, d: D, h: 5 }]; },
+  greenhouse: (p, _t, _w, _d, look) => { const W = 44, D = 26; p.add({ u: 2, v: 3, z: 0, w: W, d: D, h: 5, c: C.white, r: 3, worn: 1, marks: [hazard('L', 4, 0, 10, 2)] }); beds(p, 5, 6, 5, W - 6, D - 6, look); const g = rgb('#CFE6DF'); for (const a of [2, 16, 30, W + 1]) { for (const v of [3, D + 2]) p.add({ u: a, v, z: 5, w: 1, d: 1, h: 11, c: g }); p.line(a, 3, 16, a, 16, 21, g); p.line(a, 16, 21, a, D + 2, 16, g); } for (const v of [3, D + 2]) p.line(2, v, 16, W + 1, v, 16, g); p.line(2, 16, 21, W + 1, 16, 21, g); return [{ u: 2, v: 3, z: 0, w: W, d: D, h: 5 }]; },
   bakery: (p, t) => { const a = box(p, 2, 2, 0, 28, 20, 19, C.amber, [bay('L', 9, 14), visor('R', 3, 10, 12), port('L', 2, 9)], 5); p.add({ u: 6, v: 5, z: 19, w: 4, d: 4, h: 8, c: C.slate, r: 2 }); if (t > 1) garden(p, 12, 4, 19, 15, 15); awning(p, 8, 22, 18, C.orange); crate(p, 3, 25, 0, 5); return [a]; },
-  cistern: (p, t, _w, _d, full = 0) => { p.add({ u: 1, v: 1, z: 0, w: 30, d: 30, h: 3, c: C.conc, r: 8, worn: 2 }); const h = 14 + t * 3, top = 3 + (h - 4) * full;
+  cistern: (p, t, _w, _d, { full = 0 }) => { p.add({ u: 1, v: 1, z: 0, w: 30, d: 30, h: 3, c: C.conc, r: 8, worn: 2 }); const h = 14 + t * 3, top = 3 + (h - 4) * full;
     p.add({ u: 4, v: 3, z: 3, w: 23, d: 23, h, c: C.white, r: 11.5, worn: 1, side: (_a, z, r) => (z === 1 || z === h - 2 ? shade(C.slate, r ? 0.8 : 1.1) : null) });
     p.add({ u: 7, v: 6, z: 3 + h, w: 17, d: 17, h: 1, c: C.slate, r: 8.5, top: (a, b) => ((a - 8) ** 2 + (b - 8) ** 2 < 46 ? (full > 0.1 ? ((a + b * 2) % 9 < 2 ? shade(C.water, 1.5) : C.water) : C.dark) : null) });
     p.add({ u: 13, v: 26, z: 3, w: 5, d: 1, h: h - 3, c: C.dark, thin: 1, side: (a, z) => (a === 0 || a === 4 ? C.slate : z < top - 3 ? shade(C.water, 1.25) : C.dark) });
@@ -114,8 +128,8 @@ const make: Record<Kind, (p: P, t: number, w: number, d: number, full?: number) 
   pile: (p) => { crate(p, 2, 2, 0, 7); crate(p, 9, 6, 0, 5); p.add({ u: 3, v: 10, z: 0, w: 6, d: 4, h: 3, c: C.rust, r: 1 }); return []; },
 };
 /** The building with what its tier adds: raw concrete first, sun on the roof at three, green all over at four. */
-export function building(p: P, k: Kind, tier: number, bio: number, w: number, d: number, mill: boolean, drift = '', stage = 0, full = 0.7) {
-  const parts = make[k](p, tier, w, d, full), W = w * 16, D = d * 16;
+export function building(p: P, k: Kind, tier: number, bio: number, w: number, d: number, mill: boolean, drift = '', stage = 0, look: Look = { full: 0.7 }) {
+  const parts = make[k](p, tier, w, d, look), W = w * 16, D = d * 16;
   if (tier === 1) for (let i = 0; i < p.px.length; i += 4) if (p.px[i + 3]) { const m = (p.px[i] * 0.3 + p.px[i + 1] * 0.55 + p.px[i + 2] * 0.15); const c = mix([p.px[i], p.px[i + 1], p.px[i + 2]], [m, m * 0.97, m * 0.9], 0.6); p.px[i] = c[0]; p.px[i + 1] = c[1]; p.px[i + 2] = c[2]; }
   const g = bio / 100;
   for (const q of parts) p.ivy(q, tier >= 3 ? 0.25 + g * 0.6 : tier === 2 ? 0.12 : 0);

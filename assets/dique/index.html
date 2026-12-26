@@ -94,6 +94,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
 /* What each sense has to reach is marked over its bar. */
 .need > i { position: relative; } .need > i > u { position: absolute; top: 0; bottom: 0; background: #ffffff1f; } .need u.lo { border-left: 2px solid #fff; } .need u.hi { border-right: 2px solid #fff; } .need.off > i > i { opacity: 0.45; } .need > small { display: block; margin-top: 3px; }
 #side .ahead { display: block; width: 100%; height: auto; margin: 6px 0; } #side .ahead text { font-weight: 600; stroke: none; } #side .ahead rect { stroke: none; }
+#side .crops { display: grid; gap: 6px; margin: 8px 0; } #side .crop { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 52px; padding: 8px 12px; } #side .crop > span { flex: 1; } #side .crop b, #side .crop small { display: block; } #side .crop em { font-style: normal; font-weight: 700; text-align: right; } #side .crop.on { background: var(--well); color: inherit; outline: 2px solid var(--tone); outline-offset: -2px; } #side .crop:disabled { opacity: 0.6; }
 
 </style>
 </head>
@@ -158,8 +159,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   var last = {};
   function play(k2) {
     var _a3, _b3;
-    const now2 = performance.now(), gap = (_a3 = { hit: 140, bad: 700, good: 500, alarm: 3e3 }[k2]) != null ? _a3 : 30;
-    if (now2 - ((_b3 = last[k2]) != null ? _b3 : -9999) < gap) return;
+    const now2 = performance.now(), gap2 = (_a3 = { hit: 140, bad: 700, good: 500, alarm: 3e3 }[k2]) != null ? _a3 : 30;
+    if (now2 - ((_b3 = last[k2]) != null ? _b3 : -9999) < gap2) return;
     last[k2] = now2;
     if (k2 === "tap") tone(1300, 0, 0.035, "square", 0.05);
     else if (k2 === "place") {
@@ -397,7 +398,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   // src/data/laws.json
   var laws_default = [
     { id: "quota", group: "Tierra y agua", name: "Cupo de agua", text: "La industria bebe lo justo y el resto va a las casas y al huerto", upkeep: 0, mods: { water: 1.15, industry: 0.8 }, likes: { green: 2, silt: 1, cable: -2 }, loophole: "De noche alguien abre la llave del taller" },
-    { id: "fallow", group: "Tierra y agua", name: "Descanso de la tierra", text: "Cada bancal para una temporada. Da menos y todo crece más sano", upkeep: 0, mods: { farm: 0.88, bio: 1.8, fever: 0.8 }, likes: { green: 2, silt: 1, ledger: -2 }, loophole: "Siembran en el bancal que toca dejar" },
+    { id: "fallow", group: "Tierra y agua", name: "Descanso de la tierra", text: "Cada campo siembra lo que pide su tierra, sin que tengas que decirlo. Da algo menos y todo crece más sano", upkeep: 0, mods: { farm: 0.88, bio: 1.8, fever: 0.8 }, likes: { green: 2, silt: 1, ledger: -2 }, loophole: "Siembran en el bancal que toca dejar" },
     { id: "seeds", group: "Tierra y agua", name: "Semillas de todos", text: "Un banco común en vez de comprarlas cada año", upkeep: 14, mods: { farm: 1.18 }, likes: { green: 2, dock: 1, ledger: -2 }, loophole: "Las mejores no llegan al banco" },
     { id: "long", group: "Trabajo", name: "Turno largo", text: "Dos horas más al día. Se hace más y se descansa peor", upkeep: 0, mods: { industry: 1.25, water: 1.15, tired: 1.2 }, likes: { cable: 1, ledger: 2, dock: -2, silt: -1 }, loophole: "Fichan y se van" },
     { id: "short", group: "Trabajo", name: "Media jornada", text: "Menos horas para todos. Se hace menos y se vive mejor", upkeep: 0, mods: { industry: 0.88, tired: 0.7 }, likes: { dock: 2, silt: 1, cable: -1, ledger: -2 }, loophole: "Hay quien se queda para quedar bien" },
@@ -772,7 +773,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     { id: "smog", on: "drift:soot", title: "Cinco días sin ver la calle", text: "En diciembre de 1952 el humo del carbón se quedó cinco días sobre Londres. Murieron miles de personas. Cuatro años después, una ley obligó a limpiar el aire de las ciudades." },
     { id: "coffee", on: "drift:square", title: "El rey contra los cafés", text: "A finales de 1675 Carlos II de Inglaterra mandó cerrar los cafés: allí se hablaba demasiado de política. La protesta fue tan grande que se echó atrás a los pocos días." },
     { id: "wright", on: "drift:guild", title: "Cuanto más se hace, mejor sale", text: "En 1936 Theodore Wright se fijó en las fábricas de aviones: cada vez que se doblaba lo fabricado, cada avión pedía un 20 % menos de horas de trabajo. Hoy se llama curva de aprendizaje." },
-    { id: "basilica", on: "cistern", title: "Un palacio lleno de agua", text: "Bajo Estambul hay un depósito del siglo VI con 336 columnas. Constantinopla guardaba así agua para aguantar los asedios. Siglos después la gente aún sacaba agua, y hasta peces, por agujeros en el suelo de su casa." }
+    { id: "basilica", on: "cistern", title: "Un palacio lleno de agua", text: "Bajo Estambul hay un depósito del siglo VI con 336 columnas. Constantinopla guardaba así agua para aguantar los asedios. Siglos después la gente aún sacaba agua, y hasta peces, por agujeros en el suelo de su casa." },
+    { id: "sunflower", on: "crop:sunflower", title: "Girasoles en Chernóbil", text: "En los años noventa plantaron girasoles en balsas sobre un estanque cercano a la central. Sus raíces sacaban cesio y estroncio del agua. La planta se lleva el veneno, así que después no se come: se retira." },
+    { id: "norfolk", on: "crop:beans", title: "Cuatro campos", text: "En el siglo XVIII, en Norfolk, dejaron de tener un campo parado cada año. Rotaban trigo, nabos, cebada y trébol, que devuelve nitrógeno. Con la misma tierra comía más gente." },
+    { id: "dust", on: "worn", title: "El cuenco de polvo", text: "En los años treinta, la tierra agotada de las llanuras de Estados Unidos se levantó con el viento. Las nubes de polvo llegaron a Nueva York, y cientos de miles de personas tuvieron que irse." }
   ];
 
   // src/data/archive.json
@@ -1132,11 +1136,6 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   }
   var WET = 0.1;
   var users = (s, r, k2) => s.buildings.filter((b) => b.kind === k2 && b.tier > 0 && basin(s, b) === r).length;
-  function soil(s, x, y, w, h) {
-    let n = 0;
-    for (let v = y; v < y + h; v++) for (let u = x; u < x + w; u++) if (inside(u, v) && s.ground[at(u, v)] === FERTILE) n++;
-    return n / (w * h);
-  }
 
   // src/sim/drift.ts
   var clip = (n) => Math.max(0, Math.min(1, n));
@@ -1440,6 +1439,147 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   var den = {};
   var LEAD = DAY * 0.6;
 
+  // src/data/crops.json
+  var crops_default = [
+    { id: "greens", name: "Hortalizas", text: "Lo de siempre. Cansa un poco", gives: 1, rich: -11, foul: 0, color: "#6FA84A" },
+    { id: "potato", name: "Patatas", text: "Es lo que más da y lo que más cansa", gives: 1.35, rich: -22, foul: 0, color: "#C9A15A" },
+    { id: "beans", name: "Legumbres", text: "Dan menos y devuelven fuerza a la tierra", gives: 0.75, rich: 10, foul: 0, color: "#8CCB7A" },
+    { id: "sunflower", name: "Girasoles", text: "Casi no dan comida. Sacan la suciedad del suelo", gives: 0.45, rich: -3, foul: -14, color: "#F2C230" }
+  ];
+
+  // src/sim/soil.ts
+  var CROPS = crops_default;
+  var cropOf = (b) => {
+    var _a3;
+    return (_a3 = CROPS.find((c) => c.id === b.crop)) != null ? _a3 : CROPS[0];
+  };
+  var isField = (b) => b.kind === "greenhouse" && b.tier > 0;
+  var PLAIN = 55;
+  var SILT = 90;
+  var DIRTY = 50;
+  var WEAK = 35;
+  var SMOKY2 = ["generator", "foundry", "mixer", "quarry", "scrapyard", "cellfab", "armory"];
+  var REACHES = 8;
+  var FEEDS = 10;
+  var SPROUT = 0.3;
+  function firstSoil(s) {
+    s.rich = new Uint8Array(N * N);
+    s.foul = new Uint8Array(N * N);
+    for (let i = 0; i < N * N; i++) {
+      s.rich[i] = s.ground[i] === FERTILE ? SILT : PLAIN;
+      if (s.stain[i] === 1) s.foul[i] = 60;
+    }
+  }
+  var mean = (a, q) => {
+    let n = 0;
+    for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) if (inside(x, y)) n += a[at(x, y)];
+    return n / (q.w * q.h);
+  };
+  var richOf = (s, q) => mean(s.rich, q);
+  var foulOf = (s, q) => mean(s.foul, q);
+  var ground = (s, q) => (0.2 + 0.8 * richOf(s, q) / PLAIN) * (1 - foulOf(s, q) / 200);
+  var sprouting = (s, b) => b.sown !== void 0 && s.tick - b.sown < DAY * SPROUT;
+  var harvest = (s, b) => cropOf(b).gives * ground(s, b) * (sprouting(s, b) ? 0.4 : 1);
+  var tainted = (s, b) => isField(b) && foulOf(s, b) > DIRTY;
+  var gap = (a, b) => Math.max(a.x - b.x - b.w + 1, b.x - a.x - a.w + 1, a.y - b.y - b.h + 1, b.y - a.y - a.h + 1, 0);
+  var fumes = (q, d) => d > REACHES || !q.tier || !(q.eff > 0) ? 0 : 9 * (1 - d / (REACHES + 1)) * Math.min(1, q.eff) * (q.tier >= 3 ? 0.4 : 1);
+  function around2(s, b, crop = cropOf(b)) {
+    const l = [{ text: crop.name, rich: b.eff > 0 || crop.rich > 0 ? crop.rich : 0, foul: crop.foul }];
+    let live2 = 0, n = 0;
+    for (let y = b.y - 3; y < b.y + b.h + 3; y++) for (let x = b.x - 3; x < b.x + b.w + 3; x++) if (inside(x, y)) {
+      const i = at(x, y);
+      if (D(s).occ[i] === b.id) continue;
+      n++;
+      if ((s.life[i] & 7) >= 3 && !D(s).occ[i] && !s.road[i]) live2++;
+    }
+    const k2 = live2 / Math.max(1, n);
+    if (k2 > 0.08) l.push({ text: "Tierra viva alrededor", rich: 4 * k2, foul: -4 * k2 });
+    for (const q of s.buildings) {
+      if (q.kind === "digester" && q.tier && q.eff > 0 && gap(q, b) <= FEEDS) {
+        if (!l.some((f) => f.text === "Abono del digestor")) l.push({ text: "Abono del digestor", rich: 4, foul: 0, see: q.id });
+      } else if (SMOKY2.includes(q.kind)) {
+        const f = fumes(q, gap(q, b));
+        if (f > 0.2) l.push({ text: `Humo: ${KIND[q.kind].name.toLowerCase()}`, rich: 0, foul: f, see: q.id });
+      }
+    }
+    l.push({ text: "Descanso natural", rich: richOf(s, b) < PLAIN ? 2 : 0, foul: foulOf(s, b) > 0 ? -2 : 0 });
+    return l.filter((f) => Math.abs(f.rich) + Math.abs(f.foul) > 0.05);
+  }
+  var drift = (l) => ({ rich: l.reduce((n, f) => n + f.rich, 0), foul: l.reduce((n, f) => n + f.foul, 0) });
+  var PER2 = 150;
+  var move2 = (a, i, day, h, top = 100) => {
+    if (day > 0 && a[i] >= top) return;
+    a[i] = Math.max(0, Math.min(Math.max(top, a[i]), a[i] + Math.floor(day * PER2 / DAY + h)));
+  };
+  function soils(s) {
+    const beat = Math.floor(s.tick / PER2), occ = D(s).occ, fields2 = /* @__PURE__ */ new Set();
+    for (const b of s.buildings) if (isField(b)) {
+      const f = drift(around2(s, b)), was = richOf(s, b);
+      fields2.add(b.id);
+      for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+        const i = at(x, y);
+        move2(s.rich, i, f.rich, hash(i, beat, 81));
+        move2(s.foul, i, f.foul, hash(i, beat, 82));
+      }
+      if (was >= 15 && richOf(s, b) < 15 && !lately(s, ["worn"], 3)) mark(s, "worn", "Un campo se agota", "bad", 0, b.x, b.y);
+    }
+    for (const q of s.buildings) if (SMOKY2.includes(q.kind) && fumes(q, 1) > 0) {
+      for (let y = q.y - REACHES; y < q.y + q.h + REACHES; y++) for (let x = q.x - REACHES; x < q.x + q.w + REACHES; x++) if (inside(x, y)) {
+        const i = at(x, y);
+        if (!isWater(s, i) && !fields2.has(occ[i])) move2(s.foul, i, fumes(q, gap(q, { x, y, w: 1, h: 1 })), hash(i, beat + q.id, 83));
+      }
+    }
+    for (let i = 0; i < N * N; i++) {
+      if (X(i) >= ABROAD || isWater(s, i)) continue;
+      if (!fields2.has(occ[i])) {
+        const live2 = (s.life[i] & 7) >= 3;
+        if (s.foul[i]) move2(s.foul, i, live2 ? -5 : -2, hash(i, beat, 84));
+        if (live2 && s.rich[i] < 70) move2(s.rich, i, 1.5, hash(i, beat, 85), 70);
+      }
+      show(s, i);
+    }
+    if (active(s, "fallow") && s.tick % (PER2 * 2) === 0) {
+      for (const b of s.buildings) if (isField(b) && suits(s, b) !== cropOf(b)) sow(s, b, suits(s, b).id);
+    }
+  }
+  function show(s, i) {
+    const g2 = s.ground[i];
+    if (g2 === 0 && s.rich[i] >= 78 && !s.road[i]) s.ground[i] = FERTILE;
+    else if (g2 === FERTILE && s.rich[i] < 62) s.ground[i] = 0;
+    else return;
+    D(s).dirty.add(i);
+  }
+  function silt(s, i) {
+    s.rich[i] = Math.max(s.rich[i], SILT);
+    if (s.tick - s.spill < DAY) s.foul[i] = Math.min(100, s.foul[i] + 25);
+    show(s, i);
+  }
+  function spoil(s, b, r, n) {
+    for (let y = b.y - r; y < b.y + b.h + r; y++) for (let x = b.x - r; x < b.x + b.w + r; x++) if (inside(x, y) && !isWater(s, at(x, y))) s.foul[at(x, y)] = Math.min(100, s.foul[at(x, y)] + n);
+  }
+  function suits(s, b) {
+    const now2 = cropOf(b), r = richOf(s, b), f = foulOf(s, b), c = (id) => CROPS.find((q) => q.id === id);
+    if (b.sown !== void 0 && s.tick - b.sown < DAY * 2) return now2;
+    if (f > WEAK || now2.foul < 0 && f > 10) return c("sunflower");
+    if (r < WEAK || now2.rich > 0 && r < 65) return c("beans");
+    if (r > 82 || now2.id === "potato" && r > 58) return c("potato");
+    return CROPS[0];
+  }
+  function sow(s, b, id) {
+    if (!isField(b) || cropOf(b).id === id || !CROPS.some((c) => c.id === id)) return;
+    b.crop = id;
+    b.sown = s.tick;
+    b.cycle = 0;
+    float(s, b.x + b.w / 2, b.y, cropOf(b).name, "good");
+    mark(s, `crop:${id}`, `Se siembran ${cropOf(b).name.toLowerCase()}`, "good", 0, b.x, b.y);
+  }
+  var asking = (s) => s.buildings.filter((b) => isField(b) && b.mode === "on" && suits(s, b) !== cropOf(b));
+  function sowAll(s) {
+    const l = asking(s);
+    for (const b of l) sow(s, b, suits(s, b).id);
+    return l.length;
+  }
+
   // src/sim/path.ts
   var g = new Float64Array(N * N);
   var stamp = new Uint32Array(N * N);
@@ -1593,9 +1733,9 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   var isCistern = (b) => b.kind === "cistern" && b.tier > 0;
   var holds = (b) => b.kind === "cistern" ? HOLDS[b.tier] : 0;
   var rain = (s) => SEASONS[seasonOf(s)].rain + (s.storm > 0 ? STORM : 0);
-  var PER2 = 30;
+  var PER3 = 30;
   function rains(s) {
-    const n = rain(s) * PER2 / DAY;
+    const n = rain(s) * PER3 / DAY;
     if (!n) return;
     for (const b of s.buildings) if (isCistern(b) && b.mode !== "quarantine") {
       const k2 = Math.min(n, holds(b) - has(b.stock, "water"));
@@ -1743,7 +1883,6 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   };
   var OUT_CAP = 40;
   var BATTERY = 3500;
-  var SOIL = 0.35;
   var windOf = (s) => Math.min(1.3, SEASONS[seasonOf(s)].wind * (0.45 + noise2(s.tick / 260, 1, s.seed % 91) * 0.8) + (s.storm > 0 ? 0.4 : 0));
   function press(s) {
     let lift = 0, thirst = 0;
@@ -1843,7 +1982,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         b.why = b.tier === 0 ? "" : b.mode === "pause" ? "En pausa" : "En cuarentena";
         continue;
       }
-      const lack = Object.keys(q.in).find((r) => has(b.stock, r) < q.in[r]), full = Object.keys(q.out).find((r) => r !== "sludge" && has(b.stock, r) >= OUT_CAP);
+      const foul = tainted(s, b);
+      const lack = Object.keys(q.in).find((r) => has(b.stock, r) < q.in[r]), full = Object.keys(q.out).find((r) => r !== "sludge" && has(b.stock, r) >= OUT_CAP || foul && has(b.stock, "tainted") >= OUT_CAP);
       const labor = !k2.slots ? 1 : b.staff ? 0.35 + 0.65 * Math.min(1, b.present / k2.slots) : 0, light2 = b.recipe === 1 && b.kind === "bakery" || !k2.power ? 1 : b.power;
       b.why = depthAt(s, b) > WET ? "Inundado" : b.spore ? "Esporas" : lack ? `Falta ${RES_INFO[lack].name.toLowerCase()}` : full ? `Lleno de ${RES_INFO[full].name.toLowerCase()}` : light2 < 0.15 ? "Sin luz" : labor === 0 ? "Sin nadie" : "";
       if (b.why) {
@@ -1852,7 +1992,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
       let e = labor * light2 * TIERS[b.tier].eff * b.throttle * slow(b.id);
       if (PIPED.has(b.kind)) e *= 0.45 + 0.55 * pressure(s, b);
-      if (b.kind === "greenhouse") e *= season2.growth * (1 + SOIL * soil(s, b.x, b.y, b.w, b.h));
+      if (b.kind === "greenhouse") e *= season2.growth * harvest(s, b);
       if (b.kind === "pump") e *= waterOf(s, b);
       e *= b.kind === "greenhouse" ? rule(s, "farm") : b.kind === "pump" || b.kind === "purifier" ? rule(s, "water") : k2.group === "Industria" || b.kind === "armory" ? rule(s, "industry") : 1;
       e *= twist(b, "make");
@@ -1861,11 +2001,12 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       if (b.cycle < 1) continue;
       b.cycle -= 1;
       for (const r of Object.keys(q.in)) use(s, b.stock, r, q.in[r]);
-      for (const r of Object.keys(q.out)) make(s, b.stock, r, q.out[r]);
+      for (const r of Object.keys(q.out)) make(s, b.stock, foul && r === "biomass" ? "tainted" : r, q.out[r]);
       const top = Object.keys(q.out)[0];
       if (top && ["concrete", "meals", "parts", "cells", "medkits", "ammo"].includes(top)) float(s, b.x + b.w / 2, b.y, `+${q.out[top]} ${RES_INFO[top].name}`, "good");
       if (has(b.stock, "sludge") > 30) {
         use(s, b.stock, "sludge", 10);
+        spoil(s, b, 3, 8);
         float(s, b.x, b.y, "Vierte lodo", "bad");
         say(s, "La depuradora vierte lodo: enferma a la gente. Falta un digestor", "bad", b.x, b.y);
         s.unrest.calm = 0;
@@ -2011,7 +2152,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     var _a3, _b3;
     const k2 = KIND[b.kind], store = b.kind === "pile" || b.kind === "command" || b.kind === "warehouse" || b.kind === "cistern" || b.kind === "dock" && !feeds(s, b, r);
     if (b.kind === "cistern" && r !== "water") return 0;
-    if (b.tier === 0 || b.mode === "quarantine" || !store && !produces(b, r) && !gives(b, r)) return 0;
+    if (b.tier === 0 || b.mode === "quarantine" || !store && !produces(b, r) && !gives(b, r) && !(r === "tainted" && b.kind === "greenhouse")) return 0;
     return has(b.stock, r) - ((_a3 = bk.out.get(key3(b.id, r))) != null ? _a3 : 0) - b.floor - (((_b3 = k2.sells) == null ? void 0 : _b3.includes(r)) ? 8 : 0) - (b.kind === "dock" && ships(s, b, r) ? Math.min(has(b.stock, r), asked(s, b, r)) : 0);
   }
   var far2 = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -2385,6 +2526,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   function stain(s, i, what) {
     if (isWater(s, i) || s.wall[i]) return;
     s.stain[i] = what;
+    if (what === 1) s.foul[i] = 80;
     D(s).dirty.add(i);
   }
   function dwell(s) {
@@ -2558,15 +2700,15 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       var _a3, _b3, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
       this.id++;
       const { u, v, w, d, c } = s, r = Math.min((_a3 = s.r) != null ? _a3 : 0, w / 2, d / 2), worn = (_b3 = s.worn) != null ? _b3 : 0, sd = this.id * 13;
-      const inside2 = (_c = s.ins) != null ? _c : (a, b) => {
+      const inside3 = (_c = s.ins) != null ? _c : (a, b) => {
         if (a < 0 || b < 0 || a >= w || b >= d) return false;
         const x = Math.max(r - a - 0.5, a + 0.5 - (w - r), 0), y = Math.max(r - b - 0.5, b + 0.5 - (d - r), 0);
         return x * x + y * y <= r * r + 0.3;
       };
       for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) {
-        if (!inside2(a, b)) continue;
-        const top = Math.round(s.z + s.h + ((_e = (_d = s.rise) == null ? void 0 : _d.call(s, a, b)) != null ? _e : 0)), base2 = s.thin !== void 0 ? top - s.thin : s.z, right = !inside2(a + 1, b), left3 = !inside2(a, b + 1);
-        const rim = right || left3 || !inside2(a - 1, b) || !inside2(a, b - 1);
+        if (!inside3(a, b)) continue;
+        const top = Math.round(s.z + s.h + ((_e = (_d = s.rise) == null ? void 0 : _d.call(s, a, b)) != null ? _e : 0)), base2 = s.thin !== void 0 ? top - s.thin : s.z, right = !inside3(a + 1, b), left3 = !inside3(a, b + 1);
+        const rim = right || left3 || !inside3(a - 1, b) || !inside3(a, b - 1);
         if (this.iso) {
           const x = u + a - v - b, y = Math.floor((u + a + v + b) / 2), k2 = u + a + v + b;
           if (right || left3) {
@@ -2823,6 +2965,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       zone: new Uint8Array(n),
       traffic: new Float32Array(n),
       life: new Uint8Array(n),
+      rich: new Uint8Array(n),
+      foul: new Uint8Array(n),
       green: 0,
       chapter: 0,
       tend: true,
@@ -2935,11 +3079,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       const { x, y } = TOWNS[kind], { w, h } = KIND[kind], cx = x + w / 2 - 0.5, cy = y + h / 2 - 1.2;
       for (let v = y - 8; v < y + h + 6; v++) for (let u = x - 6; u < x + w + 6; u++) {
         const i = at(u, v), d = Math.hypot((u - cx) / (w / 2 + 2.6), (v - cy) / (h / 2 + 2.6)) + (noise2(u / 3, v / 3, s.seed % 997 + 31) - 0.5) * 0.55, own2 = u >= x && u < x + w && v >= y && v < y + h;
-        const quay = v >= y + h && u >= x - 1 && u <= x + w, land3 = own2 || d < 1 && !quay, e = !land3 ? 0 : own2 ? 1 : kind === "lighthouse" && d < 0.72 && v < y ? 3 : 1;
-        s.ground[i] = !land3 ? SEA : own2 ? 1 : e > 1 || kind === "lighthouse" && d < 0.85 ? ROCK : kind === "wreck" ? noise2(u / 2, v / 2, 41) > 0.66 ? ROCK : 1 : d < 0.62 ? 0 : 1;
+        const quay = v >= y + h && u >= x - 1 && u <= x + w, land4 = own2 || d < 1 && !quay, e = !land4 ? 0 : own2 ? 1 : kind === "lighthouse" && d < 0.72 && v < y ? 3 : 1;
+        s.ground[i] = !land4 ? SEA : own2 ? 1 : e > 1 || kind === "lighthouse" && d < 0.85 ? ROCK : kind === "wreck" ? noise2(u / 2, v / 2, 41) > 0.66 ? ROCK : 1 : d < 0.62 ? 0 : 1;
         s.elev[i] = e;
         s.road[i] = s.wall[i] = 0;
-        s.tree[i] = land3 && !own2 && s.ground[i] !== 1 && (u < x || v < y || s.ground[i] === ROCK) && hash(u, v, 23) < 0.45 ? 1 + Math.floor(hash(u, v, 4) * 9) : 0;
+        s.tree[i] = land4 && !own2 && s.ground[i] !== 1 && (u < x || v < y || s.ground[i] === ROCK) && hash(u, v, 23) < 0.45 ? 1 + Math.floor(hash(u, v, 4) * 9) : 0;
       }
       const b = place(s, kind, x, y, 2);
       s.towns.push({ id: b.id, kind, trust: 40, folk: 14, owed: 0, stock: Object.fromEntries(Object.entries(TOWNS[kind].gives).map(([r, n]) => [r, n * 1.5])), want: { ...TOWNS[kind].wants }, ask: null, helped: -9999, traded: 0 });
@@ -3047,7 +3191,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         s.tree[i] = 0;
       }
     };
-    const land3 = (x, y, e) => {
+    const land4 = (x, y, e) => {
       const i = at(x, y);
       if (!isWater(s, i)) s.elev[i] = e;
     };
@@ -3058,16 +3202,16 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     road(84, 46, 84, 66);
     road(51, 58, 51, 72);
     road(73, 58, 73, 61);
-    for (let y = 75; y <= 84; y++) for (let x = 60; x <= 64; x++) land3(x, y, 8);
-    for (let y = 22; y < 40; y++) for (let x = 60; x <= 64; x++) land3(x, y, 8);
-    for (let x = 62; x <= 80; x++) for (let y = 83; y <= 86; y++) if (y === 84 || Math.abs(s.elev[at(x, y)] - s.elev[at(x, 84)]) < 9) land3(x, y, Math.max(1, x < 66 ? 8 : 8 - Math.floor((x - 64) / 2)));
+    for (let y = 75; y <= 84; y++) for (let x = 60; x <= 64; x++) land4(x, y, 8);
+    for (let y = 22; y < 40; y++) for (let x = 60; x <= 64; x++) land4(x, y, 8);
+    for (let x = 62; x <= 80; x++) for (let y = 83; y <= 86; y++) if (y === 84 || Math.abs(s.elev[at(x, y)] - s.elev[at(x, 84)]) < 9) land4(x, y, Math.max(1, x < 66 ? 8 : 8 - Math.floor((x - 64) / 2)));
     for (let y = 84; y <= 95; y++) for (let x = 78; x <= 83; x++) {
-      land3(x, y, 1);
+      land4(x, y, 1);
       if (s.ground[at(x, y)] !== SEA) s.tree[at(x, y)] = 0;
     }
     for (let y = 75; y <= 84; y++) for (let x = 80; x <= 84; x++) {
       if (s.ground[at(x, y)] === SEA) s.ground[at(x, y)] = 1;
-      land3(x, y, 1);
+      land4(x, y, 1);
     }
     road(62, 84, 80, 84);
     road(80, 84, 80, 98);
@@ -3158,6 +3302,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     for (const [x, y] of [[63, 58], [76, 58]]) s.carts.push({ id: s.id++, x, y, path: [], face: 1, moving: false, carry: null, task: null, charge: 70 + int(s, 30), charging: false });
     rig(s);
     firstLife(s);
+    firstSoil(s);
     return s;
   }
   var gaps = (s) => GAPS.filter((i) => !s.wall[i]).length;
@@ -3181,7 +3326,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     for (let i = N + 1; i < N * N - N - 1; i++) {
       if (!grows(s, i)) continue;
       all++;
-      const v = was[i] & 7, own2 = was[i] & RENTED, h = hash(i, beat, 61), wet2 = d[i] <= DAMP && !low5 ? 1.7 : 1;
+      const v = was[i] & 7, own2 = was[i] & RENTED, h = hash(i, beat, 61), wet2 = (d[i] <= DAMP && !low5 ? 1.7 : 1) * (0.45 + s.rich[i] / 100) * (s.foul[i] > DIRTY ? 0.15 : 1);
       if (s.flood[i] > 0.1 && v < SEED) set(s, i, SEED, own2);
       else if (v < 4) {
         let n = 0, r = 0;
@@ -3194,7 +3339,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         }
         const p = v === SEED ? pace * wet2 * (1.5 + n) : v < SEED ? pace * wet2 * n * 0.9 : pace * wet2 * (n === 4 ? 0.12 : 0);
         if (h < p) set(s, i, v + 1, v >= SEED ? own2 : r * 2 > n ? RENTED : 0);
-        else if (q === 1 && v === SEED && n < 2 && wet2 === 1 && h > 0.975) set(s, i, 1, own2);
+        else if (q === 1 && v === SEED && n < 2 && (d[i] > DAMP || low5) && h > 0.975) set(s, i, 1, own2);
       }
       if (v === 4 && !s.tree[i] && !s.road[i] && !D(s).occ[i] && !inn(i) && h > 0.996 && !s.zone[i]) {
         s.tree[i] = 1 + Math.floor(hash(i, 3, 4) * 9);
@@ -4218,10 +4363,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     say(s, `Baja una riada: llega en ${hours(wait)}`, "bad", 42, 52);
   }
   function river(s) {
-    for (const i of water(s)) if (s.ground[i] === 0 && !s.road[i] && noise2(X(i) / 4, Y(i) / 4, s.seed % 53) > 0.56) {
-      s.ground[i] = FERTILE;
-      D(s).dirty.add(i);
-    }
+    for (const i of water(s)) if (s.ground[i] === 0 && !s.road[i] && noise2(X(i) / 4, Y(i) / 4, s.seed % 53) > 0.56) silt(s, i);
     const g2 = s.surge;
     if (g2 && s.tick === g2.from) {
       mark(s, "surge", "Entra una riada", "bad", lately(s, ["storm"], 1), 40, 52);
@@ -4238,9 +4380,6 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     if (c.gate[0] === 2 && c.level[0] > 5) {
       for (const b of s.buildings) if (has(b.stock, "sludge") > 0) use(s, b.stock, "sludge", 0.35);
     }
-    for (const b of s.buildings) if (b.kind === "greenhouse" && b.eff > 0) {
-      for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (s.ground[at(x, y)] === FERTILE && next(s) < 30 / DAY / 9) s.ground[at(x, y)] = 0;
-    }
     if (!pools(s).length && c.level.every((v) => v <= 100)) return;
     for (const b of s.buildings) {
       const d = depthAt(s, b);
@@ -4252,8 +4391,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       if (b.kind === "greenhouse") {
         b.cycle = 0;
         let n = 0;
-        for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (s.ground[at(x, y)] !== FERTILE && next(s) < 0.2) {
-          s.ground[at(x, y)] = FERTILE;
+        for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (s.rich[at(x, y)] < 80 && next(s) < 0.2) {
+          silt(s, at(x, y));
           n++;
         }
         if (n) float(s, b.x, b.y, "Deja limo", "good");
@@ -4837,6 +4976,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     if (d) add3({ id: `turn${odd.id}${d.id}`, urg: d.good ? 47 : 58.3, text: `Hay ${d.one} en ${the(odd.kind)}`, do: "Decidir", see: odd.id });
     const soon_ = s.buildings.find((b) => turning(b) && !turning(b).good);
     if (soon_) add3({ id: `sign${soon_.id}${soon_.drift.id}`, urg: 46.5, text: `${turning(soon_).sign} en ${the(soon_.kind)}`, do: "Ver por qué", see: soon_.id });
+    const ask = asking(s);
+    if (ask.length) {
+      const bad = ask.filter((b) => suits(s, b).foul < 0), weak2 = ask.filter((b) => suits(s, b).id === "beans"), l2 = bad.length ? bad : weak2.length ? weak2 : ask, n = l2.length, c = suits(s, l2[0]), some2 = n === 1 ? "Un campo" : `${n} campos`;
+      add3({ id: `sow${c.id}${n}`, urg: bad.length ? 61 : weak2.length ? 58.8 : 47, text: bad.length ? `${some2} con la tierra sucia: pronto no se podrá comer` : weak2.length ? `${some2} con la tierra agotada: ${n === 1 ? "da" : "dan"} casi un tercio menos` : `${some2} ya ${n === 1 ? "puede" : "pueden"} dar más: la tierra está fuerte`, do: `Sembrar ${c.name.toLowerCase()}`, order: "sow", see: l2[0].id });
+    }
     const dirty = total(s, "tainted");
     if (dirty > 14 && !count(s, "digester")) add3({ id: "tainted", urg: 45, text: `Hay ${Math.round(dirty)} de biomasa contaminada y nadie la limpia`, do: "Digestor", build: "digester" });
     if (s.unrest.stage >= 1) add3({ id: "unrest", urg: 40 + s.unrest.stage * 12, text: `${UNREST[s.unrest.stage].name}: ${UNREST[s.unrest.stage].text.toLowerCase()}`, do: "Qué les pasa", panel: "people" });
@@ -5008,6 +5152,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       else if (t.order === "open") {
         for (let i = 0; i < s.gate.length; i++) if (s.gate[i]) s.gate[i] = 1;
       } else if ((_a3 = t.order) == null ? void 0 : _a3.startsWith("set")) turnTo(s, t.order);
+      else if (t.order === "sow") sowAll(s);
       if (t.id.startsWith("turn")) {
         const b = get(s, t.see);
         if (b && (((_b3 = turned(b)) == null ? void 0 : _b3.good) || cure(s, b))) embrace(s, b);
@@ -5086,11 +5231,11 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       D(r).dirty.add(i);
     }
     for (const [x, y] of [[50, 41], [70, 41], [50, 72], [78, 72]]) if (!cannotPlace(r, "tower", x, y)) make(r, place(r, "tower", x, y, 2).stock, "ammo", 10);
-    const soil2 = r.buildings.filter((b) => b.kind === "greenhouse")[1];
-    if (soil2) {
-      for (const q of Object.keys(soil2.stock)) use(r, soil2.stock, q, 99);
-      unregister(r, soil2);
-      r.buildings.splice(r.buildings.indexOf(soil2), 1);
+    const soil = r.buildings.filter((b) => b.kind === "greenhouse")[1];
+    if (soil) {
+      for (const q of Object.keys(soil.stock)) use(r, soil.stock, q, 99);
+      unregister(r, soil);
+      r.buildings.splice(r.buildings.indexOf(soil), 1);
     }
     r.settle = r.tick;
     const g2 = r.buildings.filter((b) => b.kind === "pump")[0];
@@ -6796,6 +6941,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     if (t % 30 === 15) rumors(s);
     if (t % 150 === 75) drifts(s);
+    if (t % 150 === 0) soils(s);
     if (s.towns.length) {
       if (t % 60 === 0) grow(s);
       if (t % 120 === 60) tend(s);
@@ -7130,7 +7276,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     }
     return "";
   }
-  var ARRAYS = ["elev", "ground", "tree", "road", "wall", "gate", "zone", "life"];
+  var ARRAYS = ["elev", "ground", "tree", "road", "wall", "gate", "zone", "life", "rich", "foul"];
   var pack = (a) => {
     const o = [];
     for (let i = 0; i < a.length; ) {
@@ -7177,7 +7323,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     return s;
   }
   function wake2(o) {
-    var _a3, _b3, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E, _F, _G, _H, _I, _J;
+    var _a3, _b3, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E, _F, _G, _H, _I, _J, _K;
     if ((o == null ? void 0 : o.v) !== 1 || !Array.isArray(o.elev) || !Array.isArray(o.citizens)) throw new Error("Esto no es una partida de Dique");
     for (const k2 of ARRAYS) if (o[k2]) o[k2] = unpack(o[k2]);
     o.wallHp = dense(o.wallHp);
@@ -7231,6 +7377,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     (_H = o.free) != null ? _H : o.free = false;
     (_I = o.corp) != null ? _I : o.corp = null;
     if (!o.life) firstLife(o);
+    if (!o.rich) {
+      (_J = o.stain) != null ? _J : o.stain = {};
+      firstSoil(o);
+    }
     if (!o.buildings.some((b) => b.kind === "platform")) rig(o);
     if (!o.wild) {
       o.wild = { ...fresh(), n: Math.floor(o.tick / DAY / 3.2) };
@@ -7238,7 +7388,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       o.foes = [];
       o.wave = null;
     }
-    (_J = o.stain) != null ? _J : o.stain = {};
+    (_K = o.stain) != null ? _K : o.stain = {};
     if (!o.scars) {
       o.scars = [];
       recall(o);
@@ -7444,7 +7594,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   var CLIFF = [rgb("#4F4C49"), rgb("#6C6862"), rgb("#88837B"), rgb("#A39D92")];
   var STONE3 = rgb("#BDB8AA");
   var PLANK = rgb("#A47747");
-  var SOIL2 = rgb("#8A6442");
+  var SOIL = rgb("#8A6442");
   var SHOAL = rgb("#62CBC8");
   var MID = rgb("#33A3B2");
   var DEEP = rgb("#20809A");
@@ -7584,7 +7734,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         if (L === 2 && k2 !== ROCK && k2 !== RUINS && k2 !== 1 && noise2(U / 4, V / 4, 24) > 0.53) return bare2[1][h > 0.5 ? 2 : 1];
         if (k2 === FERTILE && flat2) {
           const q = V % 5;
-          return q < 2 ? shade2(SOIL2, 0.8) : q === 3 && U % 4 < 2 && season2 < 3 ? grass[h > 0.5 ? 3 : 1] : SOIL2;
+          return q < 2 ? shade2(SOIL, 0.8) : q === 3 && U % 4 < 2 && season2 < 3 ? grass[h > 0.5 ? 3 : 1] : SOIL;
         }
         if (k2 === ROCK) {
           const f2 = noise2(U / 5, V / 5, 6);
@@ -7609,13 +7759,13 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
           dot2(x * 16 - 8 + u, y * 16 - 8 + v, E(n[1]) < e && u === 15 || E(n[2]) < e && v === 15 ? pack2(CLIFF[0]) : E(n[3]) > e + 1 && u < 4 || E(n[0]) > e + 1 && v < 4 ? pack2(shade2(color(u, v), 0.72)) : q);
           continue;
         }
-        const z = r && r < 4 ? slope(s, x, y, (u - 7.5) / 16, (v - 7.5) / 16) : e, X2 = (x - y) * 16 + u - v, Y2 = (x + y) * 8 - 8 + (u + v >> 1) - Math.round(z * LIFT);
+        const z = r && r < 4 ? slope(s, x, y, (u - 7.5) / 16, (v - 7.5) / 16) : e, X2 = (x - y) * 16 + u - v, Y3 = (x + y) * 8 - 8 + (u + v >> 1) - Math.round(z * LIFT);
         const dark2 = !wet2 && (E(n[3]) > e + 1 && u < 3 || E(n[0]) > e + 1 && v < 3) ? pack2(shade2(color(u, v), 0.72)) : q;
-        dot2(X2, Y2, dark2);
-        dot2(X2 + 1, Y2, dark2);
+        dot2(X2, Y3, dark2);
+        dot2(X2 + 1, Y3, dark2);
         if (z !== e) {
-          dot2(X2, Y2 + 1, dark2);
-          dot2(X2 + 1, Y2 + 1, dark2);
+          dot2(X2, Y3 + 1, dark2);
+          dot2(X2 + 1, Y3 + 1, dark2);
         }
       }
       if (!iso) continue;
@@ -7624,7 +7774,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         if (j < 0 || drop3 <= 0) continue;
         const fall3 = wet2 && s.ground[j] >= CANAL && e === 0, built = k2 === PAVE || r === 4 || (k2 === CANAL || s.ground[j] === CANAL) && !fall3, base2 = (right ? y : x) * 16;
         for (let a = 0; a < 16; a++) {
-          const u = right ? 15 : a, v = right ? a : 15, zz = r && r < 4 ? Math.round((slope(s, x, y, (u - 7.5) / 16, (v - 7.5) / 16) - e) * LIFT) : 0, X2 = (x - y) * 16 + u - v, Y2 = (x + y) * 8 - 8 + (u + v >> 1) - e * LIFT + 1, A = base2 + a, lip = k2 === 1 ? 0 : 2 + Math.floor(hash(A >> 1, i, 3) * 5);
+          const u = right ? 15 : a, v = right ? a : 15, zz = r && r < 4 ? Math.round((slope(s, x, y, (u - 7.5) / 16, (v - 7.5) / 16) - e) * LIFT) : 0, X2 = (x - y) * 16 + u - v, Y3 = (x + y) * 8 - 8 + (u + v >> 1) - e * LIFT + 1, A = base2 + a, lip = k2 === 1 ? 0 : 2 + Math.floor(hash(A >> 1, i, 3) * 5);
           for (let d = -zz; d < drop3; d++) {
             let q;
             if (both2) q = DIRT[1];
@@ -7656,8 +7806,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
               if (d < lip + 3) q = shade2(q, 0.72);
             }
             const w = pack2(q);
-            dot2(X2, Y2 + d, w);
-            dot2(X2 + 1, Y2 + d, w);
+            dot2(X2, Y3 + d, w);
+            dot2(X2 + 1, Y3 + d, w);
           }
         }
       }
@@ -7817,6 +7967,24 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     p.add({ u, v, z, w, d, h: 3, c: C.metal, r: 1, top: (a, b) => a < 1 || b < 1 || a > w - 2 || b > d - 2 ? shade2(C.metal, 1.3) : b % 5 < 2 ? shade2(C.soil, 0.8) : C.soil });
     for (let b = 3; b < d - 2; b += 5) for (let a = 3; a < w - 1; a += 4) p.leaves(u + a, v + b, z + 4, 2.4 + p.rnd() * 0.8);
   }
+  var LEAF2 = { potato: ["#3F6B34", "#557F3C", "#6B9447", "#86A85A"].map(rgb), beans: ["#5B9A4B", "#74B45C", "#92CB74", "#B4E08F"].map(rgb), sunflower: ["#4C7A35", "#5F8F3E", "#76A64A", "#8DB85A"].map(rgb) };
+  function beds2(p, u, v, z, w, d, { full = 0.7, crop = "", foul = false }) {
+    const base2 = full > 0.8 ? shade2(C.soil, 0.75) : full > 0.5 ? C.soil : full > 0.2 ? rgb("#A9865A") : rgb("#CDB083"), bad = rgb("#8A4D9C");
+    p.add({ u, v, z, w, d, h: 3, c: C.metal, r: 1, top: (a, b) => a < 1 || b < 1 || a > w - 2 || b > d - 2 ? shade2(C.metal, 1.3) : foul && (a * 7 + b * 5) % 11 < 4 ? bad : full < 0.5 && (a * 3 + b * 7) % 17 === 0 ? shade2(base2, 0.7) : b % 5 < 2 ? shade2(base2, 0.8) : base2 });
+    for (let b = 3; b < d - 2; b += 5) for (let a = 3; a < w - 1; a += 4) {
+      const r = p.rnd();
+      if (r > 0.45 + full * 0.75) continue;
+      const x = u + a, y = v + b, size = (1.5 + full + p.rnd() * 0.8) * (crop === "sunflower" ? 0.75 : 1);
+      p.leaves(x, y, z + 4, size, foul ? ["#6B5A4A", "#84705A", "#9C8A66", "#B0A070"].map(rgb) : LEAF2[crop]);
+      if (crop === "potato" && r < 0.4) p.put(x, y, z + 7, rgb("#F4EEF8"));
+      if (crop === "beans") for (let k2 = 0; k2 < 7; k2++) p.put(x, y, z + 4 + k2, k2 % 3 ? rgb("#8E6B3E") : rgb("#E8F2C0"));
+      if (crop === "sunflower") {
+        for (let k2 = 0; k2 < 6; k2++) p.put(x, y, z + 4 + k2, rgb("#5F8F3E"));
+        for (const [i, k2] of [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) p.put(x + i * 0.5, y - i * 0.5, z + 11 + k2, rgb("#F7C62E"));
+        p.put(x, y, z + 11, rgb("#6A3F1E"));
+      }
+    }
+  }
   var crate = (p, u, v, z, s = 6) => p.add({ u, v, z, w: s, d: s, h: s, c: C.wood, side: (a, y, r) => shade2(a === 0 || a === s - 1 || y === 0 || y === s - 1 || a === y ? C.wood2 : C.wood, r ? 0.75 : 1), top: (a, b) => a === 0 || b === 0 || a === s - 1 || b === s - 1 || a === b ? C.wood2 : shade2(C.wood, 1.2) });
   var barrel = (p, u, v, c, z = 0) => p.add({ u, v, z, w: 5, d: 5, h: 7, c, r: 2.5, side: (_a3, y, r) => y === 2 || y === 5 ? shade2(c, r ? 0.5 : 0.7) : null });
   var unit2 = (p, u, v, z = 0, c = C.metal) => {
@@ -7881,10 +8049,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       pipe(p, [[9, 15, 5], [9, 19, 5]], C.water);
       return [a];
     },
-    greenhouse: (p) => {
+    greenhouse: (p, _t, _w, _d, look) => {
       const W = 44, D2 = 26;
       p.add({ u: 2, v: 3, z: 0, w: W, d: D2, h: 5, c: C.white, r: 3, worn: 1, marks: [hazard("L", 4, 0, 10, 2)] });
-      garden(p, 5, 6, 5, W - 6, D2 - 6);
+      beds2(p, 5, 6, 5, W - 6, D2 - 6, look);
       const g2 = rgb("#CFE6DF");
       for (const a of [2, 16, 30, W + 1]) {
         for (const v of [3, D2 + 2]) p.add({ u: a, v, z: 5, w: 1, d: 1, h: 11, c: g2 });
@@ -7903,7 +8071,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       crate(p, 3, 25, 0, 5);
       return [a];
     },
-    cistern: (p, t, _w, _d, full = 0) => {
+    cistern: (p, t, _w, _d, { full = 0 }) => {
       p.add({ u: 1, v: 1, z: 0, w: 30, d: 30, h: 3, c: C.conc, r: 8, worn: 2 });
       const h = 14 + t * 3, top = 3 + (h - 4) * full;
       p.add({ u: 4, v: 3, z: 3, w: 23, d: 23, h, c: C.white, r: 11.5, worn: 1, side: (_a3, z, r) => z === 1 || z === h - 2 ? shade2(C.slate, r ? 0.8 : 1.1) : null });
@@ -8156,8 +8324,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       return [];
     }
   };
-  function building(p, k2, tier, bio2, w, d, mill, drift = "", stage = 0, full = 0.7) {
-    const parts = make2[k2](p, tier, w, d, full), W = w * 16, D2 = d * 16;
+  function building(p, k2, tier, bio2, w, d, mill, drift2 = "", stage = 0, look = { full: 0.7 }) {
+    const parts = make2[k2](p, tier, w, d, look), W = w * 16, D2 = d * 16;
     if (tier === 1) {
       for (let i = 0; i < p.px.length; i += 4) if (p.px[i + 3]) {
         const m2 = p.px[i] * 0.3 + p.px[i + 1] * 0.55 + p.px[i + 2] * 0.15;
@@ -8172,7 +8340,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     if (tier === 4) for (const q of parts) for (let i = 0; i < 4; i++) p.leaves(q.u + p.rnd() * q.w * 0.6, q.v + q.d - 2 - p.rnd() * 5, q.z + q.h + 2, 3.2);
     const m = ROOF_MILL[k2];
     if (m && tier >= 3 && mill) mast(p, m[0], m[1], m[2] - 14, 14);
-    if (stage) grown(p, drift, stage, parts, W, D2);
+    if (stage) grown(p, drift2, stage, parts, W, D2);
     if (k2 !== "dock" && k2 !== "pile" && k2 !== "solar") for (let i = 0; i < W / 9; i++) {
       const f = p.rnd();
       if (p.rnd() > 0.5) p.leaves(f * W, D2 - 3, 1, 2.6 + p.rnd() * (tier === 4 ? 2.4 : 1.4));
@@ -8960,9 +9128,9 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         const q = Math.round(b.site.progress / b.site.work * 4) / 4;
         return sprite(`site${b.w}${b.h}${q}`, v, b.w, b.h, 60, (p) => scaffold(p, b.w, b.h, q));
       }
-      const bio2 = b.tier >= 3 ? Math.round(b.bio / 25) * 25 : 0, up2 = !!b.site, st = turned(b) ? 2 : turning(b) ? 1 : 0, dr = st ? b.drift.id : "", full = b.kind === "cistern" ? Math.round(Math.min(1, has(b.stock, "water") / holds(b)) * 5) / 5 : 0;
-      return sprite(`${b.kind}${b.tier}${bio2}${up2}${b.turned}${dr}${st}${full}`, v, b.w + (b.kind === "dock" ? 1 : 0), b.h, k2.away ? 100 : 72, (p) => {
-        building(b.turned ? turned2(p) : p, b.kind, b.tier, bio2, k2.w, k2.h, v === "iso", dr, st, full);
+      const bio2 = b.tier >= 3 ? Math.round(b.bio / 25) * 25 : 0, up2 = !!b.site, st = turned(b) ? 2 : turning(b) ? 1 : 0, dr = st ? b.drift.id : "", crop = b.kind === "greenhouse" ? cropOf(b).id : "", full = crop ? Math.round(Math.min(1, richOf(s, b) / 80) * 3) / 3 : b.kind === "cistern" ? Math.round(Math.min(1, has(b.stock, "water") / holds(b)) * 5) / 5 : 0, foul = !!crop && foulOf(s, b) > 35;
+      return sprite(`${b.kind}${b.tier}${bio2}${up2}${b.turned}${dr}${st}${full}${crop}${foul}`, v, b.w + (b.kind === "dock" ? 1 : 0), b.h, k2.away ? 100 : 72, (p) => {
+        building(b.turned ? turned2(p) : p, b.kind, b.tier, bio2, k2.w, k2.h, v === "iso", dr, st, { full, crop, foul });
         if (up2) scaffold(p, b.w, b.h, 0.5, false);
       });
     }
@@ -9141,6 +9309,12 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
           if (on(p[0], p[1], 20)) tile3(p[0], p[1], d.color, 0.15 + b.drift.k * 0.45);
         }
       }
+      if (look.overlay === "soil") each((i, x, y) => {
+        if (s.ground[i] >= CANAL || s.ground[i] === ROCK || X(i) >= ABROAD) return;
+        const r = s.rich[i], f = s.foul[i];
+        if (f > 15) tile3(x, y, "#A83FC4", 0.35 + f / 200);
+        else tile3(x, y, r < 35 ? "#D9502E" : r < 50 ? "#F0A040" : r < 66 ? "#D8D36A" : "#3FA34D", r < 50 || r >= 66 ? 0.62 : 0.42);
+      });
       if (look.overlay === "memory") each((i, x, y) => {
         const q = shadeOf(s, i);
         if (q) tile3(x, y, q[0], q[1]);
@@ -9160,7 +9334,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
       marks(g2, s, (i) => project(v, X(i), Y(i), s.elev[i]), tile3, now2, look.still);
       this.foot(s, look, tile3);
-      const rows = iso ? this.rows.iso : this.rows.top, move2 = [], lights = [], row2 = (x, y) => Math.round((iso ? x + y : y) * 2);
+      const rows = iso ? this.rows.iso : this.rows.top, move3 = [], lights = [], row2 = (x, y) => Math.round((iso ? x + y : y) * 2);
       const night = 1 - Math.min(1, sunOf(s) * 2.2), D0 = D(s);
       const stand = (q, x, y) => {
         g2.drawImage(q.img, x - q.ox, y - q.oy);
@@ -9175,7 +9349,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         const suit = angry(c) ? "angry" : c.job === "work" ? "work" : c.job, load4 = c.carry ? RES_INFO[c.carry.res].color : null, step2 = Math.floor(now2 / 130 + c.id) % 4;
         const busy = (c.act === "work" || c.act === "build" || c.act === "fix") && !c.path.length;
         const pose = c.moving && !look.still ? ["a", "b", "c", "b"][step2] : busy ? step2 < 2 ? "work1" : "work2" : c.act === "rest" ? "sit" : "a";
-        move2.push({ r: row2(x, y), f: () => {
+        move3.push({ r: row2(x, y), f: () => {
           var _a4;
           const px = Math.round(p[0]), py = Math.round(p[1]);
           if (iso) {
@@ -9207,7 +9381,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
       const vehicle = (m2, make3, name, load4, dx, dy, lift = 0) => {
         const [x, y] = this.place(s, m2, k2), e = m2.path.length ? Math.abs(X(m2.path[0]) - m2.x) >= Math.abs(Y(m2.path[0]) - m2.y) : true, q = sprite(`${name}${e}${load4}`, v, 3, 3, 30, (P2) => make3(e ? P2 : turned2(P2), load4 ? rgb(RES_INFO[load4].color) : null)), p = project(v, x - (e ? dx : dy) / 16, y - (e ? dy : dx) / 16, this.z(s, x, y) + lift);
-        if (on(p[0], p[1])) move2.push({ r: row2(x, y), f: () => stand(q, Math.round(p[0]), Math.round(p[1]) + (name !== "cart" && !look.still ? Math.round(Math.sin(now2 / 700)) : 0)) });
+        if (on(p[0], p[1])) move3.push({ r: row2(x, y), f: () => stand(q, Math.round(p[0]), Math.round(p[1]) + (name !== "cart" && !look.still ? Math.round(Math.sin(now2 / 700)) : 0)) });
       };
       const walkers = (m2, suit, n) => {
         const [x, y] = this.place(s, m2, k2);
@@ -9215,7 +9389,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
           const u = x + i % 2 * 0.7 - 0.3, w = y + Math.floor(i / 2) * 0.7 - i % 2 * 0.4, p = project(v, u, w, this.z(s, x, y));
           if (!on(p[0], p[1], 16)) continue;
           const pose = m2.moving && !look.still ? ["a", "b", "c", "b"][Math.floor(now2 / 130 + i * 2) % 4] : "a", load4 = "bag" in m2 && Object.keys(m2.bag).length ? "#E0A85A" : null;
-          move2.push({ r: row2(u, w), f: () => {
+          move3.push({ r: row2(u, w), f: () => {
             if (iso) g2.drawImage(figure(suit, pose, m2.face, load4, false), Math.round(p[0]) - FIG.ox, Math.round(p[1]) - FIG.oy);
             else g2.drawImage(crown(suit, m2.face, load4), Math.round(p[0]) - 8, Math.round(p[1]) - 6);
           } });
@@ -9232,32 +9406,32 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       for (const c of s.skiffs) vehicle(c, skiff, "skiff", Object.keys(c.bag)[0], 13, 5);
       for (const f of s.foes) {
         const [x, y] = this.place(s, f, k2), p = project(v, x, y, this.z(s, x, y));
-        if (on(p[0], p[1])) move2.push({ r: row2(x, y), f: () => foe(g2, f, Math.round(p[0]), Math.round(p[1]), v, now2, look.still) });
+        if (on(p[0], p[1])) move3.push({ r: row2(x, y), f: () => foe(g2, f, Math.round(p[0]), Math.round(p[1]), v, now2, look.still) });
       }
       REACH.forEach((q, r) => {
         const x = q.edge, y = 52, p = project(v, x - 0.5, y - 1.5, q.e);
-        if (on(p[0], p[1], 70)) move2.push({ r: row2(x, y + 1), f: () => stand(sprite(`sluice${s.canal.gate[r]}`, v, 1, 3, 60, (P2) => sluice(P2, s.canal.gate[r])), p[0], p[1]) });
+        if (on(p[0], p[1], 70)) move3.push({ r: row2(x, y + 1), f: () => stand(sprite(`sluice${s.canal.gate[r]}`, v, 1, 3, 60, (P2) => sluice(P2, s.canal.gate[r])), p[0], p[1]) });
       });
       for (const c of coming(s)) {
         const i = c.side === 3 ? -1 : front(s, c);
         if (i >= 0) {
           const p = project(v, X(i), Y(i), s.elev[i]);
-          if (on(p[0], p[1], 90)) move2.push({ r: row2(X(i), Y(i)) + 3, f: () => haze(g2, c, p[0], p[1], now2, look.still) });
+          if (on(p[0], p[1], 90)) move3.push({ r: row2(X(i), Y(i)) + 3, f: () => haze(g2, c, p[0], p[1], now2, look.still) });
         }
       }
       for (const q of s.fallen) {
         const p = project(v, q.x - 0.5, q.y - 0.5, s.elev[at(q.x, q.y)]);
-        if (on(p[0], p[1], 90)) move2.push({ r: row2(q.x, q.y), f: () => stand(sprite(`rubble${q.w}${q.h}`, v, q.w, q.h, 24, (P2) => rubble(P2, q.w, q.h)), p[0], p[1]) });
+        if (on(p[0], p[1], 90)) move3.push({ r: row2(q.x, q.y), f: () => stand(sprite(`rubble${q.w}${q.h}`, v, q.w, q.h, 24, (P2) => rubble(P2, q.w, q.h)), p[0], p[1]) });
       }
       for (const q of s.scars) if (q.stone !== void 0) {
         const i = q.stone, p = project(v, X(i) - 0.5, Y(i) - 0.5, s.elev[i]);
-        if (on(p[0], p[1], 40)) move2.push({ r: row2(X(i), Y(i)), f: () => stand(sprite("stele", v, 1, 1, 40, stele), p[0], p[1]) });
+        if (on(p[0], p[1], 40)) move3.push({ r: row2(X(i), Y(i)), f: () => stand(sprite("stele", v, 1, 1, 40, stele), p[0], p[1]) });
       }
       for (const q of s.groups) {
         const x = X(q.site), y = Y(q.site), p = project(v, x, y, s.elev[q.site]);
-        if (on(p[0], p[1], 40)) move2.push({ r: row2(x, y), f: () => this.flag(Math.round(p[0]), Math.round(p[1]), TOPICS[q.topic].color, look.still ? 0 : now2 / 260, 34, 18) });
+        if (on(p[0], p[1], 40)) move3.push({ r: row2(x, y), f: () => this.flag(Math.round(p[0]), Math.round(p[1]), TOPICS[q.topic].color, look.still ? 0 : now2 / 260, 34, 18) });
       }
-      move2.sort((a, b) => a.r - b.r);
+      move3.sort((a, b) => a.r - b.r);
       let m = 0;
       const flash = new Map(impacts.filter((q) => s.tick - q.t < 4).map((q) => [q.i, 1])), sway = look.still ? 0 : now2 / 1e3;
       const mid = row2(cam.x, cam.y), reach2 = iso ? Math.ceil(cam.h / Z / 8) * 2 + 70 : Math.ceil(cam.h / Z / 16) * 2 + 12;
@@ -9318,7 +9492,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
             }
           }
         }
-        while (m < move2.length && move2[m].r <= r) move2[m++].f();
+        while (m < move3.length && move3[m].r <= r) move3[m++].f();
       }
       if ((_d = look.ghost) == null ? void 0 : _d.kind) {
         const i = look.ghost.tiles[0], kd = KIND[look.ghost.kind], q = sprite(`${look.ghost.kind}20false${look.ghost.turned}`, v, 4, 4, 72, (P2) => building(look.ghost.turned ? turned2(P2) : P2, look.ghost.kind, 2, 0, kd.w, kd.h, false)), p = project(v, X(i) - 0.5, Y(i) - 0.5, s.elev[i]);
@@ -9360,12 +9534,15 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       }
       this.words(s, k2);
       this.counts(s, look.pick);
-      if (look.overlay === "memory" || look.overlay === "drift") {
+      if (look.overlay === "memory" || look.overlay === "drift" || look.overlay === "soil") {
         g2.setTransform(1, 0, 0, 1, 0, 0);
         g2.font = `700 ${14 * this.dpr}px ui-sans-serif, system-ui, sans-serif`;
         g2.textAlign = "center";
         g2.textBaseline = "middle";
-        this.named = plates(g2, look.overlay === "memory" ? scars(s).map((q) => {
+        this.named = plates(g2, look.overlay === "soil" ? s.buildings.filter(isField).map((b) => {
+          const c = cropOf(b), f = foulOf(s, b);
+          return { name: f > 35 ? `${c.name}, sucia` : `${c.name} ${Math.round(richOf(s, b))} %`, color: f > 35 ? "#E2A5F2" : c.color, at: this.banner(s, at(b.x, b.y)), type: "building", id: b.id };
+        }) : look.overlay === "memory" ? scars(s).map((q) => {
           var _a4;
           return { name: q.name, color: TINT[q.kind], at: this.banner(s, (_a4 = q.stone) != null ? _a4 : at(Math.round(q.x), Math.round(q.y))), type: "scar", id: q.id };
         }) : s.buildings.filter((b) => turned(b) || turning(b)).sort((a, b) => +!!turned(b) - +!!turned(a)).map((b) => {
@@ -9692,9 +9869,9 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     return `<button data-a="${act}"${o.v !== void 0 ? ` data-v="${esc(String(o.v))}"` : ""} class="${o.on ? "on " : ""}${(_a3 = o.kind) != null ? _a3 : ""}"${o.on !== void 0 ? ` aria-pressed="${o.on}"` : ""}${o.off ? " disabled" : ""}${o.title ? ` title="${esc(o.title)}"` : ""}>${label}</button>`;
   };
   var choice = (act, list2, on, label) => `<div class="seg" role="group" aria-label="${esc(label)}">${list2.map((t, i) => button(act, t, { v: i, on: i === on })).join("")}</div>`;
-  var slider = (act, label, v, lo, hi, step2, show, hint = "") => `<label class="sl"><span>${label}<b>${show}</b></span><input type="range" data-a="${act}" min="${lo}" max="${hi}" step="${step2}" value="${v}" aria-label="${esc(label)}">${hint ? `<small>${hint}</small>` : ""}</label>`;
+  var slider = (act, label, v, lo, hi, step2, show2, hint = "") => `<label class="sl"><span>${label}<b>${show2}</b></span><input type="range" data-a="${act}" min="${lo}" max="${hi}" step="${step2}" value="${v}" aria-label="${esc(label)}">${hint ? `<small>${hint}</small>` : ""}</label>`;
   var stepper = (act, label, n, hint) => `<div class="st"><span>${label}<small>${hint}</small></span>${button(act, "−", { v: -1, title: `Menos: ${label}` })}<b>${n}</b>${button(act, "+", { v: 1, title: `Más: ${label}` })}</div>`;
-  var bar = (label, v, bad, show = pct2(v)) => `<div class="bar${bad ? " bad" : ""}"><span>${label}<b>${show}</b></span><i><i style="width:${Math.max(0, Math.min(100, v * 100))}%"></i></i></div>`;
+  var bar = (label, v, bad, show2 = pct2(v)) => `<div class="bar${bad ? " bad" : ""}"><span>${label}<b>${show2}</b></span><i><i style="width:${Math.max(0, Math.min(100, v * 100))}%"></i></i></div>`;
   var head2 = (t, sub = "") => `<header><div><h2>${t}</h2>${sub ? `<p>${sub}</p>` : ""}</div>${button("close", "✕", { title: "Cerrar" })}</header>`;
   var part2 = (t, body) => `<section><h3>${t}</h3>${body}</section>`;
   var P = {
@@ -9746,6 +9923,37 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     return `style="--tone:${(_a3 = TONE[k2]) != null ? _a3 : "#F6C95B"}"`;
   };
   var tile = (act, v, name, call = false) => `<button data-a="${act}" data-v="${v}" ${tone2(v)} class="${call ? "call" : ""}">${icon(v === "valley" ? "leaf" : v)}${name}</button>`;
+
+  // src/ui/soil.ts
+  var sign = (n) => `${n > 0 ? "+" : "−"}${num(Math.abs(n), Math.abs(n) < 9.5 ? 1 : 0)}`;
+  function heading(r, d) {
+    if (d < -0.6 && r > WEAK) return `Se cansa: en ${hours((r - WEAK) / -d)} estará agotada`;
+    if (d < -0.6) return "Está agotada y sigue bajando";
+    if (d > 0.6 && r < 65) return `Se recupera: en ${hours((65 - r) / d)} estará fuerte`;
+    return d > 0.6 ? "Va a más" : "Se mantiene así";
+  }
+  function field(s, b) {
+    if (!isField(b)) return "";
+    const now2 = cropOf(b), r = richOf(s, b), f = foulOf(s, b), l = around2(s, b), d = drift(l), law = active(s, "fallow"), want = suits(s, b);
+    const list2 = CROPS.map((c) => {
+      const e = drift(around2(s, b, c));
+      return `<button data-a="sow" data-v="${b.id}:${c.id}" class="crop ${c === now2 ? "on" : ""}" aria-pressed="${c === now2}" ${law ? "disabled" : ""}><i class="dot" style="background:${c.color}"></i><span><b>${c.name}</b><small>${c.text}</small></span><em>${pct2(c.gives)}<small class="${c.foul < 0 || e.rich >= -0.6 ? "pos" : "neg"}">${c.foul < 0 ? "limpia" : e.rich < -0.6 ? "cansa" : "repone"}</small></em></button>`;
+    }).join("");
+    return part2("La tierra", bar("Fuerza", r / 100, r < WEAK) + (f >= 3 ? bar("Suciedad", f / 100, f > WEAK) : "") + `<p>${heading(r, d.rich)}. Cosecha al ${pct2(harvest(s, b))}${sprouting(s, b) ? ": está brotando" : ""}.</p>${f > DIRTY ? '<p class="neg">Lo que sale está contaminado. Hay que pasarlo por el digestor.</p>' : f > 10 && d.foul > 0.6 ? `<p class="neg">Se ensucia: en ${hours((DIRTY - f) / d.foul)} no se podrá comer.</p>` : ""}`) + part2("Qué se siembra", `${law ? '<p class="dim">Con la ley del descanso, eligen solos lo que pide la tierra.</p>' : want !== now2 ? `<p>La tierra pide <b>${want.name.toLowerCase()}</b>.</p>` : ""}<div class="crops">${list2}</div><p class="dim">Al cambiar, tarda unas 7 horas en brotar.</p>`) + part2("Qué le afecta <small>puntos al día</small>", `<ul class="list">${l.map((q) => `<li class="${q.see ? "" : "flat"}">${q.see ? `<button data-a="see" data-v="${q.see}">` : ""}<span>${q.text}</span><b>${Math.abs(q.rich) > 0.05 ? `<span class="${q.rich > 0 ? "pos" : "neg"}">${sign(q.rich)} fuerza</span>` : ""}${Math.abs(q.rich) > 0.05 && Math.abs(q.foul) > 0.05 ? "<br>" : ""}${Math.abs(q.foul) > 0.05 ? `<span class="${q.foul < 0 ? "pos" : "neg"}">${sign(q.foul)} suciedad</span>` : ""}</b>${q.see ? "</button>" : ""}</li>`).join("")}</ul>`);
+  }
+  function fields(s, name) {
+    const l = s.buildings.filter(isField), ask = asking(s).length;
+    if (!l.length) return "";
+    return part2("Los campos", `<ul class="list">${l.map((b) => {
+      const c = cropOf(b), r = richOf(s, b), f = foulOf(s, b);
+      return `<li><button data-a="see" data-v="${b.id}"><i class="dot" style="background:${c.color}"></i><span>${c.name}<small>${name(b)}</small></span><em class="${f > WEAK || r < WEAK ? "neg" : ""}">${f > WEAK ? `Sucia ${pct2(f / 100)}` : `Fuerza ${pct2(r / 100)}`}</em></button></li>`;
+    }).join("")}</ul><div class="opt">${button("sowall", ask ? `Sembrar lo que toca en ${ask} ${ask > 1 ? "campos" : "campo"}` : "Cada uno tiene lo que toca", { off: !ask, kind: ask ? "main" : void 0 })}<small>Legumbres donde la tierra está cansada, girasoles donde está sucia</small></div><div class="opt">${button("overlay", "Ver la tierra en el mapa", { v: "soil" })}<small>Verde, fuerte. Naranja y rojo, cansada. Morado, sucia</small></div>`);
+  }
+  var land3 = (s, i) => isWater(s, i) || s.ground[i] === ROCK || X(i) >= ABROAD ? "" : `<p>Tierra al ${s.rich[i]} %${s.foul[i] > 5 ? `, <span class="${s.foul[i] > WEAK ? "neg" : ""}">sucia al ${s.foul[i]} %</span>` : ", limpia"}</p>`;
+  function plot2(s, q) {
+    const r = richOf(s, q), f = foulOf(s, q);
+    return `${r > 75 ? "Tierra muy buena" : r > 45 ? "Tierra normal" : "Tierra cansada"}${f > DIRTY ? ", muy sucia" : f > 15 ? ", algo sucia" : ""}`;
+  }
 
   // src/ui/wild.ts
   var by = (side) => side === 3 ? "por el mar" : `por el ${SIDES[side]}`;
@@ -10013,12 +10221,12 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   }
   function village(s, t) {
     var _a3;
-    const q = TOWNS[t.kind], p = plea(t), g2 = s.skiffs.find((z) => z.town === t.id && z.people > 0), beds2 = s.buildings.reduce((n, b) => {
+    const q = TOWNS[t.kind], p = plea(t), g2 = s.skiffs.find((z) => z.town === t.id && z.people > 0), beds3 = s.buildings.reduce((n, b) => {
       var _a4;
       return n + (b.tier ? (_a4 = KIND[b.kind].beds) != null ? _a4 : 0 : 0);
     }, 0) - s.citizens.length, on = s.barges.find((z) => serves(z, t));
     const ask = p && t.ask ? `<article class="crowd" style="--flag:#F2A900"><h4>Piden ayuda<b>${left2(s, t.ask.until)}</b></h4><p class="say">«${p.voice}.»</p>${bar(`${RES_INFO[p.res].name} que ha llegado`, t.ask.got / p.n, t.ask.yes, `${num(t.ask.got)} de ${p.n}`)}` + (t.ask.yes ? `<p class="dim">${short2(s, p.res, true) ? `En casa queda muy poco de ${low4(RES_INFO[p.res].name)}: no sale nada hasta que haya más` : on ? `${doing(s, on)}. Hasta entonces, ${low4(RES_INFO[p.res].name)} es un regalo: no cuenta para el trueque` : "Ninguna barcaza va allí"}.</p>` : `<div class="opt">${button("help", "Prometer ayuda", { v: t.id, kind: "main" })}<small>Una barcaza irá hasta allí. Si llega a tiempo, no lo olvidan. Si no, tampoco</small></div><div class="opt">${button("nohelp", "No podemos", { v: t.id })}<small>Algunos dejarán la aldea y vendrán a tu muelle</small></div>`) + "</article>" : "";
-    const come = g2 ? `<article class="crowd" style="--flag:#7CC4D8"><h4>Vienen a tu muelle<b>${g2.people}</b></h4><p>Huyen ${g2.from}.${g2.sick ? " Alguien viene con fiebre." : ""} ${beds2 >= g2.people ? `Tienes ${beds2} camas libres` : `Solo tienes ${Math.max(0, beds2)} camas libres: el resto dormirá al raso`}.</p>` + (g2.yes ? '<p class="dim">Les has dicho que sí.</p>' : `<div class="opt">${button("admit", "Acogerlos", { v: g2.id, kind: "main" })}<small>${g2.people} bocas más y ${g2.people * 2} manos más</small></div><div class="opt">${button("turn away", "Que sigan su camino", { v: g2.id })}<small>Tu gente lo verá desde el muelle</small></div>`) + "</article>" : "";
+    const come = g2 ? `<article class="crowd" style="--flag:#7CC4D8"><h4>Vienen a tu muelle<b>${g2.people}</b></h4><p>Huyen ${g2.from}.${g2.sick ? " Alguien viene con fiebre." : ""} ${beds3 >= g2.people ? `Tienes ${beds3} camas libres` : `Solo tienes ${Math.max(0, beds3)} camas libres: el resto dormirá al raso`}.</p>` + (g2.yes ? '<p class="dim">Les has dicho que sí.</p>' : `<div class="opt">${button("admit", "Acogerlos", { v: g2.id, kind: "main" })}<small>${g2.people} bocas más y ${g2.people * 2} manos más</small></div><div class="opt">${button("turn away", "Que sigan su camino", { v: g2.id })}<small>Tu gente lo verá desde el muelle</small></div>`) + "</article>" : "";
     const best3 = (_a3 = wants(t).filter((r) => !short2(s, r)).sort((a, b) => wanted(t, b) * pays(t, b) - wanted(t, a) * pays(t, a))[0]) != null ? _a3 : wants(t)[0];
     return head2(nameOf(t), mood2(t)) + `<p class="lead">${KIND[t.kind].text}.</p>` + (ask || come ? part2("Ahora", ask + come) : "") + part2("Trueque", `<h4>Te dan</h4><ul class="list">${gives2(t).map((r) => `<li class="flat">${dot(r)}<span>${RES_INFO[r].name}<small>10 por ${num(10 * charges(t, r) / pays(t, best3))} de ${low4(RES_INFO[best3].name)}</small></span><b>${num(Math.floor(has(t.stock, r)))}</b></li>`).join("")}</ul><h4>Buscan</h4><ul class="list">${wants(t).map((r) => `<li class="flat">${dot(r)}<span>${RES_INFO[r].name}${short2(s, r) ? "<small>En casa no sobra: no se manda</small>" : ""}</span><b>${wanted(t, r)}</b></li>`).join("")}</ul>${t.owed > 1 ? `<p class="pos">Te deben ${gives2(t).map((r) => [Math.floor(t.owed / charges(t, r)), r]).filter(([n]) => n >= 1).map(([n, r]) => `${n} de ${low4(RES_INFO[r].name)}`).join(" o ") || "un poco"}. ${gives2(t).some((r) => buys(t, r) >= 1) ? "Lo recoge la próxima barcaza" : "Ahora no les queda nada que dar"}.</p>` : ""}`) + part2("Quién va", s.barges.map((z, k2) => `<div class="opt">${button("trade", serves(z, t) ? `Que la barcaza ${k2 + 1} deje de venir` : `Mandar la barcaza ${k2 + 1}`, { v: `${z.id},${t.id}`, on: serves(z, t), kind: on ? void 0 : "main" })}<small>${serves(z, t) ? doing(s, z) : feeder(s, z) ? '<span class="neg">Hay quien bebe de lo que lleva: esperarán más</span>' : `Ahora hace ${z.stops.length} paradas. Con una más tardará más en volver a cada muelle`}</small></div>`).join("") || "<p>No tienes ninguna barcaza.</p>").replace(/$/, "") + part2("Confianza", bar("Se fían de ti", t.trust / 100, t.trust < 25) + `<p class="${friend(t) ? "pos" : "dim"}">${friend(t) ? "" : "Desde el 65 %: "}${friend(t) ? q.friend : q.friend[0].toLowerCase() + q.friend.slice(1)}.</p><p class="dim">Sube con el trueque y, sobre todo, ayudando a tiempo. Cuanta más hay, mejor es el cambio.</p>`);
   }
@@ -10112,9 +10320,9 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     const k2 = KIND[b.kind], no = cannotUpgrade(b), next2 = TIERS[Math.min(4, b.tier + 1)], who2 = s.citizens.filter((c) => c.work === b.id), live2 = s.citizens.filter((c) => c.home === b.id);
     const site = b.site ? part2(b.tier ? `Mejorando a ${low4(TIERS[b.site.to].name)}` : "En obras", Object.keys(b.site.need).map((r) => bar(RES_INFO[r].name, has(b.site.got, r) / b.site.need[r], false, `${num(has(b.site.got, r))} de ${b.site.need[r]}`)).join("") + bar("Obra", b.site.progress / b.site.work, false)) : "";
     const work2 = b.tier > 0 && k2.recipes && b.kind !== "pile" ? part2("Producción", (b.why ? chain(s, b) : `<p class="pos">Al ${pct2(b.eff)}</p>`) + recipes(b.kind)) : "";
-    const facts = [k2.slots && b.tier ? `${b.staff} de ${k2.slots} puestos` : "", k2.beds ? `${live2.length} de ${k2.beds} camas` : "", k2.power && b.tier ? `${num(powerNeed(s, b), 1)} kW, le llega el ${pct2(b.power)}` : "", b.tier && ["purifier", "greenhouse", "bakery", "clinic"].includes(b.kind) ? `presión del ${pct2(pressure(s, b))}` : "", b.kind === "battery" ? `Entre todas guardan el ${pct2(s.battery / Math.max(1, batteryMax(s)))}` : "", k2.store ? `${num(stored(b))} guardadas de ${k2.store}` : "", b.kind === "greenhouse" && soil(s, b.x, b.y, b.w, b.h) ? `tierra buena: +${Math.round(SOIL * 100 * soil(s, b.x, b.y, b.w, b.h))} % de cosecha` : "", b.kind === "mill" && b.tier ? `da ${num(k2.gen * b.eff * TIERS[b.tier].eff, 1)} kW` : "", b.kind === "pump" ? basin(s, b) < 0 ? "bebe del mar: saca la mitad" : `bebe del ${low4(REACH[basin(s, b)].name).replace("presa", "embalse")}, al ${num(s.canal.level[basin(s, b)])} %` : ""].filter(Boolean);
+    const facts = [k2.slots && b.tier ? `${b.staff} de ${k2.slots} puestos` : "", k2.beds ? `${live2.length} de ${k2.beds} camas` : "", k2.power && b.tier ? `${num(powerNeed(s, b), 1)} kW, le llega el ${pct2(b.power)}` : "", b.tier && ["purifier", "greenhouse", "bakery", "clinic"].includes(b.kind) ? `presión del ${pct2(pressure(s, b))}` : "", b.kind === "battery" ? `Entre todas guardan el ${pct2(s.battery / Math.max(1, batteryMax(s)))}` : "", k2.store ? `${num(stored(b))} guardadas de ${k2.store}` : "", b.kind === "mill" && b.tier ? `da ${num(k2.gen * b.eff * TIERS[b.tier].eff, 1)} kW` : "", b.kind === "pump" ? basin(s, b) < 0 ? "bebe del mar: saca la mitad" : `bebe del ${low4(REACH[basin(s, b)].name).replace("presa", "embalse")}, al ${num(s.canal.level[basin(s, b)])} %` : ""].filter(Boolean);
     const now2 = turned(b);
-    return head2(b.kind === "dock" ? dockName(s, b) : now2 ? now2.name : place2(s, b), now2 ? `${place2(s, b)} · ${low4(TIERS[b.tier].name)}` : b.tier ? TIERS[b.tier].name : "Plano") + `<p class="lead">${k2.text}.</p>${facts.length ? `<p>${facts.join(" · ")}</p>` : ""}` + spores(b) + tank(s, b) + change(s, b) + site + work2 + part2("Estado", bar("Aguante", b.hp / b.maxHp, b.hp < b.maxHp * 0.5) + (b.kind === "solar" ? bar("Placas", b.cond / 100, b.cond < 55) : "") + (b.tier >= 3 ? bar("Verde", b.bio / 100, b.bio >= 99, `${num(b.bio)} %`) + (b.tier === 4 ? '<p class="dim">Si llega al 100 % agrieta el hormigón. Lo podan solos si hay manos libres para construir.</p>' : "") : "")) + told(s, b) + part2("Dentro", bag(b.stock)) + (b.kind === "dock" && b.tier ? calls(s, b) : "") + (k2.business && b.tier ? part2("Negocio", `<p>En caja ${num(b.cash)}</p>${((_a3 = k2.sells) != null ? _a3 : []).map((r) => {
+    return head2(b.kind === "dock" ? dockName(s, b) : now2 ? now2.name : place2(s, b), now2 ? `${place2(s, b)} · ${low4(TIERS[b.tier].name)}` : b.tier ? TIERS[b.tier].name : "Plano") + `<p class="lead">${k2.text}.</p>${facts.length ? `<p>${facts.join(" · ")}</p>` : ""}` + spores(b) + field(s, b) + tank(s, b) + change(s, b) + site + work2 + part2("Estado", bar("Aguante", b.hp / b.maxHp, b.hp < b.maxHp * 0.5) + (b.kind === "solar" ? bar("Placas", b.cond / 100, b.cond < 55) : "") + (b.tier >= 3 ? bar("Verde", b.bio / 100, b.bio >= 99, `${num(b.bio)} %`) + (b.tier === 4 ? '<p class="dim">Si llega al 100 % agrieta el hormigón. Lo podan solos si hay manos libres para construir.</p>' : "") : "")) + told(s, b) + part2("Dentro", bag(b.stock)) + (b.kind === "dock" && b.tier ? calls(s, b) : "") + (k2.business && b.tier ? part2("Negocio", `<p>En caja ${num(b.cash)}</p>${((_a3 = k2.sells) != null ? _a3 : []).map((r) => {
       var _a4;
       return `<p>${dot(r)}${RES_INFO[r].name}: ${num((_a4 = b.prices[r]) != null ? _a4 : RES_INFO[r].price, 1)} <span class="dim">normal ${num(RES_INFO[r].price, 1)}</span></p>`;
     }).join("")}${b.ledger.length ? `<ul class="list">${b.ledger.slice(0, 4).map((l) => `<li class="flat"><span>${l.text}</span><b class="${l.cash < 0 ? "neg" : "pos"}">${l.cash > 0 ? "+" : ""}${num(l.cash)}</b></li>`).join("")}</ul>` : ""}${k2.sells ? `<div class="opt">${button("requisition", "Requisar")}<small>Va a la casa común. Quien trabaja aquí lo recordará</small></div>` : ""}`) : "") + (b.kind === "pile" ? "" : part2("Órdenes", "<h4>Prioridad de luz, manos y material</h4>" + choice("priority", ["Baja", "Normal", "Alta"], b.priority, "Prioridad") + (b.tier ? "<h4>Funcionamiento</h4>" + choice("mode", ["En marcha", "Pausa", "Cuarentena"], ["on", "pause", "quarantine"].indexOf(b.mode), "Funcionamiento") : "") + (k2.recipes && b.tier ? slider("throttle", "Ritmo", b.throttle * 100, 20, 100, 10, pct2(b.throttle)) : "") + (b.tier && (k2.recipes || k2.store || b.kind === "cistern") ? slider("floor", "Guardar siempre aquí", b.floor, 0, 60, 5, num(b.floor), "Nadie se lleva lo que quede por debajo") : "") + (b.tier ? button("pin", b.pin ? "Reparar primero: sí" : "Reparar primero: no", { on: b.pin }) : ""))) + (b.kind === "pile" ? "" : part2("Mejorar", (b.tier < 4 && !b.site ? `<div class="opt">${button("upgrade", `Subir a ${low4(next2.name)}`, { off: !!no, kind: "main" })}<small>${no || `${bag(UPGRADE[b.tier + 1])}${next2.text}`}</small></div>` : b.site && b.tier ? button("downgrade", "Dejar la mejora") : b.tier === 4 ? '<p class="dim">No puede mejorar más.</p>' : "") + (b.tier > 1 && !b.site ? `<div class="opt">${button("downgrade", `Volver a ${low4(TIERS[b.tier - 1].name)}`)}<small>Devuelve la mitad de lo que costó</small></div>` : "") + (b.kind === "command" ? "" : `<div class="opt">${button("salvage", o.sure === `raze${b.id}` ? "Sí, derribar" : "Derribar", { kind: "warn" })}<small>Queda la mitad del material y todo lo de dentro</small></div>`))) + (who2.length ? part2("Trabajan aquí", `<div class="row">${who2.map((c) => button("who", c.name, { v: c.id })).join("")}</div>`) : "");
@@ -10136,7 +10344,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     const w = s.wall[i], g2 = s.gate[i], job = s.works.find((q) => q.i === i);
     if (g2) return head2("Puerta", GATES[g2 - 1]) + part2("Quién pasa", `<div class="col">${GATES.map((t, k2) => button("gate", t, { v: k2 + 1, on: g2 === k2 + 1 })).join("")}</div><p>${GATE_TEXT[g2 - 1]}.</p>`) + part2("Estado", bar("Aguante", s.wallHp[i] / wallMax(s, i), s.wallHp[i] < wallMax(s, i) * 0.5)) + past(s, i);
     if (w) return head2(WALLS[w].name, `Tramo ${X(i)}, ${Y(i)}`) + part2("Estado", bar("Aguante", s.wallHp[i] / wallMax(s, i), s.wallHp[i] < wallMax(s, i) * 0.5, `${num(s.wallHp[i])} de ${num(wallMax(s, i))}`)) + past(s, i) + part2("Órdenes", `<div class="col">${w < 3 ? button("rewall", `Subir a ${low4(WALLS[w + 1].name)}`, { v: w + 1, kind: "main" }) : ""}${button("regate", "Poner una puerta aquí")}${button("unwall", "Quitar este tramo", { kind: "warn" })}</div><p class="dim">Para muchos tramos a la vez, usa Construir, Defensa.</p>`);
-    return head2((_a3 = LAND[s.ground[i]]) != null ? _a3 : "Terreno", `${X(i)}, ${Y(i)} · altura ${s.elev[i]}`) + (s.road[i] ? part2("Calle", `<p>${ROADS[s.road[i]].name}. Tráfico: ${s.traffic[i] > 16 ? "atascada" : s.traffic[i] > 7 ? "mucho" : s.traffic[i] > 1 ? "normal" : "casi nada"}.</p>`) : "") + (job ? part2("Pendiente", `<p>Espera manos y material.</p>${button("unwork", "Cancelar")}`) : "") + `<p class="lead">${isWater(s, i) ? "Aquí solo cabe un puente." : s.ground[i] === ROCK ? "Sirve para una cantera." : s.ground[i] === RUINS ? "Sirve para un desguace." : "Se puede construir."}</p>${s.zone[i] ? `<p>Barrio: ${low4(ZONES[s.zone[i]].name)}</p>` : ""}`;
+    return head2((_a3 = LAND[s.ground[i]]) != null ? _a3 : "Terreno", `${X(i)}, ${Y(i)} · altura ${s.elev[i]}`) + (s.road[i] ? part2("Calle", `<p>${ROADS[s.road[i]].name}. Tráfico: ${s.traffic[i] > 16 ? "atascada" : s.traffic[i] > 7 ? "mucho" : s.traffic[i] > 1 ? "normal" : "casi nada"}.</p>`) : "") + (job ? part2("Pendiente", `<p>Espera manos y material.</p>${button("unwork", "Cancelar")}`) : "") + `<p class="lead">${isWater(s, i) ? "Aquí solo cabe un puente." : s.ground[i] === ROCK ? "Sirve para una cantera." : s.ground[i] === RUINS ? "Sirve para un desguace." : "Se puede construir."}</p>${land3(s, i)}${s.zone[i] ? `<p>Barrio: ${low4(ZONES[s.zone[i]].name)}</p>` : ""}`;
   }
 
   // src/ui/title.ts
@@ -10158,7 +10366,10 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   var PACE2 = ["Primavera: es cuando más se extiende", "Verano: casi no se extiende, y lo recién plantado se quema si está solo", "Otoño: se extiende bien", "Invierno: la tierra duerme"];
   function valley(s) {
     const c = CHAPTERS[s.chapter], n = CHAPTERS[s.chapter + 1], hired = share(s, true), slow = [s.tick - s.spill < DAY ? "El lodo derramado la frena" : "", s.grid.burn > 0 ? "El humo de los generadores la frena" : "", s.canal.level[1] < 25 ? "El canal va bajo y no riega" : ""].filter(Boolean), wait = s.works.filter((w) => w.what === "plant").length;
-    return head2("El valle", `Capítulo ${s.chapter + 1}: ${c.name}`) + `<section><div class="verdant"><b>${pct2(s.green)}</b><span>del valle está vivo.<br>El pacto se cumple con el ${pct2(GOAL)}</span></div><div class="road" role="img" aria-label="${pct2(s.green)} de ${pct2(GOAL)}"><i style="width:${Math.min(100, s.green / GOAL * 100)}%"></i>${CHAPTERS.slice(1).map((q) => `<em style="left:calc(${q.at / GOAL * 100}% - 4px)"></em>`).join("")}</div><p>${c.text}</p>${n ? `<p class="dim">El capítulo ${s.chapter + 2} empieza con el ${pct2(n.at)}.</p>` : ""}${hired > 1e-3 ? `<p class="neg">Otro ${pct2(hired)} creció con semilla de ${CORP.name}: no cuenta mientras no sea vuestra.</p>` : ""}</section>` + part2("Plantar", `<div class="opt">${button("tool", "Elegir dónde plantar", { v: "plant", kind: "main" })}<small>Cada viaje cubre unas veinte casillas y gasta ${PLANT} de biomasa. Lo hace quien construye${wait ? `. Hay ${wait} ${wait > 1 ? "viajes" : "viaje"} pendientes` : ""}</small></div><div class="opt">${button("tend", s.tend ? "Plantan solos: sí" : "Plantan solos: no", { on: s.tend })}<small>Si no hay obras ni peligro, salen por su cuenta. Donde eliges tú agarra mejor</small></div>`) + part2("Cómo se extiende", `<p>Lo verde contagia a lo que tiene al lado, más deprisa cerca del canal. Lo pisan los intrusos y lo salva una riada.</p><p>${PACE2[seasonOf(s)]}.</p>${slow.map((t) => `<p class="neg">${t}.</p>`).join("")}`) + part2("Qué os devuelve", `<ul class="list"><li class="flat"><span>Biomasa del campo cada mañana</span><b>+${num(yieldOf(s))}</b></li><li class="flat"><span>Las riadas bajan</span><b>−${pct2(1 - roots(s))}</b></li><li class="flat"><span>Sequía del verano</span><b>−${pct2(lush(s) / 2)}</b></li></ul>`);
+    return head2("El valle", `Capítulo ${s.chapter + 1}: ${c.name}`) + `<section><div class="verdant"><b>${pct2(s.green)}</b><span>del valle está vivo.<br>El pacto se cumple con el ${pct2(GOAL)}</span></div><div class="road" role="img" aria-label="${pct2(s.green)} de ${pct2(GOAL)}"><i style="width:${Math.min(100, s.green / GOAL * 100)}%"></i>${CHAPTERS.slice(1).map((q) => `<em style="left:calc(${q.at / GOAL * 100}% - 4px)"></em>`).join("")}</div><p>${c.text}</p>${n ? `<p class="dim">El capítulo ${s.chapter + 2} empieza con el ${pct2(n.at)}.</p>` : ""}${hired > 1e-3 ? `<p class="neg">Otro ${pct2(hired)} creció con semilla de ${CORP.name}: no cuenta mientras no sea vuestra.</p>` : ""}</section>` + part2("Plantar", `<div class="opt">${button("tool", "Elegir dónde plantar", { v: "plant", kind: "main" })}<small>Cada viaje cubre unas veinte casillas y gasta ${PLANT} de biomasa. Lo hace quien construye${wait ? `. Hay ${wait} ${wait > 1 ? "viajes" : "viaje"} pendientes` : ""}</small></div><div class="opt">${button("tend", s.tend ? "Plantan solos: sí" : "Plantan solos: no", { on: s.tend })}<small>Si no hay obras ni peligro, salen por su cuenta. Donde eliges tú agarra mejor</small></div>`) + fields(s, (b) => {
+      const l = s.buildings.filter((q) => q.kind === b.kind);
+      return `${KIND[b.kind].name} ${l.indexOf(b) + 1}`;
+    }) + part2("Cómo se extiende", `<p>Lo verde contagia a lo que tiene al lado, más deprisa cerca del canal. Lo pisan los intrusos y lo salva una riada.</p><p>${PACE2[seasonOf(s)]}.</p>${slow.map((t) => `<p class="neg">${t}.</p>`).join("")}`) + part2("Qué os devuelve", `<ul class="list"><li class="flat"><span>Biomasa del campo cada mañana</span><b>+${num(yieldOf(s))}</b></li><li class="flat"><span>Las riadas bajan</span><b>−${pct2(1 - roots(s))}</b></li><li class="flat"><span>Sequía del verano</span><b>−${pct2(lush(s) / 2)}</b></li></ul>`);
   }
   function world(s) {
     const how = (id) => {
@@ -10187,7 +10398,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
   // src/ui/ui.ts
   var GROUPS = ["Agua y comida", "Energía", "Industria", "Vida", "Defensa", "Calles", "Campo"];
   var HUES = ["#5CC6E0", "#F6D860", "#FF9A5C", "#EDA6C8", "#B7C3CC", "#E8C48A", "#A5D96F"];
-  var OVER = [["none", "Nada"], ["power", "Luz"], ["water", "Presión del agua"], ["flood", "Riada"], ["traffic", "Tráfico"], ["unrest", "Enfado"], ["defense", "Defensa"], ["zones", "Barrios"], ["memory", "Memoria"], ["drift", "Cambios"]];
+  var OVER = [["none", "Nada"], ["power", "Luz"], ["water", "Presión del agua"], ["flood", "Riada"], ["traffic", "Tráfico"], ["unrest", "Enfado"], ["defense", "Defensa"], ["zones", "Barrios"], ["memory", "Memoria"], ["drift", "Cambios"], ["soil", "Tierra"]];
   var SAVE = "dique-1";
   var $ = (q) => document.querySelector(q);
   var brief = (d) => innerWidth > 900 ? hours(d) : hours(d).replace(/ días?/, " d");
@@ -10282,7 +10493,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
       if (force) this.html = {};
       document.body.classList.toggle("visit", this.visit);
       if (this.visit) return this.away();
-      const m = (act, v, pic, name, show, bad, css = "") => `<button data-a="${act}" data-v="${v}" class="${bad ? "bad" : css}" aria-label="${name}: ${show}" title="${name}">${icon(pic)}<b>${show}</b></button>`;
+      const m = (act, v, pic, name, show2, bad, css = "") => `<button data-a="${act}" data-v="${v}" class="${bad ? "bad" : css}" aria-label="${name}: ${show2}" title="${name}">${icon(pic)}<b>${show2}</b></button>`;
       this.set("top", `<div>${m("over", "power", "bolt", "Luz", innerWidth > 359 ? `${Math.round(s.grid.supply)} kW` : pct2(s.grid.ratio), s.grid.ratio < 0.7)}${m("panel", "canal", "drop", "Agua", brief(wd), wd < 0.5)}${m("panel", "economy", "food", "Comida", brief(fd), fd < 0.5)}${m("panel", "valley", "leaf", "Valle verde", pct2(s.green), false, "leaf")}${m("panel", "log", "clock", `${SEASONS[seasonOf(s)].name}, ${String(Math.floor(h)).padStart(2, "0")}:00`, innerWidth > 430 ? `Día ${dayOf(s)}` : `D${dayOf(s)}`, false)}</div>`);
       const t = (_a3 = tips(s).find((q) => {
         var _a4;
@@ -10411,7 +10622,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
     using() {
       const t = this.tool, name = t.t === "build" ? KIND[t.kind].name : t.t === "wall" ? WALLS[t.tier].name : t.t === "road" ? ROADS[t.tier].name : t.t === "gate" ? "Puerta" : t.t === "plant" ? "Plantar" : "Quitar";
       const o = t.t === "build" && this.hover >= 0 ? this.corner(t.kind, this.hover) : -1, why = o >= 0 ? cannotPlace(this.s, t.kind, X(o), Y(o), this.turned) : "";
-      return `<div class="using"><p><b>${name}</b>${why || (t.t === "build" ? "Toca dónde va" : t.t === "gate" ? "Toca un tramo de muro" : t.t === "plant" ? "Arrastra por la tierra muerta" : "Arrastra por el suelo")}</p>${t.t === "build" && KIND[t.kind].w !== KIND[t.kind].h ? button("turn", "Girar") : ""}${button("done", "Terminar", { kind: "main" })}</div>`;
+      return `<div class="using"><p><b>${name}</b>${why || (o >= 0 && t.t === "build" && t.kind === "greenhouse" ? plot2(this.s, this.turned ? { x: X(o), y: Y(o), w: KIND.greenhouse.h, h: KIND.greenhouse.w } : { x: X(o), y: Y(o), w: KIND.greenhouse.w, h: KIND.greenhouse.h }) : t.t === "build" ? "Toca dónde va" : t.t === "gate" ? "Toca un tramo de muro" : t.t === "plant" ? "Arrastra por la tierra muerta" : "Arrastra por el suelo")}</p>${t.t === "build" && KIND[t.kind].w !== KIND[t.kind].h ? button("turn", "Girar") : ""}${button("done", "Terminar", { kind: "main" })}</div>`;
     }
     toast(text, tone3, x = -1, y = -1) {
       var _a3;
@@ -11097,6 +11308,22 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
           s.canal.gate[+a[6]] = +v;
           play("place");
           break;
+        case "sow": {
+          const [id, crop] = v.split(":"), q = get(s, +id);
+          if (q) {
+            sow(s, q, crop);
+            play("place");
+          }
+          break;
+        }
+        case "sowall": {
+          const n = sowAll(s);
+          if (n) {
+            play("good");
+            this.toast(n > 1 ? `Siembran ${n} campos` : "Siembran un campo", "good");
+          }
+          break;
+        }
         case "gates":
           turnTo(s, `set${v}`);
           play("place");
@@ -11184,6 +11411,7 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         }
         return this.draw(true);
       }
+      if (t.order === "sow") return this.act("sowall", "");
       if (t.barge) return this.act("barge", `${t.barge}`);
       if (t.scar) return this.act("scar", `${t.scar}`);
       if (t.see) return this.act("see", `${t.see}`);
@@ -11306,8 +11534,8 @@ input[type=search], input[type=number], textarea { width: 100%; min-height: 44px
         else if (a === "throttle" && b) b.throttle = v / 100;
         else if (a === "floor" && b) b.floor = v;
         else return;
-        const show = (_c = q.parentElement) == null ? void 0 : _c.querySelector("b");
-        if (show) show.textContent = a === "cap" ? `×${num(v / 10, 1)}` : a === "wage" || a === "size" || a === "floor" ? num(v) : `${v} %`;
+        const show2 = (_c = q.parentElement) == null ? void 0 : _c.querySelector("b");
+        if (show2) show2.textContent = a === "cap" ? `×${num(v / 10, 1)}` : a === "wage" || a === "size" || a === "floor" ? num(v) : `${v} %`;
       });
       document.addEventListener("change", (e) => {
         if (e.target.type === "range") {

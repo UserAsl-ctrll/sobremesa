@@ -4,7 +4,8 @@ import { DAY, KIND, N, type Res } from './data.ts';
 import { WET, depthAt, nextSize, pools, reachOf, water } from './hydro.ts';
 import { next, noise } from './rng.ts';
 import { remember } from './society.ts';
-import { D, FERTILE, X, Y, at, float, has, isWater, say, use, type State } from './state.ts';
+import { silt } from './soil.ts';
+import { D, X, Y, at, float, has, isWater, say, use, type State } from './state.ts';
 import { hours } from './time.ts';
 
 const SPOILS: Res[] = ['biomass', 'meals', 'rations', 'medkits'];
@@ -18,7 +19,7 @@ export function surge(s: State, wait = 0.4, size = nextSize(s)) {
   say(s, `Baja una riada: llega en ${hours(wait)}`, 'bad', 42, 52);
 }
 export function river(s: State) {
-  for (const i of water(s)) if (s.ground[i] === 0 && !s.road[i] && noise(X(i) / 4, Y(i) / 4, s.seed % 53) > 0.56) { s.ground[i] = FERTILE; D(s).dirty.add(i); }
+  for (const i of water(s)) if (s.ground[i] === 0 && !s.road[i] && noise(X(i) / 4, Y(i) / 4, s.seed % 53) > 0.56) silt(s, i);
   const g = s.surge;
   if (g && s.tick === g.from) { mark(s, 'surge', 'Entra una riada', 'bad', lately(s, ['storm'], 1), 40, 52); say(s, 'La riada entra en la presa', 'bad', 40, 52); }
   if (g && s.tick >= g.until) { s.surge = null; say(s, 'Pasa la riada', 'good'); }
@@ -28,15 +29,13 @@ function soak(s: State) {
   const c = s.canal;
   // An open dam washes the sludge away.
   if (c.gate[0] === 2 && c.level[0] > 5) for (const b of s.buildings) if (has(b.stock, 'sludge') > 0) use(s, b.stock, 'sludge', 0.35);
-  // Harvests wear the good soil out, little by little.
-  for (const b of s.buildings) if (b.kind === 'greenhouse' && b.eff > 0) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (s.ground[at(x, y)] === FERTILE && next(s) < 30 / DAY / 9) s.ground[at(x, y)] = 0;
   if (!pools(s).length && c.level.every((v) => v <= 100)) return;
   for (const b of s.buildings) {
     const d = depthAt(s, b); if (d <= WET || !b.tier) continue;
     b.hp = Math.max(1, b.hp - d * (b.tier === 4 ? 15 : 30)); float(s, b.x + b.w / 2, b.y, 'Inundado', 'bad');
     say(s, 'El canal se sale y entra en los edificios', 'bad', b.x, b.y);
     for (const r of SPOILS) if (has(b.stock, r) > 0) use(s, b.stock, r, has(b.stock, r) * 0.08);
-    if (b.kind === 'greenhouse') { b.cycle = 0; let n = 0; for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (s.ground[at(x, y)] !== FERTILE && next(s) < 0.2) { s.ground[at(x, y)] = FERTILE; n++; } if (n) float(s, b.x, b.y, 'Deja limo', 'good'); }
+    if (b.kind === 'greenhouse') { b.cycle = 0; let n = 0; for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (s.rich[at(x, y)] < 80 && next(s) < 0.2) { silt(s, at(x, y)); n++; } if (n) float(s, b.x, b.y, 'Deja limo', 'good'); }
     if (KIND[b.kind].beds) for (const q of s.citizens) if (q.home === b.id && next(s) < 0.3) { remember(s, q, 'flood', lately(s, ['surge'], 2)); if (q.sick <= 0 && next(s) < 0.02) q.sick = 100; }
   }
   for (const q of s.citizens) if (s.flood[at(Math.round(q.x), Math.round(q.y))] > 0.45) { q.health -= 2; float(s, q.x, q.y, 'Le lleva el agua', 'bad'); }

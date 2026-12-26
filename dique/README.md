@@ -250,6 +250,18 @@ Midiéndolo apareció un fallo viejo que mató a una ciudad entera: un montón d
 - **Las compuertas** (`sluices`): prueba las dieciséis posiciones y propone una solo si es claramente mejor, para no marear.
 - **En el límite, nadie espera a un mostrador:** quien se muere de sed o de hambre toma lo que haya en un almacén, aunque no pueda pagar.
 
+## La tierra
+
+`soil.ts`. Cada casilla tiene fuerza (`s.rich`) y suciedad (`s.foul`), de 0 a 100. Lo normal es 55 y limpia.
+
+- **`around(s, campo)` es el único sitio que dice qué suma y qué resta:** el cultivo, la tierra viva de alrededor, un digestor cerca que abona y el humo de cada fábrica a menos de ocho casillas. La simulación lo aplica y la ficha lo enseña, así que nunca dicen cosas distintas.
+- **Los cultivos son datos** (`src/data/crops.json`): cuánto dan, cuánto cansan y cuánto limpian. Para añadir uno: una entrada ahí y sus hojas en `beds` (`render/models.ts`). La construcción se para si hay un dato raro.
+- **`suits`** dice qué pide cada campo. De ahí salen el aviso, el botón de sembrar todos y la ley «Descanso de la tierra», que lo hace sola. No cambia de idea en dos días, para no marear.
+- **Cuánto pesa:** agotada da un 20 %, normal un 100 % y muy fuerte un 150 % (`ground`).
+- **Lo sucio no se come:** por encima de 50 sale biomasa contaminada, y la limpia el digestor.
+- **Fuera de los campos** el humo mancha y ahí no agarra casi nada. Lo vivo limpia y da fuerza. Una riada deja barro muy bueno, o lodo si se había vertido.
+- La tierra muy fuerte se ve en el mapa como tierra labrada (`FERTILE`), y deja de verse cuando se cansa.
+
 ## Edificios que cambian
 
 Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.
@@ -317,5 +329,4 @@ Medido con un robot que no usa ninguna de las defensas nuevas, 12 ciudades de 25
 - El enfado sale de cada persona. Los grupos no pelean entre ellos: compiten por lo mismo, tus manos y tu caja.
 - Las tres aldeas del mar son más simples que Cabecera: no tienen edificios, leyes ni corrientes propias.
 - Cabecera está construida sobre el mismo trazado que tu ciudad. No tiene barcas ni aldeas amigas.
-- Los edificios todavía no cambian de carácter según lo que tengan alrededor. La tierra se cansa y se abona, sin más capas.
 - El valle de Cabecera no cambia: solo cuenta el tuyo.

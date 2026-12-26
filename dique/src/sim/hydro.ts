@@ -132,5 +132,3 @@ export function outlook(s: State): Outlook {
 export const WET = 0.1;
 /** What stands by each basin, to say what a sluice decides. */
 export const users = (s: State, r: number, k: Kind) => s.buildings.filter((b) => b.kind === k && b.tier > 0 && basin(s, b) === r).length;
-/** Share of good soil under a greenhouse. */
-export function soil(s: State, x: number, y: number, w: number, h: number) { let n = 0; for (let v = y; v < y + h; v++) for (let u = x; u < x + w; u++) if (inside(u, v) && s.ground[at(u, v)] === FERTILE) n++; return n / (w * h); }

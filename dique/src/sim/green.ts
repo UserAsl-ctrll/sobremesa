@@ -9,6 +9,7 @@ import { foodDays, nearest } from './economy.ts';
 import { route } from './path.ts';
 import { hash } from './rng.ts';
 import { remember } from './society.ts';
+import { DIRTY } from './soil.ts';
 import { D, X, Y, float, make, say, type State } from './state.ts';
 import { seasonOf } from './time.ts';
 import { AROUND, CHAPTERS, DAMP, GREEN, NEAR, RENTED, SEED, damp, grows, inn, life, yieldOf } from './valley.ts';
@@ -22,7 +23,7 @@ export function grow(s: State) {
   let mine = 0, all = 0;
   for (let i = N + 1; i < N * N - N - 1; i++) {
     if (!grows(s, i)) continue; all++;
-    const v = was[i] & 7, own = was[i] & RENTED, h = hash(i, beat, 61), wet = d[i] <= DAMP && !low ? 1.7 : 1;
+    const v = was[i] & 7, own = was[i] & RENTED, h = hash(i, beat, 61), wet = (d[i] <= DAMP && !low ? 1.7 : 1) * (0.45 + s.rich[i] / 100) * (s.foul[i] > DIRTY ? 0.15 : 1);
     if (s.flood[i] > 0.1 && v < SEED) set(s, i, SEED, own);
     else if (v < 4) {
       // It learns from what is next to it, and takes its seed.
@@ -30,7 +31,7 @@ export function grow(s: State) {
       const p = v === SEED ? pace * wet * (1.5 + n) : v < SEED ? pace * wet * n * 0.9 : pace * wet * (n === 4 ? 0.12 : 0);
       if (h < p) set(s, i, v + 1, v >= SEED ? own : r * 2 > n ? RENTED : 0);
       // Seedlings nobody shelters burn in summer.
-      else if (q === 1 && v === SEED && n < 2 && wet === 1 && h > 0.975) set(s, i, 1, own);
+      else if (q === 1 && v === SEED && n < 2 && (d[i] > DAMP || low) && h > 0.975) set(s, i, 1, own);
     }
     if (v === 4 && !s.tree[i] && !s.road[i] && !D(s).occ[i] && !inn(i) && h > 0.996 && !s.zone[i]) { s.tree[i] = 1 + Math.floor(hash(i, 3, 4) * 9); D(s).version++; }
     if ((s.life[i] & 7) >= GREEN && s.life[i] < RENTED) mine++;

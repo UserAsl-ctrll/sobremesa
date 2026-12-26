@@ -3,6 +3,8 @@ import { KIND, N, RES_INFO, type AskId, type Bag, type Cause, type Kind, type Me
 export interface Site { to: number; need: Bag; got: Bag; progress: number; work: number }
 export interface Building {
   id: number; kind: Kind; x: number; y: number; w: number; h: number; turned: boolean; tier: number; hp: number; maxHp: number;
+  /** What a field has sown, and since when. */
+  crop?: string; sown?: number;
   /** 0 to 100: how much green has grown over it. */
   bio: number;
   /** Solar cells wear out: 0 to 100. */
@@ -84,6 +86,8 @@ export interface State {
   v: 1; seed: number; rng: number; tick: number; id: number;
   elev: Uint8Array; ground: Uint8Array; tree: Uint8Array; road: Uint8Array; wall: Uint8Array; wallHp: Float32Array; gate: Uint8Array; zone: Uint8Array; traffic: Float32Array;
   /** How alive each tile is, 0 (ash) to 4, plus 8 when it grew from rented seed; what share of the land is green; the chapter; whether they plant on their own; and whether the seed is theirs. */
+  /** Strength and dirt of the ground, 0 to 100. */
+  rich: Uint8Array; foul: Uint8Array;
   life: Uint8Array; green: number; chapter: number; tend: boolean; free: boolean;
   /** The company at sea: what is rented, until when it will not talk, and until when its offer stands. */
   corp: { met: number; deals: { id: 'seed' | 'grid' | 'watch'; since: number }[]; sour: number; miss: number; offer: number; asked: boolean } | null;

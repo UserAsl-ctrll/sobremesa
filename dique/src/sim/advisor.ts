@@ -1,4 +1,5 @@
 /** Says what is wrong, where it starts and what to do about it. It only reads. */
+import { asking, suits } from './soil.ts';
 import { dryside, forecast, isCistern, sluices } from './thirst.ts';
 import { DAY, KIND, RES_INFO, SEASON_DAYS, TOPICS, UNREST, VITAL, WALLS, type Kind, type Recipe, type Res, male, the } from './data.ts';
 import { batteryMax, light, narrow, produces, runs, foodDays, waterDays, short, vends } from './economy.ts';
@@ -26,7 +27,7 @@ import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, total, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `set${string}`; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `set${string}` | 'sow'; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -78,6 +79,11 @@ export function tips(s: State): Tip[] {
   // Something has become something else. What people would rather not have goes first.
   const odd = unsettled(s)[0], d = odd && turned(odd); if (d) add({ id: `turn${odd.id}${d.id}`, urg: d.good ? 47 : 58.3, text: `Hay ${d.one} en ${the(odd.kind)}`, do: 'Decidir', see: odd.id });
   const soon_ = s.buildings.find((b) => turning(b) && !turning(b)!.good); if (soon_) add({ id: `sign${soon_.id}${soon_.drift!.id}`, urg: 46.5, text: `${turning(soon_)!.sign} en ${the(soon_.kind)}`, do: 'Ver por qué', see: soon_.id });
+  // The ground asks for something else: one button for all the fields that do.
+  const ask = asking(s); if (ask.length) {
+    const bad = ask.filter((b) => suits(s, b).foul < 0), weak = ask.filter((b) => suits(s, b).id === 'beans'), l = bad.length ? bad : weak.length ? weak : ask, n = l.length, c = suits(s, l[0]), some = n === 1 ? 'Un campo' : `${n} campos`;
+    add({ id: `sow${c.id}${n}`, urg: bad.length ? 61 : weak.length ? 58.8 : 47, text: bad.length ? `${some} con la tierra sucia: pronto no se podrá comer` : weak.length ? `${some} con la tierra agotada: ${n === 1 ? 'da' : 'dan'} casi un tercio menos` : `${some} ya ${n === 1 ? 'puede' : 'pueden'} dar más: la tierra está fuerte`, do: `Sembrar ${c.name.toLowerCase()}`, order: 'sow', see: l[0].id });
+  }
   const dirty = total(s, 'tainted'); if (dirty > 14 && !count(s, 'digester')) add({ id: 'tainted', urg: 45, text: `Hay ${Math.round(dirty)} de biomasa contaminada y nadie la limpia`, do: 'Digestor', build: 'digester' });
   if (s.unrest.stage >= 1) add({ id: 'unrest', urg: 40 + s.unrest.stage * 12, text: `${UNREST[s.unrest.stage].name}: ${UNREST[s.unrest.stage].text.toLowerCase()}`, do: 'Qué les pasa', panel: 'people' });
   for (const g of s.groups) {

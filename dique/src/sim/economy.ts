@@ -8,15 +8,14 @@ import { noise } from './rng.ts';
 import { mark } from './chronicle.ts';
 import { gives, twist } from './drift.ts';
 import { rule } from './rules.ts';
-import { REACH, WET, basin, depthAt, millOf, soil, waterOf } from './hydro.ts';
+import { REACH, WET, basin, depthAt, millOf, waterOf } from './hydro.ts';
+import { harvest, spoil, tainted } from './soil.ts';
 import { LEND, holds, larder } from './thirst.ts';
 import { plea, townOf, wanted } from './trade.ts';
 
 export const runs = (b: Building) => b.tier > 0 && b.mode === 'on';
 export const produces = (b: Building, r: Res) => !!KIND[b.kind].recipes?.some((q) => q.out[r]);
 const OUT_CAP = 40, BATTERY = 3500;
-/** What a greenhouse gains when all of it stands on good soil. */
-export const SOIL = 0.35;
 
 // ---------------------------------------------------------------- Light
 
@@ -93,24 +92,25 @@ export function produce(s: State, slow: (id: number) => number) {
     const k = KIND[b.kind], q = pick(b);
     if (!q || b.kind === 'generator') continue;
     if (!runs(b)) { b.eff = 0; b.why = b.tier === 0 ? '' : b.mode === 'pause' ? 'En pausa' : 'En cuarentena'; continue; }
-    const lack = (Object.keys(q.in) as Res[]).find((r) => has(b.stock, r) < q.in[r]!), full = (Object.keys(q.out) as Res[]).find((r) => r !== 'sludge' && has(b.stock, r) >= OUT_CAP);
+    const foul = tainted(s, b);
+    const lack = (Object.keys(q.in) as Res[]).find((r) => has(b.stock, r) < q.in[r]!), full = (Object.keys(q.out) as Res[]).find((r) => r !== 'sludge' && has(b.stock, r) >= OUT_CAP || (foul && has(b.stock, 'tainted') >= OUT_CAP));
     // Machines keep turning slowly while whoever runs them is out for lunch.
     const labor = !k.slots ? 1 : b.staff ? 0.35 + 0.65 * Math.min(1, b.present / k.slots) : 0, light = (b.recipe === 1 && b.kind === 'bakery') || !k.power ? 1 : b.power;
     b.why = depthAt(s, b) > WET ? 'Inundado' : b.spore ? 'Esporas' : lack ? `Falta ${RES_INFO[lack].name.toLowerCase()}` : full ? `Lleno de ${RES_INFO[full].name.toLowerCase()}` : light < 0.15 ? 'Sin luz' : labor === 0 ? 'Sin nadie' : '';
     if (b.why) { b.eff = 0; continue; }
     let e = labor * light * TIERS[b.tier].eff * b.throttle * slow(b.id);
     if (PIPED.has(b.kind)) e *= 0.45 + 0.55 * pressure(s, b);
-    if (b.kind === 'greenhouse') e *= season.growth * (1 + SOIL * soil(s, b.x, b.y, b.w, b.h));
+    if (b.kind === 'greenhouse') e *= season.growth * harvest(s, b);
     if (b.kind === 'pump') e *= waterOf(s, b);
     e *= b.kind === 'greenhouse' ? rule(s, 'farm') : b.kind === 'pump' || b.kind === 'purifier' ? rule(s, 'water') : k.group === 'Industria' || b.kind === 'armory' ? rule(s, 'industry') : 1;
     e *= twist(b, 'make'); b.eff = e; b.cycle += e / q.ticks;
     if (b.cycle < 1) continue;
     b.cycle -= 1;
     for (const r of Object.keys(q.in) as Res[]) use(s, b.stock, r, q.in[r]!);
-    for (const r of Object.keys(q.out) as Res[]) make(s, b.stock, r, q.out[r]!);
+    for (const r of Object.keys(q.out) as Res[]) make(s, b.stock, foul && r === 'biomass' ? 'tainted' : r, q.out[r]!);
     const top = (Object.keys(q.out) as Res[])[0];
     if (top && ['concrete', 'meals', 'parts', 'cells', 'medkits', 'ammo'].includes(top)) float(s, b.x + b.w / 2, b.y, `+${q.out[top]} ${RES_INFO[top].name}`, 'good');
-    if (has(b.stock, 'sludge') > 30) { use(s, b.stock, 'sludge', 10); float(s, b.x, b.y, 'Vierte lodo', 'bad'); say(s, 'La depuradora vierte lodo: enferma a la gente. Falta un digestor', 'bad', b.x, b.y); s.unrest.calm = 0; if (!spilled(s)) mark(s, 'spill', 'El lodo llega a la calle', 'bad', 0, b.x, b.y); s.spill = s.tick; }
+    if (has(b.stock, 'sludge') > 30) { use(s, b.stock, 'sludge', 10); spoil(s, b, 3, 8); float(s, b.x, b.y, 'Vierte lodo', 'bad'); say(s, 'La depuradora vierte lodo: enferma a la gente. Falta un digestor', 'bad', b.x, b.y); s.unrest.calm = 0; if (!spilled(s)) mark(s, 'spill', 'El lodo llega a la calle', 'bad', 0, b.x, b.y); s.spill = s.tick; }
   }
 }
 export const spilled = (s: State) => s.tick - s.spill < DAY;
@@ -211,7 +211,7 @@ export function spare(s: State, b: Building, r: Res, bk = books(s)): number {
   const k = KIND[b.kind], store = b.kind === 'pile' || b.kind === 'command' || b.kind === 'warehouse' || b.kind === 'cistern' || (b.kind === 'dock' && !feeds(s, b, r));
   // The meals put by in a cistern are for its neighbours.
   if (b.kind === 'cistern' && r !== 'water') return 0;
-  if (b.tier === 0 || b.mode === 'quarantine' || (!store && !produces(b, r) && !gives(b, r))) return 0;
+  if (b.tier === 0 || b.mode === 'quarantine' || (!store && !produces(b, r) && !gives(b, r) && !(r === 'tainted' && b.kind === 'greenhouse'))) return 0;
   return has(b.stock, r) - (bk.out.get(key(b.id, r)) ?? 0) - b.floor - (k.sells?.includes(r) ? 8 : 0) - (b.kind === 'dock' && ships(s, b, r) ? Math.min(has(b.stock, r), asked(s, b, r)) : 0);
 }
 const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);

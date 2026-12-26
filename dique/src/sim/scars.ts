@@ -83,7 +83,7 @@ export function mourn(s: State, c: Citizen, cause: Cause, ev: number) {
   if (seen(q)) changed(s);
 }
 /** Ground that will not be the same: 1, slag; 2, where something burned down. */
-export function stain(s: State, i: number, what: 1 | 2) { if (isWater(s, i) || s.wall[i]) return; s.stain[i] = what; D(s).dirty.add(i); }
+export function stain(s: State, i: number, what: 1 | 2) { if (isWater(s, i) || s.wall[i]) return; s.stain[i] = what; if (what === 1) s.foul[i] = 80; D(s).dirty.add(i); }
 
 // ---------------------------------------------------------------- Living with them
 

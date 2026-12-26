@@ -24,6 +24,7 @@ import { CHARTERS, LAWS, rule } from './rules.ts';
 import { found, upstream } from './rival.ts';
 import { company } from './corp.ts';
 import { cannotPlant, gather, grow, tend } from './green.ts';
+import { firstSoil, soils } from './soil.ts';
 import { firstLife } from './valley.ts';
 import { route } from './path.ts';
 import { rumors } from './rumor.ts';
@@ -43,6 +44,7 @@ export function step(s: State) {
   if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); politics(s); groups(s); watch(s); }
   if (t % 30 === 15) rumors(s);
   if (t % 150 === 75) drifts(s);
+  if (t % 150 === 0) soils(s);
   // The city upriver has land of its own, and nobody looks at it closely enough.
   if (s.towns.length) { if (t % 60 === 0) grow(s); if (t % 120 === 60) tend(s); }
   if (t % 30 === 0) { rains(s); staff(s); health(s); wear(s); passAway(s); }
@@ -253,7 +255,7 @@ export function fleet(s: State, what: 'cart' | 'barge'): string {
 
 // ---------------------------------------------------------------- Saving
 
-const ARRAYS = ['elev', 'ground', 'tree', 'road', 'wall', 'gate', 'zone', 'life'] as const;
+const ARRAYS = ['elev', 'ground', 'tree', 'road', 'wall', 'gate', 'zone', 'life', 'rich', 'foul'] as const;
 /** Runs of equal values: a map of 16,384 tiles fits in a few KB. */
 const pack = (a: Uint8Array) => { const o: number[] = []; for (let i = 0; i < a.length;) { let k = i; while (k < a.length && a[k] === a[i]) k++; o.push(a[i], k - i); i = k; } return o; };
 const unpack = (l: number[]) => { const a = new Uint8Array(N * N); let i = 0; for (let k = 0; k < l.length; k += 2) { a.fill(l[k], i, i + l[k + 1]); i += l[k + 1]; } return a; };
@@ -290,7 +292,7 @@ function wake(o: any): State {
   // Games saved before the sea had dangers.
   o.raiders ??= []; o.prowl ??= o.tick + DAY * 3; o.front ??= 0; o.harbor ??= false; for (const g of o.barges) g.escort ??= 0;
   // Games saved before the land could come back, or before anyone had seen the platform.
-  o.chapter ??= 0; o.tend ??= true; o.free ??= false; o.corp ??= null; if (!o.life) firstLife(o); if (!o.buildings.some((b: Building) => b.kind === 'platform')) rig(o);
+  o.chapter ??= 0; o.tend ??= true; o.free ??= false; o.corp ??= null; if (!o.life) firstLife(o); if (!o.rich) { o.stain ??= {}; firstSoil(o); } if (!o.buildings.some((b: Building) => b.kind === 'platform')) rig(o);
   // Games saved before anyone knew what lived outside.
   if (!o.wild) { o.wild = { ...fresh(), n: Math.floor(o.tick / DAY / 3.2) }; o.omen = null; o.foes = []; o.wave = null; }
   // Games saved before the place itself remembered.

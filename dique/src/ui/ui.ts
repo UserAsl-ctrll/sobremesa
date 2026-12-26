@@ -1,4 +1,6 @@
 /** The screen around the map: what is on it, and what each touch means. It gives orders to the simulation and never changes it by hand. */
+import { sow, sowAll } from '../sim/soil.ts';
+import { plot } from './soil.ts';
 import { forecast, turnTo } from '../sim/thirst.ts';
 import { clear, mend, raise } from '../sim/repair.ts';
 import { DAY, KIND, N, ROADS, TIERS, TOPICS, WALLS, type Bag, type Kind, type Res } from '../sim/data.ts';
@@ -45,7 +47,7 @@ type Tool = { t: 'none' } | { t: 'build'; kind: Kind } | { t: 'road' | 'wall'; t
 /** Buildings by what they are for, each with its colour, and what goes on the ground. */
 const GROUPS = ['Agua y comida', 'Energía', 'Industria', 'Vida', 'Defensa', 'Calles', 'Campo'] as const, HUES = ['#5CC6E0', '#F6D860', '#FF9A5C', '#EDA6C8', '#B7C3CC', '#E8C48A', '#A5D96F'];
 type Menu = '' | 'build' | 'city' | 'view';
-const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios'], ['memory', 'Memoria'], ['drift', 'Cambios']];
+const OVER: [Overlay, string][] = [['none', 'Nada'], ['power', 'Luz'], ['water', 'Presión del agua'], ['flood', 'Riada'], ['traffic', 'Tráfico'], ['unrest', 'Enfado'], ['defense', 'Defensa'], ['zones', 'Barrios'], ['memory', 'Memoria'], ['drift', 'Cambios'], ['soil', 'Tierra']];
 export const SAVE = 'dique-1';
 const $ = (q: string) => document.querySelector(q) as HTMLElement;
 
@@ -148,7 +150,7 @@ export class UI {
   private using(): string {
     const t = this.tool, name = t.t === 'build' ? KIND[t.kind].name : t.t === 'wall' ? WALLS[t.tier].name : t.t === 'road' ? ROADS[t.tier].name : t.t === 'gate' ? 'Puerta' : t.t === 'plant' ? 'Plantar' : 'Quitar';
     const o = t.t === 'build' && this.hover >= 0 ? this.corner(t.kind, this.hover) : -1, why = o >= 0 ? cannotPlace(this.s, (t as { kind: Kind }).kind, X(o), Y(o), this.turned) : '';
-    return `<div class="using"><p><b>${name}</b>${why || (t.t === 'build' ? 'Toca dónde va' : t.t === 'gate' ? 'Toca un tramo de muro' : t.t === 'plant' ? 'Arrastra por la tierra muerta' : 'Arrastra por el suelo')}</p>${t.t === 'build' && KIND[t.kind].w !== KIND[t.kind].h ? button('turn', 'Girar') : ''}${button('done', 'Terminar', { kind: 'main' })}</div>`;
+    return `<div class="using"><p><b>${name}</b>${why || (o >= 0 && t.t === 'build' && t.kind === 'greenhouse' ? plot(this.s, this.turned ? { x: X(o), y: Y(o), w: KIND.greenhouse.h, h: KIND.greenhouse.w } : { x: X(o), y: Y(o), w: KIND.greenhouse.w, h: KIND.greenhouse.h }) : t.t === 'build' ? 'Toca dónde va' : t.t === 'gate' ? 'Toca un tramo de muro' : t.t === 'plant' ? 'Arrastra por la tierra muerta' : 'Arrastra por el suelo')}</p>${t.t === 'build' && KIND[t.kind].w !== KIND[t.kind].h ? button('turn', 'Girar') : ''}${button('done', 'Terminar', { kind: 'main' })}</div>`;
   }
   private shown = '';
   private told = new Map<string, number>();
@@ -294,6 +296,8 @@ export class UI {
       case 'ration': s.policy[o.zone].ration = +v as 0 | 1 | 2; break;
       case 'repair': s.policy[o.zone].repair = +v; break;
       case 'sluice0': case 'sluice1': case 'sluice2': case 'sluice3': if (jammed(s, +a[6])) { why = 'Está atrancada: hay que esperar a que la arreglen'; break; } s.canal.gate[+a[6]] = +v as 0 | 1 | 2; play('place'); break;
+      case 'sow': { const [id, crop] = v.split(':'), q = get(s, +id); if (q) { sow(s, q, crop); play('place'); } break; }
+      case 'sowall': { const n = sowAll(s); if (n) { play('good'); this.toast(n > 1 ? `Siembran ${n} campos` : 'Siembran un campo', 'good'); } break; }
       case 'gates': turnTo(s, `set${v}`); play('place'); break;
       case 'tankat': { const q = get(s, +v); this.setTool('cistern'); if (q) this.go(q.x, q.y); break; }
       case 'sluices': s.canal.gate = [2, 2, 2, 2]; play('place'); break;
@@ -314,6 +318,7 @@ export class UI {
     if (t.order === 'stop') { const g = s.barges.find((q) => q.id === t.barge), why = g ? addStop(g, t.see!) : ''; if (why) this.toast(why, 'bad'); else play('good'); }
     if (t.order === 'raise') { this.act('raise', `${t.fell}`); if (t.x !== undefined) this.go(t.x, t.y!); return; }
     if (t.order === 'pin') { const b = get(s, t.see!); if (b) { b.pin = true; play('good'); this.go(b.x, b.y); } return this.draw(true); }
+    if (t.order === 'sow') return this.act('sowall', '');
     if (t.barge) return this.act('barge', `${t.barge}`); if (t.scar) return this.act('scar', `${t.scar}`); if (t.see) return this.act('see', `${t.see}`);
     if (t.raid) return this.act('raider', `${t.raid}`);
     if (t.order === 'harbor') return this.act('harbor', '');
