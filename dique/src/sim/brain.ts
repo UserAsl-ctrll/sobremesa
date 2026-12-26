@@ -18,12 +18,12 @@ export type Sense = (typeof SEES)[number];
 
 /** How it went for them, from nought to one: they got in, what fell, what they took and how many did not get up. */
 export const went = (t: Pick<Tale, 'breaches' | 'fell' | 'took' | 'left' | 'who'>): number => (t.breaches || t.fell || t.took ? 1 : 0);
-/** What can be seen from outside of each side, and what is remembered of it. `size` is how many would come by each. */
-export function look(s: State, size: (side: number) => number): number[][] {
+/** What can be seen from outside of each side, and what is remembered of it. `size` is how many would come by each, and `away` how many of the guard will not be there. */
+export function look(s: State, size: (side: number) => number, away = 0): number[][] {
   const h = habit(s), all = raids(s), out: number[][] = [];
   for (let side = 0; side < 3; side++) {
     const w: Way | null = wayIn(s, side, ['ram', 'scav']), l = w?.l ?? [], here = all.filter((t) => t.side === side), last = here.at(-1); let tired = 0; for (const t of [...here].reverse()) { if (went(t)) break; tired++; }
-    const base = { wall: l.length ? Math.min(...l.map((i) => (s.wall[i] ? s.wallHp[i] : 0))) / 420 : 0, hole: w && !l.some((i) => !s.wall[i]) ? 0 : 1, towers: w ? towersAt(s, w).filter((b) => b.tier > 0).length / 4 : 0, guards: s.citizens.filter((c) => c.job === 'guard').length / 12, far: w ? w.path.length / 60 : 1,
+    const base = { wall: l.length ? Math.min(...l.map((i) => (s.wall[i] ? s.wallHp[i] : 0))) / 420 : 0, hole: w && !l.some((i) => !s.wall[i]) ? 0 : 1, towers: w ? towersAt(s, w).filter((b) => b.tier > 0).length / 4 : 0, guards: Math.max(0, s.citizens.filter((c) => c.job === 'guard').length - away) / 12, far: w ? w.path.length / 60 : 1,
       luck: last ? went(last) : 0.5, tired: Math.min(4, tired) / 4, share: h.share, age: Math.min(10, all.length) / 10, same: all.at(-1)?.side === side ? 1 : 0 };
     for (const p of PLANS) if (p.side === side) { const x = { ...base, many: (size(side) * (p.how ? LESS : 1)) / 40, plates: p.how === 'plates' ? 1 : 0, smoke: p.how === 'smoke' ? 1 : 0 }; out.push(SEES.map((k) => Math.round(x[k] * 1000) / 1000)); }
   }

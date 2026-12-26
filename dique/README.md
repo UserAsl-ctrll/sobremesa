@@ -351,6 +351,18 @@ Dos archivos. `brain.ts` calcula y `chief.ts` tiene carácter.
 - Si pierde varias veces seguidas, puede **ofrecer paz**: deja materiales y vuelve con más gente.
 - Si le queman el campamento, **se venga**: no habla y va a lo más seguro. El humor (`mood`) se enfría con los días.
 
+### La alianza y la traición
+
+Todo en `ally.ts`. Tras un trato cumplido (pagar, aceptar la paz o cerrar un trato en su campamento), y si no está enfadado, el jefe propone asaltar Cabecera juntos en vez de atacar (`proposes`).
+
+- **Se prepara en dos días.** Se elige cuánta guardia va: dos, tres o cuatro. Mientras tanto no ataca.
+- **No hay dados en la traición** (`tempted`). Diecinueve horas antes de salir, la red mira vuestro muro sin quienes se van y el de Cabecera con todos los que irán. Si el vuestro le parece más fácil, os traiciona. Lo que os debe (`faith`) solo inclina un poco la balanza. Un muro mejor o menos gente fuera lo cambia.
+- **Se puede saber.** Cuando ya lo ha decidido manda un ojeador. Si lo pilláis, cuenta si va en serio.
+- **Si es una trampa y lo sabéis,** la guardia puede fingir que se va y esperarlo en casa. Si no lo sabéis, llega con esa gente en el camino del norte.
+- **Si cumple,** el asalto se juega de verdad en la partida de Cabecera (`launch` sobre `s.rival`): sus torres, su muro y su gente. Si entran, la mitad del botín sale de sus almacenes y la presa queda abierta cuatro días. En los dos casos se acaban los tratos y la confianza baja 35.
+- **También podéis traicionarlo vosotros** (`inform`): Cabecera se fía más, el jefe pierde gente y vuelve a vengarse.
+- Quien ha traicionado o ha sido vendido no vuelve a proponerlo. Tras un asalto ganado hace falta otro trato.
+
 ### Volver a entrenarlo
 
 Hace falta si cambian el muro, las torres, los enemigos o lo que ve (`SEES`).
@@ -358,26 +370,27 @@ Hace falta si cambian el muro, las torres, los enemigos o lo que ve (`SEES`).
 ```
 mkdir ataques
 node --experimental-strip-types tools/brain/play.ts 1 90 > ataques/a.jsonl
+node --experimental-strip-types tools/brain/play.ts 1 60 25 upriver > ataques/cabecera.jsonl
 node --experimental-strip-types tools/brain/train.ts ataques --write
 ```
 
-`play.ts` guarda la partida antes de cada ataque y prueba los nueve planes desde ahí, en ciudades que se defienden de ocho formas distintas. Es lo que más tarda: conviene repartirlo por semillas entre varios procesos. `train.ts` tarda segundos y siempre mide con ciudades, o con formas de defenderse, que no ha usado para aprender.
+`play.ts` guarda la partida antes de cada ataque y prueba los nueve planes desde ahí, en ciudades que se defienden de ocho formas distintas. Con `upriver` los ataques son contra Cabecera: sin ellos la red la cree mucho más fuerte de lo que es y traicionaría siempre. Es lo que más tarda: conviene repartirlo por semillas entre varios procesos. `train.ts` tarda segundos y siempre mide con ciudades, o con formas de defenderse, que no ha usado para aprender.
 
 ### Medido
 
-Entrenada con 465 ataques de 67 ciudades. Cuántas veces consigue entrar el plan elegido:
+Entrenada con 828 ataques en 114 partidas, 363 de ellos contra Cabecera. Cuántas veces consigue entrar el plan elegido:
 
 | | Ciudades que no ha visto | Defensas que no ha visto |
 |---|---|---|
-| Al azar | 37 % | 37 % |
-| La regla de antes | 39 % | 39 % |
-| La red | 50 % | 48 % |
-| La red, aprendiendo de la ciudad | 50 % | 51 % |
-| Lo mejor posible | 67 % | 67 % |
+| Al azar | 45 % | 45 % |
+| La regla de antes | 46 % | 46 % |
+| La red | 55 % | 55 % |
+| La red, aprendiendo de la ciudad | 54 % | 56 % |
+| Lo mejor posible | 71 % | 71 % |
 
-La ventaja de la red sobre la regla es clara. Lo que añade aprender de la ciudad es poco: repitiendo la medida, unos 3 puntos contra defensas que no conoce y nada contra las que sí.
+La red gana a la regla. Lo que añade aprender de la ciudad es poco: entre uno y tres puntos contra defensas que no conoce y nada contra las que sí. Contra una ciudad que lo tiene todo acierta lo mismo que la regla: ahí casi nada entra. Sus números se pueden comparar entre ciudades, que es lo que pide la alianza: cuando dice 53 % contra Cabecera, entran el 53 % de las veces, y contra la vuestra el 55 %.
 
-La partida entera, con `bot.ts` en 16 ciudades de 25 días:
+La partida entera, con `bot.ts` en 16 ciudades de 25 días y la red de la 0.77:
 
 | | Muertes | Brechas | Ataques |
 |---|---|---|---|
@@ -386,7 +399,17 @@ La partida entera, con `bot.ts` en 16 ciudades de 25 días:
 | Pagar siempre | 20 | 12 | 116 |
 | No pagar nunca | 26 | 17 | 141 |
 
-En esas 16 ciudades exige comida unas 29 veces, seis de ellas de farol, y ofrece paz cuatro.
+La alianza, con la red de la 0.78 y Cabecera jugando, en 12 ciudades de 28 días:
+
+| | Muertes | Alianzas | Traiciones | Asaltos ganados |
+|---|---|---|---|---|
+| Decir siempre que no | 19 | 0 | | |
+| Aceptar a ciegas | 14 | 16 | 6 | 5 de 7 |
+| Aceptar y cazar al ojeador | 15 | 16 | 6 | 4 de 8 |
+
+Con 12 ciudades, esas diferencias de muertes pueden ser suerte. Lo que se buscaba es que ninguna respuesta sea siempre la buena.
+
+En las 16 ciudades de la primera tabla exige comida unas 29 veces, seis de ellas de farol, y ofrece paz cuatro.
 
 ## Su campamento
 

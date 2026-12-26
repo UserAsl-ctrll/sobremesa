@@ -6,6 +6,8 @@ import { dist } from './breach.ts';
 import { lately, mark } from './chronicle.ts';
 import { DAY, type Bag, type Res } from './data.ts';
 import { TEMPER, feel, rethink } from './chief.ts';
+import { meeting } from './ally.ts';
+import { spied } from './cunning.ts';
 import { cost, route } from './path.ts';
 import { next } from './rng.ts';
 import { lean } from './rules.ts';
@@ -50,7 +52,7 @@ export function found(s: State, side: number, ev: number) {
 
 // ---------------------------------------------------------------- What can be done
 
-const fit = (s: State, c: Citizen) => willing(s, c) && !c.aboard && c.sick <= 0 && c.health > 60 && c.fatigue < 70 && !s.omen?.eye?.by.includes(c.id);
+const fit = (s: State, c: Citizen) => willing(s, c) && !c.aboard && c.sick <= 0 && c.health > 60 && c.fatigue < 70 && !spied(s)?.eye?.by.includes(c.id) && !s.chief?.ally?.by?.includes(c.id);
 /** Those who hit hardest, those who know most, or somebody who is not needed on the wall. */
 export function party(s: State, k: Way3): Citizen[] {
   const l = s.citizens.filter((c) => fit(s, c)); return l.sort((a, b) => (k === 'deal' ? +(a.job === 'guard') - +(b.job === 'guard') || +!!a.work - +!!b.work : k === 'raid' ? grit(b) - grit(a) || +(b.job === 'guard') - +(a.job === 'guard') : skill(b) - skill(a)) || a.fatigue - b.fatigue || a.id - b.id).slice(0, CAMP.party[k]);
@@ -64,7 +66,7 @@ export const wounds = (f: number) => Math.round(Math.max(10, Math.min(60, CAMP.h
 /** How likely they are to get out unseen. */
 export function luckOf(s: State, l: Citizen[]) { const o = CAMP.odds; return Math.max(o.low, Math.min(o.high, o.base + l.reduce((n, c) => n + skill(c), 0) * o.each - times(s, 'steal') * o.less)); }
 export function cannotGo(s: State, k: Way3): string {
-  const c = s.camp; if (!c) return 'Ya no están ahí'; if (c.go) return 'Ya hay gente en camino'; if (s.shut) return 'Con las puertas cerradas no se puede salir';
+  const c = s.camp; if (!c) return 'Ya no están ahí'; if (s.chief?.ally) return 'Ahora vais juntos'; if (c.go) return 'Ya hay gente en camino'; if (s.shut) return 'Con las puertas cerradas no se puede salir';
   if (c.until - s.tick < DAY * 0.4) return 'Están recogiendo: no daría tiempo'; if (k === 'deal' && s.wild.truce) return 'Ya tenéis un trato';
   return party(s, k).length < CAMP.party[k] ? `No hay ${CAMP.party[k] === 1 ? 'nadie' : `${CAMP.party[k]} personas`} en condiciones` : afford(s, toll(s, k));
 }
@@ -77,7 +79,7 @@ export function set(s: State, k: Way3): string {
 const spots: [number, number][] = [[0, 2], [-1, 2], [1, 2], [-2, 1], [2, 1]];
 /** Where each one goes, while there is something to go for. */
 export function bound(s: State, c: Citizen): number {
-  const q = s.camp, k = q?.go ? q.go.by.indexOf(c.id) : -1; if (k < 0 || c.thirst > 88) return -1; const [u, v] = spots[k], i = at(X(q!.i) + u, Y(q!.i) + v);
+  const m = meeting(s, c); if (m >= 0) return m; const q = s.camp, k = q?.go ? q.go.by.indexOf(c.id) : -1; if (k < 0 || c.thirst > 88) return -1; const [u, v] = spots[k], i = at(X(q!.i) + u, Y(q!.i) + v);
   return cost(s, i, 'person') < Infinity ? i : at(X(q!.i), Y(q!.i) + 1);
 }
 

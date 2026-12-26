@@ -10,6 +10,7 @@ import { next } from './rng.ts';
 import { lean } from './rules.ts';
 import { afford, pay, say, type Chief, type State, type Tale } from './state.ts';
 import { stock } from './camp.ts';
+import { pledge, proposes } from './ally.ts';
 import { EARLY } from './wild.ts';
 
 /** When they make up their mind: before the first signs, so that whoever warns of it already knows. */
@@ -42,14 +43,15 @@ export function muster(s: State, size: (s: State, side: number) => number) {
   c.plan = { ...PLANS[k], sure: Math.round(guess(PLANS[k], x[k], c.own) * 100) / 100, x: x[k], why: because(x, k) }; s.side = PLANS[k].side;
 }
 /** What most decided it, as long as it can be said and it is true. */
-function because(all: number[][], k: number): Sense | undefined {
+export function because(all: number[][], k: number): Sense | undefined {
   const less: Sense[] = ['wall', 'towers', 'tired', 'same'], more: Sense[] = ['hole', 'luck', 'many', 'plates', 'smoke'];
   return reasons(all, k).find(([name, v, gap]) => v > 0.01 && ((less.includes(name) && gap < 0) || (more.includes(name) && gap > 0)))?.[0];
 }
 /** Once the signs show: whether they would rather have something in exchange. Never twice running. */
 export function demand(s: State) {
-  const c = chief(s), p = c.plan, n = raids(s).length; if (!p || !s.omen || n < HEAD.talks || furious(c) || c.asked === n - 1 || c.asked === n || s.camp?.go) return;
-  const until = s.nextWave - EARLY; if (until - s.tick < DAY * 0.3) return; c.asked = n;
+  const c = chief(s), p = c.plan, n = raids(s).length; if (!p || !s.omen || n < HEAD.talks || furious(c) || s.camp?.go) return;
+  const until = s.nextWave - EARLY, ally = proposes(s); if (until - s.tick < DAY * 0.3 || (!ally && (c.asked === n - 1 || c.asked === n))) return; c.asked = n;
+  if (ally) { c.ask = { kind: 'ally', bag: {}, until }; mark(s, 'ask', `${c.name} propone una alianza`, 'info'); say(s, `${c.name} os propone algo`, 'info', 62, 60); return; }
   if (p.sure < TEMPER.sure && losses(s) >= TEMPER.weary && next(s) < 0.5) { const k = Math.min(30, s.waveSize); c.ask = { kind: 'peace', bag: { scrap: Math.round(10 + k), parts: 3, ammo: Math.round(4 + k / 3) }, until }; }
   else c.ask = { kind: 'toll', bag: { meals: Math.round((TEMPER.toll.base + s.waveSize * TEMPER.toll.each) * (1 + TEMPER.toll.more * (c.paid ?? 0))) }, until, ...(p.sure < TEMPER.sure && { bluff: true }) };
   mark(s, 'ask', c.ask.kind === 'peace' ? `${c.name} ofrece unos días de paz` : `${c.name} pide comida a cambio de no venir`, 'info'); say(s, c.ask.kind === 'peace' ? `${c.name} quiere hablar` : `${c.name} exige comida`, 'info', 62, 60);
@@ -60,12 +62,13 @@ function away(s: State, n: number) { s.omen = null; s.nextWave += n; rethink(s);
 export function answer(s: State, yes: boolean): string {
   const no = cannotAnswer(s, yes); if (no) return no; const c = chief(s), a = c.ask!, ev = lately(s, ['ask'], 1); delete c.ask;
   if (yes && a.kind === 'toll') { pay(s, a.bag as Bag); c.paid = (c.paid ?? 0) + 1; s.waveSize = Math.min(40, s.waveSize * TEMPER.fed); feel(s, TEMPER.paid); lean(s, 'silt', -3); away(s, TEMPER.calm); mark(s, 'paid', `Se paga a ${c.name} y no vienen`, 'info', ev); say(s, `${c.name} cobra y se da la vuelta`, 'good', 62, 60); }
-  else if (yes) { stock(s, a.bag); s.waveSize = Math.min(40, s.waveSize * TEMPER.grown); feel(s, 1); away(s, TEMPER.calm); mark(s, 'peace', `Tres días de paz con ${c.name}`, 'good', ev); say(s, `${c.name} deja lo prometido y se va`, 'good', 62, 60); }
+  else if (yes && a.kind === 'ally') { away(s, 0); pledge(s, ev); }
+  else if (yes) { c.peace = (c.peace ?? 0) + 1; stock(s, a.bag); s.waveSize = Math.min(40, s.waveSize * TEMPER.grown); feel(s, 1); away(s, TEMPER.calm); mark(s, 'peace', `Tres días de paz con ${c.name}`, 'good', ev); say(s, `${c.name} deja lo prometido y se va`, 'good', 62, 60); }
   else {
     feel(s, TEMPER.refused); lean(s, 'silt', 2);
     // Whoever was only pretending has no wish to find out.
     if (a.bluff) { away(s, TEMPER.back); c.bluffs = (c.bluffs ?? 0) + 1; mark(s, 'bluff', `${c.name} iba de farol y se da la vuelta`, 'good', ev); say(s, `${c.name} iba de farol. Se dan la vuelta`, 'good', 62, 60); }
-    else say(s, a.kind === 'peace' ? `${c.name} no lo olvidará` : `${c.name} va en serio. Vienen`, 'bad', 62, 60);
+    else say(s, a.kind !== 'toll' ? `${c.name} no lo olvidará` : `${c.name} va en serio. Vienen`, 'bad', 62, 60);
   }
   return '';
 }

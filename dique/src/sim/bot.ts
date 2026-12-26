@@ -1,6 +1,7 @@
 /** Someone else in charge of a city. It reads the same advice and gives the same orders as the player: there is no other way in. */
 import { scrub } from './fever.ts';
 import { cannotGo, force, party, set, type Way3 } from './camp.ts';
+import { feign, inform } from './ally.ts';
 import { answer as answerTo } from './chief.ts';
 import { hunt } from './cunning.ts';
 import { best, take, verdict } from './defence.ts';
@@ -45,19 +46,22 @@ function advice(s: State) {
     if (t.id.startsWith('turn')) { const b = get(s, t.see!); if (b && (turned(b)?.good || cure(s, b))) embrace(s, b); }
     if (t.tale) carve(s, t.tale);
     if (t.who) { if (t.id.startsWith('teach')) teach(s, t.who); else grant(s, t.who); }
-    if (t.id.startsWith('camp')) visit(s); if (t.id.startsWith('chief')) reply(s);
-    if (t.id.startsWith('eye') && !(globalThis as { calm?: boolean }).calm) hunt(s);
+    if (t.id.startsWith('camp')) visit(s); if (t.id.startsWith('chief')) reply(s); if (t.id.startsWith('trap')) feign(s);
+    if (t.id.startsWith('eye') && !(globalThis as { calm?: boolean }).calm && !(s.chief?.ally && JOIN[0] === 'blind')) hunt(s);
     if (t.scar) { if (t.id.startsWith('loss')) honour(s, t.scar); else strengthen(s, t.scar); }
     // What goes by the water goes there; the rest, wherever it fits.
     if (t.build && t.build !== 'wall') { if (/^(far|side)/.test(t.id) && t.x !== undefined) put(s, t.build, t.x, t.y); else if (t.build === 'quarry') put(s, t.build, 78, 96); else if (t.build === 'scrapyard') put(s, t.build, 71, 63); else put(s, t.build); }
   }
+  if (JOIN[0] === 'sell' && s.chief?.ally) inform(s);
   brace(s);
   if (!s.surge) s.canal.gate = s.canal.gate.map((g) => (g === 2 ? 1 : g));
 }
 /** An assault if it can be won well, a deal if there is food to spare and they are many, and otherwise a visit by night. */
 const visit = (s: State) => { const only = ONLY[0]; const weak = s.omen && verdict(s)?.plan.state !== 'hold'; for (const k of only ? [s.omen && only !== 'deal' ? 'none' : only] : [weak && foodDays(s) > 2 && 'deal', !s.omen && force(s, party(s, 'raid')) >= 1.2 && 'raid', !s.omen && 'steal'] as const) if (k && k !== 'none' && !cannotGo(s, k as Way3)) { set(s, k as Way3); return; } };
 /** Peace is always welcome. Food is only given when the wall would not hold and there is enough of it. */
-const reply = (s: State) => { const a = s.chief!.ask!; if (answerTo(s, SAY[0] ? SAY[0] === 'yes' : a.kind === 'peace' || (verdict(s)?.plan.state !== 'hold' && foodDays(s) > 2.5))) answerTo(s, false); };
+const reply = (s: State) => { const a = s.chief!.ask!; if (a.kind === 'ally') { answerTo(s, JOIN[0] !== 'no'); return; } if (answerTo(s, SAY[0] ? SAY[0] === 'yes' : a.kind === 'peace' || (verdict(s)?.plan.state !== 'hold' && foodDays(s) > 2.5))) answerTo(s, false); };
+/** For measuring: what is done with an alliance once it is offered. */
+export const JOIN: ('no' | 'blind' | 'sell')[] = [];
 export const SAY: ('yes' | 'no')[] = [];
 /** For measuring: always the same way of dealing with the camp. */
 export const ONLY: (Way3 | 'none')[] = [];

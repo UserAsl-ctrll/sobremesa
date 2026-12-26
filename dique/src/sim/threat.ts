@@ -17,6 +17,7 @@ import { rule } from './rules.ts';
 import { grieve } from './ties.ts';
 import { fallen, inShort, fought, grit, pride, shattered, tell, wounded } from './tales.ts';
 import { CAMP, camping } from './camp.ts';
+import { allying } from './ally.ts';
 import { LESS } from './brain.ts';
 import { MUSTER, brood, demand, lived, march, muster, rethink } from './chief.ts';
 import { blunt, peek, raids, spy, type Trick } from './cunning.ts';
@@ -115,26 +116,26 @@ function siege(s: State, f: Foe, via: number): number[] | null {
   return null;
 }
 /** How many would come by each side as things are. */
-const size = (s: State, side: number) => s.waveSize * rule(s, 'attract') * shield(s, side) * watched(s) * scent(s) * (s.wild.thin ?? 1);
+export const crowd = (s: State, side: number) => s.waveSize * rule(s, 'attract') * shield(s, side) * watched(s) * scent(s) * (s.wild.thin ?? 1);
 /** The signs show a while before they do: what comes is settled then, and it does not change. */
 function foresee(s: State) {
   if (s.omen && s.omen.at !== s.nextWave) s.omen = null;
   if (!s.autoWaves || s.foes.length) return;
   // A deal is a deal, once.
   if (!s.omen && s.wild.truce && s.nextWave - s.tick < LEAD) { delete s.wild.truce; rethink(s); s.nextWave += CAMP.calm; mark(s, 'truce', 'Cumplen el trato: esta vez no vienen', 'good', lately(s, ['deal'], 9)); say(s, 'Cumplen el trato: esta vez no vienen', 'good', 62, 60); }
-  if (!s.omen && s.nextWave - s.tick < MUSTER) muster(s, size);
+  if (!s.omen && s.nextWave - s.tick < MUSTER) muster(s, crowd);
   if (!s.omen && s.nextWave - s.tick < LEAD) {
     const p = s.chief!.plan!;
-    const o: NonNullable<State['omen']> = s.omen = { at: s.nextWave, side: s.side, list: threat().compose(Math.max(1, Math.round(size(s, s.side) * (p.how ? LESS : 1))), s, s.side) }; o.way = wayIn(s, o.side, o.list);
+    const o: NonNullable<State['omen']> = s.omen = { at: s.nextWave, side: s.side, list: threat().compose(Math.max(1, Math.round(crowd(s, s.side) * (p.how ? LESS : 1))), s, s.side) }; o.way = wayIn(s, o.side, o.list);
     delete s.wild.thin;
     // What they have learnt, and who is out there watching so that they know.
-    const k = p.how, i = raids(s).length ? peek(s) : -1; if (k) o.trick = k; if (i >= 0) o.eye = { i, by: [] }; demand(s);
+    const k = p.how, i = raids(s).length && s.nextWave - s.tick > LEAD / 2 ? peek(s) : -1; if (k) o.trick = k; if (i >= 0) o.eye = { i, by: [] }; demand(s);
   }
   if (s.omen && s.omen.way === undefined) s.omen.way = wayIn(s, s.omen.side, s.omen.list);
   if (s.omen && s.tick >= s.nextWave) { const o = s.omen; s.omen = null; march(s); launch(s, o.list.length, o.side, o.list, o.way, o.trick); s.nextWave = s.tick + DAY * 3; }
 }
 export function threats(s: State) {
-  foresee(s); if (s.tick % 10 === 0) { spy(s); camping(s); brood(s); } threat().tick?.(s);
+  foresee(s); if (s.tick % 10 === 0) { spy(s); camping(s); brood(s); allying(s); } threat().tick?.(s);
   if (s.levy && !s.foes.length && !s.omen) s.levy = 0;
   if (!s.foes.length) return;
   for (const f of s.foes) {

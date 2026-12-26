@@ -1,25 +1,30 @@
 /** Whoever is in charge of those outside: how they are, what they want, what they mean to do if somebody has found out, and what they have learnt. */
 import { TEMPER, cannotAnswer, chief, furious, losses } from '../sim/chief.ts';
+import { pact, proposal } from './ally.ts';
 import { went } from '../sim/brain.ts';
 import { raids } from '../sim/cunning.ts';
 import { DAY } from '../sim/data.ts';
 import { verdict } from '../sim/defence.ts';
 import { SIDES } from '../sim/threat.ts';
 import type { Chief, State } from '../sim/state.ts';
+import { RIVAL } from '../sim/rival.ts';
 import { hours } from '../sim/time.ts';
 import { bag, button, esc, head, num, part } from './kit.ts';
 
 const side = (n: number) => `por el ${SIDES[n]}`, last = (s: State) => raids(s).at(-1);
 export const temper = (c: Chief): -1 | 0 | 1 => (c.mood <= -1 ? -1 : c.mood >= 1 ? 1 : 0);
-const FEELS = (c: Chief) => (furious(c) ? 'Quiere venganza' : c.mood <= -1 ? 'Os guarda rencor' : c.mood >= 1 ? 'Os tiene algo de respeto' : 'Os observa');
+const FEELS = (c: Chief) => (c.ally ? 'Con vosotros, por ahora' : furious(c) ? 'Quiere venganza' : c.mood <= -1 ? 'Os guarda rencor' : c.mood >= 1 ? 'Os tiene algo de respeto' : 'Os observa');
 /** What made them choose, in their own words. Only what is true: the reason comes from the network and is checked before it is kept. */
 const WHY: Record<string, string> = { wall: 'el muro es más flojo', hole: 'hay un hueco en el muro', towers: 'hay menos torres', luck: 'ya nos fue bien', many: 'podemos ir más', tired: 'nos han parado menos veces', same: 'no nos esperáis dos veces seguidas', plates: 'con chapas, vuestras torres no bastan', smoke: 'con humo, vuestra gente no bastará' };
 const REASON: Record<string, string> = { wall: 'Allí el muro es más flojo que en los otros lados', hole: 'Ha visto un hueco en el muro', towers: 'Allí hay menos torres que en los otros lados', luck: 'Allí ya les fue bien', many: 'Por allí pueden venir más', tired: 'Allí los habéis parado menos veces', same: 'Cree que no lo esperáis por ahí', plates: 'Cree que las chapas cambian el resultado', smoke: 'Cree que el humo cambia el resultado' };
 export function voice(s: State): string {
   const c = chief(s), a = c.ask, p = c.plan, t = last(s);
+  if (a?.kind === 'ally') return `Río arriba hay más de lo que nos queda a los dos. Venid conmigo a ${RIVAL.name} y vamos a medias.`;
+  if (c.ally) return c.ally.fight ? 'Ahora, todos a una.' : c.ally.set ? 'Nos vemos en el camino del norte. No lleguéis tarde.' : c.past?.joint ? 'La otra vez salió bien. Repitamos.' : 'Yo pongo a los míos. Poned vosotros a los vuestros.';
+  if (c.past?.broke !== undefined && s.tick - c.past.broke < DAY * 3) return 'Teníais la puerta abierta. ¿Qué esperabais?';
   if (a?.kind === 'toll') return `${p?.why && WHY[p.why] ? `${side(p.side)[0].toUpperCase()}${side(p.side).slice(1)} ${WHY[p.why]}. ` : 'Sé por dónde entrar. '}Dadme ${num(a.bag.meals!)} comidas y nos damos la vuelta.`;
   if (a) return 'He perdido a demasiados. Tres días sin pelear, y os quedáis con esto.';
-  if (furious(c)) return `${s.wild.gone?.raid ? 'Quemasteis donde dormíamos' : s.wild.gone?.steal ? 'Nos habéis robado lo poco que teníamos' : 'Ya hemos hablado bastante'}. Esta vez no voy a pedir nada.`;
+  if (furious(c)) return `${c.past?.sold ? `Nos vendisteis a ${RIVAL.name}` : s.wild.gone?.raid ? 'Quemasteis donde dormíamos' : s.wild.gone?.steal ? 'Nos habéis robado lo poco que teníamos' : 'Ya hemos hablado bastante'}. Esta vez no voy a pedir nada.`;
   if (!t) return 'Aún no sé qué escondéis ahí dentro. Pronto lo sabré.';
   if (went(t)) return `En «${t.name}» entramos. Podemos repetirlo.`;
   return losses(s) >= TEMPER.weary ? `Ya van ${losses(s)} seguidas. Algo se nos está escapando.` : `En «${t.name}» aguantasteis. He tomado nota.`;
@@ -31,7 +36,7 @@ function plot(s: State): string {
   return `<p><b>El ojeador lo ha contado.</b> ${sure}: le da ${Math.max(1, Math.round(p.sure * 10))} de cada 10.${p.why ? ` ${REASON[p.why]}.` : ''}</p>${c.ask?.bluff ? '<p class="pos">Va de farol: si no pagáis, se dará la vuelta.</p>' : ''}`;
 }
 function talks(s: State): string {
-  const c = chief(s), a = c.ask; if (!a) return ''; const no = cannotAnswer(s, true), v = verdict(s), toll = a.kind === 'toll', wall = v ? { hold: '<span class="pos">El muro aguantaría</span>', tight: 'El muro va justo', fall: '<span class="neg">El muro no aguantaría</span>', open: '<span class="neg">Hay un hueco en el muro</span>' }[v.plan.state] : '';
+  const c = chief(s), a = c.ask; if (!a) return pact(s); if (a.kind === 'ally') return proposal(s); const no = cannotAnswer(s, true), v = verdict(s), toll = a.kind === 'toll', wall = v ? { hold: '<span class="pos">El muro aguantaría</span>', tight: 'El muro va justo', fall: '<span class="neg">El muro no aguantaría</span>', open: '<span class="neg">Hay un hueco en el muro</span>' }[v.plan.state] : '';
   // What makes most sense goes first: nobody pays when the wall would hold, or when it is known to be a bluff.
   const stand = toll && (v?.plan.state === 'hold' || (!!a.bluff && !!c.plan?.known)), opt = (yes: boolean, name: string, text: string) => `<div class="opt">${button('chief', name, { v: yes ? 'yes' : 'no', off: yes && !!no, kind: yes !== stand ? 'main' : undefined })}<small>${text}</small></div>`;
   const l = [opt(true, toll ? `Pagar ${num(a.bag.meals!)} comidas` : 'Aceptar la paz', no ? `<span class="neg">${no}</span>` : toll ? 'Este ataque no viene. Comen de lo vuestro: volverán siendo más y pedirá más. <span class="neg">Los Cimentadores −3</span>' : `Este ataque no viene y os da ${bag(a.bag)}. Volverán siendo más`),
@@ -46,7 +51,7 @@ export function chiefly(s: State): string {
     + part('Lo que recuerda', `<ul class="list">${memories(s, c)}</ul>`);
 }
 function memories(s: State, c: Chief): string {
-  const g = s.wild.gone ?? {}, l: [number, string, string][] = [[g.raid ?? 0, 'Asaltos a su campamento', 'neg'], [g.steal ?? 0, 'Robos', 'neg'], [c.bluffs ?? 0, 'Faroles que no colaron', ''], [(c.paid ?? 0) + (g.deal ?? 0), 'Veces que habéis pagado', 'pos']], on = l.filter(([n]) => n);
+  const g = s.wild.gone ?? {}, l: [number, string, string][] = [[g.raid ?? 0, 'Asaltos a su campamento', 'neg'], [g.steal ?? 0, 'Robos', 'neg'], [c.bluffs ?? 0, 'Faroles que no colaron', ''], [(c.paid ?? 0) + (g.deal ?? 0), 'Veces que habéis pagado', 'pos'], [c.past?.joint ?? 0, `Asaltos juntos a ${RIVAL.name}`, 'pos'], [c.past?.sold ?? 0, 'Veces que lo vendisteis', 'neg'], [c.past?.broke === undefined ? 0 : 1, 'Veces que os traicionó', '']], on = l.filter(([n]) => n);
   return on.length ? on.map(([n, t, k]) => `<li class="flat"><span>${t}</span><b class="${k}">${n}</b></li>`).join('') : '<li class="flat"><span>Nada todavía. Según lo tratéis, vendrá a hablar o a vengarse</span></li>';
 }
 /** The way in from the page of what lives outside. */

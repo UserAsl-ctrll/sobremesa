@@ -28,7 +28,8 @@ import { wild } from './wild.ts';
 import { take, type Step } from '../sim/defence.ts';
 import { memory } from './scars.ts';
 import { set, type Way3 } from '../sim/camp.ts';
-import { hunt } from '../sim/cunning.ts';
+import { hunt, spied } from '../sim/cunning.ts';
+import { ALLY, crew, feign, inform, quit } from '../sim/ally.ts';
 import { answer as settle } from '../sim/chief.ts';
 import { visage } from '../render/chief.ts';
 import { camp } from './camp.ts';
@@ -242,7 +243,7 @@ export class UI {
       case 'goal': { const g = goals(s).find((q) => q.id === v); if (g?.panel) { this.panel = g.panel; this.pick = null; } if (g?.see) return this.act('see', `${g.see}`); if (g?.x !== undefined) this.go(g.x, g.y!); if (g?.build) this.setTool(g.build === 'wall' ? 'wall1' : g.build); break; }
       case 'tip': this.tipDo(); break;
       case 'spot': { const [x, y] = v.split(',').map(Number); if (x >= 0) this.go(x, y); break; }
-      case 'visit': this.visit = !this.visit; this.panel = this.visit ? null : 'rival'; this.pick = null; this.menu = ''; this.tool = { t: 'none' }; this.follow = 0; this.go(60, 57); break;
+      case 'visit': this.visit = !this.visit; this.panel = this.visit ? null : 'rival'; this.pick = null; this.menu = ''; this.tool = { t: 'none' }; this.follow = 0; { const f = this.visit ? this.s.rival?.foes[0] : undefined; this.go(f?.x ?? 60, f?.y ?? 57); } break;
       case 'agree': { const [give, n, take, m] = v.split(','); why = agree(s, { give: give as Res | 'river', n: +n, take: take as Res, m: +m, next: 0, miss: 0 }); if (!why) play('good'); break; }
       case 'unagree': leave(s, v); break;
       case 'succor': why = help(s, true); if (!why) play('good'); break;
@@ -299,8 +300,12 @@ export class UI {
       case 'dismiss': dismiss(s); play('tap'); break;
       case 'chief': why = settle(s, v === 'yes'); if (!why) { play(v === 'yes' ? 'good' : 'place'); this.panel = null; } break;
       case 'camp': why = set(s, v as Way3); if (!why) { play('good'); this.toast('Salen hacia el campamento', 'good'); } break;
+      case 'crew': why = crew(s, ALLY.folk[+v]); break;
+      case 'feign': why = feign(s); if (!why) { play('good'); this.toast('La guardia se quedará en casa', 'good'); } break;
+      case 'inform': why = inform(s); if (!why) { play('place'); this.panel = null; } break;
+      case 'quit': why = quit(s); if (!why) { play('place'); this.panel = null; } break;
       case 'hunt': why = hunt(s); if (!why) { play('good'); this.toast('Salen a por el ojeador', 'good'); } break;
-      case 'spy': { const i = s.omen?.eye?.i; if (i !== undefined) { this.panel = null; this.go(X(i), Y(i)); } break; }
+      case 'spy': { const i = spied(s)?.eye?.i; if (i !== undefined) { this.panel = null; this.go(X(i), Y(i)); } break; }
       case 'yard': if (s.school) this.go(X(s.school.i), Y(s.school.i) + 1); break;
       case 'carve': why = carve(s, +v); if (!why) { play('good'); this.act('tale', v); return; } break;
       case 'honour': why = honour(s, +v); if (!why) { play('good'); this.act('scar', v); return; } break;
