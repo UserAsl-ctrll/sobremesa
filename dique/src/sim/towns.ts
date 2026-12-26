@@ -33,7 +33,7 @@ export function towns(s: State) {
     if (t.ask && s.tick >= t.ask.until) fall(s, t, t.ask.yes ? 25 : 10);
     if (q.aid && friend(t) && s.tick - t.helped > DAY * 4 && dire(s, t)) { t.helped = s.tick; if (send(s, t, { bag: { ...q.aid } })) say(s, `${nameOf(t)} manda una barca con ayuda`, 'good', ...spot(s, t)); }
   }
-  if (s.tick >= s.news && s.towns.length && docks(s).length && !s.foes.length) stir(s);
+  if (s.tick >= s.news && !s.guide && s.towns.length && docks(s).length && !s.foes.length) stir(s);
 }
 const spot = (s: State, t: Town): [number, number] => { const b = get(s, t.id)!; return [b.x, b.y]; };
 /** What moves a friend to send something. */

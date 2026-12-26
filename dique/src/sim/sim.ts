@@ -3,7 +3,7 @@ import { rains } from './thirst.ts';
 import { BASIC, CAUSES, DAY, KIND, N, RES_INFO, SEASONS, TIERS, UPGRADE, VITAL, WALLS, type Bag, type Cause, type Kind, type Res } from './data.ts';
 import { cannotUpgrade, heap, people, upgrade } from './agents.ts';
 import { batteryMax, foodDays, waterDays, grid, pipes, press, prices, produce } from './economy.ts';
-import { HELP, hurried } from './breach.ts';
+import { HELP, hurried, opening } from './breach.ts';
 import { lost, river, surge } from './flood.ts';
 import { health } from './fever.ts';
 import { angry, beds, blockade, remember, society, zoneOf } from './society.ts';
@@ -35,6 +35,7 @@ import { drifts } from './drift.ts';
 import { dwell, fame, mourn, recall } from './scars.ts';
 import { downed } from './tales.ts';
 import { eager, ties, willing } from './ties.ts';
+import { guide } from './guide.ts';
 
 export function step(s: State) {
   if (s.lost) return;
@@ -44,7 +45,7 @@ export function step(s: State) {
   river(s); press(s);
   produce(s, () => 1);
   people(s); boats(s); towns(s); atSea(s);
-  threats(s);
+  threats(s); if (s.guide && t % 10 === 0) guide(s);
   if (s.shut && !s.foes.length && t % 20 === 0) reopen(s);
   if (t % 20 === 0) { pipes(s); prices(s); blockade(s); society(s); politics(s); groups(s); watch(s); }
   if (t % 30 === 15) rumors(s);
@@ -73,7 +74,7 @@ const rested = (l: Citizen[]) => l.filter((q) => q.job === 'work' && !q.aboard &
 const known = (p: Citizen, q: Citizen) => eager(q) - eager(p);
 /** Hands go where the player asked; the rest fill the workplaces, first the ones with priority. */
 export function staff(s: State) {
-  const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), soon = hurried(s), wantB = s.crew.build + (soon ? HELP : 0), wantG = Math.max(0, s.crew.guard + (s.levy ?? 0) - (s.lent?.length ?? 0));
+  const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), soon = hurried(s) || opening(s), wantB = s.crew.build + (soon ? HELP : 0), wantG = Math.max(0, s.crew.guard + (s.levy ?? 0) - (s.lent?.length ?? 0));
   const count = (j: Citizen['job']) => l.filter((c) => c.job === j && c.guest === undefined).length;
   for (const [j, n] of [['haul', wantH], ['build', wantB], ['guard', wantG]] as const) {
     let k = count(j);
@@ -126,7 +127,7 @@ function dawn(s: State) {
   // A storm is seen coming, so there is time to bring the barges in.
   if ((q === 3 && next(s) < 0.3) || (q === 2 && next(s) < 0.15)) { s.front = s.tick + Math.round(DAY * 0.35); say(s, 'Se levanta mar: llega un temporal', 'bad'); }
   // The thaw and the autumn rains bring the river down. The first one comes early and small.
-  if (d === 3) surge(s, 0.4, 220); else if (d > 5 && q % 2 === 0 && next(s) < 0.28) surge(s);
+  if (d === 3 && !s.guide) surge(s, 0.4, 220); else if (d > 5 && q % 2 === 0 && next(s) < 0.28) surge(s);
   if (free > 0 && s.legitimacy > 55 && foodDays(s) > 1 && waterDays(s) > 0.6 && s.unrest.stage < 3) {
     const n = Math.min(free, Math.round((1 + int(s, s.legitimacy > 75 ? 3 : 2)) * rule(s, 'growth')));
     for (let k = 0; k < n; k++) person(s, 62, 78);

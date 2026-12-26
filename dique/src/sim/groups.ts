@@ -153,7 +153,7 @@ export function groups(s: State) {
     if (open) { if (open.phase === 'ask') c.group = open.id; } else free.set(t, [...(free.get(t) ?? []), c]);
   }
   const need = Math.max(4, Math.ceil(s.citizens.length * 0.13));
-  if (s.groups.length < 3) for (const [t, l] of [...free].sort((a, b) => b[1].length - a[1].length)) {
+  if (s.groups.length < 3 && !s.guide) for (const [t, l] of [...free].sort((a, b) => b[1].length - a[1].length)) {
     if (l.length < need) continue;
     const id = TOPICS[t].asks.find((q) => { const a = ASKS[q], n = a.full(s), v = a.now(s); return (a.low ? v > n : v < n) && (!a.fits || a.fits(s, l)); });
     if (!id) continue;

@@ -193,7 +193,7 @@ function chore(s: State, c: Citizen): number {
   }
   const can = new Map<Res, boolean>(), ok = (r: Res | null, n: number) => { if (!r || (c.carry?.res === r && c.carry.n >= n)) return true; if (!can.has(r)) can.set(r, !!nearest(s, c.x, c.y, r, n)); return can.get(r)!; };
   // Planting can wait: what is broken goes first, and what they plant on their own goes last.
-  for (const w of s.works) { if (only && !way?.l.includes(w.i)) continue; const [r, n] = workCost(w); if (!slagged(s, w.i) && ok(r, n)) see(w.id, X(w.i), Y(w.i), (way?.l.includes(w.i) ? 110 : w.what === 'scrub' ? (s.foes.length ? 45 : 90) : w.what !== 'plant' ? 62 : w.tier ? 22 : 44) - g); }
+  for (const w of s.works) { if (only && !way?.l.includes(w.i)) continue; const [r, n] = workCost(w); if (!slagged(s, w.i) && ok(r, n)) see(w.id, X(w.i), Y(w.i), (way?.l.includes(w.i) ? 110 : w.what === 'scrub' ? (s.foes.length ? 45 : 90) : w.what === 'wall' && s.guide ? 110 : w.what !== 'plant' ? 62 : w.tier ? 22 : 44) - g); }
   for (const i of hurt(s)) if (!(only && !way?.l.includes(i)) && !slagged(s, i) && ok(Object.keys(WALLS[s.wall[i]].cost)[0] as Res, 1)) see(-i - 1, X(i), Y(i), (way?.l.includes(i) ? 100 : 34 + g) + s.policy[s.zone[i]].repair * 15);
   return best;
 }

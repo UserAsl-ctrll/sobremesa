@@ -4,8 +4,32 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? import.meta.url)('playwright');
 const page = 'file://' + fileURLToPath(new URL('../../assets/dique/index.html', import.meta.url)), pics = process.argv[2] === '-' ? '' : process.argv[2], bad = [];
-// A second argument picks one size: node test/pantalla.mjs - 320
+// A second argument picks one size and a third one part, the first minutes or all the rest: node test/pantalla.mjs - 320 guided, or run
 const sizes = [[320, 568, 2], [360, 740, 3], [390, 844, 3], [820, 1180, 2]].filter((q) => !process.argv[3] || q[0] === +process.argv[3]), b = await chromium.launch();
+const start = async ([w, h, d], no) => {
+  const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: d, hasTouch: true, isMobile: true, reducedMotion: 'reduce' }), p = await c.newPage(); p.setDefaultTimeout(5000); p.on('pageerror', (e) => no(String(e)));
+  await p.addInitScript(() => { window.Movil = { postMessage() {} }; }); await p.goto(page); await p.waitForTimeout(150); await p.evaluate(() => diqueStart({ save: null, muted: true, top: 30, bottom: 20 })); await p.tap('[data-a=start]'); for (let i = 0; i < 2; i++) { await p.waitForTimeout(80); await p.tap('[data-a=page]'); } return p;
+};
+/** The first minutes from beginning to end, touching only what a newcomer would. What is written stays where it can be read and what has to be touched is not under the card. */
+async function guided(z) {
+  const name = `${z[0]}x${z[1]}`, no = (t) => bad.push(`${name} guía: ${t}`), p = await start(z, no), at = () => p.evaluate(() => dique.ui.s.guide?.at ?? ''), seen = [];
+  const run = (n) => p.evaluate(async (n) => { const u = dique.ui, to = u.s.tick + n; u.speed = 60; while (u.s.tick < to && u.speed) await new Promise(requestAnimationFrame); if (u.speed) u.speed = 1; u.draw(true); }, n);
+  for (let k = 0; k < 60; k++) {
+    await p.waitForTimeout(350); const g = await at(); if (!g) break;
+    if (!seen.includes(g)) { seen.push(g); if (pics) await p.screenshot({ path: `${pics}/${name}-guia-${seen.length}-${g}.png` });
+      for (const t of await p.evaluate(() => { const l = [], c = document.querySelector('#tip .guide, #mid .story'), r = c?.getBoundingClientRect(); if (!r) return ['no hay tarjeta']; if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) l.push('la tarjeta se sale'); if (document.querySelector('#tip .guide') && r.bottom > innerHeight * 0.56) l.push(`la tarjeta baja hasta ${Math.round(r.bottom)}`);
+        for (const e of c.querySelectorAll('button')) { const q = e.getBoundingClientRect(); if (q.width < 43.5 || q.height < 43.5) l.push(`toque ${Math.round(q.width)}x${Math.round(q.height)} ${e.dataset.a}`); } for (const e of c.querySelectorAll('b,small,p')) if (parseFloat(getComputedStyle(e).fontSize) < 13) l.push('letra pequeña'); return l; })) no(`${g}: ${t}`); }
+    if (g === 'wall' || g === 'plant') { await p.waitForTimeout(700); const q = await p.evaluate(() => { const { r, ui } = dique, l = ui.look.glow, i = l[l.length >> 1]; for (let y = 60; y < innerHeight - 80; y += 5) for (let x = 8; x < innerWidth; x += 5) if (r.cam.pick(ui.s, x * r.dpr, y * r.dpr) === i && document.elementFromPoint(x, y)?.tagName === 'CANVAS') return [x, y]; return null; }); if (!q) { no(`${g}: lo que brilla no se puede tocar`); break; } await p.touchscreen.tap(q[0], q[1]); if ((await at()) === g) no(`${g}: tocar no hace nada`); }
+    else if (g === 'boat') await p.tap('[data-a=aboard][data-v=yes]');
+    else if (g === 'cook') { if (await p.locator('[data-a=plot]').count()) await p.tap('[data-a=plot]'); else await run(20); if (await p.locator('[data-a=here]').count()) { await p.waitForTimeout(500); await p.tap('[data-a=here]'); await run(20); } }
+    else if (g === 'folk') { await p.tap('[data-a=greet]'); await p.waitForTimeout(400); if (!(await p.evaluate(() => dique.ui.panel === 'person' || !!document.querySelector('#side .scroll')))) no('no se conoce a nadie'); await p.tap('#side [data-a=close]'); }
+    else if (g === 'signs' && !(await p.evaluate(() => dique.ui.s.guide.how))) await p.tap(`[data-a=prepare][data-v=${z[0] === 320 ? 'bait' : 'levy'}]`);
+    else if (g === 'fight' && (await p.locator('[data-a=doors]').count())) await p.tap('[data-a=doors]');
+    else if (g === 'told') { if (await p.evaluate(() => dique.ui.speed)) no('el resumen no para el juego'); await p.tap('#mid [data-a=unguide]'); }
+    else await run(120);
+  }
+  if (seen.join() !== 'wall,boat,cook,folk,plant,watch,signs,fight,told') no(`pasa por ${seen}`); if (await p.evaluate(() => !!dique.ui.s.guide || !dique.ui.s.autoWaves || !dique.ui.speed || document.body.classList.contains('guided'))) no('no acaba del todo'); await p.context().close();
+}
 async function run([w, h, d]) {
   const name = `${w}x${h}`, no = (t) => bad.push(`${name}: ${t}`), c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: d, hasTouch: true, isMobile: true }), p = await c.newPage(); p.setDefaultTimeout(5000);
   p.on('pageerror', (e) => no(String(e))); p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) no(`pide ${r.url()}`); });
@@ -26,7 +50,10 @@ async function run([w, h, d]) {
   if ((await sent())[0] !== 'ready') no('no avisa de que está lista');
   await p.evaluate(() => diqueStart({ save: null, muted: true, top: 30, bottom: 20 })); await p.waitForTimeout(500); await check('hola');
   for (const k of ['games', 'codex']) { await p.tap(`.go [data-v=${k}]`); await check(`titulo-${k}`); await p.evaluate(() => dique.back()); await p.waitForTimeout(60); }
-  await p.tap('[data-a=start]'); await check('prologo'); for (let i = 0; i < 4; i++) { await p.tap('[data-a=page]'); await p.waitForTimeout(60); } if (await p.evaluate(() => dique.ui.intro)) no('el prólogo no acaba'); await check('mapa');
+  await p.tap('[data-a=start]'); await check('prologo'); for (let i = 0; i < 2; i++) { await p.tap('[data-a=page]'); await p.waitForTimeout(60); } if (await p.evaluate(() => dique.ui.intro)) no('el prólogo no acaba');
+  // Playing without the guide asks twice, and everything is there afterwards.
+  await p.waitForSelector('#tip .guide'); await p.tap('#tip [data-a=unguide]'); if (!(await p.evaluate(() => dique.ui.s.guide))) no('la guía se quita sin preguntar'); await p.tap('#tip [data-a=unguide]'); if (await p.evaluate(() => dique.ui.s.guide)) no('la guía no se quita');
+  await p.evaluate(() => { dique.ui.s.skiffs = []; dique.ui.draw(true); }); await check('mapa');
   const open = async (k) => { await p.tap('#bar [data-v=city]'); await p.waitForTimeout(80); await p.tap(`#pal [data-v=${k}]`); };
   await p.tap('#bar [data-v=city]'); await check('ciudad'); await p.tap('#bar [data-v=city]'); await p.tap('#bar [data-v=view]'); await check('vista'); await p.tap('#pal [data-a=over][data-v=power]'); await check('capa-luz'); await p.evaluate(() => dique.ui.act('over', 'power'));
   await p.tap('#bar [data-a=fast]'); await p.waitForTimeout(60); if (await p.evaluate(() => dique.ui.speed) !== 2) no('no acelera'); await p.tap('#bar [data-a=speed]'); await p.waitForTimeout(60); if (await p.evaluate(() => dique.ui.speed) !== 0) no('no se para'); await p.tap('#bar [data-a=speed]'); await p.evaluate(() => dique.ui.setSpeed(1));
@@ -180,5 +207,5 @@ async function run([w, h, d]) {
   if (await p.evaluate(() => dique.ui.s.tick) > tick + 1) no('la partida corre antes de tocar Jugar'); if (await p.evaluate(() => dique.ui.s.tick) < tick - 1) no('la partida no vuelve donde estaba');
   await p.tap('.go [data-v=games]'); await p.waitForTimeout(80); await p.tap('#side [data-a=new]'); if (await p.evaluate(() => dique.ui.s.tick) < tick - 1) no('borra sin preguntar'); await p.evaluate(() => dique.back()); await p.waitForTimeout(80); await p.tap('.go [data-a=start]'); if (await p.evaluate(() => dique.ui.intro)) no('seguir no entra'); await c.close();
 }
-for (let i = 0; i < sizes.length; i += 2) await Promise.all(sizes.slice(i, i + 2).map(run)); await b.close();
+for (let i = 0; i < sizes.length; i += 2) for (const part of [run, guided]) if (!process.argv[4] || part.name === process.argv[4]) await Promise.all(sizes.slice(i, i + 2).map(part)); await b.close();
 console.log(bad.length ? [...new Set(bad)].join('\n') : 'pantallas: todo bien'); process.exit(bad.length ? 1 : 0);

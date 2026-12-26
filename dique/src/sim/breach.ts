@@ -13,5 +13,7 @@ export const rushed = (s: State, b: Building) => { const w = b.kind === 'tower' 
 /** With something to finish at the wall, two more lend a hand until it is done. */
 export const HELP = 2;
 export const hurried = (s: State): boolean => { const w = s.omen?.way; return !!w && (s.works.some((k) => w.l.includes(k.i)) || s.buildings.some((b) => rushed(s, b))); };
+/** In the first minutes the wall goes before anything else, and more hands go to it. */
+export const opening = (s: State): boolean => !!s.guide && s.works.some((k) => k.what === 'wall');
 /** There is something to finish before they come, with all that it takes already there. */
 export const pressing = (s: State): boolean => { const w = s.omen?.way; return !!w && (s.works.some((k) => w.l.includes(k.i)) || s.buildings.some((b) => rushed(s, b) && Object.entries(b.site!.need).every(([r, n]) => (b.site!.got[r as Res] ?? 0) >= n! - 1e-6))); };
