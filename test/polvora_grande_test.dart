@@ -239,7 +239,7 @@ void main() {
       // Viene de ganar: primero, la carta.
       await toca(t, 'carta_${trioDe(m).first.name}');
       await toca(t, 'coge_carta');
-      expect(clave('muro0'), findsOneWidget);
+      expect(clave('arsenal0'), findsOneWidget);
     });
 
     testWidgets('la cara de un forzudo cuenta su situación', (t) async {

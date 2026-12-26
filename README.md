@@ -7,7 +7,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
 | **Verdant Covenant** | El mundo se rompió y tú llevas Dique, una colonia pequeña entre un canal y el mar. Hay que devolver el verde al valle, casilla a casilla, mientras una tecnológica que sobrevivió a los gobiernos ofrece hacerlo por ti y quedárselo. Personas que beben, trabajan, compran y se acuerdan de todo. Si algo falta, lo tocas y ves dónde empezó. Quien comparte un agravio se junta y te pide algo concreto. Construyes, pones normas, sacas leyes que unos quieren y otros no, abres y cierras las compuertas antes de cada riada, guardas agua y lluvia en depósitos con la sequía avisada días antes, siembras en cada campo lo que pide su tierra antes de que se agote o se ensucie, ves qué tienda se queda corta y mandas allí primero a los repartidores, ves dónde se contagia la fiebre y lo mandas limpiar, cierras el muro, levantas primero lo que más falta hace después de un ataque, mandas barcazas a los barrios que quedan fuera, pactas el río con la ciudad de arriba, comercias con tres aldeas del mar, las defiendes de los saqueadores, paras a cinco criaturas que vienen más cuanto más verde está el valle, y vives con lo que deja cada ataque: brechas con nombre y calles de luto. Los edificios cambian según lo que tienen alrededor: un taller húmedo y oscuro se llena de setas, y un mercado vacío acaba en bazar negro | 1, sin internet |
 
 ## Dónde se cambia cada cosa
@@ -27,6 +27,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Qué se estrena en cada combate, cicatrices, niveles, y cuánto se adapta la app a quien juega (`tino`) | `lib/polvora_viaje.dart`, y después `dart run herramientas/polvora_aventura.dart novato` (o `normal`, `experto`) |
 | Qué entra en un duelo «Sencillo» y qué en uno «Con todo», y en qué orden se estrenan las cosas en el 8 × 8 (`estrenos`) | `Parte` en `lib/polvora_reglas.dart` |
 | Tablero de 8 × 8: cuántas barreras (`cuantosMuros`), cuándo dan las doce (`doce`) y cuánto sube o baja el nivel (`Partida.ajusta`) | `lib/polvora_reglas.dart`; después, `dart run herramientas/polvora.dart grande 40` |
+| El arsenal del 8 × 8: cartas de guerra (`Ataque`: texto y precio), monedas de salida, cada cuántas jugadas hay puja (`cadaPuja`) y cuánto dura la nube (`dura`) | `lib/polvora_arsenal.dart`, y después `dart run herramientas/polvora.dart arsenal 40`. La hoja y el botón, `lib/polvora_cartas.dart`; cómo entra cada una en escena, `_despliega` en `lib/polvora_escena.dart` |
 | Menús de Pólvora | `lib/polvora_menu.dart` |
 | Letra, botones, cajas y decorados de todo lo que no es el tablero, a píxel como él | `lib/polvora_traje.dart`. Un icono nuevo son unas filas de letras más en `iconos`, en `lib/polvora_sprites.dart` |
 | Por dónde viajan los mensajes entre móviles | Cada camino es una `Via`: la wifi, en `lib/red.dart`; internet, en `lib/red_lejos.dart`; Bluetooth, en `lib/red_cerca.dart`. El servidor de internet, `servidor/sala.js` |
@@ -104,6 +105,8 @@ La app no hace trampas: `valora` piensa con `Arena.ciega`, que no destapa el aza
 
 Para añadir un arma, una ley o un premio: un valor más en su `enum`, su caso en las reglas y su dibujo con el mismo nombre en `lib/polvora_sprites.dart`. El compilador avisa de lo que falte.
 
+Para añadir una carta de guerra: un valor más en `Ataque`, su caso en `blancosDe` (dónde se puede usar), `zonaDe` (a qué casillas afecta, que es también lo que se enseña antes) y `_ataca` (qué hace), su dibujo `guerra_nombre` y su entrada en `_despliega`. Precio, compra, puja, guardado, red y vista previa salen solos.
+
 ### El servidor para jugar por internet
 
 `servidor/sala.js` es un Worker de Cloudflare con un Durable Object por sala. Junta a dos móviles por un código de seis letras y pasa lo que dice uno al otro: no sabe jugar ni guarda la partida.
@@ -143,6 +146,7 @@ dart run herramientas/polvora.dart misiones 60 1 1         # cuánto se gana en 
 dart run herramientas/polvora.dart elige 170 1 0           # busca los tableros de una misión (0 bomba, 1 fuga, 2 plaza)
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora
 dart run herramientas/polvora.dart grande 40              # 8 × 8: cuánto gana cada tipo de jugador y en qué nivel se queda
+dart run herramientas/polvora.dart arsenal 40 1 5        # cartas de guerra: cuántas se usan, qué material mueven y cuánto gana quien las usa (el último, el nivel)
 dart run herramientas/polvora.dart profundidad             # opciones por turno, remontadas y recetas que se usan
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
 dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la primera, combate a combate, quien empieza (o normal, experto)

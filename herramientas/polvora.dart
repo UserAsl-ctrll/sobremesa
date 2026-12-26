@@ -1,5 +1,5 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|misiones|elige|tropas|profundidad|azar|palanca|tiempo [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|misiones|elige|tropas|profundidad|azar|palanca|tiempo|arsenal [segundos] [semilla]
 library;
 
 import 'dart:io';
@@ -90,6 +90,43 @@ void main(List<String> x) {
       stdout.writeln('${gente[quien].$1}: $partidas partidas, gana ${(100 * g.fold(0, (a, b) => a + b) / partidas).round()} %, ${turnos ~/ partidas} jugadas, barreras ${(muros / partidas).toStringAsFixed(1)}, tras las doce ${(100 * tarde / partidas).round()} %, piensa como mucho $tope ms');
       if (leyes.length > 1) stdout.writeln('  jugadas por ley: ${[for (final MapEntry(:key, :value) in leyes.entries) '$key ${value.reduce((a, b) => a + b) ~/ value.length}'].join(', ')}');
       if (fijo == null) stdout.writeln('  por partida: ${[for (var k = 0; k < 25; k++) if (n[k] > 0) '${(100 * g[k] / n[k]).round()}'].join(' ')}\n  nivel: ${[for (var k = 0; k < 25; k++) if (n[k] > 0) (niveles[k] / n[k]).toStringAsFixed(1)].join(' ')}');
+    case 'arsenal':
+      // Las cartas de guerra: cuántas se usan, qué material mueven en los dos turnos siguientes y cuánto gana quien las usa contra quien no.
+      final nivel = x.length > 3 ? double.parse(x[3]) : 5.0, usos = List.filled(6, 0), mueve = List.filled(6, 0.0);
+      var turnos = 0, partidas = 0, con = 0, tope = 0;
+      int material(Arena a, int b) => [for (final c in a.tab) if (esPieza(c) && tipoDe(c) != 6) (bandoDe(c) == b ? 1 : -1) * fichaDe(c).valor].fold(0, (x, y) => x + y);
+      while (queda(1)) {
+        final p = Partida.grande(personas: 1, tino: nivel, semilla: z.nextInt(1 << 30), partes: Parte.grande(99)), usa = partidas % 2;
+        final deuda = <(int, int, int, int)>[];
+        while (p.arena.ganador == null) {
+          if (p.fase == Fase.subasta) {
+            p.pujas = [for (final b in [0, 1]) b == usa ? min(p.fondos[b], 3) : 0];
+            p.adjudica();
+          }
+          final a = p.arena, r = Stopwatch()..start();
+          final m = a.turno == usa ? piensa(a, p.cabeza, z) : piensa(a.copia()
+            ..monedas = [0, 0]
+            ..mano = [[], []], p.cabeza, z);
+          tope = max(tope, r.elapsedMilliseconds);
+          if (esGuerra(m)) {
+            usos[m.$1 - guerra]++;
+            deuda.add((m.$1 - guerra, a.turno, material(a, a.turno), a.hechas + 3));
+          }
+          p.aplica(m);
+          turnos++;
+          for (final d in [...deuda]) {
+            if (p.arena.hechas < d.$4 && p.arena.ganador == null) continue;
+            mueve[d.$1] += material(p.arena, d.$2) - d.$3;
+            deuda.remove(d);
+          }
+        }
+        partidas++;
+        if (p.arena.ganador == usa) con++;
+      }
+      stdout.writeln('$partidas partidas, ${turnos ~/ partidas} jugadas; quien usa cartas gana ${(100 * con / partidas).round()} %; piensa como mucho $tope ms');
+      for (final q in Ataque.values) {
+        stdout.writeln('  ${q.nombre}: ${(usos[q.index] / partidas).toStringAsFixed(1)} por partida, ${(mueve[q.index] / max(1, usos[q.index])).toStringAsFixed(1)} de material (cuesta ${q.precio})');
+      }
     case 'racha':
       // Tandas de 25 partidas contra el móvil: con cada victoria, una carta; al perder, fuera todas. El tercer número elige quién juega.
       final quien = x.length > 3 ? int.parse(x[3]) : 0;

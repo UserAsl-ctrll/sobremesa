@@ -181,12 +181,59 @@ void main() {
         while (h.arena.hechas < 30 || h.arena.turno == 1) {
           final l = [for (final m in h.arena.jugadas) if (m.$1 >= 0 && m.$1 < 64 && h.arena.juega(m).ganador == null) m], come = [for (final m in l) if (h.arena.tab[m.$2] != 0) m];
           h.aplica((come.isEmpty ? l : come)[azar.nextInt((come.isEmpty ? l : come).length)]);
+          if (h.fase == Fase.subasta) {
+            h.pujas = [0, 0];
+            h.adjudica();
+          }
         }
         await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: Partida.deJson({...h.aJson(), 'personas': 1}), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
         await foto(t, 'p_grande_medio');
-        await toca(t, 'muro0');
+        await toca(t, 'arsenal0');
+        await foto(t, 'p_arsenal_elige');
+        await toca(t, 'carta_${Ataque.values[h.arena.salida[0].first].name}');
+        await toca(t, 'arsenal0');
+        await foto(t, 'p_arsenal');
+        await toca(t, 'carta_barrera');
         await foto(t, 'p_grande_muro');
-        await toca(t, 'muro0');
+        await toca(t, 'arsenal0');
+        // La batalla con todo encima: bombas marcadas, nube, minas y un ataque a punto.
+        final guerrero = Partida.deJson({...h.aJson(), 'personas': 1})
+          ..arena = (Arena.dibujada(const ['.t.dr.t.', 'ppp.pppp', '..c.....', '.....a..', '...P....', '..C..A..', 'PPP.PPPP', 'T..DR.CT'], partes: Parte.grande(99))
+            ..monedas = [12, 6]
+            ..mano = [[0, 1], [2]]
+            ..minas = [32 * 2, 23 * 2 + 1]
+            ..bombas = [44 * 2 + 1]
+            ..nubes = [for (final i in const [9, 10, 11, 17, 18, 19, 25, 26, 27]) i * 16 + 2]);
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: guerrero, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await foto(t, 'p_guerra');
+        await toca(t, 'arsenal0');
+        await toca(t, 'carta_aereo');
+        await toca(t, 'c13');
+        await foto(t, 'p_guerra_apunta');
+        for (final (carta, casilla, veces, ms) in const [('tanque', 'c12', 2, 600), ('dron', 'c29', 2, 420)]) {
+          await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: Partida.deJson(guerrero.aJson()), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+          await toca(t, 'arsenal0');
+          await toca(t, 'carta_$carta');
+          for (var n = 0; n < veces; n++) {
+            await t.tap(find.byKey(ValueKey(casilla)));
+            await t.pump();
+          }
+          for (var n = 0; n < ms ~/ 30; n++) {
+            await t.pump(const Duration(milliseconds: 30));
+          }
+          await foto(t, 'p_guerra_$carta');
+          await t.pumpAndSettle();
+          expect(find.byKey(const ValueKey('arsenal0')), findsOneWidget);
+        }
+        final puja = Partida.deJson({...guerrero.aJson(), 'fase': Fase.subasta.index, 'premio': Ataque.gas.index, 'pujas': [-1, -1], 'quien': 0});
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: puja, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await toca(t, 'mas');
+        await foto(t, 'p_puja');
+        await toca(t, 'sellar');
+        await foto(t, 'p_puja_fin');
+        await toca(t, 'cobrar');
+        expect(puja.fase, Fase.juega);
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: Partida.deJson({...h.aJson(), 'personas': 1}), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
         await toca(t, 'c${h.arena.reyDe(0)}');
         await foto(t, 'p_grande_rey');
         // Los ejércitos: elegir uno, una partida empezada con ellos y las ventajas del rival.

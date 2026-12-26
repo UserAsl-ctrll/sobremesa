@@ -38,6 +38,7 @@ part 'polvora_cadena.dart';
 part 'polvora_mazmorra.dart';
 part 'polvora_menu.dart';
 part 'polvora_misiones.dart';
+part 'polvora_cartas.dart';
 
 /// Lo que solo vale en el tablero de 8 × 8.
 const _reglasGrande = <(Parte?, String)>[
@@ -47,7 +48,10 @@ const _reglasGrande = <(Parte?, String)>[
   (Parte.rey, 'Cada peón puede salir con dos casillas.'),
   (null, 'Tras tres partidas contra el móvil eliges ejército. Cada uno tiene sus piezas y sus ventajas; toca el nombre del rival para ver las suyas.'),
   (null, 'Contra el móvil, cada victoria seguida te da a elegir una carta de tres. Van contigo hasta que pierdas o abandones, y entonces se van todas. Para leerlas, toca tu nombre.'),
-  (Parte.muros, 'Tienes ${Arena.cuantosMuros} barreras. Toca el muro y elige dónde: cortan el paso, se rompen de un golpe y ponerlas gasta el turno. Los poderes del alfil y de la torre las atraviesan. No hay enroque; para eso están.'),
+  (Parte.muros, 'Tienes ${Arena.cuantosMuros} barreras: están en el arsenal. Elige dónde van: cortan el paso, se rompen de un golpe y ponerlas gasta el turno. Los poderes del alfil y de la torre las atraviesan. No hay enroque; para eso están.'),
+  (Parte.arsenal, 'El arsenal son cartas de guerra: ataque aéreo, dron, tanque, nube tóxica, mina y muro. Al empezar eliges una gratis entre tres; las demás se compran al usarlas. Todas gastan el turno, menos el muro.'),
+  (Parte.arsenal, 'Una baja da una moneda y perder una pieza, dos. Lo que mata una carta no paga. Ninguna carta puede con un rey.'),
+  (Parte.arsenal, 'Cada ${Arsenal.cadaPuja} jugadas sale una carta a puja: cada cual pone sus monedas en secreto, se la lleva quien más ponga y solo paga quien gana.'),
 ];
 
 /// Y lo que solo vale en los tableros pequeños.
@@ -82,7 +86,7 @@ const _reglas = <(Parte?, String)>[
   (Parte.suelo, 'En los tableros pequeños, ${Arena.mechaLarga} turnos sin bajas también tiran el suelo. Las casillas agrietadas son las próximas: siempre lo verás venir. Una baja apaga la mecha.'),
 ];
 
-const _dibujoRegla = {Parte.rey: 'ascenso', Parte.muros: 'barrera', Parte.suelo: 'pozo', Parte.gracia: 'lapida', Parte.leyes: 'redondo', Parte.cosas: 'manzana', Parte.armas: 'pistola', Parte.barriles: 'barril', Parte.almas: 'relicario', Parte.poderes: 'bala', Parte.forja: 'yunque', Parte.maquina: 'trucada'};
+const _dibujoRegla = {Parte.rey: 'ascenso', Parte.muros: 'barrera', Parte.arsenal: 'guerra_tanque', Parte.suelo: 'pozo', Parte.gracia: 'lapida', Parte.leyes: 'redondo', Parte.cosas: 'manzana', Parte.armas: 'pistola', Parte.barriles: 'barril', Parte.almas: 'relicario', Parte.poderes: 'bala', Parte.forja: 'yunque', Parte.maquina: 'trucada'};
 
 /// Las reglas de lo que hay en juego, cada una con su dibujo.
 List<Widget> _lasReglas(int partes) => [
@@ -109,6 +113,9 @@ final _pistas = <(bool Function(Arena, int), String)>[
   ((a, b) => a.hechas > 1, 'Toca una pieza rival para ver hasta dónde llega.'),
   ((a, b) => a.tab.contains(barril), 'Dale a un barril que tengas pegado: rueda hasta que choca y explota allí.'),
   ((a, b) => a.fuegos.isNotEmpty, 'Las llamas duran ${Arena.llamas} jugadas. Quien entra, andando o de un empujón, se quema.'),
+  ((a, b) => a.bombas.any((x) => x % 2 != b), 'En lo rojo caen bombas al acabar tu turno. Salva a quien más valga.'),
+  ((a, b) => a.minas.any((x) => x % 2 != b), 'Cuidado con esa mina: explota si la pisa alguien tuyo. Tu rey la desactiva.'),
+  ((a, b) => a.nubes.isNotEmpty, 'Nube tóxica: quien empieza su turno dentro se marea y no se mueve.'),
 ];
 
 /// Lo primero de todo, en los primeros combates de la aventura.
@@ -124,8 +131,9 @@ final _primerasGrande = <(bool Function(Arena, int), String)>[
   ((a, b) => a.hechas < 2, 'Toca una pieza y verás adónde llega. Ganas cuando caiga el rey de enfrente.'),
   ((a, b) => a.jaque(b), 'Pueden comerte el rey. Muévelo, tapa el hueco con una barrera o come a quien apunta.'),
   ((a, b) => a.reyDe(b) >= 0 && a.amenazadas(b).contains(a.reyDe(b)), 'Apuntan a tu rey. El chaleco aguanta un golpe; el segundo ya no.'),
-  ((a, b) => a.hechas > 5 && a.muros[b] > 0, 'Tienes ${Arena.cuantosMuros} barreras. Toca el muro de abajo y elige dónde va. Gasta el turno.'),
+  ((a, b) => a.hechas > 5 && a.muros[b] > 0, 'Tienes ${Arena.cuantosMuros} barreras. Están en el arsenal, abajo. Poner una gasta el turno.'),
   ((a, b) => a.colgadas(b).isNotEmpty, 'Quien lleva una ! puede caer gratis en el próximo turno.'),
+  ((a, b) => a.hechas > 1 && a.salida[b].isNotEmpty, 'Abajo tienes el arsenal: elige gratis una carta de guerra.'),
 ];
 
 /// Las partes del juego en los duelos: las sencillas o todas.
@@ -342,6 +350,9 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   /// Eligiendo dónde va una barrera.
   bool _tapia = false;
 
+  /// La carta de guerra que se va a usar, mientras se elige dónde.
+  Ataque? _ataque;
+
   /// Adónde no conviene ir: después te comen el rey. La primera vez se avisa y la segunda se hace.
   Set<int> _mortales = {};
   int? _seguro;
@@ -431,7 +442,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   void _cambiaFase() {
     red!.acabado = p.fase == Fase.fin;
     _sellado = _suSobre = _cartel = ocupada = false;
-    if (p.fase == Fase.juega) return _fuego();
+    if (p.fase == Fase.juega) return p.grande ? _entra() : _fuego();
     ultima = null;
     escena.nuevaRonda();
     _entra();
@@ -546,6 +557,17 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   }
 
   Future<void> _juega(Jugada m) async {
+    if (esEscoge(m)) {
+      // Elegir carta no es una jugada: no se mueve nadie ni se puede deshacer.
+      p.aplica(m);
+      toque('premio8');
+      setState(() {
+        vista = p.arena;
+        ocupada = false;
+        _entra();
+      });
+      return;
+    }
     if (red == null && p.personas == 1 && m != pasar) {
       if (p.arena.turno == 0) {
         _cinta.add(_Toma(jsonEncode(p.aJson()), m));
@@ -565,12 +587,13 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       _avisos = {};
       _forja = null;
       _palanca = _tapia = _jaque = false;
+      _ataque = null;
       _seguro = null;
       _cadenas = {};
       _mirada = null;
       _alcance = {};
       _pista = null;
-      ultima = esForja(m) || esTirada(m) || esMuro(m) ? (m.$2, m.$2) : esPoder(m) ? (m.$1 - poder, m.$2) : m.$1 >= 0 && m != pasar ? m : (m == pasar ? null : (m.$2, m.$2));
+      ultima = m.$1 >= forja ? (m.$2, m.$2) : esPoder(m) ? (m.$1 - poder, m.$2) : m.$1 >= 0 && m != pasar ? m : (m == pasar ? null : (m.$2, m.$2));
     });
     await escena.representa(yo == 0 ? ev : fin.sucesosVueltos(ev), _ve(fin), quien);
     if (!mounted) return;
@@ -587,7 +610,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       return;
     }
     setState(() {
-      ocupada = false;
+      ocupada = _sellado = _suSobre = false;
       _prepara();
     });
   }
@@ -683,6 +706,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   void _elige(int? i) {
     _forja = null;
     _palanca = _tapia = false;
+    _ataque = null;
     _mirada = null;
     _alcance = {};
     _pista = null;
@@ -735,6 +759,39 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     });
   }
 
+  /// El arsenal se puede mirar siempre; usarlo, solo en tu turno.
+  Future<void> _pideArsenal(int b) async {
+    if (ocupada) return;
+    if (_ataque != null || _tapia) {
+      toque('palanca');
+      return setState(() => _elige(null));
+    }
+    toque('palanca');
+    final mia = p.fase == Fase.juega && p.arena.turno == b && _mio(b), x = await _abreArsenal(context, p.arena, b, _nombre(b), mia);
+    if (x == null || !mounted || ocupada || p.arena.turno != b) return;
+    if (x.elige case final e?) return _manda((escoge + e.index, 0));
+    if (x.usa == null) return _pideMuro(b);
+    setState(() {
+      _conPoder = false;
+      _elige(null);
+      _apunta(x.usa!);
+    });
+  }
+
+  void _apunta(Ataque x) {
+    _ataque = x;
+    final a = p.arena.copia()..ciega = true, b = a.turno;
+    for (final i in a.blancosDe(x, b)) {
+      final m = (guerra + x.index, i);
+      _ata(a, m);
+      if (_jaque) {
+        final n = a.juega(m);
+        if (n.turno != b && n.jaque(b)) _mortales.add(i);
+      }
+      _destinos[i] = _mortales.contains(i) || (_cadenas[i]?.mias ?? 0) > 0;
+    }
+  }
+
   /// `vista`: la cadena ya se ha enseñado bajo el dedo, al arrastrar.
   void _toca(int i, {bool vista = false}) {
     if (_nuevos.isNotEmpty && !_cartel) setState(() => _nuevos = []);
@@ -774,6 +831,10 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       unawaited(_manda((muro, i)));
       return;
     }
+    if (_ataque case final x? when _destinos.containsKey(i)) {
+      unawaited(_manda((guerra + x.index, i)));
+      return;
+    }
     if (_forja case final x? when _destinos.containsKey(i)) {
       unawaited(_manda((forja + x.index, i)));
       return;
@@ -803,7 +864,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   /// El dedo coge una pieza: es lo mismo que elegirla.
   bool _coge(int i) {
     final c = p.arena.tab[i], tuya = esPieza(c);
-    if (ocupada || _cartel || !tuya || _forja != null || _palanca || _tapia) return false;
+    if (ocupada || _cartel || !tuya || _forja != null || _palanca || _tapia || _ataque != null) return false;
     if (p.fase == Fase.coloca) {
       if (_espero || bandoDe(c) != p.quien) return false;
       setState(() => sel = i);
@@ -952,7 +1013,8 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     if (a.ganador != null) return '';
     if (!_mio(vista.turno)) return '${_nombre(p.personas == 2 && red == null ? vista.turno : 1 - yo)} afila el cuchillo…';
     if (ocupada) return '';
-    if (_seguro case final i?) return _mortales.contains(i) ? 'Así te comen el rey. Toca otra vez si vas en serio' : '${_cuenta(_cadenas[i]!)}. Toca otra vez';
+    if (_seguro case final i?) return _mortales.contains(i) ? 'Así te comen el rey. Toca otra vez si vas en serio' : _ataque == Ataque.aereo || _ataque == Ataque.gas ? '${_cuentaAtaque(a, _ataque!, i)}. Toca otra vez' : '${_cuenta(_cadenas[i]!)}. Toca otra vez';
+    if (_ataque case final x?) return _destinos.isEmpty ? '${x.nombre}: ahora no hay dónde usarla' : '${x.nombre}: elige dónde';
     if (_tapia) return _destinos.isEmpty ? 'No hay sitio para una barrera' : 'Elige dónde levantar la barrera';
     if (sel case final s?) {
       final q = s < 0 ? a.reservas[a.turno][-1 - s] : a.tab[s], f = fichaDe(q), x = p.quienEs(q);
@@ -996,7 +1058,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
         : p.combate != null ? p.combate!.nombre : p.grande ? (p.personas == 1 ? 'Nivel ${nivelDe(p.tino)}' : 'Cara a cara') : (p.duelo ? 'Duelo · ${p.victorias[0]} a ${p.victorias[1]}' : '${p.zona} · ${p.ronda + 1} de ${tableros.length}');
     final charla = d == null ? null : IconButton(key: const ValueKey('charla'), tooltip: 'Decir algo', onPressed: () => _frases(context, d), icon: const Dibujo('charla', 24));
     if (p.fase == Fase.subasta) {
-      return _Marco(titulo: titulo, lugar: p.lugar, extra: charla, child: _Subasta(key: ValueKey('subasta${p.ronda}'), p: p, nombre: _nombre, haz: _haz, red: d, sellado: _sellado, suSobre: _suSobre, sigue: () => setState(_entra)));
+      return _Marco(titulo: titulo, lugar: p.lugar, extra: charla, child: _Subasta(key: ValueKey('subasta${p.ronda}_${p.arena.hechas}'), p: p, nombre: _nombre, haz: _haz, red: d, sellado: _sellado, suSobre: _suSobre, sigue: () => setState(_entra)));
     }
     if (p.fase == Fase.fin) {
       return _Marco(
@@ -1054,7 +1116,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       child: Padding(
         padding: EdgeInsets.fromLTRB(p.grande ? 4 : 10, 0, p.grande ? 4 : 10, 8),
         child: Column(children: [
-          RotatedBox(quarterTurns: cara ? 2 : 0, child: _Banda(p: p, a: a, b: otro, nombre: _nombre(otro), sel: a.turno == otro ? sel : null, alTocar: (n) => _refuerzo(otro, n), alPoder: () => _pidePoder(otro), alForjar: () => _libro(otro), forjando: (_forja != null || _palanca) && a.turno == otro, conPoder: _conPoder && a.turno == otro, alTapiar: () => _pideMuro(otro), tapiando: _tapia && a.turno == otro, cartel: p.esJefe ? _seBusca : null)),
+          RotatedBox(quarterTurns: cara ? 2 : 0, child: _Banda(p: p, a: a, b: otro, nombre: _nombre(otro), sel: a.turno == otro ? sel : null, alTocar: (n) => _refuerzo(otro, n), alPoder: () => _pidePoder(otro), alForjar: () => _libro(otro), forjando: (_forja != null || _palanca) && a.turno == otro, conPoder: _conPoder && a.turno == otro, alTapiar: () => a.hayArsenal ? _pideArsenal(otro) : _pideMuro(otro), tapiando: (_tapia || _ataque != null) && a.turno == otro, cartel: p.esJefe ? _seBusca : null)),
           const SizedBox(height: 6),
           Expanded(
             child: TableroTactil(
@@ -1124,7 +1186,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
               ),
             ),
           const SizedBox(height: 6),
-          if (!_cartel) _Banda(p: p, a: a, b: yo, nombre: _nombre(yo), sel: a.turno == yo ? sel : null, alTocar: (n) => _refuerzo(yo, n), alPoder: () => _pidePoder(yo), alForjar: () => _libro(yo), forjando: (_forja != null || _palanca) && a.turno == yo, conPoder: _conPoder && a.turno == yo, alTapiar: () => _pideMuro(yo), tapiando: _tapia && a.turno == yo),
+          if (!_cartel) _Banda(p: p, a: a, b: yo, nombre: _nombre(yo), sel: a.turno == yo ? sel : null, alTocar: (n) => _refuerzo(yo, n), alPoder: () => _pidePoder(yo), alForjar: () => _libro(yo), forjando: (_forja != null || _palanca) && a.turno == yo, conPoder: _conPoder && a.turno == yo, alTapiar: () => a.hayArsenal ? _pideArsenal(yo) : _pideMuro(yo), tapiando: (_tapia || _ataque != null) && a.turno == yo),
         ]),
       ),
     );
@@ -1133,8 +1195,8 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   String _voz(int i) {
     final a = _ve(p.arena), c = a.tab[i], donde = 'fila ${a.alto - i ~/ a.ancho}, columna ${i % a.ancho + 1}';
     if (a.hueco(i)) return 'Hueco, $donde';
-    final que = c == 0 ? (a.cosa(i)?.nombre ?? 'Vacía') : (!esPieza(c) ? _bulto(c) : '${nombreDe(c)}, de ${_nombre(bandoDe(c))}${conChaleco(c) ? ' con chaleco' : ''}');
-    return '$que, $donde${a.arde(i) ? ', en llamas' : ''}${_destinos.containsKey(_g(i)) ? ', puedes ir' : ''}';
+    final que = c == 0 ? (a.minada(i) ? 'Mina' : a.cosa(i)?.nombre ?? 'Vacía') : (!esPieza(c) ? _bulto(c) : '${nombreDe(c)}, de ${_nombre(bandoDe(c))}${conChaleco(c) ? ' con chaleco' : ''}');
+    return '$que, $donde${a.arde(i) ? ', en llamas' : ''}${a.gaseada(i) ? ', en la nube tóxica' : ''}${_destinos.containsKey(_g(i)) ? ', puedes ir' : ''}';
   }
 
   /// Lo que hay que contar ahora: un hallazgo o una pista. Va debajo del tablero, para no tapar a nadie.
@@ -1465,7 +1527,9 @@ class _Banda extends StatelessWidget {
               child: Container(width: min(44, 102 / r.length), height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: toca && sel == -1 - n ? cian.withValues(alpha: .4) : null), child: Dibujo.pieza(aspectoDe(q), min(38, 96 / r.length))),
             ),
           ),
-        if (p.grande)
+        if (a.hayArsenal)
+          _BotonArsenal(key: ValueKey('arsenal$b'), a: a, b: b, puesto: tapiando, viva: toca, elige: a.salida[b].isNotEmpty, alTocar: alTapiar)
+        else if (p.grande)
           _Boton(
             key: ValueKey('muro$b'),
             voz: 'Barreras: quedan ${a.muros[b]}',
@@ -1668,7 +1732,7 @@ String nombreDe(int c) {
 String _queHace(int c) {
   if (c == barrera) return 'Corta el paso. Se rompe de un golpe.';
   if (c == barril) return 'Explota si le das y alcanza a todos los de alrededor.';
-  if (atrapada(c)) return 'Está debajo de una cesta: pierde su próximo turno.';
+  if (atrapada(c)) return 'Fuera de juego: pierde su próximo turno.';
   if (armaDe(c) case final x?) return '${x.texto}.';
   if (esLeyenda(c)) return 'Su cuchillo alcanza también a quien haya detrás.';
   if (esForzudo(c)) return 'Aguanta un golpe y, al moverse, empuja a los de al lado.';
@@ -2113,16 +2177,17 @@ class _SubastaState extends State<_Subasta> with SingleTickerProviderStateMixin 
 
   @override
   Widget build(BuildContext context) {
-    final lote = p.lote!, yo = red?.lado ?? 0, espera = red != null && p.listos[yo], falta = !p.selladas && widget.sellado;
+    final (dibujo, nombre, texto) = switch (p.premio) { final x? => (x.dibujo, x.nombre, x.texto), _ => (p.lote!.name, p.lote!.nombre, p.lote!.texto) };
+    final yo = red?.lado ?? 0, espera = red != null && p.listos[yo], falta = !p.selladas && widget.sellado;
     return Column(children: [
       Expanded(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('¡Subasta!', textAlign: TextAlign.center, style: tx(38, color: oro)),
-            Text('Solo hay uno. Cada cual pone lo que quiera, en secreto. Paga quien más puso.', textAlign: TextAlign.center, style: tx(16, color: cian)),
+            Text(p.grande ? '¡Puja!' : '¡Subasta!', textAlign: TextAlign.center, style: tx(38, color: oro)),
+            Text('${p.grande ? 'Solo hay una' : 'Solo hay uno'}. Cada cual pone lo que quiera, en secreto. Paga quien más puso.', textAlign: TextAlign.center, style: tx(16, color: cian)),
             const SizedBox(height: 14),
-            _Caja(borde: oro, margen: 14, child: Column(children: [Dibujo(lote.name, 80), const SizedBox(height: 8), Text(lote.nombre, style: tx(24, color: oro)), Text(lote.texto, textAlign: TextAlign.center, style: tx(17))])),
+            _Caja(borde: oro, margen: 14, child: Column(children: [Dibujo(dibujo, 80), const SizedBox(height: 8), Text(nombre, style: tx(24, color: oro)), Text(texto, textAlign: TextAlign.center, style: tx(17))])),
             const SizedBox(height: 14),
             Row(children: [
               for (final b in [yo, 1 - yo])
@@ -2136,7 +2201,7 @@ class _SubastaState extends State<_Subasta> with SingleTickerProviderStateMixin 
                         borde: _visto && p.ganaPuja == b ? oro : (b == 0 ? hueso : cian),
                         child: Column(children: [
                           Text(widget.nombre(b), style: tx(18, color: b == 0 ? hueso : cian)),
-                          Row(mainAxisSize: MainAxisSize.min, children: [const Dibujo('moneda', 22), Text(' ${red != null && b == yo ? 'tienes' : 'tiene'} ${p.fondos[b]}', style: tx(16))]),
+                          Row(mainAxisSize: MainAxisSize.min, children: [const Dibujo('moneda', 22), Text(' ${!_cara && b == yo ? 'tienes' : 'tiene'} ${p.fondos[b]}', style: tx(16))]),
                           SizedBox(height: 58, child: Center(child: Text(_visto ? '${p.pujas[b]}' : (_cerrado(b) ? 'Sellado' : '…'), key: ValueKey('puja$b'), style: tx(_visto ? 42 : 20, color: _visto && p.ganaPuja == b ? oro : hueso)))),
                         ]),
                       ),
@@ -2146,7 +2211,7 @@ class _SubastaState extends State<_Subasta> with SingleTickerProviderStateMixin 
             ]),
             const SizedBox(height: 14),
             if (_visto)
-              Text('${p.pujas[0] == p.pujas[1] ? 'Empate: se lo lleva quien perdió la ronda.\n' : ''}${widget.nombre(p.ganaPuja)}${!_cara && p.ganaPuja == yo ? ' pagas' : ' paga'} ${p.pujas[p.ganaPuja]}', textAlign: TextAlign.center, style: tx(20))
+              Text('${p.pujas[0] == p.pujas[1] ? (p.grande ? (p.arena.cuantas(0) == p.arena.cuantas(1) ? 'Empate: lo decide una moneda.\n' : 'Empate: se la lleva quien tiene menos piezas.\n') : 'Empate: se lo lleva quien perdió la ronda.\n') : ''}${widget.nombre(p.ganaPuja)}${!_cara && p.ganaPuja == yo ? ' pagas' : ' paga'} ${p.pujas[p.ganaPuja]}', textAlign: TextAlign.center, style: tx(20))
             else if (falta)
               Text('Esperando el sobre de ${red!.rival}…', textAlign: TextAlign.center, style: tx(20))
             else if (!p.selladas && !_tapado) ...[
@@ -2164,7 +2229,7 @@ class _SubastaState extends State<_Subasta> with SingleTickerProviderStateMixin 
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
         child: _visto
-            ? BotonNoche(espera ? 'Esperando a ${red!.rival}…' : 'A la tienda', espera ? null : () {
+            ? BotonNoche(espera ? 'Esperando a ${red!.rival}…' : p.grande ? 'Seguir la batalla' : 'A la tienda', espera ? null : () {
                 toque('moneda8');
                 if (red != null) return widget.haz(['listo']);
                 p.adjudica();

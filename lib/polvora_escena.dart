@@ -261,6 +261,13 @@ class Escena extends ChangeNotifier {
   /// Las casillas en llamas y las jugadas que les quedan.
   final _fuegos = <int, int>{};
 
+  /// Las minas y las bombas por caer, con su bando, y las casillas con nube.
+  final _minas = <int, int>{}, _bombas = <int, int>{};
+  final _nubes = <int>{};
+
+  /// Lo que cruza el tablero por orden de una carta: qué dibujo, dónde, girado cuánto y a qué tamaño.
+  List<(String, double, double, double, double)> _maquinas = [];
+
   /// Con qué se ha dado el último golpe.
   int _agresor = 0;
   final _tareas = <(double, double, void Function(double), Completer<void>)>[];
@@ -289,6 +296,16 @@ class Escena extends ChangeNotifier {
     _fuegos
       ..clear()
       ..addAll({for (final x in a.fuegos) x ~/ 16: x % 16});
+    _minas
+      ..clear()
+      ..addAll({for (final x in a.minas) x ~/ 2: x % 2});
+    _bombas
+      ..clear()
+      ..addAll({for (final x in a.bombas) x ~/ 2: x % 2});
+    _nubes
+      ..clear()
+      ..addAll([for (final x in a.nubes) x ~/ 16]);
+    _maquinas = [];
     _cosas.clear();
     for (final x in a.cosas) {
       _cosas[x ~/ 16] = (Cosa.values[x % 16], 0);
@@ -845,6 +862,66 @@ class Escena extends ChangeNotifier {
     if (arma != null && arma != Arma.bumeran) yo?.pieza = conArma(yo.pieza, null);
   }
 
+  void _revienta(double x, double y) {
+    if (y < 0 || y > alto - 1) return;
+    _suena('bum', true);
+    _fogonazo = 1.2;
+    _temblor = 1;
+    susto = 1;
+    final i = y.round() * ancho + x.round();
+    _marcas[i] = (_marcas[i] ?? 0) | 3;
+    _salpica(x, y, const [oro, sangre, violeta, Colors.white], 36, 4.5, lado: 1 / 8, vida: .7);
+  }
+
+  /// Una carta de guerra entra en escena. `a` es de dónde viene, si importa.
+  Future<void> _despliega(Ataque q, int b, int a, int z) async {
+    final x = _x(z), y = _y(z), y0 = _y(a), sube = y0 >= y ? -1.0 : 1.0;
+    letrero(x, y, '¡${q.nombre.toUpperCase()}!', oro);
+    vitores[b] = 1;
+    switch (q) {
+      case Ataque.aereo:
+        _suena('peligro', true);
+        _bombas[z] = b;
+        await espera(420);
+      case Ataque.dron:
+        // Entra zumbando por una esquina, se planta encima y se deja caer.
+        _suena('rodillo');
+        final desde = x < ancho / 2 ? ancho + 1.0 : -2.0;
+        await _anima(620, (k) {
+          final t = Curves.easeOutCubic.transform(k);
+          _maquinas = [(q.dibujo, desde + (x - desde) * t, -1.5 + (y + .5) * t + .1 * sin(k * 40), .25 * (1 - t) * (desde > x ? -1 : 1), 1)];
+        });
+        await _anima(150, (k) => _maquinas = k >= 1 ? [] : [(q.dibujo, x, y - 1 + k * k, 0, 1)]);
+        _revienta(x, y);
+      case Ataque.tanque:
+        _suena('tren', true);
+        final largo = (y - y0).abs() + 1.4;
+        await _anima((260 + 130 * largo).round(), (k) {
+          final v = y0 - sube * 1.4 + (y - y0 + sube * 1.4) * k;
+          _temblor = max(_temblor, .25);
+          _maquinas = k >= 1 ? [] : [(q.dibujo, x + (sin(k * 60) * .02), v, sube < 0 ? 0 : pi, 1.1)];
+          _salpica(x, v - sube * .5, const [gris, violeta], 2, .8, vida: .3);
+        });
+        _suena('empuje', true);
+        _temblor = 1;
+      case Ataque.gas:
+        _suena('silba', true);
+        for (var n = 0; n < 3; n++) {
+          _salpica(x, y, const [cian, gris, hueso], 30, 2.6, lado: 1 / 5, vida: .8);
+          await espera(110);
+        }
+        _nubes.addAll([for (var i = 0; i < ancho * alto; i++) if ((i % ancho - x).abs() < 1.5 && (i ~/ ancho - y).abs() < 1.5) i]);
+      case Ataque.mina:
+        _suena('clava', true);
+        _minas[z] = b;
+        _salpica(x, y + .3, const [hueso, gris], 14, 1.8, vida: .4);
+        await espera(260);
+      case Ataque.muro:
+        _suena('martillo', true);
+        await espera(120);
+    }
+  }
+
   /// Parpadea entre su tamaño de antes y el nuevo, como en las recreativas.
   Future<void> _cambia(_Actor? yo, int c) async {
     if (yo == null) return;
@@ -1177,6 +1254,31 @@ class Escena extends ChangeNotifier {
           _salpica(_x(b), _y(b) + .3, const [Color(0xFF9888B8), oro, Color(0xFF9888B8)], 16, 2, vida: .4);
           letrero(_x(b), _y(b), '¡A LA CESTA!', oro);
           await _anima(260, (k) => v?..alto = 1 - .3 * sin(k * pi * 2).abs() * (1 - k)..ladeo = .16 * sin(k * pi * 4) * (1 - k));
+        case Suceso.ataque:
+          await _despliega(Ataque.values[c & 15], c >> 4, a, b);
+        case Suceso.bombardea:
+          // El avión cruza y suelta las tres seguidas.
+          final x = _x(a), y = _y(a);
+          _suena('silba', true);
+          letrero(x, y, '¡BOMBAS FUERA!', oro);
+          var cae = 0;
+          await _anima(760, (k) {
+            final v = y + 5 - 10 * k;
+            _maquinas = k >= 1 ? [] : [('guerra_aereo', x, v, 0, 1.7), for (var n = cae; n < 3; n++) if (v < y + 2.2 - n) ('guerra_bomba', x, y + 1 - n, pi, .5)];
+            while (cae < 3 && v < y + .4 - cae) {
+              _revienta(x, y + 1 - cae++);
+            }
+          });
+          _bombas.remove(a);
+        case Suceso.mina:
+          _minas.remove(a);
+          letrero(_x(a), _y(a), '¡MINA!', oro);
+          _revienta(_x(a), _y(a));
+          await espera(140);
+        case Suceso.blinda:
+          _suena('clinc');
+          letrero(_x(a), _y(a), '¡BLINDADO!', cian);
+          _salpica(_x(a), _y(a), const [Colors.white, cian, oro], 12, 3, vida: .3);
         case Suceso.barrera:
           if (c == 0) {
             _actores.remove(a);
@@ -1249,7 +1351,7 @@ class Escena extends ChangeNotifier {
     if (_cerca > 0 && !_muerta) await _suelta();
     // Quien sale de debajo de la cesta la manda por los aires.
     for (final MapEntry(key: i, value: v) in [..._actores.entries]) {
-      if (_muerta || !atrapada(v.pieza) || i < 0 || atrapada(fin.tab[i])) continue;
+      if (_muerta || !atrapada(v.pieza) || i < 0 || atrapada(fin.tab[i]) || _nubes.contains(i)) continue;
       _suena('cesta');
       _salpica(v.x, v.y, const [Color(0xFF9888B8), oro, Color(0xFF9888B8)], 20, 3, vida: .5);
       letrero(v.x, v.y, '¡LIBRE!', cian);
@@ -1429,6 +1531,24 @@ class TableroPintor extends CustomPainter {
         caja(x + 6 * p, y + 6 * p + baja, 4 * p, 4 * p, riesgo ? sangre : hueso);
       }
     }
+    for (final MapEntry(key: i, value: b) in e._minas.entries) {
+      // Es del color de su bando y la luz parpadea.
+      final x = i % e.ancho * u, y = i ~/ e.ancho * u;
+      Estampas.pon(c, Estampas.de('guerra_mina', b), Rect.fromLTWH(x + 2 * p, y + 2 * p, 12 * p, 12 * p));
+      if ((e._pulso + i) % 4 < 2) caja(x + 7 * p, y + 5.5 * p, 2 * p, 2 * p, Colors.white);
+    }
+    for (final MapEntry(key: i) in e._bombas.entries) {
+      // La sombra del avión y las tres dianas: laten hasta que caen.
+      for (final f in const [-1, 0, 1]) {
+        final x = i % e.ancho * u, y = (i ~/ e.ancho + f) * u, m = e._pulso.isEven ? p : 0.0;
+        if (y < 0 || y >= z.height - 1) continue;
+        caja(x, y, u, u, sangre.withValues(alpha: .3));
+        for (final (h, v) in const [(0, 0), (1, 0), (0, 1), (1, 1)]) {
+          caja(x + m + h * (11 * p - 2 * m), y + m + v * (14 * p - 2 * m), 5 * p, 2 * p, sangre);
+          caja(x + m + h * (14 * p - 2 * m), y + m + v * (11 * p - 2 * m), 2 * p, 5 * p, sangre);
+        }
+      }
+    }
     for (final MapEntry(key: i, value: queda) in e._fuegos.entries) {
       _llamas(caja, p, i % e.ancho * u, i ~/ e.ancho * u, i, queda);
     }
@@ -1478,9 +1598,19 @@ class TableroPintor extends CustomPainter {
             caja(cx + cos(g) * u * .5 - l / 2, cy + u * .36 + sin(g) * u * .16 - l / 2, l, l, oro.withValues(alpha: alfa));
           }
         }
-        _pieza(c, u, a.pieza, cx, cy - salto * u - u * .04, giro: a.ladeo, sx: a.escala * a.gordo * (i == e._pulsada ? 1.08 : 1) * (1 - cae), sy: a.escala * (a.alto - baja) * (i == e._pulsada ? .88 : 1) * (1 - cae), alfa: alfa, golpe: a.golpe, manos: a.manos && sel == i, nombre: e.nombra(a.pieza), corte: a.corte, gesto: gesto(i));
+        _pieza(c, u, e._nubes.contains(i) && esPieza(a.pieza) ? enjaulada(a.pieza, false) : a.pieza, cx, cy - salto * u - u * .04, giro: a.ladeo, sx: a.escala * a.gordo * (i == e._pulsada ? 1.08 : 1) * (1 - cae), sy: a.escala * (a.alto - baja) * (i == e._pulsada ? .88 : 1) * (1 - cae), alfa: alfa, golpe: a.golpe, manos: a.manos && sel == i, nombre: e.nombra(a.pieza), corte: a.corte, gesto: gesto(i));
       }
       if (avisos.contains(i) && a.salto == 0) _letra(c, '!', Offset((a.x + .88) * u, (a.y + .14) * u), u * .42, sangre);
+    }
+    for (final i in e._nubes) {
+      // La nube va por encima de quien está dentro, con huecos para que se le vea.
+      final x = i % e.ancho * u, y = i ~/ e.ancho * u;
+      caja(x, y, u, u, violeta.withValues(alpha: .28));
+      for (var n = 0; n < 4; n++) {
+        final m = (i * 5 + n * 7 + e._pulso ~/ 2) % 14, v = (i * 3 + n * 5) % 13, l = 3 + (i + n) % 3;
+        caja(x + min(m, 16 - l) * p, y + v * p, l * p, 2 * p, cian.withValues(alpha: .75));
+        caja(x + min(m + 1, 16 - l) * p, y + (v - 1) * p, (l - 2) * p, p, hueso.withValues(alpha: .75));
+      }
     }
     // Punto de mira sobre lo que puedes atacar.
     for (final MapEntry(key: i, value: riesgo) in destinos.entries) {
@@ -1594,6 +1724,13 @@ class TableroPintor extends CustomPainter {
       caja(-2 * p, -4 * p, 4 * p, 8 * p, sangre);
       caja(-2 * p, -p, 4 * p, 2 * p, hueso);
       caja(-p, -6 * p, 2 * p, 2 * p, oro);
+      c.restore();
+    }
+    for (final (que, x, y, giro, tam) in e._maquinas) {
+      c.save();
+      c.translate((x + .5) * u, (y + .5) * u);
+      c.rotate(giro);
+      Estampas.pon(c, Estampas.de(que), Rect.fromCenter(center: Offset.zero, width: u * tam, height: u * tam));
       c.restore();
     }
     if (e._tren case final x?) _locomotora(c, x * u, e._trenFila * u, u);
