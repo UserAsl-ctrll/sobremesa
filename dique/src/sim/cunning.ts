@@ -3,6 +3,7 @@
  * They only bring one thing at a time, it shows before they come, and there is always another way of stopping them.
  */
 import { dist } from './breach.ts';
+import { found } from './camp.ts';
 import { lately, mark } from './chronicle.ts';
 import { DAY } from './data.ts';
 import { route } from './path.ts';
@@ -61,7 +62,7 @@ export function cannotHunt(s: State): string {
 }
 export function hunt(s: State): string {
   const no = cannotHunt(s); if (no) return no; const l = hunters(s); s.omen!.eye!.by = l.map((c) => c.id);
-  for (const c of l) { c.act = 'idle'; c.path = []; c.task = null; c.wait = 0; } return '';
+  for (const c of l) { c.act = 'hunt'; c.path = []; c.task = null; c.wait = 0; } return '';
 }
 /** Sent out after the one who watches. */
 export const sent = (s: State, c: Citizen): number => (s.omen?.eye?.by.includes(c.id) && c.thirst < 82 && c.hunger < 88 ? s.omen.eye.i : -1);
@@ -71,7 +72,7 @@ export function spy(s: State) {
   const c = s.citizens.find((q) => e.by.includes(q.id) && dist(e.i, q.x, q.y) < 1.8);
   if (c) {
     c.health -= CUNNING.hurt; float(s, c.x, c.y, 'Fuera de aquí', 'good'); delete o.trick; s.wild.shy = Math.min(CUNNING.most, (s.wild.shy ?? 0) + 1);
-    mark(s, 'eye', `${c.name} echa al ojeador`, 'good', lately(s, ['wave'], 6), X(e.i), Y(e.i)); say(s, `${c.name} echa al ojeador. Vendrán a ciegas`, 'good', X(e.i), Y(e.i));
+    const ev = mark(s, 'eye', `${c.name} echa al ojeador`, 'good', lately(s, ['wave'], 6), X(e.i), Y(e.i)); say(s, `${c.name} echa al ojeador. Vendrán a ciegas`, 'good', X(e.i), Y(e.i)); found(s, o.side, ev);
   } else if (stays(s) > 0) return;
   else { s.wild.shy = 0; if (e.by.length) say(s, 'El ojeador se ha ido antes de que llegaran', 'bad', X(e.i), Y(e.i)); }
   for (const q of s.citizens) if (e.by.includes(q.id) && q.act === 'hunt') { q.act = 'idle'; q.path = []; q.wait = 0; } delete o.eye;

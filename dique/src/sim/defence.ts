@@ -127,7 +127,7 @@ export const take = (s: State, w: Way, k: Step): string => (k === 'fort' ? forti
 /** The same answer for everyone who asks within a few ticks: the map asks at every frame. */
 const known = new WeakMap<State, { key: string; now: Odds; plan: Odds }>();
 export function verdict(s: State): { now: Odds; plan: Odds } | null {
-  const o = s.omen; if (!o?.way) return null; const key = `${o.at}|${s.tick >> 4}|${s.works.length}|${s.levy ?? 0}|${s.buildings.length}|${s.wild.ready.ram ?? 0}${s.wild.ready.scav ?? 0}${o.trick ?? ''}`, k = known.get(s); if (k?.key === key) return k;
+  const o = s.omen; if (!o?.way) return null; const key = `${o.at}|${s.tick >> 4}|${s.works.length}|${s.levy ?? 0}|${s.buildings.length}|${s.wild.ready.ram ?? 0}${s.wild.ready.scav ?? 0}${o.trick ?? ''}${o.list.length}`, k = known.get(s); if (k?.key === key) return k;
   const n = { key, now: odds(s, o.way, o.list), plan: odds(s, o.way, o.list, 'plan') }; known.set(s, n); return n;
 }
 

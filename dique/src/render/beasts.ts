@@ -112,6 +112,12 @@ export function watcher(g: CanvasRenderingContext2D, x: number, y: number, view:
   g.drawImage(s, x - BEAST.ox, y - (iso ? BEAST.oy : 17)); const e = y - (iso ? 12 : 4); g.fillStyle = '#1C1F24'; g.fillRect(x + 6, e - 2, 11, 5); g.fillStyle = '#B98A3C'; g.fillRect(x + 7, e - 1, 7, 3); g.fillStyle = '#BFF3FF'; g.fillRect(x + 14, e - 1, 2, 3);
   if (t % 2.4 < 0.5) { g.fillStyle = '#FFFFFF'; g.fillRect(x + 16, e - 6, 1, 11); g.fillRect(x + 11, e, 11, 1); }
 }
+/** Where the ones who keep the camp hang about, and each of them, looking one way and then the other. */
+export const GUARDS: [number, number][] = [[1.5, 0.4], [-1.6, 0.6], [0.4, 1.4], [1.9, -1], [-1.8, -1], [0, -2], [1.4, 1.6], [-1.2, 1.6], [2.2, 0.8]];
+export function keeper(g: CanvasRenderingContext2D, k: number, x: number, y: number, view: View, now: number, still: boolean) {
+  const t = still ? 0 : now / 1000; if (view === 'iso') { g.globalAlpha = 0.28; g.fillStyle = '#1C1F24'; g.beginPath(); g.ellipse(x, y, 7, 3, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+  g.drawImage(sprite('scav', 0, Math.floor(t / 2.7 + k * 0.6) % 2 ? 1 : -1, view), x - BEAST.ox, y - (view === 'iso' ? BEAST.oy : 17));
+}
 /** What they bring against whoever is on the wall, low and thick at the foot of it. */
 export function smoke(g: CanvasRenderingContext2D, x: number, y: number, now: number, still: boolean) {
   const t = still ? 0 : now / 1000; for (let k = 0; k < 46; k++) { const b = (t * 0.22 + hash(k, 13, 9)) % 1, w = 9 + Math.round(b * 20); g.globalAlpha = Math.min(1, (1 - b) * 1.5) * 0.7; g.fillStyle = k % 3 ? '#D8D3C8' : '#A79F94'; g.fillRect(Math.round(x + hash(k, 14, 9) * 130 - 65 + b * 12 - w / 2), Math.round(y + hash(k, 15, 9) * 44 - 22 - b * 30), w, Math.round(w * 0.6)); } g.globalAlpha = 1;

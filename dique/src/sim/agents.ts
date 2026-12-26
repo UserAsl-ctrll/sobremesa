@@ -3,6 +3,7 @@ import { DAY, KIND, RES_INFO, ROADS, SEASONS, TIERS, UPGRADE, WALLS, type Bag, t
 import { drop, nearest, plan, runs, spare, take, vends } from './economy.ts';
 import { PLANT, planted } from './green.ts';
 import { gathered } from './groups.ts';
+import { bound } from './camp.ts';
 import { sent } from './cunning.ts';
 import { called } from './ties.ts';
 import { boxes, cost, route, type Walker } from './path.ts';
@@ -284,6 +285,8 @@ function decide(s: State, c: Citizen) {
   const foe = s.foes.find((f) => Math.abs(f.x - c.x) + Math.abs(f.y - c.y) < 13);
   // Hiding ends where thirst begins: past the limit they run to the shop, whatever is outside.
   if (foe && c.job !== 'guard' && c.thirst < 86 && c.hunger < 93) { hide(s, c); return; }
+  // Those on their way to the camp.
+  const camp = bound(s, c); if (camp >= 0) { if (Math.hypot(c.x - X(camp), c.y - Y(camp)) < 1.2) { c.act = 'camp'; return; } const p = route(s, c.x, c.y, X(camp), Y(camp), 1, 1, 'person', true); if (p) { c.act = 'camp'; c.path = p; return; } }
   // Two go out after whoever is watching.
   const spy = sent(s, c); if (spy >= 0) { const p = route(s, c.x, c.y, X(spy), Y(spy), 1, 1); if (p) { c.act = 'hunt'; c.path = p; return; } }
   // Whoever holds the wall also has to drink: past the limit they leave it for a moment.
@@ -398,7 +401,8 @@ function live(s: State, c: Citizen) {
     }
     case 'build': case 'fix': return ply(s, c);
     case 'protest': if (s.unrest.stage < 4 || s.tick > c.until || c.thirst > 85) stop(c); return;
-    case 'hunt': if (sent(s, c) < 0) stop(c); return;
+    // Nobody gives them anything else to do on the way.
+    case 'camp': case 'hunt': { const i = c.act === 'camp' ? bound(s, c) : sent(s, c); if (i < 0) stop(c); else if (s.tick % 10 === c.id % 10 && Math.hypot(c.x - X(i), c.y - Y(i)) > 1.6) decide(s, c); return; }
     case 'drill': if (!called(s, c)) stop(c); return;
     case 'meet': if (!gathered(s, c) || s.tick > c.until || c.thirst > 78 || c.hunger > 82 || s.foes.length) stop(c); return;
     case 'riot': {

@@ -51,7 +51,7 @@ export interface Memory { kind: MemoryKind; t: number; n: number; told?: string;
 export interface Entry { id: number; t: number; tag: string; text: string; tone: 'info' | 'good' | 'bad'; why: number; x: number; y: number; n?: number }
 export interface Task { kind: 'haul'; from: number; to: number; res: Res; n: number; got: boolean }
 export interface Mover { id: number; x: number; y: number; path: number[]; face: 1 | -1; moving: boolean; carry: { res: Res; n: number } | null; task: Task | null }
-export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store' | 'meet' | 'drill' | 'hunt' | 'board';
+export type Act = 'idle' | 'eat' | 'drink' | 'rest' | 'heal' | 'work' | 'haul' | 'build' | 'fix' | 'protest' | 'riot' | 'flee' | 'store' | 'meet' | 'drill' | 'hunt' | 'camp' | 'board';
 export interface Citizen extends Mover {
   name: string; job: Job; home: number; work: number; cash: number;
   hunger: number; thirst: number; fatigue: number; exposure: number; health: number; sick: number;
@@ -145,12 +145,14 @@ export interface State {
   tales: Tale[];
   /** Who teaches the others to hold the wall, if anybody does. */
   school?: School | null;
+  /** Where those outside live, once somebody has found it, and who has gone there: for what, since when, how many they counted, since when the first is there and when it began. */
+  camp?: { i: number; side: number; until: number; go?: { how: 'raid' | 'steal' | 'deal'; by: number[]; t: number; n: number; near?: number; at?: number } } | null;
   /** The next raid, once the signs show: what comes, from where and when. */
   omen: { at: number; side: number; list: string[]; way?: Way | null; /** What they have learnt to bring, and who watches from outside, with those sent after them. */ trick?: 'plates' | 'smoke'; eye?: { i: number; by: number[] } } | null;
   /** How many have left what they were doing to stand on the wall until it is over. */
   levy?: number;
   /** What lives outside: raids so far, kinds met, what is ready for them, sluices jammed until when, toxic ground, what they dropped, the harm done this time by kind, and whether the sea has already sent its own this storm. */
-  wild: { n: number; met: string[]; ready: Record<string, number>; jam: number[]; slag: { i: number; until: number }[]; loot: { x: number; y: number; bag: Bag }[]; harm: Record<string, number>; /** How many watchers they have lost in a row. */ shy?: number; sea: boolean };
+  wild: { n: number; met: string[]; ready: Record<string, number>; jam: number[]; slag: { i: number; until: number }[]; loot: { x: number; y: number; bag: Bag }[]; harm: Record<string, number>; /** How many watchers they have lost in a row. */ shy?: number; /** The next one does not come, or comes with fewer, and how many times each thing has been tried at their camp. */ truce?: number; thin?: number; gone?: Partial<Record<'raid' | 'steal' | 'deal', number>>; sea: boolean };
   unrest: { stage: number; share: number; hold: number; site: number; calm: number };
   legitimacy: number;
   /** Laws in force (`ev` is their entry in the chronicle), the one being voted on, who decides, until when nothing can be changed, and what each current thinks of you. */

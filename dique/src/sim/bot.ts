@@ -1,7 +1,8 @@
 /** Someone else in charge of a city. It reads the same advice and gives the same orders as the player: there is no other way in. */
 import { scrub } from './fever.ts';
+import { cannotGo, force, party, set, type Way3 } from './camp.ts';
 import { hunt } from './cunning.ts';
-import { best, take } from './defence.ts';
+import { best, take, verdict } from './defence.ts';
 import { DAY, KIND, type Kind } from './data.ts';
 import { tips } from './advisor.ts';
 import { cannotUpgrade, upgrade } from './agents.ts';
@@ -43,6 +44,7 @@ function advice(s: State) {
     if (t.id.startsWith('turn')) { const b = get(s, t.see!); if (b && (turned(b)?.good || cure(s, b))) embrace(s, b); }
     if (t.tale) carve(s, t.tale);
     if (t.who) { if (t.id.startsWith('teach')) teach(s, t.who); else grant(s, t.who); }
+    if (t.id.startsWith('camp')) visit(s);
     if (t.id.startsWith('eye') && !(globalThis as { calm?: boolean }).calm) hunt(s);
     if (t.scar) { if (t.id.startsWith('loss')) honour(s, t.scar); else strengthen(s, t.scar); }
     // What goes by the water goes there; the rest, wherever it fits.
@@ -51,6 +53,10 @@ function advice(s: State) {
   brace(s);
   if (!s.surge) s.canal.gate = s.canal.gate.map((g) => (g === 2 ? 1 : g));
 }
+/** An assault if it can be won well, a deal if there is food to spare and they are many, and otherwise a visit by night. */
+const visit = (s: State) => { const only = ONLY[0]; const weak = s.omen && verdict(s)?.plan.state !== 'hold'; for (const k of only ? [s.omen && only !== 'deal' ? 'none' : only] : [weak && foodDays(s) > 2 && 'deal', !s.omen && force(s, party(s, 'raid')) >= 1.2 && 'raid', !s.omen && 'steal'] as const) if (k && k !== 'none' && !cannotGo(s, k as Way3)) { set(s, k as Way3); return; } };
+/** For measuring: always the same way of dealing with the camp. */
+export const ONLY: (Way3 | 'none')[] = [];
 /** Whatever helps most where they are coming in, one thing at a time. */
 export function brace(s: State) { const o = s.omen, k = o?.way && best(s, o.way, o.list); if (k) take(s, o!.way!, k); }
 function promises(s: State) {

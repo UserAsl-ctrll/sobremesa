@@ -335,6 +335,31 @@ Todo en `cunning.ts`, y **no guarda memoria propia**: sale de las historias de `
 
 Medido con `bot.ts` en 16 ciudades de 25 días: 19 brechas en 142 ataques si va a por el ojeador y 23 en 157 si no va nunca. Sin que aprendieran eran 16 en 147. Mueren 43 y 41 personas, frente a 26.
 
+## Su campamento
+
+Todo en `camp.ts`. Es la forma de adelantarse en vez de esperar el siguiente ataque.
+
+- **Se encuentra** al pillar a un ojeador (`found`). Es un sitio real, fuera del muro y al alcance a pie, y dura cuatro días (`s.camp`).
+- **Se va andando** (`set`, `act: 'camp'`): comen y beben antes de salir, se esperan al llegar y mientras tanto faltan en casa. Solo da tiempo a una cosa.
+- **Asaltarlo** (cinco personas): se compara la fuerza de quienes van con cuántos lo guardan (`force`). Si ganan, traen botín y el próximo ataque es la mitad. Siempre vuelven con heridas.
+- **Robarles** (dos): la suerte depende de lo que saben (`luckOf`). Si sale bien, botín y un ataque un 35 % menor.
+- **Pagarles** (una): comida a cambio de que el próximo ataque no venga. Si ya venía, se da la vuelta. A Los Cimentadores no les gusta.
+- **Repetir cuesta más** (`s.wild.gone`): más guardias, menos suerte o un precio más alto.
+- **Lo que se dice es lo que pasa:** la ficha usa las mismas funciones que deciden, y lo que se contó al salir es lo que se encuentran (`go.n`). Si alguien no llega, la fuerza baja. Durante un ataque casi no queda nadie guardándolo.
+- **Añadir otra salida:** su nombre en `Way3` y `WAYS`, sus números en `CAMP`, qué pasa en `settle` y su texto en `ui/camp.ts`.
+
+Medido en 16 ciudades de 25 días, con el jugador automático:
+
+| Qué se hace con el campamento | Muertes | Brechas |
+|---|---|---|
+| Nada | 41 | 18 |
+| Siempre asaltar | 32 | 16 |
+| Siempre robar | 33 | 18 |
+| Siempre pagar | 35 | 15 |
+| Lo que convenga cada vez | 24 | 19 |
+
+Las brechas apenas cambian: lo que baja son las muertes. Entre las tres salidas la diferencia es demasiado pequeña para ordenarlas.
+
 ## Edificios que cambian
 
 Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.

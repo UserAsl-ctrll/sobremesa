@@ -33,6 +33,8 @@ Esa gente también cambia la ciudad. Quien más ha aguantado puede dejar el muro
 
 Los de fuera también aprenden. Si siempre los paran tus torres, vuelven con chapas; si siempre los para tu gente, con humo. Y regresan por donde les fue bien. Antes de cada ataque un ojeador os mira desde fuera: puedes mandar a dos personas a echarlo para que vengan a ciegas.
 
+Y si lo pillan, sus huellas llevan a su campamento. Ahí decides tú: asaltarlo, robarles o pagarles para que no vengan. Tu gente va andando, tarda en volver y mientras tanto falta en casa.
+
 La fiebre tiene un sitio. El mapa enseña dónde la ha cogido cada persona: junto al lodo derramado, en la cocina, en una casa. Un toque manda limpiarlo. Los enfermos ingresan en la clínica mientras haya camas, y allí no contagian.
 Río arriba hay otra ciudad, Cabecera, y vive con las mismas reglas que la tuya: pasa hambre, vota, se harta y sufre ataques. Tiene la presa. Puedes pactar, comerciar, ayudarla o robarle de noche, y ella a ti. Si te quedas sin agua, a lo mejor es que arriba tienen más sed que tú.
 Fuera viven los ecos de la Gran Fractura: carroñeros que buscan huecos en el muro, arietes que revientan compuertas, tejedores que se comen las placas, sifones que se beben la luz y levas que suben por el canal con la tormenta. Cuanto más verde está tu valle, más les atrae. Antes de llegar dejan huellas y humo, y cada uno se para de una manera. Lo que sueltan sirve, si sabes limpiarlo.

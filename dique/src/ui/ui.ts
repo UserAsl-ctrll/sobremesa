@@ -27,7 +27,9 @@ import { sprite } from '../render/beasts.ts';
 import { wild } from './wild.ts';
 import { take, type Step } from '../sim/defence.ts';
 import { memory } from './scars.ts';
+import { set, type Way3 } from '../sim/camp.ts';
 import { hunt } from '../sim/cunning.ts';
+import { camp } from './camp.ts';
 import { inShort, carve } from '../sim/tales.ts';
 import { dismiss, force, grant, teach } from '../sim/ties.ts';
 import { cure, embrace, turned, unsettled } from '../sim/drift.ts';
@@ -48,7 +50,7 @@ import { codex, corp, valley, world } from './world.ts';
 import { copy, drop, hire, sell } from '../sim/corp.ts';
 import { CHAPTERS, PROLOGUE, type Service } from '../sim/valley.ts';
 
-type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'valley' | 'world' | 'corp' | 'codex' | 'wild' | 'memory' | 'games' | 'log' | 'pick' | null;
+type Panel = 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'valley' | 'world' | 'corp' | 'codex' | 'wild' | 'camp' | 'memory' | 'games' | 'log' | 'pick' | null;
 type Tool = { t: 'none' } | { t: 'build'; kind: Kind } | { t: 'road' | 'wall'; tier: number } | { t: 'gate' | 'raze' | 'zone' | 'plant' };
 /** Buildings by what they are for, each with its colour, and what goes on the ground. */
 const GROUPS = ['Agua y comida', 'Energía', 'Industria', 'Vida', 'Defensa', 'Calles', 'Campo'] as const, HUES = ['#5CC6E0', '#F6D860', '#FF9A5C', '#EDA6C8', '#B7C3CC', '#E8C48A', '#A5D96F'];
@@ -108,7 +110,7 @@ export class UI {
     this.set('bar', key('menu', 'view', 'frame', 'Vista', this.menu === 'view' || this.over !== 'none') + key('speed', this.speed ? '0' : String(this.pace), this.speed ? 'pause' : 'play', this.speed ? 'Pausa' : 'Seguir', !this.speed) + key('fast', '', 'fast', 'Velocidad', this.speed > 1, this.speed > 1 ? `${this.speed}×` : '') + key('make', '0', 'build', 'Construir', (making && this.group < 4) || T === 'build' || (making && this.group > 5) || T === 'plant') + key('make', '4', 'wall', 'Muro', (making && this.group === 4) || T === 'wall' || T === 'gate') + key('make', '5', 'road', 'Calles', (making && this.group === 5) || T === 'road' || T === 'raze') + key('menu', 'city', 'laws', 'Ciudad', this.menu === 'city', call.size ? '!' : ''));
     this.set('pal', this.menu === 'build' ? this.choose() : this.menu === 'city' ? this.city(call) : this.menu === 'view' ? this.sights() : T !== 'none' && this.panel !== 'zones' ? this.using() : '');
     let p = '';
-    if (this.panel === 'valley') p = valley(s); else if (this.panel === 'world') p = world(s); else if (this.panel === 'corp') p = corp(s); else if (this.panel === 'wild') p = wild(s); else if (this.panel === 'memory') p = memory(s); else if (this.panel === 'codex') p = codex(s, o.fact); else if (this.panel === 'games') p = games(s, o); else if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s, o); else if (this.panel === 'laws') p = laws(s, o.law, o.sure); else if (this.panel === 'rival' && known(s)) p = rival(s, o.sure); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
+    if (this.panel === 'valley') p = valley(s); else if (this.panel === 'world') p = world(s); else if (this.panel === 'corp') p = corp(s); else if (this.panel === 'wild') p = wild(s); else if (this.panel === 'camp') p = camp(s); else if (this.panel === 'memory') p = memory(s); else if (this.panel === 'codex') p = codex(s, o.fact); else if (this.panel === 'games') p = games(s, o); else if (this.panel === 'economy') p = economy(s, o); else if (this.panel === 'fleet') p = fleet(s); else if (this.panel === 'people') p = people(s); else if (this.panel === 'lab') p = lab(s, o); else if (this.panel === 'zones') p = zones(s, o); else if (this.panel === 'canal') p = canal(s); else if (this.panel === 'log') p = log(s, o); else if (this.panel === 'laws') p = laws(s, o.law, o.sure); else if (this.panel === 'rival' && known(s)) p = rival(s, o.sure); else if (this.panel === 'pick' && this.pick) p = inspect(s, this.pick, o);
     if (this.panel === 'pick' && !p) { this.panel = null; this.pick = null; }
     const typing = document.activeElement as HTMLInputElement | null, busy = !force && typing && $('#side').contains(typing) && ['range', 'number', 'search', 'textarea'].includes(typing.type);
     // Something else is read from the top; the same thing stays where it was.
@@ -189,6 +191,7 @@ export class UI {
   go(x: number, y: number) { this.r.cam.go = this.aim(x, y); this.r.cam.vx = this.r.cam.vy = 0; }
   private choosePick(p: Pick) {
     if (p?.type === 'omen') { this.panel = 'wild'; this.pick = null; this.menu = ''; this.follow = 0; this.draw(true); const w = p.id < 3 && this.s.omen?.way; if (w) this.go(X(w.i), Y(w.i)); return; }
+    if (p?.type === 'camp') { this.panel = 'camp'; this.pick = null; this.menu = ''; this.follow = 0; this.go(p.id % 128, p.id >> 7); return; }
     if (p?.type === 'group') { this.panel = 'people'; this.pick = null; this.menu = ''; this.follow = 0; return; }
     if (p?.type === 'sluice' || (p?.type === 'tile' && !this.s.road[p.id] && reachOf(this.s, p.id) >= 0)) { this.panel = 'canal'; this.pick = null; this.menu = ''; this.follow = 0; return; }
     if (p?.type === 'building' && get(this.s, p.id)?.kind === 'platform') { this.panel = 'corp'; this.pick = null; this.menu = ''; this.follow = 0; this.draw(true); return; }
@@ -290,6 +293,7 @@ export class UI {
       case 'force': why = force(s, +v); if (!why) play('bad'); break;
       case 'teach': why = teach(s, +v); if (!why) play('good'); break;
       case 'dismiss': dismiss(s); play('tap'); break;
+      case 'camp': why = set(s, v as Way3); if (!why) { play('good'); this.toast('Salen hacia el campamento', 'good'); } break;
       case 'hunt': why = hunt(s); if (!why) { play('good'); this.toast('Salen a por el ojeador', 'good'); } break;
       case 'spy': { const i = s.omen?.eye?.i; if (i !== undefined) { this.panel = null; this.go(X(i), Y(i)); } break; }
       case 'yard': if (s.school) this.go(X(s.school.i), Y(s.school.i) + 1); break;

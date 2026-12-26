@@ -6,6 +6,7 @@ import { cannotReady, costOf, isReady } from '../sim/monsters.ts';
 import { currentOf } from '../sim/rules.ts';
 import { hours } from '../sim/time.ts';
 import { BEASTS, ORIGIN, beast, bio, coming, mouldy, net, roll, trail, type Beast } from '../sim/wild.ts';
+import { nearby } from './camp.ts';
 import { learnt } from './cunning.ts';
 import { entrance } from './defence.ts';
 import { bag, bar, button, head, num, part } from './kit.ts';
@@ -22,7 +23,7 @@ export function wild(s: State): string {
   const when = here.length ? `Ya están aquí: ${roll(here.map((f) => f.profile))}` : l[0] ? `${roll(l[0].list)} ${by(l[0].side)}, en ${hours((l[0].at - s.tick) / DAY)}` : s.autoWaves && s.nextWave > s.tick ? `Nada a la vista. Vendrán en ${hours((s.nextWave - s.tick) / DAY)}` : 'Nada a la vista';
   return head('Lo de fuera', when)
     + (ill.length ? part('Esporas', `<p>${ill.length === 1 ? 'Hay un edificio parado' : `Hay ${ill.length} edificios parados`}: ${ill.map((b) => KIND[b.kind].name.toLowerCase()).join(', ')}.</p>${cut(ill.length > 1, 0)}`) : '')
-    + (here.length ? '' : entrance(s)) + learnt(s)
+    + (here.length ? '' : entrance(s)) + nearby(s) + learnt(s)
     + (all.length ? part('Con cada uno', BEASTS.filter((b) => all.includes(b.id)).map((b) => card(s, b, all.filter((p) => p === b.id).length)).join('')) : '')
     + part('Qué los atrae', bar('El verde y el agua', bio(s), bio(s) > 0.66) + '<p class="dim">Trae tejedores y arietes, y hace los ataques más grandes.</p>' + bar('La luz y el ruido', net(s), net(s) > 0.5) + '<p class="dim">Trae sifones. Las antenas que alquila Meridiano les sirven de baliza.</p>' + bar('La semilla alquilada', Math.min(1, trail(s)), trail(s) > 0.5) + `<p class="dim">Trae carroñeros y tejedores. ${s.corp?.miss ? 'La debes, y se nota mucho más.' : 'Si la debes, mucho más.'}</p>`)
     + part('Lo que sueltan', `<ul class="list">${(['tainted', 'scrap', 'conductors', 'cores'] as Res[]).map((r) => `<li class="flat"><i class="dot" style="background:${RES_INFO[r].color}"></i><span>${RES_INFO[r].name}<small>${{ tainted: 'Un digestor la limpia', scrap: 'La que más, los arietes', conductors: 'De los sifones', cores: 'Con tres, la semilla de Meridiano es vuestra' }[r as 'cores']}</small></span></li>`).join('')}</ul><p class="dim">Se recoge cuando acaba el ataque.</p>`);
