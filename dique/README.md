@@ -308,6 +308,19 @@ Todo en `tales.ts`. Mientras dura, `s.wave.by` apunta golpe a golpe quién dispa
 
 Medido con `bot.ts` en 16 ciudades de 25 días, preparándose: entran en 17 de 147 ataques y mueren 33 personas. Antes de esto eran 23 de 156 y 38: la dificultad apenas cambia.
 
+## La gente que cambia la ciudad
+
+Todo en `ties.ts`, y sale de lo que `tales.ts` apuntó. `willing` dice si se puede llamar a alguien al muro; `eager`, quién va antes.
+
+- **Quien enseña** (`s.school`). Con tres ataques a la espalda alguien puede dejar el muro y enseñar, una persona cada vez. Cada 0,8 días llama a tres que estén en condiciones. Van andando al patio (`act: 'drill'`) y la lección **solo cuenta para quien llega y si el maestro está**. Cada una vale como un ataque vivido (`drill`), con el mismo tope del 30 %. Si muere o se va, se acaba la escuela. El patio busca otro sitio si se construye encima.
+- **Quien no quiere subir** (`c.wont`). Al caer alguien en un ataque, `grieve` busca a quien más ha aguantado entre quienes aprendieron de esa persona, vivían con ella o habían estado a su lado en dos ataques. Hay tres a la vez como mucho.
+- **Lo que pide** sale de cómo pasó (`wish`): una torre si nada cubría ese tramo, un muro mejor si se rompió, y si no, su nombre en el muro. Un toque lo hace (`grant`), pero vuelve cuando está **terminado**. Desde entonces sube por quien perdió (`vow`): va la primera y pega un 10 % más.
+- **Obligarle** (`force`) lo devuelve hoy, con un 30 % menos de fuerza en el siguiente ataque y tres puntos menos de apoyo. **Sin hacer nada**, se le pasa en cinco días.
+- **Dónde se ve:** el patio y el bocadillo en el mapa, la ficha de cada persona, «Quién defiende el muro» en Gente, un aviso del consejero y las historias de los ataques.
+- **Añadir algo que pedir:** una línea en `wish`, `granted`, `TOLL` y `grant`, y su texto en `ASK` (`ui/ties.ts`).
+
+Medido con `bot.ts`, que concede lo que piden y pone a enseñar a quien puede, en 16 ciudades de 25 días: 16 brechas en 147 ataques y 26 muertes (antes, 17 en 147 y 33). En ocho de esas ciudades: siete negativas en cinco de ellas, y una escuela por ciudad desde el día 14 o el 17.
+
 ## Edificios que cambian
 
 Un edificio se vuelve otra cosa según lo que tiene alrededor. No hay sucesos fijos: hay **sentidos**, que miden el sitio de 0 a 1, y **cambios**, que dicen qué sentidos piden.

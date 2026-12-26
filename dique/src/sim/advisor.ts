@@ -25,12 +25,13 @@ import { turned, turning, unsettled } from './drift.ts';
 import { cannotStrengthen, forgotten } from './scars.ts';
 import { inShort, fallen, unanswered } from './tales.ts';
 import { SIDES } from './threat.ts';
+import { SCHOOL, cannotGrant, cannotTeach, masters, refusing } from './ties.ts';
 import { BEASTS, coming, mouldy, roll, type BeastId } from './wild.ts';
 import { hours } from './time.ts';
 import { GAPS, gaps } from './world.ts';
 import { X, Y, has, total, type Building, type Fallen, type State } from './state.ts';
 
-export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; tale?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'scrub' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `set${string}` | 'sow' | 'first'; x?: number; y?: number };
+export type Tip = { id: string; urg: number; text: string; do?: string; build?: Kind | 'wall'; barge?: number; see?: number; raid?: number; fell?: number; scar?: number; tale?: number; who?: number; panel?: 'economy' | 'fleet' | 'people' | 'lab' | 'zones' | 'canal' | 'laws' | 'rival' | 'corp' | 'wild' | 'memory'; order?: 'close' | 'open' | 'spill' | 'bridge' | 'ward' | 'scrub' | 'ferry' | 'stop' | 'barge' | 'harbor' | 'raise' | 'mend' | 'pin' | `set${string}` | 'sow' | 'first'; x?: number; y?: number };
 
 /** Follows a missing thing back to where it starts: kitchen, clean water, purifier, raw water, pump, no light. */
 export function trace(s: State, b: Building): { b?: Building; res?: Res; why: string }[] {
@@ -80,6 +81,9 @@ export function tips(s: State): Tip[] {
   // A street full of dead waits for an answer; a bad mend waits until there is something to spare.
   const loss = forgotten(s).find((q) => !q.done); if (loss && !s.foes.length) add({ id: `loss${loss.id}`, urg: 58.5, text: `${loss.name} se llevó a ${loss.n} personas. Los suyos esperan un gesto`, do: 'Decidir', scar: loss.id });
   const t = s.foes.length ? undefined : unanswered(s); if (t) add({ id: `tale${t.id}`, urg: 58.4, text: `${inShort(t)} en el ataque. ${fallen(t).length > 1 ? 'Sus nombres pueden' : 'Su nombre puede'} quedarse en el muro`, do: 'Ver', tale: t.id });
+  // Whoever will not go up has something to say, and whoever has held it most has something to teach.
+  const no = s.foes.length ? undefined : refusing(s).find((c) => !cannotGrant(s, c.wont!)); if (no) add({ id: `wont${no.id}`, urg: 58.35, text: `${no.name} no quiere volver al muro desde que cayó ${no.wont!.who}. Pide algo`, do: 'Ver', who: no.id });
+  const old = s.foes.length || s.school || (s.quiet.school ?? 0) > s.tick ? undefined : masters(s).find((c) => c.stood! > SCHOOL.from && !cannotTeach(s, c)); if (old) add({ id: `teach${old.id}`, urg: 58.25, text: `${old.name} ha aguantado ${old.stood} ataques y puede enseñar a los demás`, do: 'Ver', who: old.id });
   const weak = s.foes.length ? undefined : s.scars.find((q) => !cannotStrengthen(s, q)); if (weak && total(s, 'concrete') > 50) add({ id: `weak${weak.id}`, urg: 58.2, text: `${weak.name}: el remiendo aguanta menos que el resto del muro`, do: 'Ver', scar: weak.id });
   // Something has become something else. What people would rather not have goes first.
   const odd = unsettled(s)[0], d = odd && turned(odd); if (d) add({ id: `turn${odd.id}${d.id}`, urg: d.good ? 47 : 58.3, text: `Hay ${d.one} en ${the(odd.kind)}`, do: 'Decidir', see: odd.id });

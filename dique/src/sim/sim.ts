@@ -34,6 +34,7 @@ import { rumors } from './rumor.ts';
 import { drifts } from './drift.ts';
 import { dwell, fame, mourn, recall } from './scars.ts';
 import { downed } from './tales.ts';
+import { eager, ties, willing } from './ties.ts';
 
 export function step(s: State) {
   if (s.lost) return;
@@ -52,7 +53,7 @@ export function step(s: State) {
   if (t % 120 === 90) supplies(s);
   // The city upriver has land of its own, and nobody looks at it closely enough.
   if (s.towns.length) { if (t % 60 === 0) grow(s); if (t % 120 === 60) tend(s); }
-  if (t % 30 === 0) { rains(s); staff(s); health(s); wear(s); passAway(s); }
+  if (t % 30 === 0) { rains(s); staff(s); health(s); wear(s); passAway(s); ties(s); }
   if (t % 60 === 0) for (let i = 0; i < N * N; i++) if (s.traffic[i]) s.traffic[i] = s.traffic[i] < 0.05 ? 0 : s.traffic[i] * 0.965;
   if (t % 10 === 0) { for (const f of [s.flowIn, s.flowOut]) for (const r of Object.keys(f) as Res[]) f[r]! *= 1 - 10 / DAY; s.floats = s.floats.filter((f) => t - f.t < 40); }
   if (t % DAY === Math.floor(DAY / 3)) payday(s);
@@ -68,8 +69,8 @@ export function step(s: State) {
 
 /** Whoever can be spared and has slept: a tired pair of hands finishes nothing in time. */
 const rested = (l: Citizen[]) => l.filter((q) => q.job === 'work' && !q.aboard && q.sick <= 0).sort((p, q) => +!!p.work - +!!q.work || p.fatigue - q.fatigue || p.id - q.id)[0];
-/** Whoever has already stood at the wall is called first and sent back last. */
-const known = (p: Citizen, q: Citizen) => (q.stood ?? 0) - (p.stood ?? 0);
+/** Whoever knows how to hold a wall is called first and sent back last. */
+const known = (p: Citizen, q: Citizen) => eager(q) - eager(p);
 /** Hands go where the player asked; the rest fill the workplaces, first the ones with priority. */
 export function staff(s: State) {
   const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), soon = hurried(s), wantB = s.crew.build + (soon ? HELP : 0), wantG = s.crew.guard + (s.levy ?? 0);
@@ -77,7 +78,7 @@ export function staff(s: State) {
   for (const [j, n] of [['haul', wantH], ['build', wantB], ['guard', wantG]] as const) {
     let k = count(j);
     while (k > n) { const c = l.filter((q) => q.job === j && !q.carry).sort(known).pop(); if (!c) break; c.job = 'work'; delete c.left; c.act = 'idle'; c.path = []; c.task = null; k--; }
-    while (k < n) { const c = (j === 'guard' ? l.filter((q) => q.job === 'work' && q.stood && q.sick <= 0).sort(known)[0] : undefined) ?? (soon ? rested(l) : l.find((q) => q.job === 'work' && !q.work)) ?? l.find((q) => q.job === 'work'); if (!c) break; if (j === 'guard' && s.levy) { const b = get(s, c.work); if (b) c.left = b.kind; } c.job = j; c.work = 0; if (c.act === 'work' || c.act === 'idle') { c.act = 'idle'; c.path = []; } k++; }
+    while (k < n) { const may = l.filter((q) => (j === 'guard' ? willing(s, q) : s.school?.id !== q.id)), c = (j === 'guard' ? may.filter((q) => q.job === 'work' && eager(q) > 0 && q.sick <= 0).sort(known)[0] : undefined) ?? (soon ? rested(may) : may.find((q) => q.job === 'work' && !q.work)) ?? may.find((q) => q.job === 'work'); if (!c) break; if (j === 'guard' && s.levy) { const b = get(s, c.work); if (b) c.left = b.kind; } c.job = j; c.work = 0; if (c.act === 'work' || c.act === 'idle') { c.act = 'idle'; c.path = []; } k++; }
   }
   // At the same priority, whatever puts water and food on the table, or heals, goes first.
   const rank = (b: Building) => b.priority * 2 + +VITAL.includes(b.kind), open = s.buildings.filter((b) => KIND[b.kind].slots && b.tier > 0 && b.mode === 'on').sort((a, b) => rank(b) - rank(a) || a.id - b.id);

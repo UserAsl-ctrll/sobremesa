@@ -28,6 +28,7 @@ import { wild } from './wild.ts';
 import { take, type Step } from '../sim/defence.ts';
 import { memory } from './scars.ts';
 import { inShort, carve } from '../sim/tales.ts';
+import { dismiss, force, grant, teach } from '../sim/ties.ts';
 import { cure, embrace, turned, unsettled } from '../sim/drift.ts';
 import { bury, forgotten, honour, scars, strengthen } from '../sim/scars.ts';
 import { cannotPlace, sizeOf } from '../sim/world.ts';
@@ -284,6 +285,11 @@ export class UI {
       case 'strengthen': why = strengthen(s, +v); if (!why) play('place'); break;
       case 'tale': { const q = s.tales.find((z) => z.id === +v); if (q) { q.seen = true; this.choosePick({ type: 'tale', id: q.id }); this.go(X(q.plate ?? q.i), Y(q.plate ?? q.i)); } break; }
       case 'ground': { const q = s.tales.find((z) => z.id === +v); if (q) { this.act('close', ''); this.go(X(q.plate ?? q.i), Y(q.plate ?? q.i)); } break; }
+      case 'grant': why = grant(s, +v); if (!why) play('good'); break;
+      case 'force': why = force(s, +v); if (!why) play('bad'); break;
+      case 'teach': why = teach(s, +v); if (!why) play('good'); break;
+      case 'dismiss': dismiss(s); play('tap'); break;
+      case 'yard': if (s.school) this.go(X(s.school.i), Y(s.school.i) + 1); break;
       case 'carve': why = carve(s, +v); if (!why) { play('good'); this.act('tale', v); return; } break;
       case 'honour': why = honour(s, +v); if (!why) { play('good'); this.act('scar', v); return; } break;
       case 'bury': if (keep !== `bury${v}`) o.sure = `bury${v}`; else { why = bury(s, +v); if (!why) play('bad'); } break;
@@ -332,7 +338,7 @@ export class UI {
     if (t.order === 'first') { serveFirst(s, t.see!); const b = get(s, t.see!); play('good'); this.toast('Los repartidores van allí primero', 'good'); if (b) this.go(b.x, b.y); return this.draw(true); }
     if (t.order === 'scrub') { this.act('scrub', String(t.see)); const b = get(s, t.see!); this.toast('Van a limpiarlo', 'good'); if (b) this.go(b.x, b.y); return this.draw(true); }
     if (t.order === 'sow') return this.act('sowall', '');
-    if (t.barge) return this.act('barge', `${t.barge}`); if (t.scar) return this.act('scar', `${t.scar}`); if (t.tale) return this.act('tale', `${t.tale}`); if (t.see) return this.act('see', `${t.see}`);
+    if (t.barge) return this.act('barge', `${t.barge}`); if (t.scar) return this.act('scar', `${t.scar}`); if (t.tale) return this.act('tale', `${t.tale}`); if (t.who) { if (t.id.startsWith('teach')) s.quiet.school = s.tick + DAY * 4; return this.act('who', `${t.who}`); } if (t.see) return this.act('see', `${t.see}`);
     if (t.raid) return this.act('raider', `${t.raid}`);
     if (t.order === 'harbor') return this.act('harbor', '');
     if (t.order === 'barge') return this.act('fleet', 'barge');

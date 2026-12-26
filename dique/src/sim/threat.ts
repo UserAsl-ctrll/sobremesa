@@ -14,6 +14,7 @@ import { shield } from './rival.ts';
 import { GUARD, TOWER } from './breach.ts';
 import { tucked, wayIn } from './defence.ts';
 import { rule } from './rules.ts';
+import { grieve } from './ties.ts';
 import { fallen, inShort, fought, grit, pride, shattered, tell, wounded } from './tales.ts';
 import { remember } from './society.ts';
 import { D, X, Y, at, float, get, has, isWater, say, unregister, use, type Building, type Foe, type State, type Way } from './state.ts';
@@ -150,7 +151,7 @@ export function threats(s: State) {
   // What finds nothing to do goes back after a day, and sooner if there is no way in.
   s.foes = s.foes.filter((f) => f.hp > 0 && !f.gone && s.tick - f.born < (f.lost ? DAY / 3 : DAY));
   if (!s.foes.length && s.wave) {
-    const w = s.wave, took = Math.round(w.took ?? 0), t = tell(s, w, w.ev ?? 0), tail = t && inShort(t) ? `. ${inShort(t)}` : ''; s.wave = null; threat().onEnd?.(s);
+    const w = s.wave, took = Math.round(w.took ?? 0), t = tell(s, w, w.ev ?? 0), tail = t && inShort(t) ? `. ${inShort(t)}` : ''; s.wave = null; if (t) grieve(s, t); threat().onEnd?.(s);
     // Those who found nothing to take come back with more. Those who did, with the same: a city that has been hit gets room to stand up again.
     if (s.autoWaves && !w.fell && !took) s.waveSize = Math.min(40, s.waveSize * 1.3 + signature(s) / 60);
     if (!w.breaches) { const ev = mark(s, 'held', 'El muro aguanta', 'good', w.ev ?? 0); for (const c of s.citizens) remember(s, c, 'held', ev); if (w.at !== undefined) held(s, w.at, w.total, ev); }

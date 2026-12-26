@@ -12,16 +12,18 @@ import { D, X, Y, afford, at, float, pay, say, type Citizen, type Deed, type Foe
 import { hourOf } from './time.ts';
 import { BEASTS } from './wild.ts';
 
-/** How many are kept, how much each attack behind them adds to a guard's blows and up to how many, and what the names on the wall add for whoever defends it. */
+/** How many are kept, how much each attack behind them adds to a guard's blows and up to how many, what the names on the wall add for whoever defends it, and what is left of someone who was made to go. */
 const MOST = 24;
-export const GRIT = { each: 0.1, most: 3, names: 0.15, reach: 5 };
+export const GRIT = { each: 0.1, most: 3, names: 0.15, reach: 5, sour: 0.7 };
 export const PLATE: Bag = { concrete: 4 };
 
 /** The names that are still up on the stretch they are going for. */
 const watched = (s: State): boolean => { const w = breachAt(s); return !!w && s.tales.some((t) => up(s, t) && dist(w.i, X(t.plate!), Y(t.plate!)) <= GRIT.reach); };
 export const up = (s: State, t: Tale) => t.plate !== undefined && s.wall[t.plate] > 0;
-/** How hard they hit, for what they have been through. */
-export const grit = (c: Citizen) => 1 + GRIT.each * Math.min(GRIT.most, c.stood ?? 0);
+/** What they know of holding a wall: what they have been through and what they have been taught. */
+export const skill = (c: Citizen) => Math.min(GRIT.most, (c.stood ?? 0) + (c.drill ?? 0));
+/** How hard they hit, for what they know and why they are there. */
+export const grit = (c: Citizen) => (1 + GRIT.each * (skill(c) + +!!c.vow)) * (c.sour ? GRIT.sour : 1);
 /** What the names of those who stood here before are worth to whoever stands here now. */
 export const pride = (s: State) => (s.tales.length && watched(s) ? 1 + GRIT.names : 1);
 
@@ -29,7 +31,7 @@ export const pride = (s: State) => (s.tales.length && watched(s) ? 1 + GRIT.name
 
 function deed(s: State, c: Citizen): Deed | undefined {
   if (!s.wave) return undefined; const l = (s.wave.by ??= []); let d = l.find((q) => q.id === c.id);
-  if (!d) { d = { id: c.id, name: c.name, nth: (c.stood ?? 0) + 1, stop: 0, ...(c.left && { left: c.left }) }; l.push(d); } return d;
+  if (!d) { d = { id: c.id, name: c.name, nth: (c.stood ?? 0) + 1, stop: 0, ...(c.left && { left: c.left }), ...(c.by && { by: c.by }), ...(c.vow && { vow: c.vow }) }; l.push(d); } return d;
 }
 /** One of the guard has hit something. */
 export function fought(s: State, c: Citizen, f: Foe) {
@@ -37,7 +39,9 @@ export function fought(s: State, c: Citizen, f: Foe) {
   if (f.hp <= 0) { d.stop++; float(s, f.x, f.y, c.name, 'good'); }
 }
 export function wounded(s: State, c: Citizen, by: string) { const d = deed(s, c); if (d) d.hurt = by; }
-export function downed(s: State, c: Citizen) { const d = deed(s, c); if (d) d.dead = true; }
+export function downed(s: State, c: Citizen) { const d = deed(s, c); if (d) { d.dead = true; d.kin = home(s, c); } }
+/** Those who lived with them. */
+const home = (s: State, c: Citizen) => (c.home ? s.citizens.filter((q) => q !== c && q.home === c.home).map((q) => q.id) : []);
 
 // ---------------------------------------------------------------- When it is over
 
@@ -55,10 +59,10 @@ function called(s: State, t: Omit<Tale, 'id' | 'name'>, top: string): string {
 }
 /** Closes the account. An attack in which nobody stood and nothing happened is not a story. */
 export function tell(s: State, w: NonNullable<State['wave']>, ev: number): Tale | null {
-  const all = w.by ?? [], alive = (d: Deed) => s.citizens.find((c) => c.id === d.id); for (const d of all) { const c = alive(d); if (c && c.health <= 0) d.dead = true; }
+  const all = w.by ?? [], alive = (d: Deed) => s.citizens.find((c) => c.id === d.id); for (const d of all) { const c = alive(d); if (c && c.health <= 0) { d.dead = true; d.kin = home(s, c); } }
   const who = all.filter((d) => d.post || d.dead).sort((a, b) => +!!b.dead - +!!a.dead || b.stop - a.stop || b.nth - a.nth), post = who.filter((d) => d.post);
   // Whoever stood there and is still here carries it with them, and misses the ones who are not.
-  for (const d of post) { const c = !d.dead && alive(d); if (!c) continue; c.stood = d.nth; c.stopped = (c.stopped ?? 0) + d.stop; if (post.some((q) => q.dead)) remember(s, c, 'death', ev); }
+  for (const d of post) { const c = !d.dead && alive(d); if (!c) continue; c.stood = d.nth; delete c.sour; c.stopped = (c.stopped ?? 0) + d.stop; if (post.some((q) => q.dead)) remember(s, c, 'death', ev); }
   if (!who.length && !w.breaches && !w.killed) return null;
   const l = w.way?.l.filter((i) => s.wall[i]) ?? (w.at !== undefined && s.wall[w.at] ? [w.at] : []), i = w.way?.i ?? w.at ?? w.from ?? at(60, 60), came = w.came ?? {}, top = Object.keys(came).sort((a, b) => came[b] - came[a])[0];
   const t: Omit<Tale, 'id' | 'name'> = { t: s.tick, side: w.side ?? 0, i, came, stop: w.killed, towers: w.towers ?? 0, breaches: w.breaches, left: l.length ? Math.min(...l.map((q) => s.wallHp[q] / wallMax(s, q))) : 1, fell: w.fell ?? 0, took: Math.round(w.took ?? 0), who: who.slice(0, 12), more: post.length - who.slice(0, 12).filter((d) => d.post).length, ev };

@@ -5,7 +5,7 @@ import { cropOf, foulOf, isField, richOf } from '../sim/soil.ts';
 import { FAR, LOW, districts, left, plate } from '../sim/supply.ts';
 import { holds } from '../sim/thirst.ts';
 import { driftOf, turned as turned_, turning } from '../sim/drift.ts';
-import { BRASS, TINT, plates, shadeOf, stele, type Plate } from './scars.ts';
+import { BRASS, TINT, dummy, plates, shadeOf, stele, type Plate } from './scars.ts';
 import { covers } from '../sim/repair.ts';
 import { ABROAD, CHUNK, DAY, KIND, N, RES_INFO, TOPICS, WALLS, ZONES, type Kind, type Res } from '../sim/data.ts';
 import { hash } from '../sim/rng.ts';
@@ -192,6 +192,8 @@ export class Renderer {
       if (f > 15) tile(x, y, '#A83FC4', 0.35 + f / 200); else tile(x, y, r < 35 ? '#D9502E' : r < 50 ? '#F0A040' : r < 66 ? '#D8D36A' : '#3FA34D', r < 50 || r >= 66 ? 0.62 : 0.42);
     });
     if (look.overlay === 'memory') each((i, x, y) => { const q = shadeOf(s, i); if (q) tile(x, y, q[0], q[1]); });
+    // Trodden ground where they practise.
+    if (s.school) for (let k = 0; k < 9; k++) { const x = X(s.school.i) - 1 + (k % 3), y = Y(s.school.i) + Math.floor(k / 3), p = project(v, x, y, s.elev[at(x, y)]); if (on(p[0], p[1])) tile(p[0], p[1], '#C9A06A', 0.75); }
     // Work waiting for hands
     for (const w of s.works) { const p = project(v, X(w.i), Y(w.i), s.elev[w.i]); if (on(p[0], p[1])) { const c = w.what === 'raze' ? '#E8442A' : w.what === 'plant' ? '#9BE06A' : w.what === 'scrub' ? '#5CC6E0' : '#F2A900'; tile(p[0], p[1], c, 0.3 + 0.12 * Math.sin(now / 300)); tile(p[0], p[1], c, 0.9, true); } }
     if (look.ghost && !look.ghost.kind) for (const i of look.ghost.tiles) { const p = project(v, X(i), Y(i), s.elev[i]); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 0.5); tile(p[0], p[1], look.ghost.ok ? '#EAEAE6' : '#E8442A', 1, true); }
@@ -208,9 +210,9 @@ export class Renderer {
       if (!on(p[0], p[1], 16)) continue;
       const b = get(s, c.target);
       if (!c.path.length && b && (c.act === 'rest' || abed(s, c) || (c.act === 'work' && !['quarry', 'scrapyard', 'greenhouse', 'dock'].includes(b.kind)))) continue;
-      const suit = angry(c) ? 'angry' : c.job === 'work' ? 'work' : c.job, load = c.carry ? RES_INFO[c.carry.res].color : null, step = Math.floor(now / 130 + c.id) % 4;
+      const drills = c.act === 'drill' && !c.path.length, suit = s.school?.id === c.id && c.act === 'drill' ? 'guard' : angry(c) ? 'angry' : c.job === 'work' ? 'work' : c.job, load = c.carry ? RES_INFO[c.carry.res].color : null, step = Math.floor(now / 130 + c.id) % 4;
       const busy = (c.act === 'work' || c.act === 'build' || c.act === 'fix') && !c.path.length;
-      const pose: Pose = c.moving && !look.still ? (['a', 'b', 'c', 'b'] as const)[step] : busy ? (step < 2 ? 'work1' : 'work2') : c.act === 'rest' ? 'sit' : 'a';
+      const pose: Pose = c.moving && !look.still ? (['a', 'b', 'c', 'b'] as const)[step] : busy || (drills && (s.school?.done ?? 0) > 0 && s.school!.id !== c.id) ? (step < 2 ? 'work1' : 'work2') : c.act === 'rest' ? 'sit' : 'a';
       move.push({ r: row(x, y), f: () => {
         const px = Math.round(p[0]), py = Math.round(p[1]);
         if (iso) { g.globalAlpha = 0.25; g.fillStyle = '#1C1F24'; g.fillRect(px - 5, py - 1, 10, 3); g.globalAlpha = 1; g.drawImage(figure(suit, pose, c.face, load, c.sick > 0), px - FIG.ox, py - FIG.oy); } else g.drawImage(crown(suit, c.face, load), px - 8, py - 6);
@@ -236,6 +238,7 @@ export class Renderer {
     for (const c of coming(s)) { const i = c.side === 3 ? -1 : front(s, c); if (i >= 0) { const p = project(v, X(i), Y(i), s.elev[i]); if (on(p[0], p[1], 90)) move.push({ r: row(X(i), Y(i)) + 3, f: () => haze(g, c, p[0], p[1], now, look.still) }); } }
     for (const q of s.fallen) { const p = project(v, q.x - 0.5, q.y - 0.5, s.elev[at(q.x, q.y)]); if (on(p[0], p[1], 90)) move.push({ r: row(q.x, q.y), f: () => stand(sprite(`rubble${q.w}${q.h}`, v, q.w, q.h, 24, (P) => rubble(P, q.w, q.h)), p[0], p[1]) }); }
     for (const q of s.scars) if (q.stone !== undefined) { const i = q.stone, p = project(v, X(i) - 0.5, Y(i) - 0.5, s.elev[i]); if (on(p[0], p[1], 40)) move.push({ r: row(X(i), Y(i)), f: () => stand(sprite('stele', v, 1, 1, 40, stele), p[0], p[1]) }); }
+    if (s.school) { const i = s.school.i, p = project(v, X(i) - 0.5, Y(i) - 0.5, s.elev[i]); if (on(p[0], p[1], 40)) move.push({ r: row(X(i), Y(i)), f: () => stand(sprite('dummy', v, 1, 1, 40, dummy), p[0], p[1]) }); }
     // A group plants its flag beside what it complains about.
     for (const q of s.groups) { const x = X(q.site), y = Y(q.site), p = project(v, x, y, s.elev[q.site]); if (on(p[0], p[1], 40)) move.push({ r: row(x, y), f: () => this.flag(Math.round(p[0]), Math.round(p[1]), TOPICS[q.topic].color, look.still ? 0 : now / 260, 34, 18) }); }
     move.sort((a, b) => a.r - b.r);
@@ -269,6 +272,8 @@ export class Renderer {
       }
       while (m < move.length && move[m].r <= r) move[m++].f();
     }
+    // Something is left unsaid, and it shows over the trees.
+    for (const c of s.citizens) if (c.wont && !c.aboard) { const [x, y] = this.place(s, c, k), p = project(v, x, y, this.z(s, x, y)); if (!on(p[0], p[1], 16)) continue; const u = Math.round(p[0]) + 4, w = Math.round(p[1]) - (iso ? 27 : 14); g.fillStyle = '#1C1F24'; g.fillRect(u - 1, w - 1, 13, 8); g.fillRect(u + 1, w + 6, 3, 3); g.fillStyle = '#F6F1E2'; g.fillRect(u, w, 11, 6); g.fillRect(u + 1, w + 5, 2, 2); g.fillStyle = '#C2412A'; for (const q of [1, 4, 7]) g.fillRect(u + q, w + 2, 2, 2); }
     if (look.ghost?.kind) { const i = look.ghost.tiles[0], kd = KIND[look.ghost.kind], q = sprite(`${look.ghost.kind}20false${look.ghost.turned}`, v, 4, 4, 72, (P) => building(look.ghost!.turned ? turned(P) : P, look.ghost!.kind!, 2, 0, kd.w, kd.h, false)), p = project(v, X(i) - 0.5, Y(i) - 0.5, s.elev[i]); g.globalAlpha = 0.6; g.drawImage(q.img, p[0] - q.ox, p[1] - q.oy); g.globalAlpha = 1; }
     for (const q of [...shots, ...dockers.map((z) => ({ ...z, low: true }))]) if (s.tick - q.t < 3) { const a = project(v, q.x, q.y, this.z(s, q.x, q.y)), b = project(v, q.u, q.v, this.z(s, q.u, q.v)), l = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); g.fillStyle = '#FFE7A0'; for (let i = 0; i < l; i += 3) g.fillRect(Math.round(a[0] + ((b[0] - a[0]) * i) / l), Math.round(a[1] - (iso ? (q.low ? 14 : 38) : 0) + ((b[1] - a[1] + (iso ? (q.low ? 4 : 32) : 0)) * i) / l), 2, 1); }
 
@@ -410,6 +415,7 @@ export class Renderer {
     if (best) return best;
     for (let r = 0; r < REACH.length; r++) { const q = this.cam.screen(REACH[r].edge + 0.3, 52, REACH[r].e + (v === 'iso' ? 2 : 0)), w = Math.max(22 * this.dpr, 20 * this.cam.zoom); if (Math.abs(q[0] - sx) < w && Math.abs(q[1] - sy) < w) return { type: 'sluice', id: r }; }
     const i = this.cam.pick(s, sx, sy); if (i < 0) return null;
+    if (s.school && s.citizens.some((c) => c.id === s.school!.id) && (i === s.school.i || (v === 'iso' && (i === s.school.i + 1 || i === s.school.i + N)))) return { type: 'citizen', id: s.school.id };
     const stone = s.scars.find((q) => q.stone !== undefined && (q.stone === i || (v === 'iso' && (q.stone === i - 1 || q.stone === i - N)))); if (stone && !D(s).occ[i] && !s.wall[i]) return { type: 'scar', id: stone.id };
     const o = D(s).occ[i], f = !o && s.fallen.find((q) => covers(q, X(i), Y(i))); if (f) return { type: 'fallen', id: f.id };
     return o ? { type: 'building', id: o } : { type: 'tile', id: i };

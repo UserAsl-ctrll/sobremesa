@@ -16,6 +16,14 @@ export function stele(p: Painter) {
   p.add({ u: 11, v: 6, z: 2, w: 1, d: 1, h: 2, c: rgb('#F6F3EA'), lit: rgb('#FFD98A') });
   for (const [u, v, k] of [[10, 10, 2], [12, 9, 1], [9, 12, 0], [4, 12, 2]]) p.put(u, v, 3, FLOWER[k], 2);
 }
+/** What they learn to hit: a sack on a post, with a ring painted on it and more patches than cloth. */
+export function dummy(p: Painter) {
+  const wood = rgb('#8A5A34'), sack = rgb('#D9BE86'), ring = rgb('#D9482B');
+  p.add({ u: 4, v: 4, z: 0, w: 8, d: 8, h: 2, c: shade(wood, 0.7), r: 1 }); p.add({ u: 7, v: 7, z: 2, w: 2, d: 2, h: 7, c: wood });
+  p.add({ u: 5, v: 1, z: 14, w: 2, d: 14, h: 2, c: wood });
+  p.add({ u: 5, v: 4, z: 8, w: 6, d: 8, h: 12, c: sack, r: 2, side: (a, z) => { const e = Math.hypot(a - 3.5, z - 6); return e < 1.2 ? ring : e > 2.4 && e < 3.6 ? ring : null; } });
+  p.add({ u: 6, v: 6, z: 20, w: 4, d: 4, h: 5, c: shade(sack, 0.92), r: 1 });
+}
 /** The ground of a tile that is stained: slag stays dark and flowers love it; a lost building leaves its outline. */
 export function stained(s: State, i: number, q: RGB, u: number, v: number, season: number): RGB {
   const k = s.stain[i], U = X(i) * 16 + u, V = Y(i) * 16 + v, open = (j: number) => s.stain[j] !== k, n = [open(i - 128), open(i + 1), open(i + 128), open(i - 1)];

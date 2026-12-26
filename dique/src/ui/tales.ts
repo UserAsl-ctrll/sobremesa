@@ -1,7 +1,8 @@
 /** An attack, told by what each one did in it. Every sentence comes from something that was written down while it happened. */
 import { DAY, the } from '../sim/data.ts';
-import { GRIT, PLATE, cannotCarve, fallen, hero, up, veterans, word } from '../sim/tales.ts';
+import { GRIT, PLATE, cannotCarve, fallen, grit, hero, up, veterans, word } from '../sim/tales.ts';
 import { SIDES } from '../sim/threat.ts';
+import { taught } from './ties.ts';
 import { BEASTS, roll } from '../sim/wild.ts';
 import type { Citizen, Deed, State, Tale } from '../sim/state.ts';
 import { hours } from '../sim/time.ts';
@@ -27,6 +28,8 @@ export function telling(t: Tale): string[] {
   const called = post.filter((d) => d.left), d = called.find((q) => q.stop > 0) ?? called[0];
   if (d) stood.push(`${d.name} dejó ${the(d.left!)} para estar allí${d.stop ? `, y paró a ${word(d.stop)}` : ''}.`);
   if (h && h !== d) stood.push(`${h.name} paró a ${word(h.stop)}${h.nth === 1 ? ' en su primer ataque' : h.nth > 2 ? `. Era su ${nth(h.nth)}` : ''}.`);
+  // Why some of them were there at all.
+  const for_ = post.find((q) => q.vow), new_ = post.find((q) => q.by && q.nth === 1); if (for_) stood.push(`${for_.name} subió por ${for_.vow}.`); else if (new_) stood.push(`${new_.name} había aprendido de ${new_.by}.`);
   if (n && t.towers > 1) stood.push(`Las torres, a ${word(t.towers)}.`);
   for (const q of dead.slice(0, 3)) gone.push(`${q.name} no volvió${q.post ? (q.nth > 1 ? `. Era su ${nth(q.nth)}` : '. Era la primera vez') : '. No estaba de guardia'}${q.hurt ? `, y le alcanzó ${kind(q.hurt)}` : ''}.`);
   if (dead.length > 3) gone.push(`Tampoco ${and(dead.slice(3).map((q) => q.name))}.`); else if (!dead.length && n > 1) gone.push('Volvieron todos.');
@@ -53,8 +56,8 @@ export function attacks(s: State): string {
 }
 /** In someone's own card. */
 export function served(s: State, c: Citizen): string {
-  if (!c.stood) return ''; const l = s.tales.filter((t) => t.who.some((d) => d.id === c.id)).reverse().slice(0, 3);
-  return part('En el muro', `<p>${some(c.stood)}${c.stopped ? `. Ha parado a ${word(c.stopped)}` : ''}. <span class="pos">Pega un ${pct(GRIT.each * Math.min(GRIT.most, c.stood))} más fuerte.</span></p>${l.length ? `<ul class="list">${l.map((t) => row(s, t)).join('')}</ul>` : ''}`);
+  const more = taught(s, c); if (s.school?.id === c.id) return more; if (!c.stood) return more && part('En el muro', more); const l = s.tales.filter((t) => t.who.some((d) => d.id === c.id)).reverse().slice(0, 3);
+  return part('En el muro', `<p>${some(c.stood)}${c.stopped ? `. Ha parado a ${word(c.stopped)}` : ''}. <span class="pos">Pega un ${pct(Math.abs(grit(c) - 1))} ${grit(c) < 1 ? 'más flojo' : 'más fuerte'}.</span></p>${more}${l.length ? `<ul class="list">${l.map((t) => row(s, t)).join('')}</ul>` : ''}`);
 }
 /** What a stretch of wall has written on it. */
 export const written = (s: State, i: number): string => { const t = s.tales.find((q) => q.plate === i); return t ? part('En la placa', `<p class="lead">${and(t.who.map((d) => esc(d.name)))}</p><ul class="list">${row(s, t)}</ul>`) : ''; };
