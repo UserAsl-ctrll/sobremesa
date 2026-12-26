@@ -46,6 +46,7 @@ import { phone } from '../phone.ts';
 import { charterTo, propose, repeal } from '../sim/politics.ts';
 import { RIVAL, agree, beg, gift, help, known, leave, rob } from '../sim/rival.ts';
 import { laws } from './laws.ts';
+import { amends, stand } from '../sim/third.ts';
 import { rival } from './rival.ts';
 import { TONE, bag, button, esc, icon, num, pct, tile, tone } from './kit.ts';
 import { canal, economy, fleet, games, inspect, lab, log, people, zones, type Open } from './panels.ts';
@@ -138,7 +139,7 @@ export class UI {
   private calls(): Set<string> {
     const s = this.s, l = new Set<string>();
     if (s.groups.some((g) => g.phase === 'ask' || g.phase === 'strike')) l.add('people');
-    if (s.corp?.offer || (known(s) && s.pact!.ask) || s.towns.some((t) => t.ask && !t.ask.yes)) l.add('world');
+    if (s.corp?.offer || (known(s) && (s.pact!.ask || s.pact!.plot || (s.pact!.call && !s.pact!.call.by && !s.pact!.call.no))) || s.towns.some((t) => t.ask && !t.ask.yes)) l.add('world');
     if (coming(s).length || s.foes.length || mouldy(s).length) l.add('wild'); if (s.surge || forecast(s).days < 3) l.add('canal'); if (unsettled(s).some((b) => !turned(b)!.good)) l.add('zones'); if (forgotten(s).some((q) => !q.done)) l.add('memory'); return l;
   }
   /** The chosen tab may be past the edge of the screen. */
@@ -249,6 +250,8 @@ export class UI {
       case 'succor': why = help(s, true); if (!why) play('good'); break;
       case 'deny': help(s, false); play('bad'); break;
       case 'beg': why = beg(s, v as Res); if (!why) { play('good'); this.toast('Salen hacia aquí', 'good'); } break;
+      case 'stand': why = stand(s, v === 'yes'); if (!why) { play(v === 'yes' ? 'good' : 'place'); if (v !== 'yes') this.panel = null; } break;
+      case 'amends': why = amends(s); if (!why) play('good'); break;
       case 'gift': why = gift(s); if (!why) { play('good'); this.toast('Sale por el camino del norte', 'good'); } break;
       case 'rob': if (keep !== 'rob') o.sure = 'rob'; else { why = rob(s); if (!why) play('place'); } break;
       case 'law': o.law = o.law === v ? '' : v; break;

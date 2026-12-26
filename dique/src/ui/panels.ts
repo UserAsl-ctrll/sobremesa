@@ -213,7 +213,7 @@ const JOB: Record<Citizen['job'], string> = { haul: 'Lleva cosas', build: 'Const
 function person(s: State, c: Citizen): string {
   const b = get(s, c.work), h = get(s, c.home), p = policyOf(s, c);
   const g = s.groups.find((q) => q.id === c.group);
-  return head(c.name, `${b ? `${KIND[b.kind].name}` : JOB[c.job]} · ${DOES[c.act]}`)
+  return head(c.name, `${c.guest !== undefined ? 'Ha venido a ayudar' : b ? `${KIND[b.kind].name}` : JOB[c.job]} · ${DOES[c.act]}`)
     + (g ? `<div class="opt">${button('panel', `${g.lead === c.id ? 'Habla por' : 'Está con'} ${low(TOPICS[g.topic].name[0])}${TOPICS[g.topic].name.slice(1)}`, { v: 'people' })}</div>` : '')
     + refusal(s, c)
     + part('Cómo está', bar('Hambre', c.hunger / 100, c.hunger > 70) + bar('Sed', c.thirst / 100, c.thirst > 70) + bar('Cansancio', c.fatigue / 100, c.fatigue > 85) + bar('Salud', c.health / 100, c.health < 50) + ails(s, c) + (c.exposure > 20 ? '<p class="neg">Pasa frío en casa.</p>' : '') + pocket(c))

@@ -28,7 +28,8 @@ test('it is only proposed after a deal, by somebody who is not angry, and about 
   const s = city(); assert.ok(proposes(s)); s.chief!.paid = 0; assert.ok(!proposes(s)); s.chief!.paid = 1; s.chief!.mood = -0.5; assert.ok(!proposes(s)); s.chief!.mood = 1; s.pact!.met = 0; assert.ok(!proposes(s)); s.pact!.met = 1; s.pact!.gone = true; assert.ok(!proposes(s)); s.pact!.gone = false;
   s.chief!.past = { broke: 9 }; assert.ok(!proposes(s), 'quien os traicionó no vuelve a pedirlo'); s.chief!.past = { sold: 1 }; assert.ok(!proposes(s)); s.chief!.past = { joint: 1 }; assert.ok(!proposes(s), 'hace falta otro trato'); s.chief!.paid = 2; assert.ok(proposes(s));
 });
-const offer = (s: State) => { HAND.plan = () => 0; try { s.autoWaves = true; s.nextWave = s.tick + LEAD + 3; for (let k = 0; k < 9 && !s.omen; k++) step(s); } finally { delete HAND.plan; } return s.chief!.ask!; };
+/** With nothing else on their mind: going for the other city alone is in third.test.ts. */
+const offer = (s: State) => { s.pact!.rest.turn = 1e9; HAND.plan = () => 0; try { s.autoWaves = true; s.nextWave = s.tick + LEAD + 3; for (let k = 0; k < 9 && !s.omen; k++) step(s); } finally { delete HAND.plan; } return s.chief!.ask!; };
 test('it comes instead of the attack, and saying yes stops it', () => {
   const s = city(), a = offer(s); assert.equal(a.kind, 'ally'); assert.ok(tips(s).some((t) => t.panel === 'chief' && t.text.includes('alianza'))); const h = chiefly(s); assert.ok(h.includes('Aceptar la alianza') && h.includes('puede traicionaros') && h.includes('Los') || h.includes('compara los dos muros')); assert.equal(answer(s, true), '');
   assert.equal(s.omen, null); assert.ok(s.chief!.ally); assert.equal(s.chief!.ally!.n, 3); assert.ok(s.nextWave >= s.chief!.ally!.at + ALLY.calm); trail(s, 0, 0); if (s.camp) assert.equal(cannotGo(s, 'steal'), 'Ahora vais juntos');

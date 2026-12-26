@@ -22,7 +22,7 @@ export const SCHOOL = { from: 3, pupils: 3, lasts: 120, wait: 480, every: DAY * 
 export const GRIEF = { days: 5, most: 3, side: 2 };
 
 /** Whether they can be called to the wall at all. */
-export const willing = (s: State, c: Citizen) => !c.wont && s.school?.id !== c.id;
+export const willing = (s: State, c: Citizen) => !c.wont && c.guest === undefined && s.school?.id !== c.id;
 /** Who goes first when somebody has to: those who go up for someone, and then those who know how. */
 export const eager = (c: Citizen) => skill(c) + (c.vow ? 10 : 0);
 

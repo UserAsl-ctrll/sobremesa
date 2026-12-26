@@ -73,11 +73,11 @@ const rested = (l: Citizen[]) => l.filter((q) => q.job === 'work' && !q.aboard &
 const known = (p: Citizen, q: Citizen) => eager(q) - eager(p);
 /** Hands go where the player asked; the rest fill the workplaces, first the ones with priority. */
 export function staff(s: State) {
-  const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), soon = hurried(s), wantB = s.crew.build + (soon ? HELP : 0), wantG = s.crew.guard + (s.levy ?? 0);
-  const count = (j: Citizen['job']) => l.filter((c) => c.job === j).length;
+  const l = s.citizens, wantH = Math.min(s.crew.haul, l.length), soon = hurried(s), wantB = s.crew.build + (soon ? HELP : 0), wantG = Math.max(0, s.crew.guard + (s.levy ?? 0) - (s.lent?.length ?? 0));
+  const count = (j: Citizen['job']) => l.filter((c) => c.job === j && c.guest === undefined).length;
   for (const [j, n] of [['haul', wantH], ['build', wantB], ['guard', wantG]] as const) {
     let k = count(j);
-    while (k > n) { const c = l.filter((q) => q.job === j && !q.carry).sort(known).pop(); if (!c) break; c.job = 'work'; delete c.left; c.act = 'idle'; c.path = []; c.task = null; k--; }
+    while (k > n) { const c = l.filter((q) => q.job === j && !q.carry && q.guest === undefined).sort(known).pop(); if (!c) break; c.job = 'work'; delete c.left; c.act = 'idle'; c.path = []; c.task = null; k--; }
     while (k < n) { const may = l.filter((q) => (j === 'guard' ? willing(s, q) : s.school?.id !== q.id)), c = (j === 'guard' ? may.filter((q) => q.job === 'work' && eager(q) > 0 && q.sick <= 0).sort(known)[0] : undefined) ?? (soon ? rested(may) : may.find((q) => q.job === 'work' && !q.work)) ?? may.find((q) => q.job === 'work'); if (!c) break; if (j === 'guard' && s.levy) { const b = get(s, c.work); if (b) c.left = b.kind; } c.job = j; c.work = 0; if (c.act === 'work' || c.act === 'idle') { c.act = 'idle'; c.path = []; } k++; }
   }
   // At the same priority, whatever puts water and food on the table, or heals, goes first.
@@ -162,6 +162,8 @@ function wear(s: State) {
 function passAway(s: State) {
   for (const c of s.citizens.filter((q) => q.health <= 0)) {
     if (c.carry) heap(s, Math.round(c.x), Math.round(c.y), { [c.carry.res]: c.carry.n });
+    // Whoever came from the other city is counted, and missed, there.
+    if (c.guest !== undefined) { s.treasury += c.cash; s.citizens.splice(s.citizens.indexOf(c), 1); say(s, `Cae ${c.name}, que había venido a ayudar`, 'bad', Math.round(c.x), Math.round(c.y)); continue; }
     const cause: Cause = c.thirst >= 100 ? 'thirst' : c.hunger >= 100 ? 'hunger' : c.sick > 0 ? 'fever' : c.exposure > 80 ? 'cold' : 'blow';
     s.treasury += c.cash; s.dead++; s.died[cause] = (s.died[cause] ?? 0) + 1;
     s.citizens.splice(s.citizens.indexOf(c), 1);

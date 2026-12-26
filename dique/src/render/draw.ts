@@ -215,7 +215,7 @@ export class Renderer {
       if (!on(p[0], p[1], 16)) continue;
       const b = get(s, c.target);
       if (!c.path.length && b && (c.act === 'rest' || abed(s, c) || (c.act === 'work' && !['quarry', 'scrapyard', 'greenhouse', 'dock'].includes(b.kind)))) continue;
-      const drills = c.act === 'drill' && !c.path.length, suit = s.school?.id === c.id && c.act === 'drill' ? 'guard' : angry(c) ? 'angry' : c.job === 'work' ? 'work' : c.job, load = c.carry ? RES_INFO[c.carry.res].color : null, step = Math.floor(now / 130 + c.id) % 4;
+      const drills = c.act === 'drill' && !c.path.length, suit = s.school?.id === c.id && c.act === 'drill' ? 'guard' : c.guest !== undefined ? 'guest' : angry(c) ? 'angry' : c.job === 'work' ? 'work' : c.job, load = c.carry ? RES_INFO[c.carry.res].color : null, step = Math.floor(now / 130 + c.id) % 4;
       const busy = (c.act === 'work' || c.act === 'build' || c.act === 'fix') && !c.path.length;
       const pose: Pose = c.moving && !look.still ? (['a', 'b', 'c', 'b'] as const)[step] : busy || (drills && (s.school?.done ?? 0) > 0 && s.school!.id !== c.id) ? (step < 2 ? 'work1' : 'work2') : c.act === 'rest' ? 'sit' : 'a';
       move.push({ r: row(x, y), f: () => {

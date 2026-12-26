@@ -363,6 +363,30 @@ Todo en `ally.ts`. Tras un trato cumplido (pagar, aceptar la paz o cerrar un tra
 - **También podéis traicionarlo vosotros** (`inform`): Cabecera se fía más, el jefe pierde gente y vuelve a vengarse.
 - Quien ha traicionado o ha sido vendido no vuelve a proponerlo. Tras un asalto ganado hace falta otro trato.
 
+### Tres bandos
+
+En `third.ts`, con una sola regla (`turn`): antes de cada ataque, el jefe compara vuestro muro con el de Cabecera y va a por el más fácil. Cada ataque seguido que se estrella contra vosotros le hace mirar más río arriba. Empieza tras el tercer ataque y no se repite en cinco días.
+
+Cuando le toca a Cabecera, busca a alguien:
+
+- **Si se fía de vosotros** (confianza de 30 o más) pide gente. Podéis mandar a dos de la guardia. Saben que viene, pero no por dónde: quien va se lo dice, y su guardia ya está en el muro cuando empieza. Sola, la pillan por sorpresa. Se probó a elegir cuántos van y no cambiaba nada: lo que decide es el aviso.
+- **Si no se fía,** paga al jefe con comida de sus almacenes para que venga a por vosotros, y ese ataque trae más gente. Se deshace haciendo las paces: les dais algo que les falte.
+
+**La gente que va es la misma que vuelve** (`lend.ts`). Mientras está allí no cuenta aquí, y nadie ocupa su puesto en la guardia. El combate se juega en la partida de Cabecera. Vuelven con sus heridas y sus recuerdos, y quien cae se llora aquí. Van de azul, el color de quien ha venido a ayudar.
+
+**Cabecera recuerda** (`pact.past`): cuántas veces la ayudasteis, avisasteis, dejasteis sola o asaltasteis. Eso mueve el punto al que vuelve su confianza con los días (`settles`). Quien la ayudó recibe el favor: manda dos guardias cuando vuestro muro no parece aguantar.
+
+El jefe también lo ve: ayudar a Cabecera le molesta.
+
+Medido en 12 ciudades de 28 días, con `bot.ts`:
+
+| | Llamadas | Sobornos | Cabecera aguanta | Favores devueltos | Confianza al final | Muertes aquí |
+|---|---|---|---|---|---|---|
+| Ir siempre | 28 | 0 | 18 de 26 | 16 | 70 % | 15 |
+| No ir nunca | 13 | 14 | 5 de 13 | 0 | 12 % | 14 |
+
+Y desde la misma llamada, jugando los dos futuros (19 llamadas): sola, entran en 14; con dos de los vuestros, en 2.
+
 ### Volver a entrenarlo
 
 Hace falta si cambian el muro, las torres, los enemigos o lo que ve (`SEES`).

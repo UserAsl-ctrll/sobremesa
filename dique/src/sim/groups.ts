@@ -145,6 +145,7 @@ export function groups(s: State) {
   // ---- Who joins, who leaves and who starts something new
   const free = new Map<Topic, Citizen[]>();
   for (const c of s.citizens) {
+    if (c.guest !== undefined) continue;
     const g = c.group ? s.groups.find((q) => q.id === c.group)! : null;
     if (g) { if (g.phase === 'ask' && pain(s, c, g.topic) < LEAVE) c.group = 0; continue; }
     const t = worst(s, c); if (!t) continue;

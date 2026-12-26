@@ -144,7 +144,7 @@ const boarding = (s: State, g: Barge) => s.citizens.filter((c) => c.act === 'boa
 export function waits(s: State, g: Barge): boolean { const n = aboard(s, g).length, t = g.muster ?? 0; return g.escort > 0 && n < g.escort && (t < MUSTER ? boarding(s, g).length > 0 || (called(s, g) && (!n || t < 60)) : called(s, g) && !n); }
 /** Whether it is on its way to a fight. */
 export const called = (s: State, g: Barge) => s.raiders.some((r) => r.sent === g.id && r.phase !== 'away');
-const fit = (c: Citizen) => c.job === 'guard' && c.sick <= 0 && c.health > 45 && c.thirst < 60 && c.hunger < 65 && c.fatigue < 80;
+const fit = (c: Citizen) => c.job === 'guard' && c.guest === undefined && c.sick <= 0 && c.health > 45 && c.thirst < 60 && c.hunger < 65 && c.fatigue < 80;
 const spent = (c: Citizen) => c.job !== 'guard' || c.sick > 0 || c.health < 40 || c.thirst > 85 || c.hunger > 88 || c.fatigue > 92;
 /** The only thing that stops someone already on the way to a fight. */
 const hurt = (c: Citizen) => c.job !== 'guard' || c.sick > 0 || c.health < 40;

@@ -27,7 +27,7 @@ export const furious = (c: Chief) => c.mood <= TEMPER.furious;
 /** What has been done to them, for better or worse. */
 export function feel(s: State, n: number) { const c = chief(s); c.mood = Math.round(Math.max(-3, Math.min(3, c.mood + n)) * 100) / 100; }
 /** What was planned is no longer worth anything. */
-export const rethink = (s: State) => { if (s.chief) { delete s.chief.plan; delete s.chief.ask; } };
+export const rethink = (s: State) => { if (s.chief) { delete s.chief.plan; delete s.chief.ask; } if (s.pact) delete s.pact.plot; };
 /** How many in a row have gone badly for them. */
 export const losses = (s: State) => { let n = 0; for (const t of raids(s).reverse()) { if (went(t)) break; n++; } return n; };
 

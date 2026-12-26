@@ -178,6 +178,9 @@ export function tips(s: State): Tip[] {
   if (known(s) && !s.pact!.gone) {
     const p = s.pact!, a = p.ask, n = RIVAL.name;
     if (a) add({ id: `ask${a.until}`, urg: 62, text: `${n} pide ${a.n} de ${RES_INFO[a.res].name.toLowerCase()}. Quedan ${hours((a.until - s.tick) / DAY)}`, do: 'Contestar', panel: 'rival' });
+    const c = p.call, boss = s.chief?.name; if (c && !c.by && !c.no && !s.foes.length) add({ id: `call${c.at}`, urg: 76.5, text: `${boss} va a por ${n} con ${c.list.length}. Os piden gente`, do: 'Contestar', panel: 'rival' });
+    else if (c && s.rival!.foes.length) add({ id: `up${c.at}`, urg: 66.5, text: `${boss} ataca ${n}${c.up ? '. Los vuestros están allí' : ''}`, do: 'Ver', panel: 'rival' });
+    if (p.plot && !s.foes.length) add({ id: `plot${s.nextWave}`, urg: 76.2, text: `${n} ha pagado a ${boss} para que venga a por vosotros. Vendrán ${p.plot} más`, do: 'Decidir', panel: 'rival' });
     if (p.held) add({ id: 'held', urg: 66, text: `${n} se queda el río: te llega el ${Math.round(s.pass * 100)} %`, do: 'Hablar', panel: 'rival' });
     else if (drying(s)) add({ id: 'drying', urg: 64, text: `Mañana es verano y el río baja poco. Sin pacto, ${n} se queda la mitad`, do: 'Pactar', panel: 'rival' });
     else if (p.trust < WARY + 5) add({ id: 'wary', urg: 58, text: `${n} casi no se fía de ti, y tiene la presa`, do: 'Hablar', panel: 'rival' });

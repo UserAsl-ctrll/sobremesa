@@ -1,7 +1,7 @@
 name: sobremesa
 description: "Pólvora y Verdant Covenant: dos juegos para la sobremesa."
 publish_to: 'none'
-version: 0.78.0+80
+version: 0.79.0+81
 
 environment:
   sdk: ^3.14.4

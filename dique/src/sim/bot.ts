@@ -2,6 +2,7 @@
 import { scrub } from './fever.ts';
 import { cannotGo, force, party, set, type Way3 } from './camp.ts';
 import { feign, inform } from './ally.ts';
+import { amends, stand } from './third.ts';
 import { answer as answerTo } from './chief.ts';
 import { hunt } from './cunning.ts';
 import { best, take, verdict } from './defence.ts';
@@ -46,7 +47,7 @@ function advice(s: State) {
     if (t.id.startsWith('turn')) { const b = get(s, t.see!); if (b && (turned(b)?.good || cure(s, b))) embrace(s, b); }
     if (t.tale) carve(s, t.tale);
     if (t.who) { if (t.id.startsWith('teach')) teach(s, t.who); else grant(s, t.who); }
-    if (t.id.startsWith('camp')) visit(s); if (t.id.startsWith('chief')) reply(s); if (t.id.startsWith('trap')) feign(s);
+    if (t.id.startsWith('camp')) visit(s); if (t.id.startsWith('chief')) reply(s); if (t.id.startsWith('trap')) feign(s); if (t.id.startsWith('call')) { stand(s, AID[0] !== 'no'); } if (t.id.startsWith('plot') && AID[0] !== 'no') amends(s);
     if (t.id.startsWith('eye') && !(globalThis as { calm?: boolean }).calm && !(s.chief?.ally && JOIN[0] === 'blind')) hunt(s);
     if (t.scar) { if (t.id.startsWith('loss')) honour(s, t.scar); else strengthen(s, t.scar); }
     // What goes by the water goes there; the rest, wherever it fits.
@@ -60,6 +61,8 @@ function advice(s: State) {
 const visit = (s: State) => { const only = ONLY[0]; const weak = s.omen && verdict(s)?.plan.state !== 'hold'; for (const k of only ? [s.omen && only !== 'deal' ? 'none' : only] : [weak && foodDays(s) > 2 && 'deal', !s.omen && force(s, party(s, 'raid')) >= 1.2 && 'raid', !s.omen && 'steal'] as const) if (k && k !== 'none' && !cannotGo(s, k as Way3)) { set(s, k as Way3); return; } };
 /** Peace is always welcome. Food is only given when the wall would not hold and there is enough of it. */
 const reply = (s: State) => { const a = s.chief!.ask!; if (a.kind === 'ally') { answerTo(s, JOIN[0] !== 'no'); return; } if (answerTo(s, SAY[0] ? SAY[0] === 'yes' : a.kind === 'peace' || (verdict(s)?.plan.state !== 'hold' && foodDays(s) > 2.5))) answerTo(s, false); };
+/** For measuring: never helping the other city, nor making peace with it. */
+export const AID: 'no'[] = [];
 /** For measuring: what is done with an alliance once it is offered. */
 export const JOIN: ('no' | 'blind' | 'sell')[] = [];
 export const SAY: ('yes' | 'no')[] = [];

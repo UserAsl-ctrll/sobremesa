@@ -21,16 +21,16 @@ import { crowd, launch } from './threat.ts';
 import { willing } from './ties.ts';
 import { LEAD } from './wild.ts';
 
-/** How many deals before they propose it, how long until you leave and how many can go, how much each one adds, how much easier you have to look for them to turn on you,
+/** How many deals before they propose it, how long until you leave and how many can go, how much each one adds, how many more they bring when they go up there alone, how much easier you have to look for them to turn on you,
  * how long they wait for each other and for the gates to open, how soon they are at your wall if they do, and what comes of each way it can end. */
-export const ALLY = { after: 1, ready: DAY * 2, folk: [2, 3, 4], each: 2, faith: { base: -0.03, mood: 0.06, joint: 0.06 }, wait: 240, late: DAY * 0.4, over: DAY * 1.2, soon: DAY * 0.3, dam: DAY * 4, trust: 35, sold: 22, less: 0.7, hurt: 12, calm: DAY * 3, back: DAY * 2, won: 1.1, lost: 0.8 };
+export const ALLY = { after: 1, ready: DAY * 2, folk: [2, 3, 4], each: 2, all: 1.5, faith: { base: -0.03, mood: 0.06, joint: 0.06 }, wait: 240, late: DAY * 0.4, over: DAY * 1.2, soon: DAY * 0.3, dam: DAY * 4, trust: 35, sold: 22, less: 0.7, hurt: 12, calm: DAY * 3, back: DAY * 2, won: 1.1, lost: 0.8 };
 
 const past = (c: Chief) => (c.past ??= {});
 /** What has been agreed and kept. What has been stolen or burnt already weighs on their mood, and that passes. */
 const deals = (s: State, c: Chief) => (c.paid ?? 0) + (c.peace ?? 0) + (s.wild.gone?.deal ?? 0);
 /** Whoever has kept their word a few times, and has never sold them, is worth asking. */
 export function proposes(s: State): boolean {
-  const c = chief(s), p = past(c); return known(s) && !s.pact!.gone && !c.ally && !furious(c) && c.mood >= 0 && !p.broke && !p.sold && deals(s, c) >= ALLY.after + (p.joint ?? 0) && s.citizens.length >= 14;
+  const c = chief(s), p = past(c); return known(s) && !s.pact!.gone && !s.pact!.call && !c.ally && !furious(c) && c.mood >= 0 && !p.broke && !p.sold && deals(s, c) >= ALLY.after + (p.joint ?? 0) && s.citizens.length >= 14;
 }
 export function pledge(s: State, ev: number) {
   const c = chief(s); c.ally = { at: s.tick + ALLY.ready, n: 3 }; s.nextWave = Math.max(s.nextWave, c.ally.at + ALLY.calm); feel(s, 0.5); lean(s, 'silt', -3);
@@ -39,15 +39,15 @@ export function pledge(s: State, ev: number) {
 
 // ---------------------------------------------------------------- What they make of each wall
 
-export interface Scales { /** The chance they give themselves against you without those who leave, and against the other city with them. */ you: number; them: number; k: number; j: number; x: number[][] }
-/** How many go for the other city: theirs, and what yours are worth. */
-export const strength = (s: State, n = chief(s).ally?.n ?? 3) => Math.min(40, Math.round(s.waveSize + n * ALLY.each));
+export interface Scales { /** The chance they give themselves against you without those who leave, and against the other city with them. */ you: number; them: number; k: number; j: number; x: number[][]; y: number[][] }
+/** How many go for the other city: theirs, and what yours are worth. On their own they leave nobody behind. */
+export const strength = (s: State, n = chief(s).ally?.n ?? 3) => Math.min(40, Math.round(n ? s.waveSize + n * ALLY.each : s.waveSize * ALLY.all));
 const top = (l: number[]) => l.reduce((b, v, k) => (v > l[b] ? k : b), 0);
 const weighed = new WeakMap<State, { key: string; w: Scales }>();
 /** The panel asks at every turn, so the answer is kept for a while. */
 export function weigh(s: State, n = chief(s).ally?.n ?? 3): Scales {
   const key = `${n}|${s.tick >> 5}|${D(s).version}|${s.crew.guard}|${s.waveSize}`, old = weighed.get(s); if (old?.key === key) return old.w;
-  const c = chief(s), x = look(s, (side) => crowd(s, side), n), y = look(s.rival!, () => strength(s, n)), you = x.map((v, k) => guess(PLANS[k], v, c.own)), them = y.map((v) => chance(v)), k = top(you), j = top(them), w = { you: you[k], them: them[j], k, j, x }; weighed.set(s, { key, w }); return w;
+  const c = chief(s), x = look(s, (side) => crowd(s, side), n), y = look(s.rival!, () => strength(s, n)), you = x.map((v, k) => guess(PLANS[k], v, c.own)), them = y.map((v) => chance(v)), k = top(you), j = top(them), w = { you: you[k], them: them[j], k, j, x, y }; weighed.set(s, { key, w }); return w;
 }
 export const faith = (c: Chief) => ALLY.faith.base + c.mood * ALLY.faith.mood + (past(c).joint ?? 0) * ALLY.faith.joint;
 /** Whether they would turn on you as things are. */
@@ -66,7 +66,7 @@ export function feign(s: State): string { const a = s.chief?.ally; if (!a?.plan 
 export const cannotLeave = (s: State) => (!s.chief?.ally ? 'Ya no hay alianza' : s.chief.ally.by ? 'Ya van de camino' : '');
 /** The other city hears of it, and is waiting for them. */
 export function inform(s: State): string {
-  const no = cannotLeave(s); if (no) return no; const c = chief(s), p = s.pact!; delete c.ally; past(c).sold = 1; feel(s, -6); s.waveSize = Math.max(6, s.waveSize * ALLY.less); s.nextWave = s.tick + ALLY.back; p.trust = Math.min(100, p.trust + ALLY.sold); lean(s, 'silt', 3);
+  const no = cannotLeave(s); if (no) return no; const c = chief(s), p = s.pact!; delete c.ally; past(c).sold = 1; feel(s, -6); s.waveSize = Math.max(6, s.waveSize * ALLY.less); s.nextWave = s.tick + ALLY.back; p.trust = Math.min(100, p.trust + ALLY.sold); (p.past ??= {}).warned = (p.past.warned ?? 0) + 1; lean(s, 'silt', 3);
   mark(s, 'sold', `Avisáis a ${RIVAL.name} de lo que prepara ${c.name}`, 'info', lately(s, ['ally'], 4)); say(s, `${RIVAL.name} los espera. ${c.name} no os lo perdonará`, 'info', ...ROAD); return '';
 }
 export function quit(s: State): string {
@@ -80,12 +80,19 @@ export const those = (s: State, n: number) => s.citizens.filter((c) => c.job ===
 const spots: [number, number][] = [[1, 2], [0, 2], [2, 1], [-1, 2]];
 /** Where each one of those who go waits. */
 export function meeting(s: State, c: Citizen): number {
-  const a = s.chief?.ally, k = a?.by?.indexOf(c.id) ?? -1; if (k < 0 || c.thirst > 88) return -1; const [u, v] = spots[k % spots.length], i = at(ROAD[0] + u, ROAD[1] + v); return cost(s, i, 'person') < Infinity ? i : at(...ROAD);
+  if (c.guest !== undefined) return s.pact?.leave === undefined ? -1 : at(...ROAD); const k = (s.chief?.ally?.by ?? s.pact?.call?.by)?.indexOf(c.id) ?? -1; if (k < 0 || c.thirst > 88) return -1; const [u, v] = spots[k % spots.length], i = at(ROAD[0] + u, ROAD[1] + v); return cost(s, i, 'person') < Infinity ? i : at(...ROAD);
 }
-function home(s: State, a: Ally) { delete chief(s).ally; for (const c of s.citizens) if (a.by?.includes(c.id) && c.act === 'camp') { c.act = 'idle'; c.path = []; c.wait = 0; } }
+export function release(s: State, by: number[] = []) { for (const c of s.citizens) if (by.includes(c.id) && c.act === 'camp') { c.act = 'idle'; c.path = []; c.wait = 0; } }
+function home(s: State, a: Ally) { delete chief(s).ally; release(s, a.by); }
+/** Those of them who are already at the end of the road. */
+export const crewAt = (s: State, by: number[]) => s.citizens.filter((q) => by.includes(q.id) && q.act === 'camp' && dist(at(...ROAD), q.x, q.y) < 4);
+/** The best of the guard drop what they are doing and take the road north. Nothing when fewer than two can, or there is no way out. */
+export function setOut(s: State, n: number): number[] | null {
+  const l = those(s, n), b = s.buildings.find((q) => q.kind === 'command'); if (l.length < 2 || !b || s.shut || !route(s, b.x - 1, b.y + b.h, ...ROAD, 1, 1)) return null;
+  for (const c of l) { c.thirst = Math.min(c.thirst, 10); c.hunger = Math.min(c.hunger, 10); if (c.carry) { heap(s, Math.round(c.x), Math.round(c.y), { [c.carry.res]: c.carry.n }); c.carry = null; } c.act = 'camp'; c.path = []; c.task = null; c.wait = 0; } return l.map((c) => c.id);
+}
 function leave(s: State, a: Ally): boolean {
-  const l = those(s, a.n), b = s.buildings.find((q) => q.kind === 'command'); if (l.length < 2 || !b || s.shut || !route(s, b.x - 1, b.y + b.h, ...ROAD, 1, 1)) return false; a.by = l.map((c) => c.id); a.t = s.tick;
-  for (const c of l) { c.thirst = Math.min(c.thirst, 10); c.hunger = Math.min(c.hunger, 10); if (c.carry) { heap(s, Math.round(c.x), Math.round(c.y), { [c.carry.res]: c.carry.n }); c.carry = null; } c.act = 'camp'; c.path = []; c.task = null; c.wait = 0; }
+  const l = setOut(s, a.n); if (!l) return false; a.by = l; a.t = s.tick;
   say(s, `${l.length} de la guardia salen a encontrarse con ${chief(s).name}`, 'info', ...ROAD); return true;
 }
 /** Nobody is at the meeting place: they are on their way to your wall. */
@@ -96,7 +103,7 @@ function betray(s: State, a: Ally) {
 /** Together, up the river. From here on it is the other city that has to hold. */
 function assault(s: State, a: Ally) {
   const c = chief(s), r = s.rival!, p = s.pact!, w = weigh(s, a.n), q = PLANS[w.j], n = strength(s, a.n); a.was = r.tales.at(-1)?.id ?? 0; a.size = r.waveSize; Object.assign(chief(r), { name: c.name, face: c.face });
-  p.trust = Math.max(0, p.trust - ALLY.trust); p.deals = []; p.ask = null; launch(r, Math.max(1, Math.round(n * (q.how ? LESS : 1))), q.side, undefined, undefined, q.how); a.fight = s.tick;
+  p.trust = Math.max(0, p.trust - ALLY.trust); (p.past ??= {}).sacked = (p.past.sacked ?? 0) + 1; p.deals = []; p.ask = null; launch(r, Math.max(1, Math.round(n * (q.how ? LESS : 1))), q.side, undefined, undefined, q.how); a.fight = s.tick;
   mark(s, 'riv:sack', `${c.name} y tu gente asaltan ${RIVAL.name}`, 'info', lately(s, ['ally'], 4), ...ROAD); say(s, `Empieza el asalto a ${RIVAL.name}`, 'info', ...ROAD);
 }
 function over(s: State, a: Ally) {
@@ -116,7 +123,7 @@ export function allying(s: State) {
   if (!a.set && s.tick >= a.at - LEAD) decide(s, a);
   if (s.tick < a.at) return;
   if (!a.by) { if (s.foes.length) return; if (a.feign) return betray(s, a); if (!leave(s, a) && s.tick > a.at + ALLY.late) off('No ha podido salir nadie. Se acabó la alianza'); return; }
-  const all = s.citizens.filter((q) => a.by!.includes(q.id)), l = all.filter((q) => q.act === 'camp' && dist(at(...ROAD), q.x, q.y) < 4); if (!all.length || s.tick - a.t! > ALLY.over) return off(`No han llegado a encontrarse con ${c!.name}`);
+  const all = s.citizens.filter((q) => a.by!.includes(q.id)), l = crewAt(s, a.by); if (!all.length || s.tick - a.t! > ALLY.over) return off(`No han llegado a encontrarse con ${c!.name}`);
   if (l.length) a.near ??= s.tick; if (!l.length || (l.length < all.length && s.tick - a.near! < ALLY.wait)) return;
   if (a.plan) betray(s, a); else if (!r.foes.length && !r.wave) assault(s, a);
 }

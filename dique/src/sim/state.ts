@@ -69,7 +69,7 @@ export interface Citizen extends Mover {
   /** The group this person stands with, or 0. */
   group: number;
   /** Attacks they have stood through at the wall, how many they stopped, and the trade they left when they were called. */
-  stood?: number; stopped?: number; left?: Kind;
+  stood?: number; stopped?: number; left?: Kind; /** Who they are at home, for those who have come from the other city to help, and what they had on them, for those who have gone. */ guest?: number; purse?: number;
   /** Lessons they have had and from whom, who they go up for, why they will not, and that they were made to. */
   drill?: number; by?: string; vow?: string; wont?: Wont; sour?: true;
   /** The barge they guard, while on board. */
@@ -109,7 +109,11 @@ export interface Deal { give: Res | 'river'; n: number; take: Res; m: number; ne
 /** Someone on the road between the two cities: goods, help, people who move, or thieves. `back` is heading north. */
 export interface Convoy extends Mover { kind: 'envoy' | 'goods' | 'aid' | 'folk' | 'thief' | 'raid' | 'loot'; back: boolean; bag: Bag; want: { res: Res; n: number } | null; folk: Pick<Citizen, 'name' | 'hunger' | 'thirst' | 'sick' | 'memory' | 'stood' | 'stopped'>[]; until: number; goal?: number; ev?: number; deal?: string }
 /** How things stand with them. `rest` says until when each thing will not happen again. */
-export interface Pact { met: number; trust: number; deals: Deal[]; ask: { res: Res; n: number; until: number; ev: number } | null; held: boolean; gone: boolean; rest: Record<string, number> }
+export interface Pact { met: number; trust: number; deals: Deal[]; ask: { res: Res; n: number; until: number; ev: number } | null; held: boolean; gone: boolean; rest: Record<string, number>;
+  /** What they remember of you, and how many times they have paid you back. */ past?: { sacked?: number; warned?: number; aided?: number; left?: number; repaid?: number };
+  /** They are the ones being attacked, at `at`, with that plan: that you will not go, who is on the road, how many have got there; and the last attack before it (`was`) and how big theirs were (`size`). `told`, that yours have said which way it comes; `on`, since when they are at it. */
+  call?: { at: number; list: string[]; way: Way | null; plan: ChiefPlan; ev: number; was: number; size: number; no?: true; by?: number[]; t?: number; up?: number; told?: true; on?: number };
+  /** How many more are coming for you with their money. */ plot?: number; /** Theirs are at your wall until this attack is over, and since when they have been leaving. */ guests?: number; leave?: number }
 export interface State {
   v: 1; seed: number; rng: number; tick: number; id: number;
   elev: Uint8Array; ground: Uint8Array; tree: Uint8Array; road: Uint8Array; wall: Uint8Array; wallHp: Float32Array; gate: Uint8Array; zone: Uint8Array; traffic: Float32Array;
@@ -168,7 +172,7 @@ export interface State {
   /** What happened and why, and the field notes it has earned. */
   chron: Entry[]; notes: string[]; archive: string[];
   /** The city upriver, whole, with nobody upriver of it; what there is between you, who is on the road, and how much of the river gets here. */
-  rival: State | null; pact: Pact | null; convoys: Convoy[]; pass: number;
+  rival: State | null; pact: Pact | null; /** Whoever is fighting for the other city, as they left. */ lent?: Citizen[]; convoys: Convoy[]; pass: number;
   /** Groups, when each topic may gather again, and when force was last used. */
   groups: Group[]; quiet: Partial<Record<Topic | 'school', number>>; forced: number;
   /** Everything ever made and ever used up, so the books can be checked. */
