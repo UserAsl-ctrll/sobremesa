@@ -14,7 +14,6 @@ import 'dique.dart';
 import 'memoria.dart';
 import 'polvora.dart';
 import 'polvora_traje.dart' show Dibujo, Telon, tx;
-import 'poquer.dart';
 import 'sonido.dart';
 
 /// Un juego en la rueda. `color` es el de su aro y su botón; `letra`, el de lo que va escrito encima.
@@ -23,19 +22,6 @@ typedef _Mundo = ({String clave, String nombre, TextStyle rotulo, Color color, C
 const _negro = Color(0xFF1B1B1F), _gris = Color(0xFF66666E), _fondo = Color(0xFFF4F3F1);
 
 final _mundos = <_Mundo>[
-  (
-    clave: 'poquer',
-    nombre: 'Póker',
-    rotulo: const TextStyle(fontSize: 27, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -.5, color: _negro),
-    color: const Color(0xFFD93A45),
-    letra: Colors.white,
-    escena: const _Cartas(),
-    abre: (m) => PoquerPantalla(memoria: m),
-    cuenta: (m) {
-      final n = m.numero('poquer_jugadas', 0);
-      return m.aMedias('poquer') != null ? 'Tienes una partida a medias' : n > 0 ? '${m.numero('poquer_ganadas', 0)} ganadas de $n' : 'A solas o con gente';
-    },
-  ),
   (
     clave: 'polvora',
     nombre: 'Pólvora',
@@ -71,8 +57,9 @@ class Portada extends StatefulWidget {
 class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
   Memoria get m => widget.memoria;
 
-  /// Por dónde va la rueda: en cada número entero hay un juego en el centro. No tiene tope por ningún lado.
-  late final AnimationController _giro = AnimationController.unbounded(vsync: this, value: m.numero('portada', 0).toDouble());
+  /// Por dónde va la rueda: en cada número entero hay un juego en el centro. Con tres o más no tiene tope; con dos sí,
+  /// porque el mismo juego saldría a la vez por arriba y por abajo.
+  late final AnimationController _giro = AnimationController.unbounded(vsync: this, value: max(0, _mundos.indexWhere((w) => w.clave == m.aMedias('portada'))).toDouble());
   late int _aqui = _giro.value.round();
   bool _puesta = false;
 
@@ -80,7 +67,7 @@ class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     _giro.addListener(() {
-      final k = _giro.value.round();
+      final k = _tope(_giro.value.round());
       if (k == _aqui) return;
       setState(() => _aqui = k);
       HapticFeedback.selectionClick();
@@ -108,6 +95,9 @@ class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  static final _sinFin = _mundos.length > 2;
+  int _tope(int k) => _sinFin ? k : k.clamp(0, _mundos.length - 1);
+
   _Mundo _en(int k) => _mundos[k % _mundos.length];
 
   void _va(double a, [double impulso = 0]) {
@@ -121,7 +111,7 @@ class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
   Future<void> _entra(int k) async {
     toque();
     _va(k.toDouble());
-    m.ponNumero('portada', k % _mundos.length);
+    m.guarda('portada', _en(k).clave);
     await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _en(k).abre(m)));
     // Al volver cambia lo que se cuenta de él.
     if (mounted) setState(() {});
@@ -203,12 +193,15 @@ class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
       key: const ValueKey('rueda'),
       behavior: HitTestBehavior.opaque,
       onVerticalDragStart: (_) => _giro.stop(),
-      onVerticalDragUpdate: (d) => _giro.value -= d.delta.dy / paso,
+      onVerticalDragUpdate: (d) {
+        final v = _giro.value - d.delta.dy / paso;
+        _giro.value = _sinFin ? v : v.clamp(-.4, _mundos.length - .6);
+      },
       onVerticalDragEnd: (d) {
         final v = -d.velocity.pixelsPerSecond.dy / paso;
-        _va((_giro.value + v * .16).roundToDouble().clamp(_giro.value.round() - 3, _giro.value.round() + 3), v);
+        _va(_tope((_giro.value + v * .16).round().clamp(_giro.value.round() - 3, _giro.value.round() + 3)).toDouble(), v);
       },
-      onVerticalDragCancel: () => _va(_giro.value.roundToDouble()),
+      onVerticalDragCancel: () => _va(_aqui.toDouble()),
       child: ClipRect(
         child: AnimatedBuilder(
           animation: _giro,
@@ -216,7 +209,8 @@ class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
             final v = _giro.value;
             return Stack(clipBehavior: Clip.none, children: [
               Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _LlantaPintor(llanta, radio, giro, v, _en(_aqui).color)))),
-              for (var k = _aqui - 2; k <= _aqui + 2; k++) _radio(k, (v - k) * giro, 1 - min(1, (v - k).abs()), (v - k).abs(), llanta, brazo, Size(ancho, alto), s),
+              for (var k = _aqui - 2; k <= _aqui + 2; k++)
+                if (k == _tope(k)) _radio(k, (v - k) * giro, 1 - min(1, (v - k).abs()), (v - k).abs(), llanta, brazo, Size(ancho, alto), s),
             ]);
           },
         ),
@@ -328,21 +322,6 @@ class _LlantaPintor extends CustomPainter {
           ..close(),
         Paint()..color = const Color(0xFF3A3B42));
   }
-}
-
-/// Dos cartas sobre negro, como la mesa.
-class _Cartas extends StatelessWidget {
-  const _Cartas();
-  @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: const Color(0xFF111114),
-        child: LayoutBuilder(builder: (_, z) {
-          final alto = z.maxHeight * .72, ancho = alto * .7;
-          return Stack(alignment: Alignment.center, children: [
-            for (final (i, c) in const [51, 46].indexed) Transform.translate(offset: Offset((i - .5) * ancho * .86, 0), child: Transform.rotate(angle: (i - .5) * .24, child: Naipe(c, ancho: ancho, alto: alto, sombra: true))),
-          ]);
-        }),
-      );
 }
 
 /// La dama y el rey, cara a cara en la noche.

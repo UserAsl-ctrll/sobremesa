@@ -22,7 +22,7 @@ class Yo {
   final String id, nombre;
   final int cara;
 
-  /// Quien usa este móvil. Los juegos en red comparten nombre, cara e identificador.
+  /// Quien usa este móvil. Las claves se llaman así por un juego que ya no está: cambiarlas borraría el nombre de quien ya lo ha puesto.
   factory Yo.de(Memoria m, String nombre) {
     var id = m.aMedias('poquer_id');
     if (id == null) {
@@ -112,7 +112,7 @@ class Cable {
     _resto += x;
     final l = _resto.split('\n');
     _resto = l.removeLast();
-    // Nadie de la mesa manda mensajes tan largos.
+    // Nadie manda mensajes tan largos.
     if (_resto.length > 20000) return corta();
     for (final t in l) {
       if (!vivo) return;

@@ -180,7 +180,7 @@ class _MazmorraPantallaState extends State<MazmorraPantalla> with SingleTickerPr
   void _llevaCarta(int i, Offset en) {
     final caja = _losas.currentContext?.findRenderObject() as RenderBox?;
     if (_ocupada || _carta != i || caja == null) return;
-    final u = caja.size.width / Mazmorra.ancho, o = caja.globalToLocal(en) / u, dentro = o.dy < Mazmorra.alto + .2;
+    final q = caja.globalToLocal(en), o = Offset(q.dx / caja.size.width * Mazmorra.ancho, q.dy / caja.size.height * (Mazmorra.alto + .2)), dentro = o.dy < Mazmorra.alto + .2;
     if (m.mano[i].mueve) {
       if (escena.llevada < 0 && dentro) escena.coge(m.rey, o.dx, o.dy);
       return escena.lleva(o.dx, o.dy, _van.keys.toSet(), {for (final x in _van.entries) if (x.value) x.key});
@@ -643,7 +643,7 @@ class _MazmorraPintor extends TableroPintor {
         for (final f in const [5, 15]) ...[(0, f, 24, 4, noche), (0, f + 1, 24, 2, gris)],
       ]);
     }
-    void cosa(String que, int i) => Estampas.pon(c, Estampas.de(que), Rect.fromLTWH((i % Mazmorra.ancho + .21) * u, (i ~/ Mazmorra.ancho + .21) * u, u * .58, u * .58));
+    void cosa(String que, int i) => estampa(c, Estampas.de(que), Rect.fromLTWH((i % Mazmorra.ancho + .21) * u, (i ~/ Mazmorra.ancho + .21) * u, u * .58, u * .58));
     if (engranaje >= 0) cosa('engranaje', engranaje);
     for (final i in escudos) {
       cosa('escudo', i);
@@ -654,10 +654,11 @@ class _MazmorraPintor extends TableroPintor {
   @override
   void paint(Canvas c, Size z) {
     super.paint(c, z);
-    final u = z.width / Mazmorra.ancho;
-    // En el suelo, por encima de la marca de destino.
-    if (llaveEn >= 0) Estampas.pon(c, Estampas.de('llave'), Rect.fromLTWH((llaveEn % Mazmorra.ancho + .2) * u, (llaveEn ~/ Mazmorra.ancho + (this.destinos.containsKey(llaveEn) ? .02 : .2)) * u, u * .6, u * .6));
-    final r = m.rivales.where((r) => r.llave).firstOrNull;
-    if (r != null && llaveVista) Estampas.pon(c, Estampas.de('llave'), Rect.fromLTWH((r.en % Mazmorra.ancho + .58) * u, (r.en ~/ Mazmorra.ancho - .12) * u, u * .46, u * .46));
+    encima(c, z, (u) {
+      // En el suelo, por encima de la marca de destino.
+      if (llaveEn >= 0) estampa(c, Estampas.de('llave'), Rect.fromLTWH((llaveEn % Mazmorra.ancho + .2) * u, (llaveEn ~/ Mazmorra.ancho + (this.destinos.containsKey(llaveEn) ? .02 : .2)) * u, u * .6, u * .6));
+      final r = m.rivales.where((r) => r.llave).firstOrNull;
+      if (r != null && llaveVista) estampa(c, Estampas.de('llave'), Rect.fromLTWH((r.en % Mazmorra.ancho + .58) * u, (r.en ~/ Mazmorra.ancho - .12) * u, u * .46, u * .46));
+    });
   }
 }

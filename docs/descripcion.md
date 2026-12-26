@@ -2,11 +2,11 @@
 
 ## En una frase
 
-Tres juegos en el móvil, para jugar en solitario, contra la app o con quien tú quieras, sin anuncios y sin cuentas.
+Dos juegos en el móvil, para jugar en solitario, contra la app o con quien tú quieras, sin anuncios y sin cuentas.
 
 ## Descripción breve para la tienda (máximo 80 caracteres)
 
-Póker, ajedrez a cuchillo y una colonia junto al mar. Sin anuncios.
+Ajedrez a cuchillo y una colonia junto al mar. Sin anuncios.
 
 ## Descripción completa
 
@@ -39,21 +39,14 @@ PÓLVORA
 Ajedrez a cuchillo, en un tablero de los de siempre. Juegas contra el móvil, que se ajusta a ti: si ganas aprieta y si pierdes afloja. Gana quien se come al rey de enfrente, y cada rey lleva chaleco para el primer golpe. Dale una patada a un barril y rodará hasta estallar contra quien pille; dispara a quien lleva chaleco y saldrá despedido contra el de detrás. Antes de encenderlo, ves a quién alcanza. Eliges ejército entre cuatro: La Corte, Los Barreneros, La Caballada o Los Pistoleros, cada uno con sus piezas y sus ventajas. Cada victoria seguida te da a elegir una carta loca de tres: balas que rebotan, peones con dinamita, un rey que repite si mata. Van contigo hasta que pierdas. Al acabar, ves repetidos tus tres golpes más brutos. Tienes tres barreras para cortar el paso cuando más duela, y cada partida estrena una cosa: barriles, almas, poderes, una máquina de premios. También se juega con tu amigo: por internet con una invitación, por Bluetooth, por la wifi o en el mismo móvil. ¿Prefieres una historia? En la aventura, Ramona, una torre con pañuelo, y dos peones quieren salir de la caja donde los encerraron. Solo hay piezas y cuchillos, y cada combate estrena una cosa, así que nunca hay que aprenderlo todo de golpe. Tu banda tiene nombre, sube de nivel, se lleva cicatrices y puede perder a alguien para siempre. Eliges camino, fichas a quien encuentras, te enfrentas a cuatro jefes y la app se ajusta a cómo juegas. Cada día hay además un combate distinto. ¿Diez minutos a solas? En la mazmorra eres un rey sin ejército: cada paso sale de una carta, cada baja te devuelve pólvora para seguir y, al bajar, eliges qué carta se queda en tu mazo. Nueve sótanos, tres vidas y cuatro reyes, cada cual con su maña. ¿Un encargo? En las misiones no basta con pegar: desactiva la bomba antes de que estalle, saca a tu rey por la puerta o aguanta la plaza. Treinta niveles. ¿Dos minutos? En Cadena de almas llevas una sola pieza que solo se mueve comiendo, y cada vez te mueves como el último que has comido. Hay un acertijo nuevo cada día y un contrarreloj. Las piezas se mueven como siempre, pero comer es apuñalar: el caballo cae encima, la torre embiste y la dama da tres tajos girando. Nadie empieza con pistola. Las armas se ganan con las bajas o se encuentran por el tablero: pistolas, bazucas, bumeranes y hasta cestas para atrapar a un rival y que pierda el turno. Quien mata evoluciona: primero roba el alma de su víctima, luego se pone forzudo y al final es una leyenda de oro. Los barriles explotan, del suelo salen barreras y por la estación pasa el tren. Antes de cada ronda, una tragaperras decide la ley que vale para los dos: mundo redondo, solo cuchillos, guerra de cestas, nitroglicerina… Al tablero caen manzanas que convierten a un peón en un forzudo que empuja a los demás, cajas con sorpresa y fichas para tirar de la máquina a ver qué te toca. Todo el mundo empieza igual y ninguna partida se repite. Con lo que dejan las bajas forjas piezas nuevas, y a medianoche el suelo empieza a caer sin parar, con toda la corte mirando. Entre rondas pujas en secreto por el mejor cartucho y tiras de la palanca para conseguir piezas. Los golpes finales se ven de cerca y a cámara lenta. En duelo con otra persona, sencillo o con todas las reglas, cada una con su móvil o las dos en uno, contra la app, o en un asalto de nueve tableros con jefes.
 Lleva cada pieza con el dedo y nota cada golpe en la mano. ¿Perdiste? El juego busca la jugada en la que se torció, te enseña la que había y te deja volver a ese turno. Lo que decides vuelve: a quien dejas ir a casa vendrá a ayudarte, y a quien haces pagar, a vengarse. Hay dieciséis hallazgos que nadie te va a explicar, cuatro papeles perdidos y un tercer final. Y la segunda vuelta no es la misma: una ley distinta en cada combate.
 
-PÓKER
-No hace falta saber jugar. Rose te enseña en ocho clases de un par de minutos, y luego, en plena partida, te dice qué llevas, cuántas veces ganarías y qué haría ella. Cuando ya decidas por tu cuenta, le quitas la voz. En una misma mesa, cada persona elige cuánta ayuda quiere: así juegan juntos quien lleva años y quien empieza hoy.
-En pareja, en familia o con amigos: basta un móvil que pasa de mano en mano, o cada persona con el suyo en la misma wifi. Las fichas son de mentira, pero quien queda en último lugar paga prenda. ¿Alguien se ha tirado un farol? Tírale un tomate. A solas, contra uno a cinco rivales fáciles, normales o difíciles, sin internet.
-Seis maneras de jugar: el clásico, cinco cartas con descartes, Omaha, baraja corta, piña loca y una mixta que va cambiando.
-
 - Se aprende jugando, poco a poco
 - Partidas de cinco minutos o de toda una tarde
 - Sin anuncios y sin cuentas: tu progreso se queda en tu móvil. Solo hace falta internet para jugar con alguien que está lejos
 
 ## Al publicarla
 
-El póker cuenta como «juego de azar simulado» en el cuestionario de edades de las tiendas, aunque las fichas no valgan nada. Hay que declararlo y sube la edad recomendada de toda la app.
-
 Los duelos por internet pasan por un servidor propio: viajan el nombre que escribe cada cual, un identificador al azar y las jugadas, y no se guarda nada. Hay que contarlo en la ficha de privacidad. El permiso de Bluetooth se declara como «no se usa para la ubicación».
 
 ## Para quién es
 
-Para quien disfruta con los juegos de mesa, de cartas y de estrategia, y no quiere que un juego le persiga con avisos.
+Para quien disfruta con los juegos de mesa y de estrategia, y no quiere que un juego le persiga con avisos.

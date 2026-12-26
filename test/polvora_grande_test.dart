@@ -240,6 +240,23 @@ void main() {
       expect(clave('muro0'), findsOneWidget);
     });
 
+    testWidgets('con sitio, las casillas son más altas que anchas, y el dedo sigue cayendo donde toca', (t) async {
+      final g = Partida.grande(personas: 1, semilla: 4, partes: Parte.grande(0));
+      await pon(t, (m) => app(PolvoraJuego(partida: g, memoria: m, clave: 'polvora_grande')));
+      final c = t.getSize(clave('c52'));
+      expect(c.height, greaterThan(c.width * 1.1));
+      final e = t.widget<TableroTactil>(find.byType(TableroTactil)).escena, dedo = await t.startGesture(t.getCenter(clave('c52')));
+      for (final i in [44, 36]) {
+        await dedo.moveTo(t.getCenter(clave('c$i')));
+        await t.pump(const Duration(milliseconds: 60));
+        expect(e.sobre, i);
+      }
+      await dedo.moveTo(t.getCenter(clave('c52')));
+      await t.pump(const Duration(milliseconds: 60));
+      await dedo.up();
+      await t.pumpAndSettle();
+    });
+
     testWidgets('tras tres partidas se elige ejército, y se juega con él', (t) async {
       SharedPreferences.setMockInitialValues({'polvora_grandes': 2});
       var m = await pon(t, (m) => app(PolvoraPantalla(memoria: m)));

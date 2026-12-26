@@ -1,6 +1,6 @@
 # Sobremesa
 
-Tres juegos en una app Flutter para Android e iOS. Sin cuentas y sin anuncios. El póker entre móviles va por la wifi. Los duelos de Pólvora, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
+Dos juegos en una app Flutter para Android e iOS. Sin cuentas y sin anuncios. Los duelos de Pólvora, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
 La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 ![Pantallas](docs/pantallas.png)
@@ -9,27 +9,20 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
 | **Verdant Covenant** | El mundo se rompió y tú llevas Dique, una colonia pequeña entre un canal y el mar. Hay que devolver el verde al valle, casilla a casilla, mientras una tecnológica que sobrevivió a los gobiernos ofrece hacerlo por ti y quedárselo. Personas que beben, trabajan, compran y se acuerdan de todo. Si algo falta, lo tocas y ves dónde empezó. Quien comparte un agravio se junta y te pide algo concreto. Construyes, pones normas, sacas leyes que unos quieren y otros no, abres y cierras las compuertas antes de cada riada, guardas agua y lluvia en depósitos con la sequía avisada días antes, siembras en cada campo lo que pide su tierra antes de que se agote o se ensucie, ves qué tienda se queda corta y mandas allí primero a los repartidores, ves dónde se contagia la fiebre y lo mandas limpiar, cierras el muro, levantas primero lo que más falta hace después de un ataque, mandas barcazas a los barrios que quedan fuera, pactas el río con la ciudad de arriba, comercias con tres aldeas del mar, las defiendes de los saqueadores, paras a cinco criaturas que vienen más cuanto más verde está el valle, y vives con lo que deja cada ataque: brechas con nombre y calles de luto. Los edificios cambian según lo que tienen alrededor: un taller húmedo y oscuro se llena de setas, y un mercado vacío acaba en bazar negro | 1, sin internet |
-| **Póker** | Se aprende jugando: ocho clases y consejos en plena partida. Seis tipos con fichas de mentira, mesa de fieltro y tomates que volar. Quien queda en último lugar paga prenda | 1 contra hasta cinco rivales de la app, sin internet; de 2 a 6 en un solo móvil que se pasa; o cada cual con el suyo en la misma wifi |
 
 ## Dónde se cambia cada cosa
 
 | Quiero cambiar… | Archivo |
 |---|---|
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
-| La pantalla de un juego | `lib/poquer.dart`, `lib/polvora.dart`, `dique/src` |
+| La pantalla de un juego | `lib/polvora.dart`, `dique/src` |
 | El icono de la app y la pantalla de arranque | `docs/logo.png`, y después `python3 herramientas/icono.py` |
 | La portada | `lib/portada.dart`: una rueda que se gira con el dedo. Cada juego es una línea de `_mundos`: nombre, letra, color, escena y lo que se cuenta de él |
 | Lo mínimo que puede medir una letra o un botón | `letraMinima` y `dedo` en `test/medidas.dart`. `test/recorrido_test.dart` abre las pantallas en tres tamaños y falla si algo es más pequeño o no cabe |
 | Leyes (`Ley`), terrenos, armas (`Arma`, con lo que sale cada una), cada cuántas bajas se gana una pistola (`cadaPistola`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
 | Todo lo de Verdant Covenant (la ciudad y los archivos se llaman Dique): reglas, dibujo y menús | `dique/`, con su propia [guía](dique/README.md). Después, `cd dique && npm run build`, que rehace `assets/dique/index.html` |
 | Lo que ese juego le pide al móvil: guardar, sonido, copiar y el botón de atrás | `lib/dique.dart` y `dique/src/phone.ts` |
-| Reglas, ciegas y forma de jugar de la app en el póker | `lib/poquer_reglas.dart`, y después `dart run herramientas/poquer.dart 30 texas` (o el tipo que toque) |
-| Los tipos de póker | `enum Tipo` en `lib/poquer_reglas.dart`: nombre, texto, cartas y descartes. El menú, la sala y la red los leen de ahí |
-| Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. La mesa de póker, `lib/poquer_red.dart`; el duelo de Pólvora, `lib/polvora_red.dart` |
-| Mesa, tapetes (`Mantel`), fichas y efectos del póker | `lib/poquer_mesa.dart`. Caras y cosas que se lanzan, en `assets/caras/`. Sonidos, `herramientas/sonidos_poquer.py` |
-| Clases de póker: cartas, lo que dice la maestra y lo que hay que tocar | `clases` en `lib/poquer_maestro.dart`. Las pruebas comprueban que cada clase acaba como dice |
-| Los consejos en plena partida | `aconseja` en `lib/poquer_maestro.dart`, y después `dart run herramientas/poquer.dart consejos` para ver si sirven |
-| Prendas, nivel de los rivales y duración de una partida | `lib/poquer_casa.dart`: listas de textos y números |
+| Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. El duelo de Pólvora, `lib/polvora_red.dart` |
 | Historia, personajes, combates y premios de la aventura de Pólvora | `lib/polvora_cuento.dart`: listas de textos y datos. Un combate nuevo es una `Opcion` más |
 | Qué se estrena en cada combate, cicatrices, niveles, y cuánto se adapta la app a quien juega (`tino`) | `lib/polvora_viaje.dart`, y después `dart run herramientas/polvora_aventura.dart novato` (o `normal`, `experto`) |
 | Qué entra en un duelo «Sencillo» y qué en uno «Con todo», y en qué orden se estrenan las cosas en el 8 × 8 (`estrenos`) | `Parte` en `lib/polvora_reglas.dart` |
@@ -47,17 +40,12 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Llevar piezas con el dedo, y cuánto vibra cada cosa | `TableroTactil._dedo` en `lib/polvora.dart`, y `coge`, `lleva`, `deja` y `_tacto` en `lib/polvora_escena.dart` |
 | Qué apunta el cuaderno de pruebas | `lib/polvora_cuaderno.dart` |
 | Lecciones de la escuela de cuchillo y pistas de la primera partida | `_lecciones`, `_pistas` y `_primerasGrande` en `lib/polvora.dart` |
-| Figuras del tablero de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
+| Figuras del tablero de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Cada pieza tiene su altura y su silueta (`cimas` y `miradas` dicen dónde quedan la cabeza y los ojos), y el cuchillo solo se ve en la que se elige. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
+| Cuánto más altas que anchas son las casillas | `TableroTactil.alta` en `lib/polvora.dart`. El pintor estira el suelo y no las piezas (`_derecho`) |
 | El salón, la luna y el público de Pólvora | `lib/polvora_salon.dart` |
-| Cómo anda cada pieza (`_camina`), cómo apuñala (`_apunala` y `_punaladas`), cómo remata a cámara lenta (`_remata`), cómo ataca cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` |
+| Cómo anda cada pieza (`_camina`), cómo apuñala (`_apunala` y `_punaladas`), cómo remata a cámara lenta (`_remata`), cómo ataca cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` y `herramientas/sonidos_comunes.py` |
 
 Para añadir otro juego: sus reglas, su pantalla, una escena más en `Portada` y su recorrido en `test/recorrido_test.dart`.
-
-### Cómo va una mesa de póker
-
-El móvil que abre la mesa (`Anfitrion`) reparte, lleva las reglas y escucha en el puerto 47113. Los demás (`Invitado`) mandan lo que tocan y reciben
-solo lo que su asiento puede ver (`Mesa.vista`), un JSON por línea. Las pantallas no saben cuál de los dos tienen delante: usan `Silla`.
-El póker va solo por la wifi.
 
 ### De dónde sale la profundidad de Pólvora
 
@@ -160,8 +148,6 @@ dart run herramientas/polvora.dart profundidad             # opciones por turno,
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
 dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la primera, combate a combate, quien empieza (o normal, experto)
 dart run herramientas/mazmorra.dart 160 0 0              # La mazmorra: hasta dónde llega cada tipo de jugador, por nivel (0 a 3) y por quién baja (0 a 3)
-dart run herramientas/poquer.dart                         # cuánto gana la app al póker contra varias formas de jugar
-dart run herramientas/poquer.dart consejos 65 texas        # cuánto gana quien hace siempre caso a los consejos
 ```
 
-Dibujos propios, salvo las caras y los palos del póker: Fluent Emoji de Microsoft, licencia MIT (`assets/caras/`). Letras Inter y Jersey 15, con licencia OFL (`assets/fuentes/`).
+Dibujos propios. Letras Inter y Jersey 15, con licencia OFL (`assets/fuentes/`).

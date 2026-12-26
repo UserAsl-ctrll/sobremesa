@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sobremesa/polvora_red.dart';
 import 'package:sobremesa/polvora_reglas.dart';
+import 'package:sobremesa/red.dart';
 
 import 'ayuda_red.dart';
 
@@ -117,5 +118,19 @@ void main() {
     b.dice(1);
     expect(await a.dichas.first, (1, 1));
     expect([foto(x.p), a.cola.length], [antes, 0]);
+  });
+
+  test('preguntar quién hay no ocupa sitio, y el código de cuatro letras lleva a la misma dirección', () async {
+    final (a, _) = await abre();
+    final h = await pregunta(aqui, a.enPuerto!);
+    expect([h!.nombre, h.cuantos, h.empezada], ['Ana', 1, false]);
+    final z = Random(3), mia = InternetAddress('192.168.1.7');
+    for (var n = 0; n < 3000; n++) {
+      final a = InternetAddress('192.168.${z.nextInt(256)}.${z.nextInt(256)}');
+      expect(direccionDe(codigoDe(a).toLowerCase(), mia)!.address, a.address);
+    }
+    for (final m in ['ZZZZ', 'AEIO', 'BC', '', 'BCDFG']) {
+      expect(direccionDe(m, mia), isNull);
+    }
   });
 }
