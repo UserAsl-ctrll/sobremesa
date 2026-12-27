@@ -133,6 +133,15 @@ test('lo que no arreglas lo arregla la cuadrilla, cuesta dinero y no se aprende'
   assert.equal(c.lab.got.fusible ?? 0, 0);
 });
 
+test('cada campo lleva su propio nivel: saber de cables no abre la huerta', () => {
+  const c = begin(8);
+  assert.equal(level(c.lab, 'luz'), 0);
+  assert.equal(level(c.lab, 'tierra'), 0);
+  for (let k = 0; k < 24; k++) { const t = ['ohm', 'potencia', 'serie', 'paralelo'][k % 4], o = { trial: t, seed: 200 + k, tries: 0, tip: false, lot: 0, day: 0 }; c.lab.open.push(o); hand(c, o, key(o)); }
+  assert.equal(level(c.lab, 'luz'), 1);
+  assert.equal(level(c.lab, 'tierra'), 0, 'la huerta sigue donde estaba');
+});
+
 test('la ciudad rompe cosas ella sola, sin dejar dos averías a la vez', () => {
   const c = begin(3); c.auto = true;
   let most = 0, seen = 0;

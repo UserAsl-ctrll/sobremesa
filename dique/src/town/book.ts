@@ -7,8 +7,12 @@ import { cable, mppt as topOf, panel as curve, run as solveOver, solve, type Par
 import { control, dose, warm, type Control, type Gains, type Loop } from './control.ts';
 import { next } from './rng.ts';
 
-export type Field = 'luz';
-export const FIELD: Record<Field, { name: string; text: string }> = { luz: { name: 'Electricidad', text: 'Lo que mueve el agua, la luz y las máquinas' } };
+export type Field = 'luz' | 'tierra';
+export const FIELDS: Field[] = ['luz', 'tierra'];
+export const FIELD: Record<Field, { name: string; text: string }> = {
+  luz: { name: 'Electricidad', text: 'Lo que mueve el agua, la luz y las máquinas' },
+  tierra: { name: 'Huerta', text: 'Lo que hace falta para que de esta tierra salga comida' },
+};
 
 /** Un concepto: lo que dice la ley, cómo se escribe y por qué importa aquí. `needs` son los conceptos que hay que saber antes. */
 export interface Card {
@@ -40,6 +44,15 @@ export const CARD: Record<string, Card> = {
   bobina: { id: 'bobina', field: 'luz', name: 'Bobina y diodo de rueda libre', lv: 1, needs: ['diodo', 'mosfet'], law: 'Una bobina no deja que su corriente se corte de golpe: si le quitas el paso, la tensión sube hasta donde haga falta', math: 'V = L · ΔI / Δt', why: 'Sin un diodo que le dé camino, esa punta se lleva por delante lo que haya conmutado: relés, motores y bombas' },
   adc: { id: 'adc', field: 'luz', name: 'Lo que ve el aparato', lv: 2, needs: ['divisor'], law: 'Un conversor parte su margen en pasos iguales: con doce bits y 3,3 V son 4.096 pasos de 0,8 mV, y lo que no llene ese margen se mide a trozos más gordos', math: 'paso = fondo / 2ⁿ', why: 'Una señal pequeña metida en un margen grande se mide a saltos, y entonces el sensor no distingue un palmo de agua' },
   calibracion: { id: 'calibracion', field: 'luz', name: 'Calibrar con dos puntos', lv: 2, needs: ['adc'], law: 'Dos patrones conocidos dan la recta del sensor: su pendiente y por dónde pasa. Una sonda con poca pendiente ya no mide, por mucho que marque algo', math: 'pendiente = ΔmV / Δvalor', why: 'Sin calibrar, un número con tres decimales puede estar entero equivocado, y encima parece de fiar' },
+  // ---------------------------------------------------------------- La huerta
+  agua: { id: 'agua', field: 'tierra', name: 'El agua que guarda la tierra', lv: 0, needs: [], law: 'Un suelo retiene agua entre su capacidad de campo y el punto en que la planta ya no puede sacarla. Lo de en medio es lo único que sirve, y se mide en milímetros, que son litros por metro cuadrado', math: 'útil = (CC − PM) · profundidad', why: 'Es lo que dice cada cuántos días hay que regar, y por qué en arena hay que regar poco y a menudo' },
+  sed: { id: 'sed', field: 'tierra', name: 'Lo que bebe un cultivo', lv: 0, needs: ['agua'], law: 'Lo que se evapora del suelo y lo que transpira la planta se calculan juntos: la referencia del día por el coeficiente del cultivo, que cambia según lo crecido que esté', math: 'ETc = ET0 · Kc', why: 'Regar «lo que parezca» es quedarse corto en julio y pudrir raíces en abril' },
+  abono: { id: 'abono', field: 'tierra', name: 'Lo que se lleva la cosecha', lv: 0, needs: [], law: 'Cada tonelada que sale de la huerta se lleva unos kilos de nitrógeno, fósforo y potasio. Lo que no se repone, sale del banco del suelo, y ese banco se vacía', math: 'reponer = cosecha · extracción / (riqueza · lo que se libera)', why: 'Es la diferencia entre una huerta que aguanta veinte años y una que se agota en cuatro' },
+  compost: { id: 'compost', field: 'tierra', name: 'La mezcla del montón', lv: 0, needs: ['abono'], law: 'Un montón de compost necesita unas treinta partes de carbono por cada una de nitrógeno: con más nitrógeno apesta a amoníaco y lo pierde, y con más carbono se queda frío y no se hace', math: 'C/N = carbono total / nitrógeno total', why: 'Es lo que convierte un montón de restos en abono de verdad, y gratis' },
+  dli: { id: 'dli', field: 'tierra', name: 'La luz de todo el día', lv: 1, needs: ['sed'], law: 'A una planta no le importa cuánta luz hay en un instante, sino cuánta le ha caído en todo el día, sumada', math: 'DLI = PPFD · horas · 3600 / 1.000.000', why: 'Explica por qué en diciembre una lechuga se queda parada aunque el invernadero esté caliente, y lo que cuesta de verdad suplirlo con luces' },
+  ec: { id: 'ec', field: 'tierra', name: 'Sal en el agua', lv: 1, needs: ['sed'], law: 'La conductividad mide cuánta sal lleva el agua, toda junta: no dice de qué, pero dice cuánto. Un dS/m son unos 640 mg por litro', math: 'mg/L ≈ 640 · EC', why: 'De menos, la planta pasa hambre; de más, no puede beber aunque el depósito esté lleno' },
+  alcalinidad: { id: 'alcalinidad', field: 'tierra', name: 'Por qué el pH no se queda quieto', lv: 1, needs: ['ec'], law: 'Lo que cuesta bajar el pH de un agua no lo dice su pH, sino su alcalinidad: los bicarbonatos que lleva disueltos, que se van comiendo el ácido que echas', math: 'ácido = alcalinidad (meq/L) · litros · parte que se neutraliza', why: 'Es la cuenta que convierte «echa un chorrito» en un número, y la razón de que dos aguas con el mismo pH pidan dosis muy distintas' },
+  clorosis: { id: 'clorosis', field: 'tierra', name: 'Hambre que no es falta', lv: 1, needs: ['alcalinidad'], law: 'Que un elemento esté en el suelo no quiere decir que la planta pueda cogerlo: con el pH alto el hierro se queda bloqueado, y la planta amarillea rodeada de hierro', math: 'disponible = lo que hay · lo que deja el pH', why: 'Echar más de lo que ya sobra es el error más caro y más repetido de la huerta' },
   mppt: { id: 'mppt', field: 'luz', name: 'Sacarle todo al sol', lv: 3, needs: ['panel', 'regulador'], law: 'Un panel da su máxima potencia a una tensión suya, que no es la de la batería. Un regulador sencillo lo obliga a trabajar donde mande la batería; uno de seguimiento lo deja en su punto y convierte lo que sobra en corriente', math: 'P = V · I(V), máximo en Vmp', why: 'Entre engancharlo directo y seguir su punto hay casi la quinta parte de la cosecha de sol, y en invierno más' },
   bms: { id: 'bms', field: 'luz', name: 'Cuidar las baterías', lv: 3, needs: ['bateria'], law: 'En una batería de litio la tensión casi no se mueve entre el 20 y el 90 %, así que por la tensión no se sabe lo que queda: hay que contar lo que entra y lo que sale. Y manda la celda que más suba, no la suma', math: 'carga = Ah metidos − Ah sacados', why: 'Una celda que se adelanta se carga sola hasta romperse mientras el conjunto parece estar perfecto' },
   pid: { id: 'pid', field: 'luz', name: 'Mando que se corrige solo', lv: 2, needs: ['condensador'], law: 'Tres partes: una que responde a lo que falta, otra que arregla lo que se queda corto por mucho que tarde, y otra que frena antes de llegar', math: 'u = Kp·e + Ki·∫e + Kd·de/dt', why: 'Es lo que mantiene un semillero a su temperatura, un depósito a su nivel y una solución a su pH, sin estar encima' },
@@ -116,6 +129,8 @@ const opt = (l: number[], unit: (v: number) => string) => l.map((v) => ({ v, nam
 const ohms = (v: number) => (v >= 1000 ? `${dec(v / 1000, 1)} kΩ` : `${v} Ω`);
 const amps = (v: number) => (v < 1 ? `${Math.round(v * 1000)} mA` : `${dec(v, 1)} A`);
 const mm2 = (v: number) => `${v} mm²`;
+/** Un número como se escribe aquí: con punto en los miles. */
+const big = (n: number) => Math.round(n).toLocaleString('es');
 /** Las secciones de cable que hay en el almacén, en milímetros cuadrados. */
 export const SECTION = [1.5, 2.5, 4, 6, 10, 16, 25];
 /** Mandos que se prueban al montar un reto de control, para asegurar que el problema tiene solución con números redondos. */
@@ -535,6 +550,185 @@ export const TRIAL: Record<string, Trial> = {
       };
     },
   },
+  // ---------------------------------------------------------------- La huerta
+  agua: {
+    id: 'agua', card: 'agua', lv: 0, breaks: ['farm'],
+    make: (seed) => {
+      const tipo = vary(seed, [0, 1, 2]), prof = vary(seed + 1, [20, 30, 40]), etc = vary(seed + 2, [3, 4, 5]);
+      const suelos = [{ name: 'arenoso', cc: 12, pm: 5 }, { name: 'franco', cc: 28, pm: 12 }, { name: 'arcilloso', cc: 40, pm: 25 }];
+      const su = suelos[tipo], util = ((su.cc - su.pm) / 100) * prof * 10, dias = (util * 0.5) / etc;
+      return {
+        trial: 'agua', card: 'agua', title: 'La huerta se seca entre riego y riego',
+        text: `La huerta de arriba es de suelo ${su.name}: se queda con un ${su.cc} % de agua cuando ha escurrido, y por debajo del ${su.pm} % la planta ya no puede sacarla. Las raíces llegan a ${prof} cm y el cultivo bebe ${etc} mm al día.`,
+        ask: 'Di cuánta agua útil guarda esa tierra, en litros por metro cuadrado, y cada cuántos días hay que regar si no se deja bajar de la mitad.',
+        slots: [
+          { id: 'util', name: 'Agua útil', unit: 'L/m²', of: { part: '', read: 'util' }, tol: 0.05, help: 'Un milímetro de agua es un litro por metro cuadrado. La diferencia entre los dos porcentajes, por la profundidad' },
+          { id: 'dias', name: 'Cada cuántos días regar', unit: 'días', of: { part: '', read: 'dias' }, tol: 0.08 },
+        ],
+        goals: [],
+        key: {},
+        wire: () => [],
+        calc: () => ({ util, dias }),
+        tip: `De cada ${prof} cm de tierra, solo cuenta la diferencia entre ${su.cc} y ${su.pm}. Eso en milímetros, la mitad, y repartido entre los ${etc} mm que bebe al día.`,
+        fixes: 'La huerta vuelve a aguantar entre riegos',
+      };
+    },
+  },
+  sed: {
+    id: 'sed', card: 'sed', lv: 0, breaks: ['farm'],
+    make: (seed) => {
+      const et0 = vary(seed, [4.5, 5.5, 6.5]), m2 = vary(seed + 1, [80, 120, 200]), cultivo = vary(seed + 2, [0, 1, 2]);
+      const cul = [{ name: 'lechuga', kc: 0.95 }, { name: 'tomate en plena carga', kc: 1.15 }, { name: 'maíz crecido', kc: 1.2 }][cultivo];
+      const riego = [{ v: 90, name: 'Goteo (90 % aprovechado)' }, { v: 75, name: 'Aspersión (75 %)' }, { v: 55, name: 'A manta (55 %)' }];
+      const necesita = et0 * cul.kc * m2, tope = 2500;
+      return {
+        trial: 'sed', card: 'sed', title: 'No llega el agua a la huerta',
+        text: `Hoy la referencia del valle es de ${String(et0).replace('.', ',')} mm, y hay ${m2} m² de ${cul.name}, que bebe ${String(cul.kc).replace('.', ',')} veces esa referencia. De la bomba no se pueden sacar más de ${big(tope)} litros al día para la huerta.`,
+        ask: 'Di cuántos litros al día pide la huerta y elige cómo regarla para que quepa en lo que da la bomba.',
+        slots: [
+          { id: 'litros', name: 'Lo que pide la huerta', unit: 'L/día', of: { part: '', read: 'necesita' }, tol: 0.04, help: 'Un milímetro por metro cuadrado es un litro. Multiplica la referencia por el coeficiente y por los metros' },
+          { id: 'riego', name: 'Cómo se riega', unit: '', opts: riego.map((q) => ({ v: q.v, name: q.name })) },
+        ],
+        goals: [{ k: 'gasto', max: tope, unit: 'L/día', name: 'Así hay que sacar más agua de la que da la bomba' }],
+        key: { riego: riego.find((q) => necesita / (q.v / 100) <= tope)?.v ?? 90 },
+        wire: () => [],
+        calc: (p) => ({ necesita, gasto: necesita / ((p.riego || 90) / 100) }),
+        tip: 'Lo que pide la planta es una cosa, y lo que hay que sacar del pozo es esa cantidad dividida por lo que aprovecha el sistema de riego.',
+        fixes: 'La huerta vuelve a beber lo suyo',
+      };
+    },
+  },
+  abono: {
+    id: 'abono', card: 'abono', lv: 0,
+    make: (seed) => {
+      const t = vary(seed, [1.5, 2, 3]), cultivo = vary(seed + 1, [0, 1]), cual = vary(seed + 2, [0, 1, 2]);
+      const cul = [{ name: 'tomate', n: 2.5 }, { name: 'patata', n: 3.5 }][cultivo];
+      const enmiendas = [{ v: 0, name: 'Compost (1,5 % N)', n: 1.5, libre: 35 }, { v: 1, name: 'Estiércol curado (0,6 % N)', n: 0.6, libre: 50 }, { v: 2, name: 'Gallinaza (3 % N)', n: 3, libre: 60 }];
+      const en = enmiendas[cual], saca = t * cul.n, kg = saca / ((en.n / 100) * (en.libre / 100));
+      return {
+        trial: 'abono', card: 'abono', title: 'La huerta da menos cada año',
+        text: `La parcela da ${String(t).replace('.', ',')} toneladas de ${cul.name} al año, y cada tonelada se lleva ${String(cul.n).replace('.', ',')} kg de nitrógeno. Lo único que hay para reponer es ${en.name[0].toLowerCase() + en.name.slice(1)}, del que el primer año se libera un ${en.libre} %.`,
+        ask: 'Di cuántos kilos hay que echar para reponer lo que se lleva la cosecha.',
+        slots: [{ id: 'kg', name: 'Lo que hay que echar', unit: 'kg', of: { part: '', read: 'kg' }, tol: 0.05, help: 'Primero, cuánto nitrógeno se va. Después, cuánto de lo que echas llega a estar disponible este año' }],
+        goals: [],
+        key: {},
+        wire: () => [],
+        calc: () => ({ kg, saca }),
+        tip: `Se van ${String(tidy(saca)).replace('.', ',')} kg de nitrógeno. De cada kilo que eches, solo cuenta el ${en.n} % que es nitrógeno, y de eso, el ${en.libre} % que se suelta el primer año.`,
+      };
+    },
+  },
+  compost: {
+    id: 'compost', card: 'compost', lv: 0,
+    make: (seed) => {
+      const verde = vary(seed, [200, 300, 450]), meta = vary(seed + 1, [25, 30]);
+      // Materia seca: restos verdes con mucho nitrógeno, paja con mucho carbono.
+      const V = { c: 40, n: 2.5 }, P = { c: 45, n: 0.5 };
+      // (C_v·v + C_p·p) / (N_v·v + N_p·p) = meta  →  despejando los kilos de paja.
+      const paja = (verde * (meta * V.n - V.c)) / (P.c - meta * P.n);
+      return {
+        trial: 'compost', card: 'compost', title: 'El montón apesta',
+        text: `En el montón hay ${verde} kg de restos verdes, con un ${String(V.n).replace('.', ',')} % de nitrógeno y un ${V.c} % de carbono. Huele a amoníaco, que es el nitrógeno yéndose por el aire. La paja que hay al lado lleva un ${String(P.n).replace('.', ',')} % de nitrógeno y un ${P.c} % de carbono.`,
+        ask: `Di cuánta paja hay que echarle para dejar el montón en ${meta} de carbono por cada uno de nitrógeno.`,
+        slots: [{ id: 'kg', name: 'Paja que hay que echar', unit: 'kg', of: { part: '', read: 'paja' }, tol: 0.08, help: 'Cuenta los kilos de carbono y los de nitrógeno de cada montón, no los kilos de material' }],
+        goals: [],
+        key: {},
+        wire: () => [],
+        calc: () => ({ paja, carbono: (verde * V.c) / 100, nitro: (verde * V.n) / 100 }),
+        tip: `Los ${verde} kg verdes traen ${String(tidy((verde * V.c) / 100)).replace('.', ',')} kg de carbono y ${String(tidy((verde * V.n) / 100)).replace('.', ',')} de nitrógeno. Cada kilo de paja suma ${String(P.c / 100).replace('.', ',')} de carbono y ${String(P.n / 100).replace('.', ',')} de nitrógeno: busca cuántos hacen falta para que la división dé ${meta}.`,
+      };
+    },
+  },
+  dli: {
+    id: 'dli', card: 'dli', lv: 1,
+    make: (seed) => {
+      const fuera = vary(seed, [5, 6, 8]), quiere = vary(seed + 1, [14, 17]), ppfd = vary(seed + 2, [200, 250]), m2 = vary(seed + 3, [20, 30]);
+      const falta = quiere - fuera, horas = (falta * 1e6) / (ppfd * 3600);
+      // Un LED de huerta bueno da unos 2,5 µmol por julio.
+      const watios = (ppfd * m2) / 2.5, kwh = (watios * horas) / 1000, sobra = 10;
+      const opciones = [{ v: 0, name: 'Poner luces y tirar de la batería' }, { v: 1, name: 'Plantar lo que sí sale con esa luz' }];
+      return {
+        trial: 'dli', card: 'dli', title: 'En diciembre la lechuga no crece',
+        text: `Al invernadero le entran ${fuera} mol de luz por metro cuadrado y día, y esta lechuga pide ${quiere}. Las luces dan ${ppfd} µmol por metro cuadrado y segundo sobre los ${m2} m², y gastan un vatio por cada ${String(2.5).replace('.', ',')} µmol que sueltan. En la ciudad sobran unos ${sobra} kWh al día.`,
+        ask: 'Di cuántas horas tendrían que estar encendidas y cuánta electricidad se iría en eso, y decide qué se hace.',
+        slots: [
+          { id: 'horas', name: 'Horas de luces al día', unit: 'h', of: { part: '', read: 'horas' }, tol: 0.06, help: 'DLI = µmol · segundos / un millón. Mira cuántos mol faltan y cuántos segundos hacen falta para juntarlos' },
+          { id: 'kwh', name: 'Lo que gastarían al día', unit: 'kWh', of: { part: '', read: 'kwh' }, tol: 0.06 },
+          { id: 'que', name: 'Qué se hace', unit: '', opts: opciones },
+        ],
+        goals: [{ k: 'bien', min: 1, unit: '', name: 'Con lo que gastarían, esa no es la decisión' }],
+        key: { que: kwh > sobra ? 1 : 0 },
+        wire: () => [],
+        calc: (p) => ({ horas, kwh, bien: p.que === (kwh > sobra ? 1 : 0) ? 1 : 0 }),
+        tip: `Faltan ${falta} mol al día. Cada segundo de luces aporta ${ppfd} µmol, que son ${ppfd} millonésimas de mol.`,
+      };
+    },
+  },
+  ec: {
+    id: 'ec', card: 'ec', lv: 1, breaks: ['farm'],
+    make: (seed) => {
+      const pozo = vary(seed, [0.4, 0.8, 1.2]), quiere = vary(seed + 1, [1.6, 2.4]), litros = vary(seed + 2, [500, 1000]);
+      const sube = Math.max(0, quiere - pozo), gramos = sube * 640 * (litros / 1000);
+      return {
+        trial: 'ec', card: 'ec', title: 'La solución del semillero está floja',
+        text: `El depósito tiene ${big(litros)} litros de agua del pozo, con una conductividad de ${String(pozo).replace('.', ',')} dS/m. Esta hoja quiere ${String(quiere).replace('.', ',')}. Un dS/m son unos 640 mg de sales por litro.`,
+        ask: 'Di cuántos gramos de sales hay que echar al depósito.',
+        slots: [{ id: 'g', name: 'Sales que hay que echar', unit: 'g', of: { part: '', read: 'gramos' }, tol: 0.05, help: 'Primero cuánto hay que subir la conductividad, y de ahí a miligramos por litro' }],
+        goals: [],
+        key: {},
+        wire: () => [],
+        calc: () => ({ gramos, sube }),
+        tip: `Hay que subir ${String(tidy(sube)).replace('.', ',')} dS/m. Eso son ${String(tidy(sube * 640)).replace('.', ',')} mg en cada litro, y hay ${big(litros)}.`,
+        fixes: 'El semillero vuelve a comer',
+      };
+    },
+  },
+  alcalinidad: {
+    id: 'alcalinidad', card: 'alcalinidad', lv: 1,
+    make: (seed) => {
+      const alc = vary(seed, [120, 180, 240]), litros = vary(seed + 1, [500, 1000]), parte = vary(seed + 2, [70, 80]);
+      // Alcalinidad en mg/L de carbonato cálcico: cada 50 mg son un miliequivalente.
+      const meq = (alc / 50) * litros * (parte / 100);
+      // Ácido fosfórico del 75 %, que pesa 1,58 kg el litro: cada litro da unos 12,1 equivalentes en este tramo de pH.
+      const ml = (meq / 12100) * 1000;
+      return {
+        trial: 'alcalinidad', card: 'alcalinidad', title: 'Al agua del pozo no hay quien le baje el pH',
+        text: `El depósito lleva ${big(litros)} litros del pozo. Marca pH 7,8 y el análisis dice ${alc} mg/L de alcalinidad. Echas un chorro de ácido, baja un rato y al día siguiente vuelve a estar arriba. Cada 50 mg de alcalinidad son un miliequivalente, y el ácido fosfórico del 75 % da unos 12.100 miliequivalentes por litro.`,
+        ask: `Di cuántos mililitros de ácido hacen falta para neutralizar el ${parte} % de esa alcalinidad.`,
+        slots: [{ id: 'ml', name: 'Ácido', unit: 'mL', of: { part: '', read: 'ml' }, tol: 0.05, help: 'Pasa la alcalinidad a miliequivalentes por litro, multiplica por los litros y por la parte que quieres quitar' }],
+        goals: [],
+        key: {},
+        wire: () => [],
+        calc: () => ({ ml, meq }),
+        tip: `${alc} mg/L son ${String(tidy(alc / 50)).replace('.', ',')} miliequivalentes en cada litro. Lo que se come el ácido es eso, no el pH.`,
+      };
+    },
+  },
+  clorosis: {
+    id: 'clorosis', card: 'clorosis', lv: 1, breaks: ['farm'],
+    make: (seed) => {
+      const ph = vary(seed, [7.4, 7.8, 8.1]), hierro = vary(seed + 1, [18, 25]), kg = vary(seed + 2, [4, 6]);
+      // Lo que queda disponible cae a plomo con el pH: a 6,5 casi todo, a 8 casi nada.
+      const libre = Math.max(0.5, 100 * Math.exp(-2.3 * Math.max(0, ph - 6.3)));
+      const dispo = (hierro * libre) / 100, pide = 4.5;
+      const causas = [{ v: 0, name: 'Falta hierro en el suelo' }, { v: 1, name: 'El pH lo tiene bloqueado' }, { v: 2, name: 'Falta nitrógeno' }, { v: 3, name: 'Le sobra agua' }];
+      return {
+        trial: 'clorosis', card: 'clorosis', title: 'Las hojas nuevas salen amarillas',
+        text: `Las hojas nuevas de la huerta de abajo salen amarillas con los nervios verdes; las viejas están bien. El análisis dice ${hierro} mg/kg de hierro en el suelo, que es de sobra, y pH ${String(ph).replace('.', ',')}. A ese pH solo queda disponible un ${String(tidy(libre)).replace('.', ',')} % del hierro que hay, y el cultivo necesita ${String(pide).replace('.', ',')} mg/kg disponibles.`,
+        ask: 'Di cuánto hierro puede coger de verdad la planta y de qué viene esto.',
+        slots: [
+          { id: 'd', name: 'Hierro que puede coger', unit: 'mg/kg', of: { part: '', read: 'dispo' }, tol: 0.06, help: 'De lo que hay, solo cuenta la parte que el pH deja libre' },
+          { id: 'causa', name: 'De qué viene', unit: '', opts: causas },
+        ],
+        goals: [{ k: 'bien', min: 1, unit: '', name: 'Con esos números, esa no es la razón' }],
+        key: { causa: 1 },
+        wire: () => [],
+        calc: (p) => ({ dispo, libre, bien: p.causa === 1 ? 1 : 0 }),
+        tip: 'Que las hojas amarillas sean las nuevas y no las viejas ya dice cuál es el elemento: el hierro no se mueve dentro de la planta, y el nitrógeno sí. Y el análisis dice que hierro hay.',
+        fixes: 'La huerta vuelve a sacar hojas verdes',
+      };
+    },
+  },
   mppt: {
     id: 'mppt', card: 'mppt', lv: 3, breaks: ['solar'],
     make: (seed) => {
@@ -647,11 +841,14 @@ export const TRIAL: Record<string, Trial> = {
 };
 export const TRIALS = Object.keys(TRIAL);
 
-/** Un reto del nivel que toca, que no sea de los últimos vistos. */
-export function pickTrial(seed: number, lv: number, recent: string[]): string {
-  const l = TRIALS.filter((t) => TRIAL[t].lv <= lv && !recent.includes(t));
-  const q = l.length ? l : TRIALS.filter((t) => TRIAL[t].lv <= lv);
-  return q[Math.floor(Math.abs(Math.sin(seed * 78.233) * 43758.5453) % q.length)];
+/** Qué campo trata un reto. */
+export const fieldOf = (t: string) => CARD[TRIAL[t].card].field;
+/** Un reto del nivel que toca en cada campo, que no sea de los últimos vistos. */
+export function pickTrial(seed: number, lv: (f: Field) => number, recent: string[]): string {
+  const can = (t: string) => TRIAL[t].lv <= lv(fieldOf(t));
+  const l = TRIALS.filter((t) => can(t) && !recent.includes(t));
+  const q = l.length ? l : TRIALS.filter(can);
+  return q.length ? q[Math.floor(Math.abs(Math.sin(seed * 78.233) * 43758.5453) % q.length)] : TRIALS[0];
 }
 /** Lo que marca el aparato en una pieza: la corriente, la tensión, la potencia, la temperatura de la unión o los picos de una simulación. */
 export function measure(run: ReturnType<typeof solve>, part: string, read: string, h = 0): number {

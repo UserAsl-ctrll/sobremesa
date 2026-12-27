@@ -59,9 +59,9 @@ Hay tres maneras de comprobarlo, y un reto usa una:
 | `wire` | Monta el circuito y lo resuelve en reposo (`circuit.ts`: análisis nodal, las fuentes por su equivalente de corriente, diodos a trozos, y límites de corriente, potencia, tensión y temperatura de unión) | Ohm, fusibles, cables, LED, MOSFET |
 | `sim` | Lo mismo paso a paso en el tiempo, con condensadores y bobinas, y algo que cambia por el camino | Constantes de tiempo, y la punta de tensión al cortar una bobina |
 | `ctrl` | Un lazo cerrado (`control.ts`): PID con su paso, sus topes y su anti-windup contra algo que tarda en responder | Mandos, retardo, sobredosis |
-| `calc` | Cuentas con nombre, sin circuito | Resolución de un conversor, calibrar una sonda, cosecha de sol, carga de un banco |
+| `calc` | Cuentas con nombre, sin circuito | Resolución de un conversor, calibrar una sonda, balance de riego, mezcla de un compost, hierro bloqueado por el pH |
 
-El temario está en `book.ts`: 23 conceptos de nivel 0 a 3, de la ley de Ohm a seguir el punto de máxima potencia de un panel, cada uno con su ley, su fórmula y su problema. Una ficha se da por sabida a la tercera vez seguida sin fallo ni pista, y se sube de nivel sabiendo cuatro del nivel de abajo. Si no arreglas una avería en cuatro días la arregla la cuadrilla, cuesta dinero y no se aprende nada.
+El temario está en `book.ts`, en dos campos que van por su cuenta: **electricidad**, 23 conceptos de nivel 0 a 3, de la ley de Ohm a seguir el punto de máxima potencia de un panel, y **huerta**, 8 de nivel 0 a 1, del agua que guarda un suelo a por qué una planta amarillea rodeada de hierro. Cada ficha trae su ley, su fórmula y su problema; cada uno con su ley, su fórmula y su problema. Una ficha se da por sabida a la tercera vez seguida sin fallo ni pista, y se sube de nivel sabiendo cuatro del nivel de abajo. Si no arreglas una avería en cuatro días la arregla la cuadrilla, cuesta dinero y no se aprende nada.
 
 **Lo que siempre se cumple**, y se prueba en `test/town.test.ts`: no se crea ni se pierde una moneda; no hay vehículo sin carga, dueño y destino; sin nadie que mande no se prospera; haciendo solo lo que dice la frase de arriba se llega a aldea; una ley sale si junta once asientos; una promesa rota se recuerda; ningún bando desaparece.
 

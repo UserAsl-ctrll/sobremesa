@@ -1,5 +1,5 @@
 /** El cuaderno en pantalla: lo que se ha roto, lo que hay que decidir y lo que ha dicho el solucionador. Aquí no se corrige nada: eso es de `town/lab.ts`. */
-import { CARD, CARDS, TRIAL, type Case, type Slot } from '../town/book.ts';
+import { CARD, CARDS, FIELD, FIELDS, TRIAL, type Case, type Field, type Slot } from '../town/book.ts';
 import { caseOf, level, master, options, type Lab, type Mark, type Open } from '../town/lab.ts';
 import { type Control } from '../town/control.ts';
 import { get, type City } from '../town/city.ts';
@@ -29,14 +29,19 @@ function curve(c: Control, unit: string): string {
 <p class="small">De ${String(Math.round(lo * 10) / 10).replace('.', ',')} a ${String(Math.round(hi * 10) / 10).replace('.', ',')} ${esc(unit)} en ${mins} minutos. La franja es lo que se pedía; la línea de abajo, lo que manda a la estufa.</p>`;
 }
 
-/** Las fichas que ya sabes y las que te quedan. */
+/** Las fichas que ya sabes y las que te quedan, campo por campo. */
 export function shelf(l: Lab): string {
-  const lv = level(l), got = CARDS.filter((k) => master(l, k));
-  const rows = CARDS.filter((k) => CARD[k].lv <= lv || master(l, k)).map((k) => {
-    const d = CARD[k], n = l.got[k] ?? 0, yes = master(l, d.id);
-    return `<li class="${yes ? 'yes' : ''}"><div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? esc(d.math) : `${n} de 3`}</em></li>`;
-  });
-  return part(`Lo que sabes: ${got.length} de ${CARDS.length}`, `<ul class="fichas">${rows.join('')}</ul>${lv === 0 ? '<p class="small">Con cuatro fichas del nivel 0 se abre el nivel 1.</p>' : ''}`);
+  const got = CARDS.filter((k) => master(l, k));
+  const uno = (f: Field) => {
+    const lv = level(l, f);
+    const rows = CARDS.filter((k) => CARD[k].field === f && (CARD[k].lv <= lv || master(l, k))).map((k) => {
+      const d = CARD[k], n = l.got[k] ?? 0, yes = master(l, d.id);
+      return `<li class="${yes ? 'yes' : ''}"><div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? esc(d.math) : `${n} de 3`}</em></li>`;
+    });
+    const mios = CARDS.filter((k) => CARD[k].field === f);
+    return part(`${FIELD[f].name}: ${got.filter((k) => CARD[k].field === f).length} de ${mios.length}`, `<p class="small">${esc(FIELD[f].text)}. Nivel ${lv}${lv < 3 ? `, y con cuatro fichas más se abre el ${lv + 1}` : ''}.</p><ul class="fichas">${rows.join('')}</ul>`);
+  };
+  return FIELDS.map(uno).join('');
 }
 
 /** Un problema abierto: lo que pasa, lo que se pide y lo que llevas puesto. */
@@ -50,7 +55,7 @@ export function job(c: City, o: Open, ans: Record<string, number>, typed: Record
   };
   const said = cs.slots.every((s) => Number.isFinite(ans[s.id]));
   return `${head(cs.title, l ? 'Está parado hasta que lo arregles' : `Práctica: ${d.name.toLowerCase()}`)}
-${part('', `<p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>`)}
+${part('', `<p class="small">${esc(FIELD[d.field].name)}, nivel ${d.lv}</p><p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>`)}
 ${part('', cs.slots.map(row).join(''))}
 ${mark ? part(mark.status === 'bien' ? 'Funciona' : mark.status === 'falta' ? 'Faltan datos' : 'No sale', `${mark.ctrl ? curve(mark.ctrl, cs.ctrl?.unit ?? '') : ''}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join('') || '<li>Todo dentro de sus límites</li>'}</ul>${mark.status === 'bien' ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : ''}`) : ''}
 ${part('', `${button('check', said ? 'Comprobar' : 'Faltan datos', { kind: 'main', off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button('tip', 'Dame una pista', {})}`)}`;
@@ -59,7 +64,7 @@ ${part('', `${button('check', said ? 'Comprobar' : 'Faltan datos', { kind: 'main
 /** El cuaderno cuando no hay nada abierto. */
 export function lab(c: City): string {
   const l = c.lab, hurt = l.open.filter((o) => o.lot);
-  return `${head('Cuaderno', `Electricidad, nivel ${level(l)}`)}
+  return `${head('Cuaderno', FIELDS.map((f) => `${FIELD[f].name.toLowerCase()}, nivel ${level(l, f)}`).join(' · '))}
 ${hurt.length ? part('Parado ahora mismo', hurt.map((o) => button('lab', `<b>${esc(caseOf(o).title)}</b><small>${esc(CARD[TRIAL[o.trial].card].name)}</small>`, { v: String(l.open.indexOf(o)), kind: 'main' })).join('')) : part('', '<p>No hay nada roto. Se aprende igual: pide un problema y resuélvelo antes de que haga falta.</p>')}
 ${part('', button('train', 'Un problema para practicar', hurt.length ? {} : { kind: 'main' }))}
 ${shelf(l)}`;

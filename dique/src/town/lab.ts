@@ -5,7 +5,7 @@
  */
 import { run as overTime, solve, type Part, type Run } from './circuit.ts';
 import { control, type Control } from './control.ts';
-import { CARD, CARDS, TRIAL, measure, measureCtrl, pickTrial, tidy, type Case, type Goal, type Slot } from './book.ts';
+import { CARD, CARDS, FIELDS, TRIAL, fieldOf, measure, measureCtrl, pickTrial, tidy, type Case, type Field, type Goal, type Slot } from './book.ts';
 import { next } from './rng.ts';
 import { buy, dayOf, earn, get, say, type City, type Lot } from './city.ts';
 
@@ -31,13 +31,15 @@ export const SABE = 3;
 export const freshLab = (): Lab => ({ open: [], got: {}, flop: {}, seen: [] });
 export const master = (l: Lab, card: string) => (l.got[card] ?? 0) >= SABE;
 export const learned = (l: Lab) => CARDS.filter((k) => master(l, k));
-/** Se sube de nivel sabiendo cuatro conceptos del nivel de abajo: lo justo para que lo siguiente tenga sentido. */
-export function level(l: Lab): number {
-  const got = learned(l);
+/** Se sube de nivel sabiendo cuatro conceptos del nivel de abajo, y cada campo va por su cuenta: saber de cables no enseña a regar. */
+export function level(l: Lab, f: Field = 'luz'): number {
+  const got = learned(l).filter((k) => CARD[k].field === f);
   let lv = 0;
   while (lv < 3 && got.filter((k) => CARD[k].lv === lv).length >= 4) lv++;
   return lv;
 }
+/** El nivel de cada campo, para elegir qué problemas pueden salir. */
+export const levels = (l: Lab) => (f: Field) => level(l, f);
 /** Montar un reto cuesta: algunos buscan su propia solución probando. Como un reto con la misma semilla siempre sale igual, se guarda hecho. */
 const made = new Map<string, Case>();
 export function caseOf(o: Open): Case {
@@ -110,7 +112,7 @@ export function grade(cs: Case, pick: Record<string, number>): Mark {
 
 // ---------------------------------------------------------------- Lo que pasa en la ciudad
 /** Lo que puede pararse, y lo que se nota cuando se para. */
-const BREAKS: Record<string, string> = { pump: 'La bomba del río se ha parado', solar: 'Las placas han dejado de dar', battery: 'Las baterías no cargan', turbine: 'El aerogenerador se ha parado', wheel: 'La noria se ha parado', repair: 'La casa de arreglos se ha quedado sin corriente' };
+const BREAKS: Record<string, string> = { pump: 'La bomba del río se ha parado', solar: 'Las placas han dejado de dar', battery: 'Las baterías no cargan', turbine: 'El aerogenerador se ha parado', wheel: 'La noria se ha parado', repair: 'La casa de arreglos se ha quedado sin corriente', farm: 'Una huerta se ha echado a perder' };
 export const broken = (c: City) => c.lots.filter((l) => l.off);
 export const openOf = (c: City, l: Lot) => c.lab.open.find((o) => o.lot === l.id);
 
@@ -120,20 +122,22 @@ export function breakdown(c: City) {
   if (lab.open.some((o) => o.lot) || day < 3) return;
   const kinds = Object.keys(BREAKS);
   const could = c.lots.filter((l) => kinds.includes(l.kind) && l.lv && !l.off);
-  if (!could.length || next(c) > 0.1 + could.length * 0.015) return;
+  // Cuanto más hay montado, más hay que se puede estropear, pero sin pasar de una avería cada cuatro días.
+  if (!could.length || next(c) > Math.min(0.25, 0.1 + could.length * 0.015)) return;
   const lot = could[Math.floor(next(c) * could.length)];
-  const fits = Object.keys(TRIAL).filter((t) => TRIAL[t].breaks?.includes(lot.kind) && TRIAL[t].lv <= level(lab));
+  const fits = Object.keys(TRIAL).filter((t) => TRIAL[t].breaks?.includes(lot.kind) && TRIAL[t].lv <= level(lab, fieldOf(t)));
   if (!fits.length) return;
-  const trial = fits.includes(pickTrial(c.tick, level(lab), lab.seen)) ? pickTrial(c.tick, level(lab), lab.seen) : fits[Math.floor(next(c) * fits.length)];
+  const sorteo = pickTrial(c.tick, levels(lab), lab.seen);
+  const trial = fits.includes(sorteo) ? sorteo : fits[Math.floor(next(c) * fits.length)];
   lot.off = true;
   lab.open.push({ trial, seed: Math.floor(next(c) * 9999), tries: 0, tip: false, lot: lot.id, day });
   say(c, `${BREAKS[lot.kind]}. Te toca a ti`, 'bad', lot);
 }
 /** Un problema para practicar, sin que nada se haya roto. Vuelve antes lo que más se falla. */
 export function practice(c: City): Open {
-  const lab = c.lab, weak = CARDS.filter((k) => (lab.flop[k] ?? 0) > (lab.got[k] ?? 0) && CARD[k].lv <= level(lab));
+  const lab = c.lab, weak = CARDS.filter((k) => (lab.flop[k] ?? 0) > (lab.got[k] ?? 0) && CARD[k].lv <= level(lab, CARD[k].field));
   const from = weak.length && next(c) < 0.6 ? Object.keys(TRIAL).filter((t) => weak.includes(TRIAL[t].card) && !lab.seen.includes(t)) : [];
-  const trial = from.length ? from[Math.floor(next(c) * from.length)] : pickTrial(c.tick + lab.seen.length, level(lab), lab.seen);
+  const trial = from.length ? from[Math.floor(next(c) * from.length)] : pickTrial(c.tick + lab.seen.length, levels(lab), lab.seen);
   const o: Open = { trial, seed: Math.floor(next(c) * 9999), tries: 0, tip: false, lot: 0, day: dayOf(c) };
   lab.open.push(o);
   return o;

@@ -576,6 +576,11 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var dose = (litres, strength, drift) => (y, u) => -u * strength / litres / (1 + Math.abs(y - 7) * 0.35) + drift;
 
   // src/town/book.ts
+  var FIELDS = ["luz", "tierra"];
+  var FIELD = {
+    luz: { name: "Electricidad", text: "Lo que mueve el agua, la luz y las máquinas" },
+    tierra: { name: "Huerta", text: "Lo que hace falta para que de esta tierra salga comida" }
+  };
   var CARD = {
     ohm: { id: "ohm", field: "luz", name: "Ley de Ohm", lv: 0, needs: [], law: "La corriente que pasa es la tensión dividida por la resistencia", math: "I = V / R", why: "Con esto sabes si por un cable van dos amperios o doscientos, antes de enchufarlo" },
     potencia: { id: "potencia", field: "luz", name: "Potencia", lv: 0, needs: ["ohm"], law: "La potencia es la tensión por la corriente, y lo que se disipa en una resistencia es la corriente al cuadrado por ella", math: "P = V · I = I² · R", why: "La potencia es lo que calienta. Casi todo lo que se quema, se quema por aquí" },
@@ -595,6 +600,15 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     bobina: { id: "bobina", field: "luz", name: "Bobina y diodo de rueda libre", lv: 1, needs: ["diodo", "mosfet"], law: "Una bobina no deja que su corriente se corte de golpe: si le quitas el paso, la tensión sube hasta donde haga falta", math: "V = L · ΔI / Δt", why: "Sin un diodo que le dé camino, esa punta se lleva por delante lo que haya conmutado: relés, motores y bombas" },
     adc: { id: "adc", field: "luz", name: "Lo que ve el aparato", lv: 2, needs: ["divisor"], law: "Un conversor parte su margen en pasos iguales: con doce bits y 3,3 V son 4.096 pasos de 0,8 mV, y lo que no llene ese margen se mide a trozos más gordos", math: "paso = fondo / 2ⁿ", why: "Una señal pequeña metida en un margen grande se mide a saltos, y entonces el sensor no distingue un palmo de agua" },
     calibracion: { id: "calibracion", field: "luz", name: "Calibrar con dos puntos", lv: 2, needs: ["adc"], law: "Dos patrones conocidos dan la recta del sensor: su pendiente y por dónde pasa. Una sonda con poca pendiente ya no mide, por mucho que marque algo", math: "pendiente = ΔmV / Δvalor", why: "Sin calibrar, un número con tres decimales puede estar entero equivocado, y encima parece de fiar" },
+    // ---------------------------------------------------------------- La huerta
+    agua: { id: "agua", field: "tierra", name: "El agua que guarda la tierra", lv: 0, needs: [], law: "Un suelo retiene agua entre su capacidad de campo y el punto en que la planta ya no puede sacarla. Lo de en medio es lo único que sirve, y se mide en milímetros, que son litros por metro cuadrado", math: "útil = (CC − PM) · profundidad", why: "Es lo que dice cada cuántos días hay que regar, y por qué en arena hay que regar poco y a menudo" },
+    sed: { id: "sed", field: "tierra", name: "Lo que bebe un cultivo", lv: 0, needs: ["agua"], law: "Lo que se evapora del suelo y lo que transpira la planta se calculan juntos: la referencia del día por el coeficiente del cultivo, que cambia según lo crecido que esté", math: "ETc = ET0 · Kc", why: "Regar «lo que parezca» es quedarse corto en julio y pudrir raíces en abril" },
+    abono: { id: "abono", field: "tierra", name: "Lo que se lleva la cosecha", lv: 0, needs: [], law: "Cada tonelada que sale de la huerta se lleva unos kilos de nitrógeno, fósforo y potasio. Lo que no se repone, sale del banco del suelo, y ese banco se vacía", math: "reponer = cosecha · extracción / (riqueza · lo que se libera)", why: "Es la diferencia entre una huerta que aguanta veinte años y una que se agota en cuatro" },
+    compost: { id: "compost", field: "tierra", name: "La mezcla del montón", lv: 0, needs: ["abono"], law: "Un montón de compost necesita unas treinta partes de carbono por cada una de nitrógeno: con más nitrógeno apesta a amoníaco y lo pierde, y con más carbono se queda frío y no se hace", math: "C/N = carbono total / nitrógeno total", why: "Es lo que convierte un montón de restos en abono de verdad, y gratis" },
+    dli: { id: "dli", field: "tierra", name: "La luz de todo el día", lv: 1, needs: ["sed"], law: "A una planta no le importa cuánta luz hay en un instante, sino cuánta le ha caído en todo el día, sumada", math: "DLI = PPFD · horas · 3600 / 1.000.000", why: "Explica por qué en diciembre una lechuga se queda parada aunque el invernadero esté caliente, y lo que cuesta de verdad suplirlo con luces" },
+    ec: { id: "ec", field: "tierra", name: "Sal en el agua", lv: 1, needs: ["sed"], law: "La conductividad mide cuánta sal lleva el agua, toda junta: no dice de qué, pero dice cuánto. Un dS/m son unos 640 mg por litro", math: "mg/L ≈ 640 · EC", why: "De menos, la planta pasa hambre; de más, no puede beber aunque el depósito esté lleno" },
+    alcalinidad: { id: "alcalinidad", field: "tierra", name: "Por qué el pH no se queda quieto", lv: 1, needs: ["ec"], law: "Lo que cuesta bajar el pH de un agua no lo dice su pH, sino su alcalinidad: los bicarbonatos que lleva disueltos, que se van comiendo el ácido que echas", math: "ácido = alcalinidad (meq/L) · litros · parte que se neutraliza", why: "Es la cuenta que convierte «echa un chorrito» en un número, y la razón de que dos aguas con el mismo pH pidan dosis muy distintas" },
+    clorosis: { id: "clorosis", field: "tierra", name: "Hambre que no es falta", lv: 1, needs: ["alcalinidad"], law: "Que un elemento esté en el suelo no quiere decir que la planta pueda cogerlo: con el pH alto el hierro se queda bloqueado, y la planta amarillea rodeada de hierro", math: "disponible = lo que hay · lo que deja el pH", why: "Echar más de lo que ya sobra es el error más caro y más repetido de la huerta" },
     mppt: { id: "mppt", field: "luz", name: "Sacarle todo al sol", lv: 3, needs: ["panel", "regulador"], law: "Un panel da su máxima potencia a una tensión suya, que no es la de la batería. Un regulador sencillo lo obliga a trabajar donde mande la batería; uno de seguimiento lo deja en su punto y convierte lo que sobra en corriente", math: "P = V · I(V), máximo en Vmp", why: "Entre engancharlo directo y seguir su punto hay casi la quinta parte de la cosecha de sol, y en invierno más" },
     bms: { id: "bms", field: "luz", name: "Cuidar las baterías", lv: 3, needs: ["bateria"], law: "En una batería de litio la tensión casi no se mueve entre el 20 y el 90 %, así que por la tensión no se sabe lo que queda: hay que contar lo que entra y lo que sale. Y manda la celda que más suba, no la suma", math: "carga = Ah metidos − Ah sacados", why: "Una celda que se adelanta se carga sola hasta romperse mientras el conjunto parece estar perfecto" },
     pid: { id: "pid", field: "luz", name: "Mando que se corrige solo", lv: 2, needs: ["condensador"], law: "Tres partes: una que responde a lo que falta, otra que arregla lo que se queda corto por mucho que tarde, y otra que frena antes de llegar", math: "u = Kp·e + Ki·∫e + Kd·de/dt", why: "Es lo que mantiene un semillero a su temperatura, un depósito a su nivel y una solución a su pH, sin estar encima" },
@@ -609,6 +623,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var ohms = (v2) => v2 >= 1e3 ? `${dec(v2 / 1e3, 1)} kΩ` : `${v2} Ω`;
   var amps = (v2) => v2 < 1 ? `${Math.round(v2 * 1e3)} mA` : `${dec(v2, 1)} A`;
   var mm2 = (v2) => `${v2} mm²`;
+  var big = (n) => Math.round(n).toLocaleString("es");
   var SECTION = [1.5, 2.5, 4, 6, 10, 16, 25];
   var GAINS = [[0.5, 2e-3], [1, 4e-3], [2, 0.01], [3, 0.01], [1, 2e-3], [0.5, 5e-3], [5, 0.02], [1, 0], [2, 4e-3], [3, 4e-3], [5, 0.01], [2, 2e-3], [4, 0.02], [1.5, 6e-3], [8, 0.03], [0.8, 3e-3]];
   var TRIAL = {
@@ -1122,6 +1137,216 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         };
       }
     },
+    // ---------------------------------------------------------------- La huerta
+    agua: {
+      id: "agua",
+      card: "agua",
+      lv: 0,
+      breaks: ["farm"],
+      make: (seed) => {
+        const tipo = vary(seed, [0, 1, 2]), prof = vary(seed + 1, [20, 30, 40]), etc = vary(seed + 2, [3, 4, 5]);
+        const suelos = [{ name: "arenoso", cc: 12, pm: 5 }, { name: "franco", cc: 28, pm: 12 }, { name: "arcilloso", cc: 40, pm: 25 }];
+        const su = suelos[tipo], util = (su.cc - su.pm) / 100 * prof * 10, dias = util * 0.5 / etc;
+        return {
+          trial: "agua",
+          card: "agua",
+          title: "La huerta se seca entre riego y riego",
+          text: `La huerta de arriba es de suelo ${su.name}: se queda con un ${su.cc} % de agua cuando ha escurrido, y por debajo del ${su.pm} % la planta ya no puede sacarla. Las raíces llegan a ${prof} cm y el cultivo bebe ${etc} mm al día.`,
+          ask: "Di cuánta agua útil guarda esa tierra, en litros por metro cuadrado, y cada cuántos días hay que regar si no se deja bajar de la mitad.",
+          slots: [
+            { id: "util", name: "Agua útil", unit: "L/m²", of: { part: "", read: "util" }, tol: 0.05, help: "Un milímetro de agua es un litro por metro cuadrado. La diferencia entre los dos porcentajes, por la profundidad" },
+            { id: "dias", name: "Cada cuántos días regar", unit: "días", of: { part: "", read: "dias" }, tol: 0.08 }
+          ],
+          goals: [],
+          key: {},
+          wire: () => [],
+          calc: () => ({ util, dias }),
+          tip: `De cada ${prof} cm de tierra, solo cuenta la diferencia entre ${su.cc} y ${su.pm}. Eso en milímetros, la mitad, y repartido entre los ${etc} mm que bebe al día.`,
+          fixes: "La huerta vuelve a aguantar entre riegos"
+        };
+      }
+    },
+    sed: {
+      id: "sed",
+      card: "sed",
+      lv: 0,
+      breaks: ["farm"],
+      make: (seed) => {
+        var _a2, _b2;
+        const et0 = vary(seed, [4.5, 5.5, 6.5]), m2 = vary(seed + 1, [80, 120, 200]), cultivo = vary(seed + 2, [0, 1, 2]);
+        const cul = [{ name: "lechuga", kc: 0.95 }, { name: "tomate en plena carga", kc: 1.15 }, { name: "maíz crecido", kc: 1.2 }][cultivo];
+        const riego = [{ v: 90, name: "Goteo (90 % aprovechado)" }, { v: 75, name: "Aspersión (75 %)" }, { v: 55, name: "A manta (55 %)" }];
+        const necesita = et0 * cul.kc * m2, tope = 2500;
+        return {
+          trial: "sed",
+          card: "sed",
+          title: "No llega el agua a la huerta",
+          text: `Hoy la referencia del valle es de ${String(et0).replace(".", ",")} mm, y hay ${m2} m² de ${cul.name}, que bebe ${String(cul.kc).replace(".", ",")} veces esa referencia. De la bomba no se pueden sacar más de ${big(tope)} litros al día para la huerta.`,
+          ask: "Di cuántos litros al día pide la huerta y elige cómo regarla para que quepa en lo que da la bomba.",
+          slots: [
+            { id: "litros", name: "Lo que pide la huerta", unit: "L/día", of: { part: "", read: "necesita" }, tol: 0.04, help: "Un milímetro por metro cuadrado es un litro. Multiplica la referencia por el coeficiente y por los metros" },
+            { id: "riego", name: "Cómo se riega", unit: "", opts: riego.map((q) => ({ v: q.v, name: q.name })) }
+          ],
+          goals: [{ k: "gasto", max: tope, unit: "L/día", name: "Así hay que sacar más agua de la que da la bomba" }],
+          key: { riego: (_b2 = (_a2 = riego.find((q) => necesita / (q.v / 100) <= tope)) == null ? void 0 : _a2.v) != null ? _b2 : 90 },
+          wire: () => [],
+          calc: (p) => ({ necesita, gasto: necesita / ((p.riego || 90) / 100) }),
+          tip: "Lo que pide la planta es una cosa, y lo que hay que sacar del pozo es esa cantidad dividida por lo que aprovecha el sistema de riego.",
+          fixes: "La huerta vuelve a beber lo suyo"
+        };
+      }
+    },
+    abono: {
+      id: "abono",
+      card: "abono",
+      lv: 0,
+      make: (seed) => {
+        const t = vary(seed, [1.5, 2, 3]), cultivo = vary(seed + 1, [0, 1]), cual = vary(seed + 2, [0, 1, 2]);
+        const cul = [{ name: "tomate", n: 2.5 }, { name: "patata", n: 3.5 }][cultivo];
+        const enmiendas = [{ v: 0, name: "Compost (1,5 % N)", n: 1.5, libre: 35 }, { v: 1, name: "Estiércol curado (0,6 % N)", n: 0.6, libre: 50 }, { v: 2, name: "Gallinaza (3 % N)", n: 3, libre: 60 }];
+        const en = enmiendas[cual], saca = t * cul.n, kg = saca / (en.n / 100 * (en.libre / 100));
+        return {
+          trial: "abono",
+          card: "abono",
+          title: "La huerta da menos cada año",
+          text: `La parcela da ${String(t).replace(".", ",")} toneladas de ${cul.name} al año, y cada tonelada se lleva ${String(cul.n).replace(".", ",")} kg de nitrógeno. Lo único que hay para reponer es ${en.name[0].toLowerCase() + en.name.slice(1)}, del que el primer año se libera un ${en.libre} %.`,
+          ask: "Di cuántos kilos hay que echar para reponer lo que se lleva la cosecha.",
+          slots: [{ id: "kg", name: "Lo que hay que echar", unit: "kg", of: { part: "", read: "kg" }, tol: 0.05, help: "Primero, cuánto nitrógeno se va. Después, cuánto de lo que echas llega a estar disponible este año" }],
+          goals: [],
+          key: {},
+          wire: () => [],
+          calc: () => ({ kg, saca }),
+          tip: `Se van ${String(tidy(saca)).replace(".", ",")} kg de nitrógeno. De cada kilo que eches, solo cuenta el ${en.n} % que es nitrógeno, y de eso, el ${en.libre} % que se suelta el primer año.`
+        };
+      }
+    },
+    compost: {
+      id: "compost",
+      card: "compost",
+      lv: 0,
+      make: (seed) => {
+        const verde = vary(seed, [200, 300, 450]), meta = vary(seed + 1, [25, 30]);
+        const V = { c: 40, n: 2.5 }, P = { c: 45, n: 0.5 };
+        const paja = verde * (meta * V.n - V.c) / (P.c - meta * P.n);
+        return {
+          trial: "compost",
+          card: "compost",
+          title: "El montón apesta",
+          text: `En el montón hay ${verde} kg de restos verdes, con un ${String(V.n).replace(".", ",")} % de nitrógeno y un ${V.c} % de carbono. Huele a amoníaco, que es el nitrógeno yéndose por el aire. La paja que hay al lado lleva un ${String(P.n).replace(".", ",")} % de nitrógeno y un ${P.c} % de carbono.`,
+          ask: `Di cuánta paja hay que echarle para dejar el montón en ${meta} de carbono por cada uno de nitrógeno.`,
+          slots: [{ id: "kg", name: "Paja que hay que echar", unit: "kg", of: { part: "", read: "paja" }, tol: 0.08, help: "Cuenta los kilos de carbono y los de nitrógeno de cada montón, no los kilos de material" }],
+          goals: [],
+          key: {},
+          wire: () => [],
+          calc: () => ({ paja, carbono: verde * V.c / 100, nitro: verde * V.n / 100 }),
+          tip: `Los ${verde} kg verdes traen ${String(tidy(verde * V.c / 100)).replace(".", ",")} kg de carbono y ${String(tidy(verde * V.n / 100)).replace(".", ",")} de nitrógeno. Cada kilo de paja suma ${String(P.c / 100).replace(".", ",")} de carbono y ${String(P.n / 100).replace(".", ",")} de nitrógeno: busca cuántos hacen falta para que la división dé ${meta}.`
+        };
+      }
+    },
+    dli: {
+      id: "dli",
+      card: "dli",
+      lv: 1,
+      make: (seed) => {
+        const fuera = vary(seed, [5, 6, 8]), quiere = vary(seed + 1, [14, 17]), ppfd = vary(seed + 2, [200, 250]), m2 = vary(seed + 3, [20, 30]);
+        const falta = quiere - fuera, horas = falta * 1e6 / (ppfd * 3600);
+        const watios = ppfd * m2 / 2.5, kwh = watios * horas / 1e3, sobra = 10;
+        const opciones = [{ v: 0, name: "Poner luces y tirar de la batería" }, { v: 1, name: "Plantar lo que sí sale con esa luz" }];
+        return {
+          trial: "dli",
+          card: "dli",
+          title: "En diciembre la lechuga no crece",
+          text: `Al invernadero le entran ${fuera} mol de luz por metro cuadrado y día, y esta lechuga pide ${quiere}. Las luces dan ${ppfd} µmol por metro cuadrado y segundo sobre los ${m2} m², y gastan un vatio por cada ${String(2.5).replace(".", ",")} µmol que sueltan. En la ciudad sobran unos ${sobra} kWh al día.`,
+          ask: "Di cuántas horas tendrían que estar encendidas y cuánta electricidad se iría en eso, y decide qué se hace.",
+          slots: [
+            { id: "horas", name: "Horas de luces al día", unit: "h", of: { part: "", read: "horas" }, tol: 0.06, help: "DLI = µmol · segundos / un millón. Mira cuántos mol faltan y cuántos segundos hacen falta para juntarlos" },
+            { id: "kwh", name: "Lo que gastarían al día", unit: "kWh", of: { part: "", read: "kwh" }, tol: 0.06 },
+            { id: "que", name: "Qué se hace", unit: "", opts: opciones }
+          ],
+          goals: [{ k: "bien", min: 1, unit: "", name: "Con lo que gastarían, esa no es la decisión" }],
+          key: { que: kwh > sobra ? 1 : 0 },
+          wire: () => [],
+          calc: (p) => ({ horas, kwh, bien: p.que === (kwh > sobra ? 1 : 0) ? 1 : 0 }),
+          tip: `Faltan ${falta} mol al día. Cada segundo de luces aporta ${ppfd} µmol, que son ${ppfd} millonésimas de mol.`
+        };
+      }
+    },
+    ec: {
+      id: "ec",
+      card: "ec",
+      lv: 1,
+      breaks: ["farm"],
+      make: (seed) => {
+        const pozo = vary(seed, [0.4, 0.8, 1.2]), quiere = vary(seed + 1, [1.6, 2.4]), litros = vary(seed + 2, [500, 1e3]);
+        const sube = Math.max(0, quiere - pozo), gramos = sube * 640 * (litros / 1e3);
+        return {
+          trial: "ec",
+          card: "ec",
+          title: "La solución del semillero está floja",
+          text: `El depósito tiene ${big(litros)} litros de agua del pozo, con una conductividad de ${String(pozo).replace(".", ",")} dS/m. Esta hoja quiere ${String(quiere).replace(".", ",")}. Un dS/m son unos 640 mg de sales por litro.`,
+          ask: "Di cuántos gramos de sales hay que echar al depósito.",
+          slots: [{ id: "g", name: "Sales que hay que echar", unit: "g", of: { part: "", read: "gramos" }, tol: 0.05, help: "Primero cuánto hay que subir la conductividad, y de ahí a miligramos por litro" }],
+          goals: [],
+          key: {},
+          wire: () => [],
+          calc: () => ({ gramos, sube }),
+          tip: `Hay que subir ${String(tidy(sube)).replace(".", ",")} dS/m. Eso son ${String(tidy(sube * 640)).replace(".", ",")} mg en cada litro, y hay ${big(litros)}.`,
+          fixes: "El semillero vuelve a comer"
+        };
+      }
+    },
+    alcalinidad: {
+      id: "alcalinidad",
+      card: "alcalinidad",
+      lv: 1,
+      make: (seed) => {
+        const alc = vary(seed, [120, 180, 240]), litros = vary(seed + 1, [500, 1e3]), parte = vary(seed + 2, [70, 80]);
+        const meq = alc / 50 * litros * (parte / 100);
+        const ml = meq / 12100 * 1e3;
+        return {
+          trial: "alcalinidad",
+          card: "alcalinidad",
+          title: "Al agua del pozo no hay quien le baje el pH",
+          text: `El depósito lleva ${big(litros)} litros del pozo. Marca pH 7,8 y el análisis dice ${alc} mg/L de alcalinidad. Echas un chorro de ácido, baja un rato y al día siguiente vuelve a estar arriba. Cada 50 mg de alcalinidad son un miliequivalente, y el ácido fosfórico del 75 % da unos 12.100 miliequivalentes por litro.`,
+          ask: `Di cuántos mililitros de ácido hacen falta para neutralizar el ${parte} % de esa alcalinidad.`,
+          slots: [{ id: "ml", name: "Ácido", unit: "mL", of: { part: "", read: "ml" }, tol: 0.05, help: "Pasa la alcalinidad a miliequivalentes por litro, multiplica por los litros y por la parte que quieres quitar" }],
+          goals: [],
+          key: {},
+          wire: () => [],
+          calc: () => ({ ml, meq }),
+          tip: `${alc} mg/L son ${String(tidy(alc / 50)).replace(".", ",")} miliequivalentes en cada litro. Lo que se come el ácido es eso, no el pH.`
+        };
+      }
+    },
+    clorosis: {
+      id: "clorosis",
+      card: "clorosis",
+      lv: 1,
+      breaks: ["farm"],
+      make: (seed) => {
+        const ph = vary(seed, [7.4, 7.8, 8.1]), hierro = vary(seed + 1, [18, 25]), kg = vary(seed + 2, [4, 6]);
+        const libre = Math.max(0.5, 100 * Math.exp(-2.3 * Math.max(0, ph - 6.3)));
+        const dispo = hierro * libre / 100, pide = 4.5;
+        const causas = [{ v: 0, name: "Falta hierro en el suelo" }, { v: 1, name: "El pH lo tiene bloqueado" }, { v: 2, name: "Falta nitrógeno" }, { v: 3, name: "Le sobra agua" }];
+        return {
+          trial: "clorosis",
+          card: "clorosis",
+          title: "Las hojas nuevas salen amarillas",
+          text: `Las hojas nuevas de la huerta de abajo salen amarillas con los nervios verdes; las viejas están bien. El análisis dice ${hierro} mg/kg de hierro en el suelo, que es de sobra, y pH ${String(ph).replace(".", ",")}. A ese pH solo queda disponible un ${String(tidy(libre)).replace(".", ",")} % del hierro que hay, y el cultivo necesita ${String(pide).replace(".", ",")} mg/kg disponibles.`,
+          ask: "Di cuánto hierro puede coger de verdad la planta y de qué viene esto.",
+          slots: [
+            { id: "d", name: "Hierro que puede coger", unit: "mg/kg", of: { part: "", read: "dispo" }, tol: 0.06, help: "De lo que hay, solo cuenta la parte que el pH deja libre" },
+            { id: "causa", name: "De qué viene", unit: "", opts: causas }
+          ],
+          goals: [{ k: "bien", min: 1, unit: "", name: "Con esos números, esa no es la razón" }],
+          key: { causa: 1 },
+          wire: () => [],
+          calc: (p) => ({ dispo, libre, bien: p.causa === 1 ? 1 : 0 }),
+          tip: "Que las hojas amarillas sean las nuevas y no las viejas ya dice cuál es el elemento: el hierro no se mueve dentro de la planta, y el nitrógeno sí. Y el análisis dice que hierro hay.",
+          fixes: "La huerta vuelve a sacar hojas verdes"
+        };
+      }
+    },
     mppt: {
       id: "mppt",
       card: "mppt",
@@ -1259,10 +1484,12 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
   };
   var TRIALS = Object.keys(TRIAL);
+  var fieldOf = (t) => CARD[TRIAL[t].card].field;
   function pickTrial(seed, lv, recent) {
-    const l = TRIALS.filter((t) => TRIAL[t].lv <= lv && !recent.includes(t));
-    const q = l.length ? l : TRIALS.filter((t) => TRIAL[t].lv <= lv);
-    return q[Math.floor(Math.abs(Math.sin(seed * 78.233) * 43758.5453) % q.length)];
+    const can = (t) => TRIAL[t].lv <= lv(fieldOf(t));
+    const l = TRIALS.filter((t) => can(t) && !recent.includes(t));
+    const q = l.length ? l : TRIALS.filter(can);
+    return q.length ? q[Math.floor(Math.abs(Math.sin(seed * 78.233) * 43758.5453) % q.length)] : TRIALS[0];
   }
   function measure(run2, part4, read, h = 0) {
     var _a2, _b2, _c;
@@ -1281,12 +1508,13 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     return ((_a2 = l.got[card]) != null ? _a2 : 0) >= SABE;
   };
   var learned = (l) => CARDS.filter((k) => master(l, k));
-  function level(l) {
-    const got = learned(l);
+  function level(l, f = "luz") {
+    const got = learned(l).filter((k) => CARD[k].field === f);
     let lv = 0;
     while (lv < 3 && got.filter((k) => CARD[k].lv === lv).length >= 4) lv++;
     return lv;
   }
+  var levels = (l) => (f) => level(l, f);
   var made = /* @__PURE__ */ new Map();
   function caseOf(o) {
     const k = `${o.trial}:${o.seed}`, old = made.get(k);
@@ -1349,20 +1577,21 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
     return { status: why.length ? "mal" : "bien", why, run: run2, ctrl, parts };
   }
-  var BREAKS = { pump: "La bomba del río se ha parado", solar: "Las placas han dejado de dar", battery: "Las baterías no cargan", turbine: "El aerogenerador se ha parado", wheel: "La noria se ha parado", repair: "La casa de arreglos se ha quedado sin corriente" };
+  var BREAKS = { pump: "La bomba del río se ha parado", solar: "Las placas han dejado de dar", battery: "Las baterías no cargan", turbine: "El aerogenerador se ha parado", wheel: "La noria se ha parado", repair: "La casa de arreglos se ha quedado sin corriente", farm: "Una huerta se ha echado a perder" };
   function breakdown(c) {
     const lab2 = c.lab, day = dayOf(c);
     if (lab2.open.some((o) => o.lot) || day < 3) return;
     const kinds = Object.keys(BREAKS);
     const could = c.lots.filter((l) => kinds.includes(l.kind) && l.lv && !l.off);
-    if (!could.length || next(c) > 0.1 + could.length * 0.015) return;
+    if (!could.length || next(c) > Math.min(0.25, 0.1 + could.length * 0.015)) return;
     const lot2 = could[Math.floor(next(c) * could.length)];
     const fits = Object.keys(TRIAL).filter((t) => {
       var _a2;
-      return ((_a2 = TRIAL[t].breaks) == null ? void 0 : _a2.includes(lot2.kind)) && TRIAL[t].lv <= level(lab2);
+      return ((_a2 = TRIAL[t].breaks) == null ? void 0 : _a2.includes(lot2.kind)) && TRIAL[t].lv <= level(lab2, fieldOf(t));
     });
     if (!fits.length) return;
-    const trial = fits.includes(pickTrial(c.tick, level(lab2), lab2.seen)) ? pickTrial(c.tick, level(lab2), lab2.seen) : fits[Math.floor(next(c) * fits.length)];
+    const sorteo = pickTrial(c.tick, levels(lab2), lab2.seen);
+    const trial = fits.includes(sorteo) ? sorteo : fits[Math.floor(next(c) * fits.length)];
     lot2.off = true;
     lab2.open.push({ trial, seed: Math.floor(next(c) * 9999), tries: 0, tip: false, lot: lot2.id, day });
     say(c, `${BREAKS[lot2.kind]}. Te toca a ti`, "bad", lot2);
@@ -1370,10 +1599,10 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   function practice(c) {
     const lab2 = c.lab, weak = CARDS.filter((k) => {
       var _a2, _b2;
-      return ((_a2 = lab2.flop[k]) != null ? _a2 : 0) > ((_b2 = lab2.got[k]) != null ? _b2 : 0) && CARD[k].lv <= level(lab2);
+      return ((_a2 = lab2.flop[k]) != null ? _a2 : 0) > ((_b2 = lab2.got[k]) != null ? _b2 : 0) && CARD[k].lv <= level(lab2, CARD[k].field);
     });
     const from2 = weak.length && next(c) < 0.6 ? Object.keys(TRIAL).filter((t) => weak.includes(TRIAL[t].card) && !lab2.seen.includes(t)) : [];
-    const trial = from2.length ? from2[Math.floor(next(c) * from2.length)] : pickTrial(c.tick + lab2.seen.length, level(lab2), lab2.seen);
+    const trial = from2.length ? from2[Math.floor(next(c) * from2.length)] : pickTrial(c.tick + lab2.seen.length, levels(lab2), lab2.seen);
     const o = { trial, seed: Math.floor(next(c) * 9999), tries: 0, tip: false, lot: 0, day: dayOf(c) };
     lab2.open.push(o);
     return o;
@@ -1470,7 +1699,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var open = (l) => l.lv > 0 && !l.off;
   var size = (l) => l.w * l.h;
   var people = (c) => c.folk.length;
-  var big = (n) => Math.round(n).toLocaleString("es");
+  var big2 = (n) => Math.round(n).toLocaleString("es");
   function wire(c) {
     const q = nets.get(c);
     q.version++;
@@ -1641,7 +1870,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     if (!s.open && wild(c, tiles({ x, y, w: s.w, h: s.h }))) return "Aquí manda la mitad salvaje";
     const d = street(c, id, x, y);
     if (d == null ? void 0 : d.note) return d.note;
-    return d && c.cash < d.cost ? `Faltan ${big(d.cost - c.cash)} para la calle` : "";
+    return d && c.cash < d.cost ? `Faltan ${big2(d.cost - c.cash)} para la calle` : "";
   }
   var wild = (c, l) => {
     if (!c.laws.includes("half")) return false;
@@ -3441,8 +3670,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   };
   var PANES = ["#E98A2C", "#4FB4BE", "#F5D35C", "#C2456B", "#7DB93A", "#4F86E0"].map(rgb);
   var glass = (p, u, v2, z, w) => p.add({ u, v: v2, z, w, d: 1, h: 7, c: C.dark, marks: Array.from({ length: Math.floor((w - 1) / 3) * 2 }, (_, i) => ({ f: "L", a: 1 + Math.floor(i / 2) * 3, z: 1 + i % 2 * 3, w: 2, h: 2, c: PANES[(i * 5 + w) % 6], lit: shade(PANES[(i * 5 + w) % 6], 1.35) })) });
-  function home(p, lv, big3, n) {
-    if (lv === 1 && !big3) {
+  function home(p, lv, big4, n) {
+    if (lv === 1 && !big4) {
       if (n % 4 === 3) {
         p.add({ u: 2, v: 2, z: 0, w: 12, d: 12, h: 1, c: C.wood2 });
         const c = TIN[n % 6];
@@ -3464,7 +3693,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       return;
     }
     const w = WALL[n % 6], r = ROOF[n * 5 % 6];
-    if (lv === 2 && !big3) {
+    if (lv === 2 && !big4) {
       box(p, 2, 2, 0, 12, 12, 13, w, [door2("L", 2), pane("L", 7, 6, 4, 5), pane("R", 2, 6, 4, 5), pane("R", 7, 6, 4, 5)].map((m, i) => i ? m : { ...m, w: 4, h: 8 }), 1);
       if (n % 3 === 2) solar(p, 2, 2, 13, 12, 12, 4);
       else if (n % 3) {
@@ -3495,7 +3724,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       bush(p, 32, 5);
       return;
     }
-    if (!big3) {
+    if (!big4) {
       const h = 34 + n % 3 * 7;
       box(p, 2, 2, 0, 12, 12, h, WALL[n % 2 * 4], panes(12, 12, h, 4), 2, 0);
       for (let z2 = 10; z2 < h; z2 += 12) p.leaves(12, 13, z2, 2.6);
@@ -3523,9 +3752,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     mast(p, u + 3, u + 3, z, 12);
     bush(p, 32, 6);
   }
-  function shop(p, lv, big3, n) {
+  function shop(p, lv, big4, n) {
     const c = [C.orange, C.water, C.amber, rgb("#8CB34A"), rgb("#B5678E"), rgb("#5C7FC0")][n % 6], w = WALL[(n + 1) % 6];
-    if (lv === 1 && !big3) {
+    if (lv === 1 && !big4) {
       p.add({ u: 2, v: 3, z: 0, w: 12, d: 6, h: 6, c: C.wood });
       awning(p, 1, 6, 14, c);
       for (const [a, k] of [[4, "#C8553A"], [8, "#8CB34A"], [11, "#EFA522"]]) p.leaves(a, 9, 7, 1.7, [rgb(k), rgb(k), shade(rgb(k), 1.2), shade(rgb(k), 1.3)]);
@@ -3545,7 +3774,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       return;
     }
     const glass2 = (W, D) => [{ f: "L", a: 2, z: 1, w: W - 4, h: 8, c: rgb("#3E6474"), rim: C.white, lit: LIT, kind: "visor" }, { f: "R", a: 2, z: 1, w: D - 4, h: 8, c: rgb("#3E6474"), rim: C.white, lit: LIT, kind: "visor" }];
-    if (!big3) {
+    if (!big4) {
       const h2 = lv === 2 ? 15 : 34;
       box(p, 2, 2, 0, 12, 11, h2, w, [...glass2(12, 11), ...lv > 2 ? panes(12, 11, h2, 4, 13) : []], 1, 0);
       p.add({ u: 1, v: 11, z: 10, w: 14, d: 4, h: 1, c, top: (a) => a % 4 < 2 ? C.white : c });
@@ -3568,9 +3797,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       garden(p, 19, 15, h, 9, 7);
     }
   }
-  function work(p, lv, big3, n) {
+  function work(p, lv, big4, n) {
     const c = TIN[n * 5 % 6];
-    if (lv === 1 && !big3) {
+    if (lv === 1 && !big4) {
       box(p, 2, 2, 0, 12, 11, 11, c, [{ ...bay("L", 3, 7, 8) }, pane("R", 3, 5)], 0, 3);
       lean2(p, 2, 2, 11, 12, 11, 3, C.rust);
       p.add({ u: 3, v: 3, z: 12, w: 3, d: 3, h: 12, c: C.slate, r: 1 });
@@ -3592,21 +3821,21 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       return;
     }
     if (lv === 2) {
-      const s = big3 ? 28 : 13, d = big3 ? 24 : 11, h = big3 ? 18 : 14, w = [rgb("#C96F43"), rgb("#6F8C97"), rgb("#C9A24A")][n % 3];
-      box(p, 1, 2, 0, s, d, h, w, [bay("L", 3, big3 ? 10 : 6, 10), ...big3 ? [visor("L", 15, 8, 11)] : [], ...panes(1, d, h, 6, 7)], 0, 1);
-      for (let k = 0; k < (big3 ? 3 : 2); k++) {
-        const W = big3 ? 9 : 6;
+      const s = big4 ? 28 : 13, d = big4 ? 24 : 11, h = big4 ? 18 : 14, w = [rgb("#C96F43"), rgb("#6F8C97"), rgb("#C9A24A")][n % 3];
+      box(p, 1, 2, 0, s, d, h, w, [bay("L", 3, big4 ? 10 : 6, 10), ...big4 ? [visor("L", 15, 8, 11)] : [], ...panes(1, d, h, 6, 7)], 0, 1);
+      for (let k = 0; k < (big4 ? 3 : 2); k++) {
+        const W = big4 ? 9 : 6;
         p.add({ u: 1 + k * W, v: 2, z: h, w: W, d, h: 1, c: C.white, rise: (a) => 6 * (1 - a / W), top: (a) => a < 2 ? C.sun2 : a % 3 === 0 ? shade(C.white, 0.8) : null });
       }
-      p.add({ u: big3 ? 24 : 10, v: 3, z: h, w: 4, d: 4, h: big3 ? 20 : 13, c: C.white, r: 2, side: (_a2, z) => z % 9 > 5 ? C.orange : null });
-      if (big3) {
+      p.add({ u: big4 ? 24 : 10, v: 3, z: h, w: 4, d: 4, h: big4 ? 20 : 13, c: C.white, r: 2, side: (_a2, z) => z % 9 > 5 ? C.orange : null });
+      if (big4) {
         crate(p, 16, 27, 0, 4);
         crate(p, 21, 27, 0, 4);
         barrel(p, 4, 27, C.amber);
       }
       return;
     }
-    if (!big3) {
+    if (!big4) {
       box(p, 2, 2, 0, 12, 12, 20, C.white, panes(12, 12, 20, 4, 6), 4, 0);
       p.add({ u: 4, v: 4, z: 20, w: 8, d: 8, h: 3, c: C.water, r: 4, rise: (a, b) => 5 - Math.hypot(a - 4, b - 4) * 1.1 });
       bush(p, 16, 4);
@@ -3823,11 +4052,11 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
   };
   function block(p, l, rich = 0.8) {
-    const big3 = l.w > 1;
+    const big4 = l.w > 1;
     p.seed = 1 + l.look * 37;
-    if (l.kind === "home") home(p, l.lv, big3, l.look);
-    else if (l.kind === "shop") shop(p, l.lv, big3, l.look);
-    else if (l.kind === "work") work(p, l.lv, big3, l.look);
+    if (l.kind === "home") home(p, l.lv, big4, l.look);
+    else if (l.kind === "shop") shop(p, l.lv, big4, l.look);
+    else if (l.kind === "work") work(p, l.lv, big4, l.look);
     else if (l.kind === "farm") farm(p, l.lv, l.look, rich);
     else {
       const m = CIVIC[l.kind];
@@ -5499,7 +5728,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
     if (c.cash > 1500 + n * 12 && c.tax > 4) return tip("Sobra dinero en la caja: baja la aportación o construye", "panel", "store");
     const r = RANKS[c.rank + 1];
-    return r ? tip(`${r.name}: ${big(n)} de ${big(r.people)} vecinos`, "panel", "city") : tip(has(c, "mother") ? "El valle vive" : `Queda una cosa por hacer: ${SERVICE.mother.name}`, has(c, "mother") ? "panel" : "group", has(c, "mother") ? "city" : "Tierra");
+    return r ? tip(`${r.name}: ${big2(n)} de ${big2(r.people)} vecinos`, "panel", "city") : tip(has(c, "mother") ? "El valle vive" : `Queda una cosa por hacer: ${SERVICE.mother.name}`, has(c, "mother") ? "panel" : "group", has(c, "mother") ? "city" : "Tierra");
   }
 
   // src/town/mayor.ts
@@ -5637,7 +5866,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var costs = (need, have) => GOODS.filter((g) => need[g] > 0).map((g) => `<span class="gd${have && have[g] < need[g] ? " neg" : ""}" title="${GOOD[g].name}">${GLYPH[g]}${Math.ceil(need[g])}</span>`).join("");
 
   // src/ui/panels.ts
-  var sign = (n) => `${n > 0.5 ? "+" : n < -0.5 ? "−" : ""}${big(Math.abs(n))}`;
+  var sign = (n) => `${n > 0.5 ? "+" : n < -0.5 ? "−" : ""}${big2(Math.abs(n))}`;
   var cls = (n) => n > 0.5 ? "pos" : n < -0.5 ? "neg" : "";
   var face = (n) => {
     const k = n > 62 ? "g" : n > 45 ? "m" : "b";
@@ -5653,26 +5882,26 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var INS = { tax: "Aportación de cada sueldo", goods: "Lo que vende el almacén", sold: "Ventas a la caravana", gift: "Ayuda de otras ciudades", loan: "Préstamo" };
   var OUTS = { goods: "Cosechas y piezas compradas", bought: "Compras a la caravana", build: "Obras y calles", gather: "Sueldos de recogida", land: "Sueldos de la tierra", care: "Sueldos de cuidados", make: "Talleres", ration: "Cenas de la caja común", start: "Arranque de negocios", loan: "Devolución del préstamo" };
   function store(c) {
-    const y = c.past.at(-1), d = deal(c), left = due(c), cap2 = room(c), out2 = GOODS.filter((g) => d.out[g]), into = GOODS.filter((g) => d.in[g]), net2 = out2.reduce((n, g) => n + d.out[g] * price(c, g, "out"), 0) - into.reduce((n, g) => n + d.in[g] * price(c, g, "in"), 0), list = (l, p) => l.map((g) => `${big(p[g])} de ${GOOD[g].one}`).join(" y "), s = sums(y);
-    return `${head("Almacén", `Caben ${big(cap2)} de cada cosa`)}${part2("Qué hay y cuánto se guarda", `<p>Lo que pase de la cantidad guardada se vende a la caravana.</p>${GOODS.map((g) => {
+    const y = c.past.at(-1), d = deal(c), left = due(c), cap2 = room(c), out2 = GOODS.filter((g) => d.out[g]), into = GOODS.filter((g) => d.in[g]), net2 = out2.reduce((n, g) => n + d.out[g] * price(c, g, "out"), 0) - into.reduce((n, g) => n + d.in[g] * price(c, g, "in"), 0), list = (l, p) => l.map((g) => `${big2(p[g])} de ${GOOD[g].one}`).join(" y "), s = sums(y);
+    return `${head("Almacén", `Caben ${big2(cap2)} de cada cosa`)}${part2("Qué hay y cuánto se guarda", `<p>Lo que pase de la cantidad guardada se vende a la caravana.</p>${GOODS.map((g) => {
       const a = y ? sum(y.got, g) : 0, b = y ? sum(y.used, g) : 0;
-      return `<div class="good">${GLYPH[g]}<div><p><b>${GOOD[g].name}</b> <b class="n${c.pile[g] < c.aim[g] / 3 ? " neg" : ""}">${big(c.pile[g])}</b></p>${bar(c.pile[g] / cap2, GOOD[g].color)}<small>${y ? `Ayer entraron ${big(a)} y salieron ${big(b)}` : GOOD[g].from}</small></div></div>${step3("aim", g, "Guardar", big(c.aim[g]), "", c.aim[g] > 0, c.aim[g] < cap2)}`;
+      return `<div class="good">${GLYPH[g]}<div><p><b>${GOOD[g].name}</b> <b class="n${c.pile[g] < c.aim[g] / 3 ? " neg" : ""}">${big2(c.pile[g])}</b></p>${bar(c.pile[g] / cap2, GOOD[g].color)}<small>${y ? `Ayer entraron ${big2(a)} y salieron ${big2(b)}` : GOOD[g].from}</small></div></div>${step3("aim", g, "Guardar", big2(c.aim[g]), "", c.aim[g] > 0, c.aim[g] < cap2)}`;
     }).join("")}`)}
-${part2(`La caravana ${c.van ? "está aquí" : left === 1 ? "viene mañana" : `viene en ${left} días`}`, `<p>${out2.length || into.length ? `Tal como está el almacén ${out2.length ? `se llevaría ${list(out2, d.out)}` : ""}${out2.length && into.length ? " y " : ""}${into.length ? `dejaría ${list(into, d.in)}` : ""}.` : "Tal como está el almacén se iría de vacío."}</p>${out2.length || into.length ? `<p>La caja ${net2 >= 0 ? "ganaría" : "pagaría"} <b class="${cls(net2)}">${big(Math.abs(net2))}</b>.</p>` : ""}`)}
-${part2("La caja común", `<p class="sum"><b class="${c.cash < 0 ? "neg" : ""}">${big(c.cash)}</b>${y ? ` y ayer <b class="${cls(s.net)}">${sign(s.net)}</b>` : ""}</p>${y ? `<div class="two3"><div><h4>Entró</h4>${rows(Object.entries(y.in).sort((a, b) => b[1] - a[1]).map(([k, n]) => {
+${part2(`La caravana ${c.van ? "está aquí" : left === 1 ? "viene mañana" : `viene en ${left} días`}`, `<p>${out2.length || into.length ? `Tal como está el almacén ${out2.length ? `se llevaría ${list(out2, d.out)}` : ""}${out2.length && into.length ? " y " : ""}${into.length ? `dejaría ${list(into, d.in)}` : ""}.` : "Tal como está el almacén se iría de vacío."}</p>${out2.length || into.length ? `<p>La caja ${net2 >= 0 ? "ganaría" : "pagaría"} <b class="${cls(net2)}">${big2(Math.abs(net2))}</b>.</p>` : ""}`)}
+${part2("La caja común", `<p class="sum"><b class="${c.cash < 0 ? "neg" : ""}">${big2(c.cash)}</b>${y ? ` y ayer <b class="${cls(s.net)}">${sign(s.net)}</b>` : ""}</p>${y ? `<div class="two3"><div><h4>Entró</h4>${rows(Object.entries(y.in).sort((a, b) => b[1] - a[1]).map(([k, n]) => {
       var _a2;
       return [(_a2 = INS[k]) != null ? _a2 : k, n];
     }))}</div><div><h4>Salió</h4>${rows(Object.entries(y.out).sort((a, b) => b[1] - a[1]).map(([k, n]) => {
       var _a2, _b2, _c;
       return [(_c = (_b2 = OUTS[k]) != null ? _b2 : (_a2 = SECTORS[k]) == null ? void 0 : _a2.name) != null ? _c : k, -n];
     }))}</div></div>` : "<p>Las cuentas se cierran a medianoche.</p>"}${step3("tax", "", "Aportación", `${c.tax} %`, "Parte de cada sueldo que va a la caja", c.tax > 0, c.tax < TAX_MAX)}`)}
-${part2("Préstamo", c.loan ? `<p>Se deben <b>${big(c.loan)}</b>. Salen ${DEBT} al día.</p>` : `<p>La caravana adelanta ${big(LOAN)} y se devuelven ${DEBT} al día, con un 10 % de más.</p>${button("loan", `Pedir ${big(LOAN)}`, { off: !!canBorrow(c) })}`)}`;
+${part2("Préstamo", c.loan ? `<p>Se deben <b>${big2(c.loan)}</b>. Salen ${DEBT} al día.</p>` : `<p>La caravana adelanta ${big2(LOAN)} y se devuelven ${DEBT} al día, con un 10 % de más.</p>${button("loan", `Pedir ${big2(LOAN)}`, { off: !!canBorrow(c) })}`)}`;
   }
   function work2(c) {
     var _a2;
     const h = hands(c), free = idle(c), y = c.past.at(-1), eat = people(c), grown = y ? sum(y.got, "food") - ((_a2 = y.got["food|van"]) != null ? _a2 : 0) : 0;
-    const more = { food: `Ayer dieron ${big(grown)} de comida y sois ${big(eat)}`, gather: `Hay ${big(c.pile.wood)} de madera y ${big(c.pile.scrap)} de chatarra`, build: sites(c).length ? `${sites(c).length} obras abiertas` : "No hay obras", make: `Hay ${big(c.pile.parts)} piezas`, shop: "Llevan la comida del almacén a cada barrio", care: SECTORS.care.text, land: `${String(c.green).replace(".", ",")} % del valle está vivo` };
-    return `${head("Trabajo", free ? `${big(free)} ${free === 1 ? "persona" : "personas"} sin tarea` : "Todo el mundo tiene tarea")}${part2("", `<p>Tú dices cuántas manos quieres en cada cosa. Quién va lo decide cada cual al amanecer, según lo que le gusta.</p>${SECTOR_IDS.map((s) => {
+    const more = { food: `Ayer dieron ${big2(grown)} de comida y sois ${big2(eat)}`, gather: `Hay ${big2(c.pile.wood)} de madera y ${big2(c.pile.scrap)} de chatarra`, build: sites(c).length ? `${sites(c).length} obras abiertas` : "No hay obras", make: `Hay ${big2(c.pile.parts)} piezas`, shop: "Llevan la comida del almacén a cada barrio", care: SECTORS.care.text, land: `${String(c.green).replace(".", ",")} % del valle está vivo` };
+    return `${head("Trabajo", free ? `${big2(free)} ${free === 1 ? "persona" : "personas"} sin tarea` : "Todo el mundo tiene tarea")}${part2("", `<p>Tú dices cuántas manos quieres en cada cosa. Quién va lo decide cada cual al amanecer, según lo que le gusta.</p>${SECTOR_IDS.map((s) => {
       const q = h[s], roomy = s === "build" || s === "gather" || s === "land";
       return step3("want", s, `<i class="dot" style="background:${SECTORS[s].color}"></i>${SECTORS[s].name}`, `${q.now}<small>/${q.want}</small>`, !roomy && !q.posts ? { food: "Primero hace falta una huerta", make: "Primero hace falta un taller", shop: "Primero hace falta un puesto", care: "Ningún edificio lo necesita aún" }[s] : more[s], q.want > 0, roomy || q.want < q.posts);
     }).join("")}${button("even", "Repartir según haga falta")}`)}
@@ -5698,18 +5927,18 @@ ${part2("Quién va primero cuando falta", `<h4>Luz</h4>${pick2("light", c.first.
       why.set(q, ((_a2 = why.get(q)) != null ? _a2 : 0) + v2);
     }
     const top = [...why].map(([k, v2]) => [k, v2 / Math.max(1, n)]).filter((q) => Math.abs(q[1]) > 0.6).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6), out2 = homeless(c), ill = c.folk.filter((p) => p.sick).length, m = mood(c), hist = c.past.map((d) => d.people);
-    return `${head(RANKS[c.rank].name, `${big(n)} vecinos, ${beds22(c)} camas`)}${part2(r ? `Para ser ${r.name.toLowerCase()}` : "No hay nada más arriba", `${r ? `${bar(n / r.people)}<p>${big(n)} de ${big(r.people)} vecinos${opens.length ? `. ${opens.length > 1 ? "Se abren" : "Se abre"} ${opens.join(", ")}` : ""}.</p>` : ""}${chart(hist, "vecinos")}`)}
-${part2("El valle", `${bar(c.green / 100, "#4E9A48")}<p>Vivo al <b>${String(c.green).replace(".", ",")} %</b>. ${c.healed ? `Tierra muerta que ha vuelto: ${big(c.healed)} ${c.healed === 1 ? "trozo" : "trozos"}.` : "La tierra muerta se cura con manos en Tierra, viveros y bosques."}${drought(c) ? ` <span class="neg">Hay sequía: ${c.dry} días sin llover.</span>` : ""}</p>`)}
+    return `${head(RANKS[c.rank].name, `${big2(n)} vecinos, ${beds22(c)} camas`)}${part2(r ? `Para ser ${r.name.toLowerCase()}` : "No hay nada más arriba", `${r ? `${bar(n / r.people)}<p>${big2(n)} de ${big2(r.people)} vecinos${opens.length ? `. ${opens.length > 1 ? "Se abren" : "Se abre"} ${opens.join(", ")}` : ""}.</p>` : ""}${chart(hist, "vecinos")}`)}
+${part2("El valle", `${bar(c.green / 100, "#4E9A48")}<p>Vivo al <b>${String(c.green).replace(".", ",")} %</b>. ${c.healed ? `Tierra muerta que ha vuelto: ${big2(c.healed)} ${c.healed === 1 ? "trozo" : "trozos"}.` : "La tierra muerta se cura con manos en Tierra, viveros y bosques."}${drought(c) ? ` <span class="neg">Hay sequía: ${c.dry} días sin llover.</span>` : ""}</p>`)}
 ${part2("Cómo está la gente", `<div class="happy">${face(m)}<b>${Math.round(m)}</b><span>${m > 70 ? "Se vive bien" : m > 55 ? "Se va tirando" : m > 42 ? "Hay mala cara" : "Empiezan a irse"}</span></div>${top.length ? rows(top.map(([k, v2]) => [k, Math.abs(v2) < 1 ? Math.sign(v2) : v2])) : ""}${out2 ? `<p class="neg">${out2} ${out2 === 1 ? "persona duerme" : "personas duermen"} en el suelo</p>` : ""}${ill ? `<p class="neg">${ill} con fiebre</p>` : ""}`)}
 ${part2("Ver en el mapa", `<div class="maps">${LAYERS.map(([k, t]) => button("map", t, { v: k })).join("")}</div>`)}
 ${part2("Quién construye", `<div class="two2">${button("auto", "<b>Yo</b><small>Marco zonas, pongo edificios y reparto manos</small>", { v: 0, on: !c.auto })}${button("auto", "<b>El consejo</b><small>Lo hace solo. Tú decides leyes y tratos</small>", { v: 1, on: c.auto })}</div>`)}
 ${part2("Lo último", `<ul class="news">${c.news.slice(-10).reverse().map((q) => `<li class="${q.tone}">${q.x >= 0 ? `<button data-a="go" data-v="${q.x},${q.y}">${esc(q.text)}</button>` : esc(q.text)}</li>`).join("")}</ul>`)}`;
   }
-  var beds22 = (c) => big(c.lots.reduce((n, l) => n + (l.kind === "home" ? beds2(l) : 0), 0));
+  var beds22 = (c) => big2(c.lots.reduce((n, l) => n + (l.kind === "home" ? beds2(l) : 0), 0));
   function chart(l, what) {
     if (l.length < 3) return "";
     const W = 320, H = 70, hi = Math.max(...l, 10), x = (i) => 4 + i / (l.length - 1) * (W - 8), y = (v2) => 6 + (1 - v2 / hi) * (H - 12), p = l.map((v2, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v2).toFixed(1)}`).join("");
-    return `<figure><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="De ${big(l[0])} a ${big(l.at(-1))} ${what} en ${l.length} días"><path class="area" d="${p}L${x(l.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${p}"/></svg><figcaption><span>Hace ${l.length} días: ${big(l[0])}</span><span>Hoy: ${big(l.at(-1))}</span></figcaption></figure>`;
+    return `<figure><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="De ${big2(l[0])} a ${big2(l.at(-1))} ${what} en ${l.length} días"><path class="area" d="${p}L${x(l.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${p}"/></svg><figcaption><span>Hace ${l.length} días: ${big2(l[0])}</span><span>Hoy: ${big2(l.at(-1))}</span></figcaption></figure>`;
   }
   var LAYERS = [["mood", "Ánimo"], ["fac", "Bandos"], ["life", "Vida"], ["rich", "Tierra fértil"], ["smoke", "Aire"], ["level", "Nivel"], ["health", "Salud"], ["school", "Escuela"], ["fun", "Encuentro"]];
   var team = (l, title) => l.length ? part2(title, `<ul class="work">${l.slice(0, 14).map((p) => `<li><button data-a="person" data-v="${p.id}"><span>${dot(p.fac)}${esc(full(p))}</span><small>${child(p) ? `${Math.floor(p.age)} años` : Math.round(p.mood)}</small></button></li>`).join("")}</ul>${l.length > 14 ? `<p class="dim">Y ${l.length - 14} más</p>` : ""}`) : "";
@@ -5722,14 +5951,14 @@ ${part2("Lo último", `<ul class="news">${c.news.slice(-10).reverse().map((q) =>
     const up = lacks(c, l), better = isZone(l.kind) && l.lv < 3 ? part2(`Para ser ${NAMES[l.kind][l.lv + 1].toLowerCase()}`, up.length ? `<ul class="need">${up.map((t) => `<li>${t}</li>`).join("")}</ul>` : "<p>Lo tiene todo. Pronto empezarán la obra.</p>") : "";
     if (l.kind === "home") {
       const f = living(c, l), q = f.reduce((n3, p) => n3 + p.cash, 0);
-      return `${head(nameOf(l), `${f.length} de ${beds2(l)} camas ocupadas`)}${f.length ? part2("", `<p>Tienen ${big(q)} ahorrados y comida para ${Math.floor(l.food / f.length)} días.</p>`) + team(f, "Quién vive aquí") : part2("", "<p>Está vacía. Si gusta el barrio, vendrá alguien.</p>")}${better}${raze2}`;
+      return `${head(nameOf(l), `${f.length} de ${beds2(l)} camas ocupadas`)}${f.length ? part2("", `<p>Tienen ${big2(q)} ahorrados y comida para ${Math.floor(l.food / f.length)} días.</p>`) + team(f, "Quién vive aquí") : part2("", "<p>Está vacía. Si gusta el barrio, vendrá alguien.</p>")}${better}${raze2}`;
     }
     const w = staff(c, l), n = posts(l), sec = sectorOf(l), short = n > w.length && sec ? `<p class="neg">Faltan ${n - w.length}. Súbelo en Trabajo, en ${SECTORS[sec].name}.</p>` : "";
-    if (isZone(l.kind)) return `${head(nameOf(l), `${w.length} de ${n} puestos ocupados`)}${part2("", `<p>${l.kind === "farm" ? `Ayer dio ${big(l.was)} de comida. La tierra rinde al ${Math.round(soil(c, l) * 100)} %${season(c) === 3 && l.lv < 2 ? " y en invierno, la mitad" : ""}.` : l.kind === "work" ? `Ayer hizo ${big(l.was)} piezas. Le queda chatarra para ${big(l.scrap)}.` : `Ayer repartió ${big(l.was)} de comida, a ${SHOP} cada una. En la estantería quedan ${big(l.food)}.`}</p><p>En su caja hay ${big(l.cash)}. Al cerrar se reparte entre quienes han trabajado.</p>${short}`)}${team(w, "Quién trabaja aquí")}${better}${raze2}`;
-    const say2 = [s.kw || l.kind === "hall" ? `Ahora la ciudad gasta ${kw(c.light.used)} de ${kw(c.light.made)} kW${c.light.room ? ` y guarda ${big(c.light.bank)} de ${big(c.light.room)} kWh` : ""}.` : "", s.water || s.tank || l.kind === "hall" ? `Se beben ${kw(c.water.used)} de ${kw(c.water.made)} m³ al día${c.water.room ? ` y hay ${big(c.water.bank)} guardados` : ""}.` : ""].filter(Boolean).map((t) => `<p>${t}</p>`).join("");
+    if (isZone(l.kind)) return `${head(nameOf(l), `${w.length} de ${n} puestos ocupados`)}${part2("", `<p>${l.kind === "farm" ? `Ayer dio ${big2(l.was)} de comida. La tierra rinde al ${Math.round(soil(c, l) * 100)} %${season(c) === 3 && l.lv < 2 ? " y en invierno, la mitad" : ""}.` : l.kind === "work" ? `Ayer hizo ${big2(l.was)} piezas. Le queda chatarra para ${big2(l.scrap)}.` : `Ayer repartió ${big2(l.was)} de comida, a ${SHOP} cada una. En la estantería quedan ${big2(l.food)}.`}</p><p>En su caja hay ${big2(l.cash)}. Al cerrar se reparte entre quienes han trabajado.</p>${short}`)}${team(w, "Quién trabaja aquí")}${better}${raze2}`;
+    const say2 = [s.kw || l.kind === "hall" ? `Ahora la ciudad gasta ${kw(c.light.used)} de ${kw(c.light.made)} kW${c.light.room ? ` y guarda ${big2(c.light.bank)} de ${big2(c.light.room)} kWh` : ""}.` : "", s.water || s.tank || l.kind === "hall" ? `Se beben ${kw(c.water.used)} de ${kw(c.water.made)} m³ al día${c.water.room ? ` y hay ${big2(c.water.bank)} guardados` : ""}.` : ""].filter(Boolean).map((t) => `<p>${t}</p>`).join("");
     return `${head(nameOf(l), n ? `${w.length} de ${n} puestos ocupados` : s.group || "El centro de todo")}${part2("", `${by}<p>${s.text}.</p>${say2}${n ? short : ""}`)}${l.kind === "hall" ? "" : team(w, "Quién trabaja aquí")}${raze2}`;
   }
-  var kw = (n) => n < 10 ? n.toFixed(1).replace(".", ",") : big(n);
+  var kw = (n) => n < 10 ? n.toFixed(1).replace(".", ",") : big2(n);
   var how = (n) => n > 75 ? "Te seguiría a donde fuera" : n > 60 ? "Le caes bien" : n > 45 ? "Aún no sabe qué pensar de ti" : n > 30 ? "No se fía de ti" : "No te puede ver";
   function person(c, p, follow) {
     const day = dayOf(c), when = (d) => day - d < 1 ? "hoy" : day - d < 2 ? "ayer" : `hace ${day - d} días`, h = get(c, p.home), w = get(c, p.work), kin = [p.mate, ...p.pals].filter((k, i, a) => k && a.indexOf(k) === i).map((k) => who(c, k)).filter((q) => !!q), foe = p.foe ? who(c, p.foe) : void 0, heard = heardToday(c, p), spent = c.folk.filter((q) => heardToday(c, q)).length >= HEAR;
@@ -5737,7 +5966,7 @@ ${part2("Lo último", `<ul class="news">${c.news.slice(-10).reverse().map((q) =>
     return `${head(esc(full(p)), `${Math.floor(p.age)} años · ${esc(TRAITS[p.trait].name.toLowerCase())}`, `<img class="mini" alt="" src="${figure(`f${p.fac}`, "c", 1, null, false, child(p)).toDataURL()}">`)}${part2("", `<p class="now">${esc(doing(c, p))}</p><p>${dot(p.fac)}Es ${FAC[p.fac].of}${c.lead[p.fac] === p.id ? ", y habla por ellos" : ""}.</p><div class="row">${button("hear", heard ? "Ya habéis hablado hoy" : spent ? "Hoy ya no da tiempo" : "Ir a escuchar", { v: p.id, kind: "main", off: heard || spent })}${button("follow", "Seguir", { v: p.id, on: follow })}</div>`)}
 ${part2("Lo que recuerda", mem.length ? `<ul class="tale">${mem.map(tale).join("")}</ul>` : "<p>Acaba de llegar.</p>")}${life.length ? part2("Lo que no olvidará", `<ul class="tale">${life.map(tale).join("")}</ul>`) : ""}
 ${part2("Lo que piensa de ti", `${bar(p.opin / 100, "#9A4FD6")}<p>${how(p.opin)}.</p>${rows(opinion(c, p).slice(0, 5))}`)}${part2("Cómo está", `<div class="happy">${face(p.mood)}<b>${Math.round(p.mood)}</b><span>${p.sick ? "Tiene fiebre" : p.hungry ? "Tiene hambre" : p.mood > 62 ? "Está a gusto" : p.mood > 45 ? "Va tirando" : "Piensa en irse"}</span></div>${rows(p.why)}`)}
-${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h.id}"><span>Vive en ${the(h)}</span></button></li>` : '<li class="neg">No tiene techo propio</li>'}${w ? `<li><button data-a="see" data-v="${w.id}"><span>Trabaja en ${p.crew && w.kind === "hall" ? SECTORS[p.crew].name.toLowerCase() : the(w)}</span></button></li>` : child(p) ? "" : "<li>No tiene trabajo</li>"}${kin.map((q) => `<li><button data-a="person" data-v="${q.id}"><span>${dot(q.fac)}${esc(full(q))}</span><small>${q.id === p.mate ? "su pareja" : "amistad"}</small></button></li>`).join("")}${foe ? `<li><button data-a="person" data-v="${foe.id}"><span>${dot(foe.fac)}${esc(full(foe))}</span><small>no se hablan</small></button></li>` : ""}</ul><p>Le gusta: ${SECTORS[p.likes].name.toLowerCase()}. Oficio: ${Math.round(p.skill * 100)} de 100. Ahorros: ${big(p.cash)}.</p>`)}`;
+${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h.id}"><span>Vive en ${the(h)}</span></button></li>` : '<li class="neg">No tiene techo propio</li>'}${w ? `<li><button data-a="see" data-v="${w.id}"><span>Trabaja en ${p.crew && w.kind === "hall" ? SECTORS[p.crew].name.toLowerCase() : the(w)}</span></button></li>` : child(p) ? "" : "<li>No tiene trabajo</li>"}${kin.map((q) => `<li><button data-a="person" data-v="${q.id}"><span>${dot(q.fac)}${esc(full(q))}</span><small>${q.id === p.mate ? "su pareja" : "amistad"}</small></button></li>`).join("")}${foe ? `<li><button data-a="person" data-v="${foe.id}"><span>${dot(foe.fac)}${esc(full(foe))}</span><small>no se hablan</small></button></li>` : ""}</ul><p>Le gusta: ${SECTORS[p.likes].name.toLowerCase()}. Oficio: ${Math.round(p.skill * 100)} de 100. Ahorros: ${big2(p.cash)}.</p>`)}`;
   }
   var HEAR = 4;
 
@@ -5761,13 +5990,18 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
 <p class="small">De ${String(Math.round(lo * 10) / 10).replace(".", ",")} a ${String(Math.round(hi * 10) / 10).replace(".", ",")} ${esc(unit2)} en ${mins} minutos. La franja es lo que se pedía; la línea de abajo, lo que manda a la estufa.</p>`;
   }
   function shelf(l) {
-    const lv = level(l), got = CARDS.filter((k) => master(l, k));
-    const rows2 = CARDS.filter((k) => CARD[k].lv <= lv || master(l, k)).map((k) => {
-      var _a2;
-      const d = CARD[k], n = (_a2 = l.got[k]) != null ? _a2 : 0, yes = master(l, d.id);
-      return `<li class="${yes ? "yes" : ""}"><div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? esc(d.math) : `${n} de 3`}</em></li>`;
-    });
-    return part3(`Lo que sabes: ${got.length} de ${CARDS.length}`, `<ul class="fichas">${rows2.join("")}</ul>${lv === 0 ? '<p class="small">Con cuatro fichas del nivel 0 se abre el nivel 1.</p>' : ""}`);
+    const got = CARDS.filter((k) => master(l, k));
+    const uno = (f) => {
+      const lv = level(l, f);
+      const rows2 = CARDS.filter((k) => CARD[k].field === f && (CARD[k].lv <= lv || master(l, k))).map((k) => {
+        var _a2;
+        const d = CARD[k], n = (_a2 = l.got[k]) != null ? _a2 : 0, yes = master(l, d.id);
+        return `<li class="${yes ? "yes" : ""}"><div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? esc(d.math) : `${n} de 3`}</em></li>`;
+      });
+      const mios = CARDS.filter((k) => CARD[k].field === f);
+      return part3(`${FIELD[f].name}: ${got.filter((k) => CARD[k].field === f).length} de ${mios.length}`, `<p class="small">${esc(FIELD[f].text)}. Nivel ${lv}${lv < 3 ? `, y con cuatro fichas más se abre el ${lv + 1}` : ""}.</p><ul class="fichas">${rows2.join("")}</ul>`);
+    };
+    return FIELDS.map(uno).join("");
   }
   function job(c, o, ans, typed, typing, mark) {
     var _a2, _b2;
@@ -5781,14 +6015,14 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     };
     const said = cs.slots.every((s) => Number.isFinite(ans[s.id]));
     return `${head2(cs.title, l ? "Está parado hasta que lo arregles" : `Práctica: ${d.name.toLowerCase()}`)}
-${part3("", `<p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>`)}
+${part3("", `<p class="small">${esc(FIELD[d.field].name)}, nivel ${d.lv}</p><p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>`)}
 ${part3("", cs.slots.map(row).join(""))}
 ${mark ? part3(mark.status === "bien" ? "Funciona" : mark.status === "falta" ? "Faltan datos" : "No sale", `${mark.ctrl ? curve(mark.ctrl, (_b2 = (_a2 = cs.ctrl) == null ? void 0 : _a2.unit) != null ? _b2 : "") : ""}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join("") || "<li>Todo dentro de sus límites</li>"}</ul>${mark.status === "bien" ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : ""}`) : ""}
 ${part3("", `${button("check", said ? "Comprobar" : "Faltan datos", { kind: "main", off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button("tip", "Dame una pista", {})}`)}`;
   }
   function lab(c) {
     const l = c.lab, hurt = l.open.filter((o) => o.lot);
-    return `${head2("Cuaderno", `Electricidad, nivel ${level(l)}`)}
+    return `${head2("Cuaderno", FIELDS.map((f) => `${FIELD[f].name.toLowerCase()}, nivel ${level(l, f)}`).join(" · "))}
 ${hurt.length ? part3("Parado ahora mismo", hurt.map((o) => button("lab", `<b>${esc(caseOf(o).title)}</b><small>${esc(CARD[TRIAL[o.trial].card].name)}</small>`, { v: String(l.open.indexOf(o)), kind: "main" })).join("")) : part3("", "<p>No hay nada roto. Se aprende igual: pide un problema y resuélvelo antes de que haga falta.</p>")}
 ${part3("", button("train", "Un problema para practicar", hurt.length ? {} : { kind: "main" }))}
 ${shelf(l)}`;
@@ -5803,7 +6037,7 @@ ${shelf(l)}`;
   };
 
   // src/ui/town.ts
-  var big2 = (n) => Math.round(n).toLocaleString("es");
+  var big3 = (n) => Math.round(n).toLocaleString("es");
   var SPEEDS = [1, 3, 8];
   var NIGHT2 = 24;
   var TownUI = class {
@@ -6483,8 +6717,8 @@ ${shelf(l)}`;
     }
     hud() {
       const c = this.c, d = date(c), n = people(c), m = mood(c), tip2 = advice(c), h = hourOf(c), dark2 = h >= 22 || h < 5.5, sky = h > 20.5 || h < 6 ? "moon" : c.sky, busy2 = !!this.panel || !!this.tray || this.asking;
-      return `<div class="line"><button data-a="panel" data-v="store" class="cash${c.cash < 0 ? " neg" : ""}" aria-label="Caja común: ${big2(c.cash)}"><i class="coin"></i><b>${big2(c.cash)}</b></button><button data-a="panel" data-v="city" class="folk" aria-label="${n} vecinos, ánimo ${Math.round(m)} de 100">${face(m)}<b>${big2(n)}</b></button><div class="time"><button data-a="pause" aria-label="${this.speed ? "Parar" : "Seguir"}" class="${this.speed ? "" : "on"}">${icon(this.speed ? "pause" : "play")}</button><button data-a="fast" aria-label="Velocidad ${this.pace}">×${this.pace}</button></div></div>
-<div class="line two"><button data-a="panel" data-v="store" class="goods" aria-label="${GOODS.map((g) => `${GOOD[g].name}: ${big2(c.pile[g])}`).join(". ")}">${GOODS.map((g) => `<span class="${(g === "food" ? meals(c) < 1.5 : c.pile[g] < 3) ? "neg" : ""}">${GLYPH[g]}${big2(c.pile[g])}</span>`).join("")}</button><p class="date">${GLYPH[sky]}<span><b>${d.hour}:${String(d.min).padStart(2, "0")}</b><small>Día ${d.day}, ${SEASONS[d.season]}</small></span></p></div>
+      return `<div class="line"><button data-a="panel" data-v="store" class="cash${c.cash < 0 ? " neg" : ""}" aria-label="Caja común: ${big3(c.cash)}"><i class="coin"></i><b>${big3(c.cash)}</b></button><button data-a="panel" data-v="city" class="folk" aria-label="${n} vecinos, ánimo ${Math.round(m)} de 100">${face(m)}<b>${big3(n)}</b></button><div class="time"><button data-a="pause" aria-label="${this.speed ? "Parar" : "Seguir"}" class="${this.speed ? "" : "on"}">${icon(this.speed ? "pause" : "play")}</button><button data-a="fast" aria-label="Velocidad ${this.pace}">×${this.pace}</button></div></div>
+<div class="line two"><button data-a="panel" data-v="store" class="goods" aria-label="${GOODS.map((g) => `${GOOD[g].name}: ${big3(c.pile[g])}`).join(". ")}">${GOODS.map((g) => `<span class="${(g === "food" ? meals(c) < 1.5 : c.pile[g] < 3) ? "neg" : ""}">${GLYPH[g]}${big3(c.pile[g])}</span>`).join("")}</button><p class="date">${GLYPH[sky]}<span><b>${d.hour}:${String(d.min).padStart(2, "0")}</b><small>Día ${d.day}, ${SEASONS[d.season]}</small></span></p></div>
 ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<button class="tip hot" data-a="lab" data-v="${c.lab.open.findIndex((o) => o.lot)}"><span>${esc(caseOf(c.lab.open.find((o) => o.lot)).title)}: te toca a ti</span></button>` : dark2 || this.nap ? `<button class="tip" data-a="nap"><span>${this.nap ? "Pasando la noche…" : "Es de noche. Pasar a la mañana"}</span></button>` : `<button class="tip${tip2.hot ? " hot" : ""}" ${tip2.act ? `data-a="${tip2.act}" data-v="${tip2.v}"` : ""}><span>${esc(tip2.text)}</span></button>`}</div>`}`;
     }
     dock() {
@@ -6505,7 +6739,7 @@ ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butt
       }
       if (d && (d.zone.length || d.road.length || d.wipe.length)) {
         const what = d.wipe.length ? "Derribar" : t.t === "zone" ? ZONE[t.z].name : t.t === "road" ? ROADS[t.kind].name : "", say2 = [d.zone.length ? `${d.zone.length} parcelas` : "", d.road.length ? `${d.road.length} de calle` : "", d.wipe.length ? `${d.wipe.length} casillas` : ""].filter(Boolean).join(" y "), poor = d.cost > c.cash;
-        return this.ok(what, `<small class="${d.note || poor ? "neg" : ""}">${esc(d.note || (poor ? `Faltan ${big2(d.cost - c.cash)}` : say2))}</small>`, `${t.t === "zone" ? "Marcar" : t.t === "wipe" ? "Derribar" : "Trazar"}<em>${big2(d.cost)}</em>`, !d.note && !poor);
+        return this.ok(what, `<small class="${d.note || poor ? "neg" : ""}">${esc(d.note || (poor ? `Faltan ${big3(d.cost - c.cash)}` : say2))}</small>`, `${t.t === "zone" ? "Marcar" : t.t === "wipe" ? "Derribar" : "Trazar"}<em>${big3(d.cost)}</em>`, !d.note && !poor);
       }
       if (d) return `<div class="hint"><p class="neg">${esc(d.note || "Aquí no cabe nada: prueba en suelo libre")}</p>${button("no", "✕", { title: "Dejarlo" })}</div>`;
       if (t.t === "none") return "";
@@ -6528,7 +6762,7 @@ ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butt
         }).join("")}</div><div class="trio">${[["1", "roads", "Calle"], ["3", "avenue", "Paseo"], ["wipe", "wipe", "Borrar"]].map(([v2, g, n]) => `<button data-a="road" data-v="${v2}" class="${t.t === "road" && `${t.kind}` === v2 || t.t === "wipe" && v2 === "wipe" ? "on" : ""}">${GLYPH[g]}${n}</button>`).join("")}</div>`;
       } else if (this.tray === "things") {
         const l = SERVICES.filter((k) => SERVICE[k].group === this.group), e = c.light, w = c.water, wait = owed(c);
-        h = `<div class="tabs">${GROUPS.map((g) => button("group", g, { v: g, on: g === this.group })).join("")}</div>${this.group === "Energía" ? `<p class="meters"><span class="${e.used > e.made + e.bank ? "neg" : ""}">Ahora se gastan <b>${kw(e.used)}</b> de ${kw(e.made)} kW</span>${e.room ? `<span>Guardado <b>${big2(e.bank)}</b>/${big2(e.room)} kWh</span>` : ""}</p>` : this.group === "Agua" ? `<p class="meters"><span class="${w.used > w.made + w.bank ? "neg" : ""}">Se beben <b>${kw(w.used)}</b> de ${kw(w.made)} m³ al día</span>${w.room ? `<span>Guardado <b>${big2(w.bank)}</b>/${big2(w.room)}</span>` : ""}</p>` : GOODS.some((g) => wait[g] > c.pile[g]) ? '<p class="meters"><span>Las obras abiertas ya esperan material</span></p>' : ""}<div class="cards">${l.map((k) => {
+        h = `<div class="tabs">${GROUPS.map((g) => button("group", g, { v: g, on: g === this.group })).join("")}</div>${this.group === "Energía" ? `<p class="meters"><span class="${e.used > e.made + e.bank ? "neg" : ""}">Ahora se gastan <b>${kw(e.used)}</b> de ${kw(e.made)} kW</span>${e.room ? `<span>Guardado <b>${big3(e.bank)}</b>/${big3(e.room)} kWh</span>` : ""}</p>` : this.group === "Agua" ? `<p class="meters"><span class="${w.used > w.made + w.bank ? "neg" : ""}">Se beben <b>${kw(w.used)}</b> de ${kw(w.made)} m³ al día</span>${w.room ? `<span>Guardado <b>${big3(w.bank)}</b>/${big3(w.room)}</span>` : ""}</p>` : GOODS.some((g) => wait[g] > c.pile[g]) ? '<p class="meters"><span>Las obras abiertas ya esperan material</span></p>' : ""}<div class="cards">${l.map((k) => {
           const s = SERVICE[k], shut2 = c.rank < s.rank;
           return `<button data-a="put" data-v="${k}"${shut2 ? " disabled" : ""} class="${t.t === "put" && t.id === k ? "on" : ""}"><span class="top"><img alt="" src="${this.shot(k)}"><b>${s.name}</b></span><small>${shut2 ? `Al llegar a ${RANKS[s.rank].name.toLowerCase()}` : s.text}</small>${shut2 ? "" : `${views(s.views)}<span class="gds">${costs(want(k, c), c.pile)}</span>`}</button>`;
         }).join("")}</div>`;
@@ -6560,16 +6794,16 @@ ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butt
       const c = this.c;
       if (this.learnt && !this.intro) return won(this.learnt);
       if (this.intro) {
-        if (this.full === "fresh") return `<div class="paper"><h2>¿Empezar de cero?</h2><p>Se pierde la ciudad de ${big2(people(c))} vecinos.</p>${button("fresh", "Empezar otra", { kind: "warn" })}${button("close", "No, seguir con la mía")}</div>`;
+        if (this.full === "fresh") return `<div class="paper"><h2>¿Empezar de cero?</h2><p>Se pierde la ciudad de ${big3(people(c))} vecinos.</p>${button("fresh", "Empezar otra", { kind: "warn" })}${button("close", "No, seguir con la mía")}</div>`;
         const d = date(c);
-        return `<div class="title2">${this.app ? `<button data-a="exit" class="out2" aria-label="Salir a la portada">${icon("back")}</button>` : ""}<h1 aria-label="Verdant Covenant">VERDANT<br>COVENANT</h1><div class="go2">${button("play", this.saved ? `<b>Seguir</b><small>${RANKS[c.rank].name}, ${big2(people(c))} vecinos, año ${d.year}</small>` : "<b>Jugar</b><small>Veintidós personas y un valle muerto</small>", { kind: "main" })}${this.saved ? button("fresh", "Otra ciudad") : this.old ? '<p class="note">Las reglas han cambiado de raíz y la ciudad de antes no cabe en ellas. Sigue guardada.</p>' : ""}</div></div>`;
+        return `<div class="title2">${this.app ? `<button data-a="exit" class="out2" aria-label="Salir a la portada">${icon("back")}</button>` : ""}<h1 aria-label="Verdant Covenant">VERDANT<br>COVENANT</h1><div class="go2">${button("play", this.saved ? `<b>Seguir</b><small>${RANKS[c.rank].name}, ${big3(people(c))} vecinos, año ${d.year}</small>` : "<b>Jugar</b><small>Veintidós personas y un valle muerto</small>", { kind: "main" })}${this.saved ? button("fresh", "Otra ciudad") : this.old ? '<p class="note">Las reglas han cambiado de raíz y la ciudad de antes no cabe en ellas. Sigue guardada.</p>' : ""}</div></div>`;
       }
       if (this.full === "hello") return `<div class="veil"><div class="paper"><h2>El pacto</h2><p>Tú decides qué se levanta, quién trabaja en qué y qué se vota. Ellos viven su vida y se acuerdan de lo que haces.</p><ul class="four4">${FACS.map((f) => `<li style="--tone:${FAC[f].color}"><b>${FAC[f].name}</b><small>${FAC[f].believes}.</small></li>`).join("")}</ul>${button("begin", "Empezar el primer día", { kind: "main" })}</div></div>`;
       if (this.full === "rank") {
         const r = RANKS[c.rank], l = SERVICES.filter((k) => SERVICE[k].rank === c.rank), w = LAW_IDS.filter((k) => LAWS[k].rank === c.rank);
-        return `<div class="veil"><div class="paper"><h2>Ya sois ${r.name.toLowerCase()}</h2><p>${big2(r.people)} vecinos. Otras ciudades mandan <b>${big2(r.gift)}</b> para que sigáis.</p>${l.length ? `<div class="shots">${l.slice(0, 8).map((k) => `<figure><img alt="" src="${this.shot(k)}"><figcaption>${SERVICE[k].name}</figcaption></figure>`).join("")}</div>` : ""}${w.length ? `<p>Y se pueden votar: ${w.map((k) => LAWS[k].name.toLowerCase()).join(", ")}.</p>` : ""}${button("close", "Seguir", { kind: "main" })}</div></div>`;
+        return `<div class="veil"><div class="paper"><h2>Ya sois ${r.name.toLowerCase()}</h2><p>${big3(r.people)} vecinos. Otras ciudades mandan <b>${big3(r.gift)}</b> para que sigáis.</p>${l.length ? `<div class="shots">${l.slice(0, 8).map((k) => `<figure><img alt="" src="${this.shot(k)}"><figcaption>${SERVICE[k].name}</figcaption></figure>`).join("")}</div>` : ""}${w.length ? `<p>Y se pueden votar: ${w.map((k) => LAWS[k].name.toLowerCase()).join(", ")}.</p>` : ""}${button("close", "Seguir", { kind: "main" })}</div></div>`;
       }
-      if (this.full === "over") return `<div class="veil"><div class="paper"><h2>No queda nadie en el valle</h2><p>Llegasteis a ser ${big2(Math.max(...c.past.map((m2) => m2.people), 0))}. Los árboles que plantasteis siguen ahí.</p>${this.past ? button("rewind", "Volver a cuando iba bien", { kind: "main" }) : ""}${button("fresh", "Otra ciudad", this.past ? {} : { kind: "main" })}</div></div>`;
+      if (this.full === "over") return `<div class="veil"><div class="paper"><h2>No queda nadie en el valle</h2><p>Llegasteis a ser ${big3(Math.max(...c.past.map((m2) => m2.people), 0))}. Los árboles que plantasteis siguen ahí.</p>${this.past ? button("rewind", "Volver a cuando iba bien", { kind: "main" }) : ""}${button("fresh", "Otra ciudad", this.past ? {} : { kind: "main" })}</div></div>`;
       if (!c.ask) {
         this.asking = false;
         return "";
