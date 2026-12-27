@@ -27,7 +27,7 @@ class Dibujo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = codigo ?? (Ficha.values.asNameMap()[nombre] == null ? null : Ficha.values.byName(nombre).index + 1 | bando << 3);
-    return RawImage(image: c == null ? Estampas.de(nombre) : Estampas.pieza(c, nombre: codigo == null ? '' : nombre, suelta: true), width: lado, height: lado, fit: BoxFit.contain, alignment: esPieza(c ?? 0) ? Alignment.bottomCenter : Alignment.center, filterQuality: FilterQuality.none, opacity: apagado ? const AlwaysStoppedAnimation(.35) : null);
+    return RawImage(image: c == null ? Estampas.de(nombre) : Estampas.pieza(c, nombre: codigo == null ? '' : nombre, suelta: true), width: lado, height: lado, fit: BoxFit.contain, alignment: esPieza(c ?? 0) ? Alignment.bottomCenter : Alignment.center, filterQuality: FilterQuality.none, opacity: apagado ? const AlwaysStoppedAnimation(.5) : null);
   }
 }
 

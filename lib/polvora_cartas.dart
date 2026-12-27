@@ -96,14 +96,15 @@ class _BotonArsenal extends StatelessWidget {
   Widget build(BuildContext context) {
     final algo = Ataque.values.any((x) => a.puede(b, x)), llama = elige && viva;
     return _Boton(
+      nombre: llama ? 'Elige' : 'Arsenal',
       voz: llama ? 'Arsenal: elige una carta' : 'Arsenal: ${a.monedas[b]} monedas, ${a.mano[b].length} cartas y ${a.muros[b]} barreras',
       puesto: puesto,
       vivo: viva && algo,
       alTocar: alTocar,
       fondo: llama ? oro : null,
       child: llama
-          ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Dibujo('guerra_aereo', 22), FittedBox(child: Text('Elige', textScaler: TextScaler.noScaling, style: tx(14, color: noche)))])
-          : Row(mainAxisAlignment: MainAxisAlignment.center, children: [Dibujo(a.mano[b].isEmpty ? 'guerra_aereo' : Ataque.values[a.mano[b].last].dibujo, 24), const SizedBox(width: 3), Text('${a.monedas[b]}', textScaler: TextScaler.noScaling, style: tx(18, color: oro))]),
+          ? const Dibujo('guerra_aereo', 22)
+          : Row(mainAxisAlignment: MainAxisAlignment.center, children: [Dibujo(a.mano[b].isEmpty ? 'guerra_aereo' : Ataque.values[a.mano[b].last].dibujo, 22), const SizedBox(width: 3), Text('${a.monedas[b]}', textScaler: TextScaler.noScaling, style: tx(18, color: oro))]),
     );
   }
 }

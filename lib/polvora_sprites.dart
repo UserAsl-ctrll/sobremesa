@@ -10,7 +10,7 @@ const _fijos = {'o': Color(0xFF111930), 'w': Color(0xFFFFFFFF), 'g': Color(0xFFB
 /// Cada bando a un solo color: línea y muescas de la cara, relleno, corona y el alma que lleva encima.
 /// Marfil es línea de tinta sobre crema; Medianoche, una silueta maciza de tinta.
 const bandos = [
-  {'o': Color(0xFF111930), 'l': Color(0xFFFFEBCF), 'x': Color(0xFFFFEBCF), 'k': Color(0xFFFFEBCF), 'z': Color(0xFF111930), 'e': Color(0xFF111930), 'a': Color(0xFFFF1F4F)},
+  {'o': Color(0xFF111930), 'l': Color(0xFFFFF8EA), 'x': Color(0xFFFFF8EA), 'k': Color(0xFFFFEBCF), 'z': Color(0xFF111930), 'e': Color(0xFF111930), 'a': Color(0xFFFF1F4F)},
   {'o': Color(0xFF111930), 'l': Color(0xFF111930), 'x': Color(0xFF111930), 'k': Color(0xFFFFEBCF), 'z': Color(0xFFFFEBCF), 'e': Color(0xFFFFEBCF), 'a': Color(0xFFFF1F4F)},
 ];
 
@@ -637,14 +637,14 @@ const sprites = {
     '................',
     '................',
     '...oo..oo..oo...',
-    '..olloolloollo..',
-    '..olloolloollo..',
-    '.ollllllllllllo.',
-    '..olloolloollo..',
-    '..olloolloollo..',
-    '.ollllllllllllo.',
-    '..olloolloollo..',
-    '..olloolloollo..',
+    '..obboobboobbo..',
+    '..obboobboobbo..',
+    '.oggggggggggggo.',
+    '..obboobboobbo..',
+    '..obboobboobbo..',
+    '.oggggggggggggo.',
+    '..obboobboobbo..',
+    '..obboobboobbo..',
     '...oo..oo..oo...',
   ],
   'brazo': [
@@ -894,6 +894,7 @@ const iconos = {
   'atras': ['...........', '....yy.....', '...yyy.....', '..yyy......', '.yyyyyyyyy.', 'yyyyyyyyyyt', '.yyyyyyyyyt', '..yyy.ttttt', '...yyy.....', '....yy.....', '.....t.....'],
   'adelante': ['...........', '.....yy....', '.....yyy...', '......yyy..', '.yyyyyyyyy.', '.yyyyyyyyyy', '.yyyyyyyyyt', '.ttttyyyt..', '.....yyyt..', '.....yyt...', '......t....'],
   'ayuda': ['..yyyyyy...', '.yyyyyyyy..', 'yyyttttyyy.', 'yyt....yyyt', '......yyyt.', '....yyyyt..', '....yyyt...', '.....tt....', '....yyy....', '....yyyt...', '.....tt....'],
+  'ordago': ['yyyyyyyyyyy', 'yoooooooooy', 'yoooooowwoy', 'yowowoooowy', 'yowowooowoy', 'yoowooowooy', 'yowowoowwwy', 'yowowoooooy', 'yoooooooooy', 'yyyyyyyyyyy', '.ttttttttt.'],
   'charla': ['.wwwwwwwww.', 'wwwwwwwwwww', 'wwwwwwwwwww', 'wwowwowwoww', 'wwowwowwoww', 'wwwwwwwwwww', 'wwwwwwwwwwg', '.ggwwwggggg', '..www......', '..wwg......', '..gg.......'],
   'visto': ['...........', '.........oo', '........ooo', '.......ooo.', 'oo....ooo..', 'ooo..ooo...', '.oooooo....', '..oooo.....', '...oo......', '...........', '...........'],
   'ajustes': ['...........', '..yyy......', 'ggytygggggg', 'hhyyyhhhhhh', '......yyy..', 'ggggggytygg', 'hhhhhhyyyhh', '...yyy.....', 'gggytyggggg', 'hhhyyyhhhhh', '...........'],

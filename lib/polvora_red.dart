@@ -158,7 +158,7 @@ class DueloAbierto extends Duelo {
         _otra.add(b);
         if (_otra.length < 2) return _reparte(b, ['quiere']);
         _otra.clear();
-        marcador = [for (final k in [0, 1]) marcador[k] + (p.campeon == k ? 1 : 0)];
+        marcador = [for (final k in [0, 1]) marcador[k] + (p.campeon == k ? p.enJuego : 0)];
         _p = Partida.red(semilla: semilla == null ? null : semilla! + marcador[0] + marcador[1], partes: p.partes);
         _empieza(_copia());
         _manda();

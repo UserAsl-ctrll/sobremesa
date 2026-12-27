@@ -8,7 +8,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
-| **Verdant Covenant** | El mundo se rompió y tú llevas Dique, una colonia pequeña entre un canal y el mar. Hay que devolver el verde al valle, casilla a casilla, mientras una tecnológica que sobrevivió a los gobiernos ofrece hacerlo por ti y quedárselo. Personas que beben, trabajan, compran y se acuerdan de todo. Si algo falta, lo tocas y ves dónde empezó. Quien comparte un agravio se junta y te pide algo concreto. Construyes, pones normas, sacas leyes que unos quieren y otros no, abres y cierras las compuertas antes de cada riada, guardas agua y lluvia en depósitos con la sequía avisada días antes, siembras en cada campo lo que pide su tierra antes de que se agote o se ensucie, ves qué tienda se queda corta y mandas allí primero a los repartidores, ves dónde se contagia la fiebre y lo mandas limpiar, cierras el muro, levantas primero lo que más falta hace después de un ataque, mandas barcazas a los barrios que quedan fuera, pactas el río con la ciudad de arriba, comercias con tres aldeas del mar, las defiendes de los saqueadores, paras a cinco criaturas que vienen más cuanto más verde está el valle, y vives con lo que deja cada ataque: brechas con nombre y calles de luto. Los edificios cambian según lo que tienen alrededor: un taller húmedo y oscuro se llena de setas, y un mercado vacío acaba en bazar negro | 1, sin internet |
+| **Verdant Covenant** | Una ciudad que vive sola después del fin del mundo. Tú marcas zonas, levantas lo de todos, repartes manos y reservas, y pactas con cuatro bandos. Cada vecino vive a sus horas, recuerda lo que haces y puede cambiar de bando | 1, sin internet |
 | **Cencellada** | Repartes cajas con una furgoneta vieja en un valle nevado, en 3D de baja resolución y con niebla. Sin GPS: te dicen por dónde se va y te aprendes el valle. La carga se apila a mano y su peso cambia cómo se conduce; lo alto se cae en las curvas. Es el único que se juega en horizontal. Hay que pagar la letra cada noche, así que apetece alargar el turno, y de noche la radio se oye cada vez mejor. Cuatro finales y tres contrarreloj donde el derrape quita segundos | 1, sin internet |
 
 ## Dónde se cambia cada cosa
@@ -67,7 +67,9 @@ salen de `lib/polvora_misiones_reglas.dart`; sus tableros (`semillasMision`) los
 
 Al acabar se repiten los tres golpes más brutos (`Partida.proezas`, que ordena `aplica`: valor de lo comido, más lo vistoso y el remate). `Proeza.relato` los cuenta en una línea.
 
-La racha: cada victoria seguida contra el móvil da a elegir una de tres cartas (`Cartucho.locas`, `Partida.trio`), hasta `maxCartuchos`; al perder o abandonar se van todas. Lo guarda
+La cuenta del golpe, los tratos y el órdago están en `lib/polvora_ordago.dart` (reglas) y `lib/polvora_lances.dart` (pantalla). La cuenta suma lo que desata una jugada y solo se enseña; lo que vale cada suceso está en `puntosDe`. El órdago dobla `enJuego` una vez por partida: quien se retira pierde lo sencillo y, contra el móvil, conserva la racha.
+
+La racha: cada victoria seguida contra el móvil da a elegir entre dos tratos (`tratos`): una carta para ti (`Cartucho.locas`) y otra para él (`pegas`, las más suaves), hasta `maxCartuchos`; al perder o abandonar se van todas. Lo guarda
 `lib/polvora_menu.dart` (`_apuntaRacha`) y se elige en `CartasPantalla`. Una carta nueva va al final de `Cartucho`, con su dibujo en `iconos` y su efecto en `Arena`.
 
 ### Cómo se ajusta la dificultad de Pólvora
@@ -139,13 +141,14 @@ Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un
 
 ```sh
 (cd dique && npm install && npm test)                      # reglas de Verdant Covenant
-node dique/test/pantalla.mjs                              # el mismo juego a cuatro tamaños de móvil (necesita Playwright)
+node dique/test/ciudad.mjs                                # el mismo juego a cuatro tamaños de móvil (necesita Playwright)
 (cd cencellada && npm install && npm test)                 # reglas de Cencellada, con un piloto que recorre el valle
 (cd cencellada && npm run pantalla)                       # el mismo juego en horizontal, a cinco tamaños, y un envío entero (necesita Playwright)
 flutter test                                              # reglas, partidas enteras y tamaño de letras y botones
 FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
 dart run herramientas/polvora.dart locas                   # cuánto ayuda cada carta de la racha en el tablero grande
 dart run herramientas/polvora.dart racha 60 1 0            # cuánto se gana según las victorias seguidas (0 a 2: quién juega)
+dart run herramientas/polvora.dart ordago 60               # cuánto canta y acepta órdagos la app, y cuánto suman los golpes
 dart run herramientas/polvora.dart tropas 120 1            # cuánto gana cada ejército a los demás (50 % es lo justo)
 dart run herramientas/polvora.dart misiones 60 1 1         # cuánto se gana en cada nivel de cada misión (0 a 2: quién juega)
 dart run herramientas/polvora.dart elige 170 1 0           # busca los tableros de una misión (0 bomba, 1 fuga, 2 plaza)

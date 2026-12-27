@@ -1,6 +1,0 @@
-[
-  { "id": "greens", "name": "Hortalizas", "text": "Lo de siempre. Cansa un poco", "gives": 1, "rich": -11, "foul": 0, "color": "#6FA84A" },
-  { "id": "potato", "name": "Patatas", "text": "Es lo que más da y lo que más cansa", "gives": 1.35, "rich": -22, "foul": 0, "color": "#C9A15A" },
-  { "id": "beans", "name": "Legumbres", "text": "Dan menos y devuelven fuerza a la tierra", "gives": 0.75, "rich": 10, "foul": 0, "color": "#8CCB7A" },
-  { "id": "sunflower", "name": "Girasoles", "text": "Casi no dan comida. Sacan la suciedad del suelo", "gives": 0.45, "rich": -3, "foul": -14, "color": "#F2C230" }
-]

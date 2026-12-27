@@ -16,7 +16,9 @@ import 'polvora_sprites.dart';
 import 'sonido.dart';
 
 /// Los colores de todo el juego: tinta, lila y crema. El rojo es el único acento.
-const noche = Color(0xFF111930), noche2 = Color(0xFF18213D), azul = Color(0xFF232B4A), borde = Color(0xFF5A5480), violeta = Color(0xFF6F6390), cian = Color(0xFFB9A9D0), oro = Color(0xFFFFEBCF), hueso = Color(0xFFFFEBCF), gris = Color(0xFF9888B8), sangre = Color(0xFFFF1F4F);
+/// Las casillas son más apagadas que las piezas: las claras no se confunden con las blancas ni las oscuras con las negras.
+const arena = Color(0xFFD6C1A9), pizarra = Color(0xFF8172A6);
+const noche = Color(0xFF111930), noche2 = Color(0xFF18213D), azul = Color(0xFF232B4A), borde = Color(0xFF756EA3), violeta = Color(0xFF6F6390), cian = Color(0xFFB9A9D0), oro = Color(0xFFFFEBCF), hueso = Color(0xFFFFEBCF), gris = Color(0xFF9888B8), sangre = Color(0xFFFF1F4F);
 TextStyle px(double t, {Color color = hueso}) => TextStyle(fontFamily: 'Jersey15', fontSize: t * 1.15, height: 1.12, color: color, fontWeight: FontWeight.w400);
 
 /// Convierte cada dibujo en una imagen una sola vez.
@@ -105,7 +107,7 @@ class Estampa extends StatelessWidget {
 
 /// Los cuatro sitios donde se juega. El tablero es el mismo en todos: crema y lila sobre tinta.
 class Lugar {
-  const Lugar(this.nombre, {this.cielo = noche, this.muro = noche2, this.losa1 = hueso, this.losa2 = gris, this.canto = azul});
+  const Lugar(this.nombre, {this.cielo = noche, this.muro = noche2, this.losa1 = arena, this.losa2 = pizarra, this.canto = azul});
   final String nombre;
   final Color cielo, muro, losa1, losa2, canto;
 }
@@ -177,9 +179,20 @@ class _Letrero {
   double k = 0;
 }
 
+/// Lo que lleva sumado el golpe que se está viendo: el total, el último sumando, cuántos van y, al acabar, su nombre.
+typedef Golpe = ({int total, int suma, int van, int bando, String? nombre});
+
 class Escena extends ChangeNotifier {
   Escena(TickerProvider v) {
     _reloj = v.createTicker(_tic);
+  }
+
+  /// Una sola casilla, quieta, con lo que se le ponga. Sirve para explicar las marcas.
+  Escena.suelta(int pieza, Cosa? cosa) {
+    _reloj = Ticker((_) {});
+    ancho = alto = 1;
+    if (pieza != 0) _actores[0] = _Actor(pieza, 0, 0);
+    if (cosa != null) _cosas[0] = (cosa, 0);
   }
   late final Ticker _reloj;
   final _z = Random();
@@ -373,6 +386,7 @@ class Escena extends ChangeNotifier {
 
   /// Lo que se nota en la mano con cada sonido: 1 un roce, 2 un toque, 3 un golpe, 4 un mazazo y 5 dos mazazos.
   static const _tacto = {
+    'suma1': 1, 'suma2': 1, 'suma3': 2, 'suma4': 2, 'suma5': 3, 'suma6': 3, 'suma7': 4, 'suma8': 4, //
     'paso': 1, 'tope': 1, 'rodillo': 1, 'papel': 1, 'silba': 1, 'moneda8': 1, 'bocado': 1, 'silbato': 2, 'clinc': 2, 'tajo': 2, 'cesta': 2, 'alma': 2, 'encoge': 2, 'yunque': 3, 'plaf': 2, //
     'clava': 3, 'baja': 3, 'crece': 3, 'empuje': 3, 'madera': 3, 'poder': 3, 'palanca': 3, 'premio8': 3, 'campana': 4, 'derrumbe': 4, 'rayo': 4, 'gordo': 5, 'bum': 5, 'tren': 5,
   };
@@ -934,7 +948,28 @@ class Escena extends ChangeNotifier {
   }
 
   /// Representa una jugada entera y deja la escena igual que `fin`.
-  Future<void> representa(List<Evento> ev, Arena fin, int bando) async {
+  /// Lo que se lleva sumado, para enseñarlo fuera del tablero.
+  final cuenta = ValueNotifier<Golpe?>(null);
+
+  void _suma(int n, int bando) {
+    final c = cuenta.value, van = (c?.van ?? 0) + 1;
+    cuenta.value = (total: (c?.total ?? 0) + n, suma: n, van: van, bando: bando, nombre: null);
+    _suena('suma${min(8, van)}');
+  }
+
+  /// El total se queda un momento a la vista, sin parar el juego.
+  void _cierraCuenta(int? record) {
+    final c = cuenta.value;
+    if (c == null) return;
+    final x = cuenta.value = (total: c.total, suma: c.suma, van: c.van, bando: c.bando, nombre: record != null && c.total > record ? '¡Tu récord!' : nombreGolpe(c.total));
+    _suena('premio8');
+    unawaited(espera(1500).then((_) => !_muerta && cuenta.value == x ? cuenta.value = null : null));
+  }
+
+  /// `record`: lo más que se ha sumado nunca, si este golpe puede superarlo.
+  Future<void> representa(List<Evento> ev, Arena fin, int bando, {int? record}) async {
+    cuenta.value = null;
+    final cuentan = cuentaGolpe(ev, bando, fin.ganador).length > 1;
     if (_de != bando) _de = bando;
     // Lo que no es andar o apuñalar se hace desde casa. Y en el mundo redondo, el camino puede ir por fuera.
     if (_traida case final a when a >= 0) {
@@ -955,6 +990,9 @@ class Escena extends ChangeNotifier {
       // Lo primero tras la puñalada es ver qué le pasa a la víctima; después, quien no se queda allí vuelve.
       if (_fuera case (final de, final hasta) when n > 0 && ev[n - 1].$1 != Suceso.dispara && !ev.skip(n).any((e) => e.$1 == Suceso.mueve && e.$2 == de && e.$3 == hasta)) await _vuelve();
       final yo = _actores[a];
+      if (cuentan) {
+        if (puntosDe((s, a, b, c), bando) case final n when n > 0) _suma(n, bando);
+      }
       switch (s) {
         case Suceso.dispara:
           final f = fichaDe(c);
@@ -1347,6 +1385,10 @@ class Escena extends ChangeNotifier {
           _temblor = .6;
       }
     }
+    if (cuentan && !_muerta) {
+      if (fin.ganador == bando) _suma(porRematar, bando);
+      _cierraCuenta(record);
+    }
     if (_fuera != null && !_muerta) await _vuelve();
     if (_cerca > 0 && !_muerta) await _suelta();
     // Quien sale de debajo de la cesta la manda por los aires.
@@ -1366,6 +1408,7 @@ class Escena extends ChangeNotifier {
     _muerta = true;
     _latido?.cancel();
     _reloj.dispose();
+    cuenta.dispose();
     super.dispose();
   }
 }
@@ -1467,7 +1510,14 @@ class TableroPintor extends CustomPainter {
         caja(0, 11 * p, u, p, hierro);
         if (faltan <= 2) caja(0, 0, u, u, sangre.withValues(alpha: .22));
       }
-      if (ultima case (final a, final b) when a == i || b == i) caja(0, 0, u, u, noche.withValues(alpha: .16));
+      if (ultima case (final a, final b) when a == i || b == i) {
+        // De dónde a dónde fue la última jugada.
+        caja(0, 0, u, u, noche.withValues(alpha: .2));
+        for (final (h, v) in const [(0, 0), (1, 0), (0, 1), (1, 1)]) {
+          caja(h * 12 * p, v * 15 * p, 4 * p, p, noche);
+          caja(h * 15 * p, v * 12 * p, p, 4 * p, noche);
+        }
+      }
       if (_cadena case final x? when x.onda.contains(i)) {
         // La onda: un tinte de fuego con el borde a trazos.
         caja(0, 0, u, u, const Color(0xFFFF1F4F).withValues(alpha: .5));
@@ -1519,16 +1569,30 @@ class TableroPintor extends CustomPainter {
     bajo(c, u);
     if (sel case final s?) {
       for (final r in [Rect.fromLTWH(s % e.ancho * u, s ~/ e.ancho * u, u, u)]) {
+        c.drawRect(r, q..color = cian);
         c.drawRect(r.deflate(p), Paint()..color = noche..style = PaintingStyle.stroke..strokeWidth = 2 * p..isAntiAlias = false);
       }
     }
+    // Una ! roja: si te pones ahí, te pueden dar.
+    void aviso(double x, double y) {
+      caja(x - p, y + .5 * p, 2 * p, 3 * p, sangre);
+      caja(x - p, y + 4.2 * p, 2 * p, 1.3 * p, sangre);
+    }
+
+    void insignia(double x, double y) {
+      caja(x, y, 6 * p, 8 * p, noche);
+      caja(x + p, y + p, 4 * p, 6 * p, hueso);
+      aviso(x + 3 * p, y + p);
+    }
+
     for (final MapEntry(key: i, value: riesgo) in destinos.entries) {
       final x = i % e.ancho * u, y = i ~/ e.ancho * u;
       if (e._actores[i] == null) {
-        // Si hay algo que recoger, la marca va debajo.
-        final baja = e._cosas.containsKey(i) ? 5 * p : 0;
-        caja(x + 5 * p, y + 5 * p + baja, 6 * p, 6 * p, noche);
-        caja(x + 6 * p, y + 6 * p + baja, 4 * p, 4 * p, riesgo ? sangre : hueso);
+        // Si hay algo que recoger, se enciende la casilla entera.
+        if (e._cosas.containsKey(i)) continue;
+        caja(x + 4 * p, y + 4 * p, 8 * p, 8 * p, noche);
+        caja(x + 5 * p, y + 5 * p, 6 * p, 6 * p, hueso);
+        if (riesgo) aviso(x + 8 * p, y + 5 * p);
       }
     }
     for (final MapEntry(key: i, value: b) in e._minas.entries) {
@@ -1554,14 +1618,20 @@ class TableroPintor extends CustomPainter {
     }
     for (final MapEntry(key: i, value: (que, sube)) in e._cosas.entries) {
       final x = (i % e.ancho + .5) * u, y = (i ~/ e.ancho + .5) * u, flota = (e._pulso + i) % 6 < 3 ? 0 : d;
-      c.drawOval(Rect.fromCenter(center: Offset(x, y + u * .32), width: u * .5 / (1 + sube), height: u * .12), Paint()..color = const Color(0x550B0D2A));
-      Estampas.pon(c, Estampas.de(que.name), Rect.fromCenter(center: Offset(x, y - sube * u - flota - (destinos.containsKey(i) ? 3 * p : 0)), width: u * .74, height: u * .74));
+      // Lo que se recoge va sobre una ficha clara con borde: así no parece una pieza.
+      final a = x - 7 * p, b = y - 7 * p, k = destinos[i];
+      if (k != null) caja(a - p, b - p, u, u, hueso);
+      caja(a + p, b, 12 * p, 14 * p, noche);
+      caja(a, b + p, 14 * p, 12 * p, noche);
+      caja(a + p, b + p, 12 * p, 12 * p, hueso);
+      Estampas.pon(c, Estampas.de(que.name), Rect.fromCenter(center: Offset(x, y - sube * u - flota - (que.arma == null ? 0 : 3 * p)), width: u * .84, height: u * .84));
+      if (k ?? false) insignia(a + 9 * p, b - p);
     }
     for (final (pieza, x, y, alfa) in e._estela) {
       _pieza(c, u, pieza, (x + .5) * u, (y + .5) * u - u * .04, alfa: alfa, manos: false);
     }
     // De dónde sale, el camino y por dónde anda el dedo.
-    if (e._cogida case (final j, _, _)? when e._iman) camino(c, u, j, e._sobre, (destinos[e._sobre] ?? false) ? sangre : hueso);
+    if (e._cogida case (final j, _, _)? when e._iman) camino(c, u, j, e._sobre, hueso);
     if (e._cogida != null && e._sobre >= 0) {
       final i = e._sobre, r = Rect.fromLTWH(i % e.ancho * u, i ~/ e.ancho * u, u, u), va = destinos.containsKey(i) || zona.contains(i);
       caja(r.left, r.top, u, u, (va ? (destinos[i] ?? false ? sangre : cian) : gris).withValues(alpha: va ? .42 : .2));
@@ -1600,7 +1670,7 @@ class TableroPintor extends CustomPainter {
         }
         _pieza(c, u, e._nubes.contains(i) && esPieza(a.pieza) ? enjaulada(a.pieza, false) : a.pieza, cx, cy - salto * u - u * .04, giro: a.ladeo, sx: a.escala * a.gordo * (i == e._pulsada ? 1.08 : 1) * (1 - cae), sy: a.escala * (a.alto - baja) * (i == e._pulsada ? .88 : 1) * (1 - cae), alfa: alfa, golpe: a.golpe, manos: a.manos && sel == i, nombre: e.nombra(a.pieza), corte: a.corte, gesto: gesto(i));
       }
-      if (avisos.contains(i) && a.salto == 0) _letra(c, '!', Offset((a.x + .88) * u, (a.y + .14) * u), u * .42, sangre);
+      if (avisos.contains(i) && a.salto == 0) insignia((a.x + 1) * u - 6 * p, a.y * u);
     }
     for (final i in e._nubes) {
       // La nube va por encima de quien está dentro, con huecos para que se le vea.
@@ -1612,10 +1682,10 @@ class TableroPintor extends CustomPainter {
         caja(x + min(m + 1, 16 - l) * p, y + (v - 1) * p, (l - 2) * p, p, hueso.withValues(alpha: .75));
       }
     }
-    // Punto de mira sobre lo que puedes atacar.
+    // Un marco rojo en lo que puedes atacar.
     for (final MapEntry(key: i, value: riesgo) in destinos.entries) {
       if (e._actores[i] == null) continue;
-      final x = i % e.ancho * u, y = i ~/ e.ancho * u, k = riesgo ? sangre : hueso;
+      final x = i % e.ancho * u, y = i ~/ e.ancho * u, k = esPieza(e._actores[i]!.pieza) ? sangre : hueso;
       for (final (a, b) in const [(0, 0), (11, 0), (0, 13), (11, 13)]) {
         caja(x + a * p, y + b * p, 5 * p, 3 * p, noche);
       }
@@ -1628,6 +1698,7 @@ class TableroPintor extends CustomPainter {
       for (final (a, b) in const [(0, 0), (14, 0), (0, 12), (14, 12)]) {
         caja(x + a * p, y + b * p, 2 * p, 4 * p, k);
       }
+      if (riesgo) insignia(x + 5 * p, y);
     }
     if (_cadena case final x?) {
       // Por encima de todo: hacia dónde sale cada cual y quién no lo cuenta.
@@ -1946,4 +2017,19 @@ class TableroPintor extends CustomPainter {
 
   @override
   bool shouldRepaint(TableroPintor o) => true;
+}
+
+/// Una casilla suelta con una de las marcas del tablero, para explicarlas. Sale del mismo pintor: no puede mentir.
+class MarcaPintor extends CustomPainter {
+  const MarcaPintor(this.cual);
+  final int cual;
+  @override
+  void paint(Canvas c, Size z) {
+    final e = Escena.suelta(cual == 2 ? codigo(1, Ficha.peon) : 0, cual == 3 ? Cosa.manzana : null);
+    c.clipRect(Offset.zero & z);
+    TableroPintor(e, destinos: {if (cual < 3) 0: cual == 1}, ultima: cual == 4 ? (0, 0) : null).paint(c, z);
+  }
+
+  @override
+  bool shouldRepaint(MarcaPintor o) => o.cual != cual;
 }

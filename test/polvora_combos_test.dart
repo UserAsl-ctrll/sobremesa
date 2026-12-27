@@ -151,14 +151,6 @@ void main() {
       expect(con(['t...r', 'R....'], [Cartucho.corona]).juega((5, 0)).turno, 0);
       expect(con(['t...r', 'R....'], [Cartucho.corona]).juega((5, 6)).turno, 1);
     });
-    test('las tres que salen son distintas, no se llevan ya y se entienden con lo abierto', () {
-      for (var n = 0; n < 200; n++) {
-        final l = Partida.trio(Random(n), const [Cartucho.mula, Cartucho.doble], Parte.junta(const [Parte.rey, Parte.cosas]));
-        expect(l.toSet().length, 3);
-        expect(l.any((c) => c.pide != null || c == Cartucho.mula || c == Cartucho.doble), isFalse);
-      }
-      expect(Partida.desmascara(Partida.mascara(Cartucho.values)), Cartucho.values);
-    });
   });
 
   test('los tres golpes más brutos: del mejor al peor, solo los de personas, y se guardan', () {
@@ -173,9 +165,9 @@ void main() {
     golpe(dama, (10, 0));
     golpe(torre, (10, 0));
     golpe(['t...r', '.....', 'D...R'], (0, 10), 1);
-    expect([for (final x in p.proezas) x.puntos], [12, 8, 4]);
+    expect([for (final x in p.proezas) x.puntos], [120, 80, 40]);
     golpe(caballo, (10, 0));
-    expect([for (final x in p.proezas) x.puntos], [12, 8, 6]);
+    expect([for (final x in p.proezas) x.puntos], [120, 80, 60]);
     expect(p.proezas.first.relato, '1 baja');
     final q = Partida.deJson(jsonDecode(jsonEncode(p.aJson())) as Map<String, dynamic>);
     expect([for (final x in q.proezas) (x.puntos, x.jugada, x.relato)], [for (final x in p.proezas) (x.puntos, x.jugada, x.relato)]);
@@ -222,7 +214,7 @@ void main() {
     await pasa(3);
   });
 
-  testWidgets('la racha: ganar da a elegir una carta, se juega con ella y al perder se va', (t) async {
+  testWidgets('la racha: ganar da a elegir un trato, se juega con él y al perder se va', (t) async {
     Partida con(List<String> f, Memoria m) => partidaGrande(m)..arena = Arena.dibujada(f, partes: Parte.grande(3));
     late Memoria m;
     const gana = ['r..T....', '........', '........', '........', '........', '........', '........', '.......R'];
@@ -231,24 +223,25 @@ void main() {
     await toca(t, 'c0');
     await toca(t, 'ronda');
     expect((rachaDe(m), tocaCarta(m)), (1, true));
-    final trio = trioDe(m);
+    final hay = tratosDe(m);
     await toca(t, 'otra');
-    // Echarse atrás no la gasta ni cambia las tres.
+    // Echarse atrás no la gasta ni cambia los tratos.
     await t.tap(find.byTooltip('Volver').last);
     await t.pumpAndSettle();
     expect(tocaCarta(m), isTrue);
-    expect(trioDe(m), trio);
+    expect(tratosDe(m), hay);
     await toca(t, 'otra');
-    await toca(t, 'carta_${trio[1].name}');
+    await toca(t, 'trato1');
     await toca(t, 'coge_carta');
-    expect((cartasDe(m).single, tocaCarta(m)), (trio[1], false));
+    expect((cartasDe(m).single, tocaCarta(m)), (hay[1].tuya, false));
     final p = t.widget<PolvoraJuego>(find.byType(PolvoraJuego)).partida;
-    expect(p.arena.tiene(0, trio[1]), isTrue);
-    expect(p.cartuchos[1], isEmpty);
+    expect(p.arena.tiene(0, hay[1].tuya), isTrue);
+    expect(p.arena.tiene(1, hay[1].suya), isTrue);
     await toca(t, 'cartuchos0');
-    expect(find.text(trio[1].nombre), findsOneWidget);
+    expect(find.text(hay[1].tuya.nombre), findsOneWidget);
     apuntaGrande(m, p..arena.ganador = 1);
     expect((rachaDe(m), cartasDe(m).length, tocaCarta(m), m.numero('polvora_racha_mejor', 0)), (0, 0, false, 1));
+    expect(suyasDe(m), isEmpty);
     expect(t.takeException(), isNull);
   });
 
