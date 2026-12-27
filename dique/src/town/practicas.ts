@@ -79,9 +79,9 @@ export const PRACTICA: Record<string, Practica> = {
     para: 'Tu primer chip: leer sus patas y calcular su ritmo.',
     piezas: ['temporizador', 'electrolitico'],
     necesitas: ['La placa y la pila.', 'Un NE555.', 'Resistencias de 1 kΩ, 68 kΩ y 470 Ω.', 'Condensadores de 10 µF y de 10 nF.', 'Un LED.'],
-    pasos: ['El 555 a caballo del surco, con la muesca hacia arriba. La pata 1 es la primera de la izquierda.', 'La 1 a la tira azul. La 8 y la 4, a la roja.', 'La de 1 kΩ, de la roja a la 7. La de 68 kΩ, de la 7 a la 6.', 'Une la 2 con la 6. De ahí, el condensador de 10 µF a la azul, con la franja en la azul.', 'El de 10 nF, de la 5 a la azul.', 'De la 3 sale la de 470 Ω, después el LED y a la azul.'],
+    pasos: ['El 555 a caballo del surco, con la muesca hacia arriba. La pata 1 es la primera de la izquierda.', 'La pata 1, a la tira azul. Las patas 8 y 4, a la tira roja.', 'La resistencia de 1 kΩ, de la tira roja a la pata 7. La de 68 kΩ, de la pata 7 a la 6.', 'Un cable une las patas 2 y 6. De ahí sale el condensador de 10 µF hasta la tira azul, con su franja en el lado azul.', 'El condensador de 10 nF, de la pata 5 a la tira azul.', 'De la pata 3 sale la resistencia de 470 Ω. Después, el LED, y su pata corta a la tira azul.'],
     debe: [`T = 0,693 × (1 + 2 × 68) kΩ × 10 µF = ${es(t555)} s: un destello por segundo.`, 'En la pata 6, la tensión sube y baja entre 3 y 6 V.'],
-    falla: ['Encendido fijo: la 2 y la 6 no están unidas.', 'Nada: mide entre la 8 y la 1. Tienen que salir 9 V.', 'Se para a ratos: la 4 está al aire.'],
+    falla: ['Encendido fijo: las patas 2 y 6 no están unidas.', 'No hace nada: mide entre las patas 8 y 1. Tienen que salir 9 V.', 'Se para a ratos: la pata 4 está al aire.'],
   },
   fuente: {
     name: 'Una fuente de 5 V',

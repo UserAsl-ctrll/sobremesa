@@ -66,12 +66,12 @@ async function play([w, h, d]) {
   await p.locator('#town .esquema [data-a=pieza]').first().tap();
   if (!(await at('t.pieza'))) no('tocar una pieza del esquema no abre su página');
   await check('pieza-esquema');
-  await p.tap('[data-a=lab][data-v="-1"]');
-  await p.tap('#t-side [data-a=lab][data-v="0"]');
+  await p.tap('[data-a=atras]');
+  if (!(await p.$('#town [data-a=check]'))) no('volver no devuelve al problema que se estaba resolviendo');
   await p.locator('#town [data-a=ficha]').first().tap();
   await check('libro-reto');
-  await p.tap('[data-a=lab][data-v="-1"]');
-  await p.tap('#t-side [data-a=lab][data-v="0"]');
+  await p.tap('[data-a=atras]');
+  if (!(await p.$('#town [data-a=check]'))) no('volver no devuelve al problema que se estaba resolviendo');
   // Se prueban todas las opciones: una tiene que funcionar, y las demás tienen que decir con qué número fallan.
   let bien = false, razones = 0;
   for (let k = 0; k < 12 && !bien; k++) {

@@ -704,7 +704,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         slots: [dice("i", "Corriente en el cable de la batería", "A", "En el nudo no se queda nada: lo que entra tiene que salir"), elige("va", "Hacia dónde va", [[1, "Entra: se está cargando"], [0, "Sale: se está vaciando"]])],
         goals: [bien("Mira otra vez si llega más de lo que se va, o al revés")],
         key: { va: entra },
-        wire: () => [{ id: "sol", kind: "panel", a: 1, b: 0, isc: sol, voc: 22 }, { id: "luces", kind: "load", a: 1, b: 0, w: a * 12 }, { id: "nevera", kind: "load", a: 1, b: 0, w: b * 12 }, { id: "bomba", kind: "load", a: 1, b: 0, w: d * 12 }, { id: "bat", kind: "battery", a: 1, b: 0, v: 12 }],
+        wire: () => [{ id: "sol", kind: "panel", a: 1, b: 0, isc: sol, voc: 22 }, { id: "bat", kind: "battery", a: 1, b: 0, v: 12 }, { id: "luces", kind: "load", a: 1, b: 0, w: a * 12 }, { id: "nevera", kind: "load", a: 1, b: 0, w: b * 12 }, { id: "bomba", kind: "load", a: 1, b: 0, w: d * 12 }],
         calc: (p) => ({ i: Math.abs(ib), bien: p.va === entra ? 1 : 0 }),
         pasos: () => [`Se van: ${es(a)} + ${es(b)} + ${es(d)} = ${es(a + b + d)} A`, `Llegan ${es(sol)} A de las placas`, entra ? `Sobran ${es(sol)} − ${es(a + b + d)} = ${es(ib)} A, que entran en la batería` : `Faltan ${es(a + b + d)} − ${es(sol)} = ${es(-ib)} A, que los pone la batería: no está rota, se gasta más de lo que llega`],
         tip: "Suma lo que se va del nudo y compáralo con lo que llega. La diferencia no puede desaparecer: es la batería."
@@ -6915,13 +6915,13 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     if (p.kind === "panel") return [top, `${num((_d = p.isc) != null ? _d : 0, 1)} A · ${num((_e = p.voc) != null ? _e : 0, 1)} V`];
     if (p.kind === "reg") return [top, (_g = p.name) != null ? _g : `${num((_f = p.v) != null ? _f : 5, 1)} V`];
     if (p.kind === "fuse") return [top, amps2((_h = p.imax) != null ? _h : 0)];
-    if (p.kind === "load") return [top, p.w ? `${num(p.w, 0)} W` : NADA];
+    if (p.kind === "load") return [top, p.w ? p.w < 1 ? `${num(p.w * 1e3, 0)} mW` : `${num(p.w, 0)} W` : NADA];
     if (p.kind === "cap") return [top, p.cap ? `${num(p.cap * 1e6, 2)} µF` : NADA];
     if (p.kind === "ind") return [top, `${num(((_i = p.ind) != null ? _i : 0) * 1e3, 0)} mH`];
     if (p.kind === "led" || p.kind === "diode") return [top, `${num((_j = p.vf) != null ? _j : 0.7, 1)} V${p.imax ? ` · ${amps2(p.imax)}` : ""}`];
     if (p.kind === "mosfet") return [top, ohms2((_k = p.r) != null ? _k : 0.02)];
     if (p.kind === "switch") return [top, p.on === false ? "abierto" : "cerrado"];
-    return [top, ohms2((_l = p.r) != null ? _l : 1)];
+    return [top, ohms2((_l = p.r) != null ? _l : 0)];
   }
   function symbol(p) {
     const k = p.kind;
@@ -6938,7 +6938,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   }
   var W = 96;
   var PAD = 56;
-  function scheme(parts) {
+  function scheme(parts, valores = true) {
     const src = parts.find((p) => p.kind === "src" || p.kind === "battery" || p.kind === "panel");
     if (!src || parts.length < 2) return "";
     const rest = parts.filter((p) => p !== src);
@@ -6980,7 +6980,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     const cx = (c) => PAD + c * W, top = 40, bot = top + 72;
     const box2 = (p, px, py, turn2, aside = false) => {
       var _a2;
-      const [a, b] = label(p);
+      const [a, v2] = label(p), b = valores ? v2 : "";
       const tx = px + (aside ? 30 : 0);
       const ny = aside ? py - 4 : turn2 ? bot + 24 : py - 16;
       const vy = aside ? py + 14 : turn2 ? bot + 42 : py + 26;
@@ -8457,9 +8457,9 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
       para: "Tu primer chip: leer sus patas y calcular su ritmo.",
       piezas: ["temporizador", "electrolitico"],
       necesitas: ["La placa y la pila.", "Un NE555.", "Resistencias de 1 kΩ, 68 kΩ y 470 Ω.", "Condensadores de 10 µF y de 10 nF.", "Un LED."],
-      pasos: ["El 555 a caballo del surco, con la muesca hacia arriba. La pata 1 es la primera de la izquierda.", "La 1 a la tira azul. La 8 y la 4, a la roja.", "La de 1 kΩ, de la roja a la 7. La de 68 kΩ, de la 7 a la 6.", "Une la 2 con la 6. De ahí, el condensador de 10 µF a la azul, con la franja en la azul.", "El de 10 nF, de la 5 a la azul.", "De la 3 sale la de 470 Ω, después el LED y a la azul."],
+      pasos: ["El 555 a caballo del surco, con la muesca hacia arriba. La pata 1 es la primera de la izquierda.", "La pata 1, a la tira azul. Las patas 8 y 4, a la tira roja.", "La resistencia de 1 kΩ, de la tira roja a la pata 7. La de 68 kΩ, de la pata 7 a la 6.", "Un cable une las patas 2 y 6. De ahí sale el condensador de 10 µF hasta la tira azul, con su franja en el lado azul.", "El condensador de 10 nF, de la pata 5 a la tira azul.", "De la pata 3 sale la resistencia de 470 Ω. Después, el LED, y su pata corta a la tira azul."],
       debe: [`T = 0,693 × (1 + 2 × 68) kΩ × 10 µF = ${es(t555)} s: un destello por segundo.`, "En la pata 6, la tensión sube y baja entre 3 y 6 V."],
-      falla: ["Encendido fijo: la 2 y la 6 no están unidas.", "Nada: mide entre la 8 y la 1. Tienen que salir 9 V.", "Se para a ratos: la 4 está al aire."]
+      falla: ["Encendido fijo: las patas 2 y 6 no están unidas.", "No hace nada: mide entre las patas 8 y 1. Tienen que salir 9 V.", "Se para a ratos: la pata 4 está al aire."]
     },
     fuente: {
       name: "Una fuente de 5 V",
@@ -8691,7 +8691,7 @@ ${n.ejemplo.length ? part3("Un ejemplo resuelto", lista(n.ejemplo)) : ""}
 ${((_b2 = n.monta) == null ? void 0 : _b2.length) ? part3("Cómo se hace de verdad", lista(n.monta)) : ""}
 ${(() => {
       const l = PIEZAS.filter((q) => PIEZA[q].card === card);
-      return l.length ? part3("Las piezas", l.map((q) => button("pieza", `${cara(q)}<span>${esc(nombre(q))}</span>`, { v: q })).join("")) : "";
+      return l.length ? part3("Las piezas", caras(l)) : "";
     })()}
 ${part3("", `${button("train", "Resolver un problema de esto", { v: card, kind: "main" })}${despues(card) ? button("ficha", `Lo siguiente: ${esc(CARD[despues(card)].name.toLowerCase())}`, { v: despues(card) }) : ""}`)}
 ${n.busca ? part3("", `${button("ver", `Verlo hecho: «${esc(n.busca)}»`, { v: card })}<p class="small">Sale del juego para buscarlo en vídeo.</p>`) : ""}
@@ -8726,12 +8726,15 @@ ${volver()}`;
       var _a3, _b3;
       return button("meter", `<span>${esc(q.name)}</span><b>${((_a3 = o.med) == null ? void 0 : _a3.includes(q.id)) ? esc(probe(cs, q.id)) : "Medir"}</b>`, { v: q.id, on: !!((_b3 = o.med) == null ? void 0 : _b3.includes(q.id)) });
     }).join("")}</div>`) : "";
-    const plano = scheme(cs.wire(ans));
+    const visto = !cs.mide || cs.mide.puntos.every((q) => {
+      var _a3;
+      return (_a3 = o.med) == null ? void 0 : _a3.includes(q.id);
+    }), plano = scheme(cs.wire(ans), visto);
     return `${head2(cs.title, l ? "Está parado hasta que lo arregles" : `Práctica: ${d.name.toLowerCase()}`)}
 ${part3("", `<p class="small">${esc(FIELD[d.field].name)}, nivel ${d.lv}</p><p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>${piezas.length ? `<div class="piezas">${piezas.map((q) => button("pieza", `${cara(q)}<span>${esc(nombre(q))}</span>`, { v: q })).join("")}</div>` : ""}`)}
 ${medidas}
 ${cs.hoja ? part3("Lo que hay en el almacén", `<ul class="hoja">${cs.hoja.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`) : ""}
-${plano ? part3("Lo que estás montando", `${plano}<p class="small">Cambia al elegir las piezas.</p>`) : ""}
+${plano ? part3("Lo que estás montando", `${plano}${!visto ? '<p class="small">Los valores salen cuando lo hayas medido todo.</p>' : cs.slots.some((s) => !s.of && !s.free) ? '<p class="small">Cambia al elegir las piezas.</p>' : ""}`) : ""}
 ${part3("", cs.slots.map(row).join(""))}
 ${mark ? part3(mark.status === "bien" ? "Funciona" : mark.status === "falta" ? "Faltan datos" : "No sale", `${mark.ctrl ? curve(mark.ctrl, (_c = (_b2 = cs.ctrl) == null ? void 0 : _b2.unit) != null ? _c : "") : ""}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join("") || "<li>Todo dentro de sus límites</li>"}</ul>${cuenta}${mark.status === "bien" ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : mark.cards.map((k) => button("ficha", `Leer: ${esc(CARD[k].name.toLowerCase())}`, { v: k })).join("")}`) : ""}
 ${part3("", `${button("check", "Comprobar", { kind: "main" })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button("tip", "Dame una pista", {})}${button("ficha", `Cómo se hace esto: ${esc(d.name.toLowerCase())}`, { v: cs.card })}`)}`;

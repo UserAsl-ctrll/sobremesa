@@ -70,7 +70,7 @@ export const TRIAL_E: Record<string, Trial> = {
       mide: { puntos: [dato('sol', 'Llega de las placas', sol, 'A'), dato('a', 'Se va a las luces', a, 'A'), dato('b', 'Se va a la nevera', b, 'A'), dato('d', 'Se va a la bomba', d, 'A')] },
       slots: [dice('i', 'Corriente en el cable de la batería', 'A', 'En el nudo no se queda nada: lo que entra tiene que salir'), elige('va', 'Hacia dónde va', [[1, 'Entra: se está cargando'], [0, 'Sale: se está vaciando']])],
       goals: [bien('Mira otra vez si llega más de lo que se va, o al revés')], key: { va: entra },
-      wire: () => [{ id: 'sol', kind: 'panel', a: 1, b: 0, isc: sol, voc: 22 }, { id: 'luces', kind: 'load', a: 1, b: 0, w: a * 12 }, { id: 'nevera', kind: 'load', a: 1, b: 0, w: b * 12 }, { id: 'bomba', kind: 'load', a: 1, b: 0, w: d * 12 }, { id: 'bat', kind: 'battery', a: 1, b: 0, v: 12 }],
+      wire: () => [{ id: 'sol', kind: 'panel', a: 1, b: 0, isc: sol, voc: 22 }, { id: 'bat', kind: 'battery', a: 1, b: 0, v: 12 }, { id: 'luces', kind: 'load', a: 1, b: 0, w: a * 12 }, { id: 'nevera', kind: 'load', a: 1, b: 0, w: b * 12 }, { id: 'bomba', kind: 'load', a: 1, b: 0, w: d * 12 }],
       calc: (p) => ({ i: Math.abs(ib), bien: p.va === entra ? 1 : 0 }),
       pasos: () => [`Se van: ${es(a)} + ${es(b)} + ${es(d)} = ${es(a + b + d)} A`, `Llegan ${es(sol)} A de las placas`, entra ? `Sobran ${es(sol)} − ${es(a + b + d)} = ${es(ib)} A, que entran en la batería` : `Faltan ${es(a + b + d)} − ${es(sol)} = ${es(-ib)} A, que los pone la batería: no está rota, se gasta más de lo que llega`],
       tip: 'Suma lo que se va del nudo y compáralo con lo que llega. La diferencia no puede desaparecer: es la batería.',

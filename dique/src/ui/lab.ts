@@ -113,7 +113,7 @@ export function page(card: string): string {
 ${part('', `<p>${esc(d.law)}.</p><p class="math2">${esc(d.math)}</p><p class="small">${esc(d.why)}.</p>`)}
 ${n.ejemplo.length ? part('Un ejemplo resuelto', lista(n.ejemplo)) : ''}
 ${n.monta?.length ? part('Cómo se hace de verdad', lista(n.monta)) : ''}
-${(() => { const l = PIEZAS.filter((q) => PIEZA[q].card === card); return l.length ? part('Las piezas', l.map((q) => button('pieza', `${cara(q)}<span>${esc(nombre(q))}</span>`, { v: q })).join('')) : ''; })()}
+${(() => { const l = PIEZAS.filter((q) => PIEZA[q].card === card); return l.length ? part('Las piezas', caras(l)) : ''; })()}
 ${part('', `${button('train', 'Resolver un problema de esto', { v: card, kind: 'main' })}${despues(card) ? button('ficha', `Lo siguiente: ${esc(CARD[despues(card)!].name.toLowerCase())}`, { v: despues(card)! }) : ''}`)}
 ${n.busca ? part('', `${button('ver', `Verlo hecho: «${esc(n.busca)}»`, { v: card })}<p class="small">Sale del juego para buscarlo en vídeo.</p>`) : ''}
 ${volver()}`;
@@ -145,12 +145,12 @@ export function job(c: City, o: Open, ans: Record<string, number>, typed: Record
   const cuenta = mark?.pasos.length ? `<h4>La cuenta</h4><ol class="pasos">${mark.pasos.map((q) => `<li>${esc(q)}</li>`).join('')}</ol>` : '';
   // Medir es tocar un punto: hasta que no se toca, el número no está.
   const medidas = cs.mide ? part('Mide antes de decidir', `<div class="opts medir">${cs.mide.puntos.map((q) => button('meter', `<span>${esc(q.name)}</span><b>${o.med?.includes(q.id) ? esc(probe(cs, q.id)) : 'Medir'}</b>`, { v: q.id, on: !!o.med?.includes(q.id) })).join('')}</div>`) : '';
-  const plano = scheme(cs.wire(ans));
+  const visto = !cs.mide || cs.mide.puntos.every((q) => o.med?.includes(q.id)), plano = scheme(cs.wire(ans), visto);
   return `${head(cs.title, l ? 'Está parado hasta que lo arregles' : `Práctica: ${d.name.toLowerCase()}`)}
 ${part('', `<p class="small">${esc(FIELD[d.field].name)}, nivel ${d.lv}</p><p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>${piezas.length ? `<div class="piezas">${piezas.map((q) => button('pieza', `${cara(q)}<span>${esc(nombre(q))}</span>`, { v: q })).join('')}</div>` : ''}`)}
 ${medidas}
 ${cs.hoja ? part('Lo que hay en el almacén', `<ul class="hoja">${cs.hoja.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>`) : ''}
-${plano ? part('Lo que estás montando', `${plano}<p class="small">Cambia al elegir las piezas.</p>`) : ''}
+${plano ? part('Lo que estás montando', `${plano}${!visto ? '<p class="small">Los valores salen cuando lo hayas medido todo.</p>' : cs.slots.some((s) => !s.of && !s.free) ? '<p class="small">Cambia al elegir las piezas.</p>' : ''}`) : ''}
 ${part('', cs.slots.map(row).join(''))}
 ${mark ? part(mark.status === 'bien' ? 'Funciona' : mark.status === 'falta' ? 'Faltan datos' : 'No sale', `${mark.ctrl ? curve(mark.ctrl, cs.ctrl?.unit ?? '') : ''}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join('') || '<li>Todo dentro de sus límites</li>'}</ul>${cuenta}${mark.status === 'bien' ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : mark.cards.map((k) => button('ficha', `Leer: ${esc(CARD[k].name.toLowerCase())}`, { v: k })).join('')}`) : ''}
 ${part('', `${button('check', 'Comprobar', { kind: 'main' })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button('tip', 'Dame una pista', {})}${button('ficha', `Cómo se hace esto: ${esc(d.name.toLowerCase())}`, { v: cs.card })}`)}`;

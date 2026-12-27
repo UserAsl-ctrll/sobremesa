@@ -29,13 +29,13 @@ function label(p: Part): [string, string] {
   if (p.kind === 'panel') return [top, `${num(p.isc ?? 0, 1)} A · ${num(p.voc ?? 0, 1)} V`];
   if (p.kind === 'reg') return [top, p.name ?? `${num(p.v ?? 5, 1)} V`];
   if (p.kind === 'fuse') return [top, amps(p.imax ?? 0)];
-  if (p.kind === 'load') return [top, p.w ? `${num(p.w, 0)} W` : NADA];
+  if (p.kind === 'load') return [top, p.w ? p.w < 1 ? `${num(p.w * 1000, 0)} mW` : `${num(p.w, 0)} W` : NADA];
   if (p.kind === 'cap') return [top, p.cap ? `${num(p.cap * 1e6, 2)} µF` : NADA];
   if (p.kind === 'ind') return [top, `${num((p.ind ?? 0) * 1000, 0)} mH`];
   if (p.kind === 'led' || p.kind === 'diode') return [top, `${num(p.vf ?? 0.7, 1)} V${p.imax ? ` · ${amps(p.imax)}` : ''}`];
   if (p.kind === 'mosfet') return [top, ohms(p.r ?? 0.02)];
   if (p.kind === 'switch') return [top, p.on === false ? 'abierto' : 'cerrado'];
-  return [top, ohms(p.r ?? 1)];
+  return [top, ohms(p.r ?? 0)];
 }
 
 /** Cada pieza con su símbolo de toda la vida, dibujada dentro de una caja de 40 × 22, de izquierda a derecha. */
@@ -58,8 +58,9 @@ const W = 96, PAD = 56;
 /**
  * Dibuja el circuito. Se recorre desde el positivo de la fuente: lo que va seguido se pone en fila,
  * lo que cuelga hasta el negativo baja al carril de abajo, y lo que une dos puntos ya puestos se dibuja por debajo.
+ * Sin `valores` solo dice cómo va conectado: lo que falta por medir no se regala.
  */
-export function scheme(parts: Part[]): string {
+export function scheme(parts: Part[], valores = true): string {
   const src = parts.find((p) => p.kind === 'src' || p.kind === 'battery' || p.kind === 'panel');
   if (!src || parts.length < 2) return '';
   const rest = parts.filter((p) => p !== src);
@@ -93,7 +94,7 @@ export function scheme(parts: Part[]): string {
   const cx = (c: number) => PAD + c * W, top = 40, bot = top + 72;
   // Lo que va seguido se nombra por arriba y lo que va de pie por debajo, para que dos nombres no se pisen nunca.
   const box = (p: Part, px: number, py: number, turn: boolean, aside = false) => {
-    const [a, b] = label(p);
+    const [a, v] = label(p), b = valores ? v : '';
     const tx = px + (aside ? 30 : 0);
     const ny = aside ? py - 4 : turn ? bot + 24 : py - 16;
     const vy = aside ? py + 14 : turn ? bot + 42 : py + 26;
