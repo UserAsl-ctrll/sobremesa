@@ -101,6 +101,8 @@ export const SERVICE: Record<ServiceId, Service> = {
 export const SERVICES = Object.keys(SERVICE) as ServiceId[];
 /** What a person uses: kW on average, by the level of the home, and cubic metres of water a day. What a field drinks each day, by level. */
 export const KW = [0.12, 0.15, 0.22, 0.3], WATER = 0.05, DRINKS = [0, 1.2, 0.7, 0.5], DRAWS = [0, 0.8, 1.6, 2.4];
+/** Beber y cocinar va antes que todo: por mucha sed que pase el valle, a las casas nunca les falta esta parte de su agua. Lo que se elige reparte el resto. */
+export const DRINK = 0.65;
 
 export const RANKS = [
   { name: 'Campamento', people: 0, gift: 0 }, { name: 'Aldea', people: 36, gift: 300 }, { name: 'Pueblo', people: 90, gift: 600 }, { name: 'Villa', people: 200, gift: 1200 }, { name: 'Ciudad', people: 420, gift: 3000 },

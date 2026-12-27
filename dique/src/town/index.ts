@@ -8,6 +8,7 @@ import { comeAndGo, cradle, farewell, improve, settle, venture } from './growth.
 import { air, flows, greens, sprout, supper, wake, weather } from './life.ts';
 import { remember } from './memory.ts';
 import { assembly, built, forget, matter } from './politics.ts';
+import { breakdown, giveUp } from './lab.ts';
 
 export * from './city.ts';
 
@@ -28,7 +29,7 @@ const at = (c: City, h: number) => c.tick % DAY === Math.round(h * HOUR);
 export function step(c: City) {
   if (c.over) return; c.tick++; for (const p of c.folk.slice()) walk(c, p); caravan(c); if (c.tick % 10 === 0) sprout(c); if (c.tick % 50 === 25) meet(c);
   const t = c.tick % DAY; if (t % HOUR) return; const h = t / HOUR; flows(c);
-  if (h === 0) close(c); if (h === 6) { weather(c); wake(c); farewell(c); assembly(c); hire(c); cradle(c, born); if (c.auto) govern(c); }
+  if (h === 0) close(c); if (h === 6) { weather(c); wake(c); farewell(c); assembly(c); hire(c); cradle(c, born); giveUp(c); breakdown(c); if (c.auto) govern(c); }
   if (h === 8 || h === 13 || h === 17) { settle(c); venture(c); improve(c); air(c); hire(c, false); } if (h > 8 && h < 18) comeAndGo(c); if (h === 10 || h === 15) matter(c); if (h === 12) { greens(c); forget(c); if (c.auto && !c.rank) govern(c); } if (h === 19) tills(c); if (at(c, 20)) supper(c);
 }
 /** Midnight: the balance of the day and what the city has become. */

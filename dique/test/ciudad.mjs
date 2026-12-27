@@ -50,6 +50,41 @@ async function play([w, h, d]) {
   if (!spot) no('no se ve a nadie'); else { await p.waitForTimeout(60); await tap(...spot); if ((await at('t.panel')) !== 'who') no(`tocar a alguien abre ${await at('t.panel')}`); else { await check('vecino'); const id = await at('t.who'); await p.tap('[data-a=hear]'); await p.evaluate(async () => { const t = dique.town; for (let i = 0; i < 900 && t.me.to; i++) { t.acc = 1; t.speed = 1; t.frame(performance.now(), 0, true); if (i % 60 === 0) await new Promise((r) => setTimeout(r)); } t.speed = 0; }); if (!(await at("c.folk.find((q) => q.id === v).mem.some((m) => m[0] === 'heard')", id))) no('ir a escuchar no se recuerda'); await check('escuchado'); await p.evaluate(() => dique.back()); } }
   // What waits for an answer never covers the city, and the answer closes it.
   await at("(c.ask = { id: 'gate', t: c.tick, n: 7, fac: -1, kind: '', x: -1, y: -1 }, t.draw())"); await check('aviso'); await p.tap('[data-a=decide]'); await check('pregunta'); await p.tap('#town [data-a=ask][data-v="0"]'); if (await at('!!c.ask')) no('la pregunta no se cierra'); await at("(t.full = 'rank', c.rank = 1, t.draw())"); await check('rango'); await p.tap('.veil [data-a=close]');
+  // El cuaderno: algo se para, el aviso lleva hasta él, y solo pasa el montaje que cumple los números.
+  await at("(c.lots[0].off = true, c.lab.open = [{ trial: 'fusible', seed: 1, tries: 0, tip: false, lot: c.lots[0].id, day: 0 }], t.draw())");
+  await check('averia');
+  await p.tap('#t-hud [data-a=lab]');
+  if ((await at('t.panel')) !== 'lab') no('el aviso no lleva al cuaderno');
+  await check('reto');
+  await p.tap('[data-a=tip]');
+  if (!(await at('c.lab.open[0] && c.lab.open[0].tip'))) no('no da pista');
+  await check('pista');
+  // Se prueban todas las opciones: una tiene que funcionar, y las demás tienen que decir con qué número fallan.
+  let bien = false, razones = 0;
+  for (let k = 0; k < 12 && !bien; k++) {
+    const groups = await p.$$('#town .opts');
+    if (!groups.length) break;
+    let n = k;
+    for (const g of groups) { const b = await g.$$('button'); await b[n % b.length].tap(); n = Math.floor(n / b.length); }
+    await p.tap('[data-a=check]');
+    await p.waitForTimeout(60);
+    if (await at('!c.lab.open.length')) bien = true;
+    else if (/salen |límite|tienen que|se funde/.test(await p.textContent('#t-side'))) razones++;
+  }
+  if (!bien) no('ninguna opción resuelve el reto');
+  if (!razones) no('los fallos no dicen por qué');
+  if (await at('c.lots[0].off')) no('resolverlo no arregla la avería');
+  await check('ficha');
+  await p.tap('.veil [data-a=close]');
+  await p.tap('#t-dock [data-v=city]');
+  await p.tap('[data-a=panel][data-v=lab]');
+  await check('cuaderno');
+  await p.tap('[data-a=train]');
+  if (!(await at('c.lab.open.length'))) no('no da problemas para practicar');
+  await check('practica');
+  await p.evaluate(() => dique.back());
+  await at('(c.lab.open = [])');
+
   // Kept, and there again tomorrow.
   await p.evaluate(() => dique.keep()); const box = await p.evaluate(() => window.sent.filter((q) => q.t === 'save').pop()?.s), folk = await at('c.folk.length'); await open(box); if (!new RegExp(`${folk.toLocaleString('es')} vecinos`).test((await p.textContent('.go2')).replace(/\u00a0/g, ' '))) no('no se guarda'); await check('vuelve'); await p.tap('[data-a=play]'); if (await at('t.intro')) no('no sigue');
   await at("(t.full = 'over', c.over = true, t.past = '', t.draw())"); await check('fin'); await p.tap('.veil [data-a=fresh]'); await check('otra'); if ((await p.evaluate(() => dique.back())) !== true || (await p.evaluate(() => dique.back()))) no('atrás en el título no sale');

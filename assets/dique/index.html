@@ -63,7 +63,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 .news { list-style: none; padding: 0; } .news li { padding: 7px 0; border-bottom: 1px solid #2a252320; line-height: 1.3; } .news .bad, .news .bad button { color: var(--bad); } .news .good, .news .good button { color: var(--good); } .news button { border: 0; background: none; padding: 0; text-align: left; width: 100%; text-decoration: underline; text-underline-offset: 3px; }
 .happy { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; } .happy b { font-size: 22px; font-weight: 800; } .happy span { flex: 1; font-style: italic; line-height: 1.25; } .need { list-style: none; padding: 0; } .need li { padding: 4px 0 4px 24px; position: relative; } .need li::before { content: ''; position: absolute; left: 2px; top: 9px; width: 11px; height: 11px; border: 2px solid var(--k); border-radius: 4px; background: #fffaf0; } .work { list-style: none; padding: 0; } .work button { width: 100%; display: flex; justify-content: space-between; border: 0; border-bottom: 1px solid #2a252320; border-radius: 0; background: none; padding: 0; } .work span { text-decoration: underline; text-underline-offset: 3px; } #t-side .warn { width: 100%; }
 /* What stops the city, or greets you */
-#t-mid { inset: 0; } #town .veil { position: absolute; inset: 0; background: #17120f8c; display: grid; place-items: center; padding: 16px; overflow: auto; } #town .paper { position: relative; width: min(430px, 100%); background: var(--thin); border: 3px solid var(--k); border-radius: 22px; box-shadow: 0 6px 0 var(--k); padding: 18px 18px 20px; animation: up .2s ease-out; } #town .paper h2 { font-size: 23px; font-weight: 800; } #town .paper p { font-size: 16px; margin: 8px 0 12px; } #town .paper > button { display: block; width: 100%; margin-top: 10px; padding: 11px 14px; min-height: 52px; font-size: 16px; line-height: 1.25; } #town .paper > button b, #town .paper > button small { display: block; } #town .paper > button b { font-weight: 800; } #town .paper > button small { font-size: 14px; } #town .main small { color: #4a3510; } #town .foot { display: block; text-align: center; margin-top: 12px; }
+#t-mid { inset: 0; } #town .veil { position: absolute; inset: 0; z-index: 2; background: #17120f8c; display: grid; place-items: center; padding: 16px; overflow: auto; } #town .paper { position: relative; width: min(430px, 100%); background: var(--thin); border: 3px solid var(--k); border-radius: 22px; box-shadow: 0 6px 0 var(--k); padding: 18px 18px 20px; animation: up .2s ease-out; } #town .paper h2 { font-size: 23px; font-weight: 800; } #town .paper p { font-size: 16px; margin: 8px 0 12px; } #town .paper > button { display: block; width: 100%; margin-top: 10px; padding: 11px 14px; min-height: 52px; font-size: 16px; line-height: 1.25; } #town .paper > button b, #town .paper > button small { display: block; } #town .paper > button b { font-weight: 800; } #town .paper > button small { font-size: 14px; } #town .main small { color: #4a3510; } #town .foot { display: block; text-align: center; margin-top: 12px; }
 #t-mid > .paper { margin: calc(var(--top) + 90px) auto 0; width: min(430px, calc(100% - 24px)); } .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .shots img { height: 56px; width: 100%; object-fit: contain; image-rendering: pixelated; } .shots figcaption { font-size: 13px; line-height: 1.15; text-align: center; font-weight: 600; }
 .ask { position: absolute; left: 10px; right: 10px; bottom: calc(var(--bar) + 10px); max-width: 460px; margin: 0 auto; background: var(--thin); border: 2.5px solid var(--k); border-radius: 20px; box-shadow: 0 4px 0 var(--k); padding: 13px 15px; animation: up .2s ease-out; } .ask h2 { font-size: 18px; font-weight: 800; } .ask p { margin-top: 4px; } .ask .row { margin: 11px 0 0; flex-wrap: nowrap; } .ask .row button { flex: 1; line-height: 1.2; padding: 6px 10px; }
 .title2 { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--top) + 76px) 14px calc(var(--low) + 40px); } .title2 h1 { font-size: clamp(38px, 12.6vw, 76px); line-height: 1.1; font-weight: 900; letter-spacing: .07em; margin-right: -.07em; text-align: center; color: #fff6dd; -webkit-text-stroke: 9px var(--k); paint-order: stroke fill; } .go2 { display: grid; justify-items: center; gap: 12px; } .go2 .main { width: min(320px, 82vw); min-height: 64px; border: 3px solid var(--k); border-radius: 18px; box-shadow: 0 5px 0 var(--k); padding: 6px 14px; line-height: 1.2; } .go2 .main b { display: block; font-size: 21px; font-weight: 800; } .go2 .main small { font-size: 14px; } .go2 button:not(.main) { background: var(--thin); border: 2.5px solid var(--k); box-shadow: 0 3px 0 var(--k); } .out2 { position: absolute; left: 12px; top: calc(var(--top) + 6px); width: 46px; height: 46px; padding: 0; display: grid; place-items: center; background: var(--thin); border: 2.5px solid var(--k); box-shadow: 0 3px 0 var(--k); }
@@ -90,6 +90,26 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 @media (max-width: 345px) { #t-hud .goods { gap: 6px; padding: 0 7px; font-size: 13.500px; } #t-hud .goods svg { width: 17px; height: 17px; } #t-hud .date { gap: 3px; } #t-hud .date small { display: none; } #t-hud .date svg { width: 20px; height: 20px; } #t-hud .date b { font-size: 15px; } #town #t-dock span { font-size: 13px; letter-spacing: -.045em; } }
 @media (max-height: 640px) { .t-busy #t-hud .two { display: none; } .t-busy #t-pops { top: calc(var(--top) + 62px); } #town .ask { padding: 9px 12px; } #town .ask p { line-height: 1.3; } }
 @media (min-width: 346px) and (max-width: 385px) { #t-hud .goods { gap: 6px; padding: 0 8px; font-size: 14px; } #t-hud .goods svg { width: 18px; height: 18px; } #t-hud .date { gap: 3px; } #t-hud .date svg { width: 22px; height: 22px; } #t-hud .date small { letter-spacing: -.02em; } }
+
+/* El cuaderno: opciones que se tocan, fichas y lo que ha dicho el solucionador. */
+#town .opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+#town .opts button { flex: 1 0 auto; min-width: 74px; min-height: 46px; padding: 0 10px; background: #fffaf0; font-size: 15px; }
+#town .opts button.on { background: #f4a81d; border-color: var(--k); }
+#town .ask2 { margin-top: 8px; }
+#town .ask2 b { font-size: 16px; line-height: 1.3; }
+#town .small { font-size: 13px; line-height: 1.35; opacity: .85; }
+#town .why { list-style: none; padding: 0; }
+#town .why li { font-size: 14px; line-height: 1.35; padding: 5px 0 5px 12px; border-left: 4px solid #c0392b; margin-bottom: 4px; }
+#town .why.bien li { border-color: #5fa845; }
+#town .why.falta li { border-color: #e8a02a; }
+#town .fichas { list-style: none; padding: 0; }
+#town .fichas li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #2a252320; }
+#town .fichas li:last-child { border: 0; }
+#town .fichas b { display: block; font-size: 15px; }
+#town .fichas small { display: block; font-size: 13px; line-height: 1.3; opacity: .8; }
+#town .fichas em { font-size: 13px; font-style: normal; font-weight: 700; white-space: nowrap; opacity: .7; }
+#town .fichas .yes em { opacity: 1; color: #3d7a2c; }
+#town .paper .math { font-size: 18px; font-weight: 800; text-align: center; padding: 8px; background: #fffaf0; border: 2px solid var(--k); border-radius: 12px; }
 
 </style>
 </head>
@@ -293,6 +313,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var WATER = 0.05;
   var DRINKS = [0, 1.2, 0.7, 0.5];
   var DRAWS = [0, 0.8, 1.6, 2.4];
+  var DRINK = 0.65;
   var RANKS = [
     { name: "Campamento", people: 0, gift: 0 },
     { name: "Aldea", people: 36, gift: 300 },
@@ -316,6 +337,681 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     var _a2;
     return (_a2 = ONE[id]) != null ? _a2 : `un ${SERVICE[id].name.toLowerCase()}`;
   };
+
+  // src/town/circuit.ts
+  var RHO = 0.0175;
+  var cable = (m, mm22) => RHO * m * 2 / mm22;
+  var ON = 4e-3;
+  var OFF = 1e9;
+  var GMIN = 1e-12;
+  var res = (p) => {
+    var _a2, _b2, _c;
+    if (p.kind === "load" || p.kind === "res") return (_a2 = p.r) != null ? _a2 : p.vn && p.w ? p.vn * p.vn / p.w : 1;
+    if (p.kind === "switch" || p.kind === "mosfet") return p.on === false ? OFF : (_b2 = p.r) != null ? _b2 : ON;
+    return (_c = p.r) != null ? _c : ON;
+  };
+  function gauss(A, b) {
+    const n = b.length;
+    for (let k = 0; k < n; k++) {
+      let top = k;
+      for (let i = k + 1; i < n; i++) if (Math.abs(A[i][k]) > Math.abs(A[top][k])) top = i;
+      if (Math.abs(A[top][k]) < 1e-14) return null;
+      [A[k], A[top]] = [A[top], A[k]];
+      [b[k], b[top]] = [b[top], b[k]];
+      for (let i = k + 1; i < n; i++) {
+        const f = A[i][k] / A[k][k];
+        if (!f) continue;
+        for (let j = k; j < n; j++) A[i][j] -= f * A[k][j];
+        b[i] -= f * b[k];
+      }
+    }
+    const x = new Array(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) {
+      let s = b[i];
+      for (let j = i + 1; j < n; j++) s -= A[i][j] * x[j];
+      x[i] = s / A[i][i];
+    }
+    return x;
+  }
+  function solve(parts, amb = 25) {
+    var _a2, _b2, _c, _d, _e, _f;
+    const n = Math.max(0, ...parts.flatMap((p) => [p.a, p.b])) + 1;
+    const open3 = /* @__PURE__ */ new Set();
+    let node = new Array(n).fill(0);
+    for (let pass = 0; pass < 40; pass++) {
+      const G = Array.from({ length: n - 1 }, () => new Array(n - 1).fill(0)), I = new Array(n - 1).fill(0);
+      const put3 = (i, j, g) => {
+        if (i > 0 && j > 0) G[i - 1][j - 1] += g;
+      };
+      const link2 = (a, b, g) => {
+        put3(a, a, g);
+        put3(b, b, g);
+        put3(a, b, -g);
+        put3(b, a, -g);
+      };
+      const feed = (a, b, i) => {
+        if (a > 0) I[a - 1] += i;
+        if (b > 0) I[b - 1] -= i;
+      };
+      for (let i = 1; i < n; i++) G[i - 1][i - 1] += GMIN;
+      for (const p of parts) {
+        if (open3.has(p.id)) continue;
+        if (p.kind === "src" || p.kind === "battery") {
+          const g = 1 / ((_a2 = p.r) != null ? _a2 : 0.05);
+          link2(p.a, p.b, g);
+          feed(p.a, p.b, ((_b2 = p.v) != null ? _b2 : 0) * g);
+          continue;
+        }
+        if (p.kind === "panel") {
+          const voc = (_c = p.voc) != null ? _c : 22, isc = (_d = p.isc) != null ? _d : 5, v2 = node[p.a] - node[p.b];
+          if (v2 >= voc * 0.98) {
+            const g = 1 / 0.2;
+            link2(p.a, p.b, g);
+            feed(p.a, p.b, voc * g);
+          } else feed(p.a, p.b, isc);
+          continue;
+        }
+        if (p.kind === "diode" || p.kind === "led") {
+          const vf = (_e = p.vf) != null ? _e : 0.7, r = (_f = p.r) != null ? _f : 2, v2 = node[p.a] - node[p.b];
+          if (v2 > vf - 0.05) {
+            const g = 1 / r;
+            link2(p.a, p.b, g);
+            feed(p.a, p.b, vf * g);
+          } else link2(p.a, p.b, 1 / OFF);
+          continue;
+        }
+        link2(p.a, p.b, 1 / res(p));
+      }
+      const x = gauss(G, I);
+      const next2 = [0, ...x != null ? x : new Array(n - 1).fill(0)];
+      const same = next2.every((v2, i) => Math.abs(v2 - node[i]) < 1e-6);
+      node = next2;
+      if (same && pass > 0) break;
+    }
+    const flow = {}, fault = [];
+    const read = () => {
+      var _a3, _b3, _c2, _d2, _e2, _f2, _g, _h;
+      for (const p of parts) {
+        const v2 = node[p.a] - node[p.b];
+        let i = 0;
+        if (open3.has(p.id)) i = 0;
+        else if (p.kind === "src" || p.kind === "battery") i = (((_a3 = p.v) != null ? _a3 : 0) - v2) / ((_b3 = p.r) != null ? _b3 : 0.05);
+        else if (p.kind === "panel") i = v2 >= ((_c2 = p.voc) != null ? _c2 : 22) * 0.98 ? (((_d2 = p.voc) != null ? _d2 : 22) - v2) / 0.2 : (_e2 = p.isc) != null ? _e2 : 5;
+        else if (p.kind === "diode" || p.kind === "led") i = v2 > ((_f2 = p.vf) != null ? _f2 : 0.7) - 0.05 ? (v2 - ((_g = p.vf) != null ? _g : 0.7)) / ((_h = p.r) != null ? _h : 2) : 0;
+        else i = v2 / res(p);
+        const p_ = p.kind === "src" || p.kind === "battery" || p.kind === "panel" ? v2 * i : Math.abs(v2 * i);
+        flow[p.id] = { v: v2, i, p: p_, ...p.rth ? { t: amb + Math.abs(p_) * p.rth } : {} };
+      }
+    };
+    read();
+    for (const p of parts) {
+      if (p.kind !== "fuse" || open3.has(p.id) || !p.imax) continue;
+      if (Math.abs(flow[p.id].i) > p.imax) {
+        const blown = { part: p.id, text: "El fusible se funde y corta el paso", got: Math.abs(flow[p.id].i), limit: p.imax, unit: "A", card: "fusible", fatal: true };
+        const after = solve(parts.map((q) => q.id === p.id ? { ...q, kind: "switch", on: false } : q), amb);
+        return { ...after, fault: [blown, ...after.fault], ok: false };
+      }
+    }
+    for (const p of parts) {
+      const f = flow[p.id], i = Math.abs(f.i);
+      if (p.imax && i > p.imax * 1.001) fault.push({ part: p.id, text: p.kind === "wire" ? "Pasa más corriente de la que aguanta el cable: se calienta" : "Pasa más corriente de la que aguanta", got: i, limit: p.imax, unit: "A", card: p.kind === "wire" ? "cable" : "potencia", fatal: true });
+      if (p.pmax && Math.abs(f.p) > p.pmax * 1.001) fault.push({ part: p.id, text: "Disipa más potencia de la que aguanta y se quema", got: Math.abs(f.p), limit: p.pmax, unit: "W", card: "potencia", fatal: true });
+      if (p.vmax && Math.abs(f.v) > p.vmax * 1.001) fault.push({ part: p.id, text: "Le llega más tensión de la que aguanta", got: Math.abs(f.v), limit: p.vmax, unit: "V", card: "ohm", fatal: true });
+      if (p.tjmax && f.t && f.t > p.tjmax * 1.001) fault.push({ part: p.id, text: "La unión pasa de su temperatura máxima: hace falta disipador", got: f.t, limit: p.tjmax, unit: "°C", card: "termica", fatal: true });
+    }
+    return { node, flow, fault, ok: !fault.some((q) => q.fatal) };
+  }
+
+  // src/town/book.ts
+  var CARD = {
+    ohm: { id: "ohm", field: "luz", name: "Ley de Ohm", lv: 0, needs: [], law: "La corriente que pasa es la tensión dividida por la resistencia", math: "I = V / R", why: "Con esto sabes si por un cable van dos amperios o doscientos, antes de enchufarlo" },
+    potencia: { id: "potencia", field: "luz", name: "Potencia", lv: 0, needs: ["ohm"], law: "La potencia es la tensión por la corriente, y lo que se disipa en una resistencia es la corriente al cuadrado por ella", math: "P = V · I = I² · R", why: "La potencia es lo que calienta. Casi todo lo que se quema, se quema por aquí" },
+    energia: { id: "energia", field: "luz", name: "Energía", lv: 0, needs: ["potencia"], law: "La energía es la potencia por el tiempo que esté funcionando", math: "E = P · t  (Wh)", why: "Un vatio no dice nada de la noche. Lo que vacía una batería son los vatios hora" },
+    serie: { id: "serie", field: "luz", name: "En serie", lv: 0, needs: ["ohm"], law: "Puestas una detrás de otra, las resistencias se suman y por todas pasa la misma corriente", math: "R = R₁ + R₂", why: "Un cable largo está en serie con lo que alimenta, lo quieras o no" },
+    paralelo: { id: "paralelo", field: "luz", name: "En paralelo", lv: 0, needs: ["ohm"], law: "Puestas al mismo sitio, todas tienen la misma tensión y las corrientes se suman", math: "1/R = 1/R₁ + 1/R₂", why: "Así se cuelgan las casas de la misma línea: cada una tira de lo suyo" },
+    divisor: { id: "divisor", field: "luz", name: "Divisor de tensión", lv: 0, needs: ["serie"], law: "Dos resistencias en serie reparten la tensión en la misma proporción que sus valores", math: "V₂ = V · R₂ / (R₁ + R₂)", why: "Es como un sensor le cuenta a un aparato de 3,3 V lo que pasa en una línea de 12" },
+    cable: { id: "cable", field: "luz", name: "El cable tiene resistencia", lv: 0, needs: ["serie", "potencia"], law: "Un cable de cobre resiste según su largo y su grosor, ida y vuelta, y esa resistencia se come tensión", math: "R = ρ · 2L / S,  ρ = 0,0175 Ω·mm²/m", why: "La mitad de las averías de una instalación lejana son un cable demasiado fino" },
+    fusible: { id: "fusible", field: "luz", name: "Fusible", lv: 0, needs: ["potencia"], law: "El fusible se funde antes de que la corriente estropee el cable: va por encima de lo que pasa de normal y por debajo de lo que aguanta el cable", math: "I normal < I fusible < I cable", why: "Un fusible de más no protege nada, y uno de menos te deja a oscuras cada tarde" },
+    bateria: { id: "bateria", field: "luz", name: "Baterías", lv: 0, needs: ["energia"], law: "Lo que guarda una batería son sus amperios hora por su tensión, y de eso solo se usa una parte si quieres que dure años", math: "E = V · Ah · profundidad", why: "Es lo que decide si la noche se pasa con luz o a oscuras" },
+    panel: { id: "panel", field: "luz", name: "Paneles solares", lv: 0, needs: ["energia"], law: "Un panel da al día sus vatios pico por las horas de sol pleno del sitio, y bastante menos en invierno", math: "E = Wp · horas de sol pico", why: "Los vatios pico son de día claro y a mediodía: contar con ellos todo el día es quedarse corto" },
+    diodo: { id: "diodo", field: "luz", name: "Diodo", lv: 1, needs: ["ohm"], law: "Deja pasar en un sentido, y en ese sentido se come unos 0,7 voltios; en el otro, no pasa nada", math: "V = 0,7 V al conducir", why: "Sin un diodo de bloqueo, de noche la batería se descarga hacia el panel" },
+    led: { id: "led", field: "luz", name: "LED con su resistencia", lv: 1, needs: ["divisor", "potencia"], law: "Un LED no se enchufa solo: la resistencia en serie es la que fija su corriente", math: "R = (V − Vf) / I", why: "Es el primer circuito que se diseña entero, y el primero que se quema si te lo saltas" },
+    mosfet: { id: "mosfet", field: "luz", name: "MOSFET como interruptor", lv: 1, needs: ["potencia"], law: "Al conducir se comporta como una resistencia pequeña, y lo que disipa crece con el cuadrado de la corriente", math: "P = I² · Rds(on)", why: "Es lo que enciende una bomba desde un aparato que no puede con ella" },
+    termica: { id: "termica", field: "luz", name: "Calor", lv: 1, needs: ["mosfet"], law: "Cada vatio disipado sube la temperatura de la unión según la resistencia térmica hasta el aire", math: "Tj = Ta + P · Rth", why: "Aquí se ve por qué una pieza que aguanta cuarenta amperios se quema con diez" },
+    regulador: { id: "regulador", field: "luz", name: "Bajar la tensión", lv: 1, needs: ["potencia", "energia"], law: "Un regulador lineal tira en calor toda la tensión que sobra; uno conmutado la convierte y pierde poco", math: "P perdida = (Vin − Vout) · I", why: "La misma tarea, con el mismo aparato, puede gastar cinco veces más según cómo bajes la tensión" }
+  };
+  var CARDS = Object.keys(CARD);
+  var dec = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
+  var tidy = (n) => n === 0 ? 0 : dec(n, Math.max(0, 3 - Math.ceil(Math.log10(Math.abs(n)))));
+  var vary = (seed, l) => l[Math.floor(Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % l.length)];
+  var opt = (l, unit2) => l.map((v2) => ({ v: v2, name: unit2(v2) }));
+  var ohms = (v2) => v2 >= 1e3 ? `${dec(v2 / 1e3, 1)} kΩ` : `${v2} Ω`;
+  var amps = (v2) => v2 < 1 ? `${Math.round(v2 * 1e3)} mA` : `${dec(v2, 1)} A`;
+  var mm2 = (v2) => `${v2} mm²`;
+  var SECTION = [1.5, 2.5, 4, 6, 10, 16, 25];
+  var TRIAL = {
+    // ---------------------------------------------------------------- Nivel 0
+    ohm: {
+      id: "ohm",
+      card: "ohm",
+      lv: 0,
+      make: (seed) => {
+        const r = vary(seed, [6, 8, 12, 15, 20]), v2 = vary(seed + 1, [12, 24]);
+        return {
+          trial: "ohm",
+          card: "ohm",
+          title: "El calentador del vivero",
+          text: `En el vivero hay un calentador de semillas: una resistencia de ${r} Ω enchufada a la línea de ${v2} V.`,
+          ask: "Antes de enchufarlo, di cuánta corriente va a pasar por él.",
+          slots: [{ id: "i", name: "Corriente que pasará", unit: "A", of: { part: "calentador", read: "i" }, help: "I = V / R" }],
+          goals: [{ k: "safe" }],
+          key: {},
+          wire: () => [{ id: "linea", kind: "src", a: 1, b: 0, v: v2, r: 0.01 }, { id: "calentador", kind: "res", a: 1, b: 0, r }],
+          tip: `Divide los ${v2} voltios entre los ${r} ohmios.`
+        };
+      }
+    },
+    potencia: {
+      id: "potencia",
+      card: "potencia",
+      lv: 0,
+      make: (seed) => {
+        const r = vary(seed, [3, 4, 6]), v2 = 12;
+        return {
+          trial: "potencia",
+          card: "potencia",
+          title: "Cuánto calienta",
+          text: `La misma línea de ${v2} V con una resistencia de ${r} Ω. La caja de la máquina dice que no aguanta más de 30 W seguidos.`,
+          ask: "Di qué potencia va a disipar esa resistencia.",
+          slots: [{ id: "p", name: "Potencia disipada", unit: "W", of: { part: "carga", read: "p" }, help: "P = V · I, y la corriente sale de Ohm" }],
+          goals: [{ k: "safe" }],
+          key: {},
+          wire: () => [{ id: "linea", kind: "src", a: 1, b: 0, v: v2, r: 0.01 }, { id: "carga", kind: "res", a: 1, b: 0, r }],
+          tip: "Saca primero la corriente con Ohm y después multiplícala por la tensión."
+        };
+      }
+    },
+    serie: {
+      id: "serie",
+      card: "serie",
+      lv: 0,
+      make: (seed) => {
+        const a = vary(seed, [4, 6, 10]), b = vary(seed + 3, [2, 8, 14]);
+        return {
+          trial: "serie",
+          card: "serie",
+          title: "Dos tramos, un solo camino",
+          text: `De la casa común salen dos tramos de línea, uno detrás del otro: el primero resiste ${a} Ω y el segundo ${b} Ω. La fuente da 24 V.`,
+          ask: "Di cuánta corriente pasa por el segundo tramo.",
+          slots: [{ id: "i", name: "Corriente en el segundo tramo", unit: "A", of: { part: "b", read: "i" }, help: "En serie se suman las resistencias" }],
+          goals: [{ k: "safe" }],
+          key: {},
+          wire: () => [{ id: "linea", kind: "src", a: 1, b: 0, v: 24, r: 0.01 }, { id: "a", kind: "res", a: 1, b: 2, r: a }, { id: "b", kind: "res", a: 2, b: 0, r: b }],
+          tip: `Suma ${a} y ${b}, y después divide los 24 voltios entre eso. Por los dos pasa lo mismo.`
+        };
+      }
+    },
+    paralelo: {
+      id: "paralelo",
+      card: "paralelo",
+      lv: 0,
+      make: (seed) => {
+        const n = vary(seed, [2, 3, 4]), w = vary(seed + 5, [40, 60]);
+        return {
+          trial: "paralelo",
+          card: "paralelo",
+          title: "Las luces del comedor",
+          text: `En el comedor común hay ${n} lámparas de ${w} W, todas colgadas de la misma línea de 12 V.`,
+          ask: "Di cuánta corriente sale de la línea con todas encendidas.",
+          slots: [{ id: "i", name: "Corriente total", unit: "A", of: { part: "linea", read: "i" }, help: "Todas tienen los mismos 12 V y las corrientes se suman" }],
+          goals: [{ k: "safe" }],
+          key: {},
+          wire: () => [{ id: "linea", kind: "src", a: 1, b: 0, v: 12, r: 1e-3 }, ...Array.from({ length: n }, (_, i) => ({ id: `luz${i}`, kind: "load", a: 1, b: 0, vn: 12, w }))],
+          tip: `Cada lámpara tira de ${w} / 12 amperios. Son ${n}.`
+        };
+      }
+    },
+    divisor: {
+      id: "divisor",
+      card: "divisor",
+      lv: 0,
+      make: (seed) => {
+        const top = vary(seed, [1e4, 15e3, 22e3]), max = 3.3;
+        return {
+          trial: "divisor",
+          card: "divisor",
+          title: "El sensor del aljibe",
+          text: `El flotador del aljibe manda su señal por una línea de 12 V, pero el aparato que la lee se quema por encima de ${max} V. Ya hay puesta una resistencia de ${ohms(top)} arriba.`,
+          ask: "Elige la resistencia de abajo para que al aparato no le lleguen más de 3,3 V, y di qué tensión le llegará.",
+          slots: [
+            { id: "r", name: "Resistencia de abajo", unit: "Ω", opts: opt([1e3, 2200, 3300, 4700, 1e4], ohms), help: "V₂ = 12 · R₂ / (R₁ + R₂)" },
+            { id: "v", name: "Tensión que le llegará", unit: "V", of: { part: "baja", read: "v" }, tol: 0.08 }
+          ],
+          goals: [{ k: "v", part: "baja", max, name: `La señal no puede pasar de ${max} V` }, { k: "safe" }],
+          key: { r: top <= 15e3 ? 3300 : 4700 },
+          wire: (p) => {
+            var _a2;
+            return [{ id: "linea", kind: "src", a: 1, b: 0, v: 12, r: 0.01 }, { id: "alta", kind: "res", a: 1, b: 2, r: top }, { id: "baja", kind: "res", a: 2, b: 0, r: (_a2 = p.r) != null ? _a2 : 0, vmax: 50 }];
+          },
+          tip: "Cuanto más pequeña sea la de abajo, menos tensión se queda ella."
+        };
+      }
+    },
+    cable: {
+      id: "cable",
+      card: "cable",
+      lv: 0,
+      breaks: ["pump"],
+      make: (seed) => {
+        var _a2;
+        const m = vary(seed, [20, 30, 40, 60]), w = vary(seed + 2, [100, 150]);
+        const line2 = (s) => [
+          { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.02 },
+          { id: "linea", kind: "wire", a: 1, b: 2, r: cable(m, s), imax: s * 8 },
+          { id: "bomba", kind: "load", a: 2, b: 0, vn: 12.6, w }
+        ];
+        return {
+          trial: "cable",
+          card: "cable",
+          title: "La bomba del río se queda corta",
+          text: `La bomba está a ${m} metros de las baterías y pide ${w} W a 12 V. Con el cable que hay puesto le llegan menos de 11 voltios y no arranca bien.`,
+          ask: "Elige la sección del cable para que a la bomba le lleguen al menos 11,4 V, sin gastar cobre de más.",
+          slots: [
+            { id: "s", name: "Sección del cable", unit: "mm²", opts: opt(SECTION, mm2), help: "R = 0,0175 · 2L / S, y esa resistencia está en serie con la bomba" },
+            { id: "v", name: "Tensión que le llegará", unit: "V", of: { part: "bomba", read: "v" }, tol: 0.03 }
+          ],
+          goals: [{ k: "v", part: "bomba", min: 11.4, name: "A la bomba le tienen que llegar 11,4 V o más" }, { k: "safe" }],
+          key: { s: (_a2 = SECTION.find((s) => solve(line2(s)).flow.bomba.v >= 11.4)) != null ? _a2 : 25 },
+          wire: (p) => line2(p.s || 1.5),
+          tip: `Prueba qué resistencia tiene el cable con cada sección: ${m} metros de ida y vuelta son ${dec(2 * m)} metros de cobre.`,
+          fixes: "La bomba vuelve a dar su caudal"
+        };
+      }
+    },
+    fusible: {
+      id: "fusible",
+      card: "fusible",
+      lv: 0,
+      breaks: ["pump", "repair"],
+      make: (seed) => {
+        const w = vary(seed, [100, 150, 200]), s = vary(seed + 7, [4, 6]);
+        const i = w / 12;
+        return {
+          trial: "fusible",
+          card: "fusible",
+          title: "Otra vez a oscuras el taller",
+          text: `La línea del taller lleva ${w} W a 12 V por un cable de ${s} mm², que aguanta ${s * 8} A. El fusible que hay salta cada tarde.`,
+          ask: "Elige el fusible: tiene que aguantar lo que pasa de normal y fundirse antes que el cable.",
+          slots: [{ id: "f", name: "Fusible", unit: "A", opts: opt([5, 10, 16, 20, 25, 40, 63], amps), help: `De normal pasan ${dec(i, 1)} A y el cable aguanta ${s * 8} A` }],
+          goals: [{ k: "safe" }],
+          key: { f: [10, 16, 20, 25, 40].find((f) => f > i * 1.25 && f < s * 8) },
+          wire: (p) => [
+            { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.02 },
+            { id: "f", kind: "fuse", a: 1, b: 2, imax: p.f || 0.1 },
+            { id: "linea", kind: "wire", a: 2, b: 3, r: cable(10, s), imax: s * 8 },
+            { id: "taller", kind: "load", a: 3, b: 0, vn: 12, w }
+          ],
+          tip: `Si el fusible es menor que ${dec(i, 1)} A se funde solo; si pasa de ${s * 8} A, el que se calienta es el cable.`,
+          fixes: "El taller deja de quedarse a oscuras"
+        };
+      }
+    },
+    energia: {
+      id: "energia",
+      card: "energia",
+      lv: 0,
+      breaks: ["battery"],
+      make: (seed) => {
+        const w = vary(seed, [40, 60, 90]), h = vary(seed + 1, [10, 12, 14]);
+        return {
+          trial: "energia",
+          card: "energia",
+          title: "La noche del consultorio",
+          text: `El consultorio deja encendidos ${w} W durante las ${h} horas de noche, y las baterías guardan 600 Wh de los que se pueden usar 480.`,
+          ask: "Di cuántos vatios hora se van a gastar esta noche.",
+          slots: [{ id: "e", name: "Energía de la noche", unit: "Wh", of: { part: "luces", read: "p", h }, tol: 0.06, help: "E = P · t" }],
+          goals: [{ k: "safe" }],
+          key: {},
+          wire: () => [{ id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.02 }, { id: "luces", kind: "load", a: 1, b: 0, vn: 12.6, w }],
+          tip: `Multiplica los vatios por las ${h} horas. Si pasa de 480 Wh, esa noche no llega.`,
+          fixes: "El consultorio aguanta la noche"
+        };
+      }
+    },
+    bateria: {
+      id: "bateria",
+      card: "bateria",
+      lv: 0,
+      breaks: ["battery"],
+      make: (seed) => {
+        const w = vary(seed, [80, 120, 160]), h = 13, dod = 0.8;
+        return {
+          trial: "bateria",
+          card: "bateria",
+          title: "Comprar el banco de baterías",
+          text: `De noche la casa común gasta ${w} W durante ${h} horas. Las baterías son de 12,8 V y solo se descargan hasta el ${dod * 100} % para que duren años.`,
+          ask: "Elige los amperios hora del banco que aguanten la noche entera.",
+          slots: [
+            { id: "ah", name: "Capacidad del banco", unit: "Ah", opts: opt([20, 50, 100, 150, 200, 300], (v2) => `${v2} Ah`), help: `Lo que guarda es 12,8 · Ah, y de eso solo se usa el ${dod * 100} %` },
+            { id: "e", name: "Energía que hace falta", unit: "Wh", of: { part: "casa", read: "p", h }, tol: 0.06 }
+          ],
+          goals: [{ k: "e", part: "casa", h, room: { slot: "ah", k: 12.8 * dod }, name: "La energía de la noche tiene que caber en el banco" }, { k: "safe" }],
+          key: { ah: [20, 50, 100, 150, 200, 300].find((a) => 12.8 * a * dod >= w * h) },
+          wire: () => [{ id: "bat", kind: "battery", a: 1, b: 0, v: 12.8, r: 0.02 }, { id: "casa", kind: "load", a: 1, b: 0, vn: 12.8, w }],
+          tip: `Hacen falta ${w} · ${h} vatios hora, y de cada batería solo cuenta el ${dod * 100} %.`,
+          fixes: "La casa común pasa la noche con luz"
+        };
+      }
+    },
+    panel: {
+      id: "panel",
+      card: "panel",
+      lv: 0,
+      breaks: ["solar"],
+      make: (seed) => {
+        const kwh = vary(seed, [1.2, 1.8, 2.4]), hsp = vary(seed + 4, [3, 3.5, 4]);
+        return {
+          trial: "panel",
+          card: "panel",
+          title: "Cuántas placas hacen falta",
+          text: `El barrio nuevo gasta ${String(kwh).replace(".", ",")} kWh al día. Aquí el invierno deja unas ${String(hsp).replace(".", ",")} horas de sol pleno, y cada placa es de 100 Wp.`,
+          ask: "Elige cuántas placas poner para cubrir el gasto del día más flojo.",
+          slots: [{ id: "n", name: "Placas de 100 Wp", unit: "placas", opts: opt([2, 4, 6, 8, 10, 12], (v2) => `${v2}`), help: `Cada placa da 100 · ${String(hsp).replace(".", ",")} Wh al día` }],
+          goals: [{ k: "safe" }],
+          key: { n: [2, 4, 6, 8, 10, 12].find((n) => n * 100 * hsp >= kwh * 1e3) },
+          wire: (p) => [{ id: "sol", kind: "panel", a: 1, b: 0, isc: 5.9 * (p.n || 1), voc: 22.5 }, { id: "carga", kind: "res", a: 1, b: 0, r: 4 }],
+          tip: `Mira cuántos vatios hora da una placa en un día de ${String(hsp).replace(".", ",")} horas de sol, y cuántas veces cabe eso en ${String(kwh).replace(".", ",")} kWh.`,
+          fixes: "El barrio deja de quedarse sin luz"
+        };
+      }
+    },
+    // ---------------------------------------------------------------- Nivel 1
+    diodo: {
+      id: "diodo",
+      card: "diodo",
+      lv: 1,
+      breaks: ["solar"],
+      make: (seed) => {
+        const i = vary(seed, [3, 5, 8]);
+        return {
+          trial: "diodo",
+          card: "diodo",
+          title: "De noche se vacía la batería",
+          text: `La placa está conectada directa a la batería y de noche la corriente se va al revés: la batería se descarga por la placa. Por la línea pasan ${i} A de día.`,
+          ask: "Pon un diodo de bloqueo que aguante esa corriente, y di cuánta tensión se come al conducir.",
+          slots: [
+            { id: "d", name: "Diodo", unit: "A", opts: opt([1, 3, 10], (v2) => `${v2} A${v2 === 1 ? " (1N4007)" : v2 === 3 ? " (1N5401)" : " (Schottky 10 A)"}`), help: `Por el diodo pasan los mismos ${i} A de la línea` },
+            { id: "v", name: "Lo que se come el diodo", unit: "V", of: { part: "d", read: "v" }, tol: 0.2 }
+          ],
+          goals: [{ k: "safe" }],
+          key: { d: [1, 3, 10].find((a) => a > i) },
+          wire: (p) => [
+            { id: "sol", kind: "panel", a: 1, b: 0, isc: i, voc: 22.5 },
+            { id: "d", kind: "diode", a: 1, b: 2, vf: 0.7, r: 0.05, imax: p.d || 0.01 },
+            { id: "bat", kind: "res", a: 2, b: 0, r: 2.4 }
+          ],
+          tip: "Un diodo de silicio conduciendo se queda con unos 0,7 voltios, pase la corriente que pase.",
+          fixes: "La batería deja de vaciarse de noche"
+        };
+      }
+    },
+    led: {
+      id: "led",
+      card: "led",
+      lv: 1,
+      make: (seed) => {
+        const v2 = vary(seed, [12, 24]), ma = vary(seed + 2, [10, 20]);
+        const vf = 2;
+        return {
+          trial: "led",
+          card: "led",
+          title: "El piloto del almacén",
+          text: `Quieres un piloto rojo que avise de que la línea de ${v2} V está viva. El LED es de ${vf} V y quiere ${ma} mA; con más de 30 mA se quema.`,
+          ask: "Elige la resistencia que lo deja en su corriente, y di qué corriente pasará.",
+          slots: [
+            { id: "r", name: "Resistencia en serie", unit: "Ω", opts: opt([100, 220, 470, 1e3, 2200, 4700], ohms), help: `R = (${v2} − ${vf}) / corriente` },
+            { id: "i", name: "Corriente por el LED", unit: "A", of: { part: "led", read: "i" }, tol: 0.15 }
+          ],
+          goals: [{ k: "i", part: "led", min: ma / 1e3 * 0.6, max: ma / 1e3 * 1.4, name: `Por el LED tienen que pasar unos ${ma} mA` }, { k: "safe" }],
+          key: { r: [100, 220, 470, 1e3, 2200, 4700].reduce((a, b) => Math.abs(b - (v2 - vf) / (ma / 1e3)) < Math.abs(a - (v2 - vf) / (ma / 1e3)) ? b : a) },
+          wire: (p) => [
+            { id: "linea", kind: "src", a: 1, b: 0, v: v2, r: 0.01 },
+            { id: "r", kind: "res", a: 1, b: 2, r: p.r || 1, pmax: 1 },
+            { id: "led", kind: "led", a: 2, b: 0, vf, r: 8, imax: 0.03 }
+          ],
+          tip: `La resistencia se queda con ${v2} − ${vf} voltios. Divide eso entre los amperios que quieres.`
+        };
+      }
+    },
+    mosfet: {
+      id: "mosfet",
+      card: "mosfet",
+      lv: 1,
+      breaks: ["pump"],
+      make: (seed) => {
+        const i = vary(seed, [8, 10, 14]);
+        return {
+          trial: "mosfet",
+          card: "mosfet",
+          title: "Encender la bomba desde el sensor",
+          text: `El sensor del aljibe tiene que encender la bomba, que tira ${i} A. Un sensor no puede con eso, así que lo hace un MOSFET. El que está puesto se calienta demasiado.`,
+          ask: "Elige el MOSFET y di qué potencia va a disipar al conducir.",
+          slots: [
+            { id: "rds", name: "MOSFET por su Rds(on)", unit: "Ω", opts: opt([0.1, 0.05, 0.022, 6e-3], (v2) => `${dec(v2 * 1e3, 1)} mΩ`), help: "P = I² · Rds(on), y aquí solo se enfría con el aire" },
+            { id: "p", name: "Potencia que disipará", unit: "W", of: { part: "m", read: "p" }, tol: 0.15 }
+          ],
+          goals: [{ k: "safe" }],
+          key: { rds: i * i * 0.022 * 62 + 25 < 125 ? 0.022 : 6e-3 },
+          wire: (p) => [
+            { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.01 },
+            { id: "m", kind: "mosfet", a: 1, b: 2, r: p.rds || 1, on: true, imax: 40, rth: 62, tjmax: 125 },
+            { id: "bomba", kind: "res", a: 2, b: 0, r: 12.6 / i }
+          ],
+          tip: `Eleva los ${i} amperios al cuadrado y multiplica por la resistencia del MOSFET. Después mira a cuánto lo pone eso: cada vatio sube 62 grados.`,
+          fixes: "La bomba se enciende sola otra vez"
+        };
+      }
+    },
+    termica: {
+      id: "termica",
+      card: "termica",
+      lv: 1,
+      make: (seed) => {
+        const i = vary(seed, [14, 18, 22]);
+        return {
+          trial: "termica",
+          card: "termica",
+          title: "Un disipador para el verano",
+          text: `El mismo MOSFET de 22 mΩ, pero ahora moviendo ${i} A en pleno verano, con el aire a 40 °C. Solo, se va de los 125 °C que aguanta.`,
+          ask: "Elige el disipador. La resistencia térmica del conjunto baja a lo que diga el que pongas.",
+          slots: [
+            { id: "rth", name: "Resistencia térmica con disipador", unit: "°C/W", opts: opt([62, 20, 8, 3], (v2) => `${v2} °C/W${v2 === 62 ? " (sin disipador)" : ""}`), help: "Tj = 40 + P · Rth" },
+            { id: "t", name: "Temperatura de la unión", unit: "°C", of: { part: "m", read: "t" }, tol: 0.12 }
+          ],
+          goals: [{ k: "safe" }],
+          key: { rth: [20, 8, 3].find((r) => 40 + i * i * 0.022 * r < 125) },
+          wire: (p) => [
+            { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 5e-3 },
+            { id: "m", kind: "mosfet", a: 1, b: 2, r: 0.022, on: true, imax: 40, rth: p.rth || 1e3, tjmax: 125 },
+            { id: "carga", kind: "res", a: 2, b: 0, r: 12.6 / i }
+          ],
+          tip: `Saca primero los vatios (I² · 0,022) y después multiplícalos por cada disipador, empezando por 40 grados de aire.`
+        };
+      }
+    },
+    regulador: {
+      id: "regulador",
+      card: "regulador",
+      lv: 1,
+      make: (seed) => {
+        const i = vary(seed, [0.5, 1, 2]);
+        return {
+          trial: "regulador",
+          card: "regulador",
+          title: "Bajar de 12 a 5 voltios",
+          text: `La radio del valle funciona a 5 V y pide ${String(i).replace(".", ",")} A, pero la línea es de 12 V. Hay dos maneras de bajarla: un regulador lineal, que tira en calor lo que sobra, o uno conmutado, que pierde poco.`,
+          ask: "Di cuánta potencia tiraría en calor el lineal, y elige con cuál te quedas.",
+          slots: [
+            { id: "p", name: "Calor del regulador lineal", unit: "W", of: { part: "lineal", read: "p" }, tol: 0.1, help: "P = (12 − 5) · I" },
+            { id: "cual", name: "Cuál pones", unit: "", opts: [{ v: 1, name: "El lineal, más sencillo" }, { v: 2, name: "El conmutado, que pierde poco" }] }
+          ],
+          goals: [{ k: "safe" }],
+          key: { cual: 2 },
+          wire: () => [
+            { id: "linea", kind: "src", a: 1, b: 0, v: 12, r: 1e-3 },
+            { id: "lineal", kind: "res", a: 1, b: 2, r: 7 / i },
+            { id: "radio", kind: "res", a: 2, b: 0, r: 5 / i }
+          ],
+          tip: `El lineal se queda con los 12 − 5 = 7 voltios que sobran, y por él pasan los mismos ${String(i).replace(".", ",")} amperios.`
+        };
+      }
+    }
+  };
+  var TRIALS = Object.keys(TRIAL);
+  function pickTrial(seed, lv, recent) {
+    const l = TRIALS.filter((t) => TRIAL[t].lv <= lv && !recent.includes(t));
+    const q = l.length ? l : TRIALS.filter((t) => TRIAL[t].lv <= lv);
+    return q[Math.floor(Math.abs(Math.sin(seed * 78.233) * 43758.5453) % q.length)];
+  }
+  function reading(run, s) {
+    var _a2;
+    const f = run.flow[s.of.part];
+    if (!f) return 0;
+    const v2 = s.of.read === "i" ? Math.abs(f.i) : s.of.read === "v" ? Math.abs(f.v) : s.of.read === "p" ? Math.abs(f.p) : (_a2 = f.t) != null ? _a2 : 0;
+    return s.of.h ? v2 * s.of.h : v2;
+  }
+  function guesses(truth, seed) {
+    const l = [truth, truth * 2, truth / 2, truth * 10, truth / 10];
+    const seen2 = /* @__PURE__ */ new Set(), out2 = [];
+    for (const v2 of l) {
+      const t = tidy(v2);
+      if (!seen2.has(t) && t > 0) {
+        seen2.add(t);
+        out2.push(t);
+      }
+    }
+    const q = out2.slice(0, 4);
+    for (let i = q.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.abs(Math.sin((seed + i) * 45.1) * 43758.5453) % (i + 1));
+      [q[i], q[j]] = [q[j], q[i]];
+    }
+    return q.map((v2) => ({ v: v2, name: String(v2).replace(".", ",") }));
+  }
+
+  // src/town/lab.ts
+  var SABE = 3;
+  var freshLab = () => ({ open: [], got: {}, flop: {}, seen: [] });
+  var master = (l, card) => {
+    var _a2;
+    return ((_a2 = l.got[card]) != null ? _a2 : 0) >= SABE;
+  };
+  var learned = (l) => CARDS.filter((k) => master(l, k));
+  var level = (l) => learned(l).filter((k) => CARD[k].lv === 0).length >= 4 ? 1 : 0;
+  var caseOf = (o) => TRIAL[o.trial].make(o.seed);
+  var n2 = (v2, unit2) => `${String(tidy(v2)).replace(".", ",")} ${unit2}`.trim();
+  function options(cs, s, pick3 = {}) {
+    if (s.opts) return s.opts;
+    const run = solve(cs.wire({ ...cs.key, ...pick3 }));
+    return guesses(reading(run, s), cs.trial.length + s.id.length);
+  }
+  var limit = (g, pick3) => {
+    var _a2, _b2;
+    return g.k === "e" && g.room ? ((_a2 = pick3[g.room.slot]) != null ? _a2 : 0) * g.room.k : (_b2 = g.k === "e" ? g.max : void 0) != null ? _b2 : 0;
+  };
+  function grade(cs, pick3) {
+    var _a2;
+    const miss = cs.slots.filter((s) => !Number.isFinite(pick3[s.id]));
+    if (miss.length) return { status: "falta", why: miss.map((s) => `Falta por decidir: ${s.name.toLowerCase()}`), run: null, parts: [] };
+    const parts = cs.wire(pick3), run = solve(parts), why = [];
+    for (const f of run.fault) why.push(`${f.text}: ${n2(f.got, f.unit)}, y el límite son ${n2(f.limit, f.unit)}`);
+    for (const g of cs.goals) {
+      if (g.k === "safe") continue;
+      const f = run.flow[g.part];
+      if (!f) {
+        why.push(`No hay ${g.part} en el montaje`);
+        continue;
+      }
+      const got = g.k === "e" ? Math.abs(f.p) * g.h : g.k === "i" ? Math.abs(f.i) : g.k === "v" ? Math.abs(f.v) : Math.abs(f.p);
+      const unit2 = g.k === "e" ? "Wh" : g.k === "i" ? "A" : g.k === "v" ? "V" : "W";
+      if (g.k === "e") {
+        const max = limit(g, pick3);
+        if (got > max * 1.001) why.push(`${g.name}: salen ${n2(got, unit2)} y caben ${n2(max, unit2)}`);
+        continue;
+      }
+      if (g.min !== void 0 && got < g.min * 0.999) why.push(`${g.name}: solo hay ${n2(got, unit2)}`);
+      if (g.max !== void 0 && got > g.max * 1.001) why.push(`${g.name}: hay ${n2(got, unit2)}`);
+    }
+    for (const s of cs.slots) {
+      if (!s.of) continue;
+      const real = reading(run, s), said = pick3[s.id], tol = (_a2 = s.tol) != null ? _a2 : 0.05;
+      if (Math.abs(said - real) > Math.max(real * tol, 1e-9)) why.push(`${s.name}: dijiste ${n2(said, s.unit)} y salen ${n2(real, s.unit)}`);
+    }
+    return { status: why.length ? "mal" : "bien", why, run, parts };
+  }
+  var BREAKS = { pump: "La bomba del río se ha parado", solar: "Las placas han dejado de dar", battery: "Las baterías no cargan", turbine: "El aerogenerador se ha parado", wheel: "La noria se ha parado", repair: "La casa de arreglos se ha quedado sin corriente" };
+  function breakdown(c) {
+    const lab2 = c.lab, day = dayOf(c);
+    if (lab2.open.some((o) => o.lot) || day < 3) return;
+    const kinds = Object.keys(BREAKS);
+    const could = c.lots.filter((l) => kinds.includes(l.kind) && l.lv && !l.off);
+    if (!could.length || next(c) > 0.1 + could.length * 0.015) return;
+    const lot2 = could[Math.floor(next(c) * could.length)];
+    const fits = Object.keys(TRIAL).filter((t) => {
+      var _a2;
+      return ((_a2 = TRIAL[t].breaks) == null ? void 0 : _a2.includes(lot2.kind)) && TRIAL[t].lv <= level(lab2);
+    });
+    if (!fits.length) return;
+    const trial = fits.includes(pickTrial(c.tick, level(lab2), lab2.seen)) ? pickTrial(c.tick, level(lab2), lab2.seen) : fits[Math.floor(next(c) * fits.length)];
+    lot2.off = true;
+    lab2.open.push({ trial, seed: Math.floor(next(c) * 9999), tries: 0, tip: false, lot: lot2.id, day });
+    say(c, `${BREAKS[lot2.kind]}. Te toca a ti`, "bad", lot2);
+  }
+  function practice(c) {
+    const lab2 = c.lab, weak = CARDS.filter((k) => {
+      var _a2, _b2;
+      return ((_a2 = lab2.flop[k]) != null ? _a2 : 0) > ((_b2 = lab2.got[k]) != null ? _b2 : 0) && CARD[k].lv <= level(lab2);
+    });
+    const from2 = weak.length && next(c) < 0.6 ? Object.keys(TRIAL).filter((t) => weak.includes(TRIAL[t].card) && !lab2.seen.includes(t)) : [];
+    const trial = from2.length ? from2[Math.floor(next(c) * from2.length)] : pickTrial(c.tick + lab2.seen.length, level(lab2), lab2.seen);
+    const o = { trial, seed: Math.floor(next(c) * 9999), tries: 0, tip: false, lot: 0, day: dayOf(c) };
+    lab2.open.push(o);
+    return o;
+  }
+  function hint(c, o) {
+    o.tip = true;
+  }
+  function hand(c, o, pick3) {
+    var _a2, _b2, _c;
+    const cs = caseOf(o), m = grade(cs, pick3);
+    if (m.status === "falta") return m;
+    if (m.status === "mal") {
+      o.tries++;
+      c.lab.flop[cs.card] = ((_a2 = c.lab.flop[cs.card]) != null ? _a2 : 0) + 1;
+      if (o.lot) say(c, "El montaje no aguanta. Mira el cuaderno", "bad", get(c, o.lot));
+      return m;
+    }
+    if (!o.tries && !o.tip) c.lab.got[cs.card] = ((_b2 = c.lab.got[cs.card]) != null ? _b2 : 0) + 1;
+    c.lab.seen = [cs.trial, ...c.lab.seen].slice(0, 5);
+    c.lab.open = c.lab.open.filter((q) => q !== o);
+    const l = o.lot ? get(c, o.lot) : void 0;
+    if (l) {
+      l.off = false;
+      say(c, `${(_c = cs.fixes) != null ? _c : "Arreglado"}. Lo has hecho tú`, "good", l);
+    } else say(c, `Sabes algo más: ${CARD[cs.card].name.toLowerCase()}`, "good");
+    return m;
+  }
+  function giveUp(c) {
+    for (const o of c.lab.open.slice()) {
+      if (!o.lot || dayOf(c) - o.day < 4) continue;
+      const l = get(c, o.lot);
+      c.lab.open = c.lab.open.filter((q) => q !== o);
+      if (!l) continue;
+      l.off = false;
+      const cost3 = Math.min(120, Math.max(0, c.cash));
+      buy(c, "repair", cost3);
+      say(c, `Han arreglado ${l.kind === "pump" ? "la bomba" : "la avería"} sin ti, y ha costado ${Math.round(cost3)}`, "bad", l);
+    }
+  }
 
   // src/town/city.ts
   var at = (x, y) => y * N + x;
@@ -370,7 +1066,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     for (let y = l.y; y < l.y + l.h; y++) for (let x = l.x; x < l.x + l.w; x++) yield at(x, y);
   }
   var isZone = (k) => k === "home" || k === "shop" || k === "work" || k === "farm";
-  var open = (l) => l.lv > 0;
+  var open = (l) => l.lv > 0 && !l.off;
   var size = (l) => l.w * l.h;
   var people = (c) => c.folk.length;
   var big = (n) => Math.round(n).toLocaleString("es");
@@ -685,7 +1381,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var GATE = 62;
   function found(seed) {
     const f = () => new Uint8Array(N * N), all = { food: -1, make: -1, shop: -1, care: -1, build: 3, gather: 4, land: 0 };
-    const c = { v: 2, seed, rng: seed * 7919 + 11, tick: 7 * HOUR, id: 0, elev: f(), ground: f(), tree: f(), road: f(), zone: f(), life: f(), ore: f(), rich: f(), smoke: new Float32Array(N * N), lots: [], folk: [], cash: START.cash, outside: 0, tax: TAX, pile: { ...START.pile }, aim: pile(160, 160, 120, 60), loan: 0, want: all, first: { light: "home", water: "home" }, rush: 0, light: { made: 0, used: 0, home: 1, care: 1, work: 1, bank: 0, room: 0 }, water: { made: 0, used: 0, home: 1, farm: 1, bank: 0, room: 0, clean: 0 }, laws: [], vote: 0, vows: [], trust: [50, 50, 50, 50], strike: { fac: -1, until: 0 }, lead: [0, 0, 0, 0], now: newDay({ cash: START.cash, pile: START.pile }), past: [], sky: "sun", dry: 0, rank: 0, green: 0, healed: 0, auto: false, plan: "grow", van: null, ask: null, news: [], red: 0, over: false, done: [], lost: {}, cut: 0 };
+    const c = { v: 2, seed, rng: seed * 7919 + 11, tick: 7 * HOUR, id: 0, elev: f(), ground: f(), tree: f(), road: f(), zone: f(), life: f(), ore: f(), rich: f(), smoke: new Float32Array(N * N), lots: [], folk: [], cash: START.cash, outside: 0, tax: TAX, pile: { ...START.pile }, aim: pile(160, 160, 120, 60), loan: 0, want: all, first: { light: "home", water: "home" }, rush: 0, light: { made: 0, used: 0, home: 1, care: 1, work: 1, bank: 0, room: 0 }, water: { made: 0, used: 0, home: 1, farm: 1, bank: 0, room: 0, clean: 0 }, laws: [], vote: 0, vows: [], trust: [50, 50, 50, 50], strike: { fac: -1, until: 0 }, lead: [0, 0, 0, 0], now: newDay({ cash: START.cash, pile: START.pile }), past: [], sky: "sun", dry: 0, rank: 0, green: 0, healed: 0, auto: false, plan: "grow", van: null, ask: null, news: [], red: 0, over: false, done: [], lost: {}, cut: 0, lab: freshLab() };
     const k = seed % 97, bed = (y) => 78 + Math.sin(y / 17 + k) * 7 + (noise2(y / 9, 3, k) - 0.5) * 7, coast = (y) => 111 + Math.sin(y / 13 + k * 2) * 4 + (noise2(y / 6, 9, k) - 0.5) * 6;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const i = at(x, y), river = Math.abs(x - bed(y)), wide = 2.6 + noise2(y / 7, 5, k) * 1.6, sea = x > coast(y), town = Math.hypot(x - 48, y - GATE) < 13, wet = river < wide || sea, near = Math.min(river - wide, coast(y) - x);
@@ -752,10 +1448,12 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   };
   var save = (c) => JSON.stringify({ ...c, smoke: void 0, folk: c.folk.map((p) => ({ ...p, path: [], k: 0 })), ...Object.fromEntries(ARR.map((k) => [k, pack(c[k])])) }, (k, v2) => typeof v2 === "number" && !Number.isInteger(v2) && k !== "cash" && k !== "outside" ? Math.round(v2 * 1e3) / 1e3 : v2);
   function load(t) {
+    var _a2;
     const o = JSON.parse(t);
     if (o.v !== 2 || !Array.isArray(o.folk)) throw new Error("otra partida");
     for (const k of ARR) o[k] = unpack(o[k]);
     o.smoke = new Float32Array(N * N);
+    o.lab = { ...freshLab(), ...(_a2 = o.lab) != null ? _a2 : {} };
     net(o);
     return o;
   }
@@ -832,7 +1530,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       p.mem.push([kind, day, what, v2]);
       if (p.mem.length > 8) {
         let low = 0;
-        p.mem.forEach((m, i) => {
+        p.mem.slice(0, -1).forEach((m, i) => {
           if (Math.abs(weight(m, day)) < Math.abs(weight(p.mem[low], day))) low = i;
         });
         p.mem.splice(low, 1);
@@ -874,7 +1572,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     return l.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   }
   function reflect(c, p) {
-    p.opin = Math.max(0, Math.min(100, 50 + opinion(c, p).reduce((n2, q) => n2 + q[1], 0)));
+    p.opin = Math.max(0, Math.min(100, 50 + opinion(c, p).reduce((n3, q) => n3 + q[1], 0)));
     for (const f of FACS) p.aff[f] += ((f === p.fac ? 58 : 34) - p.aff[f]) * 0.02;
     if (p.age < 14) return;
     const n = c.folk.filter((q) => q.fac === p.fac).length, few = n < c.folk.length * 0.14 ? 20 : 0;
@@ -1124,11 +1822,11 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     for (const i of tiles(l)) for (const j of beside(i)) if (!net(c).occ[j] && c.ground[j] !== 7) return j;
     return at(l.x, l.y);
   }
-  function go(c, p, i, act, ticks, l = null, job = -1) {
+  function go(c, p, i, act, ticks, l = null, job2 = -1) {
     var _a2;
     const w = way(c, tileOf(p), i);
     p.inn = 0;
-    p.job = job;
+    p.job = job2;
     p.to = (_a2 = l == null ? void 0 : l.id) != null ? _a2 : 0;
     if (!w) {
       p.path = [];
@@ -1339,14 +2037,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     q.version++;
   }
   var depot = (c, p) => c.lots.filter((l) => (l.kind === "hall" || l.kind === "store") && l.lv).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-  var home2 = (c, p, act, ticks, job = -1) => {
+  var home2 = (c, p, act, ticks, job2 = -1) => {
     const d = depot(c, p);
-    go(c, p, spot(c, d), act, ticks, d, job);
+    go(c, p, spot(c, d), act, ticks, d, job2);
   };
   function purchase(c, p, l) {
     const h = get(c, p.home);
     if (!h) return;
-    const all = living(c, h), free = c.laws.includes("ration"), purse = all.reduce((n2, q) => n2 + q.cash, 0), have = l.kind === "shop" ? l.food : c.pile.food, n = Math.min(all.length * 3 - h.food, have, free ? 1e9 : purse / SHOP);
+    const all = living(c, h), free = c.laws.includes("ration"), purse = all.reduce((n3, q) => n3 + q.cash, 0), have = l.kind === "shop" ? l.food : c.pile.food, n = Math.min(all.length * 3 - h.food, have, free ? 1e9 : purse / SHOP);
     if (n < 0.2) {
       if (!free && purse < SHOP) remember(c, p, "poor");
       return;
@@ -1747,11 +2445,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     e.bank = Math.max(0, Math.min(e.room, have));
     w.used = thirst.home + thirst.farm;
     let left = w.made / 24 + w.bank;
+    const sip = { home: thirst.home / 24, farm: thirst.farm / 24 }, got = { home: Math.min(thirst.home / 24 * DRINK, left), farm: 0 };
+    left -= got.home;
     for (const k of c.first.water === "home" ? ["home", "farm"] : ["farm", "home"]) {
-      const n = thirst[k] / 24, g = Math.min(n, left);
-      w[k] += ((n ? g / n : 1) - w[k]) * 0.5;
+      const g = Math.min(sip[k] - got[k], left);
+      got[k] += g;
       left -= g;
     }
+    for (const k of ["home", "farm"]) w[k] += ((sip[k] ? got[k] / sip[k] : 1) - w[k]) * 0.5;
     w.bank = Math.max(0, Math.min(w.room, left));
     w.clean = Math.min(1, clean / Math.max(1, c.folk.length));
   }
@@ -3410,8 +4111,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         else {
           const x = X(i), y = Y(i), p = project(x - 0.5, y - 0.5, c.elev[i]);
           if (!on(p[0], p[1])) continue;
-          const v2 = c.tree[i] - 1, n2 = c.ground[i] === ROCK ? 7 + i % 3 : v2, dry = n2 < 7 && c.life[i] < 2, s = sprite(`tree${n2}${dry ? "x" : this.season}`, 1, 1, 60, (P) => n2 > 6 ? rock(P, n2) : dry ? snag(P, n2) : tree(P, n2, this.season));
-          ink(s.img, p[0] - s.ox + n2 % 3 * 2 - 2, p[1] - s.oy + n2 % 2, lift < 1 ? 0.4 : 1);
+          const v2 = c.tree[i] - 1, n22 = c.ground[i] === ROCK ? 7 + i % 3 : v2, dry = n22 < 7 && c.life[i] < 2, s = sprite(`tree${n22}${dry ? "x" : this.season}`, 1, 1, 60, (P) => n22 > 6 ? rock(P, n22) : dry ? snag(P, n22) : tree(P, n22, this.season));
+          ink(s.img, p[0] - s.ox + n22 % 3 * 2 - 2, p[1] - s.oy + n22 % 2, lift < 1 ? 0.4 : 1);
         }
         while (m < people2.length && people2[m].r <= r) this.person(c, g, people2[m++], me, on, ink, now, o);
         if (car && Math.floor((car.x + car.y) * 2 + 1) === r) this.car(c, g, car, on, ink);
@@ -3881,7 +4582,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       l.was = l.made;
       l.made = 0;
       if (!isZone(l.kind) || l.kind === "home" || !open(l)) continue;
-      const s = staff(c, l), h = s.reduce((n2, p) => n2 + p.hours, 0), n = l.cash - float(l);
+      const s = staff(c, l), h = s.reduce((n3, p) => n3 + p.hours, 0), n = l.cash - float(l);
       if (n > 0 && h) {
         l.cash -= n;
         for (const p of s) levy(c, p, n * p.hours / h);
@@ -4320,6 +5021,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       assembly(c);
       hire(c);
       cradle(c, born);
+      giveUp(c);
+      breakdown(c);
       if (c.auto) govern(c);
     }
     if (h === 8 || h === 13 || h === 17) {
@@ -4380,8 +5083,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     if (!c.auto) {
       const z = ["farm", "home", "work", "shop"].filter((k) => d[k] > 0.2 && q.free[k].length < 4).sort((a, b) => d[b] - d[a])[0];
       if (z) return tip(CALL[z], "zone", z);
-      if (c.light.used > 1 && c.light.home < 0.8 && !soon2("turbine", "solar", "battery", "wheel")) return tip("Hay cortes de luz", "group", "Energía", c.light.home < 0.5);
-      if (c.water.used > c.water.made * 0.98 && c.water.home + c.water.farm < 1.8 && !soon2("pump", "cistern")) return tip(drought(c) ? "La sequía deja los campos secos" : "No llega el agua a todos", "group", "Agua", c.water.home < 0.6);
+      if (c.light.used > 1 && c.light.home < 0.8 && (c.light.home < 0.5 || !soon2("turbine", "solar", "battery", "wheel"))) return tip("Hay cortes de luz", "group", "Energía", c.light.home < 0.5);
+      if (c.water.used > c.water.made * 0.98 && c.water.home + c.water.farm < 1.8 && (c.water.farm < 0.5 || c.water.home < 0.8 || !soon2("pump", "cistern"))) return tip(drought(c) ? "La sequía deja los campos secos" : "No llega el agua a todos", "group", "Agua", c.water.home < 0.75);
     }
     const s = sites(c), low = ["wood", "scrap", "parts"].find((g) => o[g] > 0 && c.pile[g] < 1);
     if (s.length && low) return tip(`Las obras esperan ${GOOD[low].one}`, "panel", low === "parts" ? "store" : "work");
@@ -4542,7 +5245,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var head = (t, sub, pic = "") => `<header>${pic}<div><h2>${t}</h2><p>${sub}</p></div>${button("close", "✕", { title: "Cerrar" })}</header>`;
   var part2 = (title, body) => `<section>${title ? `<h3>${title}</h3>` : ""}${body}</section>`;
   var rows = (l) => `<ul class="rows">${l.map(([k, n]) => `<li><span>${esc(k)}</span><b class="${cls(n)}">${sign(n)}</b></li>`).join("")}</ul>`;
-  var step3 = (act, v2, name, value, hint = "", less = true, more = true) => `<div class="st"><span>${name}${hint ? `<small>${hint}</small>` : ""}</span>${button(act, "−", { v: `${v2}-`, title: `Menos: ${name.replace(/<[^>]+>/g, "")}`, off: !less })}<b>${value}</b>${button(act, "+", { v: `${v2}+`, title: `Más: ${name.replace(/<[^>]+>/g, "")}`, off: !more })}</div>`;
+  var step3 = (act, v2, name, value, hint2 = "", less = true, more = true) => `<div class="st"><span>${name}${hint2 ? `<small>${hint2}</small>` : ""}</span>${button(act, "−", { v: `${v2}-`, title: `Menos: ${name.replace(/<[^>]+>/g, "")}`, off: !less })}<b>${value}</b>${button(act, "+", { v: `${v2}+`, title: `Más: ${name.replace(/<[^>]+>/g, "")}`, off: !more })}</div>`;
   var pick2 = (act, now, l) => `<div class="seg">${l.map(([v2, t]) => button(act, t, { v: v2, on: v2 === now })).join("")}</div>`;
   var bar = (k, color = "#8fcf55") => `<div class="road2"><i style="width:${Math.max(0, Math.min(100, k * 100))}%;background:${color}"></i></div>`;
   var sum = (b, g) => Object.entries(b).reduce((n, [k, v2]) => n + (k.startsWith(`${g}|`) ? v2 : 0), 0);
@@ -4617,7 +5320,7 @@ ${part2("Lo último", `<ul class="news">${c.news.slice(-10).reverse().map((q) =>
     }
     const up = lacks(c, l), better = isZone(l.kind) && l.lv < 3 ? part2(`Para ser ${NAMES[l.kind][l.lv + 1].toLowerCase()}`, up.length ? `<ul class="need">${up.map((t) => `<li>${t}</li>`).join("")}</ul>` : "<p>Lo tiene todo. Pronto empezarán la obra.</p>") : "";
     if (l.kind === "home") {
-      const f = living(c, l), q = f.reduce((n2, p) => n2 + p.cash, 0);
+      const f = living(c, l), q = f.reduce((n3, p) => n3 + p.cash, 0);
       return `${head(nameOf(l), `${f.length} de ${beds2(l)} camas ocupadas`)}${f.length ? part2("", `<p>Tienen ${big(q)} ahorrados y comida para ${Math.floor(l.food / f.length)} días.</p>`) + team(f, "Quién vive aquí") : part2("", "<p>Está vacía. Si gusta el barrio, vendrá alguien.</p>")}${better}${raze2}`;
     }
     const w = staff(c, l), n = posts(l), sec = sectorOf(l), short = n > w.length && sec ? `<p class="neg">Faltan ${n - w.length}. Súbelo en Trabajo, en ${SECTORS[sec].name}.</p>` : "";
@@ -4636,6 +5339,47 @@ ${part2("Lo que piensa de ti", `${bar(p.opin / 100, "#9A4FD6")}<p>${how(p.opin)}
 ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h.id}"><span>Vive en ${the(h)}</span></button></li>` : '<li class="neg">No tiene techo propio</li>'}${w ? `<li><button data-a="see" data-v="${w.id}"><span>Trabaja en ${p.crew && w.kind === "hall" ? SECTORS[p.crew].name.toLowerCase() : the(w)}</span></button></li>` : child(p) ? "" : "<li>No tiene trabajo</li>"}${kin.map((q) => `<li><button data-a="person" data-v="${q.id}"><span>${dot(q.fac)}${esc(full(q))}</span><small>${q.id === p.mate ? "su pareja" : "amistad"}</small></button></li>`).join("")}${foe ? `<li><button data-a="person" data-v="${foe.id}"><span>${dot(foe.fac)}${esc(full(foe))}</span><small>no se hablan</small></button></li>` : ""}</ul><p>Le gusta: ${SECTORS[p.likes].name.toLowerCase()}. Oficio: ${Math.round(p.skill * 100)} de 100. Ahorros: ${big(p.cash)}.</p>`)}`;
   }
   var HEAR = 4;
+
+  // src/ui/lab.ts
+  var head2 = (t, sub) => `<header><div><h2>${esc(t)}</h2><p>${esc(sub)}</p></div>${button("close", "✕", { title: "Cerrar" })}</header>`;
+  var part3 = (title, body) => `<section>${title ? `<h3>${esc(title)}</h3>` : ""}${body}</section>`;
+  function shelf(l) {
+    const lv = level(l), got = CARDS.filter((k) => master(l, k));
+    const rows2 = CARDS.filter((k) => CARD[k].lv <= lv || master(l, k)).map((k) => {
+      var _a2;
+      const d = CARD[k], n = (_a2 = l.got[k]) != null ? _a2 : 0, yes = master(l, d.id);
+      return `<li class="${yes ? "yes" : ""}"><div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? esc(d.math) : `${n} de 3`}</em></li>`;
+    });
+    return part3(`Lo que sabes: ${got.length} de ${CARDS.length}`, `<ul class="fichas">${rows2.join("")}</ul>${lv === 0 ? '<p class="small">Con cuatro fichas del nivel 0 se abre el nivel 1.</p>' : ""}`);
+  }
+  function job(c, o, ans, mark) {
+    const cs = caseOf(o), l = o.lot ? get(c, o.lot) : void 0, d = CARD[cs.card];
+    const row = (s) => {
+      const l2 = options(cs, s, ans);
+      return `<h4>${esc(s.name)}${s.unit ? ` <small>(${esc(s.unit)})</small>` : ""}</h4>${s.help && !mark ? `<p class="small">${esc(s.help)}</p>` : ""}<div class="opts">${l2.map((q) => button("pin", `${esc(q.name)}`, { v: `${s.id}:${q.v}`, on: ans[s.id] === q.v })).join("")}</div>`;
+    };
+    const said = cs.slots.every((s) => Number.isFinite(ans[s.id]));
+    return `${head2(cs.title, l ? "Está parado hasta que lo arregles" : `Práctica: ${d.name.toLowerCase()}`)}
+${part3("", `<p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>`)}
+${part3("", cs.slots.map(row).join(""))}
+${mark ? part3(mark.status === "bien" ? "Funciona" : mark.status === "falta" ? "Faltan datos" : "No sale", `<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join("") || "<li>Todo dentro de sus límites</li>"}</ul>${mark.status === "bien" ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : ""}`) : ""}
+${part3("", `${button("check", said ? "Comprobar" : "Faltan datos por elegir", { kind: "main", off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button("tip", "Dame una pista", {})}`)}`;
+  }
+  function lab(c) {
+    const l = c.lab, hurt = l.open.filter((o) => o.lot);
+    return `${head2("Cuaderno", `Electricidad, nivel ${level(l)}`)}
+${hurt.length ? part3("Parado ahora mismo", hurt.map((o) => `${button("lab", `<b>${esc(caseOf(o).title)}</b><small>${esc(TRIAL[o.trial].card === "cable" ? "Toca arreglarlo" : CARD[TRIAL[o.trial].card].name)}</small>`, { v: String(l.open.indexOf(o)), kind: "main" })}`).join("")) : part3("", "<p>No hay nada roto. Se aprende igual: pide un problema y resuélvelo antes de que haga falta.</p>")}
+${part3("", button("train", "Un problema para practicar", hurt.length ? {} : { kind: "main" }))}
+${shelf(l)}`;
+  }
+  var won = (card) => {
+    const d = CARD[card];
+    return `<div class="veil"><div class="paper"><h2>${esc(d.name)}</h2><p>${esc(d.law)}.</p><p class="math">${esc(d.math)}</p><p>${esc(d.why)}.</p>${button("close", "Seguir", { kind: "main" })}</div></div>`;
+  };
+  var entry = (c) => {
+    const l = c.lab, hurt = l.open.filter((o) => o.lot).length, got = CARDS.filter((k) => master(l, k)).length;
+    return part3("Cuaderno", `<p>${hurt ? "Hay algo parado esperándote." : `Sabes ${got} ${got === 1 ? "cosa" : "cosas"} de ${CARDS.length}.`}</p>${button("panel", hurt ? "Ver la avería" : "Abrir el cuaderno", { v: "lab", kind: hurt ? "main" : void 0 })}`);
+  };
 
   // src/ui/town.ts
   var big2 = (n) => Math.round(n).toLocaleString("es");
@@ -4663,6 +5407,11 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
       __publicField(this, "pick", 0);
       __publicField(this, "who", 0);
       __publicField(this, "follow", 0);
+      /** El cuaderno: qué problema se mira, lo que se ha elegido, lo que dijo el solucionador y la ficha recién aprendida. */
+      __publicField(this, "task", 0);
+      __publicField(this, "ans", {});
+      __publicField(this, "mark", null);
+      __publicField(this, "learnt", "");
       __publicField(this, "saved");
       __publicField(this, "past", "");
       __publicField(this, "old", false);
@@ -4730,6 +5479,11 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
           const on = this.panel === v2;
           this.shut();
           if (!on) this.panel = v2;
+          if (v2 === "lab") {
+            this.task = -1;
+            this.ans = {};
+            this.mark = null;
+          }
         },
         close: () => this.shut(),
         group: (v2) => {
@@ -4852,6 +5606,47 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
             play("hit");
           }
         },
+        lab: (v2) => {
+          const i = +v2 || 0;
+          this.shut();
+          this.panel = "lab";
+          this.task = this.c.lab.open[i] ? i : -1;
+          this.ans = {};
+          this.mark = null;
+        },
+        pin: (v2) => {
+          const [k, n] = v2.split(":");
+          this.ans[k] = +n;
+          this.mark = null;
+        },
+        tip: () => {
+          const o = this.c.lab.open[this.task];
+          if (o) {
+            hint(this.c, o);
+            this.mark = null;
+          }
+        },
+        train: () => {
+          practice(this.c);
+          this.shut();
+          this.panel = "lab";
+          this.task = this.c.lab.open.length - 1;
+          this.ans = {};
+          this.mark = null;
+        },
+        check: () => {
+          const o = this.c.lab.open[this.task];
+          if (!o) return;
+          const card = caseOf(o).card, m = hand(this.c, o, this.ans);
+          this.mark = m;
+          play(m.status === "bien" ? "built" : "no");
+          if (m.status === "bien") {
+            this.learnt = card;
+            this.task = -1;
+            this.mark = null;
+            this.ans = {};
+          }
+        },
         decide: () => {
           this.shut();
           this.asking = true;
@@ -4911,6 +5706,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
       this.from = -1;
     }
     shut() {
+      if (this.learnt) this.learnt = "";
       this.panel = "";
       this.tray = "";
       this.layer = "";
@@ -5236,7 +6032,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
       const c = this.c, d = date(c), n = people(c), m = mood(c), tip2 = advice(c), h = hourOf(c), dark2 = h >= 22 || h < 5.5, sky = h > 20.5 || h < 6 ? "moon" : c.sky, busy2 = !!this.panel || !!this.tray || this.asking;
       return `<div class="line"><button data-a="panel" data-v="store" class="cash${c.cash < 0 ? " neg" : ""}" aria-label="Caja común: ${big2(c.cash)}"><i class="coin"></i><b>${big2(c.cash)}</b></button><button data-a="panel" data-v="city" class="folk" aria-label="${n} vecinos, ánimo ${Math.round(m)} de 100">${face(m)}<b>${big2(n)}</b></button><div class="time"><button data-a="pause" aria-label="${this.speed ? "Parar" : "Seguir"}" class="${this.speed ? "" : "on"}">${icon(this.speed ? "pause" : "play")}</button><button data-a="fast" aria-label="Velocidad ${this.pace}">×${this.pace}</button></div></div>
 <div class="line two"><button data-a="panel" data-v="store" class="goods" aria-label="${GOODS.map((g) => `${GOOD[g].name}: ${big2(c.pile[g])}`).join(". ")}">${GOODS.map((g) => `<span class="${(g === "food" ? meals(c) < 1.5 : c.pile[g] < 3) ? "neg" : ""}">${GLYPH[g]}${big2(c.pile[g])}</span>`).join("")}</button><p class="date">${GLYPH[sky]}<span><b>${d.hour}:${String(d.min).padStart(2, "0")}</b><small>Día ${d.day}, ${SEASONS[d.season]}</small></span></p></div>
-${busy2 ? "" : `<div class="line three">${dark2 || this.nap ? `<button class="tip" data-a="nap"><span>${this.nap ? "Pasando la noche…" : "Es de noche. Pasar a la mañana"}</span></button>` : `<button class="tip${tip2.hot ? " hot" : ""}" ${tip2.act ? `data-a="${tip2.act}" data-v="${tip2.v}"` : ""}><span>${esc(tip2.text)}</span></button>`}</div>`}`;
+${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<button class="tip hot" data-a="lab" data-v="${c.lab.open.findIndex((o) => o.lot)}"><span>${esc(caseOf(c.lab.open.find((o) => o.lot)).title)}: te toca a ti</span></button>` : dark2 || this.nap ? `<button class="tip" data-a="nap"><span>${this.nap ? "Pasando la noche…" : "Es de noche. Pasar a la mañana"}</span></button>` : `<button class="tip${tip2.hot ? " hot" : ""}" ${tip2.act ? `data-a="${tip2.act}" data-v="${tip2.v}"` : ""}><span>${esc(tip2.text)}</span></button>`}</div>`}`;
     }
     dock() {
       const b = (a, v2, t) => `<button data-a="${a}" data-v="${v2}"${this.tray === v2 || this.panel === v2 ? ' class="on"' : ""}>${GLYPH[v2 === "council" ? "sides" : v2]}<span>${t}</span></button>`;
@@ -5300,12 +6096,16 @@ ${busy2 ? "" : `<div class="line three">${dark2 || this.nap ? `<button class="ti
       const c = this.c, l = get(c, this.pick), p = who(c, this.who);
       if (this.panel === "lot" && !l) this.panel = "";
       if (this.panel === "who" && !p) this.panel = "";
-      const f = { "": () => "", store: () => store(c), work: () => work2(c), council: () => council(c), city: () => city(c), lot: () => lot(c, l), who: () => person(c, p, this.follow === p.id) }[this.panel]();
+      const f = { "": () => "", store: () => store(c), work: () => work2(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l), who: () => person(c, p, this.follow === p.id), lab: () => {
+        const o = c.lab.open[this.task];
+        return o ? job(c, o, this.ans, this.mark) : lab(c);
+      } }[this.panel]();
       return f ? `<div class="sheet"><div class="scroll">${f}</div></div>` : "";
     }
     // ---------------------------------------------------------------- In the middle
     mid() {
       const c = this.c;
+      if (this.learnt && !this.intro) return won(this.learnt);
       if (this.intro) {
         if (this.full === "fresh") return `<div class="paper"><h2>¿Empezar de cero?</h2><p>Se pierde la ciudad de ${big2(people(c))} vecinos.</p>${button("fresh", "Empezar otra", { kind: "warn" })}${button("close", "No, seguir con la mía")}</div>`;
         const d = date(c);

@@ -1,5 +1,6 @@
 /** The city as it is: plain data, how to read it and how to change it. Nothing here decides anything. */
 import { hash, next, noise } from './rng.ts';
+import { freshLab, type Lab } from './lab.ts';
 import { DAY, GOODS, HOUR, N, PLOT, RAISE, RANKS, ROADS, ROOM, SEASON, SHELF, SERVICE, START, TAX, YEAR, ZONES, pile, type Fac, type Good, type LawId, type Pile, type Sector, type ServiceId, type Zone } from './data.ts';
 
 export const at = (x: number, y: number) => y * N + x, X = (i: number) => i % N, Y = (i: number) => (i / N) | 0;
@@ -18,6 +19,8 @@ export interface Lot {
   own: number; cash: number; food: number; scrap: number; parts: number; made: number; was: number; empty: number;
   /** Which faction put it up on its own, or -1. */
   by: number;
+  /** Parado por una avería: sigue en pie pero no da nada hasta que se arregla. Lo lleva `lab.ts`. */
+  off?: boolean;
 }
 export type Tone = 'info' | 'good' | 'bad';
 export interface News { t: number; text: string; tone: Tone; x: number; y: number }
@@ -55,6 +58,8 @@ export interface City {
   van: Van | null; ask: Ask | null; news: News[]; red: number; over: boolean; done: string[];
   /** Names of those who are no longer here, for whoever still remembers them. Trees that were alive and were cut today. */
   lost: Record<number, string>; cut: number;
+  /** El cuaderno: lo que se ha roto, lo que sabes y lo que fallas. Ver `lab.ts`. */
+  lab: Lab;
 }
 /** What can be worked out from the rest, and is when something is built or knocked down. */
 export interface Net { version: number; occ: Int32Array; byId: Map<number, Lot>; who: Map<number, Person>; living: Map<number, Person[]>; staff: Map<number, Person[]>; moved: boolean; on: Uint8Array; exit: number; free: Record<Zone, number[]>; dirty: Set<number>; value: Float32Array }
@@ -74,7 +79,7 @@ export const living = (c: City, l: Lot) => index(c).living.get(l.id) ?? NONE;
 export const staff = (c: City, l: Lot) => index(c).staff.get(l.id) ?? NONE;
 export function* tiles(l: { x: number; y: number; w: number; h: number }) { for (let y = l.y; y < l.y + l.h; y++) for (let x = l.x; x < l.x + l.w; x++) yield at(x, y); }
 export const isZone = (k: Lot['kind']): k is Zone => k === 'home' || k === 'shop' || k === 'work' || k === 'farm';
-export const open = (l: Lot) => l.lv > 0;
+export const open = (l: Lot) => l.lv > 0 && !l.off;
 export type Plan = 'grow' | 'live' | 'clean';
 export const size = (l: Lot) => l.w * l.h;
 export const people = (c: City) => c.folk.length;
@@ -213,7 +218,7 @@ export function pave(c: City, l: [number, number][]) { const q = net(c); for (co
 const GATE = 62;
 export function found(seed: number): City {
   const f = () => new Uint8Array(N * N), all = { food: -1, make: -1, shop: -1, care: -1, build: 3, gather: 4, land: 0 };
-  const c: City = { v: 2, seed, rng: seed * 7919 + 11, tick: 7 * HOUR, id: 0, elev: f(), ground: f(), tree: f(), road: f(), zone: f(), life: f(), ore: f(), rich: f(), smoke: new Float32Array(N * N), lots: [], folk: [], cash: START.cash, outside: 0, tax: TAX, pile: { ...START.pile }, aim: pile(160, 160, 120, 60), loan: 0, want: all, first: { light: 'home', water: 'home' }, rush: 0, light: { made: 0, used: 0, home: 1, care: 1, work: 1, bank: 0, room: 0 }, water: { made: 0, used: 0, home: 1, farm: 1, bank: 0, room: 0, clean: 0 }, laws: [], vote: 0, vows: [], trust: [50, 50, 50, 50], strike: { fac: -1, until: 0 }, lead: [0, 0, 0, 0], now: newDay({ cash: START.cash, pile: START.pile }), past: [], sky: 'sun', dry: 0, rank: 0, green: 0, healed: 0, auto: false, plan: 'grow', van: null, ask: null, news: [], red: 0, over: false, done: [], lost: {}, cut: 0 };
+  const c: City = { v: 2, seed, rng: seed * 7919 + 11, tick: 7 * HOUR, id: 0, elev: f(), ground: f(), tree: f(), road: f(), zone: f(), life: f(), ore: f(), rich: f(), smoke: new Float32Array(N * N), lots: [], folk: [], cash: START.cash, outside: 0, tax: TAX, pile: { ...START.pile }, aim: pile(160, 160, 120, 60), loan: 0, want: all, first: { light: 'home', water: 'home' }, rush: 0, light: { made: 0, used: 0, home: 1, care: 1, work: 1, bank: 0, room: 0 }, water: { made: 0, used: 0, home: 1, farm: 1, bank: 0, room: 0, clean: 0 }, laws: [], vote: 0, vows: [], trust: [50, 50, 50, 50], strike: { fac: -1, until: 0 }, lead: [0, 0, 0, 0], now: newDay({ cash: START.cash, pile: START.pile }), past: [], sky: 'sun', dry: 0, rank: 0, green: 0, healed: 0, auto: false, plan: 'grow', van: null, ask: null, news: [], red: 0, over: false, done: [], lost: {}, cut: 0, lab: freshLab() };
   const k = seed % 97, bed = (y: number) => 78 + Math.sin(y / 17 + k) * 7 + (noise(y / 9, 3, k) - 0.5) * 7, coast = (y: number) => 111 + Math.sin(y / 13 + k * 2) * 4 + (noise(y / 6, 9, k) - 0.5) * 6;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = at(x, y), river = Math.abs(x - bed(y)), wide = 2.6 + noise(y / 7, 5, k) * 1.6, sea = x > coast(y), town = Math.hypot(x - 48, y - GATE) < 13, wet = river < wide || sea, near = Math.min(river - wide, coast(y) - x);
@@ -237,5 +242,5 @@ const ARR = ['elev', 'ground', 'tree', 'road', 'zone', 'life', 'ore', 'rich'] as
 const pack = (a: Uint8Array) => { let o = '', p = a[0], n = 0; for (let i = 0; i <= a.length; i++) if (i < a.length && a[i] === p) n++; else { o += `${o ? ',' : ''}${p.toString(36)}${n > 1 ? `:${n.toString(36)}` : ''}`; p = a[i]; n = 1; } return o; };
 const unpack = (t: string) => { const a = new Uint8Array(N * N); let i = 0; for (const q of t.split(',')) { const [v, n] = q.split(':'), m = n ? parseInt(n, 36) : 1; a.fill(parseInt(v, 36), i, i + m); i += m; } if (i !== N * N) throw new Error('mapa roto'); return a; };
 export const save = (c: City) => JSON.stringify({ ...c, smoke: undefined, folk: c.folk.map((p) => ({ ...p, path: [], k: 0 })), ...Object.fromEntries(ARR.map((k) => [k, pack(c[k])])) }, (k, v) => (typeof v === 'number' && !Number.isInteger(v) && k !== 'cash' && k !== 'outside' ? Math.round(v * 1e3) / 1e3 : v));
-export function load(t: string): City { const o = JSON.parse(t); if (o.v !== 2 || !Array.isArray(o.folk)) throw new Error('otra partida'); for (const k of ARR) o[k] = unpack(o[k]); o.smoke = new Float32Array(N * N); net(o); return o as City; }
+export function load(t: string): City { const o = JSON.parse(t); if (o.v !== 2 || !Array.isArray(o.folk)) throw new Error('otra partida'); for (const k of ARR) o[k] = unpack(o[k]); o.smoke = new Float32Array(N * N); o.lab = { ...freshLab(), ...(o.lab ?? {}) }; net(o); return o as City; }
 

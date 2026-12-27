@@ -14,14 +14,18 @@ import { TownView, nightOf, ramp, type Layer, type View } from '../render/town.t
 import { button, esc, icon } from './kit.ts';
 import { LAYERS, city, council, face, kw, lot, person, store, work } from './panels.ts';
 import { GLYPH, costs, dot, views } from './words.ts';
+import { entry, job, lab as labSheet, won } from './lab.ts';
+import { caseOf, hand, hint, practice, type Mark } from '../town/lab.ts';
 
 type Tool = { t: 'none' } | { t: 'zone'; z: Zone } | { t: 'road'; kind: 1 | 3 } | { t: 'wipe' } | { t: 'put'; id: ServiceId };
-type Tray = '' | 'zones' | 'things' | 'maps'; type Panel = '' | 'store' | 'work' | 'council' | 'city' | 'lot' | 'who';
+type Tray = '' | 'zones' | 'things' | 'maps'; type Panel = '' | 'store' | 'work' | 'council' | 'city' | 'lot' | 'who' | 'lab';
 const big = (n: number) => Math.round(n).toLocaleString('es'), SPEEDS = [1, 3, 8], NIGHT = 24;
 
 export class TownUI {
   c: City; me: Mayor; tool: Tool = { t: 'none' }; tray: Tray = ''; panel: Panel = ''; group: string = 'Energía'; layer: Layer = ''; speed = 1; pace = 1; nap = false; intro = true; full: '' | 'rank' | 'over' | 'fresh' | 'hello' = ''; asking = false;
-  draft: Draft | null = null; ghost: View['ghost'] = null; from = -1; pick = 0; who = 0; follow = 0; saved: boolean; past = ''; old = false; calls = { keep: () => {}, exit: () => {} };
+  draft: Draft | null = null; ghost: View['ghost'] = null; from = -1; pick = 0; who = 0; follow = 0;
+  /** El cuaderno: qué problema se mira, lo que se ha elegido, lo que dijo el solucionador y la ficha recién aprendida. */
+  task = 0; ans: Record<string, number> = {}; mark: Mark | null = null; learnt = ''; saved: boolean; past = ''; old = false; calls = { keep: () => {}, exit: () => {} };
   private root = document.getElementById('town')!; private html: Record<string, string> = {}; private told = 0; private rank: number; private acc = 0; private pops: { text: string; tone: string; x: number; y: number; until: number }[] = []; private bubble: { f: Person; text: string; until: number } | null = null; private shots = new Map<string, string>(); private app: boolean;
   constructor(public r: TownView, c: City | null, o: { app: boolean; past?: string; old?: boolean }) {
     this.saved = !!c; this.app = o.app; this.past = o.past ?? ''; this.old = !!o.old; this.c = c ?? this.fresh(); this.me = mayor(this.c); this.rank = this.c.rank; this.told = this.c.tick;
@@ -32,7 +36,7 @@ export class TownUI {
   home() { const h = this.c.lots.find((l) => l.kind === 'hall'); if (h) { this.r.cam.x = h.x - 1; this.r.cam.y = h.y; } }
   use(c: City) { this.c = c; this.me = mayor(c); this.rank = c.rank; this.told = c.tick; this.shut(); this.pops = []; this.shots.clear(); this.nap = false; }
   drop() { this.tool = { t: 'none' }; this.draft = this.ghost = null; this.from = -1; }
-  private shut() { this.panel = ''; this.tray = ''; this.layer = ''; this.full = ''; this.pick = this.who = this.follow = 0; this.asking = false; this.drop(); }
+  private shut() { if (this.learnt) this.learnt = ''; this.panel = ''; this.tray = ''; this.layer = ''; this.full = ''; this.pick = this.who = this.follow = 0; this.asking = false; this.drop(); }
   private door(p: Panel) { this.shut(); this.panel = p; }
 
   // ---------------------------------------------------------------- What each button does
@@ -41,7 +45,7 @@ export class TownUI {
     fresh: () => { if (this.full !== 'fresh' && this.intro) this.full = 'fresh'; else { this.use(this.fresh()); this.home(); this.saved = false; this.past = ''; this.intro = false; this.full = 'hello'; } },
     rewind: () => { try { this.use(load(this.past)); this.speed = 1; } catch { this.act('fresh', ''); } },
     pause: () => { this.nap = false; this.speed = this.speed ? 0 : this.pace; }, fast: () => { this.nap = false; this.pace = SPEEDS[(SPEEDS.indexOf(this.pace) + 1) % SPEEDS.length]; this.speed = this.pace; }, nap: () => { this.nap = !this.nap; if (this.nap && !this.speed) this.speed = this.pace; },
-    tray: (v) => { const on = this.tray === v; this.shut(); if (!on) this.tray = v as Tray; }, panel: (v) => { const on = this.panel === v; this.shut(); if (!on) this.panel = v as Panel; }, close: () => this.shut(),
+    tray: (v) => { const on = this.tray === v; this.shut(); if (!on) this.tray = v as Tray; }, panel: (v) => { const on = this.panel === v; this.shut(); if (!on) this.panel = v as Panel; if (v === 'lab') { this.task = -1; this.ans = {}; this.mark = null; } }, close: () => this.shut(),
     group: (v) => { this.shut(); this.tray = 'things'; this.group = v; }, zone: (v) => { this.shut(); this.tray = 'zones'; this.tool = { t: 'zone', z: v as Zone }; }, road: (v) => { this.drop(); this.tray = 'zones'; this.tool = v === 'wipe' ? { t: 'wipe' } : { t: 'road', kind: +v as 1 }; },
     put: (v) => { this.drop(); const id = v as ServiceId; this.tool = { t: 'put', id }; const m = this.r.cam, p = spot(this.c, id, Math.round(m.x), Math.round(m.y), SERVICE[id].shore ? 50 : 24); if (p) { this.aim(p[0], p[1]); m.go = { x: p[0], y: p[1] + 2 }; } }, yes: () => this.confirm(), no: () => this.drop(),
     map: (v) => { this.shut(); this.tray = 'maps'; this.layer = v as Layer; }, layer: (v) => { this.layer = v as Layer; },
@@ -52,6 +56,16 @@ export class TownUI {
     light: (v) => { this.c.first.light = v as 'home'; }, water: (v) => { this.c.first.water = v as 'home'; }, auto: (v) => { this.c.auto = v === '1'; },
     vote: (v) => { const ok = vote(this.c, v as LawId); play(ok ? 'built' : 'no'); }, promise: (v) => promise(this.c, +v as 0), rush: () => { this.c.rush = this.c.rush === this.pick ? 0 : this.pick; },
     raze: () => { const l = get(this.c, this.pick); if (l) { apply(this.c, draftWipe(this.c, l.x, l.y, l.x + l.w - 1, l.y + l.h - 1)); if (get(this.c, l.id)) raze(this.c, l); this.shut(); play('hit'); } },
+    lab: (v) => { const i = +v || 0; this.shut(); this.panel = 'lab'; this.task = this.c.lab.open[i] ? i : -1; this.ans = {}; this.mark = null; },
+    pin: (v) => { const [k, n] = v.split(':'); this.ans[k] = +n; this.mark = null; },
+    tip: () => { const o = this.c.lab.open[this.task]; if (o) { hint(this.c, o); this.mark = null; } },
+    train: () => { practice(this.c); this.shut(); this.panel = 'lab'; this.task = this.c.lab.open.length - 1; this.ans = {}; this.mark = null; },
+    check: () => {
+      const o = this.c.lab.open[this.task]; if (!o) return;
+      const card = caseOf(o).card, m = hand(this.c, o, this.ans);
+      this.mark = m; play(m.status === 'bien' ? 'built' : 'no');
+      if (m.status === 'bien') { this.learnt = card; this.task = -1; this.mark = null; this.ans = {}; }
+    },
     decide: () => { this.shut(); this.asking = true; const a = this.c.ask; if (a && a.x >= 0) this.r.cam.go = { x: a.x + 1, y: a.y + 3 }; }, ask: (v) => { answer(this.c, v === '1'); this.asking = false; },
   };
   act(a: string, v: string) { play('tap'); this.does[a]?.(v); this.draw(); }
@@ -120,7 +134,7 @@ export class TownUI {
     const c = this.c, d = date(c), n = people(c), m = mood(c), tip = advice(c), h = hourOf(c), dark = h >= 22 || h < 5.5, sky = h > 20.5 || h < 6 ? 'moon' : c.sky, busy = !!this.panel || !!this.tray || this.asking;
     return `<div class="line"><button data-a="panel" data-v="store" class="cash${c.cash < 0 ? ' neg' : ''}" aria-label="Caja común: ${big(c.cash)}"><i class="coin"></i><b>${big(c.cash)}</b></button><button data-a="panel" data-v="city" class="folk" aria-label="${n} vecinos, ánimo ${Math.round(m)} de 100">${face(m)}<b>${big(n)}</b></button><div class="time"><button data-a="pause" aria-label="${this.speed ? 'Parar' : 'Seguir'}" class="${this.speed ? '' : 'on'}">${icon(this.speed ? 'pause' : 'play')}</button><button data-a="fast" aria-label="Velocidad ${this.pace}">×${this.pace}</button></div></div>
 <div class="line two"><button data-a="panel" data-v="store" class="goods" aria-label="${GOODS.map((g) => `${GOOD[g].name}: ${big(c.pile[g])}`).join('. ')}">${GOODS.map((g) => `<span class="${(g === 'food' ? meals(c) < 1.5 : c.pile[g] < 3) ? 'neg' : ''}">${GLYPH[g]}${big(c.pile[g])}</span>`).join('')}</button><p class="date">${GLYPH[sky]}<span><b>${d.hour}:${String(d.min).padStart(2, '0')}</b><small>Día ${d.day}, ${SEASONS[d.season]}</small></span></p></div>
-${busy ? '' : `<div class="line three">${dark || this.nap ? `<button class="tip" data-a="nap"><span>${this.nap ? 'Pasando la noche…' : 'Es de noche. Pasar a la mañana'}</span></button>` : `<button class="tip${tip.hot ? ' hot' : ''}" ${tip.act ? `data-a="${tip.act}" data-v="${tip.v}"` : ''}><span>${esc(tip.text)}</span></button>`}</div>`}`;
+${busy ? '' : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<button class="tip hot" data-a="lab" data-v="${c.lab.open.findIndex((o) => o.lot)}"><span>${esc(caseOf(c.lab.open.find((o) => o.lot)!).title)}: te toca a ti</span></button>` : dark || this.nap ? `<button class="tip" data-a="nap"><span>${this.nap ? 'Pasando la noche…' : 'Es de noche. Pasar a la mañana'}</span></button>` : `<button class="tip${tip.hot ? ' hot' : ''}" ${tip.act ? `data-a="${tip.act}" data-v="${tip.v}"` : ''}><span>${esc(tip.text)}</span></button>`}</div>`}`;
   }
   private dock() { const b = (a: string, v: string, t: string) => `<button data-a="${a}" data-v="${v}"${this.tray === v || this.panel === v ? ' class="on"' : ''}>${GLYPH[v === 'council' ? 'sides' : v]}<span>${t}</span></button>`; return b('tray', 'zones', 'Zonas') + b('tray', 'things', 'Construir') + b('panel', 'work', 'Trabajo') + b('panel', 'store', 'Almacén') + b('panel', 'council', 'Bandos') + b('panel', 'city', 'Ciudad'); }
   /** How long a site would take with the hands there are, said the way people say it. */
@@ -141,12 +155,13 @@ ${busy ? '' : `<div class="line three">${dark || this.nap ? `<button class="tip"
   private shot(k: ServiceId) { const old = this.shots.get(k); if (old) return old; const s = SERVICE[k], q = this.r.look(this.c, { kind: k, lv: 1, look: 1, w: s.w, h: s.h, x: 1, y: 1 }).img.toDataURL(); this.shots.set(k, q); return q; }
   private sheet(): string {
     const c = this.c, l = get(c, this.pick), p = who(c, this.who); if (this.panel === 'lot' && !l) this.panel = ''; if (this.panel === 'who' && !p) this.panel = '';
-    const f = { '': () => '', store: () => store(c), work: () => work(c), council: () => council(c), city: () => city(c), lot: () => lot(c, l!), who: () => person(c, p!, this.follow === p!.id) }[this.panel](); return f ? `<div class="sheet"><div class="scroll">${f}</div></div>` : '';
+    const f = { '': () => '', store: () => store(c), work: () => work(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l!), who: () => person(c, p!, this.follow === p!.id), lab: () => { const o = c.lab.open[this.task]; return o ? job(c, o, this.ans, this.mark) : labSheet(c); } }[this.panel](); return f ? `<div class="sheet"><div class="scroll">${f}</div></div>` : '';
   }
 
   // ---------------------------------------------------------------- In the middle
   private mid(): string {
-    const c = this.c; if (this.intro) {
+    const c = this.c; if (this.learnt && !this.intro) return won(this.learnt);
+    if (this.intro) {
       if (this.full === 'fresh') return `<div class="paper"><h2>¿Empezar de cero?</h2><p>Se pierde la ciudad de ${big(people(c))} vecinos.</p>${button('fresh', 'Empezar otra', { kind: 'warn' })}${button('close', 'No, seguir con la mía')}</div>`; const d = date(c);
       return `<div class="title2">${this.app ? `<button data-a="exit" class="out2" aria-label="Salir a la portada">${icon('back')}</button>` : ''}<h1 aria-label="Verdant Covenant">VERDANT<br>COVENANT</h1><div class="go2">${button('play', this.saved ? `<b>Seguir</b><small>${RANKS[c.rank].name}, ${big(people(c))} vecinos, año ${d.year}</small>` : '<b>Jugar</b><small>Veintidós personas y un valle muerto</small>', { kind: 'main' })}${this.saved ? button('fresh', 'Otra ciudad') : this.old ? '<p class="note">Las reglas han cambiado de raíz y la ciudad de antes no cabe en ellas. Sigue guardada.</p>' : ''}</div></div>`;
     }

@@ -30,10 +30,10 @@ export const TRAITS = [
 /** How much it weighs today. */
 export const weight = (m: Memory, day: number) => m[3] * 0.5 ** ((day - m[1]) / (KIND[m[0]]?.half ?? 5));
 
-/** It happened to them. The same thing again makes it stronger, but less each time. */
+/** It happened to them. The same thing again makes it stronger, but less each time. Lo que acaba de pasar hace sitio: nunca se tira el recuerdo recién puesto. */
 export function remember(c: City, p: Person, kind: string, what = 0, k = 1) {
   const d = KIND[kind], day = dayOf(c), v = d.mood * k, old = p.mem.find((m) => m[0] === kind && (m[2] === what || !what));
-  if (old) { old[3] = weight(old, day) * 0.6 + v; old[1] = day; old[2] = what; } else { p.mem.push([kind, day, what, v]); if (p.mem.length > 8) { let low = 0; p.mem.forEach((m, i) => { if (Math.abs(weight(m, day)) < Math.abs(weight(p.mem[low], day))) low = i; }); p.mem.splice(low, 1); } }
+  if (old) { old[3] = weight(old, day) * 0.6 + v; old[1] = day; old[2] = what; } else { p.mem.push([kind, day, what, v]); if (p.mem.length > 8) { let low = 0; p.mem.slice(0, -1).forEach((m, i) => { if (Math.abs(weight(m, day)) < Math.abs(weight(p.mem[low], day))) low = i; }); p.mem.splice(low, 1); } }
   if (d.core && !p.core.some((m) => m[0] === kind && m[2] === what)) { p.core.push([kind, day, what, v]); if (p.core.length > 6) { let low = 0; p.core.forEach((m, i) => { if (Math.abs(m[3]) < Math.abs(p.core[low][3])) low = i; }); p.core.splice(low, 1); } }
   if (d.side) lean(c, p, d.side); if (d.sign) show(c, p, d.sign);
 }

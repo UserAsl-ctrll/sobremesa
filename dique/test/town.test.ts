@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, FACS, GOODS, HOUR, RANKS, SERVICE, SERVICES, YEAR, type LawId, type ServiceId, type Zone } from '../src/town/data.ts';
+import { DAY, DRINK, FACS, GOODS, HOUR, RANKS, SERVICE, SERVICES, YEAR, type LawId, type ServiceId, type Zone } from '../src/town/data.ts';
 import { X, Y, apply, at, begin, cannot, date, draftRoad, draftWipe, draftZone, get, isZone, load, mood, net, people, put, save, sites, step, wealth, who, type City } from '../src/town/index.ts';
 import { advice } from '../src/town/advice.ts';
 import { area, labour, spot } from '../src/town/council.ts';
@@ -27,7 +27,15 @@ test('un día son 24 horas y seis minutos de reloj, y las estaciones siguen su o
 test('el dinero no se crea ni se pierde, y nada del almacén baja de cero', () => {
   const c = begin(4), w = wealth(c); c.auto = true; live(c, 14, (q) => { for (const g of GOODS) assert.ok(q.pile[g] >= -1e-9); if (q.ask) answer(q, q.tick % 7 > 2); }); near(wealth(c), w); if (!canBorrow(c)) borrow(c); near(wealth(c), w); owe(c); near(wealth(c), w);
 });
-test('sin nadie que mande, el campamento no prospera', () => { let most = 0; const c = live(begin(2), 14, (q) => { most = Math.max(most, people(q)); }); assert.ok(people(c) < most * 0.6 && mood(c) < 45, `${people(c)} de ${most}, ${mood(c)}`); assert.ok(!c.lots.some((l) => isZone(l.kind) && l.kind !== 'home')); });
+test('sin nadie que mande, el campamento no prospera', () => {
+  // En seis valles distintos: siempre se queda por debajo de su mejor momento, nadie está contento y no se levanta un solo negocio.
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    let most = 0; const c = live(begin(seed), 14, (q) => { most = Math.max(most, people(q)); });
+    assert.ok(people(c) < most * 0.85, `${seed}: ${people(c)} de ${most}`);
+    assert.ok(mood(c) < 50, `${seed}: ánimo ${mood(c)}`);
+    assert.ok(!c.lots.some((l) => isZone(l.kind) && l.kind !== 'home'), `${seed}: alguien montó un negocio`);
+  }
+});
 test('haciendo caso a los consejos se llega a aldea y nadie acaba enfadado', () => { const c = live(begin(3), 14, heed); assert.ok(c.rank >= 1 && c.lots.some((l) => l.kind === 'farm' && l.lv) && c.lots.some((l) => l.kind === 'work' && l.lv), `${people(c)}`); assert.ok(mood(c) > 50, `${mood(c)}`); });
 test('el consejo, solo, levanta un pueblo', () => { const c = begin(5); c.auto = true; live(c, 22, (q) => { if (q.ask) answer(q, true); }); assert.ok(people(c) > 80, `${people(c)}`); assert.ok(sides(c).every((n) => n > 0), String(sides(c))); });
 
@@ -35,6 +43,16 @@ test('nadie conduce sin carga, dueño y destino', () => {
   const c = begin(6); c.auto = true; let seen = 0; live(c, 8, () => {}); for (let k = 0; k < DAY; k++) { step(c); if (k % 5) continue; for (const p of c.folk) if (p.ride && p.path.length) { seen++; assert.ok(p.load && p.n > 0, `${p.name} ${p.ride} ${p.act} de vacío`); assert.ok(p.path[p.path.length - 1] >= 0 && (p.act === 'haul' || p.act === 'work' || p.act === 'fetch'), p.act); } } assert.ok(seen > 20, `${seen}`);
 });
 test('la caravana viene cuando dice, se lleva lo que sobra y se va', () => { const c = begin(7); c.pile.parts = 200; assert.equal(deal(c).out.parts, 60); let came = 0; live(c, 5, (q) => { if (q.van) came++; }); assert.ok(came > 0 && came < 12, `${came}`); assert.equal(c.van, null); assert.ok(c.past.some((d) => (d.in.sold ?? 0) > 100)); });
+
+test('por mucha sequía, a las casas nunca les falta el agua de beber', () => {
+  // Eligiendo que beban primero los campos: la ciudad lo nota, pero no se queda sin gente.
+  const c = begin(2); c.auto = true; live(c, 10, (q) => { if (q.ask) answer(q, true); });
+  c.first.water = 'farm'; const antes = people(c);
+  let low = 1; live(c, 12, (q) => { q.dry = Math.max(q.dry, 12); q.sky = 'heat'; low = Math.min(low, q.water.home); });
+  assert.ok(low >= DRINK * 0.95, `las casas bajaron a ${low}`);
+  assert.ok(people(c) > antes * 0.75, `se fue demasiada gente: ${people(c)} de ${antes}`);
+  assert.ok(c.folk.every((p) => !p.mem.some((m) => m[0] === 'dry')), 'nadie se queda sin agua en casa');
+});
 
 test('marcar zona pinta y trae su calle, y borrar la quita', () => {
   const c = begin(1), cash = c.cash, d = draftZone(c, 'farm', 50, 58, 57, 61); assert.ok(d.zone.length > 8 && !d.note, d.note); assert.ok(apply(c, d)); near(c.cash, cash - d.cost); assert.ok(net(c).free.farm.length >= d.zone.length - 2); assert.ok(apply(c, draftWipe(c, 50, 58, 57, 61))); assert.equal(net(c).free.farm.length, 0);

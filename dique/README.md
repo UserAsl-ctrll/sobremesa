@@ -9,7 +9,7 @@ npm install
 npm run dev      # http://localhost:5173, se rehace al guardar
 npm run build    # ../assets/dique/index.html, la página que lleva la app
 node test/ciudad.mjs     # la juega con el dedo a cuatro tamaños de móvil (necesita Playwright); con `- 320`, solo ese
-npm test         # reglas y libros de cuentas
+npm test         # reglas, libros de cuentas, circuitos y temario
 ```
 
 ## Dónde está cada cosa
@@ -38,6 +38,9 @@ Todo está en `src/town`. Se pinta con `src/render/town.ts`, `blocks.ts` y `spri
 | `growth.ts` | Qué hace falta, quién construye, quién llega y quién se va |
 | `council.ts` | El consejo: construye y reparte cuando el jugador no quiere |
 | `advice.ts` | La frase de arriba: una cosa cada vez y el menú que la arregla |
+| `circuit.ts` | El banco de pruebas eléctrico: resuelve un circuito de continua y dice qué se quema, con qué número y contra qué límite |
+| `book.ts` | **El temario:** cada concepto con su ley y su fórmula, y el problema de la ciudad que obliga a usarla. Para añadir uno, una entrada en `CARD` y otra en `TRIAL` |
+| `lab.ts` | Qué se ha roto, qué sabes, y si lo que propones funciona de verdad |
 | `path.ts`, `mayor.ts` | Caminos por el mapa, y el personaje del jugador |
 
 **Tiempo.** Diez pasos por segundo. Un día son 24 horas y dura seis minutos; una estación, siete días; un año, cuatro estaciones. La gente trabaja, cena y duerme a sus horas. Se puede ir a ×3 y ×8, y saltar la noche.
@@ -45,6 +48,8 @@ Todo está en `src/town`. Se pinta con `src/render/town.ts`, `blocks.ts` y `spri
 **Cómo corren las cosas.** Comida, madera, chatarra y piezas existen de verdad: alguien las cultiva, las corta o las saca de una ruina y las lleva en bici o carretilla. Una obra no avanza hasta que llega su material y hay manos. Lo que pasa de la reserva que marca el jugador se lo lleva la caravana.
 
 **Quién construye.** La cuadrilla de Obras hace primero lo que el jugador marca con prisa, luego huertas y lo de todos. Cada familia levanta su casa y cada dueño su negocio al salir del trabajo, y quien no tiene tarea ayuda a sus vecinos. Viene gente según las camas terminadas, no según los solares. Cuanto mayor es el sitio, más se da por hecho: una cabaña es suerte en un campamento y poca cosa en una ciudad.
+
+**El cuaderno.** De vez en cuando algo se para: la bomba, las placas, el taller. Para arreglarlo hay que resolver un problema de electricidad con números, y lo que se propone no lo juzga nadie de oídas: se monta el circuito que has dicho, se resuelve (`circuit.ts`, análisis nodal con las fuentes por su equivalente de corriente) y se compara con lo que pedía el problema. Si falta un dato no se adivina: se pide. Si falla, se dice con qué número y contra qué límite. El temario está en `book.ts`, de nivel 0 a 1, y una ficha se da por sabida a la tercera vez seguida sin fallo ni pista. Si no lo arreglas en cuatro días lo arregla la cuadrilla, cuesta dinero y no se aprende nada.
 
 **Lo que siempre se cumple**, y se prueba en `test/town.test.ts`: no se crea ni se pierde una moneda; no hay vehículo sin carga, dueño y destino; sin nadie que mande no se prospera; haciendo solo lo que dice la frase de arriba se llega a aldea; una ley sale si junta once asientos; una promesa rota se recuerda; ningún bando desaparece.
 

@@ -1,6 +1,6 @@
 /** What runs under everything: the weather, light and water hour by hour, supper, health, how each person feels and the land coming back. */
 import { next } from './rng.ts';
-import { DRAWS, DRINKS, FAC, HALL, KW, LAWS, N, SERVICE, SMOKE, WATER, YEAR, type Care, type Fac, type ServiceId } from './data.ts';
+import { DRAWS, DRINK, DRINKS, FAC, HALL, KW, LAWS, N, SERVICE, SMOKE, WATER, YEAR, type Care, type Fac, type ServiceId } from './data.ts';
 import { RUINS, SEA, at, beside, crowded, dayOf, get, hourOf, isZone, living, net, open, say, season, size, staff, stock, type City, type Lot, type Person } from './city.ts';
 import { reflect, remember, tell, TRAITS, weight } from './memory.ts';
 import { part, shift } from './folk.ts';
@@ -25,7 +25,12 @@ export function flows(c: City) {
   for (const l of c.lots) { if (!open(l)) continue; e.made += gives(c, l); need[l.kind === 'home' ? 'home' : isZone(l.kind) ? 'work' : 'care'] += uses(c, l); const d = drinks(c, l); if (l.kind === 'farm') thirst.farm += d; else thirst.home += d; if (isZone(l.kind)) continue; const s = SERVICE[l.kind]; e.room += s.bank ?? 0; w.room += s.tank ?? 0; clean += (s.clean ?? 0) * manned(c, l); w.made += l.kind === 'hall' ? HALL.water : (s.water ?? 0) * (drought(c) ? 0.5 : 1); if (s.tank && (c.sky === 'rain' || c.sky === 'storm')) w.bank += 1.2; }
   thirst.home += c.folk.filter((p) => !p.home).length * WATER; e.used = need.home + need.care + need.work; let have = e.made + e.bank; const order = (['home', 'care', 'work'] as const).slice().sort((a, b) => +(b === c.first.light) - +(a === c.first.light));
   for (const k of order) { const g = Math.min(need[k], have); e[k] += ((need[k] ? g / need[k] : 1) - e[k]) * 0.5; have -= g; } e.bank = Math.max(0, Math.min(e.room, have));
-  w.used = thirst.home + thirst.farm; let left = w.made / 24 + w.bank; for (const k of c.first.water === 'home' ? (['home', 'farm'] as const) : (['farm', 'home'] as const)) { const n = thirst[k] / 24, g = Math.min(n, left); w[k] += ((n ? g / n : 1) - w[k]) * 0.5; left -= g; } w.bank = Math.max(0, Math.min(w.room, left)); w.clean = Math.min(1, clean / Math.max(1, c.folk.length));
+  w.used = thirst.home + thirst.farm; let left = w.made / 24 + w.bank;
+  const sip = { home: thirst.home / 24, farm: thirst.farm / 24 }, got = { home: Math.min((thirst.home / 24) * DRINK, left), farm: 0 };
+  left -= got.home;
+  for (const k of c.first.water === 'home' ? (['home', 'farm'] as const) : (['farm', 'home'] as const)) { const g = Math.min(sip[k] - got[k], left); got[k] += g; left -= g; }
+  for (const k of ['home', 'farm'] as const) w[k] += ((sip[k] ? got[k] / sip[k] : 1) - w[k]) * 0.5;
+  w.bank = Math.max(0, Math.min(w.room, left)); w.clean = Math.min(1, clean / Math.max(1, c.folk.length));
 }
 
 // ---------------------------------------------------------------- What reaches a place

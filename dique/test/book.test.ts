@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CARD, CARDS, TRIAL, TRIALS, guesses, reading, tidy } from '../src/town/book.ts';
+import { solve } from '../src/town/circuit.ts';
+import { DAY, HOUR } from '../src/town/data.ts';
+import { begin, get, step, wealth, type City } from '../src/town/index.ts';
+import { breakdown, caseOf, giveUp, grade, hand, hint, level, master, options, practice, type Open } from '../src/town/lab.ts';
+
+/** La respuesta buena de un reto: lo que hay que elegir, y las medidas que salen de ese montaje. */
+const key = (o: Open) => {
+  const cs = caseOf(o), pick: Record<string, number> = { ...cs.key }, run = solve(cs.wire(pick));
+  for (const s of cs.slots) if (s.of) pick[s.id] = tidy(reading(run, s));
+  return pick;
+};
+const live = (c: City, days: number) => { for (let d = 0; d < days && !c.over; d++) for (let k = 0; k < DAY; k++) step(c); };
+
+test('el temario está entero: cada ficha tiene lo suyo y lo que hay que saber antes existe', () => {
+  for (const k of CARDS) { const d = CARD[k]; assert.ok(d.name && d.law && d.math && d.why, k); for (const q of d.needs) assert.ok(CARD[q], `${k} necesita ${q}, que no existe`); }
+  for (const t of TRIALS) assert.ok(CARD[TRIAL[t].card], `${t} apunta a una ficha que no existe`);
+  for (const k of CARDS) assert.ok(TRIALS.some((t) => TRIAL[t].card === k), `${k} no tiene ningún reto`);
+});
+
+test('cada reto se puede resolver, y su propia solución pasa el solucionador', () => {
+  for (const t of TRIALS) for (const seed of [1, 7, 23, 99]) {
+    const o: Open = { trial: t, seed, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o);
+    assert.ok(cs.text && cs.ask && cs.tip && cs.slots.length, t);
+    assert.ok(!/undefined|NaN|\[object/.test(cs.text + cs.ask + cs.tip + cs.title), `${t} dice algo raro: ${cs.text}`);
+    for (const s of cs.slots) if (!s.of) assert.ok(Number.isFinite(cs.key[s.id]), `${t} (${seed}) no trae respuesta para ${s.id}`);
+    const m = grade(cs, key(o));
+    assert.equal(m.status, 'bien', `${t} (${seed}): ${m.why.join(' | ')}`);
+  }
+});
+
+test('lo que se ofrece a elegir incluye siempre la respuesta buena', () => {
+  for (const t of TRIALS) {
+    const o: Open = { trial: t, seed: 5, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o), good = key(o);
+    for (const s of cs.slots) {
+      const l = options(cs, s), v = l.map((q) => q.v);
+      assert.equal(new Set(v).size, v.length, `${t}/${s.id} repite opciones`);
+      assert.ok(v.some((q) => Math.abs(q - good[s.id]) <= Math.max(Math.abs(good[s.id]) * (s.tol ?? 0.05), 1e-9)), `${t}/${s.id}: ${good[s.id]} no está entre ${v}`);
+    }
+  }
+});
+
+test('lo que falta no se adivina: se pide', () => {
+  const o: Open = { trial: 'cable', seed: 3, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o);
+  const m = grade(cs, { s: 6 });
+  assert.equal(m.status, 'falta');
+  assert.match(m.why[0], /Falta por decidir/);
+  assert.equal(m.run, null, 'ni se monta el circuito');
+});
+
+test('una predicción equivocada se corrige con el número que sale', () => {
+  const o: Open = { trial: 'ohm', seed: 11, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o), good = key(o);
+  const m = grade(cs, { i: good.i * 2 });
+  assert.equal(m.status, 'mal');
+  assert.match(m.why[0], /dijiste .* y salen /);
+});
+
+test('un montaje que no aguanta se cae, y dice el valor y el límite', () => {
+  const o: Open = { trial: 'cable', seed: 3, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o);
+  const fino = grade(cs, { s: 1.5, v: 7 });
+  assert.equal(fino.status, 'mal');
+  assert.ok(fino.why.some((w) => /11,4 V o más/.test(w)), fino.why.join(' | '));
+  const led = caseOf({ trial: 'led', seed: 2, tries: 0, tip: false, lot: 0, day: 0 });
+  const corto = grade(led, { r: 100, i: 0.098 });
+  assert.equal(corto.status, 'mal');
+  assert.ok(corto.why.some((w) => /límite/.test(w)), corto.why.join(' | '));
+});
+
+test('una ficha se da por sabida a la tercera, y con pista no cuenta', () => {
+  const c = begin(5);
+  for (let k = 0; k < 3; k++) { const o = { trial: 'ohm', seed: 10 + k, tries: 0, tip: false, lot: 0, day: 0 }; c.lab.open.push(o); assert.equal(hand(c, o, key(o)).status, 'bien'); }
+  assert.ok(master(c.lab, 'ohm'));
+  const con = { trial: 'potencia', seed: 4, tries: 0, tip: false, lot: 0, day: 0 };
+  c.lab.open.push(con); hint(c, con); hand(c, con, key(con));
+  assert.equal(c.lab.got.potencia ?? 0, 0, 'con la pista no se apunta');
+  const mal = { trial: 'serie', seed: 4, tries: 0, tip: false, lot: 0, day: 0 };
+  c.lab.open.push(mal); hand(c, mal, { i: 99 }); hand(c, mal, key(mal));
+  assert.equal(c.lab.got.serie ?? 0, 0, 'a la segunda tampoco');
+  assert.equal(c.lab.flop.serie, 1);
+});
+
+test('el nivel 1 se abre sabiendo cuatro cosas del 0, y antes no sale ningún reto de nivel 1', () => {
+  const c = begin(5);
+  assert.equal(level(c.lab), 0);
+  for (let k = 0; k < 24; k++) { const t = ['ohm', 'potencia', 'serie', 'paralelo'][k % 4], o = { trial: t, seed: 100 + k, tries: 0, tip: false, lot: 0, day: 0 }; c.lab.open.push(o); hand(c, o, key(o)); }
+  assert.equal(level(c.lab), 1);
+});
+
+test('una avería para el aparato de verdad, y arreglarla lo devuelve', () => {
+  const c = begin(6);
+  const pump = c.lots.find((l) => l.kind === 'hall')!;
+  c.lab.open.push({ trial: 'cable', seed: 2, tries: 0, tip: false, lot: pump.id, day: 0 });
+  pump.off = true;
+  const o = c.lab.open[0];
+  assert.equal(get(c, pump.id)!.off, true);
+  assert.equal(hand(c, o, { s: 1.5, v: 7 }).status, 'mal', 'un apaño no vale');
+  assert.equal(get(c, pump.id)!.off, true, 'y el aparato sigue parado');
+  assert.equal(hand(c, o, key(o)).status, 'bien');
+  assert.equal(get(c, pump.id)!.off, undefined === get(c, pump.id)!.off ? undefined : false);
+  assert.ok(!get(c, pump.id)!.off, 'arreglado');
+  assert.equal(c.lab.open.length, 0);
+});
+
+test('lo que no arreglas lo arregla la cuadrilla, cuesta dinero y no se aprende', () => {
+  const c = begin(7), w = wealth(c), lot = c.lots[0];
+  lot.off = true;
+  c.lab.open.push({ trial: 'fusible', seed: 1, tries: 0, tip: false, lot: lot.id, day: 0 });
+  c.tick += DAY * 5;
+  giveUp(c);
+  assert.ok(!lot.off && !c.lab.open.length, 'lo arreglan ellos');
+  assert.ok(c.cash < w, 'y se paga');
+  assert.equal(c.lab.got.fusible ?? 0, 0);
+});
+
+test('la ciudad rompe cosas ella sola, sin dejar dos averías a la vez', () => {
+  const c = begin(3); c.auto = true;
+  let most = 0, seen = 0;
+  for (let d = 0; d < 30 && !c.over; d++) { for (let k = 0; k < DAY; k++) step(c); most = Math.max(most, c.lab.open.filter((o) => o.lot).length); if (c.lab.open.some((o) => o.lot)) seen++; }
+  assert.ok(seen > 0, 'en un mes se rompe algo');
+  assert.equal(most, 1, 'pero nunca dos a la vez');
+  for (const o of c.lab.open) assert.ok(TRIAL[o.trial].lv <= level(c.lab), 'ni nada de un nivel que no toca');
+});
+
+test('practicar no rompe nada y vuelve sobre lo que más fallas', () => {
+  const c = begin(9);
+  c.lab.flop.serie = 5;
+  let serie = 0;
+  for (let k = 0; k < 14; k++) { const o = practice(c); if (TRIAL[o.trial].card === 'serie') serie++; c.lab.open = []; }
+  assert.ok(serie >= 3, `volvió ${serie} veces de 14`);
+  assert.ok(!c.lots.some((l) => l.off));
+});
+
+test('con el cuaderno dentro, el dinero sigue sin crearse ni perderse', () => {
+  const c = begin(4), w = wealth(c); c.auto = true;
+  live(c, 12);
+  assert.ok(Math.abs(wealth(c) - w) < 1e-6, `${wealth(c)} ≠ ${w}`);
+});
