@@ -1378,7 +1378,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           trial: "agua",
           card: "agua",
           title: "La huerta se seca entre riego y riego",
-          text: `La huerta de arriba es de suelo ${su.name}: se queda con un ${su.cc} % de agua cuando ha escurrido, y por debajo del ${su.pm} % la planta ya no puede sacarla. Las raíces llegan a ${prof} cm y el cultivo bebe ${etc} mm al día.`,
+          text: `La huerta de arriba es de suelo ${su.name}. Unos días se riega de más y otros la planta amanece caída, porque nadie sabe cuánta agua guarda esa tierra.`,
+          mide: { puntos: [dato("cc", "Agua de la tierra regada y escurrida", su.cc, "%"), dato("pm", "Agua cuando la planta ya no puede sacarla", su.pm, "%"), dato("prof", "Hasta dónde llegan las raíces", prof, "cm"), dato("etc", "Lo que bebe el cultivo al día", etc, "mm")] },
+          pasos: () => [`Lo que puede sacar la planta: ${su.cc} − ${su.pm} = ${su.cc - su.pm} % de la tierra`, `En ${prof} cm, que son ${prof * 10} mm: ${su.cc - su.pm} % × ${prof * 10} = ${es(util)} mm, o sea ${es(util)} L/m²`, `Sin bajar de la mitad se gastan ${es(util / 2)} mm`, `A ${etc} mm al día: ${es(util / 2)} / ${etc} = ${es(dias)} días`],
           ask: "Di cuánta agua útil guarda esa tierra, en litros por metro cuadrado, y cada cuántos días hay que regar si no se deja bajar de la mitad.",
           slots: [
             { id: "util", name: "Agua útil", unit: "L/m²", of: { part: "", read: "util" }, tol: 0.05, help: "Un milímetro de agua es un litro por metro cuadrado. La diferencia entre los dos porcentajes, por la profundidad" },
@@ -1403,21 +1405,24 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         const et0 = vary(seed, [4.5, 5.5, 6.5]), m2 = vary(seed + 1, [80, 120, 200]), cultivo = vary(seed + 2, [0, 1, 2]);
         const cul = [{ name: "lechuga", kc: 0.95 }, { name: "tomate en plena carga", kc: 1.15 }, { name: "maíz crecido", kc: 1.2 }][cultivo];
         const riego = [{ v: 90, name: "Goteo (90 % aprovechado)" }, { v: 75, name: "Aspersión (75 %)" }, { v: 55, name: "A manta (55 %)" }];
-        const necesita = et0 * cul.kc * m2, tope = Math.ceil(necesita / vary(seed + 3, [0.7, 0.85]) / 10) * 10;
+        const necesita = et0 * cul.kc * m2, tope = Math.ceil(necesita / vary(seed + 3, [0.5, 0.7, 0.85]) / 10) * 10;
+        const justo = (_b2 = (_a2 = [...riego].reverse().find((q) => necesita / (q.v / 100) <= tope)) == null ? void 0 : _a2.v) != null ? _b2 : 90;
         return {
           trial: "sed",
           card: "sed",
           title: "No llega el agua a la huerta",
-          text: `Hoy la referencia del valle es de ${String(et0).replace(".", ",")} mm, y hay ${m2} m² de ${cul.name}, que bebe ${String(cul.kc).replace(".", ",")} veces esa referencia. De la bomba no se pueden sacar más de ${big(tope)} litros al día para la huerta.`,
-          ask: "Di cuántos litros al día pide la huerta y elige cómo regarla para que quepa en lo que da la bomba.",
+          text: `La huerta de ${cul.name} se está quedando seca aunque la bomba no para. Ese cultivo bebe ${String(cul.kc).replace(".", ",")} veces la referencia del valle. Regar a manta no cuesta nada, la aspersión cuesta algo y el goteo es lo más caro.`,
+          mide: { puntos: [dato("et0", "Referencia del valle, hoy", et0, "mm"), dato("m2", "Tierra plantada", m2, "m²"), dato("tope", "Lo que puede dar la bomba al día", tope, "L")] },
+          pasos: (p) => [`La planta bebe: ${es(et0)} mm × ${es(cul.kc)} = ${es(et0 * cul.kc)} mm`, `En ${m2} m²: ${es(et0 * cul.kc)} × ${m2} = ${es(necesita)} L al día`, `Con un ${p.riego} % aprovechado hay que sacar ${es(necesita)} / ${es(p.riego / 100)} = ${es(necesita / (p.riego / 100))} L, y la bomba da ${big(tope)}`],
+          ask: "Di cuántos litros al día pide la huerta y elige el riego más barato que quepa en lo que da la bomba.",
           slots: [
             { id: "litros", name: "Lo que pide la huerta", unit: "L/día", of: { part: "", read: "necesita" }, tol: 0.04, help: "Un milímetro por metro cuadrado es un litro. Multiplica la referencia por el coeficiente y por los metros" },
             { id: "riego", name: "Cómo se riega", unit: "", opts: riego.map((q) => ({ v: q.v, name: q.name })) }
           ],
-          goals: [{ k: "gasto", max: tope, unit: "L/día", name: "Así hay que sacar más agua de la que da la bomba" }],
-          key: { riego: (_b2 = (_a2 = riego.find((q) => necesita / (q.v / 100) <= tope)) == null ? void 0 : _a2.v) != null ? _b2 : 90 },
+          goals: [{ k: "gasto", max: tope, unit: "L/día", name: "Así hay que sacar más agua de la que da la bomba" }, { k: "barato", min: 1, unit: "", name: "Cabe, pero hay un riego más barato que también cabe" }],
+          key: { riego: justo },
           wire: () => [],
-          calc: (p) => ({ necesita, gasto: necesita / ((p.riego || 90) / 100) }),
+          calc: (p) => ({ necesita, gasto: necesita / ((p.riego || 90) / 100), barato: p.riego > justo ? 0 : 1 }),
           tip: "Lo que pide la planta es una cosa, y lo que hay que sacar del pozo es esa cantidad dividida por lo que aprovecha el sistema de riego.",
           fixes: "La huerta vuelve a beber lo suyo"
         };
@@ -1436,7 +1441,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           trial: "abono",
           card: "abono",
           title: "La huerta da menos cada año",
-          text: `La parcela da ${String(t).replace(".", ",")} toneladas de ${cul.name} al año, y cada tonelada se lleva ${String(cul.n).replace(".", ",")} kg de nitrógeno. Lo único que hay para reponer es ${en.name[0].toLowerCase() + en.name.slice(1)}, del que el primer año se libera un ${en.libre} %.`,
+          text: `La parcela de ${cul.name} lleva años dando sin que nadie le devuelva nada. Cada tonelada de cosecha se lleva ${String(cul.n).replace(".", ",")} kg de nitrógeno. Lo único que hay para reponer es ${en.name[0].toLowerCase() + en.name.slice(1)}, del que el primer año se libera un ${en.libre} %.`,
+          mide: { puntos: [dato("t", "Cosecha de este año, en la báscula", t, "t")] },
+          pasos: () => [`Se va con la cosecha: ${es(t)} t × ${es(cul.n)} kg = ${es(saca)} kg de nitrógeno`, `De cada kilo que echas sirven este año: 1000 g × ${es(en.n)} % × ${en.libre} % = ${es(en.n * en.libre / 10)} g`, `Hay que echar: ${es(saca * 1e3)} g / ${es(en.n * en.libre / 10)} g = ${es(kg)} kg`],
           ask: "Di cuántos kilos hay que echar para reponer lo que se lleva la cosecha.",
           slots: [{ id: "kg", name: "Lo que hay que echar", unit: "kg", of: { part: "", read: "kg" }, tol: 0.05, help: "Primero, cuánto nitrógeno se va. Después, cuánto de lo que echas llega a estar disponible este año" }],
           goals: [],
@@ -1459,7 +1466,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           trial: "compost",
           card: "compost",
           title: "El montón apesta",
-          text: `En el montón hay ${verde} kg de restos verdes, con un ${String(V.n).replace(".", ",")} % de nitrógeno y un ${V.c} % de carbono. Huele a amoníaco, que es el nitrógeno yéndose por el aire. La paja que hay al lado lleva un ${String(P.n).replace(".", ",")} % de nitrógeno y un ${P.c} % de carbono.`,
+          text: `En el montón solo hay restos verdes, con un ${String(V.n).replace(".", ",")} % de nitrógeno y un ${V.c} % de carbono. Huele a amoníaco, que es el nitrógeno yéndose por el aire. La paja que hay al lado lleva un ${String(P.n).replace(".", ",")} % de nitrógeno y un ${P.c} % de carbono.`,
+          mide: { puntos: [dato("verde", "Lo que pesa el montón", verde, "kg")] },
+          pasos: () => [
+            `Los verdes traen ${es(verde * V.c / 100)} kg de carbono y ${es(verde * V.n / 100)} de nitrógeno: ${es(V.c / V.n)} a 1`,
+            `Para ${meta} a 1, ese nitrógeno pide ${es(verde * V.n / 100)} × ${meta} = ${es(verde * V.n * meta / 100)} kg de carbono: faltan ${es(verde * (V.n * meta - V.c) / 100)}`,
+            `Cada kilo de paja trae ${es(P.c / 100)} de carbono, pero ${es(P.n * meta / 100)} se van en su propio nitrógeno: ayuda con ${es((P.c - P.n * meta) / 100)}`,
+            `Paja: ${es(verde * (V.n * meta - V.c) / 100)} / ${es((P.c - P.n * meta) / 100)} = ${es(paja)} kg`
+          ],
           ask: `Di cuánta paja hay que echarle para dejar el montón en ${meta} de carbono por cada uno de nitrógeno.`,
           slots: [{ id: "kg", name: "Paja que hay que echar", unit: "kg", of: { part: "", read: "paja" }, tol: 0.08, help: "Cuenta los kilos de carbono y los de nitrógeno de cada montón, no los kilos de material" }],
           goals: [],
@@ -1477,13 +1491,15 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       make: (seed) => {
         const fuera = vary(seed, [5, 6, 8]), quiere = vary(seed + 1, [14, 17]), ppfd = vary(seed + 2, [200, 250]), m2 = vary(seed + 3, [20, 30]);
         const falta = quiere - fuera, horas = falta * 1e6 / (ppfd * 3600);
-        const watios = ppfd * m2 / 2.5, kwh = watios * horas / 1e3, sobra = 10;
-        const opciones = [{ v: 0, name: "Poner luces y tirar de la batería" }, { v: 1, name: "Plantar lo que sí sale con esa luz" }];
+        const watios = ppfd * m2 / 2.5, kwh = watios * horas / 1e3, sobra = vary(seed + 4, [10, 22, 45]);
+        const opciones = [{ v: 0, name: "Encender las luces" }, { v: 1, name: "Plantar lo que sí sale con esa luz" }];
         return {
           trial: "dli",
           card: "dli",
           title: "En diciembre la lechuga no crece",
-          text: `Al invernadero le entran ${fuera} mol de luz por metro cuadrado y día, y esta lechuga pide ${quiere}. Las luces dan ${ppfd} µmol por metro cuadrado y segundo sobre los ${m2} m², y gastan un vatio por cada ${String(2.5).replace(".", ",")} µmol que sueltan. En la ciudad sobran unos ${sobra} kWh al día.`,
+          text: `La lechuga del invernadero se queda pálida y larga. Pide ${quiere} mol de luz por metro cuadrado y día. En el almacén hay luces que gastan un vatio por cada 2,5 µmol que sueltan cada segundo.`,
+          mide: { puntos: [dato("dia", "Luz que entra en un día, por m²", fuera, "mol"), dato("ppfd", "Lo que dan las luces, por m² y segundo", ppfd, "µmol"), dato("m2", "Superficie plantada", m2, "m²"), dato("sobra", "Lo que sobra en la ciudad al día", sobra, "kWh")] },
+          pasos: () => [`Faltan: ${quiere} − ${fuera} = ${falta} mol`, `En una hora las luces dan ${ppfd} µmol × 3600 s = ${es(ppfd * 3600 / 1e6)} mol`, `Horas: ${falta} / ${es(ppfd * 3600 / 1e6)} = ${es(horas)} h`, `Potencia: ${ppfd} × ${m2} m² / 2,5 = ${big(watios)} W`, `Gasto: ${big(watios)} W × ${es(horas)} h = ${es(kwh)} kWh, y sobran ${sobra}: ${kwh > sobra ? "no llega" : "llega"}`],
           ask: "Di cuántas horas tendrían que estar encendidas y cuánta electricidad se iría en eso, y decide qué se hace.",
           slots: [
             { id: "horas", name: "Horas de luces al día", unit: "h", of: { part: "", read: "horas" }, tol: 0.06, help: "DLI = µmol · segundos / un millón. Mira cuántos mol faltan y cuántos segundos hacen falta para juntarlos" },
@@ -1510,7 +1526,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           trial: "ec",
           card: "ec",
           title: "La solución del semillero está floja",
-          text: `El depósito tiene ${big(litros)} litros de agua del pozo, con una conductividad de ${String(pozo).replace(".", ",")} dS/m. Esta hoja quiere ${String(quiere).replace(".", ",")}. Un dS/m son unos 640 mg de sales por litro.`,
+          text: `Las hojas del semillero salen pequeñas y claras. El depósito se ha llenado con agua del pozo, y esta hoja quiere una conductividad de ${String(quiere).replace(".", ",")} dS/m. Un dS/m son unos 640 mg de sales por litro.`,
+          mide: { puntos: [dato("pozo", "Conductividad del agua", pozo, "dS/m"), dato("litros", "Agua del depósito", litros, "L")] },
+          pasos: () => [`Hay que subir: ${es(quiere)} − ${es(pozo)} = ${es(sube)} dS/m`, `En sales: ${es(sube)} × 640 = ${es(sube * 640)} mg por litro`, `En todo el depósito: ${es(sube * 640)} mg × ${big(litros)} L / 1000 = ${es(gramos)} g`],
           ask: "Di cuántos gramos de sales hay que echar al depósito.",
           slots: [{ id: "g", name: "Sales que hay que echar", unit: "g", of: { part: "", read: "gramos" }, tol: 0.05, help: "Primero cuánto hay que subir la conductividad, y de ahí a miligramos por litro" }],
           goals: [],
@@ -1534,7 +1552,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           trial: "alcalinidad",
           card: "alcalinidad",
           title: "Al agua del pozo no hay quien le baje el pH",
-          text: `El depósito lleva ${big(litros)} litros del pozo. Marca pH 7,8 y el análisis dice ${alc} mg/L de alcalinidad. Echas un chorro de ácido, baja un rato y al día siguiente vuelve a estar arriba. Cada 50 mg de alcalinidad son un miliequivalente, y el ácido fosfórico del 75 % da unos 12.100 miliequivalentes por litro.`,
+          text: `El depósito se llenó del pozo y marca pH 7,8. Echas un chorro de ácido, baja un rato y al día siguiente vuelve a estar arriba. Cada 50 mg de alcalinidad son un miliequivalente, y el ácido fosfórico del 75 % da unos 12.100 miliequivalentes por litro.`,
+          mide: { puntos: [dato("alc", "Alcalinidad del agua", alc, "mg/L"), dato("litros", "Agua del depósito", litros, "L")] },
+          pasos: () => [`Alcalinidad: ${alc} / 50 = ${es(alc / 50)} miliequivalentes por litro`, `En el depósito: ${es(alc / 50)} × ${big(litros)} L = ${es(alc / 50 * litros)}, y el ${parte} % son ${es(meq)}`, `Ácido: ${es(meq)} / 12,1 por mililitro = ${es(ml)} mL`, "Se echa poco a poco el ácido sobre el agua, nunca al revés, con guantes y gafas"],
           ask: `Di cuántos mililitros de ácido hacen falta para neutralizar el ${parte} % de esa alcalinidad.`,
           slots: [{ id: "ml", name: "Ácido", unit: "mL", of: { part: "", read: "ml" }, tol: 0.05, help: "Pasa la alcalinidad a miliequivalentes por litro, multiplica por los litros y por la parte que quieres quitar" }],
           goals: [],
@@ -1551,25 +1571,27 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       lv: 1,
       breaks: ["farm"],
       make: (seed) => {
-        const ph = vary(seed, [7.4, 7.8, 8.1]), hierro = vary(seed + 1, [18, 25]), kg = vary(seed + 2, [4, 6]);
+        const [ph, hierro] = vary(seed, [[7.4, 25], [7.8, 18], [8.1, 25], [6.4, 4]]);
         const libre = Math.max(0.5, 100 * Math.exp(-2.3 * Math.max(0, ph - 6.3)));
-        const dispo = hierro * libre / 100, pide = 4.5;
+        const dispo = hierro * libre / 100, pide = 4.5, causa = hierro < pide ? 0 : 1;
         const causas = [{ v: 0, name: "Falta hierro en el suelo" }, { v: 1, name: "El pH lo tiene bloqueado" }, { v: 2, name: "Falta nitrógeno" }, { v: 3, name: "Le sobra agua" }];
         return {
           trial: "clorosis",
           card: "clorosis",
           title: "Las hojas nuevas salen amarillas",
-          text: `Las hojas nuevas de la huerta de abajo salen amarillas con los nervios verdes; las viejas están bien. El análisis dice ${hierro} mg/kg de hierro en el suelo, que es de sobra, y pH ${String(ph).replace(".", ",")}. A ese pH solo queda disponible un ${String(tidy(libre)).replace(".", ",")} % del hierro que hay, y el cultivo necesita ${String(pide).replace(".", ",")} mg/kg disponibles.`,
+          text: `Las hojas nuevas de la huerta de abajo salen amarillas con los nervios verdes; las viejas están bien. El cultivo necesita ${String(pide).replace(".", ",")} mg/kg de hierro que pueda coger.`,
+          mide: { puntos: [dato("fe", "Hierro que hay en el suelo", hierro, "mg/kg"), dato("ph", "pH del suelo", ph, ""), dato("libre", "Parte del hierro libre a ese pH", libre, "%")] },
+          pasos: () => [`Puede coger: ${hierro} mg/kg × ${es(libre)} % = ${es(dispo)} mg/kg, y necesita ${es(pide)}`, causa ? `Hierro hay de sobra: con todo libre serían ${hierro}. Es el pH el que lo encierra` : `Aunque estuviera todo libre serían ${hierro}, y no llega: falta hierro de verdad`],
           ask: "Di cuánto hierro puede coger de verdad la planta y de qué viene esto.",
           slots: [
             { id: "d", name: "Hierro que puede coger", unit: "mg/kg", of: { part: "", read: "dispo" }, tol: 0.06, help: "De lo que hay, solo cuenta la parte que el pH deja libre" },
             { id: "causa", name: "De qué viene", unit: "", opts: causas }
           ],
           goals: [{ k: "bien", min: 1, unit: "", name: "Con esos números, esa no es la razón" }],
-          key: { causa: 1 },
+          key: { causa },
           wire: () => [],
-          calc: (p) => ({ dispo, libre, bien: p.causa === 1 ? 1 : 0 }),
-          tip: "Que las hojas amarillas sean las nuevas y no las viejas ya dice cuál es el elemento: el hierro no se mueve dentro de la planta, y el nitrógeno sí. Y el análisis dice que hierro hay.",
+          calc: (p) => ({ dispo, libre, bien: p.causa === causa ? 1 : 0 }),
+          tip: "Que las hojas amarillas sean las nuevas y no las viejas ya dice cuál es el elemento: el hierro no se mueve dentro de la planta, y el nitrógeno sí. Luego mira si con todo el hierro del suelo libre habría bastante.",
           fixes: "La huerta vuelve a sacar hojas verdes"
         };
       }
@@ -1802,6 +1824,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
     return out2;
   }
+  var SI_NO = { bien: true, barato: true };
   function grade(cs, pick3) {
     var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
     const miss = cs.slots.filter((s) => !Number.isFinite(pick3[s.id]));
@@ -1820,7 +1843,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       if (isNamed(g2)) {
         const got2 = (_f = mas[g2.k]) != null ? _f : read("", g2.k);
         const bad = g2.max !== void 0 && got2 > g2.max * 1.001 || g2.min !== void 0 && got2 < g2.min * 0.999;
-        if (bad) why.push(`${g2.name}: ${Number.isFinite(got2) ? n2(got2, g2.unit) : "no llega a estabilizarse"}`);
+        if (bad && g2.k in SI_NO) why.push(g2.name);
+        else if (bad) why.push(`${g2.name}: ${Number.isFinite(got2) ? n2(got2, g2.unit) : "no llega a estabilizarse"}`);
         continue;
       }
       if (g2.k === "safe") continue;

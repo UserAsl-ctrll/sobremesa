@@ -106,6 +106,9 @@ function heat(parts: Part[], run: Run, amb: number): string[] {
   return out;
 }
 
+/** Metas de sí o no: se dicen sin número. */
+const SI_NO: Record<string, true> = { bien: true, barato: true };
+
 /** Corrige un intento. No admite respuestas a medias ni aproximadas: o están los datos y salen los números, o no. */
 export function grade(cs: Case, pick: Record<string, number>): Mark {
   const miss = cs.slots.filter((s) => !Number.isFinite(pick[s.id]));
@@ -124,7 +127,8 @@ export function grade(cs: Case, pick: Record<string, number>): Mark {
     if (isNamed(g)) {
       const got = mas[g.k] ?? read('', g.k);
       const bad = (g.max !== undefined && got > g.max * 1.001) || (g.min !== undefined && got < g.min * 0.999);
-      if (bad) why.push(`${g.name}: ${Number.isFinite(got) ? n2(got, g.unit) : 'no llega a estabilizarse'}`);
+      if (bad && g.k in SI_NO) why.push(g.name);
+      else if (bad) why.push(`${g.name}: ${Number.isFinite(got) ? n2(got, g.unit) : 'no llega a estabilizarse'}`);
       continue;
     }
     if (g.k === 'safe') continue;

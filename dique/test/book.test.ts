@@ -170,11 +170,11 @@ test('se puede medir antes de decidir, y lo que marca sale del circuito', () => 
   const o: Open = { trial: 'regulador', seed: 1, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o);
   assert.equal(probe(cs, 'vin'), '12 V'); assert.equal(probe(cs, 'vout'), '5 V'); assert.equal(probe(cs, 'amb'), '40 °C');
   meter(o, 'vin'); meter(o, 'vin'); assert.deepEqual(o.med, ['vin']);
-  for (const t of TRIALS) for (const seed of [1, 5, 9]) { const q = TRIAL[t].make(seed); for (const k of q.mide?.puntos ?? []) assert.match(probe(q, k.id), /^−?[\d,]+( (V|mV|A|°C|Ω|kΩ|W|kWh|h|ms|s|m))?$/, `${t}/${k.id}`); }
+  for (const t of TRIALS) for (const seed of [1, 5, 9]) { const q = TRIAL[t].make(seed); for (const k of q.mide?.puntos ?? []) assert.match(probe(q, k.id), /^−?[\d,]+( (V|mV|A|°C|Ω|kΩ|W|kWh|h|ms|s|m|%|cm|mm|m²|L|t|kg|mol|µmol|dS\/m|mg\/L|mg\/kg))?$/, `${t}/${k.id}`); }
 });
 
-test('en electricidad, todo problema se mide antes y enseña su cuenta, y la cuenta del libro la da por buena el solucionador', () => {
-  for (const t of TRIALS.filter((q) => CARD[TRIAL[q].card].field === 'luz')) for (let seed = 1; seed < 25; seed++) {
+test('todo problema se mide antes y enseña su cuenta, y la cuenta del libro la da por buena el solucionador', () => {
+  for (const t of TRIALS) for (let seed = 1; seed < 25; seed++) {
     const o: Open = { trial: t, seed, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o), good = key(o), m = grade(cs, good);
     assert.ok(cs.mide?.puntos.length, `${t}: no hay nada que medir`);
     assert.ok(m.pasos.length >= 1, `${t}: no enseña la cuenta`);
@@ -185,6 +185,13 @@ test('en electricidad, todo problema se mide antes y enseña su cuenta, y la cue
       const vale = nums.some((n) => grade(cs, { ...good, [s.id]: n * (s.scale ?? 1) }).status === 'bien');
       assert.ok(vale, `${t} (${seed}): «${s.name}» es ${good[s.id]} y la cuenta dice ${m.pasos.join(' | ')}`);
     }
+  }
+});
+
+test('las decisiones que dependen de los números no tienen siempre la misma respuesta', () => {
+  for (const [t, slot] of [['dli', 'que'], ['clorosis', 'causa'], ['bms', 'que'], ['calibracion', 'vale'], ['sed', 'riego']]) {
+    const buenas = new Set(Array.from({ length: 40 }, (_, k) => TRIAL[t].make(k + 1).key[slot]));
+    assert.ok(buenas.size > 1, `${t}: siempre se acierta con lo mismo`);
   }
 });
 
