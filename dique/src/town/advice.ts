@@ -21,5 +21,6 @@ export function advice(c: City): Tip {
   }
   const s = sites(c), low = (['wood', 'scrap', 'parts'] as const).find((g) => o[g] > 0 && c.pile[g] < 1); if (s.length && low) return tip(`Las obras esperan ${GOOD[low].one}`, 'panel', low === 'parts' ? 'store' : 'work'); if (s.length && !h.build.want) return tip('Hay obras y nadie construye', 'panel', 'work');
   if (!c.auto) { if (idle(c) > 3 && !s.length) return tip(`${idle(c)} personas sin tarea`, 'panel', 'work'); if (n > 26 && !has(c, 'square') && !soon('square')) return tip('No hay dónde juntarse al salir del trabajo', 'group', 'Encuentro'); if (c.rank && !has(c, 'clinic') && !soon('clinic')) return tip('No hay quien cure a nadie', 'group', 'Cuidar'); if (c.rank && !has(c, 'school') && !soon('school')) return tip('Los niños no tienen escuela', 'group', 'Cuidar'); if (h.land.want < 1 && n > 30) return tip('Nadie cura la tierra: pon manos en Tierra', 'panel', 'work'); }
+  if (c.cash > 1500 + n * 12 && c.tax > 4) return tip('Sobra dinero en la caja: baja la aportación o construye', 'panel', 'store');
   const r = RANKS[c.rank + 1]; return r ? tip(`${r.name}: ${big(n)} de ${big(r.people)} vecinos`, 'panel', 'city') : tip(has(c, 'mother') ? 'El valle vive' : `Queda una cosa por hacer: ${SERVICE.mother.name}`, has(c, 'mother') ? 'panel' : 'group', has(c, 'mother') ? 'city' : 'Tierra');
 }

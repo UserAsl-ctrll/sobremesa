@@ -1,7 +1,6 @@
 /** The way from one tile to another. Streets are quick, open ground is slow, between two houses there is an alley and water is in the way. */
-import { N } from './data.ts';
+import { HOUR, N, SERVICE } from './data.ts';
 import { SEA, X, Y, get, net, isZone, type City } from './city.ts';
-import { SERVICE } from './data.ts';
 
 const cost = new Int32Array(N * N), from = new Int32Array(N * N), seen = new Int32Array(N * N), shut = new Int32Array(N * N); let turn = 0;
 const kept = new WeakMap<City, { version: number; ways: Map<number, number[] | null> }>();
@@ -26,4 +25,12 @@ function find(c: City, a: number, b: number): number[] | null {
     }
   }
   return null;
+}
+
+const lands = new WeakMap<City, { hour: number; land: Uint8Array }>();
+/** What can be walked to from the town hall, looked at again every hour: a bridge opens the other bank. Nobody sets off for what is across the water. */
+export function reach(c: City): Uint8Array {
+  const hour = Math.floor(c.tick / HOUR), k = lands.get(c); if (k?.hour === hour) return k.land; const land = new Uint8Array(N * N), l = [c.lots.find((q) => q.kind === 'hall')!.door]; land[l[0]] = 1;
+  while (l.length) { const i = l.pop()!, x = X(i); for (const j of [x < N - 1 ? i + 1 : -1, x ? i - 1 : -1, i + N < N * N ? i + N : -1, i - N]) if (j >= 0 && !land[j] && (c.road[j] || c.ground[j] !== SEA) && (Math.abs(c.elev[i] - c.elev[j]) < 2 || (c.road[i] && c.road[j]))) { land[j] = 1; l.push(j); } }
+  lands.set(c, { hour, land }); return land;
 }

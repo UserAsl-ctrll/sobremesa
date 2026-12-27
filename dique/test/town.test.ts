@@ -5,11 +5,12 @@ import { X, Y, apply, at, begin, cannot, date, draftRoad, draftWipe, draftZone, 
 import { advice } from '../src/town/advice.ts';
 import { area, labour, spot } from '../src/town/council.ts';
 import { borrow, canBorrow, deal, owe } from '../src/town/economy.ts';
+import { homeless } from '../src/town/growth.ts';
 import { hands, hire } from '../src/town/folk.ts';
 import { has, sides } from '../src/town/life.ts';
 import { heardToday, mayor, stroll, walk } from '../src/town/mayor.ts';
 import { KIND, opinion, reflect, remember, tell, weight } from '../src/town/memory.ts';
-import { way } from '../src/town/path.ts';
+import { reach, way } from '../src/town/path.ts';
 import { MATTERS, NEED, SEATS, answer, count, promise, seats, vote, wish } from '../src/town/politics.ts';
 
 const live = (c: City, days: number, each: (c: City) => void = () => {}) => { for (let d = 0; d < days && !c.over; d++) for (let k = 0; k < DAY; k++) { step(c); if (k % HOUR === 0) each(c); } return c; };
@@ -46,6 +47,8 @@ test('lo que se abre más tarde no se puede poner antes', () => { const c = begi
 test('una obra necesita material de verdad y manos, y se levanta', () => {
   const c = begin(3), p = spot(c, 'square')!, l = put(c, 'square', p[0], p[1])!; c.want.build = 0; c.want.gather = 0; hire(c); live(c, 1); assert.equal(l.left, l.total, 'sin manos no avanza'); c.want.build = 6; hire(c); live(c, 3); assert.ok(l.lv === 1, `quedan ${l.left}`); assert.equal(sites(c).filter((q) => q.id === l.id).length, 0);
 });
+test('nadie sale a por lo que está al otro lado del agua', () => { const c = begin(2), land = reach(c), out = [...c.ore.keys()].filter((i) => c.ore[i] && !land[i]).slice(0, 5), into = [...c.ore.keys()].filter((i) => c.ore[i] && land[i]).slice(0, 40); assert.ok(into.length); for (const i of out) assert.equal(way(c, c.lots[0].door, i), null); assert.ok(into.every((i) => way(c, c.lots[0].door, i))); c.pile.wood = 220; c.pile.scrap = 0; c.want.gather = 9; hire(c); live(c, 3); assert.ok(c.pile.scrap > 40, `${c.pile.scrap}`); });
+test('casi nadie duerme al raso y ninguna casa espera sin fin', () => { const c = begin(4); c.auto = true; live(c, 14, (q) => { if (q.ask) answer(q, true); }); const bare = homeless(c); assert.ok(bare < people(c) * 0.2, `${bare} de ${people(c)}`); });
 test('las manos se reparten como dices', () => { const c = begin(2); for (const n of [2, 7]) { c.want.gather = n; hire(c); assert.equal(hands(c).gather.now, n); } });
 
 test('una ley sale si juntan once votos, y cada uno se acuerda', () => {

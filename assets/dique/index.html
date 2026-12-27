@@ -983,6 +983,22 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
     return null;
   }
+  var lands = /* @__PURE__ */ new WeakMap();
+  function reach(c) {
+    const hour = Math.floor(c.tick / HOUR), k = lands.get(c);
+    if ((k == null ? void 0 : k.hour) === hour) return k.land;
+    const land = new Uint8Array(N * N), l = [c.lots.find((q) => q.kind === "hall").door];
+    land[l[0]] = 1;
+    while (l.length) {
+      const i = l.pop(), x = X(i);
+      for (const j of [x < N - 1 ? i + 1 : -1, x ? i - 1 : -1, i + N < N * N ? i + N : -1, i - N]) if (j >= 0 && !land[j] && (c.road[j] || c.ground[j] !== SEA) && (Math.abs(c.elev[i] - c.elev[j]) < 2 || c.road[i] && c.road[j])) {
+        land[j] = 1;
+        l.push(j);
+      }
+    }
+    lands.set(c, { hour, land });
+    return land;
+  }
 
   // src/town/folk.ts
   var GIVEN = "Alba,Bruno,Carmen,Darío,Elena,Fermín,Gala,Hugo,Inés,Julián,Kenia,Lucía,Marcos,Noa,Omar,Paula,Quim,Rosa,Samir,Teresa,Unai,Valeria,Wanda,Xoel,Yara,Zoe,Aitor,Berta,Ciro,Dunia,Eloy,Fátima,Gael,Helena,Iker,Jara,Leo,Manuela,Nadir,Olalla,Pilar,Ramón,Sara,Tomás,Vega,Yeray,Amina,Blas,Celia,Diego,Emma,Farid,Greta,Izan,Joana,Luna,Mateo,Nuria,Óscar,Petra".split(",");
@@ -1424,12 +1440,15 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       if (toil(c, p, w)) return;
     }
     if (h < 20.5 && p.age < 74) {
-      const s = home3 && !home3.lv && !home3.need ? home3 : c.lots.find((l) => l.by === p.fac && l.left > 0 && !l.need);
-      if (s && (s === home3 || p.id % 3 === 0)) {
+      const own = home3 && home3.left > 0 ? home3 : c.lots.find((l) => l.own === p.id && !l.lv && l.kind !== "home");
+      if ((own == null ? void 0 : own.need) && supply(c, p, own)) return;
+      const s = own && !own.need ? own : c.lots.find((l) => l.by === p.fac && l.left > 0 && !l.need);
+      if (s && (s === own || p.id % 3 === 0)) {
         visit(c, p, s, "build", HOUR);
         return;
       }
     }
+    if (!p.work && h > start2 && h < 17 && p.age < 70 && next(c) < 0.6 && raise(c, p, true)) return;
     if (roof && h < 20) {
       const l = living(c, roof);
       if (roof.food < l.length && !l.some((q) => q !== p && q.act === "shop")) {
@@ -1512,7 +1531,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     if (p.crew === "build") return raise(c, p) || collect(c, p);
     if (p.crew === "gather") return collect(c, p);
     if (p.crew === "land") {
-      const from2 = (_a2 = c.lots.find((l) => l.kind === "nursery" && l.lv)) != null ? _a2 : w, busy2 = new Set(c.folk.filter((q2) => q2.act === "land").map((q2) => q2.job)), q = net(c), i = nearest(from2.x + 1, from2.y + 1, 34, (j) => !c.ground[j] && c.life[j] < 2 && !q.occ[j] && !c.road[j] && !busy2.has(j));
+      const from2 = (_a2 = c.lots.find((l) => l.kind === "nursery" && l.lv)) != null ? _a2 : w, busy2 = new Set(c.folk.filter((q2) => q2.act === "land").map((q2) => q2.job)), q = net(c), near = reach(c), i = nearest(from2.x + 1, from2.y + 1, 34, (j) => near[j] > 0 && !c.ground[j] && c.life[j] < 2 && !q.occ[j] && !c.road[j] && !busy2.has(j));
       return i >= 0 && go(c, p, i, "land", HOUR, null, i);
     }
     if (w.kind === "shop" && w.food < posts(w) * SERVES * 0.6 && c.pile.food > 1 && w.cash > 4 && !staff(c, w).some((q) => q.act === "fetch")) {
@@ -1547,32 +1566,37 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     return visit(c, p, w, "work", HOUR);
   }
   var queue = (c, p) => {
-    const k = (l) => l.id === c.rush ? 0 : l.lv ? p && p.id % 3 === 0 ? 1.5 : 4 : l.kind === "farm" ? 1 : l.kind === "home" ? 3 : 2;
+    const k = (l) => l.id === c.rush ? 0 : l.lv ? p && p.id % 3 === 0 ? 1.5 : 5 : l.kind === "farm" ? 1 : !isZone(l.kind) ? 2 : l.kind === "home" ? 4 : 3;
     return sites(c).sort((a, b) => k(a) - k(b) || a.id - b.id);
   };
-  function raise(c, p) {
+  function supply(c, p, l) {
+    const w = l.need;
+    if (!w) return false;
+    const g = ["wood", "scrap", "parts", "food"].find((k) => w[k] > 0 && c.pile[k] >= 1);
+    if (!g) return false;
+    const d = depot(c, p), a = way(c, tileOf(p), spot(c, d)), b = a && way(c, a[a.length - 1], spot(c, l));
+    if (!a || !b) return false;
+    const n = Math.min(16, w[g], Math.floor(c.pile[g]));
+    w[g] -= n;
+    stock(c, g, -n, "build");
+    if (!Object.values(w).some((v2) => v2 > 0)) l.need = null;
+    p.path = [...a, ...b.slice(1)];
+    p.k = 0;
+    p.act = "haul";
+    p.until = -12;
+    p.inn = 0;
+    p.to = l.id;
+    p.job = l.id;
+    p.load = g;
+    p.n = n;
+    p.ride = "barrow";
+    return true;
+  }
+  function raise(c, p, homes = false) {
     for (const l of queue(c, p)) {
+      if (homes && (l.kind !== "home" || l.lv)) continue;
       if (l.need) {
-        const g = ["wood", "scrap", "parts", "food"].find((k) => l.need[k] > 0 && c.pile[k] >= 1);
-        if (g) {
-          const d = depot(c, p), a = way(c, tileOf(p), spot(c, d)), b = a && way(c, a[a.length - 1], spot(c, l));
-          if (!a || !b) continue;
-          const n = Math.min(16, l.need[g], Math.floor(c.pile[g]));
-          l.need[g] -= n;
-          stock(c, g, -n, "build");
-          if (!Object.values(l.need).some((v2) => v2 > 0)) l.need = null;
-          p.path = [...a, ...b.slice(1)];
-          p.k = 0;
-          p.act = "haul";
-          p.until = -12;
-          p.inn = 0;
-          p.to = l.id;
-          p.job = l.id;
-          p.load = g;
-          p.n = n;
-          p.ride = "barrow";
-          return true;
-        }
+        if (supply(c, p, l)) return true;
         continue;
       }
       const at0 = c.folk.filter((q) => q.act === "build" && q.to === l.id).length;
@@ -1584,7 +1608,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     const o = owed(c), low = (g) => c.pile[g] / (30 + o[g] + c.aim[g] * 0.5), q = net(c), taken = new Set(c.folk.filter((f) => f.act === "gather").map((f) => f.job)), hall = c.lots.find((l) => l.kind === "hall"), full2 = room(c) - 6;
     for (const g of low("wood") < low("scrap") ? ["wood", "scrap"] : ["scrap", "wood"]) {
       if (c.pile[g] >= full2) continue;
-      const free = (i2) => !q.occ[i2] && !c.road[i2] && !taken.has(i2), i = g === "scrap" ? nearest(hall.x + 1, hall.y + 1, 70, (j2) => c.ground[j2] === RUINS && c.ore[j2] > 0 && free(j2)) : Math.max(nearest(hall.x + 1, hall.y + 1, 26, (j2) => c.tree[j2] > 0 && c.life[j2] < 2 && !c.ground[j2] && free(j2)), -1), j = i >= 0 || g === "scrap" || c.laws.includes("half") ? i : nearest(hall.x + 1, hall.y + 1, 45, (k) => c.tree[k] > 0 && !c.ground[k] && free(k));
+      const near = reach(c), free = (i2) => near[i2] > 0 && !q.occ[i2] && !c.road[i2] && !taken.has(i2), i = g === "scrap" ? nearest(hall.x + 1, hall.y + 1, 70, (j2) => c.ground[j2] === RUINS && c.ore[j2] > 0 && free(j2)) : Math.max(nearest(hall.x + 1, hall.y + 1, 26, (j2) => c.tree[j2] > 0 && c.life[j2] < 2 && !c.ground[j2] && free(j2)), -1), j = i >= 0 || g === "scrap" || c.laws.includes("half") ? i : nearest(hall.x + 1, hall.y + 1, 45, (k) => c.tree[k] > 0 && !c.ground[k] && free(k));
       if (j >= 0) {
         p.load = "";
         if (go(c, p, j, "gather", HOUR * 0.8, null, j)) {
@@ -1794,6 +1818,10 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     const day = dayOf(c), h = get(c, p.home), l = [], add2 = (t, n) => {
       if (Math.abs(n) >= 1) l.push([t, Math.round(n)]);
     };
+    const near = (good, bad, v2, n) => {
+      const k = v2 * n - c.rank * n * 0.3;
+      add2(k > 0 ? good : bad, k);
+    };
     const seen2 = /* @__PURE__ */ new Set();
     for (const m of [...p.mem, ...p.core]) {
       const k = m[0] + m[2];
@@ -1803,9 +1831,12 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
     add2(TRAITS[p.trait].name, TRAITS[p.trait].mood);
     if (h == null ? void 0 : h.lv) {
-      add2(["", "Una cabaña pequeña", "Una buena casa", "Una casa preciosa"][h.lv], (h.lv - 1) * 5);
-      add2("Sitio para verse cerca", care(c, h, "fun") * 8);
-      if (c.rank) add2("Médico cerca", care(c, h, "health") * 5 - 2);
+      add2(["", "Una cabaña pequeña", "Una buena casa", "Una casa preciosa"][h.lv], (h.lv - 1) * 6 - c.rank * 2.5);
+      near("Sitio para verse cerca", "Ningún sitio para verse", care(c, h, "fun"), 8);
+      if (c.rank) {
+        near("Médico cerca", "Ningún médico cerca", care(c, h, "health"), 6);
+        if (living(c, h).some((q) => q.age < 14)) near("Escuela para los niños", "Los niños no tienen escuela", care(c, h, "school"), 6);
+      }
       if (c.light.home < 0.8) add2("Falta luz en casa", (c.light.home - 1) * 9);
       if (c.water.home < 0.8) add2("Falta agua en casa", (c.water.home - 1) * 14);
       add2("Humo en el barrio", -Math.min(3, smog(c, h)) * 4);
@@ -3584,13 +3615,16 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 
   // src/town/growth.ts
   var beds2 = (l) => BEDS[size(l) > 1 ? 1 : 0][l.lv];
-  var homeless = (c) => c.folk.filter((p) => !p.home).length;
+  var homeless = (c) => {
+    const ok = new Set(c.lots.filter((l) => l.kind === "home" && l.lv).map((l) => l.id));
+    return c.folk.filter((p) => !ok.has(p.home)).length;
+  };
   var spare = (c) => c.lots.reduce((n, l) => n + (l.kind === "home" && l.lv ? Math.max(0, beds2(l) - living(c, l).length) : 0), 0);
   var idle = (c) => c.folk.filter((p) => !p.work && !child(p) && p.age < 74).length;
   function demand(c) {
     const n = c.folk.length, sum2 = (z, f) => c.lots.reduce((t, l) => t + (l.kind === z ? f(l) : 0), 0), full2 = (l) => l.lv ? posts(l) : size(l) > 1 ? 3 : 1, k = (x) => Math.max(-1, Math.min(1, x));
-    const coming = sum2("home", (l) => l.lv ? 0 : (size(l) > 1 ? 8 : 3) - living(c, l).length), feeds = sum2("farm", (l) => full2(l) * [4.6, 4.8, 7.5, 12][l.lv]), serves = sum2("shop", (l) => (l.lv ? posts(l) : 1) * SERVES);
-    return { home: k((homeless(c) + 4 + mean(c) / 12 - spare(c) - coming) / 12), farm: k((n * 1.2 - feeds) / Math.max(8, n * 0.35)), shop: n < 24 ? 0 : k((n - serves) / 26), work: k((idle(c) - 1) / 6 + (c.pile.parts + 10 < owed(c).parts ? 0.4 : 0) - (c.pile.parts > c.aim.parts * 3 + 60 ? 0.7 : 0) - (c.pile.scrap < 5 ? 0.5 : 0)) };
+    const coming = sum2("home", (l) => l.lv ? 0 : size(l) > 1 ? 8 : 3), feeds = sum2("farm", (l) => full2(l) * [4.6, 4.8, 7.5, 12][l.lv]) * (0.6 + 0.4 * c.water.farm), soon2 = sum2("work", (l) => l.lv ? 0 : size(l) > 1 ? 3 : 1), serves = sum2("shop", (l) => (l.lv ? posts(l) : 1) * SERVES);
+    return { home: k((homeless(c) + 4 + mean(c) / 12 - spare(c) - coming) / 12), farm: k((n * 1.25 - feeds) / Math.max(8, n * 0.35)), shop: n < 24 ? 0 : k((n - serves) / 26), work: k((idle(c) - soon2 - 1) / 6 + (c.pile.parts + 10 < owed(c).parts ? 0.4 : 0) - (c.pile.parts > c.aim.parts * 3 + 60 ? 0.7 : 0) - (c.pile.scrap < 5 ? 0.5 : 0)) };
   }
   var mean = (c) => c.folk.reduce((n, p) => n + p.mood, 0) / Math.max(1, c.folk.length);
   var cost2 = (l, lv) => {
@@ -3704,8 +3738,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
   }
   var call = (c) => {
-    const room2 = spare(c) + Math.min(24, net(c).free.home.length * 1.5) - homeless(c) * 1.2;
-    return room2 <= 0 ? 0 : Math.max(0, (mean(c) - 38) / 22) * (3 + c.folk.length * 0.05) * (c.laws.includes("open") ? 2 : 1) * (c.pile.food < c.folk.length ? 0.35 : 1) * Math.max(0, 1 - c.folk.filter((p) => p.hungry).length / Math.max(1, c.folk.length) * 3);
+    const room2 = spare(c) + (net(c).free.home.length ? 8 + c.folk.length * 0.06 : 0) - homeless(c);
+    return room2 <= 0 ? 0 : Math.min(1, room2 / 8) * Math.max(0, Math.min(1.5, (mean(c) - 40) / 20)) * (3 + c.folk.length * 0.022) * (c.laws.includes("open") ? 2 : 1) * (c.pile.food < c.folk.length ? 0.35 : 1) * Math.max(0, 1 - c.folk.filter((p) => p.hungry).length / Math.max(1, c.folk.length) * 3);
   };
   function arrive2(c, n, tell2 = true) {
     const l = family(c, n, c.laws.includes("open") ? 8 : 26);
@@ -4359,6 +4393,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       if (c.rank && !has(c, "school") && !soon2("school")) return tip("Los niños no tienen escuela", "group", "Cuidar");
       if (h.land.want < 1 && n > 30) return tip("Nadie cura la tierra: pon manos en Tierra", "panel", "work");
     }
+    if (c.cash > 1500 + n * 12 && c.tax > 4) return tip("Sobra dinero en la caja: baja la aportación o construye", "panel", "store");
     const r = RANKS[c.rank + 1];
     return r ? tip(`${r.name}: ${big(n)} de ${big(r.people)} vecinos`, "panel", "city") : tip(has(c, "mother") ? "El valle vive" : `Queda una cosa por hacer: ${SERVICE.mother.name}`, has(c, "mother") ? "panel" : "group", has(c, "mother") ? "city" : "Tierra");
   }
@@ -4559,7 +4594,7 @@ ${part2("Quién va primero cuando falta", `<h4>Luz</h4>${pick2("light", c.first.
       why.set(q, ((_a2 = why.get(q)) != null ? _a2 : 0) + v2);
     }
     const top = [...why].map(([k, v2]) => [k, v2 / Math.max(1, n)]).filter((q) => Math.abs(q[1]) > 0.6).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6), out2 = homeless(c), ill = c.folk.filter((p) => p.sick).length, m = mood(c), hist = c.past.map((d) => d.people);
-    return `${head(RANKS[c.rank].name, `${big(n)} vecinos, ${beds22(c)} camas`)}${part2(r ? `Para ser ${r.name.toLowerCase()}` : "No hay nada más arriba", `${r ? `${bar(n / r.people)}<p>${big(n)} de ${big(r.people)} vecinos${opens.length ? `. Se abren ${opens.join(", ")}` : ""}.</p>` : ""}${chart(hist, "vecinos")}`)}
+    return `${head(RANKS[c.rank].name, `${big(n)} vecinos, ${beds22(c)} camas`)}${part2(r ? `Para ser ${r.name.toLowerCase()}` : "No hay nada más arriba", `${r ? `${bar(n / r.people)}<p>${big(n)} de ${big(r.people)} vecinos${opens.length ? `. ${opens.length > 1 ? "Se abren" : "Se abre"} ${opens.join(", ")}` : ""}.</p>` : ""}${chart(hist, "vecinos")}`)}
 ${part2("El valle", `${bar(c.green / 100, "#4E9A48")}<p>Vivo al <b>${String(c.green).replace(".", ",")} %</b>. ${c.healed ? `Tierra muerta que ha vuelto: ${big(c.healed)} ${c.healed === 1 ? "trozo" : "trozos"}.` : "La tierra muerta se cura con manos en Tierra, viveros y bosques."}${drought(c) ? ` <span class="neg">Hay sequía: ${c.dry} días sin llover.</span>` : ""}</p>`)}
 ${part2("Cómo está la gente", `<div class="happy">${face(m)}<b>${Math.round(m)}</b><span>${m > 70 ? "Se vive bien" : m > 55 ? "Se va tirando" : m > 42 ? "Hay mala cara" : "Empiezan a irse"}</span></div>${top.length ? rows(top.map(([k, v2]) => [k, Math.abs(v2) < 1 ? Math.sign(v2) : v2])) : ""}${out2 ? `<p class="neg">${out2} ${out2 === 1 ? "persona duerme" : "personas duermen"} en el suelo</p>` : ""}${ill ? `<p class="neg">${ill} con fiebre</p>` : ""}`)}
 ${part2("Ver en el mapa", `<div class="maps">${LAYERS.map(([k, t]) => button("map", t, { v: k })).join("")}</div>`)}

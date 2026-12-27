@@ -40,7 +40,7 @@ final _mundos = <_Mundo>[
     letra: _negro,
     escena: Image.asset('assets/portada/dique.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
     abre: (m) => DiquePantalla(memoria: m),
-    cuenta: (m) => m.aMedias('dique') != null ? 'Tu ciudad te espera' : 'Una ciudad que vive sola',
+    cuenta: (m) => m.aMedias('dique') != null ? 'Tu ciudad te espera' : 'Levanta una ciudad del polvo',
   ),
 ];
 

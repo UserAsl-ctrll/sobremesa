@@ -7,14 +7,15 @@ import { remember } from './memory.ts';
 import { care, smog } from './life.ts';
 
 export const beds = (l: Lot) => BEDS[size(l) > 1 ? 1 : 0][l.lv];
-export const homeless = (c: City) => c.folk.filter((p) => !p.home).length;
+/** Without a finished roof: a plot with four stakes is not a home yet. */
+export const homeless = (c: City) => { const ok = new Set(c.lots.filter((l) => l.kind === 'home' && l.lv).map((l) => l.id)); return c.folk.filter((p) => !ok.has(p.home)).length; };
 export const spare = (c: City) => c.lots.reduce((n, l) => n + (l.kind === 'home' && l.lv ? Math.max(0, beds(l) - living(c, l).length) : 0), 0);
 export const idle = (c: City) => c.folk.filter((p) => !p.work && !child(p) && p.age < 74).length;
 /** What people miss of each kind of quarter, from -1, there is too much, to 1. */
 export function demand(c: City): Record<Zone, number> {
   const n = c.folk.length, sum = (z: Zone, f: (l: Lot) => number) => c.lots.reduce((t, l) => t + (l.kind === z ? f(l) : 0), 0), full = (l: Lot) => (l.lv ? posts(l) : size(l) > 1 ? 3 : 1), k = (x: number) => Math.max(-1, Math.min(1, x));
-  const coming = sum('home', (l) => (l.lv ? 0 : (size(l) > 1 ? 8 : 3) - living(c, l).length)), feeds = sum('farm', (l) => full(l) * [4.6, 4.8, 7.5, 12][l.lv]), serves = sum('shop', (l) => (l.lv ? posts(l) : 1) * SERVES);
-  return { home: k((homeless(c) + 4 + mean(c) / 12 - spare(c) - coming) / 12), farm: k((n * 1.2 - feeds) / Math.max(8, n * 0.35)), shop: n < 24 ? 0 : k((n - serves) / 26), work: k((idle(c) - 1) / 6 + (c.pile.parts + 10 < owed(c).parts ? 0.4 : 0) - (c.pile.parts > c.aim.parts * 3 + 60 ? 0.7 : 0) - (c.pile.scrap < 5 ? 0.5 : 0)) };
+  const coming = sum('home', (l) => (l.lv ? 0 : size(l) > 1 ? 8 : 3)), feeds = sum('farm', (l) => full(l) * [4.6, 4.8, 7.5, 12][l.lv]) * (0.6 + 0.4 * c.water.farm), soon = sum('work', (l) => (l.lv ? 0 : size(l) > 1 ? 3 : 1)), serves = sum('shop', (l) => (l.lv ? posts(l) : 1) * SERVES);
+  return { home: k((homeless(c) + 4 + mean(c) / 12 - spare(c) - coming) / 12), farm: k((n * 1.25 - feeds) / Math.max(8, n * 0.35)), shop: n < 24 ? 0 : k((n - serves) / 26), work: k((idle(c) - soon - 1) / 6 + (c.pile.parts + 10 < owed(c).parts ? 0.4 : 0) - (c.pile.parts > c.aim.parts * 3 + 60 ? 0.7 : 0) - (c.pile.scrap < 5 ? 0.5 : 0)) };
 }
 const mean = (c: City) => c.folk.reduce((n, p) => n + p.mood, 0) / Math.max(1, c.folk.length);
 export const cost = (l: Lot, lv: number): Pile => { const r = RAISE[l.kind as Zone][lv].need, k = size(l) > 1 ? 3 : 1; return pile(0, r.wood * k, r.scrap * k, r.parts * k); };
@@ -49,8 +50,8 @@ export function improve(c: City) {
 }
 
 // ---------------------------------------------------------------- Coming and going
-/** How many would like to come in a day: they hear how things are going here. */
-export const call = (c: City) => { const room = spare(c) + Math.min(24, net(c).free.home.length * 1.5) - homeless(c) * 1.2; return room <= 0 ? 0 : Math.max(0, (mean(c) - 38) / 22) * (3 + c.folk.length * 0.05) * (c.laws.includes('open') ? 2 : 1) * (c.pile.food < c.folk.length ? 0.35 : 1) * Math.max(0, 1 - (c.folk.filter((p) => p.hungry).length / Math.max(1, c.folk.length)) * 3); };
+/** How many would like to come in a day: they hear how things are going here, and how many already sleep on the ground. */
+export const call = (c: City) => { const room = spare(c) + (net(c).free.home.length ? 8 + c.folk.length * 0.06 : 0) - homeless(c); return room <= 0 ? 0 : Math.min(1, room / 8) * Math.max(0, Math.min(1.5, (mean(c) - 40) / 20)) * (3 + c.folk.length * 0.022) * (c.laws.includes('open') ? 2 : 1) * (c.pile.food < c.folk.length ? 0.35 : 1) * Math.max(0, 1 - (c.folk.filter((p) => p.hungry).length / Math.max(1, c.folk.length)) * 3); };
 export function arrive(c: City, n: number, tell = true): Person[] { const l = family(c, n, c.laws.includes('open') ? 8 : 26); if (tell) say(c, `${n > 1 ? 'Llegan' : 'Llega'} ${n > 1 ? `los ${l[0].fam}, ${n} personas` : `${l[0].name} ${l[0].fam}`}`, 'good', l[0]); settle(c); return l; }
 export function comeAndGo(c: City) {
   if (next(c) < call(c) / 3.4 / 9 / (1 + Math.max(0, c.folk.length - 300) / 100)) arrive(c, 1 + Math.floor(next(c) * 4) + (next(c) < 0.4 ? 1 : 0));

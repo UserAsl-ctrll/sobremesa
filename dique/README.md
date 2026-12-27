@@ -44,6 +44,8 @@ Todo está en `src/town`. Se pinta con `src/render/town.ts`, `blocks.ts` y `spri
 
 **Cómo corren las cosas.** Comida, madera, chatarra y piezas existen de verdad: alguien las cultiva, las corta o las saca de una ruina y las lleva en bici o carretilla. Una obra no avanza hasta que llega su material y hay manos. Lo que pasa de la reserva que marca el jugador se lo lleva la caravana.
 
+**Quién construye.** La cuadrilla de Obras hace primero lo que el jugador marca con prisa, luego huertas y lo de todos. Cada familia levanta su casa y cada dueño su negocio al salir del trabajo, y quien no tiene tarea ayuda a sus vecinos. Viene gente según las camas terminadas, no según los solares. Cuanto mayor es el sitio, más se da por hecho: una cabaña es suerte en un campamento y poca cosa en una ciudad.
+
 **Lo que siempre se cumple**, y se prueba en `test/town.test.ts`: no se crea ni se pierde una moneda; no hay vehículo sin carga, dueño y destino; sin nadie que mande no se prospera; haciendo solo lo que dice la frase de arriba se llega a aldea; una ley sale si junta once asientos; una promesa rota se recuerda; ningún bando desaparece.
 
 **Partidas de antes.** Las de versiones anteriores a la 0.87 no caben en estas reglas. No se borran: `main.ts` las deja como estaban en `old`.

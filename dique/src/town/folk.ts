@@ -3,7 +3,7 @@ import { next } from './rng.ts';
 import { DAY, FACS, GOOD, GROWS, HOUR, MAKES, N, POSTS, SECTOR_IDS, SERVES, SERVICE, SERVICES, SHOP, TAKES, WAGE, ZONES, type Fac, type Good, type Sector, type ServiceId, type Zone } from './data.ts';
 import { RUINS, X, Y, at, beside, crowded, dayOf, earn, get, hourOf, inside, isZone, living, net, open, owed, room, salvage, season, sites, size, spend, staff, stock, tiles, type Act, type City, type Lot, type Person } from './city.ts';
 import { remember, show } from './memory.ts';
-import { way } from './path.ts';
+import { reach, way } from './path.ts';
 
 const GIVEN = 'Alba,Bruno,Carmen,Darío,Elena,Fermín,Gala,Hugo,Inés,Julián,Kenia,Lucía,Marcos,Noa,Omar,Paula,Quim,Rosa,Samir,Teresa,Unai,Valeria,Wanda,Xoel,Yara,Zoe,Aitor,Berta,Ciro,Dunia,Eloy,Fátima,Gael,Helena,Iker,Jara,Leo,Manuela,Nadir,Olalla,Pilar,Ramón,Sara,Tomás,Vega,Yeray,Amina,Blas,Celia,Diego,Emma,Farid,Greta,Izan,Joana,Luna,Mateo,Nuria,Óscar,Petra'.split(','), FAMILY = 'Arce,Barro,Cano,Duarte,Encina,Ferrán,Granda,Haro,Izar,Jurado,Lago,Mora,Navas,Olmo,Prado,Quiroga,Rey,Soto,Trigo,Urbán,Vela,Yuste,Zamora,Brisa,Campos,Dalí,Fuentes,Gris,Lobo,Marín'.split(',');
 const pick = <T>(c: City, l: T[]): T => l[Math.floor(next(c) * l.length)];
@@ -124,8 +124,10 @@ function decide(c: City, p: Person) {
   const school = () => c.lots.filter((l) => l.kind === 'school' && l.lv && staff(c, l).length).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
   if (p.age < 14) { const s = h > 8 && h < 13.5 ? school() : undefined; if (s && Math.hypot(s.x - p.x, s.y - p.y) < 40) { visit(c, p, s, 'learn', (14 - h) * HOUR); return; } play(c, p, hall); return; }
   const w = p.work ? get(c, p.work) : undefined; if (w && h >= start && h < start + shift(c)) { if (toil(c, p, w)) return; }
-  // Whoever has no roof yet puts up their own, and each side lends a hand with what it started.
-  if (h < 20.5 && p.age < 74) { const s = home && !home.lv && !home.need ? home : c.lots.find((l) => l.by === p.fac && l.left > 0 && !l.need); if (s && (s === home || p.id % 3 === 0)) { visit(c, p, s, 'build', HOUR); return; } }
+  // Whoever has a house or a business half done works on it after hours, and each side lends a hand with what it started.
+  if (h < 20.5 && p.age < 74) { const own = home && home.left > 0 ? home : c.lots.find((l) => l.own === p.id && !l.lv && l.kind !== 'home'); if (own?.need && supply(c, p, own)) return; const s = own && !own.need ? own : c.lots.find((l) => l.by === p.fac && l.left > 0 && !l.need); if (s && (s === own || p.id % 3 === 0)) { visit(c, p, s, 'build', HOUR); return; } }
+  // Whoever has no job lends the neighbours a hand with their house. The works of everybody are for the crew the player sets.
+  if (!p.work && h > start && h < 17 && p.age < 70 && next(c) < 0.6 && raise(c, p, true)) return;
   // The pantry, before the shops run out.
   if (roof && h < 20) { const l = living(c, roof); if (roof.food < l.length && !l.some((q) => q !== p && q.act === 'shop')) { const s = c.lots.filter((q) => q.kind === 'shop' && q.lv && q.food > 2 && staff(c, q).length).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? hall; visit(c, p, s, 'shop', HOUR / 4); return; } }
   if (c.laws.includes('learn') && h > 17 && h < 18.5 && p.skill < 0.8) { const s = school(); if (s) { visit(c, p, s, 'learn', HOUR); return; } }
@@ -147,20 +149,21 @@ function nearest(x0: number, y0: number, r: number, ok: (i: number) => boolean):
 /** An hour or so of their job. Returns false when there is nothing to do there. */
 function toil(c: City, p: Person, w: Lot): boolean {
   if (p.crew === 'build') return raise(c, p) || collect(c, p); if (p.crew === 'gather') return collect(c, p);
-  if (p.crew === 'land') { const from = c.lots.find((l) => l.kind === 'nursery' && l.lv) ?? w, busy = new Set(c.folk.filter((q) => q.act === 'land').map((q) => q.job)), q = net(c), i = nearest(from.x + 1, from.y + 1, 34, (j) => !c.ground[j] && c.life[j] < 2 && !q.occ[j] && !c.road[j] && !busy.has(j)); return i >= 0 && go(c, p, i, 'land', HOUR, null, i); }
+  if (p.crew === 'land') { const from = c.lots.find((l) => l.kind === 'nursery' && l.lv) ?? w, busy = new Set(c.folk.filter((q) => q.act === 'land').map((q) => q.job)), q = net(c), near = reach(c), i = nearest(from.x + 1, from.y + 1, 34, (j) => near[j] > 0 && !c.ground[j] && c.life[j] < 2 && !q.occ[j] && !c.road[j] && !busy.has(j)); return i >= 0 && go(c, p, i, 'land', HOUR, null, i); }
   if (w.kind === 'shop' && w.food < posts(w) * SERVES * 0.6 && c.pile.food > 1 && w.cash > 4 && !staff(c, w).some((q) => q.act === 'fetch')) { const d = depot(c, p); go(c, p, spot(c, d), 'fetch', 15, d); return true; }
   // When there is a bike-load, somebody takes it to the store.
   if (w.kind === 'farm' || w.kind === 'work') { const g: Good = w.kind === 'farm' ? 'food' : 'parts', n = w[g as 'food'], load = w.kind === 'farm' ? 12 : 6, dry = w.kind === 'work' && w.scrap < 1.5; if ((n >= load || (n >= 1 && hourOf(c) > 6.6 + shift(c) - 1.5) || dry) && !staff(c, w).some((q) => q !== p && q.act === 'haul')) { if (n < 0.1 && c.pile.scrap < 1) return false; if (n < 0.1 && w.cash < 1) { spend(c, 'goods', 6); w.cash += 6; } if (c.pile[g] < room(c) - 1 || dry) { p.load = g; p.n = Math.min(n, 30); w[g as 'food'] -= p.n; home2(c, p, 'haul', 12, -w.id); p.ride = p.n > 0 ? 'bike' : ''; return true; } } }
   if (p.to === w.id && p.act === 'work') { if (air(w)) return go(c, p, spot(c, w), 'work', HOUR, w); p.inn = w.id; p.until = c.tick + HOUR; return true; } return visit(c, p, w, 'work', HOUR);
 }
-/** Which site first: the one the player has asked for, then the fields, then what serves or employs people, then homes; and of those, the oldest. One builder in three sees to what is already lived in and only has to get better. */
-export const queue = (c: City, p?: Person) => { const k = (l: Lot) => (l.id === c.rush ? 0 : l.lv ? (p && p.id % 3 === 0 ? 1.5 : 4) : l.kind === 'farm' ? 1 : l.kind === 'home' ? 3 : 2); return sites(c).sort((a, b) => k(a) - k(b) || a.id - b.id); };
-function raise(c: City, p: Person): boolean {
+/** Which site first: the one the player has asked for, then the fields, then what is for everybody, then businesses and homes, which their owners also raise; and of those, the oldest. One builder in three sees to what is already lived in and only has to get better. */
+export const queue = (c: City, p?: Person) => { const k = (l: Lot) => (l.id === c.rush ? 0 : l.lv ? (p && p.id % 3 === 0 ? 1.5 : 5) : l.kind === 'farm' ? 1 : !isZone(l.kind) ? 2 : l.kind === 'home' ? 4 : 3); return sites(c).sort((a, b) => k(a) - k(b) || a.id - b.id); };
+/** A barrow of what a site is missing, from the nearest store. */
+function supply(c: City, p: Person, l: Lot): boolean {
+  const w = l.need; if (!w) return false; const g = (['wood', 'scrap', 'parts', 'food'] as Good[]).find((k) => w[k] > 0 && c.pile[k] >= 1); if (!g) return false; const d = depot(c, p), a = way(c, tileOf(p), spot(c, d)), b = a && way(c, a[a.length - 1], spot(c, l)); if (!a || !b) return false; const n = Math.min(16, w[g], Math.floor(c.pile[g])); w[g] -= n; stock(c, g, -n, 'build'); if (!Object.values(w).some((v) => v > 0)) l.need = null; p.path = [...a, ...b.slice(1)]; p.k = 0; p.act = 'haul'; p.until = -12; p.inn = 0; p.to = l.id; p.job = l.id; p.load = g; p.n = n; p.ride = 'barrow'; return true;
+}
+function raise(c: City, p: Person, homes = false): boolean {
   for (const l of queue(c, p)) {
-    if (l.need) {
-      const g = (['wood', 'scrap', 'parts', 'food'] as Good[]).find((k) => l.need![k] > 0 && c.pile[k] >= 1); if (g) { const d = depot(c, p), a = way(c, tileOf(p), spot(c, d)), b = a && way(c, a[a.length - 1], spot(c, l)); if (!a || !b) continue; const n = Math.min(16, l.need[g], Math.floor(c.pile[g])); l.need[g] -= n; stock(c, g, -n, 'build'); if (!Object.values(l.need).some((v) => v > 0)) l.need = null; p.path = [...a, ...b.slice(1)]; p.k = 0; p.act = 'haul'; p.until = -12; p.inn = 0; p.to = l.id; p.job = l.id; p.load = g; p.n = n; p.ride = 'barrow'; return true; }
-      continue;
-    }
+    if (homes && (l.kind !== 'home' || l.lv)) continue; if (l.need) { if (supply(c, p, l)) return true; continue; }
     const at0 = c.folk.filter((q) => q.act === 'build' && q.to === l.id).length; if (at0 < 2 + size(l) * 1.5 && visit(c, p, l, 'build', HOUR)) return true;
   }
   return false;
@@ -169,7 +172,7 @@ function raise(c: City, p: Person): boolean {
 function collect(c: City, p: Person): boolean {
   const o = owed(c), low = (g: Good) => c.pile[g] / (30 + o[g] + c.aim[g] * 0.5), q = net(c), taken = new Set(c.folk.filter((f) => f.act === 'gather').map((f) => f.job)), hall = c.lots.find((l) => l.kind === 'hall')!, full = room(c) - 6;
   for (const g of (low('wood') < low('scrap') ? ['wood', 'scrap'] : ['scrap', 'wood']) as Good[]) {
-    if (c.pile[g] >= full) continue; const free = (i: number) => !q.occ[i] && !c.road[i] && !taken.has(i), i = g === 'scrap' ? nearest(hall.x + 1, hall.y + 1, 70, (j) => c.ground[j] === RUINS && c.ore[j] > 0 && free(j)) : Math.max(nearest(hall.x + 1, hall.y + 1, 26, (j) => c.tree[j] > 0 && c.life[j] < 2 && !c.ground[j] && free(j)), -1), j = i >= 0 || g === 'scrap' || c.laws.includes('half') ? i : nearest(hall.x + 1, hall.y + 1, 45, (k) => c.tree[k] > 0 && !c.ground[k] && free(k));
+    if (c.pile[g] >= full) continue; const near = reach(c), free = (i: number) => near[i] > 0 && !q.occ[i] && !c.road[i] && !taken.has(i), i = g === 'scrap' ? nearest(hall.x + 1, hall.y + 1, 70, (j) => c.ground[j] === RUINS && c.ore[j] > 0 && free(j)) : Math.max(nearest(hall.x + 1, hall.y + 1, 26, (j) => c.tree[j] > 0 && c.life[j] < 2 && !c.ground[j] && free(j)), -1), j = i >= 0 || g === 'scrap' || c.laws.includes('half') ? i : nearest(hall.x + 1, hall.y + 1, 45, (k) => c.tree[k] > 0 && !c.ground[k] && free(k));
     if (j >= 0) { p.load = ''; if (go(c, p, j, 'gather', HOUR * 0.8, null, j)) { p.load = g; return true; } }
   }
   return false;
