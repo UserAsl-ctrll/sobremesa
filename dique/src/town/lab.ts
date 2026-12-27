@@ -3,8 +3,9 @@
  * La respuesta no la juzga nadie de oídas. Se monta el circuito que has dicho, se resuelve, y se compara con lo que pedía el problema.
  * Si falta un dato, no se adivina: se pide. Si falla, se dice con qué número y por qué.
  */
-import { solve, type Part, type Run } from './circuit.ts';
-import { CARD, CARDS, TRIAL, pickTrial, reading, tidy, type Case, type Goal, type Slot } from './book.ts';
+import { run as overTime, solve, type Part, type Run } from './circuit.ts';
+import { control, type Control } from './control.ts';
+import { CARD, CARDS, TRIAL, measure, measureCtrl, pickTrial, tidy, type Case, type Goal, type Slot } from './book.ts';
 import { next } from './rng.ts';
 import { buy, dayOf, earn, get, say, type City, type Lot } from './city.ts';
 
@@ -30,9 +31,23 @@ export const SABE = 3;
 export const freshLab = (): Lab => ({ open: [], got: {}, flop: {}, seen: [] });
 export const master = (l: Lab, card: string) => (l.got[card] ?? 0) >= SABE;
 export const learned = (l: Lab) => CARDS.filter((k) => master(l, k));
-/** Al nivel 1 se pasa sabiendo cuatro conceptos del 0: lo justo para que el resto tenga sentido. */
-export const level = (l: Lab) => (learned(l).filter((k) => CARD[k].lv === 0).length >= 4 ? 1 : 0);
-export const caseOf = (o: Open): Case => TRIAL[o.trial].make(o.seed);
+/** Se sube de nivel sabiendo cuatro conceptos del nivel de abajo: lo justo para que lo siguiente tenga sentido. */
+export function level(l: Lab): number {
+  const got = learned(l);
+  let lv = 0;
+  while (lv < 2 && got.filter((k) => CARD[k].lv === lv).length >= 4) lv++;
+  return lv;
+}
+/** Montar un reto cuesta: algunos buscan su propia solución probando. Como un reto con la misma semilla siempre sale igual, se guarda hecho. */
+const made = new Map<string, Case>();
+export function caseOf(o: Open): Case {
+  const k = `${o.trial}:${o.seed}`, old = made.get(k);
+  if (old) return old;
+  const cs = TRIAL[o.trial].make(o.seed);
+  if (made.size > 24) made.clear();
+  made.set(k, cs);
+  return cs;
+}
 
 // ---------------------------------------------------------------- Corregir
 export type Status = 'falta' | 'mal' | 'bien';
@@ -41,28 +56,44 @@ export interface Mark {
   /** Lo que ha salido, en una línea cada cosa: el número medido, el que pedía y el porqué. */
   why: string[];
   run: Run | null;
+  /** Si el reto era un lazo de control, la curva de lo que ha hecho. */
+  ctrl: Control | null;
   parts: Part[];
 }
 const n2 = (v: number, unit: string) => `${String(tidy(v)).replace('.', ',')} ${unit}`.trim();
 
 /** Lo que hay para elegir en una pieza. Una predicción no se elige: se teclea. */
 export const options = (s: Slot) => s.opts ?? [];
-const limit = (g: Goal, pick: Record<string, number>): number => (g.k === 'e' && g.room ? (pick[g.room.slot] ?? 0) * g.room.k : (g.k === 'e' ? g.max : undefined) ?? 0);
+/** Hay metas que no se miden en una pieza sino en el conjunto: lo que tarda un lazo, o una cuenta que el reto se nombra a su manera. Se reconocen porque traen su unidad. */
+const isNamed = (g: Goal): g is Extract<Goal, { unit: string }> => 'unit' in g;
+/** Cuánto cabe: o un número fijo, o lo que dé la pieza que haya elegido el jugador, como la capacidad de un banco de baterías. */
+const limit = (g: Extract<Goal, { k: 'e' }>, pick: Record<string, number>): number => (g.room ? (pick[g.room.slot] ?? 0) * g.room.k : g.max ?? 0);
 
 /** Corrige un intento. No admite respuestas a medias ni aproximadas: o están los datos y salen los números, o no. */
 export function grade(cs: Case, pick: Record<string, number>): Mark {
   const miss = cs.slots.filter((s) => !Number.isFinite(pick[s.id]));
-  if (miss.length) return { status: 'falta', why: miss.map((s) => `Falta por decidir: ${s.name.toLowerCase()}`), run: null, parts: [] };
+  if (miss.length) return { status: 'falta', why: miss.map((s) => `Falta por decidir: ${s.name.toLowerCase()}`), run: null, ctrl: null, parts: [] };
 
-  const parts = cs.wire(pick), run = solve(parts), why: string[] = [];
-  for (const f of run.fault) why.push(`${f.text}: ${n2(f.got, f.unit)}, y el límite son ${n2(f.limit, f.unit)}`);
+  // Tres maneras de mirarlo: un lazo de control, un circuito paso a paso en el tiempo, o un circuito en reposo.
+  const sums = cs.calc?.(pick) ?? null;
+  const ctrl = cs.ctrl ? control(cs.ctrl.loop(pick), cs.ctrl.gains(pick)) : null;
+  const parts = ctrl || sums ? [] : cs.wire(pick);
+  const run = ctrl || sums ? null : cs.sim ? overTime(parts, cs.sim.dt, cs.sim.steps, 25, cs.sim.change) : solve(parts);
+  const read = (part: string, k: string, h = 0) => (sums ? sums[k] ?? 0 : ctrl ? measureCtrl(ctrl, k) : measure(run!, part, k, h));
+  const why: string[] = [];
+  for (const f of run?.fault ?? []) why.push(`${f.text}: ${n2(f.got, f.unit)}, y el límite son ${n2(f.limit, f.unit)}`);
 
   for (const g of cs.goals) {
+    if (isNamed(g)) {
+      const got = read('', g.k);
+      const bad = (g.max !== undefined && got > g.max * 1.001) || (g.min !== undefined && got < g.min * 0.999);
+      if (bad) why.push(`${g.name}: ${Number.isFinite(got) ? n2(got, g.unit) : 'no llega a estabilizarse'}`);
+      continue;
+    }
     if (g.k === 'safe') continue;
-    const f = run.flow[g.part];
-    if (!f) { why.push(`No hay ${g.part} en el montaje`); continue; }
-    const got = g.k === 'e' ? Math.abs(f.p) * g.h : g.k === 'i' ? Math.abs(f.i) : g.k === 'v' ? Math.abs(f.v) : Math.abs(f.p);
-    const unit = g.k === 'e' ? 'Wh' : g.k === 'i' ? 'A' : g.k === 'v' ? 'V' : 'W';
+    if (run && !run.flow[g.part]) { why.push(`No hay ${g.part} en el montaje`); continue; }
+    const got = g.k === 'e' ? read(g.part, 'p') * g.h : read(g.part, g.k);
+    const unit = g.k === 'e' ? 'Wh' : g.k === 'i' || g.k === 'ip' ? 'A' : g.k === 'v' || g.k === 'vp' ? 'V' : 'W';
     if (g.k === 'e') { const max = limit(g, pick); if (got > max * 1.001) why.push(`${g.name}: salen ${n2(got, unit)} y caben ${n2(max, unit)}`); continue; }
     if (g.min !== undefined && got < g.min * 0.999) why.push(`${g.name}: solo hay ${n2(got, unit)}`);
     if (g.max !== undefined && got > g.max * 1.001) why.push(`${g.name}: hay ${n2(got, unit)}`);
@@ -70,11 +101,11 @@ export function grade(cs: Case, pick: Record<string, number>): Mark {
 
   for (const s of cs.slots) {
     if (!s.of) continue;
-    const real = reading(run, s), said = pick[s.id], tol = s.tol ?? 0.05, k = s.scale ?? 1;
+    const real = read(s.of.part, s.of.read, s.of.h ?? 0), said = pick[s.id], tol = s.tol ?? 0.05, k = s.scale ?? 1;
     // Se compara por dentro en unidades del sistema y se cuenta en la unidad que se lee en el aparato.
     if (Math.abs(said - real) > Math.max(Math.abs(real) * tol, 1e-9)) why.push(`${s.name}: dijiste ${n2(said / k, s.unit)} y salen ${n2(real / k, s.unit)}`);
   }
-  return { status: why.length ? 'mal' : 'bien', why, run, parts };
+  return { status: why.length ? 'mal' : 'bien', why, run, ctrl, parts };
 }
 
 // ---------------------------------------------------------------- Lo que pasa en la ciudad

@@ -94,6 +94,10 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 #town .keys button { min-height: 48px; font-size: 19px; font-weight: 800; background: #fffaf0; }
 #town .ask2 b { font-size: 16px; line-height: 1.3; }
 #town .small { font-size: 13px; line-height: 1.35; opacity: .85; }
+#town .curva { display: block; width: 100%; height: 108px; background: #fffaf0; border: 2px solid var(--k); border-radius: 12px; margin-bottom: 6px; }
+#town .curva .banda { fill: #8fcf5566; }
+#town .curva .dato { fill: none; stroke: #c0392b; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+#town .curva .mando { fill: none; stroke: #3f8fc4; stroke-width: 1; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
 #town .why { list-style: none; padding: 0; }
 #town .why li { font-size: 14px; line-height: 1.35; padding: 5px 0 5px 12px; border-left: 4px solid #c0392b; margin-bottom: 4px; }
 #town .why.bien li { border-color: #5fa845; }

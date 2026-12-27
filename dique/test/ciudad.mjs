@@ -22,6 +22,8 @@ async function play([w, h, d]) {
     })) no(`${what}: ${t}`);
   };
   const cd = await c.newCDPSession(p), touch = (type, l) => cd.send('Input.dispatchTouchEvent', { type, touchPoints: l.map(([x, y], id) => ({ x, y, id })) }), drag = async (x, y, X, Y) => { await touch('touchStart', [[x, y]]); for (let i = 1; i <= 6; i++) { await touch('touchMove', [[x + ((X - x) * i) / 6, y + ((Y - y) * i) / 6]]); await p.waitForTimeout(16); } await touch('touchEnd', []); await p.waitForTimeout(60); };
+  /** Toca «Dejarlo» y se asegura de que el dibujo se ha ido: si el toque cae mientras la pantalla se rehace, se repite. */
+  const drop = async () => { for (let k = 0; k < 3; k++) { await p.tap('[data-a=no]').catch(() => {}); await p.waitForTimeout(90); if (!(await p.evaluate(() => !!dique.town.draft))) return; } no('no se puede dejar lo que se está dibujando'); };
   const at = (f, v) => p.evaluate(([f, v]) => new Function('t', 'c', 'v', `return ${f}`)(dique.town, dique.town.c, v), [f, v]), tap = async (x, y) => { await touch('touchStart', [[x, y]]); await touch('touchEnd', []); await p.waitForTimeout(140); }, mid = [w / 2, h * 0.36];
   /** Lets days go by without painting them. */
   const run = (days) => p.evaluate(async (n) => { const t = dique.town, to = t.c.tick + n * 3600, draw = t.r.draw; t.follow = 0; t.r.draw = () => {}; while (t.c.tick < to && !t.c.over) { if (t.c.ask) t.act('ask', '1'); for (let i = 0; i < 40 && t.c.tick < to; i++) { t.speed = 40; t.nap = false; t.full = ''; t.acc = 3; t.frame(performance.now(), 0, true); } await new Promise((r) => setTimeout(r)); } t.r.draw = draw; t.speed = 0; t.full = ''; t.pops = []; t.draw(); }, days);
@@ -31,9 +33,9 @@ async function play([w, h, d]) {
   const t0 = await at('c.tick'); await p.waitForTimeout(1500); const went = (await at('c.tick')) - t0; if (went < 8 || went > 24) no(`en segundo y medio pasan ${went} pasos`); await p.tap('[data-a=pause]'); if (await at('t.speed')) no('no se para');
   // A tap marks a block, dragging draws one, and two fingers move the map.
   await p.tap('#t-dock [data-v=zones]'); await check('zonas'); await p.tap('[data-a=zone][data-v=farm]'); await tap(mid[0] - 40, mid[1] - 20); let n = await at('t.draft ? t.draft.zone.length : 0'); if (!n) { await tap(mid[0] + 60, mid[1] + 30); n = await at('t.draft ? t.draft.zone.length : 0'); } if (n < 8) no(`un toque marca ${n} parcelas`); await check('marcando'); const cash = await at('c.cash'); await p.tap('[data-a=yes]'); if (!(await at('c.zone.some((z) => z === 2)')) || (await at('c.cash')) >= cash) no('no marca la zona');
-  await p.tap('[data-a=zone][data-v=work]'); await drag(mid[0] - 50, mid[1] - 30, mid[0] + 60, mid[1] - 16); if (!(await at('!!t.draft'))) no('arrastrar no dibuja'); await p.tap('[data-a=no]');
+  await p.tap('[data-a=zone][data-v=work]'); await drag(mid[0] - 50, mid[1] - 30, mid[0] + 60, mid[1] - 16); if (!(await at('!!t.draft'))) no('arrastrar no dibuja'); await drop();
   await p.tap('[data-a=zone][data-v=home]'); const was = await at('[t.r.cam.x, t.r.cam.y]'); await touch('touchStart', [mid]); await touch('touchStart', [mid, [mid[0] + 60, mid[1]]]); for (let i = 1; i < 6; i++) await touch('touchMove', [[mid[0] - i * 9, mid[1]], [mid[0] + 60 - i * 9, mid[1]]]); await touch('touchEnd', []); await p.waitForTimeout(80); if (String(await at('[t.r.cam.x, t.r.cam.y]')) === String(was)) no('dos dedos no mueven el mapa'); if (await at('!!t.draft')) no('dos dedos pintan');
-  await p.tap('[data-a=road][data-v="1"]'); await drag(mid[0] - 70, mid[1] + 20, mid[0] + 40, mid[1] + 60); await check('trazando'); await p.tap('[data-a=no]'); await p.evaluate(() => dique.back()); if (await at('t.tray')) no('atrás no cierra las zonas');
+  await p.tap('[data-a=road][data-v="1"]'); await drag(mid[0] - 70, mid[1] + 20, mid[0] + 40, mid[1] + 60); await check('trazando'); await drop(); await p.evaluate(() => dique.back()); if (await at('t.tray')) no('atrás no cierra las zonas');
   // A building: its card, its place, its reasons, and a site that is there.
   await p.tap('#t-dock [data-v=things]'); await check('construir'); for (const g of ['Agua', 'Cuidar', 'Encuentro', 'Tierra', 'Energía']) { await p.tap(`[data-a=group][data-v="${g}"]`); await check(`construir-${g}`); } await p.tap('[data-a=put][data-v=turbine]'); await p.waitForTimeout(250); await check('molino'); await p.tap('[data-a=yes]'); if (!(await at("c.lots.some((l) => l.kind === 'turbine' && l.left > 0)"))) no('no construye'); await at("t.act('see', '' + c.lots.find((l) => l.kind === 'turbine').id)"); await p.waitForTimeout(150); await check('obra'); await p.tap('[data-a=rush]'); if (!(await at('c.rush'))) no('no se le da prisa'); await p.evaluate(() => dique.back());
   // Hands, stores, sides and the whole city.
@@ -93,6 +95,21 @@ async function play([w, h, d]) {
     await check('acertado');
     await p.tap('.veil [data-a=close]');
   }
+  // Un mando con tres números: se escriben, y lo que sale se ve dibujado antes de darlo por bueno.
+  await at("(c.lab.open = [{ trial: 'pid', seed: 2, tries: 0, tip: false, lot: 0, day: 0 }], t.act('lab', '0'))");
+  await check('mando');
+  for (const [k, v] of [['kp', '1'], ['ki', '0'], ['kd', '0']]) {
+    await p.tap(`#town [data-a=type][data-v=${k}]`).catch(() => {});
+    for (const ch of v) await p.tap(`#town .keys [data-a=key][data-v="${ch}"]`);
+  }
+  await p.tap('[data-a=check]');
+  const dicho = await p.textContent('#t-side');
+  if (!/°C|s$|segundo|Se queda corto|Tarda/m.test(dicho)) no(`el mando no dice qué ha pasado: ${dicho.slice(0, 140)}`);
+  if (!(await p.$('#town .curva'))) no('no dibuja la respuesta del lazo');
+  await check('curva');
+  await p.evaluate(() => dique.back());
+  await at('(c.lab.open = [])');
+
   await p.tap('#t-dock [data-v=city]');
   await p.tap('[data-a=panel][data-v=lab]');
   await check('cuaderno');

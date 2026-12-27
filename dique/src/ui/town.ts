@@ -77,7 +77,7 @@ export class TownUI {
   private fresh2() {
     this.ans = {}; this.typed = {}; this.mark = null;
     const o = this.c.lab.open[this.task];
-    this.typing = o ? caseOf(o).slots.find((s: Slot) => s.of)?.id ?? '' : '';
+    this.typing = o ? caseOf(o).slots.find((s: Slot) => s.of || s.free)?.id ?? '' : '';
   }
   /** Lo tecleado se guarda tal cual, con su coma, y se manda en unidades del sistema. */
   private put(k: string, t: string) {

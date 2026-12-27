@@ -38,7 +38,8 @@ Todo está en `src/town`. Se pinta con `src/render/town.ts`, `blocks.ts` y `spri
 | `growth.ts` | Qué hace falta, quién construye, quién llega y quién se va |
 | `council.ts` | El consejo: construye y reparte cuando el jugador no quiere |
 | `advice.ts` | La frase de arriba: una cosa cada vez y el menú que la arregla |
-| `circuit.ts` | El banco de pruebas eléctrico: resuelve un circuito de continua y dice qué se quema, con qué número y contra qué límite |
+| `circuit.ts` | El banco de pruebas eléctrico: resuelve un circuito de continua, en reposo o paso a paso en el tiempo, y dice qué se quema, con qué número y contra qué límite |
+| `control.ts` | Lazos cerrados: un PID de verdad contra algo que tarda en responder, y las cuatro medidas con las que se juzga un mando |
 | `book.ts` | **El temario:** cada concepto con su ley y su fórmula, y el problema de la ciudad que obliga a usarla. Para añadir uno, una entrada en `CARD` y otra en `TRIAL` |
 | `lab.ts` | Qué se ha roto, qué sabes, y si lo que propones funciona de verdad |
 | `path.ts`, `mayor.ts` | Caminos por el mapa, y el personaje del jugador |
@@ -49,7 +50,18 @@ Todo está en `src/town`. Se pinta con `src/render/town.ts`, `blocks.ts` y `spri
 
 **Quién construye.** La cuadrilla de Obras hace primero lo que el jugador marca con prisa, luego huertas y lo de todos. Cada familia levanta su casa y cada dueño su negocio al salir del trabajo, y quien no tiene tarea ayuda a sus vecinos. Viene gente según las camas terminadas, no según los solares. Cuanto mayor es el sitio, más se da por hecho: una cabaña es suerte en un campamento y poca cosa en una ciudad.
 
-**El cuaderno.** De vez en cuando algo se para: la bomba, las placas, el taller. Para arreglarlo hay que resolver un problema de electricidad con números, y lo que se propone no lo juzga nadie de oídas: se monta el circuito que has dicho, se resuelve (`circuit.ts`, análisis nodal con las fuentes por su equivalente de corriente) y se compara con lo que pedía el problema. Si falta un dato no se adivina: se pide. Si falla, se dice con qué número y contra qué límite. El temario está en `book.ts`, de nivel 0 a 1, y una ficha se da por sabida a la tercera vez seguida sin fallo ni pista. Si no lo arreglas en cuatro días lo arregla la cuadrilla, cuesta dinero y no se aprende nada.
+**El cuaderno.** De vez en cuando algo se para: la bomba, las placas, el taller. Para arreglarlo hay que resolver un problema de electricidad con números, y lo que se propone no lo juzga nadie de oídas. Las piezas se eligen del almacén y las medidas se escriben; si falta un dato no se adivina, se pide. Si falla, se dice con qué número y contra qué límite.
+
+Hay tres maneras de comprobarlo, y un reto usa una:
+
+| Cómo se juzga | Qué hace | Para qué |
+|---|---|---|
+| `wire` | Monta el circuito y lo resuelve en reposo (`circuit.ts`: análisis nodal, las fuentes por su equivalente de corriente, diodos a trozos, y límites de corriente, potencia, tensión y temperatura de unión) | Ohm, fusibles, cables, LED, MOSFET |
+| `sim` | Lo mismo paso a paso en el tiempo, con condensadores y bobinas, y algo que cambia por el camino | Constantes de tiempo, y la punta de tensión al cortar una bobina |
+| `ctrl` | Un lazo cerrado (`control.ts`): PID con su paso, sus topes y su anti-windup contra algo que tarda en responder | Mandos, retardo, sobredosis |
+| `calc` | Cuentas con nombre, sin circuito | Resolución de un conversor, calibrar una sonda |
+
+El temario está en `book.ts`: 21 conceptos de nivel 0 a 2, cada uno con su ley, su fórmula y su problema. Una ficha se da por sabida a la tercera vez seguida sin fallo ni pista, y se sube de nivel sabiendo cuatro del nivel de abajo. Si no arreglas una avería en cuatro días la arregla la cuadrilla, cuesta dinero y no se aprende nada.
 
 **Lo que siempre se cumple**, y se prueba en `test/town.test.ts`: no se crea ni se pierde una moneda; no hay vehículo sin carga, dueño y destino; sin nadie que mande no se prospera; haciendo solo lo que dice la frase de arriba se llega a aldea; una ley sale si junta once asientos; una promesa rota se recuerda; ningún bando desaparece.
 

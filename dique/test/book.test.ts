@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARD, CARDS, TRIAL, TRIALS, reading, tidy } from '../src/town/book.ts';
-import { solve } from '../src/town/circuit.ts';
+import { run as overTime, solve } from '../src/town/circuit.ts';
 import { DAY, HOUR } from '../src/town/data.ts';
 import { begin, get, step, wealth, type City } from '../src/town/index.ts';
 import { breakdown, caseOf, giveUp, grade, hand, hint, level, master, options, practice, type Open } from '../src/town/lab.ts';
 
 /** La respuesta buena de un reto: lo que hay que elegir, y las medidas que salen de ese montaje. */
 const key = (o: Open) => {
-  const cs = caseOf(o), pick: Record<string, number> = { ...cs.key }, run = solve(cs.wire(pick));
+  const cs = caseOf(o), pick: Record<string, number> = { ...cs.key };
+  if (cs.calc) { const out = cs.calc(pick); for (const s of cs.slots) if (s.of) pick[s.id] = tidy(out[s.of.read] ?? 0); return pick; }
+  if (cs.ctrl) return pick;
+  const run = cs.sim ? overTime(cs.wire(pick), cs.sim.dt, cs.sim.steps, 25, cs.sim.change) : solve(cs.wire(pick));
   for (const s of cs.slots) if (s.of) pick[s.id] = tidy(reading(run, s));
   return pick;
 };
@@ -35,7 +38,7 @@ test('las piezas que se eligen traen siempre la buena entre ellas, y las medidas
   for (const t of TRIALS) {
     const o: Open = { trial: t, seed: 5, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o), good = key(o);
     for (const s of cs.slots) {
-      if (s.of) { assert.equal(options(s).length, 0, `${t}/${s.id}: una medida no se elige de una lista`); continue; }
+      if (s.of || s.free) { assert.equal(options(s).length, 0, `${t}/${s.id}: un número que se escribe no se elige de una lista`); continue; }
       const v = options(s).map((q) => q.v);
       assert.ok(v.length > 1, `${t}/${s.id} no da a elegir`);
       assert.equal(new Set(v).size, v.length, `${t}/${s.id} repite opciones`);

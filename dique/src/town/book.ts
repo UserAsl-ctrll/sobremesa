@@ -3,7 +3,8 @@
  * Una ficha (`CARD`) es un concepto con su ley y su fórmula. Un reto (`TRIAL`) es un problema de la ciudad que obliga a usarla.
  * Para añadir un concepto: una entrada en `CARD` y un reto en `TRIAL`. La prueba `test/book.test.ts` comprueba que la solución del reto funciona de verdad.
  */
-import { cable, solve, type Part } from './circuit.ts';
+import { cable, run as solveOver, solve, type Part } from './circuit.ts';
+import { control, dose, warm, type Control, type Gains, type Loop } from './control.ts';
 import { next } from './rng.ts';
 
 export type Field = 'luz';
@@ -14,7 +15,7 @@ export interface Card {
   id: string;
   field: Field;
   name: string;
-  lv: 0 | 1;
+  lv: 0 | 1 | 2;
   needs: string[];
   law: string;
   math: string;
@@ -35,6 +36,12 @@ export const CARD: Record<string, Card> = {
   led: { id: 'led', field: 'luz', name: 'LED con su resistencia', lv: 1, needs: ['divisor', 'potencia'], law: 'Un LED no se enchufa solo: la resistencia en serie es la que fija su corriente', math: 'R = (V − Vf) / I', why: 'Es el primer circuito que se diseña entero, y el primero que se quema si te lo saltas' },
   mosfet: { id: 'mosfet', field: 'luz', name: 'MOSFET como interruptor', lv: 1, needs: ['potencia'], law: 'Al conducir se comporta como una resistencia pequeña, y lo que disipa crece con el cuadrado de la corriente', math: 'P = I² · Rds(on)', why: 'Es lo que enciende una bomba desde un aparato que no puede con ella' },
   termica: { id: 'termica', field: 'luz', name: 'Calor', lv: 1, needs: ['mosfet'], law: 'Cada vatio disipado sube la temperatura de la unión según la resistencia térmica hasta el aire', math: 'Tj = Ta + P · Rth', why: 'Aquí se ve por qué una pieza que aguanta cuarenta amperios se quema con diez' },
+  condensador: { id: 'condensador', field: 'luz', name: 'Condensador', lv: 1, needs: ['ohm'], law: 'Un condensador tarda en cargarse: en una constante de tiempo llega al 63 % de la tensión, y a las cinco ya está', math: 'τ = R · C', why: 'Es lo que aguanta un bajón, lo que quita un rebote y lo que alisa una tensión sucia' },
+  bobina: { id: 'bobina', field: 'luz', name: 'Bobina y diodo de rueda libre', lv: 1, needs: ['diodo', 'mosfet'], law: 'Una bobina no deja que su corriente se corte de golpe: si le quitas el paso, la tensión sube hasta donde haga falta', math: 'V = L · ΔI / Δt', why: 'Sin un diodo que le dé camino, esa punta se lleva por delante lo que haya conmutado: relés, motores y bombas' },
+  adc: { id: 'adc', field: 'luz', name: 'Lo que ve el aparato', lv: 2, needs: ['divisor'], law: 'Un conversor parte su margen en pasos iguales: con doce bits y 3,3 V son 4.096 pasos de 0,8 mV, y lo que no llene ese margen se mide a trozos más gordos', math: 'paso = fondo / 2ⁿ', why: 'Una señal pequeña metida en un margen grande se mide a saltos, y entonces el sensor no distingue un palmo de agua' },
+  calibracion: { id: 'calibracion', field: 'luz', name: 'Calibrar con dos puntos', lv: 2, needs: ['adc'], law: 'Dos patrones conocidos dan la recta del sensor: su pendiente y por dónde pasa. Una sonda con poca pendiente ya no mide, por mucho que marque algo', math: 'pendiente = ΔmV / Δvalor', why: 'Sin calibrar, un número con tres decimales puede estar entero equivocado, y encima parece de fiar' },
+  pid: { id: 'pid', field: 'luz', name: 'Mando que se corrige solo', lv: 2, needs: ['condensador'], law: 'Tres partes: una que responde a lo que falta, otra que arregla lo que se queda corto por mucho que tarde, y otra que frena antes de llegar', math: 'u = Kp·e + Ki·∫e + Kd·de/dt', why: 'Es lo que mantiene un semillero a su temperatura, un depósito a su nivel y una solución a su pH, sin estar encima' },
+  retardo: { id: 'retardo', field: 'luz', name: 'Retardo y sobredosis', lv: 2, needs: ['pid'], law: 'Cuando el sensor va tarde, sigues mandando sobre algo que ya está hecho: con retardo, más ganancia no es mejor, es pasarse', math: 'con retardo, menos Ki', why: 'Dosificar a ciegas es como se estropea una cosecha entera en veinte minutos' },
   regulador: { id: 'regulador', field: 'luz', name: 'Bajar la tensión', lv: 1, needs: ['potencia', 'energia'], law: 'Un regulador lineal tira en calor toda la tensión que sobra; uno conmutado la convierte y pierde poco', math: 'P perdida = (Vin − Vout) · I', why: 'La misma tarea, con el mismo aparato, puede gastar cinco veces más según cómo bajes la tensión' },
 };
 export const CARDS = Object.keys(CARD);
@@ -47,17 +54,22 @@ export interface Slot {
   help?: string;
   /** Las piezas o valores entre los que se elige. */
   opts?: { v: number; name: string }[];
-  /** Predecir una medida: se teclea y se compara con lo que sale de resolver el circuito. */
-  of?: { part: string; read: 'i' | 'v' | 'p' | 't'; h?: number };
+  /** Un número que se decide y se escribe, sin lista: las ganancias de un mando, por ejemplo. */
+  free?: boolean;
+  /** Predecir una medida: se teclea y se compara con lo que sale de resolver el circuito. `vp` e `ip` son los picos de una simulación en el tiempo, y `settle`, `over`, `err` y `swing` lo que hace un lazo de control. */
+  of?: { part: string; read: Read; h?: number };
   /** Lo que vale una unidad de las que se teclean: 0,001 si se pide en mA y por dentro se trabaja en amperios. */
   scale?: number;
   /** Cuánto se admite de error al predecir, en tanto por uno. */
   tol?: number;
 }
+/** Qué se lee: de una pieza (`i`, `v`, `p`, `t`, y los picos `vp` e `ip`), de un lazo (`settle`, `over`, `err`, `swing`) o, en un reto de cuentas, el nombre que le ponga el propio reto. */
+export type Read = 'i' | 'v' | 'p' | 't' | 'vp' | 'ip' | 'settle' | 'over' | 'err' | 'swing' | (string & {});
 /** Lo que tiene que cumplir el montaje para darlo por bueno. */
 export type Goal =
-  | { k: 'i' | 'v' | 'p'; part: string; min?: number; max?: number; name: string }
+  | { k: 'i' | 'v' | 'p' | 'vp' | 'ip'; part: string; min?: number; max?: number; name: string }
   | { k: 'e'; part: string; h: number; max?: number; room?: { slot: string; k: number }; name: string }
+  | { k: string; min?: number; max?: number; unit: string; name: string }
   | { k: 'safe' };
 
 export interface Case {
@@ -72,6 +84,12 @@ export interface Case {
   goals: Goal[];
   /** Monta el circuito con lo que ha elegido el jugador. */
   wire: (pick: Record<string, number>) => Part[];
+  /** Si está, el circuito no se mira en reposo sino paso a paso en el tiempo: cuánto dura cada paso, cuántos, y qué cambia por el camino. */
+  sim?: { dt: number; steps: number; change?: (t: number, l: Part[]) => Part[] | void };
+  /** Si está, esto no es un circuito sino un lazo de control: el mando que pone el jugador contra algo que tarda en responder. */
+  ctrl?: { loop: (pick: Record<string, number>) => Loop; gains: (pick: Record<string, number>) => Gains; unit: string };
+  /** Si está, no hay circuito que resolver sino cuentas que salen: devuelve cada cosa medida con su nombre, y las metas y las predicciones leen de ahí. */
+  calc?: (pick: Record<string, number>) => Record<string, number>;
   /** La respuesta buena, para generar las opciones y para que las pruebas comprueben el reto. */
   key: Record<string, number>;
   tip: string;
@@ -81,7 +99,7 @@ export interface Case {
 export interface Trial {
   id: string;
   card: string;
-  lv: 0 | 1;
+  lv: 0 | 1 | 2;
   /** Qué avería de la ciudad lo levanta, si alguna. */
   breaks?: string[];
   make: (seed: number) => Case;
@@ -98,6 +116,8 @@ const amps = (v: number) => (v < 1 ? `${Math.round(v * 1000)} mA` : `${dec(v, 1)
 const mm2 = (v: number) => `${v} mm²`;
 /** Las secciones de cable que hay en el almacén, en milímetros cuadrados. */
 export const SECTION = [1.5, 2.5, 4, 6, 10, 16, 25];
+/** Mandos que se prueban al montar un reto de control, para asegurar que el problema tiene solución con números redondos. */
+const GAINS: [number, number][] = [[0.5, 0.002], [1, 0.004], [2, 0.01], [3, 0.01], [1, 0.002], [0.5, 0.005], [5, 0.02], [1, 0], [2, 0.004], [3, 0.004], [5, 0.01], [2, 0.002], [4, 0.02], [1.5, 0.006], [8, 0.03], [0.8, 0.003]];
 
 export const TRIAL: Record<string, Trial> = {
   // ---------------------------------------------------------------- Nivel 0
@@ -382,6 +402,63 @@ export const TRIAL: Record<string, Trial> = {
       };
     },
   },
+  condensador: {
+    id: 'condensador', card: 'condensador', lv: 1,
+    make: (seed) => {
+      const ms = vary(seed, [15, 20, 30]), top = 1.65;
+      const wire = (uf: number): Part[] => [
+        { id: 'pulso', kind: 'src', a: 1, b: 0, v: 3.3, r: 0.01 },
+        { id: 's', kind: 'switch', a: 1, b: 2, on: true },
+        { id: 'r', kind: 'res', a: 2, b: 3, r: 10000 },
+        { id: 'fuga', kind: 'res', a: 3, b: 0, r: 100000 },
+        { id: 'c', kind: 'cap', a: 3, b: 0, cap: uf * 1e-6 },
+      ];
+      const sim = { dt: 2e-4, steps: 1000, change: (t: number, l: Part[]) => (t > ms / 1000 ? l.map((q) => (q.id === 's' ? { ...q, on: false } : q)) : l) };
+      const peak = (uf: number) => { const r = solveOver(wire(uf), sim.dt, sim.steps, 25, sim.change); return r.flow.c.vp ?? 0; };
+      return {
+        trial: 'condensador', card: 'condensador', title: 'El contador de agua cuenta de más',
+        text: `El contador del aljibe marca dos veces cada vez que pasa alguien: el sensor rebota y manda chispazos de ${ms} milisegundos. La entrada del aparato dispara a partir de ${String(top).replace('.', ',')} V, y delante hay una resistencia de 10 kΩ.`,
+        ask: 'Elige el condensador que se traga el rebote, y di a cuánto llega a subir la tensión con él puesto.',
+        slots: [
+          { id: 'c', name: 'Condensador', unit: 'µF', opts: opt([0.47, 1, 2.2, 4.7, 10], (v) => `${String(v).replace('.', ',')} µF`), help: 'τ = R · C, y en τ el condensador va por el 63 %' },
+          { id: 'v', name: 'A cuánto llega a subir', unit: 'V', of: { part: 'c', read: 'vp' }, tol: 0.08 },
+        ],
+        goals: [{ k: 'vp', part: 'c', max: top, name: `Con el rebote no puede pasar de ${String(top).replace('.', ',')} V` }, { k: 'safe' }],
+        key: { c: [0.47, 1, 2.2, 4.7, 10].find((uf) => peak(uf) < top) ?? 10 },
+        wire: (p) => wire(p.c || 0.47),
+        sim,
+        tip: `En ${ms} milisegundos el condensador tiene que haber subido menos de la mitad, así que su constante de tiempo tiene que ser bastante mayor que eso.`,
+      };
+    },
+  },
+  bobina: {
+    id: 'bobina', card: 'bobina', lv: 1, breaks: ['pump'],
+    make: (seed) => {
+      const ohm = vary(seed, [120, 180, 240]);
+      const wire = (d: number): Part[] => [
+        { id: 'bat', kind: 'src', a: 1, b: 0, v: 12, r: 0.01 },
+        { id: 'bob', kind: 'ind', a: 1, b: 2, ind: 0.1 },
+        { id: 'rb', kind: 'res', a: 2, b: 3, r: ohm },
+        { id: 'm', kind: 'mosfet', a: 3, b: 0, r: 0.022, on: true, imax: 40, vmax: 55 },
+        ...(d > 0 ? [{ id: 'd', kind: 'diode' as const, a: 3, b: 1, vf: 0.7, r: 0.1, imax: d }] : []),
+      ];
+      return {
+        trial: 'bobina', card: 'bobina', title: 'El MOSFET de la bomba se muere cada semana',
+        text: `La bomba se enciende con un relé: una bobina de 0,1 H y ${ohm} Ω que conmuta un MOSFET de 55 V. Cada pocos días hay que cambiar el MOSFET, y siempre se va al apagar, nunca al encender.`,
+        ask: 'Pon lo que haga falta para que al cortar no se dispare la tensión, y di a cuánto llega a subir en el MOSFET.',
+        slots: [
+          { id: 'd', name: 'Qué pones en paralelo con la bobina', unit: '', opts: [{ v: 0, name: 'Nada, así está bien' }, { v: 1, name: 'Diodo de 1 A' }, { v: 3, name: 'Diodo de 3 A' }], help: 'Por la bobina pasan unos 12 / ' + ohm + ' amperios cuando está encendida' },
+          { id: 'v', name: 'Pico de tensión en el MOSFET', unit: 'V', of: { part: 'm', read: 'vp' }, tol: 0.08 },
+        ],
+        goals: [{ k: 'safe' }],
+        key: { d: 1 },
+        wire: (p) => wire(p.d ?? 0),
+        sim: { dt: 1e-5, steps: 200, change: (t: number, l: Part[]) => (t > 1e-3 ? l.map((q) => (q.id === 'm' ? { ...q, on: false } : q)) : l) },
+        tip: 'La corriente de una bobina no se puede cortar de golpe: si no le das otro camino, se abre el que sea, y el que hay es el MOSFET. Con el diodo, la tensión se queda en la de la fuente más lo que se come el diodo.',
+        fixes: 'El relé de la bomba deja de llevarse el MOSFET',
+      };
+    },
+  },
   regulador: {
     id: 'regulador', card: 'regulador', lv: 1,
     make: (seed) => {
@@ -405,6 +482,120 @@ export const TRIAL: Record<string, Trial> = {
       };
     },
   },
+  adc: {
+    id: 'adc', card: 'adc', lv: 2,
+    make: (seed) => {
+      const mv = vary(seed, [80, 100, 150]), metros = vary(seed + 1, [2, 2.5]), bits = 12, fondo = 3.3, paso = 5;
+      const cuenta = (g: number) => {
+        const salida = (mv / 1000) * g, pasos = fondo / 2 ** bits;
+        return { fondo: salida, paso: (metros * 1000 * pasos) / Math.max(1e-9, salida) };
+      };
+      return {
+        trial: 'adc', card: 'adc', title: 'El aljibe mide a saltos',
+        text: `La sonda de presión del aljibe da ${mv} mV cuando está lleno, y nada cuando está vacío: ${String(metros).replace('.', ',')} metros de agua. El aparato que la lee tiene ${bits} bits sobre ${String(fondo).replace('.', ',')} V.`,
+        ask: `Elige cuánto hay que amplificar la señal para que el nivel se lea con menos de ${paso} mm de salto, sin pasarse de los ${String(fondo).replace('.', ',')} V.`,
+        slots: [
+          { id: 'g', name: 'Amplificación', unit: '×', opts: opt([1, 10, 30, 100], (v) => `× ${v}`), help: `Un paso del conversor son ${String(tidy((fondo / 2 ** bits) * 1000)).replace('.', ',')} mV` },
+          { id: 'paso', name: 'Cuánto mide un salto', unit: 'mm', of: { part: '', read: 'paso' }, tol: 0.06 },
+        ],
+        goals: [
+          { k: 'paso', max: paso, unit: 'mm', name: 'Sigue midiendo a saltos demasiado gordos' },
+          { k: 'fondo', max: fondo, unit: 'V', name: 'Con tanta amplificación se sale del margen y por arriba no mide nada' },
+        ],
+        key: { g: [1, 10, 30, 100].find((g) => cuenta(g).paso <= paso && cuenta(g).fondo <= fondo) ?? 30 },
+        wire: () => [],
+        calc: (p) => cuenta(p.g || 1),
+        tip: `Mira cuántos pasos del conversor entran en la señal amplificada, y reparte entre ellos los ${String(metros).replace('.', ',')} metros.`,
+      };
+    },
+  },
+  calibracion: {
+    id: 'calibracion', card: 'calibracion', lv: 2,
+    make: (seed) => {
+      const off = vary(seed, [-8, 0, 12]), pend = vary(seed + 1, [-58.5, -55, -47]), real = vary(seed + 3, [5.6, 6.1, 6.5]);
+      const mv7 = off, mv4 = off + pend * (4 - 7), mvs = off + pend * (real - 7);
+      const pendiente = (mv4 - mv7) / (4 - 7);
+      const ph = 7 + (mvs - mv7) / pendiente;
+      const sirve = Math.abs(pendiente) >= 50 ? 1 : 0;
+      return {
+        trial: 'calibracion', card: 'calibracion', title: 'La sonda de pH no se pone de acuerdo',
+        text: `Metida en el patrón de pH 7,00 marca ${String(tidy(mv7)).replace('.', ',')} mV, y en el de 4,00 marca ${String(tidy(mv4)).replace('.', ',')} mV. Una sonda nueva da unos 59 mV por cada punto de pH; por debajo de 50 ya está para tirar.`,
+        ask: `En el depósito marca ${String(tidy(mvs)).replace('.', ',')} mV. Di qué pH es ese de verdad, y si la sonda vale o hay que cambiarla.`,
+        slots: [
+          { id: 'ph', name: 'pH del depósito', unit: 'pH', of: { part: '', read: 'ph' }, tol: 0.02, help: 'Saca primero cuántos mV se mueve por cada punto de pH, entre los dos patrones' },
+          { id: 'vale', name: 'La sonda', unit: '', opts: [{ v: 1, name: 'Sirve, sigue midiendo' }, { v: 0, name: 'Está gastada: cambiarla' }] },
+        ],
+        goals: [{ k: 'bien', min: 1, unit: '', name: 'Con esa pendiente, esa no es la decisión' }],
+        key: { vale: sirve },
+        wire: () => [],
+        calc: (p) => ({ ph, pendiente, bien: p.vale === sirve ? 1 : 0 }),
+        tip: `Entre los dos patrones hay tres puntos de pH y ${String(tidy(mv4 - mv7)).replace('.', ',')} mV de diferencia. Esa es la pendiente de esta sonda, no la del catálogo.`,
+      };
+    },
+  },
+  pid: {
+    id: 'pid', card: 'pid', lv: 2,
+    make: (seed) => {
+      const out = vary(seed, [4, 6, 8]), set = vary(seed + 1, [20, 22, 24]), w = vary(seed + 3, [1500, 2000]);
+      const heat = warm(50000, 50, w, out);
+      // Lo que tardaría con la estufa a tope todo el rato: más rápido que eso no hay mando que lo haga, así que el plazo sale de ahí.
+      let floor = 0; for (let y = out; y < set - 0.5 && floor < 20000; floor++) y += heat(y, 1);
+      const mark = { settle: Math.round(Math.max(1200, floor * 1.45)), over: 0.6, err: 0.2, swing: 0.8 };
+      const loop = (g: Gains): Loop => ({ set, band: 0.5, dt: 1, secs: Math.round(mark.settle * 2.2), min: 0, max: 1, lag: 30, start: out, rate: heat });
+      const fits = (g: Gains) => { const r = control(loop(g), g); return r.settle <= mark.settle && r.over <= mark.over && r.err <= mark.err && r.swing <= mark.swing; };
+      const good = GAINS.map(([kp, ki]) => ({ kp, ki, kd: 0 })).find(fits) ?? { kp: 0.5, ki: 0.002, kd: 0 };
+      return {
+        trial: 'pid', card: 'pid', title: 'Las plántulas se hielan de noche',
+        text: `Fuera hay ${out} grados y el semillero del vivero tiene que estar a ${set}. La estufa da ${w} W como mucho, el recinto pierde 50 W por cada grado de diferencia y el sensor tarda medio minuto en enterarse de lo que pasa.`,
+        ask: `Ajusta el mando. Tiene que llegar a ${set} ± 0,5 en menos de ${Math.round(mark.settle / 60)} minutos, sin pasarse más de ${String(mark.over).replace('.', ',')} grados y sin acabar bailando.`,
+        slots: [
+          { id: 'kp', name: 'Kp, cuánto responde a lo que falta', unit: '', free: true, help: 'Con el mando de 0 a 1: con Kp = 1, un grado de menos enciende la estufa al tope' },
+          { id: 'ki', name: 'Ki, cuánto insiste mientras falte', unit: '', free: true, help: 'Lo que corrige el error que Kp solo no quita. Va multiplicado por los segundos que lleve faltando' },
+          { id: 'kd', name: 'Kd, cuánto frena al acercarse', unit: '', free: true, help: 'Empieza por cero: con un sensor lento, frenar de más marea el mando' },
+        ],
+        goals: [
+          { k: 'settle', max: mark.settle, unit: 's', name: 'Tarda demasiado en ponerse a temperatura' },
+          { k: 'over', max: mark.over, unit: '°C', name: 'Se pasa de largo' },
+          { k: 'err', max: mark.err, unit: '°C', name: 'Se queda corto para siempre' },
+          { k: 'swing', max: mark.swing, unit: '°C', name: 'Acaba subiendo y bajando sin parar' },
+        ],
+        key: good,
+        wire: () => [],
+        ctrl: { loop: (p) => loop({ kp: p.kp, ki: p.ki, kd: p.kd }), gains: (p) => ({ kp: p.kp, ki: p.ki, kd: p.kd }), unit: '°C' },
+        tip: 'Prueba primero solo con Kp y mira qué pasa: con poco se queda por debajo para siempre, y con mucho se pasa y baila. Ese error que no se va es lo que quita Ki, y basta con un número pequeñísimo, de milésimas.',
+      };
+    },
+  },
+  retardo: {
+    id: 'retardo', card: 'retardo', lv: 2,
+    make: (seed) => {
+      const from = vary(seed, [7.2, 7.4, 7.6]), set = vary(seed + 2, [5.8, 6]), lag = vary(seed + 5, [60, 90, 120]);
+      const loop = (): Loop => ({ set, band: 0.1, dt: 2, secs: 5400, min: 0, max: 1, lag, start: from, reverse: true, rate: dose(1000, 2.2, 0.00005) });
+      const mark = { settle: 2100, over: 0.15, err: 0.05, swing: 0.1 };
+      const fits = (g: Gains) => { const r = control(loop(), g); return r.settle <= mark.settle && r.over <= mark.over && r.err <= mark.err && r.swing <= mark.swing; };
+      const good = GAINS.map(([kp, ki]) => ({ kp, ki, kd: 0 })).find(fits) ?? { kp: 3, ki: 0.01, kd: 0 };
+      return {
+        trial: 'retardo', card: 'retardo', title: 'El pH del depósito se pasa de largo',
+        text: `Mil litros de solución a pH ${String(from).replace('.', ',')}, y la huerta los quiere a ${String(set).replace('.', ',')}. La bomba de corrector tarda ${lag} segundos en notarse en el sensor, y bajado no hay quien lo suba: solo sube solo, muy despacio.`,
+        ask: `Ajusta el mando para llegar a ${String(set).replace('.', ',')} ± 0,1 sin pasarte más de ${String(mark.over).replace('.', ',')}.`,
+        slots: [
+          { id: 'kp', name: 'Kp, cuánto responde a lo que sobra', unit: '', free: true, help: 'Con Kp = 1, un punto de pH de más abre la bomba del todo' },
+          { id: 'ki', name: 'Ki, cuánto insiste mientras sobre', unit: '', free: true, help: 'Cuidado: lo que eche de más mientras el sensor no se entera, ya no se recoge' },
+          { id: 'kd', name: 'Kd, cuánto frena al acercarse', unit: '', free: true, help: 'Empieza por cero' },
+        ],
+        goals: [
+          { k: 'over', max: mark.over, unit: 'pH', name: 'Se ha pasado de ácido, y eso no tiene vuelta' },
+          { k: 'settle', max: mark.settle, unit: 's', name: 'Tarda demasiado en dejarlo donde va' },
+          { k: 'err', max: mark.err, unit: 'pH', name: 'No llega a dejarlo donde va' },
+          { k: 'swing', max: mark.swing, unit: 'pH', name: 'No se queda quieto' },
+        ],
+        key: good,
+        wire: () => [],
+        ctrl: { loop: () => loop(), gains: (p) => ({ kp: p.kp, ki: p.ki, kd: p.kd }), unit: 'pH' },
+        tip: `Lo que eches durante esos ${lag} segundos no lo vas a ver hasta después, y para entonces ya está en el depósito. Con la integral, poquísimo: lo que no se nota aún, se sigue echando.`,
+      };
+    },
+  },
 };
 export const TRIALS = Object.keys(TRIAL);
 
@@ -414,11 +605,15 @@ export function pickTrial(seed: number, lv: number, recent: string[]): string {
   const q = l.length ? l : TRIALS.filter((t) => TRIAL[t].lv <= lv);
   return q[Math.floor(Math.abs(Math.sin(seed * 78.233) * 43758.5453) % q.length)];
 }
-/** Lo que mide el solucionador para una predicción. */
-export function reading(run: ReturnType<typeof solve>, s: Slot): number {
-  const f = run.flow[s.of!.part];
+/** Lo que marca el aparato en una pieza: la corriente, la tensión, la potencia, la temperatura de la unión o los picos de una simulación. */
+export function measure(run: ReturnType<typeof solve>, part: string, read: string, h = 0): number {
+  const f = run.flow[part];
   if (!f) return 0;
-  const v = s.of!.read === 'i' ? Math.abs(f.i) : s.of!.read === 'v' ? Math.abs(f.v) : s.of!.read === 'p' ? Math.abs(f.p) : f.t ?? 0;
-  return s.of!.h ? v * s.of!.h : v;
+  const v = read === 'i' ? Math.abs(f.i) : read === 'v' ? Math.abs(f.v) : read === 'p' ? Math.abs(f.p) : read === 'vp' ? f.vp ?? 0 : read === 'ip' ? f.ip ?? 0 : f.t ?? 0;
+  return h ? v * h : v;
 }
+/** Lo que sale de un lazo de control. */
+export const measureCtrl = (c: Control, read: string): number => (read === 'settle' ? c.settle : read === 'over' ? c.over : read === 'err' ? c.err : read === 'swing' ? c.swing : 0);
+/** Lo que mide el solucionador para una predicción. */
+export const reading = (run: ReturnType<typeof solve>, s: Slot) => measure(run, s.of!.part, s.of!.read, s.of!.h ?? 0);
 export { next };

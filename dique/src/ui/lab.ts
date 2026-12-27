@@ -1,6 +1,7 @@
 /** El cuaderno en pantalla: lo que se ha roto, lo que hay que decidir y lo que ha dicho el solucionador. Aquí no se corrige nada: eso es de `town/lab.ts`. */
 import { CARD, CARDS, TRIAL, type Case, type Slot } from '../town/book.ts';
 import { caseOf, level, master, options, type Lab, type Mark, type Open } from '../town/lab.ts';
+import { type Control } from '../town/control.ts';
 import { get, type City } from '../town/city.ts';
 import { button, esc } from './kit.ts';
 
@@ -14,6 +15,19 @@ export const typedOk = (t: string) => !!t && Number.isFinite(reads(t));
 /** El teclado: números de verdad, no un test de cuatro opciones. */
 const pad = (s: Slot, now: string) => `<div class="disp"><b>${esc(now || '—')}</b><span>${esc(s.unit)}</span></div>
 <div class="keys">${['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0'].map((k) => button('key', k, { v: k })).join('')}${button('del', '⌫', { title: 'Borrar' })}</div>`;
+
+/** La respuesta del lazo, dibujada: la raya de lo que se pedía, su margen, y lo que ha hecho de verdad. */
+function curve(c: Control, unit: string): string {
+  const lo = Math.min(c.set - c.band * 3, ...c.y), hi = Math.max(c.set + c.band * 3, ...c.y), k = hi - lo || 1;
+  const at = (v: number) => ((hi - v) / k) * 40;
+  const line = c.y.map((v, i) => `${((i / Math.max(1, c.y.length - 1)) * 100).toFixed(2)},${at(v).toFixed(2)}`).join(' ');
+  const mando = c.u.map((v, i) => `${((i / Math.max(1, c.u.length - 1)) * 100).toFixed(2)},${(40 - v * 6).toFixed(2)}`).join(' ');
+  const mins = Math.round((c.t.at(-1) ?? 0) / 60);
+  return `<svg class="curva" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+<rect x="0" y="${at(c.set + c.band).toFixed(2)}" width="100" height="${Math.max(0.6, (c.band * 2 * 40) / k).toFixed(2)}" class="banda"/>
+<polyline points="${mando}" class="mando"/><polyline points="${line}" class="dato"/></svg>
+<p class="small">De ${String(Math.round(lo * 10) / 10).replace('.', ',')} a ${String(Math.round(hi * 10) / 10).replace('.', ',')} ${esc(unit)} en ${mins} minutos. La franja es lo que se pedía; la línea de abajo, lo que manda a la estufa.</p>`;
+}
 
 /** Las fichas que ya sabes y las que te quedan. */
 export function shelf(l: Lab): string {
@@ -30,7 +44,7 @@ export function job(c: City, o: Open, ans: Record<string, number>, typed: Record
   const cs: Case = caseOf(o), l = o.lot ? get(c, o.lot) : undefined, d = CARD[cs.card];
   const row = (s: Slot) => {
     const head2 = `<h4>${esc(s.name)}${s.unit ? ` <small>(${esc(s.unit)})</small>` : ''}</h4>${s.help && !mark ? `<p class="small">${esc(s.help)}</p>` : ''}`;
-    if (!s.of) return `${head2}<div class="opts">${options(s).map((q) => button('pin', esc(q.name), { v: `${s.id}:${q.v}`, on: ans[s.id] === q.v })).join('')}</div>`;
+    if (!s.of && !s.free) return `${head2}<div class="opts">${options(s).map((q) => button('pin', esc(q.name), { v: `${s.id}:${q.v}`, on: ans[s.id] === q.v })).join('')}</div>`;
     const now = typed[s.id] ?? '';
     return `${head2}${s.id === typing ? pad(s, now) : `<div class="opts">${button('type', `${esc(now || 'Escribir')} ${esc(now ? s.unit : '')}`.trim(), { v: s.id, on: !!now })}</div>`}`;
   };
@@ -38,7 +52,7 @@ export function job(c: City, o: Open, ans: Record<string, number>, typed: Record
   return `${head(cs.title, l ? 'Está parado hasta que lo arregles' : `Práctica: ${d.name.toLowerCase()}`)}
 ${part('', `<p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>`)}
 ${part('', cs.slots.map(row).join(''))}
-${mark ? part(mark.status === 'bien' ? 'Funciona' : mark.status === 'falta' ? 'Faltan datos' : 'No sale', `<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join('') || '<li>Todo dentro de sus límites</li>'}</ul>${mark.status === 'bien' ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : ''}`) : ''}
+${mark ? part(mark.status === 'bien' ? 'Funciona' : mark.status === 'falta' ? 'Faltan datos' : 'No sale', `${mark.ctrl ? curve(mark.ctrl, cs.ctrl?.unit ?? '') : ''}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join('') || '<li>Todo dentro de sus límites</li>'}</ul>${mark.status === 'bien' ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : ''}`) : ''}
 ${part('', `${button('check', said ? 'Comprobar' : 'Faltan datos', { kind: 'main', off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button('tip', 'Dame una pista', {})}`)}`;
 }
 

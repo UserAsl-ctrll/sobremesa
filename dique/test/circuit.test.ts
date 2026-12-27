@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cable, energy, solve, type Part } from '../src/town/circuit.ts';
+import { cable, energy, run, solve, type Part } from '../src/town/circuit.ts';
 
 const near = (a: number, b: number, tol: number, m = '') => assert.ok(Math.abs(a - b) < tol, `${m}: ${a} ≠ ${b}`);
 const src = (v: number, extra: Partial<Part> = {}): Part => ({ id: 'bat', kind: 'src', a: 1, b: 0, v, r: 0.001, ...extra });
@@ -79,4 +79,38 @@ test('nada se resuelve a la ligera: un circuito suelto no rompe el solucionador'
   const r = solve([{ id: 'r', kind: 'res', a: 1, b: 2, r: 10 }]);
   assert.ok(Number.isFinite(r.node[1]) && Number.isFinite(r.flow.r.i));
   near(r.flow.r.i, 0, 1e-6);
+});
+
+// ---------------------------------------------------------------- En el tiempo
+test('un condensador se carga por su constante de tiempo', () => {
+  const l: Part[] = [src(12), { id: 'r', kind: 'res', a: 1, b: 2, r: 1000 }, { id: 'c', kind: 'cap', a: 2, b: 0, cap: 100e-6 }];
+  // τ = R · C = 0,1 s. Al llegar a τ, el condensador tiene el 63,2 % de la tensión.
+  near(run(l, 1e-4, 1000).flow.c.v, 12 * 0.632, 0.15, 'a una constante de tiempo');
+  near(run(l, 1e-4, 5000).flow.c.v, 12, 0.1, 'a las cinco, está cargado');
+  near(run(l, 1e-4, 5000).flow.r.i, 0, 0.01, 'y ya no pasa corriente');
+  near(solve(l).flow.r.i, 0, 1e-6, 'en reposo, un condensador no deja pasar');
+});
+test('una bobina tarda en coger corriente', () => {
+  const l: Part[] = [src(12), { id: 'bob', kind: 'ind', a: 1, b: 2, ind: 0.1 }, { id: 'r', kind: 'res', a: 2, b: 0, r: 180 }];
+  // τ = L / R = 0,56 ms, y acaba en 12 / 180 amperios.
+  near(run(l, 1e-5, 56).flow.bob.i, 0.0667 * 0.632, 0.004, 'a una constante de tiempo');
+  near(run(l, 1e-5, 400).flow.bob.i, 0.0667, 0.002, 'al final, lo que diga Ohm');
+});
+test('cortar una bobina sin diodo mata el MOSFET, y con diodo no pasa nada', () => {
+  const coil = (diode: boolean): Part[] => [
+    src(12, { r: 0.01 }),
+    { id: 'bob', kind: 'ind', a: 1, b: 2, ind: 0.1 },
+    { id: 'rb', kind: 'res', a: 2, b: 3, r: 180 },
+    { id: 'm', kind: 'mosfet', a: 3, b: 0, r: 0.022, on: true, imax: 40, vmax: 55 },
+    ...(diode ? [{ id: 'd', kind: 'diode' as const, a: 3, b: 1, vf: 0.7, r: 0.1, imax: 1 }] : []),
+  ];
+  const corta = (t: number, l: Part[]) => (t > 1e-3 ? l.map((p) => (p.id === 'm' ? { ...p, on: false } : p)) : l);
+  const sin = run(coil(false), 1e-5, 200, 25, corta);
+  assert.equal(sin.ok, false);
+  assert.ok(sin.fault.some((f) => f.card === 'bobina'), sin.fault.map((f) => f.text).join(' | '));
+  near(sin.flow.m.vp!, 55, 0.5, 'se queda en su tensión de ruptura, que es donde se rompe');
+  const con = run(coil(true), 1e-5, 200, 25, corta);
+  assert.ok(con.ok, con.fault.map((f) => f.text).join(' | '));
+  near(con.flow.m.vp!, 12.8, 0.6, 'con el diodo, poco más de lo que da la fuente');
+  assert.ok(con.flow.d.ip! > 0.05, 'y por el diodo pasa la corriente que llevaba la bobina');
 });

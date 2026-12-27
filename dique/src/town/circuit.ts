@@ -5,7 +5,7 @@
  */
 
 /** Lo que puede haber en un circuito. `src` es una fuente cualquiera; `battery` y `panel` traen además su propia forma de dar corriente. */
-export type Kind = 'src' | 'battery' | 'panel' | 'res' | 'load' | 'wire' | 'fuse' | 'switch' | 'diode' | 'led' | 'mosfet';
+export type Kind = 'src' | 'battery' | 'panel' | 'res' | 'load' | 'wire' | 'fuse' | 'switch' | 'diode' | 'led' | 'mosfet' | 'cap' | 'ind';
 
 /** Una pieza entre dos nodos. La corriente que se calcula es la que va de `a` a `b`. */
 export interface Part {
@@ -35,6 +35,9 @@ export interface Part {
   voc?: number;
   /** Un interruptor cerrado deja pasar; abierto, no. */
   on?: boolean;
+  /** Capacidad en faradios y inductancia en henrios. En continua, un condensador no deja pasar y una bobina es un cable. */
+  cap?: number;
+  ind?: number;
   /** Lo que cuesta, para las pruebas que piden la solución más barata. */
   cost?: number;
 }
@@ -45,6 +48,9 @@ export interface Flow {
   i: number;
   p: number;
   t?: number;
+  /** En una simulación en el tiempo, lo más alto que llegó a marcar: el pico de tensión y el de corriente. */
+  vp?: number;
+  ip?: number;
 }
 /** Una avería, con el valor medido, el límite del catálogo y el concepto que explica por qué. */
 export interface Fault {
@@ -71,10 +77,19 @@ export const RHO = 0.0175;
 export const cable = (m: number, mm2: number) => (RHO * m * 2) / mm2;
 /** Un conductor nunca es perfecto, y una resistencia de cero amperios no existe: estos son los mínimos con los que se trabaja. */
 const ON = 0.004, OFF = 1e9, GMIN = 1e-12;
+/** Un paso de simulación en el tiempo: cuánto dura y qué llevaba cada condensador y cada bobina al empezarlo. */
+export interface Step {
+  dt: number;
+  /** Por pieza: los voltios que tenía el condensador, o los amperios que llevaba la bobina. */
+  was: Record<string, number>;
+}
 
 const res = (p: Part): number => {
   if (p.kind === 'load' || p.kind === 'res') return p.r ?? (p.vn && p.w ? (p.vn * p.vn) / p.w : 1);
   if (p.kind === 'switch' || p.kind === 'mosfet') return p.on === false ? OFF : p.r ?? ON;
+  // Sin paso de tiempo, en reposo: el condensador no deja pasar y la bobina es un cable con su propia resistencia.
+  if (p.kind === 'cap') return OFF;
+  if (p.kind === 'ind') return p.r ?? ON;
   return p.r ?? ON;
 };
 
@@ -108,7 +123,7 @@ function gauss(A: number[][], b: number[]): number[] | null {
  * igual que en una batería de verdad. Los diodos y los LED se encienden y se apagan hasta que todos están de acuerdo.
  * `amb` es la temperatura del aire, en grados.
  */
-export function solve(parts: Part[], amb = 25): Run {
+export function solve(parts: Part[], amb = 25, step?: Step): Run {
   const n = Math.max(0, ...parts.flatMap((p) => [p.a, p.b])) + 1;
   const open = new Set<string>();
   let node: number[] = new Array<number>(n).fill(0);
@@ -128,6 +143,18 @@ export function solve(parts: Part[], amb = 25): Run {
         const voc = p.voc ?? 22, isc = p.isc ?? 5, v = node[p.a] - node[p.b];
         if (v >= voc * 0.98) { const g = 1 / 0.2; link(p.a, p.b, g); feed(p.a, p.b, voc * g); } else feed(p.a, p.b, isc);
         continue;
+      }
+      if (step && (p.kind === 'cap' || p.kind === 'ind')) {
+        // Un paso hacia atrás en el tiempo: el condensador es una fuente de lo que tenía con una resistencia dt/C, y la bobina, la corriente que llevaba con una conductancia dt/L.
+        const was = step.was[p.id] ?? 0;
+        if (p.kind === 'cap') { const g = (p.cap ?? 1e-6) / step.dt; link(p.a, p.b, g); feed(p.a, p.b, was * g); }
+        else { const g = step.dt / (p.ind ?? 1e-3); link(p.a, p.b, g); feed(p.a, p.b, -was); }
+        continue;
+      }
+      if ((p.kind === 'mosfet' || p.kind === 'switch') && p.on === false && p.vmax) {
+        // Abierto, pero no infinito: pasada su tensión de ruptura, un MOSFET entra en avalancha y conduce. Es lo que lo mata cuando se corta una bobina sin diodo.
+        const v = node[p.a] - node[p.b];
+        if (Math.abs(v) > p.vmax) { const g = 1; link(p.a, p.b, g); feed(p.a, p.b, Math.sign(v) * p.vmax * g); continue; }
       }
       if (p.kind === 'diode' || p.kind === 'led') {
         const vf = p.vf ?? 0.7, r = p.r ?? 2, v = node[p.a] - node[p.b];
@@ -154,6 +181,9 @@ export function solve(parts: Part[], amb = 25): Run {
       else if (p.kind === 'src' || p.kind === 'battery') i = ((p.v ?? 0) - v) / (p.r ?? 0.05);
       else if (p.kind === 'panel') i = v >= (p.voc ?? 22) * 0.98 ? ((p.voc ?? 22) - v) / 0.2 : p.isc ?? 5;
       else if (p.kind === 'diode' || p.kind === 'led') i = v > (p.vf ?? 0.7) - 0.05 ? (v - (p.vf ?? 0.7)) / (p.r ?? 2) : 0;
+      else if (step && p.kind === 'cap') i = ((v - (step.was[p.id] ?? 0)) * (p.cap ?? 1e-6)) / step.dt;
+      else if (step && p.kind === 'ind') i = (step.was[p.id] ?? 0) + (v * step.dt) / (p.ind ?? 1e-3);
+      else if ((p.kind === 'mosfet' || p.kind === 'switch') && p.on === false && p.vmax && Math.abs(v) >= p.vmax * 0.999) i = v - Math.sign(v) * p.vmax;
       else i = v / res(p);
       const p_ = p.kind === 'src' || p.kind === 'battery' || p.kind === 'panel' ? v * i : Math.abs(v * i);
       flow[p.id] = { v, i, p: p_, ...(p.rth ? { t: amb + Math.abs(p_) * p.rth } : {}) };
@@ -166,19 +196,44 @@ export function solve(parts: Part[], amb = 25): Run {
     if (p.kind !== 'fuse' || open.has(p.id) || !p.imax) continue;
     if (Math.abs(flow[p.id].i) > p.imax) {
       const blown = { part: p.id, text: 'El fusible se funde y corta el paso', got: Math.abs(flow[p.id].i), limit: p.imax, unit: 'A', card: 'fusible', fatal: true };
-      const after = solve(parts.map((q) => (q.id === p.id ? { ...q, kind: 'switch' as const, on: false } : q)), amb);
+      const after = solve(parts.map((q) => (q.id === p.id ? { ...q, kind: 'switch' as const, on: false } : q)), amb, step);
       return { ...after, fault: [blown, ...after.fault], ok: false };
     }
   }
 
   for (const p of parts) {
     const f = flow[p.id], i = Math.abs(f.i);
+    if ((p.kind === 'mosfet' || p.kind === 'switch') && p.on === false && p.vmax && Math.abs(f.v) >= p.vmax * 0.999) fault.push({ part: p.id, text: 'Al cortar, la tensión se dispara y entra en avalancha: así es como se muere', got: Math.abs(f.v), limit: p.vmax, unit: 'V', card: 'bobina', fatal: true });
     if (p.imax && i > p.imax * 1.001) fault.push({ part: p.id, text: p.kind === 'wire' ? 'Pasa más corriente de la que aguanta el cable: se calienta' : 'Pasa más corriente de la que aguanta', got: i, limit: p.imax, unit: 'A', card: p.kind === 'wire' ? 'cable' : 'potencia', fatal: true });
     if (p.pmax && Math.abs(f.p) > p.pmax * 1.001) fault.push({ part: p.id, text: 'Disipa más potencia de la que aguanta y se quema', got: Math.abs(f.p), limit: p.pmax, unit: 'W', card: 'potencia', fatal: true });
     if (p.vmax && Math.abs(f.v) > p.vmax * 1.001) fault.push({ part: p.id, text: 'Le llega más tensión de la que aguanta', got: Math.abs(f.v), limit: p.vmax, unit: 'V', card: 'ohm', fatal: true });
     if (p.tjmax && f.t && f.t > p.tjmax * 1.001) fault.push({ part: p.id, text: 'La unión pasa de su temperatura máxima: hace falta disipador', got: f.t, limit: p.tjmax, unit: '°C', card: 'termica', fatal: true });
   }
   return { node, flow, fault, ok: !fault.some((q) => q.fatal) };
+}
+
+/**
+ * Lo mismo, paso a paso en el tiempo. `change` puede cambiar las piezas en un instante dado -abrir un interruptor, por ejemplo- y devuelve la lista nueva.
+ * De cada pieza se guarda lo último que marcó y el pico al que llegó, y las averías se van juntando sin repetirse: lo que se quema en un instante, quemado queda.
+ */
+export function run(parts: Part[], dt: number, steps: number, amb = 25, change?: (t: number, l: Part[]) => Part[] | void): Run {
+  const was: Record<string, number> = {}, peak: Record<string, { v: number; i: number }> = {}, fault: Fault[] = [];
+  let list = parts, last: Run = solve(list, amb);
+  for (const p of list) was[p.id] = p.kind === 'cap' ? 0 : p.kind === 'ind' ? 0 : 0;
+  for (let k = 0; k < steps; k++) {
+    const next = change?.(k * dt, list); if (next) list = next;
+    last = solve(list, amb, { dt, was });
+    for (const p of list) {
+      const f = last.flow[p.id]; if (!f) continue;
+      const q = (peak[p.id] ??= { v: 0, i: 0 });
+      q.v = Math.max(q.v, Math.abs(f.v)); q.i = Math.max(q.i, Math.abs(f.i));
+      if (p.kind === 'cap') was[p.id] = f.v; else if (p.kind === 'ind') was[p.id] = f.i;
+    }
+    for (const f of last.fault) if (!fault.some((o) => o.part === f.part && o.card === f.card)) fault.push(f);
+  }
+  const flow: Record<string, Flow> = {};
+  for (const id of Object.keys(last.flow)) flow[id] = { ...last.flow[id], vp: peak[id]?.v ?? 0, ip: peak[id]?.i ?? 0 };
+  return { node: last.node, flow, fault, ok: !fault.some((f) => f.fatal) };
 }
 
 /** La energía que gasta una pieza en unas horas, en vatios hora. */
