@@ -87,6 +87,11 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 #town .opts button { flex: 1 0 auto; min-width: 74px; min-height: 46px; padding: 0 10px; background: #fffaf0; font-size: 15px; }
 #town .opts button.on { background: #f4a81d; border-color: var(--k); }
 #town .ask2 { margin-top: 8px; }
+#town .disp { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; margin: 2px 0 6px; padding: 8px 14px; min-height: 52px; background: #fffaf0; border: 2px solid var(--k); border-radius: 12px; }
+#town .disp b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#town .disp span { font-size: 15px; font-weight: 700; opacity: .7; }
+#town .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+#town .keys button { min-height: 48px; font-size: 19px; font-weight: 800; background: #fffaf0; }
 #town .ask2 b { font-size: 16px; line-height: 1.3; }
 #town .small { font-size: 13px; line-height: 1.35; opacity: .85; }
 #town .why { list-style: none; padding: 0; }

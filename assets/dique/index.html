@@ -96,6 +96,11 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 #town .opts button { flex: 1 0 auto; min-width: 74px; min-height: 46px; padding: 0 10px; background: #fffaf0; font-size: 15px; }
 #town .opts button.on { background: #f4a81d; border-color: var(--k); }
 #town .ask2 { margin-top: 8px; }
+#town .disp { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; margin: 2px 0 6px; padding: 8px 14px; min-height: 52px; background: #fffaf0; border: 2px solid var(--k); border-radius: 12px; }
+#town .disp b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#town .disp span { font-size: 15px; font-weight: 700; opacity: .7; }
+#town .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+#town .keys button { min-height: 48px; font-size: 19px; font-weight: 800; background: #fffaf0; }
 #town .ask2 b { font-size: 16px; line-height: 1.3; }
 #town .small { font-size: 13px; line-height: 1.35; opacity: .85; }
 #town .why { list-style: none; padding: 0; }
@@ -585,7 +590,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           ask: "Elige la resistencia de abajo para que al aparato no le lleguen más de 3,3 V, y di qué tensión le llegará.",
           slots: [
             { id: "r", name: "Resistencia de abajo", unit: "Ω", opts: opt([1e3, 2200, 3300, 4700, 1e4], ohms), help: "V₂ = 12 · R₂ / (R₁ + R₂)" },
-            { id: "v", name: "Tensión que le llegará", unit: "V", of: { part: "baja", read: "v" }, tol: 0.08 }
+            { id: "v", name: "Tensión que le llegará", unit: "V", of: { part: "baja", read: "v" }, tol: 0.05 }
           ],
           goals: [{ k: "v", part: "baja", max, name: `La señal no puede pasar de ${max} V` }, { k: "safe" }],
           key: { r: top <= 15e3 ? 3300 : 4700 },
@@ -669,7 +674,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           title: "La noche del consultorio",
           text: `El consultorio deja encendidos ${w} W durante las ${h} horas de noche, y las baterías guardan 600 Wh de los que se pueden usar 480.`,
           ask: "Di cuántos vatios hora se van a gastar esta noche.",
-          slots: [{ id: "e", name: "Energía de la noche", unit: "Wh", of: { part: "luces", read: "p", h }, tol: 0.06, help: "E = P · t" }],
+          slots: [{ id: "e", name: "Energía de la noche", unit: "Wh", of: { part: "luces", read: "p", h }, tol: 0.05, help: "E = P · t" }],
           goals: [{ k: "safe" }],
           key: {},
           wire: () => [{ id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.02 }, { id: "luces", kind: "load", a: 1, b: 0, vn: 12.6, w }],
@@ -693,7 +698,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           ask: "Elige los amperios hora del banco que aguanten la noche entera.",
           slots: [
             { id: "ah", name: "Capacidad del banco", unit: "Ah", opts: opt([20, 50, 100, 150, 200, 300], (v2) => `${v2} Ah`), help: `Lo que guarda es 12,8 · Ah, y de eso solo se usa el ${dod * 100} %` },
-            { id: "e", name: "Energía que hace falta", unit: "Wh", of: { part: "casa", read: "p", h }, tol: 0.06 }
+            { id: "e", name: "Energía que hace falta", unit: "Wh", of: { part: "casa", read: "p", h }, tol: 0.05 }
           ],
           goals: [{ k: "e", part: "casa", h, room: { slot: "ah", k: 12.8 * dod }, name: "La energía de la noche tiene que caber en el banco" }, { k: "safe" }],
           key: { ah: [20, 50, 100, 150, 200, 300].find((a) => 12.8 * a * dod >= w * h) },
@@ -770,7 +775,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           ask: "Elige la resistencia que lo deja en su corriente, y di qué corriente pasará.",
           slots: [
             { id: "r", name: "Resistencia en serie", unit: "Ω", opts: opt([100, 220, 470, 1e3, 2200, 4700], ohms), help: `R = (${v2} − ${vf}) / corriente` },
-            { id: "i", name: "Corriente por el LED", unit: "A", of: { part: "led", read: "i" }, tol: 0.15 }
+            { id: "i", name: "Corriente por el LED", unit: "mA", scale: 1e-3, of: { part: "led", read: "i" }, tol: 0.06 }
           ],
           goals: [{ k: "i", part: "led", min: ma / 1e3 * 0.6, max: ma / 1e3 * 1.4, name: `Por el LED tienen que pasar unos ${ma} mA` }, { k: "safe" }],
           key: { r: [100, 220, 470, 1e3, 2200, 4700].reduce((a, b) => Math.abs(b - (v2 - vf) / (ma / 1e3)) < Math.abs(a - (v2 - vf) / (ma / 1e3)) ? b : a) },
@@ -798,7 +803,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           ask: "Elige el MOSFET y di qué potencia va a disipar al conducir.",
           slots: [
             { id: "rds", name: "MOSFET por su Rds(on)", unit: "Ω", opts: opt([0.1, 0.05, 0.022, 6e-3], (v2) => `${dec(v2 * 1e3, 1)} mΩ`), help: "P = I² · Rds(on), y aquí solo se enfría con el aire" },
-            { id: "p", name: "Potencia que disipará", unit: "W", of: { part: "m", read: "p" }, tol: 0.15 }
+            { id: "p", name: "Potencia que disipará", unit: "W", of: { part: "m", read: "p" }, tol: 0.08 }
           ],
           goals: [{ k: "safe" }],
           key: { rds: i * i * 0.022 * 62 + 25 < 125 ? 0.022 : 6e-3 },
@@ -826,7 +831,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           ask: "Elige el disipador. La resistencia térmica del conjunto baja a lo que diga el que pongas.",
           slots: [
             { id: "rth", name: "Resistencia térmica con disipador", unit: "°C/W", opts: opt([62, 20, 8, 3], (v2) => `${v2} °C/W${v2 === 62 ? " (sin disipador)" : ""}`), help: "Tj = 40 + P · Rth" },
-            { id: "t", name: "Temperatura de la unión", unit: "°C", of: { part: "m", read: "t" }, tol: 0.12 }
+            { id: "t", name: "Temperatura de la unión", unit: "°C", of: { part: "m", read: "t" }, tol: 0.06 }
           ],
           goals: [{ k: "safe" }],
           key: { rth: [20, 8, 3].find((r) => 40 + i * i * 0.022 * r < 125) },
@@ -880,23 +885,6 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     const v2 = s.of.read === "i" ? Math.abs(f.i) : s.of.read === "v" ? Math.abs(f.v) : s.of.read === "p" ? Math.abs(f.p) : (_a2 = f.t) != null ? _a2 : 0;
     return s.of.h ? v2 * s.of.h : v2;
   }
-  function guesses(truth, seed) {
-    const l = [truth, truth * 2, truth / 2, truth * 10, truth / 10];
-    const seen2 = /* @__PURE__ */ new Set(), out2 = [];
-    for (const v2 of l) {
-      const t = tidy(v2);
-      if (!seen2.has(t) && t > 0) {
-        seen2.add(t);
-        out2.push(t);
-      }
-    }
-    const q = out2.slice(0, 4);
-    for (let i = q.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.abs(Math.sin((seed + i) * 45.1) * 43758.5453) % (i + 1));
-      [q[i], q[j]] = [q[j], q[i]];
-    }
-    return q.map((v2) => ({ v: v2, name: String(v2).replace(".", ",") }));
-  }
 
   // src/town/lab.ts
   var SABE = 3;
@@ -909,17 +897,16 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var level = (l) => learned(l).filter((k) => CARD[k].lv === 0).length >= 4 ? 1 : 0;
   var caseOf = (o) => TRIAL[o.trial].make(o.seed);
   var n2 = (v2, unit2) => `${String(tidy(v2)).replace(".", ",")} ${unit2}`.trim();
-  function options(cs, s, pick3 = {}) {
-    if (s.opts) return s.opts;
-    const run = solve(cs.wire({ ...cs.key, ...pick3 }));
-    return guesses(reading(run, s), cs.trial.length + s.id.length);
-  }
+  var options = (s) => {
+    var _a2;
+    return (_a2 = s.opts) != null ? _a2 : [];
+  };
   var limit = (g, pick3) => {
     var _a2, _b2;
     return g.k === "e" && g.room ? ((_a2 = pick3[g.room.slot]) != null ? _a2 : 0) * g.room.k : (_b2 = g.k === "e" ? g.max : void 0) != null ? _b2 : 0;
   };
   function grade(cs, pick3) {
-    var _a2;
+    var _a2, _b2;
     const miss = cs.slots.filter((s) => !Number.isFinite(pick3[s.id]));
     if (miss.length) return { status: "falta", why: miss.map((s) => `Falta por decidir: ${s.name.toLowerCase()}`), run: null, parts: [] };
     const parts = cs.wire(pick3), run = solve(parts), why = [];
@@ -943,8 +930,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
     for (const s of cs.slots) {
       if (!s.of) continue;
-      const real = reading(run, s), said = pick3[s.id], tol = (_a2 = s.tol) != null ? _a2 : 0.05;
-      if (Math.abs(said - real) > Math.max(real * tol, 1e-9)) why.push(`${s.name}: dijiste ${n2(said, s.unit)} y salen ${n2(real, s.unit)}`);
+      const real = reading(run, s), said = pick3[s.id], tol = (_a2 = s.tol) != null ? _a2 : 0.05, k = (_b2 = s.scale) != null ? _b2 : 1;
+      if (Math.abs(said - real) > Math.max(Math.abs(real) * tol, 1e-9)) why.push(`${s.name}: dijiste ${n2(said / k, s.unit)} y salen ${n2(real / k, s.unit)}`);
     }
     return { status: why.length ? "mal" : "bien", why, run, parts };
   }
@@ -5343,6 +5330,10 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   // src/ui/lab.ts
   var head2 = (t, sub) => `<header><div><h2>${esc(t)}</h2><p>${esc(sub)}</p></div>${button("close", "✕", { title: "Cerrar" })}</header>`;
   var part3 = (title, body) => `<section>${title ? `<h3>${esc(title)}</h3>` : ""}${body}</section>`;
+  var reads = (t) => Number((t || "").replace(",", "."));
+  var typedOk = (t) => !!t && Number.isFinite(reads(t));
+  var pad = (s, now) => `<div class="disp"><b>${esc(now || "—")}</b><span>${esc(s.unit)}</span></div>
+<div class="keys">${["7", "8", "9", "4", "5", "6", "1", "2", "3", ",", "0"].map((k) => button("key", k, { v: k })).join("")}${button("del", "⌫", { title: "Borrar" })}</div>`;
   function shelf(l) {
     const lv = level(l), got = CARDS.filter((k) => master(l, k));
     const rows2 = CARDS.filter((k) => CARD[k].lv <= lv || master(l, k)).map((k) => {
@@ -5352,23 +5343,26 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     });
     return part3(`Lo que sabes: ${got.length} de ${CARDS.length}`, `<ul class="fichas">${rows2.join("")}</ul>${lv === 0 ? '<p class="small">Con cuatro fichas del nivel 0 se abre el nivel 1.</p>' : ""}`);
   }
-  function job(c, o, ans, mark) {
+  function job(c, o, ans, typed, typing, mark) {
     const cs = caseOf(o), l = o.lot ? get(c, o.lot) : void 0, d = CARD[cs.card];
     const row = (s) => {
-      const l2 = options(cs, s, ans);
-      return `<h4>${esc(s.name)}${s.unit ? ` <small>(${esc(s.unit)})</small>` : ""}</h4>${s.help && !mark ? `<p class="small">${esc(s.help)}</p>` : ""}<div class="opts">${l2.map((q) => button("pin", `${esc(q.name)}`, { v: `${s.id}:${q.v}`, on: ans[s.id] === q.v })).join("")}</div>`;
+      var _a2;
+      const head22 = `<h4>${esc(s.name)}${s.unit ? ` <small>(${esc(s.unit)})</small>` : ""}</h4>${s.help && !mark ? `<p class="small">${esc(s.help)}</p>` : ""}`;
+      if (!s.of) return `${head22}<div class="opts">${options(s).map((q) => button("pin", esc(q.name), { v: `${s.id}:${q.v}`, on: ans[s.id] === q.v })).join("")}</div>`;
+      const now = (_a2 = typed[s.id]) != null ? _a2 : "";
+      return `${head22}${s.id === typing ? pad(s, now) : `<div class="opts">${button("type", `${esc(now || "Escribir")} ${esc(now ? s.unit : "")}`.trim(), { v: s.id, on: !!now })}</div>`}`;
     };
     const said = cs.slots.every((s) => Number.isFinite(ans[s.id]));
     return `${head2(cs.title, l ? "Está parado hasta que lo arregles" : `Práctica: ${d.name.toLowerCase()}`)}
 ${part3("", `<p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>`)}
 ${part3("", cs.slots.map(row).join(""))}
 ${mark ? part3(mark.status === "bien" ? "Funciona" : mark.status === "falta" ? "Faltan datos" : "No sale", `<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join("") || "<li>Todo dentro de sus límites</li>"}</ul>${mark.status === "bien" ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : ""}`) : ""}
-${part3("", `${button("check", said ? "Comprobar" : "Faltan datos por elegir", { kind: "main", off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button("tip", "Dame una pista", {})}`)}`;
+${part3("", `${button("check", said ? "Comprobar" : "Faltan datos", { kind: "main", off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button("tip", "Dame una pista", {})}`)}`;
   }
   function lab(c) {
     const l = c.lab, hurt = l.open.filter((o) => o.lot);
     return `${head2("Cuaderno", `Electricidad, nivel ${level(l)}`)}
-${hurt.length ? part3("Parado ahora mismo", hurt.map((o) => `${button("lab", `<b>${esc(caseOf(o).title)}</b><small>${esc(TRIAL[o.trial].card === "cable" ? "Toca arreglarlo" : CARD[TRIAL[o.trial].card].name)}</small>`, { v: String(l.open.indexOf(o)), kind: "main" })}`).join("")) : part3("", "<p>No hay nada roto. Se aprende igual: pide un problema y resuélvelo antes de que haga falta.</p>")}
+${hurt.length ? part3("Parado ahora mismo", hurt.map((o) => button("lab", `<b>${esc(caseOf(o).title)}</b><small>${esc(CARD[TRIAL[o.trial].card].name)}</small>`, { v: String(l.open.indexOf(o)), kind: "main" })).join("")) : part3("", "<p>No hay nada roto. Se aprende igual: pide un problema y resuélvelo antes de que haga falta.</p>")}
 ${part3("", button("train", "Un problema para practicar", hurt.length ? {} : { kind: "main" }))}
 ${shelf(l)}`;
   }
@@ -5412,6 +5406,8 @@ ${shelf(l)}`;
       __publicField(this, "ans", {});
       __publicField(this, "mark", null);
       __publicField(this, "learnt", "");
+      __publicField(this, "typed", {});
+      __publicField(this, "typing", "");
       __publicField(this, "saved");
       __publicField(this, "past", "");
       __publicField(this, "old", false);
@@ -5611,13 +5607,26 @@ ${shelf(l)}`;
           this.shut();
           this.panel = "lab";
           this.task = this.c.lab.open[i] ? i : -1;
-          this.ans = {};
-          this.mark = null;
+          this.fresh2();
         },
         pin: (v2) => {
           const [k, n] = v2.split(":");
           this.ans[k] = +n;
           this.mark = null;
+        },
+        type: (v2) => {
+          this.typing = v2;
+          this.mark = null;
+        },
+        key: (v2) => {
+          var _a2;
+          const k = this.typing, t = ((_a2 = this.typed[k]) != null ? _a2 : "") + v2;
+          if (k && t.length < 8 && !(v2 === "," && t.split(",").length > 2)) this.put(k, t);
+        },
+        del: () => {
+          var _a2;
+          const k = this.typing;
+          if (k) this.put(k, ((_a2 = this.typed[k]) != null ? _a2 : "").slice(0, -1));
         },
         tip: () => {
           const o = this.c.lab.open[this.task];
@@ -5631,8 +5640,7 @@ ${shelf(l)}`;
           this.shut();
           this.panel = "lab";
           this.task = this.c.lab.open.length - 1;
-          this.ans = {};
-          this.mark = null;
+          this.fresh2();
         },
         check: () => {
           const o = this.c.lab.open[this.task];
@@ -5644,7 +5652,7 @@ ${shelf(l)}`;
             this.learnt = card;
             this.task = -1;
             this.mark = null;
-            this.ans = {};
+            this.fresh2();
           }
         },
         decide: () => {
@@ -5724,6 +5732,24 @@ ${shelf(l)}`;
       play("tap");
       (_b2 = (_a2 = this.does)[a]) == null ? void 0 : _b2.call(_a2, v2);
       this.draw();
+    }
+    /** Deja el cuaderno en blanco y pone el teclado en la primera medida que se pida. */
+    fresh2() {
+      var _a2, _b2;
+      this.ans = {};
+      this.typed = {};
+      this.mark = null;
+      const o = this.c.lab.open[this.task];
+      this.typing = o ? (_b2 = (_a2 = caseOf(o).slots.find((s) => s.of)) == null ? void 0 : _a2.id) != null ? _b2 : "" : "";
+    }
+    /** Lo tecleado se guarda tal cual, con su coma, y se manda en unidades del sistema. */
+    put(k, t) {
+      var _a2;
+      const o = this.c.lab.open[this.task], s = o && caseOf(o).slots.find((q) => q.id === k);
+      this.typed[k] = t;
+      this.mark = null;
+      if (s && typedOk(t)) this.ans[k] = reads(t) * ((_a2 = s.scale) != null ? _a2 : 1);
+      else delete this.ans[k];
     }
     /** Brings a place to the piece of map that the panel leaves in sight. */
     show(x, y) {
@@ -6098,7 +6124,7 @@ ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butt
       if (this.panel === "who" && !p) this.panel = "";
       const f = { "": () => "", store: () => store(c), work: () => work2(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l), who: () => person(c, p, this.follow === p.id), lab: () => {
         const o = c.lab.open[this.task];
-        return o ? job(c, o, this.ans, this.mark) : lab(c);
+        return o ? job(c, o, this.ans, this.typed, this.typing, this.mark) : lab(c);
       } }[this.panel]();
       return f ? `<div class="sheet"><div class="scroll">${f}</div></div>` : "";
     }

@@ -76,6 +76,23 @@ async function play([w, h, d]) {
   if (await at('c.lots[0].off')) no('resolverlo no arregla la avería');
   await check('ficha');
   await p.tap('.veil [data-a=close]');
+  // Las medidas se escriben con el teclado, no se eligen de una lista. Lo que sale mal dice el número de verdad.
+  await at("(c.lab.open = [{ trial: 'ohm', seed: 3, tries: 0, tip: false, lot: 0, day: 0 }], t.act('lab', '0'))");
+  await check('teclado');
+  if (!(await p.$('#town .keys'))) no('no hay con qué escribir el número');
+  await p.tap('#town .keys [data-v="9"]');
+  if ((await at('t.typed.i')) !== '9') no('no se escribe');
+  await p.tap('[data-a=check]');
+  const dice = /salen ([\d,]+) A/.exec(await p.textContent('#t-side'));
+  if (!dice) no(`no dice qué corriente sale: ${(await p.textContent('#t-side')).slice(0, 120)}`);
+  else {
+    await p.tap('[data-a=del]');
+    for (const ch of dice[1]) await p.tap(`#town .keys [data-a=key][data-v="${ch}"]`);
+    await p.tap('[data-a=check]');
+    if (await at('c.lab.open.length')) no('con el número que dice el juego, sigue sin valer');
+    await check('acertado');
+    await p.tap('.veil [data-a=close]');
+  }
   await p.tap('#t-dock [data-v=city]');
   await p.tap('[data-a=panel][data-v=lab]');
   await check('cuaderno');

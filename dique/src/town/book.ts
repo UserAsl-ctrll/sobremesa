@@ -47,8 +47,10 @@ export interface Slot {
   help?: string;
   /** Las piezas o valores entre los que se elige. */
   opts?: { v: number; name: string }[];
-  /** Predecir una medida: se compara con lo que sale de resolver el circuito. */
+  /** Predecir una medida: se teclea y se compara con lo que sale de resolver el circuito. */
   of?: { part: string; read: 'i' | 'v' | 'p' | 't'; h?: number };
+  /** Lo que vale una unidad de las que se teclean: 0,001 si se pide en mA y por dentro se trabaja en amperios. */
+  scale?: number;
   /** Cuánto se admite de error al predecir, en tanto por uno. */
   tol?: number;
 }
@@ -173,7 +175,7 @@ export const TRIAL: Record<string, Trial> = {
         ask: 'Elige la resistencia de abajo para que al aparato no le lleguen más de 3,3 V, y di qué tensión le llegará.',
         slots: [
           { id: 'r', name: 'Resistencia de abajo', unit: 'Ω', opts: opt([1000, 2200, 3300, 4700, 10000], ohms), help: 'V₂ = 12 · R₂ / (R₁ + R₂)' },
-          { id: 'v', name: 'Tensión que le llegará', unit: 'V', of: { part: 'baja', read: 'v' }, tol: 0.08 },
+          { id: 'v', name: 'Tensión que le llegará', unit: 'V', of: { part: 'baja', read: 'v' }, tol: 0.05 },
         ],
         goals: [{ k: 'v', part: 'baja', max, name: `La señal no puede pasar de ${max} V` }, { k: 'safe' }],
         key: { r: top <= 15000 ? 3300 : 4700 },
@@ -238,7 +240,7 @@ export const TRIAL: Record<string, Trial> = {
         trial: 'energia', card: 'energia', title: 'La noche del consultorio',
         text: `El consultorio deja encendidos ${w} W durante las ${h} horas de noche, y las baterías guardan 600 Wh de los que se pueden usar 480.`,
         ask: 'Di cuántos vatios hora se van a gastar esta noche.',
-        slots: [{ id: 'e', name: 'Energía de la noche', unit: 'Wh', of: { part: 'luces', read: 'p', h }, tol: 0.06, help: 'E = P · t' }],
+        slots: [{ id: 'e', name: 'Energía de la noche', unit: 'Wh', of: { part: 'luces', read: 'p', h }, tol: 0.05, help: 'E = P · t' }],
         goals: [{ k: 'safe' }],
         key: {},
         wire: () => [{ id: 'bat', kind: 'battery', a: 1, b: 0, v: 12.6, r: 0.02 }, { id: 'luces', kind: 'load', a: 1, b: 0, vn: 12.6, w }],
@@ -257,7 +259,7 @@ export const TRIAL: Record<string, Trial> = {
         ask: 'Elige los amperios hora del banco que aguanten la noche entera.',
         slots: [
           { id: 'ah', name: 'Capacidad del banco', unit: 'Ah', opts: opt([20, 50, 100, 150, 200, 300], (v) => `${v} Ah`), help: `Lo que guarda es 12,8 · Ah, y de eso solo se usa el ${dod * 100} %` },
-          { id: 'e', name: 'Energía que hace falta', unit: 'Wh', of: { part: 'casa', read: 'p', h }, tol: 0.06 },
+          { id: 'e', name: 'Energía que hace falta', unit: 'Wh', of: { part: 'casa', read: 'p', h }, tol: 0.05 },
         ],
         goals: [{ k: 'e', part: 'casa', h, room: { slot: 'ah', k: 12.8 * dod }, name: 'La energía de la noche tiene que caber en el banco' }, { k: 'safe' }],
         key: { ah: [20, 50, 100, 150, 200, 300].find((a) => 12.8 * a * dod >= w * h)! },
@@ -320,7 +322,7 @@ export const TRIAL: Record<string, Trial> = {
         ask: 'Elige la resistencia que lo deja en su corriente, y di qué corriente pasará.',
         slots: [
           { id: 'r', name: 'Resistencia en serie', unit: 'Ω', opts: opt([100, 220, 470, 1000, 2200, 4700], ohms), help: `R = (${v} − ${vf}) / corriente` },
-          { id: 'i', name: 'Corriente por el LED', unit: 'A', of: { part: 'led', read: 'i' }, tol: 0.15 },
+          { id: 'i', name: 'Corriente por el LED', unit: 'mA', scale: 0.001, of: { part: 'led', read: 'i' }, tol: 0.06 },
         ],
         goals: [{ k: 'i', part: 'led', min: ma / 1000 * 0.6, max: ma / 1000 * 1.4, name: `Por el LED tienen que pasar unos ${ma} mA` }, { k: 'safe' }],
         key: { r: [100, 220, 470, 1000, 2200, 4700].reduce((a, b) => (Math.abs(b - (v - vf) / (ma / 1000)) < Math.abs(a - (v - vf) / (ma / 1000)) ? b : a)) },
@@ -343,7 +345,7 @@ export const TRIAL: Record<string, Trial> = {
         ask: 'Elige el MOSFET y di qué potencia va a disipar al conducir.',
         slots: [
           { id: 'rds', name: 'MOSFET por su Rds(on)', unit: 'Ω', opts: opt([0.1, 0.05, 0.022, 0.006], (v) => `${dec(v * 1000, 1)} mΩ`), help: 'P = I² · Rds(on), y aquí solo se enfría con el aire' },
-          { id: 'p', name: 'Potencia que disipará', unit: 'W', of: { part: 'm', read: 'p' }, tol: 0.15 },
+          { id: 'p', name: 'Potencia que disipará', unit: 'W', of: { part: 'm', read: 'p' }, tol: 0.08 },
         ],
         goals: [{ k: 'safe' }],
         key: { rds: i * i * 0.022 * 62 + 25 < 125 ? 0.022 : 0.006 },
@@ -367,7 +369,7 @@ export const TRIAL: Record<string, Trial> = {
         ask: 'Elige el disipador. La resistencia térmica del conjunto baja a lo que diga el que pongas.',
         slots: [
           { id: 'rth', name: 'Resistencia térmica con disipador', unit: '°C/W', opts: opt([62, 20, 8, 3], (v) => `${v} °C/W${v === 62 ? ' (sin disipador)' : ''}`), help: 'Tj = 40 + P · Rth' },
-          { id: 't', name: 'Temperatura de la unión', unit: '°C', of: { part: 'm', read: 't' }, tol: 0.12 },
+          { id: 't', name: 'Temperatura de la unión', unit: '°C', of: { part: 'm', read: 't' }, tol: 0.06 },
         ],
         goals: [{ k: 'safe' }],
         key: { rth: [20, 8, 3].find((r) => 40 + i * i * 0.022 * r < 125)! },
@@ -418,14 +420,5 @@ export function reading(run: ReturnType<typeof solve>, s: Slot): number {
   if (!f) return 0;
   const v = s.of!.read === 'i' ? Math.abs(f.i) : s.of!.read === 'v' ? Math.abs(f.v) : s.of!.read === 'p' ? Math.abs(f.p) : f.t ?? 0;
   return s.of!.h ? v * s.of!.h : v;
-}
-/** Las opciones de una predicción: la buena, y los fallos que de verdad comete la gente. */
-export function guesses(truth: number, seed: number): { v: number; name: string }[] {
-  const l = [truth, truth * 2, truth / 2, truth * 10, truth / 10];
-  const seen = new Set<number>(), out: number[] = [];
-  for (const v of l) { const t = tidy(v); if (!seen.has(t) && t > 0) { seen.add(t); out.push(t); } }
-  const q = out.slice(0, 4);
-  for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.abs(Math.sin((seed + i) * 45.1) * 43758.5453) % (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
-  return q.map((v) => ({ v, name: String(v).replace('.', ',') }));
 }
 export { next };

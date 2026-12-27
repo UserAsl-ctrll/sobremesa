@@ -4,7 +4,7 @@
  * Si falta un dato, no se adivina: se pide. Si falla, se dice con qué número y por qué.
  */
 import { solve, type Part, type Run } from './circuit.ts';
-import { CARD, CARDS, TRIAL, guesses, pickTrial, reading, tidy, type Case, type Goal, type Slot } from './book.ts';
+import { CARD, CARDS, TRIAL, pickTrial, reading, tidy, type Case, type Goal, type Slot } from './book.ts';
 import { next } from './rng.ts';
 import { buy, dayOf, earn, get, say, type City, type Lot } from './city.ts';
 
@@ -45,12 +45,8 @@ export interface Mark {
 }
 const n2 = (v: number, unit: string) => `${String(tidy(v)).replace('.', ',')} ${unit}`.trim();
 
-/** Las opciones que se le ofrecen al jugador para una predicción, sacadas de resolver el circuito bien montado. */
-export function options(cs: Case, s: Slot, pick: Record<string, number> = {}): { v: number; name: string }[] {
-  if (s.opts) return s.opts;
-  const run = solve(cs.wire({ ...cs.key, ...pick }));
-  return guesses(reading(run, s), cs.trial.length + s.id.length);
-}
+/** Lo que hay para elegir en una pieza. Una predicción no se elige: se teclea. */
+export const options = (s: Slot) => s.opts ?? [];
 const limit = (g: Goal, pick: Record<string, number>): number => (g.k === 'e' && g.room ? (pick[g.room.slot] ?? 0) * g.room.k : (g.k === 'e' ? g.max : undefined) ?? 0);
 
 /** Corrige un intento. No admite respuestas a medias ni aproximadas: o están los datos y salen los números, o no. */
@@ -74,8 +70,9 @@ export function grade(cs: Case, pick: Record<string, number>): Mark {
 
   for (const s of cs.slots) {
     if (!s.of) continue;
-    const real = reading(run, s), said = pick[s.id], tol = s.tol ?? 0.05;
-    if (Math.abs(said - real) > Math.max(real * tol, 1e-9)) why.push(`${s.name}: dijiste ${n2(said, s.unit)} y salen ${n2(real, s.unit)}`);
+    const real = reading(run, s), said = pick[s.id], tol = s.tol ?? 0.05, k = s.scale ?? 1;
+    // Se compara por dentro en unidades del sistema y se cuenta en la unidad que se lee en el aparato.
+    if (Math.abs(said - real) > Math.max(Math.abs(real) * tol, 1e-9)) why.push(`${s.name}: dijiste ${n2(said / k, s.unit)} y salen ${n2(real / k, s.unit)}`);
   }
   return { status: why.length ? 'mal' : 'bien', why, run, parts };
 }

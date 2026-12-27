@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARD, CARDS, TRIAL, TRIALS, guesses, reading, tidy } from '../src/town/book.ts';
+import { CARD, CARDS, TRIAL, TRIALS, reading, tidy } from '../src/town/book.ts';
 import { solve } from '../src/town/circuit.ts';
 import { DAY, HOUR } from '../src/town/data.ts';
 import { begin, get, step, wealth, type City } from '../src/town/index.ts';
@@ -31,15 +31,31 @@ test('cada reto se puede resolver, y su propia solución pasa el solucionador', 
   }
 });
 
-test('lo que se ofrece a elegir incluye siempre la respuesta buena', () => {
+test('las piezas que se eligen traen siempre la buena entre ellas, y las medidas se teclean', () => {
   for (const t of TRIALS) {
     const o: Open = { trial: t, seed: 5, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o), good = key(o);
     for (const s of cs.slots) {
-      const l = options(cs, s), v = l.map((q) => q.v);
+      if (s.of) { assert.equal(options(s).length, 0, `${t}/${s.id}: una medida no se elige de una lista`); continue; }
+      const v = options(s).map((q) => q.v);
+      assert.ok(v.length > 1, `${t}/${s.id} no da a elegir`);
       assert.equal(new Set(v).size, v.length, `${t}/${s.id} repite opciones`);
-      assert.ok(v.some((q) => Math.abs(q - good[s.id]) <= Math.max(Math.abs(good[s.id]) * (s.tol ?? 0.05), 1e-9)), `${t}/${s.id}: ${good[s.id]} no está entre ${v}`);
+      assert.ok(v.includes(good[s.id]), `${t}/${s.id}: ${good[s.id]} no está entre ${v}`);
     }
   }
+});
+
+test('lo que se teclea va en la unidad que se lee, y el fallo lo dice en esa misma unidad', () => {
+  const o: Open = { trial: 'led', seed: 1, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o), good = key(o);
+  const ma = cs.slots.find((s) => s.id === 'i')!;
+  assert.equal(ma.unit, 'mA');
+  assert.equal(ma.scale, 0.001);
+  assert.ok(good.i < 0.05, 'por dentro, amperios');
+  const m = grade(cs, { ...good, i: good.i * 3 });
+  assert.equal(m.status, 'mal');
+  const line = m.why.join(' ');
+  assert.match(line, /mA/, 'y en pantalla, miliamperios');
+  assert.match(line, new RegExp(`salen ${String(tidy(good.i * 1000)).replace('.', ',')} mA`), `lo dice en miliamperios: ${line}`);
+  assert.ok(!/0,0\d+ mA/.test(line), `no mezcla unidades: ${line}`);
 });
 
 test('lo que falta no se adivina: se pide', () => {
