@@ -60,6 +60,8 @@ export interface Mark {
   run: Run | null;
   /** Si el reto era un lazo de control, la curva de lo que ha hecho. */
   ctrl: Control | null;
+  /** Las fichas que explican lo que ha fallado, para poder ir a leerlas. */
+  cards: string[];
   parts: Part[];
 }
 const n2 = (v: number, unit: string) => `${String(tidy(v)).replace('.', ',')} ${unit}`.trim();
@@ -74,7 +76,7 @@ const limit = (g: Extract<Goal, { k: 'e' }>, pick: Record<string, number>): numb
 /** Corrige un intento. No admite respuestas a medias ni aproximadas: o están los datos y salen los números, o no. */
 export function grade(cs: Case, pick: Record<string, number>): Mark {
   const miss = cs.slots.filter((s) => !Number.isFinite(pick[s.id]));
-  if (miss.length) return { status: 'falta', why: miss.map((s) => `Falta por decidir: ${s.name.toLowerCase()}`), run: null, ctrl: null, parts: [] };
+  if (miss.length) return { status: 'falta', why: miss.map((s) => `Falta por decidir: ${s.name.toLowerCase()}`), run: null, ctrl: null, cards: [], parts: [] };
 
   // Tres maneras de mirarlo: un lazo de control, un circuito paso a paso en el tiempo, o un circuito en reposo.
   const sums = cs.calc?.(pick) ?? null;
@@ -107,7 +109,9 @@ export function grade(cs: Case, pick: Record<string, number>): Mark {
     // Se compara por dentro en unidades del sistema y se cuenta en la unidad que se lee en el aparato.
     if (Math.abs(said - real) > Math.max(Math.abs(real) * tol, 1e-9)) why.push(`${s.name}: dijiste ${n2(said / k, s.unit)} y salen ${n2(real / k, s.unit)}`);
   }
-  return { status: why.length ? 'mal' : 'bien', why, run, ctrl, parts };
+  // Lo que se ha quemado sabe qué ficha lo explica: así, de un fallo se va derecho a lo que hay que leer.
+  const cards = [...new Set((run?.fault ?? []).map((f) => f.card).filter((k) => k in CARD && k !== cs.card))];
+  return { status: why.length ? 'mal' : 'bien', why, run, ctrl, cards, parts };
 }
 
 // ---------------------------------------------------------------- Lo que pasa en la ciudad

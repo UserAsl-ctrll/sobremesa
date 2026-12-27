@@ -61,6 +61,11 @@ async function play([w, h, d]) {
   await p.tap('[data-a=tip]');
   if (!(await at('c.lab.open[0] && c.lab.open[0].tip'))) no('no da pista');
   await check('pista');
+  if (!(await p.$('#town .esquema'))) no('no se ve el circuito que se está montando');
+  await p.locator('#town [data-a=ficha]').first().tap();
+  await check('libro-reto');
+  await p.tap('[data-a=lab][data-v="-1"]');
+  await p.tap('#t-side [data-a=lab][data-v="0"]');
   // Se prueban todas las opciones: una tiene que funcionar, y las demás tienen que decir con qué número fallan.
   let bien = false, razones = 0;
   for (let k = 0; k < 12 && !bien; k++) {
@@ -113,6 +118,14 @@ async function play([w, h, d]) {
   await p.tap('#t-dock [data-v=city]');
   await p.tap('[data-a=panel][data-v=lab]');
   await check('cuaderno');
+  // El libro: cada concepto se puede abrir y leer, con su ejemplo resuelto y dónde verlo hecho.
+  await p.locator('#town .fichas [data-a=ficha]').first().tap();
+  await check('libro');
+  if (!(await p.$('#town .pasos li'))) no('la ficha no trae su ejemplo resuelto');
+  if (!(await p.$('#town .math2'))) no('la ficha no enseña la fórmula');
+  if (!(await p.$('[data-a=ver]'))) no('la ficha no dice qué buscar en vídeo');
+  await p.tap('[data-a=lab][data-v="-1"]');
+  if (await at('t.card')) no('no se vuelve del libro al cuaderno');
   await p.tap('[data-a=train]');
   if (!(await at('c.lab.open.length'))) no('no da problemas para practicar');
   await check('practica');

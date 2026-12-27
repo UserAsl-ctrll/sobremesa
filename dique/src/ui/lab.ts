@@ -2,6 +2,8 @@
 import { CARD, CARDS, FIELD, FIELDS, TRIAL, type Case, type Field, type Slot } from '../town/book.ts';
 import { caseOf, level, master, options, type Lab, type Mark, type Open } from '../town/lab.ts';
 import { type Control } from '../town/control.ts';
+import { scheme } from '../render/scheme.ts';
+import { NOTE } from '../town/notes.ts';
 import { get, type City } from '../town/city.ts';
 import { button, esc } from './kit.ts';
 
@@ -29,6 +31,22 @@ function curve(c: Control, unit: string): string {
 <p class="small">De ${String(Math.round(lo * 10) / 10).replace('.', ',')} a ${String(Math.round(hi * 10) / 10).replace('.', ',')} ${esc(unit)} en ${mins} minutos. La franja es lo que se pedía; la línea de abajo, lo que manda a la estufa.</p>`;
 }
 
+/** Dónde buscar un concepto en vídeo. No es un enlace guardado, que caduca, sino una búsqueda. */
+export const busca = (card: string) => NOTE[card]?.busca ?? '';
+export const buscaUrl = (card: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(busca(card))}`;
+
+/** La ficha entera de un concepto: lo que dice, cómo se usa con otros números, y cómo se hace con las manos. */
+export function page(card: string): string {
+  const d = CARD[card], n = NOTE[card] ?? { ejemplo: [] };
+  const lista = (l: string[]) => `<ol class="pasos">${l.map((q) => `<li>${esc(q)}</li>`).join('')}</ol>`;
+  return `${head(d.name, `${FIELD[d.field].name}, nivel ${d.lv}`)}
+${part('', `<p>${esc(d.law)}.</p><p class="math2">${esc(d.math)}</p><p class="small">${esc(d.why)}.</p>`)}
+${n.ejemplo.length ? part('Un ejemplo resuelto', lista(n.ejemplo)) : ''}
+${n.monta?.length ? part('Cómo se hace de verdad', lista(n.monta)) : ''}
+${n.busca ? part('', `${button('ver', `Verlo hecho: «${esc(n.busca)}»`, { v: card })}<p class="small">Sale del juego para buscarlo en vídeo.</p>`) : ''}
+${part('', button('lab', 'Volver al cuaderno', { v: '-1' }))}`;
+}
+
 /** Las fichas que ya sabes y las que te quedan, campo por campo. */
 export function shelf(l: Lab): string {
   const got = CARDS.filter((k) => master(l, k));
@@ -36,7 +54,7 @@ export function shelf(l: Lab): string {
     const lv = level(l, f);
     const rows = CARDS.filter((k) => CARD[k].field === f && (CARD[k].lv <= lv || master(l, k))).map((k) => {
       const d = CARD[k], n = l.got[k] ?? 0, yes = master(l, d.id);
-      return `<li class="${yes ? 'yes' : ''}"><div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? esc(d.math) : `${n} de 3`}</em></li>`;
+      return `<li class="${yes ? 'yes' : ''}">${button('ficha', `<div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? esc(d.math) : `${n} de 3`}</em>`, { v: k })}</li>`;
     });
     const mios = CARDS.filter((k) => CARD[k].field === f);
     return part(`${FIELD[f].name}: ${got.filter((k) => CARD[k].field === f).length} de ${mios.length}`, `<p class="small">${esc(FIELD[f].text)}. Nivel ${lv}${lv < 3 ? `, y con cuatro fichas más se abre el ${lv + 1}` : ''}.</p><ul class="fichas">${rows.join('')}</ul>`);
@@ -54,11 +72,13 @@ export function job(c: City, o: Open, ans: Record<string, number>, typed: Record
     return `${head2}${s.id === typing ? pad(s, now) : `<div class="opts">${button('type', `${esc(now || 'Escribir')} ${esc(now ? s.unit : '')}`.trim(), { v: s.id, on: !!now })}</div>`}`;
   };
   const said = cs.slots.every((s) => Number.isFinite(ans[s.id]));
+  const plano = cs.ctrl || cs.calc ? '' : scheme(cs.wire(ans));
   return `${head(cs.title, l ? 'Está parado hasta que lo arregles' : `Práctica: ${d.name.toLowerCase()}`)}
 ${part('', `<p class="small">${esc(FIELD[d.field].name)}, nivel ${d.lv}</p><p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>`)}
+${plano ? part('Lo que estás montando', `${plano}<p class="small">Cambia al elegir las piezas.</p>`) : ''}
 ${part('', cs.slots.map(row).join(''))}
-${mark ? part(mark.status === 'bien' ? 'Funciona' : mark.status === 'falta' ? 'Faltan datos' : 'No sale', `${mark.ctrl ? curve(mark.ctrl, cs.ctrl?.unit ?? '') : ''}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join('') || '<li>Todo dentro de sus límites</li>'}</ul>${mark.status === 'bien' ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : ''}`) : ''}
-${part('', `${button('check', said ? 'Comprobar' : 'Faltan datos', { kind: 'main', off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button('tip', 'Dame una pista', {})}`)}`;
+${mark ? part(mark.status === 'bien' ? 'Funciona' : mark.status === 'falta' ? 'Faltan datos' : 'No sale', `${mark.ctrl ? curve(mark.ctrl, cs.ctrl?.unit ?? '') : ''}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join('') || '<li>Todo dentro de sus límites</li>'}</ul>${mark.status === 'bien' ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : mark.cards.map((k) => button('ficha', `Leer: ${esc(CARD[k].name.toLowerCase())}`, { v: k })).join('')}`) : ''}
+${part('', `${button('check', said ? 'Comprobar' : 'Faltan datos', { kind: 'main', off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button('tip', 'Dame una pista', {})}${button('ficha', `Cómo se hace esto: ${esc(d.name.toLowerCase())}`, { v: cs.card })}`)}`;
 }
 
 /** El cuaderno cuando no hay nada abierto. */

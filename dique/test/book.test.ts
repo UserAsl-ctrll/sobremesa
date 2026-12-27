@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARD, CARDS, TRIAL, TRIALS, reading, tidy } from '../src/town/book.ts';
+import { NOTE } from '../src/town/notes.ts';
 import { run as overTime, solve } from '../src/town/circuit.ts';
 import { DAY, HOUR } from '../src/town/data.ts';
 import { begin, get, step, wealth, type City } from '../src/town/index.ts';
@@ -21,6 +22,23 @@ test('el temario está entero: cada ficha tiene lo suyo y lo que hay que saber a
   for (const k of CARDS) { const d = CARD[k]; assert.ok(d.name && d.law && d.math && d.why, k); for (const q of d.needs) assert.ok(CARD[q], `${k} necesita ${q}, que no existe`); }
   for (const t of TRIALS) assert.ok(CARD[TRIAL[t].card], `${t} apunta a una ficha que no existe`);
   for (const k of CARDS) assert.ok(TRIALS.some((t) => TRIAL[t].card === k), `${k} no tiene ningún reto`);
+});
+
+test('cada ficha trae su ejemplo resuelto, y lo que dice cuadra con sus números', () => {
+  for (const k of CARDS) {
+    const n = NOTE[k];
+    assert.ok(n, `${k} no tiene libro`);
+    assert.ok(n.ejemplo.length >= 3, `${k}: el ejemplo tiene ${n.ejemplo.length} pasos`);
+    for (const l of [...n.ejemplo, ...(n.monta ?? [])]) {
+      assert.ok(l.length > 20 && /[.:,]$|[.]$/.test(l.trim()), `${k}: «${l}»`);
+      assert.ok(!/\bundefined\b|NaN|TODO/.test(l), `${k}: «${l}»`);
+      // En español los decimales van con coma; el punto solo separa los miles, que van de tres en tres.
+      assert.ok(!/\d\.\d{1,2}(?!\d)/.test(l), `${k}: un número con punto decimal, «${l}»`);
+    }
+    // El ejemplo lleva números y una cuenta, que es lo que lo hace un ejemplo y no un consejo.
+    assert.ok(n.ejemplo.some((l) => /[=·×/]/.test(l) && /\d/.test(l)), `${k}: el ejemplo no hace ninguna cuenta`);
+    if (n.busca) assert.ok(n.busca.length > 10 && !/https?:/.test(n.busca), `${k}: la búsqueda es un enlace, y los enlaces caducan`);
+  }
 });
 
 test('cada reto se puede resolver, y su propia solución pasa el solucionador', () => {

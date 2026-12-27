@@ -103,6 +103,13 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 #town .keys button { min-height: 48px; font-size: 19px; font-weight: 800; background: #fffaf0; }
 #town .ask2 b { font-size: 16px; line-height: 1.3; }
 #town .small { font-size: 13px; line-height: 1.35; opacity: .85; }
+#town .plano { overflow-x: auto; overscroll-behavior-x: contain; background: #fffaf0; border: 2px solid var(--k); border-radius: 12px; padding: 4px 6px; }
+#town .esquema { display: block; height: auto; }
+#town .esquema .rail, #town .esquema .pz path { fill: none; stroke: var(--k); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#town .esquema .pz circle { fill: var(--k); stroke: none; }
+#town .esquema rect { fill: none; stroke: var(--k); stroke-width: 2.6; }
+#town .esquema .nm { font-size: 16px; font-weight: 800; fill: var(--k); }
+#town .esquema .vl { font-size: 16px; font-weight: 600; fill: #6b5a3e; }
 #town .curva { display: block; width: 100%; height: 108px; background: #fffaf0; border: 2px solid var(--k); border-radius: 12px; margin-bottom: 6px; }
 #town .curva .banda { fill: #8fcf5566; }
 #town .curva .dato { fill: none; stroke: #c0392b; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
@@ -112,6 +119,10 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 #town .why.bien li { border-color: #5fa845; }
 #town .why.falta li { border-color: #e8a02a; }
 #town .fichas { list-style: none; padding: 0; }
+#town .pasos { padding-left: 20px; margin: 2px 0; }
+#town .pasos li { font-size: 15px; line-height: 1.4; padding: 4px 0; }
+#town .math2 { font-size: 18px; font-weight: 800; text-align: center; padding: 8px; background: #fffaf0; border: 2px solid var(--k); border-radius: 12px; margin: 8px 0; }
+#town .fichas li button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; text-align: left; border: 0; background: none; padding: 4px 0; min-height: 48px; }
 #town .fichas li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #2a252320; }
 #town .fichas li:last-child { border: 0; }
 #town .fichas b { display: block; font-size: 15px; }
@@ -744,7 +755,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         const m = vary(seed, [20, 30, 40, 60]), w = vary(seed + 2, [100, 150]);
         const line2 = (s) => [
           { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.02 },
-          { id: "linea", kind: "wire", a: 1, b: 2, r: cable(m, s), imax: s * 8 },
+          { id: "linea", kind: "wire", a: 1, b: 2, r: s ? cable(m, s) : 0, imax: s * 8 },
           { id: "bomba", kind: "load", a: 2, b: 0, vn: 12.6, w }
         ];
         return {
@@ -759,7 +770,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           ],
           goals: [{ k: "v", part: "bomba", min: 11.4, name: "A la bomba le tienen que llegar 11,4 V o más" }, { k: "safe" }],
           key: { s: (_a2 = SECTION.find((s) => solve(line2(s)).flow.bomba.v >= 11.4)) != null ? _a2 : 25 },
-          wire: (p) => line2(p.s || 1.5),
+          wire: (p) => line2(p.s || 0),
           tip: `Prueba qué resistencia tiene el cable con cada sección: ${m} metros de ida y vuelta son ${dec(2 * m)} metros de cobre.`,
           fixes: "La bomba vuelve a dar su caudal"
         };
@@ -784,7 +795,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           key: { f: [10, 16, 20, 25, 40].find((f) => f > i * 1.25 && f < s * 8) },
           wire: (p) => [
             { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.02 },
-            { id: "f", kind: "fuse", a: 1, b: 2, imax: p.f || 0.1 },
+            { id: "f", kind: "fuse", a: 1, b: 2, imax: p.f || 0 },
             { id: "linea", kind: "wire", a: 2, b: 3, r: cable(10, s), imax: s * 8 },
             { id: "taller", kind: "load", a: 3, b: 0, vn: 12, w }
           ],
@@ -913,7 +924,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           key: { r: [100, 220, 470, 1e3, 2200, 4700].reduce((a, b) => Math.abs(b - (v2 - vf) / (ma / 1e3)) < Math.abs(a - (v2 - vf) / (ma / 1e3)) ? b : a) },
           wire: (p) => [
             { id: "linea", kind: "src", a: 1, b: 0, v: v2, r: 0.01 },
-            { id: "r", kind: "res", a: 1, b: 2, r: p.r || 1, pmax: 1 },
+            { id: "r", kind: "res", a: 1, b: 2, r: p.r || 0, pmax: 1 },
             { id: "led", kind: "led", a: 2, b: 0, vf, r: 8, imax: 0.03 }
           ],
           tip: `La resistencia se queda con ${v2} − ${vf} voltios. Divide eso entre los amperios que quieres.`
@@ -941,7 +952,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           key: { rds: i * i * 0.022 * 62 + 25 < 125 ? 0.022 : 6e-3 },
           wire: (p) => [
             { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.01 },
-            { id: "m", kind: "mosfet", a: 1, b: 2, r: p.rds || 1, on: true, imax: 40, rth: 62, tjmax: 125 },
+            { id: "m", kind: "mosfet", a: 1, b: 2, r: p.rds || 0, on: true, imax: 40, rth: 62, tjmax: 125 },
             { id: "bomba", kind: "res", a: 2, b: 0, r: 12.6 / i }
           ],
           tip: `Eleva los ${i} amperios al cuadrado y multiplica por la resistencia del MOSFET. Después mira a cuánto lo pone eso: cada vatio sube 62 grados.`,
@@ -1008,7 +1019,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           ],
           goals: [{ k: "vp", part: "c", max: top, name: `Con el rebote no puede pasar de ${String(top).replace(".", ",")} V` }, { k: "safe" }],
           key: { c: (_a2 = [0.47, 1, 2.2, 4.7, 10].find((uf) => peak(uf) < top)) != null ? _a2 : 10 },
-          wire: (p) => wire2(p.c || 0.47),
+          wire: (p) => wire2(p.c || 0),
           sim,
           tip: `En ${ms} milisegundos el condensador tiene que haber subido menos de la mitad, así que su constante de tiempo tiene que ser bastante mayor que eso.`
         };
@@ -1535,9 +1546,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     return g.room ? ((_a2 = pick3[g.room.slot]) != null ? _a2 : 0) * g.room.k : (_b2 = g.max) != null ? _b2 : 0;
   };
   function grade(cs, pick3) {
-    var _a2, _b2, _c, _d, _e, _f;
+    var _a2, _b2, _c, _d, _e, _f, _g;
     const miss = cs.slots.filter((s) => !Number.isFinite(pick3[s.id]));
-    if (miss.length) return { status: "falta", why: miss.map((s) => `Falta por decidir: ${s.name.toLowerCase()}`), run: null, ctrl: null, parts: [] };
+    if (miss.length) return { status: "falta", why: miss.map((s) => `Falta por decidir: ${s.name.toLowerCase()}`), run: null, ctrl: null, cards: [], parts: [] };
     const sums2 = (_b2 = (_a2 = cs.calc) == null ? void 0 : _a2.call(cs, pick3)) != null ? _b2 : null;
     const ctrl = cs.ctrl ? control(cs.ctrl.loop(pick3), cs.ctrl.gains(pick3)) : null;
     const parts = ctrl || sums2 ? [] : cs.wire(pick3);
@@ -1575,7 +1586,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       const real = read(s.of.part, s.of.read, (_d = s.of.h) != null ? _d : 0), said = pick3[s.id], tol = (_e = s.tol) != null ? _e : 0.05, k = (_f = s.scale) != null ? _f : 1;
       if (Math.abs(said - real) > Math.max(Math.abs(real) * tol, 1e-9)) why.push(`${s.name}: dijiste ${n2(said / k, s.unit)} y salen ${n2(real / k, s.unit)}`);
     }
-    return { status: why.length ? "mal" : "bien", why, run: run2, ctrl, parts };
+    const cards = [...new Set(((_g = run2 == null ? void 0 : run2.fault) != null ? _g : []).map((f) => f.card).filter((k) => k in CARD && k !== cs.card))];
+    return { status: why.length ? "mal" : "bien", why, run: run2, ctrl, cards, parts };
   }
   var BREAKS = { pump: "La bomba del río se ha parado", solar: "Las placas han dejado de dar", battery: "Las baterías no cargan", turbine: "El aerogenerador se ha parado", wheel: "La noria se ha parado", repair: "La casa de arreglos se ha quedado sin corriente", farm: "Una huerta se ha echado a perder" };
   function breakdown(c) {
@@ -3435,14 +3447,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
       }
-      const W = Math.max(1, x1 - x0 + 1), H = Math.max(1, y1 - y0 + 1), out2 = (d) => {
-        const c = canvas(W, H), g = c.getContext("2d"), im = g.createImageData(W, H);
-        for (let y = 0; y < H; y++) im.data.set(d.subarray(((y + y0) * w + x0) * 4, ((y + y0) * w + x0 + W) * 4), y * W * 4);
+      const W2 = Math.max(1, x1 - x0 + 1), H = Math.max(1, y1 - y0 + 1), out2 = (d) => {
+        const c = canvas(W2, H), g = c.getContext("2d"), im = g.createImageData(W2, H);
+        for (let y = 0; y < H; y++) im.data.set(d.subarray(((y + y0) * w + x0) * 4, ((y + y0) * w + x0 + W2) * 4), y * W2 * 4);
         g.putImageData(im, 0, 0);
         return c;
       };
-      const mask = new Uint8Array(W * H);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) mask[y * W + x] = +(px[((y + y0) * w + x + x0) * 4 + 3] > 0);
+      const mask = new Uint8Array(W2 * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W2; x++) mask[y * W2 + x] = +(px[((y + y0) * w + x + x0) * 4 + 3] > 0);
       return { img: out2(px), lit: this.any ? out2(this.glow) : null, ox: this.ox - x0, oy: this.oy - y0, mask };
     }
   };
@@ -3528,18 +3540,18 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       return [a];
     },
     greenhouse: (p, look) => {
-      const W = 44, D = 26;
-      p.add({ u: 2, v: 3, z: 0, w: W, d: D, h: 5, c: C.white, r: 3, worn: 1, marks: [hazard("L", 4, 0, 10, 2)] });
-      beds(p, 5, 6, 5, W - 6, D - 6, look);
+      const W2 = 44, D = 26;
+      p.add({ u: 2, v: 3, z: 0, w: W2, d: D, h: 5, c: C.white, r: 3, worn: 1, marks: [hazard("L", 4, 0, 10, 2)] });
+      beds(p, 5, 6, 5, W2 - 6, D - 6, look);
       const g = rgb("#CFE6DF");
-      for (const a of [2, 16, 30, W + 1]) {
+      for (const a of [2, 16, 30, W2 + 1]) {
         for (const v2 of [3, D + 2]) p.add({ u: a, v: v2, z: 5, w: 1, d: 1, h: 11, c: g });
         p.line(a, 3, 16, a, 16, 21, g);
         p.line(a, 16, 21, a, D + 2, 16, g);
       }
-      for (const v2 of [3, D + 2]) p.line(2, v2, 16, W + 1, v2, 16, g);
-      p.line(2, 16, 21, W + 1, 16, 21, g);
-      return [{ u: 2, v: 3, z: 0, w: W, d: D, h: 5 }];
+      for (const v2 of [3, D + 2]) p.line(2, v2, 16, W2 + 1, v2, 16, g);
+      p.line(2, 16, 21, W2 + 1, 16, 21, g);
+      return [{ u: 2, v: 3, z: 0, w: W2, d: D, h: 5 }];
     },
     clinic: (p) => {
       const a = box(p, 2, 2, 0, 27, 27, 24, C.white, [visor("L", 4, 15, 18), door2("L", 9), visor("R", 5, 15, 15), port("R", 9, 5)], 7);
@@ -3577,24 +3589,24 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var IVY = { pump: 0.12, clinic: 0.12, greenhouse: 0.25 };
   function building(p, k, w, d, look = {}) {
     var _a2;
-    const W = w * 16, D = d * 16;
+    const W2 = w * 16, D = d * 16;
     for (const q of make2[k](p, look)) p.ivy(q, (_a2 = IVY[k]) != null ? _a2 : 0.4);
-    if (k !== "dock" && k !== "solar") for (let i = 0; i < W / 9; i++) {
+    if (k !== "dock" && k !== "solar") for (let i = 0; i < W2 / 9; i++) {
       const f = p.rnd();
-      if (p.rnd() > 0.5) p.leaves(f * W, D - 3, 1, 2.6 + p.rnd() * 1.4);
-      else p.leaves(W - 3, f * D, 1, 2.6 + p.rnd() * 1.4);
+      if (p.rnd() > 0.5) p.leaves(f * W2, D - 3, 1, 2.6 + p.rnd() * 1.4);
+      else p.leaves(W2 - 3, f * D, 1, 2.6 + p.rnd() * 1.4);
     }
   }
   function scaffold(p, w, d, q, body = true) {
-    const W = w * 16, H = d * 16, h = 14 + Math.round(q * 16);
-    if (body) box(p, 3, 3, 0, W - 6, H - 6, Math.max(2, Math.round(q * 20)), C.raw, [], 5, 2);
-    for (const [x, y] of [[0, 0], [W - 2, 0], [0, H - 2], [W - 2, H - 2], [W >> 1, H - 2], [W - 2, H >> 1]]) p.add({ u: x, v: y, z: 0, w: 1, d: 1, h: h + 4, c: C.wood });
+    const W2 = w * 16, H = d * 16, h = 14 + Math.round(q * 16);
+    if (body) box(p, 3, 3, 0, W2 - 6, H - 6, Math.max(2, Math.round(q * 20)), C.raw, [], 5, 2);
+    for (const [x, y] of [[0, 0], [W2 - 2, 0], [0, H - 2], [W2 - 2, H - 2], [W2 >> 1, H - 2], [W2 - 2, H >> 1]]) p.add({ u: x, v: y, z: 0, w: 1, d: 1, h: h + 4, c: C.wood });
     for (const z of [9, h]) {
-      p.add({ u: 0, v: H - 3, z, w: W, d: 3, h: 1, c: C.wood });
-      p.add({ u: W - 3, v: 0, z, w: 3, d: H, h: 1, c: C.wood });
+      p.add({ u: 0, v: H - 3, z, w: W2, d: 3, h: 1, c: C.wood });
+      p.add({ u: W2 - 3, v: 0, z, w: 3, d: H, h: 1, c: C.wood });
     }
-    p.line(1, H - 1, 0, W >> 1, H - 1, h, C.amber);
-    crate(p, W - 9, H - 9, h + 1, 4);
+    p.line(1, H - 1, 0, W2 >> 1, H - 1, h, C.amber);
+    crate(p, W2 - 9, H - 9, h + 1, 4);
   }
   var LEAVES = [GREENS, [rgb("#33632F"), rgb("#478238"), rgb("#62A043"), rgb("#8ABF56")], [rgb("#8A4A24"), rgb("#B8672B"), rgb("#D98C36"), rgb("#EBAE4E")], [rgb("#7F948E"), rgb("#B7C6C6"), rgb("#DCE5E5"), rgb("#F6F9F8")]];
   function tree(p, n, season2) {
@@ -3654,11 +3666,11 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     p.add({ u, v: v2, z, w, d, h, c, worn: 3, marks: [{ ...door2("L", 1 + n % 3), w: 5, h: 8 }, pane("R", 3, 3, 4, 4)], side: (a) => a % 3 === 0 ? shade(c, 0.72) : null });
     lean2(p, u, v2, z + h, w, d, 3, TIN[(n + 2) % 6]);
   };
-  var bush = (p, W, n = 5) => {
+  var bush = (p, W2, n = 5) => {
     for (let i = 0; i < n; i++) {
       const f = p.rnd();
-      if (i % 2) p.leaves(f * W, W - 2, 1, 1.8 + p.rnd() * 1.4);
-      else p.leaves(W - 2, f * W, 1, 1.8 + p.rnd() * 1.4);
+      if (i % 2) p.leaves(f * W2, W2 - 2, 1, 1.8 + p.rnd() * 1.4);
+      else p.leaves(W2 - 2, f * W2, 1, 1.8 + p.rnd() * 1.4);
     }
   };
   var line = (p, u0, v0, u1, v1, z) => {
@@ -3773,7 +3785,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       barrel(p, 20, 12, C.rust, 1);
       return;
     }
-    const glass2 = (W, D) => [{ f: "L", a: 2, z: 1, w: W - 4, h: 8, c: rgb("#3E6474"), rim: C.white, lit: LIT, kind: "visor" }, { f: "R", a: 2, z: 1, w: D - 4, h: 8, c: rgb("#3E6474"), rim: C.white, lit: LIT, kind: "visor" }];
+    const glass2 = (W2, D) => [{ f: "L", a: 2, z: 1, w: W2 - 4, h: 8, c: rgb("#3E6474"), rim: C.white, lit: LIT, kind: "visor" }, { f: "R", a: 2, z: 1, w: D - 4, h: 8, c: rgb("#3E6474"), rim: C.white, lit: LIT, kind: "visor" }];
     if (!big4) {
       const h2 = lv === 2 ? 15 : 34;
       box(p, 2, 2, 0, 12, 11, h2, w, [...glass2(12, 11), ...lv > 2 ? panes(12, 11, h2, 4, 13) : []], 1, 0);
@@ -3824,8 +3836,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       const s = big4 ? 28 : 13, d = big4 ? 24 : 11, h = big4 ? 18 : 14, w = [rgb("#C96F43"), rgb("#6F8C97"), rgb("#C9A24A")][n % 3];
       box(p, 1, 2, 0, s, d, h, w, [bay("L", 3, big4 ? 10 : 6, 10), ...big4 ? [visor("L", 15, 8, 11)] : [], ...panes(1, d, h, 6, 7)], 0, 1);
       for (let k = 0; k < (big4 ? 3 : 2); k++) {
-        const W = big4 ? 9 : 6;
-        p.add({ u: 1 + k * W, v: 2, z: h, w: W, d, h: 1, c: C.white, rise: (a) => 6 * (1 - a / W), top: (a) => a < 2 ? C.sun2 : a % 3 === 0 ? shade(C.white, 0.8) : null });
+        const W2 = big4 ? 9 : 6;
+        p.add({ u: 1 + k * W2, v: 2, z: h, w: W2, d, h: 1, c: C.white, rise: (a) => 6 * (1 - a / W2), top: (a) => a < 2 ? C.sun2 : a % 3 === 0 ? shade(C.white, 0.8) : null });
       }
       p.add({ u: big4 ? 24 : 10, v: 3, z: h, w: 4, d: 4, h: big4 ? 20 : 13, c: C.white, r: 2, side: (_a2, z) => z % 9 > 5 ? C.orange : null });
       if (big4) {
@@ -3876,12 +3888,12 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
     solar(p, 3, 3, z + 2, 26, 24, 5);
   }
-  var lawn = (p, W, c = "#86AA55") => p.add({ u: 0, v: 0, z: 0, w: W, d: W, h: 1, c: rgb(c), r: 3, top: (a, b) => (a * 7 + b * 13) % 23 === 0 ? rgb("#A9C968") : (a * 5 + b * 3) % 31 === 0 ? rgb("#F3EBD0") : null });
+  var lawn = (p, W2, c = "#86AA55") => p.add({ u: 0, v: 0, z: 0, w: W2, d: W2, h: 1, c: rgb(c), r: 3, top: (a, b) => (a * 7 + b * 13) % 23 === 0 ? rgb("#A9C968") : (a * 5 + b * 3) % 31 === 0 ? rgb("#F3EBD0") : null });
   var oak = (p, u, v2, s = 1) => {
     p.add({ u: u - 1, v: v2 - 1, z: 0, w: 3, d: 3, h: 10 * s, c: C.wood2, r: 1 });
     for (const [a, b, z, r] of [[0, 0, 18, 8], [-4, 2, 13, 6], [4, -2, 14, 6], [1, 4, 12, 6]]) p.leaves(u + a * s, v2 + b * s, z * s, r * s);
   };
-  var yard = (p, W, c) => p.add({ u: 0, v: 0, z: 0, w: W, d: W, h: 1, c, r: 2, worn: 1 });
+  var yard = (p, W2, c) => p.add({ u: 0, v: 0, z: 0, w: W2, d: W2, h: 1, c, r: 2, worn: 1 });
   var CIVIC = {
     park: (p) => {
       lawn(p, 16);
@@ -4209,12 +4221,12 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
   }
   function* paints(s, cx, cy, season2) {
-    const [ox, oy] = pieceAt(cx, cy), W = PIECE_W, H = PIECE_H, c = canvas(W, H), g = c.getContext("2d"), im = g.createImageData(W, H), px = new Uint32Array(im.data.buffer), far = shore2(s);
+    const [ox, oy] = pieceAt(cx, cy), W2 = PIECE_W, H = PIECE_H, c = canvas(W2, H), g = c.getContext("2d"), im = g.createImageData(W2, H), px = new Uint32Array(im.data.buffer), far = shore2(s);
     const pack2 = (q) => 255 << 24 | Math.min(255, q[2]) << 16 | Math.min(255, q[1]) << 8 | Math.min(255, q[0] | 0);
     const dot2 = (x, y, q) => {
       x -= ox;
       y -= oy;
-      if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = q;
+      if (x >= 0 && y >= 0 && x < W2 && y < H) px[y * W2 + x] = q;
     };
     const green = GRASS[season2], bare2 = BARE.map((l) => l[+(season2 === 3)]), alive = (j) => s.life[j], x0 = cx * CHUNK, y0 = cy * CHUNK, tile = (x, y) => x < 0 || y < 0 || x >= N || y >= N ? -1 : at(x, y);
     const list = [];
@@ -4615,19 +4627,19 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       });
     }
     draw(c, me, k, now, o) {
-      const t0 = performance.now(), cam = this.cam, Z = cam.zoom, L = Math.floor(cam.left), T = Math.floor(cam.top), W = Math.ceil(cam.w / Z) + 2, H = Math.ceil(cam.h / Z) + 2;
-      if (this.world.width < W || this.world.height < H || this.world.width > W * 2.5 + 512) {
-        this.world.width = Math.ceil(W / 128 + 0.5) * 128;
+      const t0 = performance.now(), cam = this.cam, Z = cam.zoom, L = Math.floor(cam.left), T = Math.floor(cam.top), W2 = Math.ceil(cam.w / Z) + 2, H = Math.ceil(cam.h / Z) + 2;
+      if (this.world.width < W2 || this.world.height < H || this.world.width > W2 * 2.5 + 512) {
+        this.world.width = Math.ceil(W2 / 128 + 0.5) * 128;
         this.world.height = Math.ceil(H / 128 + 0.5) * 128;
       }
       this.sync(c);
-      const g = this.pix, q = net(c), R = L + W, B = T + H;
+      const g = this.pix, q = net(c), R = L + W2, B = T + H;
       g.imageSmoothingEnabled = false;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = 1;
       g.globalCompositeOperation = "source-over";
       g.fillStyle = "#1B6D8A";
-      g.fillRect(0, 0, W, H);
+      g.fillRect(0, 0, W2, H);
       g.setTransform(1, 0, 0, 1, -L, -T);
       const on = (x, y, m2 = 40) => x > L - m2 && x < R + m2 && y > T - m2 && y < B + m2 + 60, n = N / CHUNK;
       for (let d = 0; d < n * 2; d++) for (let cx = 0; cx < n; cx++) {
@@ -4697,7 +4709,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         g.globalCompositeOperation = "multiply";
         g.fillStyle = NIGHT;
         g.globalAlpha = night;
-        g.fillRect(L, T, W, H);
+        g.fillRect(L, T, W2, H);
         g.globalAlpha = 1;
         g.globalCompositeOperation = "source-over";
         if (night > 0.3 && live > 0.4) each((i, x, y) => {
@@ -4751,19 +4763,19 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       if (wet) {
         g.globalCompositeOperation = "multiply";
         g.fillStyle = c.sky === "rain" ? "#C9D3DC" : "#97A5B8";
-        g.fillRect(L, T, W, H);
+        g.fillRect(L, T, W2, H);
         g.globalCompositeOperation = "source-over";
         if (!o.still && this.season !== 3) {
           g.fillStyle = "#DCEBF2";
           g.globalAlpha = 0.5;
-          for (let i = 0; i < W * H / (c.sky === "rain" ? 900 : 420); i++) g.fillRect(Math.round(L + (hash(i, 1, 9) * W + now / 14) % W), Math.round(T + (hash(i, 2, 9) * H + now / 3.5) % H), 1, 4);
+          for (let i = 0; i < W2 * H / (c.sky === "rain" ? 900 : 420); i++) g.fillRect(Math.round(L + (hash(i, 1, 9) * W2 + now / 14) % W2), Math.round(T + (hash(i, 2, 9) * H + now / 3.5) % H), 1, 4);
           g.globalAlpha = 1;
         }
       }
       if (this.season === 3 && wet && !o.still) {
         g.fillStyle = "#FFFFFF";
         g.globalAlpha = 0.75;
-        for (let i = 0; i < 160; i++) g.fillRect(Math.round(L + (hash(i, 1, 5) * W + Math.sin(now / 900 + i) * 6 + W) % W), Math.round(T + (hash(i, 2, 5) * H + now / 70) % H), 1, 1);
+        for (let i = 0; i < 160; i++) g.fillRect(Math.round(L + (hash(i, 1, 5) * W2 + Math.sin(now / 900 + i) * 6 + W2) % W2), Math.round(T + (hash(i, 2, 5) * H + now / 70) % H), 1, 1);
         g.globalAlpha = 1;
       }
       if (!o.layer && Z > 0.6) for (const e of this.shown) {
@@ -4787,7 +4799,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       u.globalAlpha = 1;
       u.globalCompositeOperation = "source-over";
       u.imageSmoothingEnabled = Z < 2 && Z % 1 > 0;
-      u.drawImage(this.world, 0, 0, W, H, (L - cam.left) * Z, (T - cam.top) * Z, W * Z, H * Z);
+      u.drawImage(this.world, 0, 0, W2, H, (L - cam.left) * Z, (T - cam.top) * Z, W2 * Z, H * Z);
       this.ms = performance.now() - t0;
     }
     lot(c, g, id, on, ink, lift, live, now, o) {
@@ -5782,9 +5794,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 
   // src/ui/kit.ts
   var esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  var button = (act, label, o = {}) => {
+  var button = (act, label2, o = {}) => {
     var _a2;
-    return `<button data-a="${act}"${o.v !== void 0 ? ` data-v="${esc(String(o.v))}"` : ""} class="${o.on ? "on " : ""}${(_a2 = o.kind) != null ? _a2 : ""}"${o.on !== void 0 ? ` aria-pressed="${o.on}"` : ""}${o.off ? " disabled" : ""}${o.title ? ` title="${esc(o.title)}"` : ""}>${label}</button>`;
+    return `<button data-a="${act}"${o.v !== void 0 ? ` data-v="${esc(String(o.v))}"` : ""} class="${o.on ? "on " : ""}${(_a2 = o.kind) != null ? _a2 : ""}"${o.on !== void 0 ? ` aria-pressed="${o.on}"` : ""}${o.off ? " disabled" : ""}${o.title ? ` title="${esc(o.title)}"` : ""}>${label2}</button>`;
   };
   var ICON = { back: ["M15 5l-7 7 7 7", "none"], pause: ["M7 5h3v14H7zM14 5h3v14h-3z", "#fffaf0"], play: ["M7 5l12 7-12 7z", "#8fcf55"] };
   var icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true" style="--fill:${ICON[k][1]}"><path d="${ICON[k][0]}"/></svg>`;
@@ -5937,8 +5949,8 @@ ${part2("Lo último", `<ul class="news">${c.news.slice(-10).reverse().map((q) =>
   var beds22 = (c) => big2(c.lots.reduce((n, l) => n + (l.kind === "home" ? beds2(l) : 0), 0));
   function chart(l, what) {
     if (l.length < 3) return "";
-    const W = 320, H = 70, hi = Math.max(...l, 10), x = (i) => 4 + i / (l.length - 1) * (W - 8), y = (v2) => 6 + (1 - v2 / hi) * (H - 12), p = l.map((v2, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v2).toFixed(1)}`).join("");
-    return `<figure><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="De ${big2(l[0])} a ${big2(l.at(-1))} ${what} en ${l.length} días"><path class="area" d="${p}L${x(l.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${p}"/></svg><figcaption><span>Hace ${l.length} días: ${big2(l[0])}</span><span>Hoy: ${big2(l.at(-1))}</span></figcaption></figure>`;
+    const W2 = 320, H = 70, hi = Math.max(...l, 10), x = (i) => 4 + i / (l.length - 1) * (W2 - 8), y = (v2) => 6 + (1 - v2 / hi) * (H - 12), p = l.map((v2, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v2).toFixed(1)}`).join("");
+    return `<figure><svg class="chart" viewBox="0 0 ${W2} ${H}" role="img" aria-label="De ${big2(l[0])} a ${big2(l.at(-1))} ${what} en ${l.length} días"><path class="area" d="${p}L${x(l.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${p}"/></svg><figcaption><span>Hace ${l.length} días: ${big2(l[0])}</span><span>Hoy: ${big2(l.at(-1))}</span></figcaption></figure>`;
   }
   var LAYERS = [["mood", "Ánimo"], ["fac", "Bandos"], ["life", "Vida"], ["rich", "Tierra fértil"], ["smoke", "Aire"], ["level", "Nivel"], ["health", "Salud"], ["school", "Escuela"], ["fun", "Encuentro"]];
   var team = (l, title) => l.length ? part2(title, `<ul class="work">${l.slice(0, 14).map((p) => `<li><button data-a="person" data-v="${p.id}"><span>${dot(p.fac)}${esc(full(p))}</span><small>${child(p) ? `${Math.floor(p.age)} años` : Math.round(p.mood)}</small></button></li>`).join("")}</ul>${l.length > 14 ? `<p class="dim">Y ${l.length - 14} más</p>` : ""}`) : "";
@@ -5970,6 +5982,490 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   }
   var HEAR = 4;
 
+  // src/render/scheme.ts
+  var esc2 = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var num = (n, d = 2) => {
+    const v2 = Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10 ** d) / 10 ** d;
+    return String(v2).replace(".", ",");
+  };
+  var NADA = "—";
+  var ohms2 = (r) => !r || !Number.isFinite(r) ? NADA : r >= 1e3 ? `${num(r / 1e3, 1)} kΩ` : r >= 1 ? `${num(r, 1)} Ω` : `${num(r * 1e3, 0)} mΩ`;
+  var amps2 = (i) => !i ? NADA : i < 1 ? `${num(i * 1e3, 0)} mA` : `${num(i, 1)} A`;
+  function label(p) {
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j;
+    const name = { src: "Fuente", battery: "Batería", panel: "Placa", res: "Resistencia", load: "Carga", wire: "Cable", fuse: "Fusible", switch: "Interruptor", diode: "Diodo", led: "LED", mosfet: "MOSFET", cap: "Condensador", ind: "Bobina" };
+    const mine = { bomba: "Bomba", taller: "Taller", linea: "Línea", luces: "Luces", casa: "Casa", calentador: "Estufa", carga: "Carga", sol: "Placa", bat: "Batería", bob: "Bobina", rb: "Su resistencia", fuga: "Fuga", pulso: "Sensor", radio: "Radio", lineal: "Regulador", alta: "Arriba", baja: "Abajo", f: "Fusible", s: "Interruptor", m: "MOSFET", c: "Condensador", d: "Diodo", r: "Resistencia", a: "Primer tramo", b: "Segundo tramo" };
+    const top = (_b2 = mine[p.id]) != null ? _b2 : p.id.startsWith("luz") ? "Lámpara" : (_a2 = name[p.kind]) != null ? _a2 : p.kind;
+    if (p.kind === "src" || p.kind === "battery") return [top, `${num((_c = p.v) != null ? _c : 0, 1)} V`];
+    if (p.kind === "panel") return [top, `${num((_d = p.isc) != null ? _d : 0, 1)} A · ${num((_e = p.voc) != null ? _e : 0, 1)} V`];
+    if (p.kind === "fuse") return [top, amps2((_f = p.imax) != null ? _f : 0)];
+    if (p.kind === "load") return [top, p.w ? `${num(p.w, 0)} W` : NADA];
+    if (p.kind === "cap") return [top, p.cap ? `${num(p.cap * 1e6, 2)} µF` : NADA];
+    if (p.kind === "ind") return [top, `${num(((_g = p.ind) != null ? _g : 0) * 1e3, 0)} mH`];
+    if (p.kind === "led" || p.kind === "diode") return [top, `${num((_h = p.vf) != null ? _h : 0.7, 1)} V${p.imax ? ` · ${amps2(p.imax)}` : ""}`];
+    if (p.kind === "mosfet") return [top, ohms2((_i = p.r) != null ? _i : 0.02)];
+    if (p.kind === "switch") return [top, p.on === false ? "abierto" : "cerrado"];
+    return [top, ohms2((_j = p.r) != null ? _j : 1)];
+  }
+  function symbol(p) {
+    const k = p.kind;
+    if (k === "res" || k === "load" || k === "wire") return '<path d="M0 11h7l2-6 4 12 4-12 4 12 4-12 2 6h9"/>';
+    if (k === "src" || k === "battery") return '<path d="M0 11h12M12 3v16M18 6v10M18 11h22"/>';
+    if (k === "panel") return '<path d="M0 11h8M32 11h8"/><rect x="8" y="3" width="24" height="16"/><path d="M14 3l-4 16M20 3l-4 16M26 3l-4 16"/>';
+    if (k === "fuse") return '<path d="M0 11h8M32 11h8M8 11h24"/><rect x="8" y="5" width="24" height="12"/>';
+    if (k === "switch" || k === "mosfet") return `<path d="M0 11h12M28 11h12"/><circle cx="12" cy="11" r="1.6"/><circle cx="28" cy="11" r="1.6"/><path d="M12 11L${p.on === false ? "27 3" : "28 8"}"/>${k === "mosfet" ? '<path d="M20 14v6"/>' : ""}`;
+    if (k === "diode" || k === "led") return `<path d="M0 11h13M27 11h13"/><path d="M13 4v14l14-7z"/><path d="M27 4v14"/>${k === "led" ? '<path d="M22 2l4-4M27 4l4-4"/>' : ""}`;
+    if (k === "cap") return '<path d="M0 11h17M23 11h17M17 3v16M23 3v16"/>';
+    if (k === "ind") return '<path d="M0 11h7M33 11h7"/><path d="M7 11a4 4 0 0 1 6.5 0a4 4 0 0 1 6.5 0a4 4 0 0 1 6.5 0a4 4 0 0 1 6.5 0" fill="none"/>';
+    return '<path d="M0 11h40"/>';
+  }
+  var W = 96;
+  var PAD = 56;
+  function scheme(parts) {
+    const src = parts.find((p) => p.kind === "src" || p.kind === "battery" || p.kind === "panel");
+    if (!src || parts.length < 2) return "";
+    const rest = parts.filter((p) => p !== src);
+    const x = { [src.a]: 1 };
+    const cols = [], down = [], bridge = [];
+    const left = new Set(rest);
+    let col = 1, node = src.a, guard = 0;
+    while (left.size && guard++ < 24) {
+      const here = [...left].filter((p) => p.a === node || p.b === node);
+      if (!here.length) break;
+      const toGround = here.filter((p) => (p.a === node ? p.b : p.a) === 0);
+      const onward = here.filter((p) => (p.a === node ? p.b : p.a) !== 0);
+      for (const p of toGround) {
+        left.delete(p);
+        down.push({ p, col: col + down.filter((q) => q.col >= col).length });
+      }
+      if (!onward.length) break;
+      const go2 = onward[0];
+      left.delete(go2);
+      const next2 = go2.a === node ? go2.b : go2.a;
+      if (x[next2] !== void 0) {
+        bridge.push({ p: go2, from: x[node], to: x[next2] });
+        continue;
+      }
+      col = Math.max(col, ...down.map((q) => q.col)) + 1;
+      cols.push({ p: go2, col });
+      x[next2] = col;
+      node = next2;
+    }
+    for (const p of left) {
+      const a = x[p.a], b = x[p.b];
+      if (a !== void 0 && b !== void 0) bridge.push({ p, from: a, to: b });
+      else if (a !== void 0 || b !== void 0) {
+        down.push({ p, col: a != null ? a : b });
+      }
+    }
+    const last2 = Math.max(1, ...cols.map((q) => q.col), ...down.map((q) => q.col));
+    const wide = PAD * 2 + (last2 + 1) * W, tall = 170 + (bridge.length ? 60 + bridge.length * 30 : 0);
+    const cx = (c) => PAD + c * W, top = 40, bot = top + 72;
+    const box2 = (p, px, py, turn2, aside = false) => {
+      const [a, b] = label(p);
+      const tx = px + (aside ? 30 : 0);
+      const ny = aside ? py - 4 : turn2 ? bot + 24 : py - 16;
+      const vy = aside ? py + 14 : turn2 ? bot + 42 : py + 26;
+      return `<g transform="translate(${px - 20},${py - 11})${turn2 ? ` rotate(90,20,11)` : ""}" class="pz">${symbol(p)}</g>
+<text x="${tx}" y="${ny}" class="nm" text-anchor="${aside ? "start" : "middle"}">${esc2(a)}</text>
+<text x="${tx}" y="${vy}" class="vl" text-anchor="${aside ? "start" : "middle"}">${esc2(b)}</text>`;
+    };
+    const legs = new Set(bridge.flatMap((q) => [q.from, q.to]));
+    let g = `<path class="rail" d="M${cx(0)} ${top}h${cx(last2) - cx(0)}M${cx(0)} ${bot}h${cx(last2) - cx(0)}"/>`;
+    g += `<path class="rail" d="M${cx(0)} ${top}v${bot - top}"/>` + box2(src, cx(0), (top + bot) / 2, true, legs.has(0));
+    for (const { p, col: c } of cols) g += box2(p, cx(c) - W / 2, top, false);
+    for (const { p, col: c } of down) g += `<path class="rail" d="M${cx(c)} ${top}v${bot - top}"/>` + box2(p, cx(c), (top + bot) / 2, true, legs.has(c));
+    for (const [i, q] of bridge.entries()) {
+      const y = bot + 86 + i * 30, a = cx(q.from), b = cx(q.to);
+      g += `<path class="rail" d="M${a} ${bot}v${y - bot}h${b - a}V${bot}"/>` + box2(q.p, (a + b) / 2, y, false);
+    }
+    return `<div class="plano"><svg class="esquema" style="width:${Math.round(wide / 1.2)}px" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="Esquema del circuito">${g}</svg></div>`;
+  }
+
+  // src/town/notes.ts
+  var NOTE = {
+    // ---------------------------------------------------------------- Electricidad, nivel 0
+    ohm: {
+      ejemplo: [
+        "Una bomba de riego que es una resistencia de 8 Ω, enchufada a 24 V.",
+        "I = V / R = 24 / 8 = 3 A.",
+        "Si fuera de 4 Ω pasarían 6 A: al bajar la resistencia a la mitad, la corriente se dobla.",
+        "Y al revés: un cable que se ensucia y sube su resistencia deja pasar menos."
+      ],
+      monta: [
+        "Para medir corriente, el aparato va en serie: hay que abrir el circuito y meterlo en medio.",
+        "Para medir tensión va en paralelo, una punta a cada lado de lo que quieres medir.",
+        "Nunca midas corriente con las puntas puestas a los dos lados de la batería: eso es un corto a través del aparato."
+      ],
+      busca: "ley de Ohm explicada con multímetro"
+    },
+    potencia: {
+      ejemplo: [
+        "La misma línea de 12 V con una resistencia de 4 Ω.",
+        "Primero la corriente: I = 12 / 4 = 3 A.",
+        "P = V · I = 12 · 3 = 36 W.",
+        "Sale lo mismo por el otro camino: P = V² / R = 144 / 4 = 36 W.",
+        "Esos 36 W son calor. Una resistencia de 1/4 W ahí dura un segundo."
+      ],
+      monta: ["Toda resistencia trae dos números: cuántos ohmios y cuántos vatios aguanta. El segundo es el que se olvida y el que la quema."],
+      busca: "potencia disipada resistencia calcular vatios"
+    },
+    energia: {
+      ejemplo: [
+        "Una luz de 15 W encendida 8 horas.",
+        "E = P · t = 15 · 8 = 120 Wh.",
+        "Son 0,12 kWh, que de una batería de 12 V salen como 10 Ah.",
+        "Un vatio no dice nada de la noche: lo que vacía una batería son los vatios hora."
+      ],
+      busca: "diferencia entre vatios y vatios hora"
+    },
+    serie: {
+      ejemplo: [
+        "Dos resistencias seguidas, de 10 Ω y 20 Ω, con 12 V.",
+        "R total = 10 + 20 = 30 Ω.",
+        "I = 12 / 30 = 0,4 A, y por las dos pasa lo mismo.",
+        "Cada una se queda con su parte: 0,4 · 10 = 4 V y 0,4 · 20 = 8 V. Suman los 12."
+      ],
+      busca: "circuito en serie corriente y caída de tensión"
+    },
+    paralelo: {
+      ejemplo: [
+        "Dos lámparas de 12 Ω colgadas de la misma línea de 12 V.",
+        "Cada una tira de 12 / 12 = 1 A, así que la línea da 2 A.",
+        "Vistas juntas son 6 Ω: la mitad, porque hay el doble de caminos.",
+        "Por eso al enchufar más cosas a una línea, la que sufre es la línea, no las cosas."
+      ],
+      monta: ["En paralelo todo va al mismo par de cables: positivo con positivo. Si una se funde, las demás siguen; por eso se cablea así una casa."],
+      busca: "circuito en paralelo resistencia equivalente"
+    },
+    divisor: {
+      ejemplo: [
+        "Línea de 12 V, resistencia de 8 kΩ arriba y 4 kΩ abajo.",
+        "V abajo = 12 · 4 / (8 + 4) = 4 V.",
+        "La de abajo es un tercio del total, así que se queda con un tercio de la tensión.",
+        "Para que a un aparato de 3,3 V no le llegue más, la de abajo tiene que ser pequeña al lado de la de arriba."
+      ],
+      monta: ["Cuidado con lo que cuelgues de la salida: si lo que lee tiene poca resistencia de entrada, cambia el reparto y el divisor miente."],
+      busca: "divisor de tensión para sensor 3.3V"
+    },
+    cable: {
+      ejemplo: [
+        "Un tramo de 25 metros con cable de 4 mm².",
+        "R = 0,0175 · (2 · 25) / 4 = 0,219 Ω, contando ida y vuelta.",
+        "Con 8 A pasando, la caída es 0,219 · 8 = 1,75 V.",
+        "De 12 V le llegan 10,25 al aparato. Con cable de 10 mm² la caída baja a 0,7 V."
+      ],
+      monta: [
+        "La sección es la del cobre, no la del plástico de fuera.",
+        "En baja tensión, el cable casi nunca se elige por lo que aguanta sin quemarse, sino por lo que se come de tensión en el camino.",
+        "Y se cuenta ida y vuelta: el negativo también es cable."
+      ],
+      busca: "caída de tensión cable 12V calcular sección"
+    },
+    fusible: {
+      ejemplo: [
+        "Una carga de 120 W a 12 V: I = 120 / 12 = 10 A de normal.",
+        "El cable es de 2,5 mm² y aguanta unos 20 A.",
+        "El fusible va entre los dos: por encima de 10 A con margen, y por debajo de 20.",
+        "Uno de 16 A cumple. Uno de 10 saltaría cada vez que arranque algo; uno de 25 dejaría arder el cable."
+      ],
+      monta: [
+        "El fusible va lo más cerca posible del positivo de la batería: protege el cable que viene después, no al aparato del final.",
+        "Si uno salta dos veces, no se pone uno más gordo: se busca por qué salta."
+      ],
+      busca: "cómo elegir el fusible correcto 12V"
+    },
+    bateria: {
+      ejemplo: [
+        "Un banco de 12,8 V y 100 Ah.",
+        "Lo que guarda: 12,8 · 100 = 1.280 Wh.",
+        "De litio se usa hasta el 80 %: 1.024 Wh de verdad.",
+        "Con un gasto de 70 W aguanta 1.024 / 70 ≈ 14,6 horas.",
+        "De plomo solo se usa la mitad, y entonces el mismo banco da la mitad de noches."
+      ],
+      monta: ["Los amperios hora de la etiqueta se miden descargando despacio. Si tiras fuerte, salen menos: una batería no da lo mismo a 5 A que a 50."],
+      busca: "amperios hora vatios hora batería profundidad descarga"
+    },
+    panel: {
+      ejemplo: [
+        "Dos placas de 150 Wp donde hay 3,5 horas de sol pleno al día.",
+        "E = 2 · 150 · 3,5 = 1.050 Wh al día.",
+        "Esas «horas de sol pleno» no son las horas de luz: son todas las horas del día juntadas como si fueran de mediodía.",
+        "En diciembre pueden ser la mitad que en junio, y el día que peor va es el que hay que cubrir."
+      ],
+      monta: ["Una sombra pequeña sobre una placa no quita un trozo: puede tumbar casi toda la fila, porque las células van en serie."],
+      busca: "horas de sol pico cálculo instalación solar"
+    },
+    // ---------------------------------------------------------------- Electricidad, nivel 1
+    diodo: {
+      ejemplo: [
+        "Un diodo de silicio en una línea de 12 V.",
+        "Conduciendo se queda con 0,7 V, así que al otro lado llegan 11,3.",
+        "Con 2 A pasando, el diodo disipa 0,7 · 2 = 1,4 W: se calienta de verdad.",
+        "Un Schottky se queda con 0,35 y disipa la mitad; por eso se usan para esto.",
+        "Al revés no pasa nada, y eso es lo que impide que la batería se vacíe hacia la placa de noche."
+      ],
+      monta: ["La raya del diodo es por donde sale la corriente. Puesto al revés, el circuito no funciona y no se entiende por qué."],
+      busca: "diodo de bloqueo panel solar para qué sirve"
+    },
+    led: {
+      ejemplo: [
+        "Un LED de 2,1 V que quiere 15 mA, en una línea de 9 V.",
+        "La resistencia se queda con 9 − 2,1 = 6,9 V.",
+        "R = 6,9 / 0,015 = 460 Ω. De las que se venden, 470.",
+        "Lo que disipa: P = I² · R = 0,015² · 470 = 0,106 W, así que una de 1/4 W sobra."
+      ],
+      monta: ["La pata larga del LED es el positivo. Sin resistencia en serie, el LED se come toda la corriente que pueda dar la fuente y dura un destello."],
+      busca: "calcular resistencia para LED"
+    },
+    mosfet: {
+      ejemplo: [
+        "Un MOSFET de 5 mΩ conmutando 20 A.",
+        "P = I² · Rds(on) = 400 · 0,005 = 2 W.",
+        "Con uno de 50 mΩ serían 20 W: diez veces más, por la misma corriente.",
+        "El cuadrado es lo que engaña: al doblar la corriente, el calor se multiplica por cuatro."
+      ],
+      monta: [
+        "Un MOSFET de los normales necesita 10 V en la puerta para abrirse del todo; con 3,3 V de un micro se queda a medias y se calienta. Para eso están los de nivel lógico.",
+        "La puerta nunca se deja al aire: una resistencia a masa la mantiene cerrada cuando nadie manda."
+      ],
+      busca: "MOSFET como interruptor Rds on nivel lógico"
+    },
+    termica: {
+      ejemplo: [
+        "Una pieza que disipa 2 W, con 62 °C/W hasta el aire, en un día de 30 °C.",
+        "Tj = 30 + 2 · 62 = 154 °C. Si aguanta 125, está muerta.",
+        "Con un disipador que deje el conjunto en 10 °C/W: Tj = 30 + 20 = 50 °C.",
+        "La temperatura de fuera suma siempre: la misma pieza aguanta en enero y se va en agosto."
+      ],
+      monta: ["Entre la pieza y el disipador va pasta o una lámina: el aire que queda entre dos superficies planas aísla más de lo que parece."],
+      busca: "resistencia térmica disipador calcular temperatura unión"
+    },
+    condensador: {
+      ejemplo: [
+        "Una resistencia de 4,7 kΩ cargando un condensador de 10 µF.",
+        "τ = R · C = 4.700 · 0,00001 = 0,047 s, o sea 47 ms.",
+        "A los 47 ms el condensador tiene el 63 % de la tensión; a los 235 ms (cinco τ) está cargado.",
+        "Para que un rebote de 20 ms no llegue a disparar una entrada, basta con que τ sea bastante mayor que esos 20 ms."
+      ],
+      monta: ["Los electrolíticos tienen polaridad: la raya es el negativo. Al revés se hinchan y revientan. Y guardan carga un rato después de apagar."],
+      busca: "constante de tiempo RC carga condensador"
+    },
+    bobina: {
+      ejemplo: [
+        "Un relé de 0,2 H al que pasan 30 mA, y se corta en una millonésima de segundo.",
+        "V = L · ΔI / Δt = 0,2 · 0,03 / 0,000001 = 6.000 V en teoría.",
+        "En la práctica se para donde algo se rompa: casi siempre el transistor que conmuta.",
+        "Con un diodo en paralelo con la bobina, la corriente sigue dando vueltas por ahí y la tensión se queda en la de la fuente más 0,7."
+      ],
+      monta: [
+        "El diodo va al revés de la corriente normal: con la raya hacia el positivo. Puesto al derecho, es un cortocircuito.",
+        "Esto vale para todo lo que tenga bobinas: relés, motores, electroválvulas y bombas."
+      ],
+      busca: "diodo rueda libre flyback relé bobina"
+    },
+    regulador: {
+      ejemplo: [
+        "Bajar de 12 V a 5 V para un aparato que pide 1,5 A.",
+        "Un regulador lineal se queda con los 7 V que sobran: 7 · 1,5 = 10,5 W en calor.",
+        "Da 7,5 W útiles gastando 18: rinde un 42 %, y hay que sacar ese calor de algún sitio.",
+        "Uno conmutado al 90 % hace lo mismo gastando 8,3 W, y se queda templado."
+      ],
+      monta: ["El lineal es más barato, no mete ruido y vale para poca corriente. En cuanto hay que bajar mucho o mover amperios, conmutado."],
+      busca: "regulador lineal vs convertidor buck eficiencia"
+    },
+    // ---------------------------------------------------------------- Electricidad, nivel 2
+    adc: {
+      ejemplo: [
+        "Un conversor de 10 bits midiendo hasta 5 V.",
+        "2¹⁰ = 1.024 pasos, así que cada paso son 5 / 1.024 = 4,88 mV.",
+        "Si la señal solo llega a 100 mV, estás usando 20 pasos de los 1.024: el resto del margen se desperdicia.",
+        "Amplificando esa señal 40 veces llena los 4 V y pasas a tener 800 pasos para lo mismo."
+      ],
+      monta: [
+        "Los bits no dan precisión por sí solos: con ruido de 20 mV, los tres últimos bits de un conversor de 12 no significan nada.",
+        "Promediar varias lecturas quita ruido al azar, pero no arregla una señal que no llena el margen."
+      ],
+      busca: "resolución ADC bits acondicionamiento de señal"
+    },
+    calibracion: {
+      ejemplo: [
+        "Una sonda metida en los dos patrones: en el de pH 7,00 marca −5 mV y en el de 4,00 marca 160 mV.",
+        "Pendiente = (160 − (−5)) / (4 − 7) = 165 / −3 = −55 mV por punto de pH.",
+        "Una sonda nueva daría −59, así que a esta le queda poco, pero todavía mide.",
+        "En el depósito marca 60 mV: pH = 7 + (60 − (−5)) / (−55) = 7 − 1,18 = 5,82."
+      ],
+      monta: [
+        "Se calibra con dos patrones que dejen dentro el valor que vas a medir, y con el líquido a la misma temperatura.",
+        "Entre medida y medida, enjuagar con agua destilada y secar a toques, nunca frotando el bulbo.",
+        "Una sonda de pH no se guarda nunca en seco ni en agua destilada: se guarda en su solución."
+      ],
+      busca: "calibración de dos puntos sonda de pH"
+    },
+    pid: {
+      ejemplo: [
+        "Un depósito que hay que mantener a 22 °C, con el mando de 0 a 1.",
+        "Solo con Kp = 0,5: sube rápido y se queda clavado un grado por debajo, para siempre. Es lo normal: si el error llegara a cero, el mando se apagaría.",
+        "Subiendo Kp a 5 el error baja a 0,1 grados, pero empieza a pasarse y a bailar.",
+        "Dejando Kp = 0,5 y añadiendo Ki = 0,002, el error se va solo en unos minutos, sin bailar.",
+        "Kd frena justo antes de llegar; con un sensor lento, mejor dejarlo en cero."
+      ],
+      monta: [
+        "Primero a mano: pon el mando fijo al 60 % y mira cuánto tarda y hasta dónde sube. Eso ya te dice cómo de lento es lo que estás controlando.",
+        "Después sube Kp hasta que oscile, y quédate con la mitad de eso. La integral, siempre pequeña y al final.",
+        "Si el mando se pasa el día pegado al tope, el problema no es el PID: es que la estufa o la bomba se quedan cortas."
+      ],
+      busca: "sintonizar PID método Ziegler Nichols explicado"
+    },
+    retardo: {
+      ejemplo: [
+        "Una bomba de corrector que baja 0,13 pH por minuto, y un sensor que tarda 90 segundos en enterarse.",
+        "Mientras no se entera, ya has echado 0,13 · 1,5 = 0,2 puntos de pH.",
+        "Si además la integral sigue sumando durante esa espera, el doble.",
+        "Por eso con retardo se dosifica a golpes: echar, parar, esperar a que se mezcle y volver a mirar."
+      ],
+      monta: [
+        "El retardo se mide: echa un chorro contado y cronometra cuánto tarda el sensor en moverse.",
+        "Se baja moviendo el agua -una bomba de recirculación- y poniendo el sensor donde ya esté mezclada, no al lado del punto donde se echa."
+      ],
+      busca: "tiempo muerto control de procesos dosificación"
+    },
+    // ---------------------------------------------------------------- Electricidad, nivel 3
+    mppt: {
+      ejemplo: [
+        "Una placa de 300 Wp: su hoja dice 33 V y 9,1 A en el punto de máxima potencia, y 9,5 A en corto.",
+        "Enganchada directa a un banco de 24 V trabaja a 24 V, no a 33: 24 · 9,5 = 228 W.",
+        "Siguiendo su punto: 33 · 9,1 = 300 W, menos un 4 % del convertidor, 288.",
+        "Son 60 W de diferencia con el mismo sol y la misma placa, casi una cuarta parte.",
+        "Cuanto más lejos esté la batería del punto de la placa, más se pierde: con frío, la placa sube su tensión y la diferencia crece."
+      ],
+      monta: ["Un regulador de seguimiento permite poner placas en serie a más tensión, y así el cable de bajada puede ser más fino para la misma potencia."],
+      busca: "MPPT vs PWM regulador solar diferencia real"
+    },
+    bms: {
+      ejemplo: [
+        "Un banco de 100 Ah que esta mañana tenía 30 Ah dentro.",
+        "Entran 15 A durante 3 horas: 45 Ah. Salen 20. Quedan 30 + 45 − 20 = 55 Ah.",
+        "La tensión del conjunto marca 13,2 V, igual que marcaría con 40 Ah o con 70: entre el 20 y el 90 % casi no se mueve.",
+        "Lo que sí dice algo es la celda más alta: si una llega a 3,65 V, se para la carga aunque el conjunto parezca bajo."
+      ],
+      monta: [
+        "Antes de montar un banco, las celdas se dejan todas a la misma tensión y se cargan juntas la primera vez.",
+        "Un equilibrador pasivo mueve muy poca corriente: corrige una celda que se desvía un poco, no una celda estropeada.",
+        "El litio-hierro-fosfato no se carga por debajo de cero grados: ahí se estropea sin avisar."
+      ],
+      busca: "BMS LiFePO4 balanceo celdas cargar correctamente"
+    },
+    // ---------------------------------------------------------------- Huerta
+    agua: {
+      ejemplo: [
+        "Un suelo arenoso: se queda con el 12 % de agua y la planta ya no puede sacar por debajo del 5 %.",
+        "Útil = (12 − 5) / 100 · 400 mm = 28 mm, o sea 28 litros por metro cuadrado.",
+        "Si no se deja bajar de la mitad, hay 14 mm para gastar.",
+        "Con un cultivo que bebe 5 mm al día, toca regar cada 2,8 días.",
+        "Esa misma cuenta en suelo franco da casi el doble de días: por eso en arena se riega poco y a menudo."
+      ],
+      monta: [
+        "Para saber si hay que regar no hace falta aparato: se coge tierra de la profundidad de las raíces y se aprieta. Si se hace bola y mancha la mano, hay agua.",
+        "Y se mira dónde están de verdad las raíces, no dónde crees: casi siempre más arriba de lo que parece."
+      ],
+      busca: "capacidad de campo punto de marchitez agua útil del suelo"
+    },
+    sed: {
+      ejemplo: [
+        "Un día de referencia 4 mm con 60 m² de lechuga, que bebe 0,9 veces esa referencia.",
+        "ETc = 4 · 0,9 = 3,6 mm, y en 60 m² son 3,6 · 60 = 216 litros.",
+        "Eso es lo que necesita la planta. Lo que hay que sacar del pozo depende del riego: por aspersión, con un 75 % aprovechado, 216 / 0,75 = 288 litros.",
+        "Con goteo, 240. La diferencia, todos los días del verano, es un pozo."
+      ],
+      monta: ["El coeficiente del cultivo cambia con lo crecido que esté: recién plantado bebe la mitad que en plena carga, y al final vuelve a bajar."],
+      busca: "evapotranspiración ETo Kc cálculo riego huerto"
+    },
+    abono: {
+      ejemplo: [
+        "Tres toneladas de lechuga que se llevan 2 kg de nitrógeno por tonelada: 6 kg en total.",
+        "El compost tiene un 1,5 % de nitrógeno, y el primer año se libera un 35 %.",
+        "De cada kilo de compost quedan disponibles 0,015 · 0,35 = 0,00525 kg.",
+        "Hacen falta 6 / 0,00525 = 1.143 kg. Más de una tonelada para reponer seis kilos.",
+        "El resto no se pierde: se queda en el suelo y se irá soltando en los años siguientes."
+      ],
+      monta: [
+        "Lo que se echa en otoño tiene todo el invierno para mineralizarse; lo que se echa en primavera llega tarde a la planta.",
+        "Un análisis de suelo cada dos o tres años cuesta poco y evita echar lo que ya sobra."
+      ],
+      busca: "extracción de nutrientes por cosecha cálculo abonado"
+    },
+    compost: {
+      ejemplo: [
+        "Cien kilos de restos verdes con 2,5 % de nitrógeno y 40 % de carbono: 2,5 kg de N y 40 de C.",
+        "La paja lleva 0,5 % de N y 45 % de C.",
+        "Para quedarse en 30 de carbono por cada uno de nitrógeno: (40 + 0,45x) / (2,5 + 0,005x) = 30.",
+        "40 + 0,45x = 75 + 0,15x → 0,3x = 35 → x = 117 kg de paja.",
+        "Casi el doble de peso en paja que en verde, y eso que la paja tiene menos agua."
+      ],
+      monta: [
+        "Se cuentan kilos de carbono y de nitrógeno, no kilos de material: la hierba fresca es casi toda agua.",
+        "Si huele a amoníaco, le falta carbono y le sobra humedad. Si no se calienta en una semana, le sobra carbono o le falta agua.",
+        "Volteando cada pocos días entra aire, y con aire no huele."
+      ],
+      busca: "relación carbono nitrógeno compost cómo equilibrar"
+    },
+    dli: {
+      ejemplo: [
+        "Unas luces que dan 300 µmol por metro cuadrado y segundo, encendidas 12 horas.",
+        "DLI = 300 · 12 · 3.600 / 1.000.000 = 12,96 mol por metro cuadrado y día.",
+        "A una lechuga, que pide entre 12 y 17, le vale. A un tomate, que pide más de 20, no.",
+        "Y cuesta lo suyo: esas luces sobre 20 m² son unos 2,4 kW, que en 12 horas son 29 kWh."
+      ],
+      monta: [
+        "El mismo foco a 30 cm o a 60 cm no da lo mismo: la luz cae con el cuadrado de la distancia.",
+        "Antes de poner luces se mira si lo que falta es luz o es temperatura: una planta fría tampoco crece aunque la ilumines."
+      ],
+      busca: "DLI PPFD cuánta luz necesita un cultivo"
+    },
+    ec: {
+      ejemplo: [
+        "Un depósito de 200 litros de agua con 0,5 dS/m, y la solución tiene que quedar en 2,0.",
+        "Hay que subir 1,5 dS/m, que son 1,5 · 640 = 960 mg por litro.",
+        "En 200 litros: 960 · 200 = 192.000 mg = 192 gramos de sales.",
+        "La conductividad no distingue de qué sal es: puedes tener la EC perfecta y faltarte calcio."
+      ],
+      monta: [
+        "La conductividad se lee compensada a 25 grados; si el aparato no compensa, el mismo agua marca distinto por la mañana y por la tarde.",
+        "El agua de lluvia viene casi a cero, y la de pozo puede traer la mitad del trabajo hecho, pero con las sales que a ti no te sirven."
+      ],
+      busca: "EC conductividad solución nutritiva hidroponía"
+    },
+    alcalinidad: {
+      ejemplo: [
+        "Dos mil litros de agua con 100 mg/L de alcalinidad.",
+        "Cada 50 mg son un miliequivalente: 100 / 50 = 2 meq por litro.",
+        "Neutralizando el 75 %: 2 · 2.000 · 0,75 = 3.000 miliequivalentes.",
+        "El ácido fosfórico del 75 % da unos 12.100 meq por litro: 3.000 / 12.100 = 0,248 L, o sea 248 mL.",
+        "Dos aguas con el mismo pH 7,8 pueden pedir el doble la una que la otra, según los bicarbonatos que lleven."
+      ],
+      monta: [
+        "El ácido se echa al agua, nunca el agua al ácido, y diluido: concentrado quema y salpica.",
+        "Se echa poco a poco, moviendo, y se espera unos minutos antes de volver a medir.",
+        "No se neutraliza todo: un poco de alcalinidad sujeta el pH y evita que cualquier cosa lo dispare."
+      ],
+      busca: "alcalinidad del agua de riego cálculo de ácido"
+    },
+    clorosis: {
+      ejemplo: [
+        "Un suelo con 20 mg/kg de hierro y pH 7,2.",
+        "A ese pH solo queda disponible un 12,6 % de lo que hay: 20 · 0,126 = 2,5 mg/kg.",
+        "El cultivo pide 4,5, así que amarillea con hierro de sobra alrededor.",
+        "Echar más hierro casi no cambia nada: a 30 mg/kg seguirían siendo 3,8 disponibles. Lo que hay que mover es el pH."
+      ],
+      monta: [
+        "Se mira qué hojas amarillean: las nuevas con los nervios verdes es hierro; las viejas enteras amarillas es nitrógeno, que sí se mueve dentro de la planta.",
+        "En suelo con cal, bajar el pH cuesta años. Lo que funciona es un quelato que aguante el pH alto, o plantar lo que vive bien en esa tierra."
+      ],
+      busca: "clorosis férrica suelo calizo por qué el hierro se bloquea"
+    }
+  };
+
   // src/ui/lab.ts
   var head2 = (t, sub) => `<header><div><h2>${esc(t)}</h2><p>${esc(sub)}</p></div>${button("close", "✕", { title: "Cerrar" })}</header>`;
   var part3 = (title, body) => `<section>${title ? `<h3>${esc(title)}</h3>` : ""}${body}</section>`;
@@ -5989,6 +6485,22 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
 <polyline points="${mando}" class="mando"/><polyline points="${line2}" class="dato"/></svg>
 <p class="small">De ${String(Math.round(lo * 10) / 10).replace(".", ",")} a ${String(Math.round(hi * 10) / 10).replace(".", ",")} ${esc(unit2)} en ${mins} minutos. La franja es lo que se pedía; la línea de abajo, lo que manda a la estufa.</p>`;
   }
+  var busca = (card) => {
+    var _a2, _b2;
+    return (_b2 = (_a2 = NOTE[card]) == null ? void 0 : _a2.busca) != null ? _b2 : "";
+  };
+  var buscaUrl = (card) => `https://www.youtube.com/results?search_query=${encodeURIComponent(busca(card))}`;
+  function page(card) {
+    var _a2, _b2;
+    const d = CARD[card], n = (_a2 = NOTE[card]) != null ? _a2 : { ejemplo: [] };
+    const lista = (l) => `<ol class="pasos">${l.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>`;
+    return `${head2(d.name, `${FIELD[d.field].name}, nivel ${d.lv}`)}
+${part3("", `<p>${esc(d.law)}.</p><p class="math2">${esc(d.math)}</p><p class="small">${esc(d.why)}.</p>`)}
+${n.ejemplo.length ? part3("Un ejemplo resuelto", lista(n.ejemplo)) : ""}
+${((_b2 = n.monta) == null ? void 0 : _b2.length) ? part3("Cómo se hace de verdad", lista(n.monta)) : ""}
+${n.busca ? part3("", `${button("ver", `Verlo hecho: «${esc(n.busca)}»`, { v: card })}<p class="small">Sale del juego para buscarlo en vídeo.</p>`) : ""}
+${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
+  }
   function shelf(l) {
     const got = CARDS.filter((k) => master(l, k));
     const uno = (f) => {
@@ -5996,7 +6508,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
       const rows2 = CARDS.filter((k) => CARD[k].field === f && (CARD[k].lv <= lv || master(l, k))).map((k) => {
         var _a2;
         const d = CARD[k], n = (_a2 = l.got[k]) != null ? _a2 : 0, yes = master(l, d.id);
-        return `<li class="${yes ? "yes" : ""}"><div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? esc(d.math) : `${n} de 3`}</em></li>`;
+        return `<li class="${yes ? "yes" : ""}">${button("ficha", `<div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? esc(d.math) : `${n} de 3`}</em>`, { v: k })}</li>`;
       });
       const mios = CARDS.filter((k) => CARD[k].field === f);
       return part3(`${FIELD[f].name}: ${got.filter((k) => CARD[k].field === f).length} de ${mios.length}`, `<p class="small">${esc(FIELD[f].text)}. Nivel ${lv}${lv < 3 ? `, y con cuatro fichas más se abre el ${lv + 1}` : ""}.</p><ul class="fichas">${rows2.join("")}</ul>`);
@@ -6014,11 +6526,13 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
       return `${head22}${s.id === typing ? pad(s, now) : `<div class="opts">${button("type", `${esc(now || "Escribir")} ${esc(now ? s.unit : "")}`.trim(), { v: s.id, on: !!now })}</div>`}`;
     };
     const said = cs.slots.every((s) => Number.isFinite(ans[s.id]));
+    const plano = cs.ctrl || cs.calc ? "" : scheme(cs.wire(ans));
     return `${head2(cs.title, l ? "Está parado hasta que lo arregles" : `Práctica: ${d.name.toLowerCase()}`)}
 ${part3("", `<p class="small">${esc(FIELD[d.field].name)}, nivel ${d.lv}</p><p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>`)}
+${plano ? part3("Lo que estás montando", `${plano}<p class="small">Cambia al elegir las piezas.</p>`) : ""}
 ${part3("", cs.slots.map(row).join(""))}
-${mark ? part3(mark.status === "bien" ? "Funciona" : mark.status === "falta" ? "Faltan datos" : "No sale", `${mark.ctrl ? curve(mark.ctrl, (_b2 = (_a2 = cs.ctrl) == null ? void 0 : _a2.unit) != null ? _b2 : "") : ""}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join("") || "<li>Todo dentro de sus límites</li>"}</ul>${mark.status === "bien" ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : ""}`) : ""}
-${part3("", `${button("check", said ? "Comprobar" : "Faltan datos", { kind: "main", off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button("tip", "Dame una pista", {})}`)}`;
+${mark ? part3(mark.status === "bien" ? "Funciona" : mark.status === "falta" ? "Faltan datos" : "No sale", `${mark.ctrl ? curve(mark.ctrl, (_b2 = (_a2 = cs.ctrl) == null ? void 0 : _a2.unit) != null ? _b2 : "") : ""}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join("") || "<li>Todo dentro de sus límites</li>"}</ul>${mark.status === "bien" ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : mark.cards.map((k) => button("ficha", `Leer: ${esc(CARD[k].name.toLowerCase())}`, { v: k })).join("")}`) : ""}
+${part3("", `${button("check", said ? "Comprobar" : "Faltan datos", { kind: "main", off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button("tip", "Dame una pista", {})}${button("ficha", `Cómo se hace esto: ${esc(d.name.toLowerCase())}`, { v: cs.card })}`)}`;
   }
   function lab(c) {
     const l = c.lab, hurt = l.open.filter((o) => o.lot);
@@ -6069,6 +6583,7 @@ ${shelf(l)}`;
       __publicField(this, "learnt", "");
       __publicField(this, "typed", {});
       __publicField(this, "typing", "");
+      __publicField(this, "card", "");
       __publicField(this, "saved");
       __publicField(this, "past", "");
       __publicField(this, "old", false);
@@ -6270,6 +6785,14 @@ ${shelf(l)}`;
           this.task = this.c.lab.open[i] ? i : -1;
           this.fresh2();
         },
+        ficha: (v2) => {
+          this.card = v2;
+        },
+        ver: (v2) => {
+          const u = buscaUrl(v2);
+          if (phone) phone.ask({ t: "ver", s: u });
+          else window.open(u, "_blank", "noopener");
+        },
         pin: (v2) => {
           const [k, n] = v2.split(":");
           this.ans[k] = +n;
@@ -6376,6 +6899,7 @@ ${shelf(l)}`;
     }
     shut() {
       if (this.learnt) this.learnt = "";
+      this.card = "";
       this.panel = "";
       this.tray = "";
       this.layer = "";
@@ -6400,6 +6924,7 @@ ${shelf(l)}`;
       this.ans = {};
       this.typed = {};
       this.mark = null;
+      this.card = "";
       const o = this.c.lab.open[this.task];
       this.typing = o ? (_b2 = (_a2 = caseOf(o).slots.find((s) => s.of || s.free)) == null ? void 0 : _a2.id) != null ? _b2 : "" : "";
     }
@@ -6783,10 +7308,10 @@ ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butt
       const c = this.c, l = get(c, this.pick), p = who(c, this.who);
       if (this.panel === "lot" && !l) this.panel = "";
       if (this.panel === "who" && !p) this.panel = "";
-      const f = { "": () => "", store: () => store(c), work: () => work2(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l), who: () => person(c, p, this.follow === p.id), lab: () => {
+      const f = { "": () => "", store: () => store(c), work: () => work2(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l), who: () => person(c, p, this.follow === p.id), lab: () => this.card ? page(this.card) : (() => {
         const o = c.lab.open[this.task];
         return o ? job(c, o, this.ans, this.typed, this.typing, this.mark) : lab(c);
-      } }[this.panel]();
+      })() }[this.panel]();
       return f ? `<div class="sheet"><div class="scroll">${f}</div></div>` : "";
     }
     // ---------------------------------------------------------------- In the middle

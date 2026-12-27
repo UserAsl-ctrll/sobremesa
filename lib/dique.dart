@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -77,8 +78,21 @@ class _DiquePantallaState extends State<DiquePantalla> with WidgetsBindingObserv
         if (Sonido.activo == (o['v'] as bool)) m.cambiaSonido();
       case 'copy':
         unawaited(Clipboard.setData(ClipboardData(text: o['s'] as String)));
+      case 'ver':
+        // El juego no abre internet por su cuenta: para ver algo en vídeo hay que salir, y lo decide quien juega.
+        unawaited(_fuera(o['s'] as String));
       case 'exit':
         Navigator.pop(context);
+    }
+  }
+
+  /// Manda un enlace fuera del juego, al navegador o a donde quiera quien juega. Si el móvil no sabe, no pasa nada.
+  Future<void> _fuera(String url) async {
+    final caja = context.findRenderObject() as RenderBox?;
+    try {
+      await SharePlus.instance.share(ShareParams(text: url, sharePositionOrigin: caja == null ? null : caja.localToGlobal(Offset.zero) & caja.size));
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: url));
     }
   }
 

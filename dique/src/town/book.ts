@@ -227,7 +227,7 @@ export const TRIAL: Record<string, Trial> = {
       const m = vary(seed, [20, 30, 40, 60]), w = vary(seed + 2, [100, 150]);
       const line = (s: number): Part[] => [
         { id: 'bat', kind: 'battery', a: 1, b: 0, v: 12.6, r: 0.02 },
-        { id: 'linea', kind: 'wire', a: 1, b: 2, r: cable(m, s), imax: s * 8 },
+        { id: 'linea', kind: 'wire', a: 1, b: 2, r: s ? cable(m, s) : 0, imax: s * 8 },
         { id: 'bomba', kind: 'load', a: 2, b: 0, vn: 12.6, w },
       ];
       return {
@@ -240,7 +240,7 @@ export const TRIAL: Record<string, Trial> = {
         ],
         goals: [{ k: 'v', part: 'bomba', min: 11.4, name: 'A la bomba le tienen que llegar 11,4 V o más' }, { k: 'safe' }],
         key: { s: SECTION.find((s) => solve(line(s)).flow.bomba.v >= 11.4) ?? 25 },
-        wire: (p) => line(p.s || 1.5),
+        wire: (p) => line(p.s || 0),
         tip: `Prueba qué resistencia tiene el cable con cada sección: ${m} metros de ida y vuelta son ${dec(2 * m)} metros de cobre.`,
         fixes: 'La bomba vuelve a dar su caudal',
       };
@@ -260,7 +260,7 @@ export const TRIAL: Record<string, Trial> = {
         key: { f: [10, 16, 20, 25, 40].find((f) => f > i * 1.25 && f < s * 8)! },
         wire: (p) => [
           { id: 'bat', kind: 'battery', a: 1, b: 0, v: 12.6, r: 0.02 },
-          { id: 'f', kind: 'fuse', a: 1, b: 2, imax: p.f || 0.1 },
+          { id: 'f', kind: 'fuse', a: 1, b: 2, imax: p.f || 0 },
           { id: 'linea', kind: 'wire', a: 2, b: 3, r: cable(10, s), imax: s * 8 },
           { id: 'taller', kind: 'load', a: 3, b: 0, vn: 12, w },
         ],
@@ -365,7 +365,7 @@ export const TRIAL: Record<string, Trial> = {
         key: { r: [100, 220, 470, 1000, 2200, 4700].reduce((a, b) => (Math.abs(b - (v - vf) / (ma / 1000)) < Math.abs(a - (v - vf) / (ma / 1000)) ? b : a)) },
         wire: (p) => [
           { id: 'linea', kind: 'src', a: 1, b: 0, v, r: 0.01 },
-          { id: 'r', kind: 'res', a: 1, b: 2, r: p.r || 1, pmax: 1 },
+          { id: 'r', kind: 'res', a: 1, b: 2, r: p.r || 0, pmax: 1 },
           { id: 'led', kind: 'led', a: 2, b: 0, vf, r: 8, imax: 0.03 },
         ],
         tip: `La resistencia se queda con ${v} − ${vf} voltios. Divide eso entre los amperios que quieres.`,
@@ -388,7 +388,7 @@ export const TRIAL: Record<string, Trial> = {
         key: { rds: i * i * 0.022 * 62 + 25 < 125 ? 0.022 : 0.006 },
         wire: (p) => [
           { id: 'bat', kind: 'battery', a: 1, b: 0, v: 12.6, r: 0.01 },
-          { id: 'm', kind: 'mosfet', a: 1, b: 2, r: p.rds || 1, on: true, imax: 40, rth: 62, tjmax: 125 },
+          { id: 'm', kind: 'mosfet', a: 1, b: 2, r: p.rds || 0, on: true, imax: 40, rth: 62, tjmax: 125 },
           { id: 'bomba', kind: 'res', a: 2, b: 0, r: 12.6 / i },
         ],
         tip: `Eleva los ${i} amperios al cuadrado y multiplica por la resistencia del MOSFET. Después mira a cuánto lo pone eso: cada vatio sube 62 grados.`,
@@ -442,7 +442,7 @@ export const TRIAL: Record<string, Trial> = {
         ],
         goals: [{ k: 'vp', part: 'c', max: top, name: `Con el rebote no puede pasar de ${String(top).replace('.', ',')} V` }, { k: 'safe' }],
         key: { c: [0.47, 1, 2.2, 4.7, 10].find((uf) => peak(uf) < top) ?? 10 },
-        wire: (p) => wire(p.c || 0.47),
+        wire: (p) => wire(p.c || 0),
         sim,
         tip: `En ${ms} milisegundos el condensador tiene que haber subido menos de la mitad, así que su constante de tiempo tiene que ser bastante mayor que eso.`,
       };

@@ -42,6 +42,7 @@ Todo está en `src/town`. Se pinta con `src/render/town.ts`, `blocks.ts` y `spri
 | `control.ts` | Lazos cerrados: un PID de verdad contra algo que tarda en responder, y las cuatro medidas con las que se juzga un mando |
 | `book.ts` | **El temario:** cada concepto con su ley y su fórmula, y el problema de la ciudad que obliga a usarla. Para añadir uno, una entrada en `CARD` y otra en `TRIAL` |
 | `lab.ts` | Qué se ha roto, qué sabes, y si lo que propones funciona de verdad |
+| `notes.ts` | **El libro:** el ejemplo resuelto de cada concepto, cómo se hace con las manos y qué buscar en vídeo |
 | `path.ts`, `mayor.ts` | Caminos por el mapa, y el personaje del jugador |
 
 **Tiempo.** Diez pasos por segundo. Un día son 24 horas y dura seis minutos; una estación, siete días; un año, cuatro estaciones. La gente trabaja, cena y duerme a sus horas. Se puede ir a ×3 y ×8, y saltar la noche.
@@ -60,6 +61,10 @@ Hay tres maneras de comprobarlo, y un reto usa una:
 | `sim` | Lo mismo paso a paso en el tiempo, con condensadores y bobinas, y algo que cambia por el camino | Constantes de tiempo, y la punta de tensión al cortar una bobina |
 | `ctrl` | Un lazo cerrado (`control.ts`): PID con su paso, sus topes y su anti-windup contra algo que tarda en responder | Mandos, retardo, sobredosis |
 | `calc` | Cuentas con nombre, sin circuito | Resolución de un conversor, calibrar una sonda, balance de riego, mezcla de un compost, hierro bloqueado por el pH |
+
+**El libro.** Cada concepto tiene su página, y se abre desde el cuaderno o desde el propio problema: lo que dice la ley, su fórmula, **un ejemplo resuelto con otros números** -que enseña el camino sin dar la respuesta, por eso no cuenta como pista-, **cómo se hace eso de verdad con las manos** -polaridades, qué se mide en serie y qué en paralelo, cómo se calibra una sonda, por qué el montón de compost huele- y qué buscar para verlo hecho en vídeo. Eso último es una búsqueda, no un enlace guardado: los enlaces caducan y la búsqueda no. Sale del juego, que por dentro nunca abre internet. Todo eso está en `notes.ts`.
+
+**El esquema.** En los retos de circuito se dibuja lo que estás montando, a partir de las mismas piezas que después se resuelven, con sus símbolos de toda la vida y los valores que has elegido (`render/scheme.ts`). Cambia al cambiar una pieza, y lo que aún no has elegido pone «—».
 
 El temario está en `book.ts`, en dos campos que van por su cuenta: **electricidad**, 23 conceptos de nivel 0 a 3, de la ley de Ohm a seguir el punto de máxima potencia de un panel, y **huerta**, 8 de nivel 0 a 1, del agua que guarda un suelo a por qué una planta amarillea rodeada de hierro. Cada ficha trae su ley, su fórmula y su problema; cada uno con su ley, su fórmula y su problema. Una ficha se da por sabida a la tercera vez seguida sin fallo ni pista, y se sube de nivel sabiendo cuatro del nivel de abajo. Si no arreglas una avería en cuatro días la arregla la cuadrilla, cuesta dinero y no se aprende nada.
 
