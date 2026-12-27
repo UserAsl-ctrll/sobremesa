@@ -24,7 +24,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Todo lo de Verdant Covenant (la ciudad y los archivos se llaman Dique): reglas, dibujo y menús | `dique/`, con su propia [guía](dique/README.md). Después, `cd dique && npm run build`, que rehace `assets/dique/index.html` |
 | Lo que se aprende en Verdant Covenant: conceptos, fórmulas y los problemas que levanta la ciudad | `dique/src/town/book.ts`. Quién los corrige: `circuit.ts` los circuitos, `control.ts` los mandos, y `lab.ts` lo junta |
 | Los ejemplos resueltos, cómo se monta cada cosa de verdad y qué buscar en vídeo | `dique/src/town/notes.ts`. El dibujo del circuito, `dique/src/render/scheme.ts` |
-| Qué es cada pieza y cómo es por dentro | `dique/src/town/pieces.ts` lo cuenta y `dique/src/render/piece.ts` lo dibuja |
+| Qué es cada pieza y cómo es por dentro | `dique/src/town/pieces.ts` lo cuenta y `dique/src/town/photos.ts` lista sus fotos |
 | Lo que ese juego le pide al móvil: guardar, sonido, copiar y el botón de atrás | `lib/dique.dart` y `dique/src/phone.ts` |
 | Todo lo de Cencellada: reglas, 3D, sonido y pantallas | `cencellada/`, con su propia [guía](cencellada/README.md). Después, `cd cencellada && npm run build`, que rehace `assets/cencellada/index.html` |
 | Lo que ese juego le pide al móvil: guardar, sonido, vibrar, girar la pantalla y el botón de atrás | `lib/cencellada.dart` y `cencellada/src/movil.ts` |
@@ -164,4 +164,4 @@ dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la p
 dart run herramientas/mazmorra.dart 160 0 0              # La mazmorra: hasta dónde llega cada tipo de jugador, por nivel (0 a 3) y por quién baja (0 a 3)
 ```
 
-Dibujos propios. Letras Inter, Jersey 15, Overpass y Courier Prime, con licencia OFL (`assets/fuentes/`).
+Dibujos propios. Las fotos del taller de Verdant Covenant son de Wikimedia Commons, con licencias CC BY, CC BY-SA, CC0 o dominio público; autor y licencia de cada una, en `dique/src/town/photos.ts`. Letras Inter, Jersey 15, Overpass y Courier Prime, con licencia OFL (`assets/fuentes/`).

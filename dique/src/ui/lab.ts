@@ -42,8 +42,12 @@ export const buscaUrl = (k: string) => {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 };
 
-/** Una foto con su pie y, debajo, de quién es. */
-const foto = (q: Foto) => `<figure><img class="foto" alt="${esc(q.pie)}" src="${esc(q.file)}"><figcaption>${esc(q.pie)}</figcaption><p class="credito">Foto: ${esc(q.autor)}, ${esc(q.lic)}, Wikimedia Commons</p></figure>`;
+/** Una foto con sus números encima, lo que dice cada uno debajo, y de quién es. */
+const foto = (q: Foto) => {
+  const nums = q.marcas.map(([x, y], i) => `<span class="marca" style="left:${x}%;top:${y}%" aria-hidden="true">${i + 1}</span>`).join('');
+  const dice = q.marcas.length ? `<ol class="leyenda">${q.marcas.map(([, , t]) => `<li>${esc(t)}</li>`).join('')}</ol>` : '';
+  return `<figure><div class="marco"><img class="foto" alt="${esc(q.pie)}" src="${esc(q.file)}" width="${q.w}" height="${q.h}" loading="lazy">${nums}</div><figcaption>${esc(q.pie)}</figcaption>${dice}${button('origen', `Foto: ${esc(q.autor)}, ${esc(q.lic)}${q.corte ? ', recortada' : ''}. Ver original`, { v: q.de })}</figure>`;
+};
 /** La cara de la pieza en una lista: su primera foto o, si no hay ninguna, su dibujo. */
 const cara = (id: string) => (FOTO[id]?.length ? `<img class="foto" alt="" src="${esc(FOTO[id][0].file)}">` : draw(id, 'real'));
 
@@ -62,7 +66,7 @@ ${part('', button('lab', 'Volver al cuaderno', { v: '-1' }))}`;
 }
 
 /** El taller entero, para mirar piezas sin que nadie te lo pida. */
-export const taller = () => part('El taller', `<p class="small">Cada pieza que se toca en el juego, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button('pieza', `${cara(id)}<span>${esc(PIECE[id].name)}</span>`, { v: id })}`).join('')}</div>`);
+export const taller = () => part('El taller', `<p class="small">Cada pieza que se toca en el juego, en fotos, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button('pieza', `${cara(id)}<span>${esc(PIECE[id].name)}</span>`, { v: id })}`).join('')}</div>`);
 
 /** La ficha entera de un concepto: lo que dice, cómo se usa con otros números, y cómo se hace con las manos. */
 export function page(card: string): string {

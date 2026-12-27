@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
 import { CARD, CARDS, TRIAL, TRIALS, reading, tidy } from '../src/town/book.ts';
+import { FOTO } from '../src/town/photos.ts';
 import { NOTE } from '../src/town/notes.ts';
 import { PIEZA, PIEZAS } from '../src/town/pieces.ts';
 import { bandas, PIECE, PIECES } from '../src/render/piece.ts';
@@ -62,6 +64,22 @@ test('cada pieza del taller está dibujada por fuera y por dentro, y explicada',
   }
   // Cada concepto que tiene pieza puede llegar a ella, y al revés.
   for (const id of PIEZAS) if (PIEZA[id].card) assert.ok(CARDS.includes(PIEZA[id].card!));
+});
+
+test('cada pieza tiene sus fotos dentro de la app, con autor, licencia y números en su sitio', () => {
+  assert.deepEqual(Object.keys(FOTO).sort(), PIEZAS.slice().sort());
+  const usadas = new Set<string>();
+  for (const id of PIEZAS) {
+    assert.ok(FOTO[id].length >= 2, `${id}: ${FOTO[id].length} fotos`);
+    for (const q of FOTO[id]) {
+      usadas.add(q.file);
+      assert.ok(existsSync(`../assets/dique/${q.file}`), `falta ${q.file}`);
+      assert.ok(q.autor && /^(CC BY|CC0|dominio público)/.test(q.lic) && !/NC|ND/.test(q.lic), `${q.file}: ${q.autor}, ${q.lic}`);
+      assert.ok(q.de.startsWith('https://commons.wikimedia.org/wiki/File:'), q.de);
+      for (const [x, y, t] of q.marcas) assert.ok(x > 0 && x < 100 && y > 0 && y < 100 && t.length > 5, `${q.file}: ${t}`);
+    }
+  }
+  for (const f of readdirSync('../assets/dique').filter((q) => q.startsWith('foto-'))) assert.ok(usadas.has(f), `${f} no se usa`);
 });
 
 test('los colores de una resistencia son los de verdad', () => {

@@ -136,7 +136,8 @@ async function play([w, h, d]) {
   await p.evaluate(() => { const e = document.querySelector('#town .scroll'); if (e) e.scrollTop = e.scrollHeight; });
   await p.locator('#town .piezas [data-a=pieza]').first().tap();
   await check('pieza');
-  if ((await p.$$('#town .laminas .pieza')).length !== 2) no('la pieza no se ve por fuera y por dentro');
+  const vistas = await p.evaluate(async () => { const l = [...document.querySelectorAll('#town .laminas .foto')]; l.forEach((q) => { q.loading = 'eager'; }); await Promise.all(l.map((q) => q.decode().catch(() => {}))); return l.length > 1 && l.every((q) => q.naturalWidth > 0); });
+  if (!vistas) no('las fotos de la pieza no se ven');
   if (!(await p.$('#town .pasos li'))) no('la pieza no cuenta cómo está hecha');
   await p.tap('[data-a=lab][data-v="-1"]');
   await p.tap('[data-a=train]');

@@ -62,6 +62,7 @@ export class TownUI {
     lab: (v) => { const i = +v || 0; this.shut(); this.panel = 'lab'; this.task = this.c.lab.open[i] ? i : -1; this.fresh2(); },
     ficha: (v) => { this.card = v; this.pieza = ''; },
     pieza: (v) => { if (!PIEZA[v]) return; if (this.panel !== 'lab') { this.shut(); this.panel = 'lab'; this.task = -1; } this.pieza = v; this.card = ''; },
+    origen: (v) => { if (!v.startsWith('https://commons.wikimedia.org/')) return; if (phone) phone.ask({ t: 'ver', s: v }); else window.open(v, '_blank', 'noopener'); },
     ver: (v) => { const u = buscaUrl(v); if (phone) phone.ask({ t: 'ver', s: u }); else window.open(u, '_blank', 'noopener'); },
     pin: (v) => { const [k, n] = v.split(':'); this.ans[k] = +n; this.mark = null; },
     type: (v) => { this.typing = v; this.mark = null; },
