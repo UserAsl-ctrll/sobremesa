@@ -18,7 +18,7 @@ const amps = (i: number) => (!i ? NADA : i < 1 ? `${num(i * 1000, 0)} mA` : `${n
 /** Cómo se llama cada pieza en el dibujo, y qué pone debajo. */
 function label(p: Part): [string, string] {
   const name: Record<string, string> = { src: 'Fuente', battery: 'Batería', panel: 'Placa', res: 'Resistencia', load: 'Carga', wire: 'Cable', fuse: 'Fusible', switch: 'Interruptor', diode: 'Diodo', led: 'LED', mosfet: 'MOSFET', cap: 'Condensador', ind: 'Bobina' };
-  const mine: Record<string, string> = { bomba: 'Bomba', taller: 'Taller', linea: 'Línea', luces: 'Luces', casa: 'Casa', calentador: 'Estufa', carga: 'Carga', sol: 'Placa', bat: 'Batería', bob: 'Bobina', rb: 'Su resistencia', fuga: 'Fuga', pulso: 'Sensor', radio: 'Radio', lineal: 'Regulador', alta: 'Arriba', baja: 'Abajo', f: 'Fusible', s: 'Interruptor', m: 'MOSFET', c: 'Condensador', d: 'Diodo', r: 'Resistencia', a: 'Primer tramo', b: 'Segundo tramo' };
+  const mine: Record<string, string> = { bomba: 'Bomba', taller: 'Taller', linea: 'Línea', luces: 'Luces', casa: 'Casa', calentador: 'Estufa', carga: 'Carga', sol: 'Placa', bat: 'Batería', bob: 'Bobina', rb: 'Su resistencia', fuga: 'Fuga', pulso: 'Sensor', radio: 'Radio', lineal: 'Regulador', alta: 'Arriba', baja: 'Abajo', empalme: 'Empalme', medidor: 'Multímetro', f: 'Fusible', s: 'Interruptor', m: 'MOSFET', c: 'Condensador', d: 'Diodo', r: 'Resistencia', a: 'Primer tramo', b: 'Segundo tramo' };
   const top = mine[p.id] ?? (p.id.startsWith('luz') ? 'Lámpara' : name[p.kind] ?? p.kind);
   if (p.kind === 'src' || p.kind === 'battery') return [top, `${num(p.v ?? 0, 1)} V`];
   if (p.kind === 'panel') return [top, `${num(p.isc ?? 0, 1)} A · ${num(p.voc ?? 0, 1)} V`];

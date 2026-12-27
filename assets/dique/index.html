@@ -603,6 +603,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     fusible: { id: "fusible", field: "luz", name: "Fusible", lv: 0, needs: ["potencia"], law: "El fusible se funde antes de que la corriente estropee el cable: va por encima de lo que pasa de normal y por debajo de lo que aguanta el cable", math: "I normal < I fusible < I cable", why: "Un fusible de más no protege nada, y uno de menos te deja a oscuras cada tarde" },
     bateria: { id: "bateria", field: "luz", name: "Baterías", lv: 0, needs: ["energia"], law: "Lo que guarda una batería son sus amperios hora por su tensión, y de eso solo se usa una parte si quieres que dure años", math: "E = V · Ah · profundidad", why: "Es lo que decide si la noche se pasa con luz o a oscuras" },
     panel: { id: "panel", field: "luz", name: "Paneles solares", lv: 0, needs: ["energia"], law: "Un panel da al día sus vatios pico por las horas de sol pleno del sitio, y bastante menos en invierno", math: "E = Wp · horas de sol pico", why: "Los vatios pico son de día claro y a mediodía: contar con ellos todo el día es quedarse corto" },
+    union: { id: "union", field: "luz", name: "Unir dos cables", lv: 0, needs: ["potencia"], law: "Toda unión es una resistencia metida en el camino, y la corriente al cuadrado por esa resistencia es calor concentrado en un punto del tamaño de una uña", math: "P = I² · R de la unión", why: "Casi ningún incendio eléctrico empieza en el cable: empieza en una unión floja, y antes de arder lleva meses calentándose" },
+    medir: { id: "medir", field: "luz", name: "Medir sin cambiar lo que mides", lv: 0, needs: ["serie"], law: "Para medir corriente hay que meter el aparato en el camino, y el aparato trae su propia resistencia: si no es pequeña al lado de la del circuito, lo que lees ya no es lo que había", math: "I leída = V / (R + R del aparato)", why: "Explica por qué dos multímetros dan números distintos en el mismo sitio, y cuál de los dos miente" },
     diodo: { id: "diodo", field: "luz", name: "Diodo", lv: 1, needs: ["ohm"], law: "Deja pasar en un sentido, y en ese sentido se come unos 0,7 voltios; en el otro, no pasa nada", math: "V = 0,7 V al conducir", why: "Sin un diodo de bloqueo, de noche la batería se descarga hacia el panel" },
     led: { id: "led", field: "luz", name: "LED con su resistencia", lv: 1, needs: ["divisor", "potencia"], law: "Un LED no se enchufa solo: la resistencia en serie es la que fija su corriente", math: "R = (V − Vf) / I", why: "Es el primer circuito que se diseña entero, y el primero que se quema si te lo saltas" },
     mosfet: { id: "mosfet", field: "luz", name: "MOSFET como interruptor", lv: 1, needs: ["potencia"], law: "Al conducir se comporta como una resistencia pequeña, y lo que disipa crece con el cuadrado de la corriente", math: "P = I² · Rds(on)", why: "Es lo que enciende una bomba desde un aparato que no puede con ella" },
@@ -874,6 +876,76 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       }
     },
     // ---------------------------------------------------------------- Nivel 1
+    union: {
+      id: "union",
+      card: "union",
+      lv: 0,
+      breaks: ["pump", "repair"],
+      make: (seed) => {
+        const w = vary(seed, [120, 180, 240]), amp = w / 12.6;
+        const tope = Math.round(Math.max(1, amp * amp * 8e-3) * 10) / 10;
+        const uniones = [
+          { v: 500, name: "Retorcido y con cinta" },
+          { v: 50, name: "Regleta bien apretada" },
+          { v: 10, name: "Terminal engarzado" },
+          { v: 2, name: "Soldado y con funda" }
+        ];
+        const arma = (mohm) => [
+          { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.01 },
+          { id: "empalme", kind: "res", a: 1, b: 2, r: mohm / 1e3 },
+          { id: "bomba", kind: "load", a: 2, b: 0, vn: 12.6, w }
+        ];
+        return {
+          trial: "union",
+          card: "union",
+          title: "El empalme se pone al rojo",
+          text: `Donde el cable de la bomba se empalmó a toda prisa, el plástico está negro y huele. Por ahí pasan los ${String(tidy(w / 12.6)).replace(".", ",")} A que pide la bomba, y ese punto no es más grande que una uña.`,
+          ask: `Elige cómo se rehace el empalme para que ahí no se vaya más de ${String(tope).replace(".", ",")} W, y di cuánto calor queda.`,
+          slots: [
+            { id: "u", name: "Cómo se une", unit: "mΩ", opts: uniones, help: "Lo que calienta no es la tensión: es la corriente al cuadrado por la resistencia de la unión" },
+            { id: "p", name: "Calor en el empalme", unit: "W", of: { part: "empalme", read: "p" }, tol: 0.08 }
+          ],
+          goals: [{ k: "p", part: "empalme", max: tope, name: `En el empalme no pueden quedarse más de ${String(tope).replace(".", ",")} W` }, { k: "safe" }],
+          key: { u: uniones.map((q) => q.v).find((m) => amp * amp * (m / 1e3) <= tope) },
+          wire: (p) => arma(p.u || 0),
+          tip: `Son unos ${String(tidy(w / 12.6)).replace(".", ",")} A. Elévalos al cuadrado y multiplica por la resistencia de cada unión, pasándola de miliohmios a ohmios.`,
+          fixes: "El empalme deja de calentarse"
+        };
+      }
+    },
+    medir: {
+      id: "medir",
+      card: "medir",
+      lv: 0,
+      make: (seed) => {
+        const r = vary(seed, [2, 3, 6]), v2 = 12;
+        const aparatos = [
+          { v: 500, name: "El viejo de la caja (0,5 Ω)" },
+          { v: 100, name: "Uno corriente (0,1 Ω)" },
+          { v: 10, name: "Uno bueno (0,01 Ω)" }
+        ];
+        const real = v2 / r;
+        return {
+          trial: "medir",
+          card: "medir",
+          title: "Dos multímetros, dos números",
+          text: `Hay que medir la corriente que pasa por una resistencia de ${r} Ω conectada a ${v2} V. Sin tocar nada deberían ser ${String(tidy(real)).replace(".", ",")} A, pero el aparato hay que meterlo en el camino, y cada uno trae la suya.`,
+          ask: "Elige con cuál mides para no equivocarte en más de un 2 %, y di qué marcará.",
+          slots: [
+            { id: "a", name: "Con qué mides", unit: "mΩ", opts: aparatos, help: "El aparato queda en serie: su resistencia se suma a la del circuito" },
+            { id: "i", name: "Lo que va a marcar", unit: "A", of: { part: "medidor", read: "i" }, tol: 0.03 }
+          ],
+          goals: [{ k: "i", part: "medidor", min: real * 0.98, name: `Ese aparato se come parte de la corriente: tendría que marcar más de ${String(tidy(real * 0.98)).replace(".", ",")} A` }, { k: "safe" }],
+          key: { a: aparatos.map((q) => q.v).find((m) => v2 / (r + m / 1e3) >= real * 0.98) },
+          wire: (p) => [
+            { id: "linea", kind: "src", a: 1, b: 0, v: v2, r: 1e-3 },
+            { id: "medidor", kind: "res", a: 1, b: 2, r: (p.a || 0) / 1e3 },
+            { id: "carga", kind: "res", a: 2, b: 0, r }
+          ],
+          tip: `Suma la resistencia del aparato a los ${r} Ω y vuelve a dividir los ${v2} V entre el total. Compara con los ${String(tidy(real)).replace(".", ",")} A de antes.`
+        };
+      }
+    },
     diodo: {
       id: "diodo",
       card: "diodo",
@@ -5994,7 +6066,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   function label(p) {
     var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j;
     const name = { src: "Fuente", battery: "Batería", panel: "Placa", res: "Resistencia", load: "Carga", wire: "Cable", fuse: "Fusible", switch: "Interruptor", diode: "Diodo", led: "LED", mosfet: "MOSFET", cap: "Condensador", ind: "Bobina" };
-    const mine = { bomba: "Bomba", taller: "Taller", linea: "Línea", luces: "Luces", casa: "Casa", calentador: "Estufa", carga: "Carga", sol: "Placa", bat: "Batería", bob: "Bobina", rb: "Su resistencia", fuga: "Fuga", pulso: "Sensor", radio: "Radio", lineal: "Regulador", alta: "Arriba", baja: "Abajo", f: "Fusible", s: "Interruptor", m: "MOSFET", c: "Condensador", d: "Diodo", r: "Resistencia", a: "Primer tramo", b: "Segundo tramo" };
+    const mine = { bomba: "Bomba", taller: "Taller", linea: "Línea", luces: "Luces", casa: "Casa", calentador: "Estufa", carga: "Carga", sol: "Placa", bat: "Batería", bob: "Bobina", rb: "Su resistencia", fuga: "Fuga", pulso: "Sensor", radio: "Radio", lineal: "Regulador", alta: "Arriba", baja: "Abajo", empalme: "Empalme", medidor: "Multímetro", f: "Fusible", s: "Interruptor", m: "MOSFET", c: "Condensador", d: "Diodo", r: "Resistencia", a: "Primer tramo", b: "Segundo tramo" };
     const top = (_b2 = mine[p.id]) != null ? _b2 : p.id.startsWith("luz") ? "Lámpara" : (_a2 = name[p.kind]) != null ? _a2 : p.kind;
     if (p.kind === "src" || p.kind === "battery") return [top, `${num((_c = p.v) != null ? _c : 0, 1)} V`];
     if (p.kind === "panel") return [top, `${num((_d = p.isc) != null ? _d : 0, 1)} A · ${num((_e = p.voc) != null ? _e : 0, 1)} V`];
@@ -6195,6 +6267,37 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
       ],
       monta: ["Una sombra pequeña sobre una placa no quita un trozo: puede tumbar casi toda la fila, porque las células van en serie."],
       busca: "horas de sol pico cálculo instalación solar"
+    },
+    union: {
+      ejemplo: [
+        "Un empalme retorcido y con cinta tiene unos 500 mΩ, es decir 0,5 Ω.",
+        "Con 10 A pasando: P = I² · R = 100 · 0,5 = 50 W.",
+        "Cincuenta vatios en un punto del tamaño de una uña: eso es un soldador encendido dentro de la pared.",
+        "Bien engarzado son 10 mΩ: P = 100 · 0,01 = 1 W, que se nota tibio y nada más.",
+        "Y como va con el cuadrado, con 20 A ese mismo empalme malo daría 200 W."
+      ],
+      monta: [
+        "Retorcer y tapar con cinta no es una unión: es una unión que empeora cada día, porque el cobre se afloja al calentarse y enfriarse.",
+        "Engarzar pide la tenaza que corresponde al terminal; con unos alicates queda flojo y se ve bien por fuera.",
+        "Soldar es para unir el cobre, no para rellenar un hueco: si la unión se mueve, el estaño se agrieta.",
+        "Toda unión va cubierta -funda termorretráctil o regleta- y, si puede, donde se pueda mirar dentro de un año."
+      ],
+      busca: "cómo engarzar terminales y empalmar cables correctamente"
+    },
+    medir: {
+      ejemplo: [
+        "Una resistencia de 3 Ω a 12 V: deberían pasar 12 / 3 = 4 A.",
+        "Al meter un multímetro con 0,5 Ω en el camino, el circuito pasa a tener 3,5 Ω.",
+        "Lo que marca: 12 / 3,5 = 3,43 A. Se ha quedado un 14 % por debajo de lo que había.",
+        "Con uno de 0,01 Ω: 12 / 3,01 = 3,99 A, que ya es la verdad.",
+        "Cuanto más pequeña sea la resistencia del circuito, más mete la pata el aparato."
+      ],
+      monta: [
+        "Para medir corriente, el cable rojo cambia de agujero y el aparato se mete en serie. Es el error que más fusibles de multímetro se lleva.",
+        "Para medir tensión va en paralelo y no hace falta cortar nada.",
+        "Una pinza amperimétrica no toca el circuito: no añade resistencia, pero tampoco afina igual en corriente continua."
+      ],
+      busca: "medir corriente con multímetro en serie burden voltage"
     },
     // ---------------------------------------------------------------- Electricidad, nivel 1
     diodo: {

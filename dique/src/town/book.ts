@@ -36,6 +36,8 @@ export const CARD: Record<string, Card> = {
   fusible: { id: 'fusible', field: 'luz', name: 'Fusible', lv: 0, needs: ['potencia'], law: 'El fusible se funde antes de que la corriente estropee el cable: va por encima de lo que pasa de normal y por debajo de lo que aguanta el cable', math: 'I normal < I fusible < I cable', why: 'Un fusible de más no protege nada, y uno de menos te deja a oscuras cada tarde' },
   bateria: { id: 'bateria', field: 'luz', name: 'Baterías', lv: 0, needs: ['energia'], law: 'Lo que guarda una batería son sus amperios hora por su tensión, y de eso solo se usa una parte si quieres que dure años', math: 'E = V · Ah · profundidad', why: 'Es lo que decide si la noche se pasa con luz o a oscuras' },
   panel: { id: 'panel', field: 'luz', name: 'Paneles solares', lv: 0, needs: ['energia'], law: 'Un panel da al día sus vatios pico por las horas de sol pleno del sitio, y bastante menos en invierno', math: 'E = Wp · horas de sol pico', why: 'Los vatios pico son de día claro y a mediodía: contar con ellos todo el día es quedarse corto' },
+  union: { id: 'union', field: 'luz', name: 'Unir dos cables', lv: 0, needs: ['potencia'], law: 'Toda unión es una resistencia metida en el camino, y la corriente al cuadrado por esa resistencia es calor concentrado en un punto del tamaño de una uña', math: 'P = I² · R de la unión', why: 'Casi ningún incendio eléctrico empieza en el cable: empieza en una unión floja, y antes de arder lleva meses calentándose' },
+  medir: { id: 'medir', field: 'luz', name: 'Medir sin cambiar lo que mides', lv: 0, needs: ['serie'], law: 'Para medir corriente hay que meter el aparato en el camino, y el aparato trae su propia resistencia: si no es pequeña al lado de la del circuito, lo que lees ya no es lo que había', math: 'I leída = V / (R + R del aparato)', why: 'Explica por qué dos multímetros dan números distintos en el mismo sitio, y cuál de los dos miente' },
   diodo: { id: 'diodo', field: 'luz', name: 'Diodo', lv: 1, needs: ['ohm'], law: 'Deja pasar en un sentido, y en ese sentido se come unos 0,7 voltios; en el otro, no pasa nada', math: 'V = 0,7 V al conducir', why: 'Sin un diodo de bloqueo, de noche la batería se descarga hacia el panel' },
   led: { id: 'led', field: 'luz', name: 'LED con su resistencia', lv: 1, needs: ['divisor', 'potencia'], law: 'Un LED no se enchufa solo: la resistencia en serie es la que fija su corriente', math: 'R = (V − Vf) / I', why: 'Es el primer circuito que se diseña entero, y el primero que se quema si te lo saltas' },
   mosfet: { id: 'mosfet', field: 'luz', name: 'MOSFET como interruptor', lv: 1, needs: ['potencia'], law: 'Al conducir se comporta como una resistencia pequeña, y lo que disipa crece con el cuadrado de la corriente', math: 'P = I² · Rds(on)', why: 'Es lo que enciende una bomba desde un aparato que no puede con ella' },
@@ -324,6 +326,68 @@ export const TRIAL: Record<string, Trial> = {
     },
   },
   // ---------------------------------------------------------------- Nivel 1
+  union: {
+    id: 'union', card: 'union', lv: 0, breaks: ['pump', 'repair'],
+    make: (seed) => {
+      const w = vary(seed, [120, 180, 240]), amp = w / 12.6;
+      // Lo que se admite ahí depende de la corriente que pase: con 19 A, ninguna unión se queda en medio vatio.
+      const tope = Math.round(Math.max(1, amp * amp * 0.008) * 10) / 10;
+      const uniones = [
+        { v: 500, name: 'Retorcido y con cinta' },
+        { v: 50, name: 'Regleta bien apretada' },
+        { v: 10, name: 'Terminal engarzado' },
+        { v: 2, name: 'Soldado y con funda' },
+      ];
+      const arma = (mohm: number): Part[] => [
+        { id: 'bat', kind: 'battery', a: 1, b: 0, v: 12.6, r: 0.01 },
+        { id: 'empalme', kind: 'res', a: 1, b: 2, r: mohm / 1000 },
+        { id: 'bomba', kind: 'load', a: 2, b: 0, vn: 12.6, w },
+      ];
+      return {
+        trial: 'union', card: 'union', title: 'El empalme se pone al rojo',
+        text: `Donde el cable de la bomba se empalmó a toda prisa, el plástico está negro y huele. Por ahí pasan los ${String(tidy(w / 12.6)).replace('.', ',')} A que pide la bomba, y ese punto no es más grande que una uña.`,
+        ask: `Elige cómo se rehace el empalme para que ahí no se vaya más de ${String(tope).replace('.', ',')} W, y di cuánto calor queda.`,
+        slots: [
+          { id: 'u', name: 'Cómo se une', unit: 'mΩ', opts: uniones, help: 'Lo que calienta no es la tensión: es la corriente al cuadrado por la resistencia de la unión' },
+          { id: 'p', name: 'Calor en el empalme', unit: 'W', of: { part: 'empalme', read: 'p' }, tol: 0.08 },
+        ],
+        goals: [{ k: 'p', part: 'empalme', max: tope, name: `En el empalme no pueden quedarse más de ${String(tope).replace('.', ',')} W` }, { k: 'safe' }],
+        key: { u: uniones.map((q) => q.v).find((m) => amp * amp * (m / 1000) <= tope)! },
+        wire: (p) => arma(p.u || 0),
+        tip: `Son unos ${String(tidy(w / 12.6)).replace('.', ',')} A. Elévalos al cuadrado y multiplica por la resistencia de cada unión, pasándola de miliohmios a ohmios.`,
+        fixes: 'El empalme deja de calentarse',
+      };
+    },
+  },
+  medir: {
+    id: 'medir', card: 'medir', lv: 0,
+    make: (seed) => {
+      const r = vary(seed, [2, 3, 6]), v = 12;
+      const aparatos = [
+        { v: 500, name: 'El viejo de la caja (0,5 Ω)' },
+        { v: 100, name: 'Uno corriente (0,1 Ω)' },
+        { v: 10, name: 'Uno bueno (0,01 Ω)' },
+      ];
+      const real = v / r;
+      return {
+        trial: 'medir', card: 'medir', title: 'Dos multímetros, dos números',
+        text: `Hay que medir la corriente que pasa por una resistencia de ${r} Ω conectada a ${v} V. Sin tocar nada deberían ser ${String(tidy(real)).replace('.', ',')} A, pero el aparato hay que meterlo en el camino, y cada uno trae la suya.`,
+        ask: 'Elige con cuál mides para no equivocarte en más de un 2 %, y di qué marcará.',
+        slots: [
+          { id: 'a', name: 'Con qué mides', unit: 'mΩ', opts: aparatos, help: 'El aparato queda en serie: su resistencia se suma a la del circuito' },
+          { id: 'i', name: 'Lo que va a marcar', unit: 'A', of: { part: 'medidor', read: 'i' }, tol: 0.03 },
+        ],
+        goals: [{ k: 'i', part: 'medidor', min: real * 0.98, name: `Ese aparato se come parte de la corriente: tendría que marcar más de ${String(tidy(real * 0.98)).replace('.', ',')} A` }, { k: 'safe' }],
+        key: { a: aparatos.map((q) => q.v).find((m) => v / (r + m / 1000) >= real * 0.98)! },
+        wire: (p) => [
+          { id: 'linea', kind: 'src', a: 1, b: 0, v, r: 0.001 },
+          { id: 'medidor', kind: 'res', a: 1, b: 2, r: (p.a || 0) / 1000 },
+          { id: 'carga', kind: 'res', a: 2, b: 0, r },
+        ],
+        tip: `Suma la resistencia del aparato a los ${r} Ω y vuelve a dividir los ${v} V entre el total. Compara con los ${String(tidy(real)).replace('.', ',')} A de antes.`,
+      };
+    },
+  },
   diodo: {
     id: 'diodo', card: 'diodo', lv: 1, breaks: ['solar'],
     make: (seed) => {

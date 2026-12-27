@@ -126,6 +126,38 @@ export const NOTE: Record<string, Note> = {
     busca: 'horas de sol pico cálculo instalación solar',
   },
 
+  union: {
+    ejemplo: [
+      'Un empalme retorcido y con cinta tiene unos 500 mΩ, es decir 0,5 Ω.',
+      'Con 10 A pasando: P = I² · R = 100 · 0,5 = 50 W.',
+      'Cincuenta vatios en un punto del tamaño de una uña: eso es un soldador encendido dentro de la pared.',
+      'Bien engarzado son 10 mΩ: P = 100 · 0,01 = 1 W, que se nota tibio y nada más.',
+      'Y como va con el cuadrado, con 20 A ese mismo empalme malo daría 200 W.',
+    ],
+    monta: [
+      'Retorcer y tapar con cinta no es una unión: es una unión que empeora cada día, porque el cobre se afloja al calentarse y enfriarse.',
+      'Engarzar pide la tenaza que corresponde al terminal; con unos alicates queda flojo y se ve bien por fuera.',
+      'Soldar es para unir el cobre, no para rellenar un hueco: si la unión se mueve, el estaño se agrieta.',
+      'Toda unión va cubierta -funda termorretráctil o regleta- y, si puede, donde se pueda mirar dentro de un año.',
+    ],
+    busca: 'cómo engarzar terminales y empalmar cables correctamente',
+  },
+  medir: {
+    ejemplo: [
+      'Una resistencia de 3 Ω a 12 V: deberían pasar 12 / 3 = 4 A.',
+      'Al meter un multímetro con 0,5 Ω en el camino, el circuito pasa a tener 3,5 Ω.',
+      'Lo que marca: 12 / 3,5 = 3,43 A. Se ha quedado un 14 % por debajo de lo que había.',
+      'Con uno de 0,01 Ω: 12 / 3,01 = 3,99 A, que ya es la verdad.',
+      'Cuanto más pequeña sea la resistencia del circuito, más mete la pata el aparato.',
+    ],
+    monta: [
+      'Para medir corriente, el cable rojo cambia de agujero y el aparato se mete en serie. Es el error que más fusibles de multímetro se lleva.',
+      'Para medir tensión va en paralelo y no hace falta cortar nada.',
+      'Una pinza amperimétrica no toca el circuito: no añade resistencia, pero tampoco afina igual en corriente continua.',
+    ],
+    busca: 'medir corriente con multímetro en serie burden voltage',
+  },
+
   // ---------------------------------------------------------------- Electricidad, nivel 1
   diodo: {
     ejemplo: [
