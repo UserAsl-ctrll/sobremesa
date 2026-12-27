@@ -1,7 +1,7 @@
 name: sobremesa
 description: "Pólvora, Verdant Covenant y Cencellada: tres juegos para la sobremesa."
 publish_to: 'none'
-version: 0.98.0+101
+version: 0.99.0+102
 
 environment:
   sdk: ^3.14.4

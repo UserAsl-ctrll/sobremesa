@@ -170,11 +170,26 @@ test('se puede medir antes de decidir, y lo que marca sale del circuito', () => 
   const o: Open = { trial: 'regulador', seed: 1, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o);
   assert.equal(probe(cs, 'vin'), '12 V'); assert.equal(probe(cs, 'vout'), '5 V'); assert.equal(probe(cs, 'amb'), '40 °C');
   meter(o, 'vin'); meter(o, 'vin'); assert.deepEqual(o.med, ['vin']);
-  for (const t of TRIALS) for (const seed of [1, 5, 9]) { const q = TRIAL[t].make(seed); for (const k of q.mide?.puntos ?? []) assert.match(probe(q, k.id), /^(?!0 )[\d,]+ (V|A|°C)$/, `${t}/${k.id}`); }
+  for (const t of TRIALS) for (const seed of [1, 5, 9]) { const q = TRIAL[t].make(seed); for (const k of q.mide?.puntos ?? []) assert.match(probe(q, k.id), /^−?[\d,]+( (V|mV|A|°C|Ω|kΩ|W|kWh|h|ms|s|m))?$/, `${t}/${k.id}`); }
+});
+
+test('en electricidad, todo problema se mide antes y enseña su cuenta, y la cuenta del libro la da por buena el solucionador', () => {
+  for (const t of TRIALS.filter((q) => CARD[TRIAL[q].card].field === 'luz')) for (let seed = 1; seed < 25; seed++) {
+    const o: Open = { trial: t, seed, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o), good = key(o), m = grade(cs, good);
+    assert.ok(cs.mide?.puntos.length, `${t}: no hay nada que medir`);
+    assert.ok(m.pasos.length >= 1, `${t}: no enseña la cuenta`);
+    assert.ok(!/undefined|NaN|Infinity|\d\.\d{1,2}(?!\d)/.test(m.pasos.join(' ')), `${t}: ${m.pasos.join(' | ')}`);
+    // Lo que da la cuenta escrita tiene que servir como respuesta, no solo parecerse.
+    const nums = m.pasos.flatMap((l) => l.match(/\d[\d.]*(?:,\d+)?/g) ?? []).map((q) => Number(q.replace(/\.(?=\d{3})/g, '').replace(',', '.')));
+    for (const s of cs.slots) if (s.of) {
+      const vale = nums.some((n) => grade(cs, { ...good, [s.id]: n * (s.scale ?? 1) }).status === 'bien');
+      assert.ok(vale, `${t} (${seed}): «${s.name}» es ${good[s.id]} y la cuenta dice ${m.pasos.join(' | ')}`);
+    }
+  }
 });
 
 test('el disipador se calcula con el aire que dice el problema', () => {
-  const cs = TRIAL.termica.make(1), rth = cs.key.rth, i = [14, 18, 22].find((a) => cs.text.includes(`${a} A`))!;
+  const cs = TRIAL.termica.make(1), rth = cs.key.rth, i = parseFloat(probe(cs, 'i'));
   assert.equal(grade(cs, { rth, t: 40 + i * i * 0.022 * rth }).status, 'bien', 'la cuenta de la ayuda tiene que valer');
 });
 

@@ -68,7 +68,7 @@ export interface Mark {
   /** La cuenta hecha con lo que se ha elegido, paso a paso. */
   pasos: string[];
 }
-const n2 = (v: number, unit: string) => `${String(tidy(v)).replace('.', ',')} ${unit}`.trim();
+const n2 = (v: number, unit: string) => `${String(tidy(v)).replace('.', ',').replace('-', '−')} ${unit}`.trim();
 
 /** Lo que hay para elegir en una pieza. Una predicción no se elige: se teclea. */
 export const options = (s: Slot) => s.opts ?? [];
@@ -86,7 +86,7 @@ export const mount = (cs: Case, pick: Record<string, number>): Run => {
 export function probe(cs: Case, id: string): string {
   const q = cs.mide?.puntos.find((k) => k.id === id);
   if (!q) return '';
-  return n2(q.val ?? measure(solve(cs.mide!.antes(), cs.amb ?? 25), q.part!, q.read!), q.unit);
+  return n2(q.val ?? measure(solve(cs.mide!.antes!(), cs.amb ?? 25), q.part!, q.read!), q.unit);
 }
 /** La cuenta del calor de cada pieza que se calienta o se quema, con sus números: es lo que hay que aprender a hacer. */
 function heat(parts: Part[], run: Run, amb: number): string[] {
@@ -99,7 +99,8 @@ function heat(parts: Part[], run: Run, amb: number): string[] {
       const vo = run.node[p.b], sale = vo * i;
       out.push(p.eff ? `Calor: entran ${n(sale + w)} W y salen ${n(sale)} W, así que se quedan ${n(w)} W` : `Calor: (${n(run.node[p.a])} − ${n(vo)}) V × ${n(i)} A = ${n(w)} W`);
       out.push(`Rinde un ${Math.round((100 * sale) / Math.max(1e-9, sale + w))} %: lo demás se va en calor`);
-    } else out.push(`Calor: ${n(Math.abs(f.v))} V × ${n(i)} A = ${n(w)} W`);
+    } else if (p.kind === 'mosfet' && p.r) out.push(`Calor: ${n(i)}² × ${n(p.r)} Ω = ${n(w)} W`);
+    else out.push(`Calor: ${n(Math.abs(f.v))} V × ${n(i)} A = ${n(w)} W`);
     if (f.t !== undefined) out.push(`Temperatura: ${n(amb)} °C del aire + ${n(w)} W × ${n(p.rth!)} °C/W = ${n(f.t)} °C${p.tjmax ? `, y aguanta ${n(p.tjmax)}` : ''}`);
   }
   return out;
