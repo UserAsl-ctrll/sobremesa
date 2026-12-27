@@ -5,6 +5,9 @@ import { CARD, CARDS, TRIAL, TRIALS, reading, tidy } from '../src/town/book.ts';
 import { FOTO } from '../src/town/photos.ts';
 import { NOTE } from '../src/town/notes.ts';
 import { PIEZA, PIEZAS } from '../src/town/pieces.ts';
+import { MANO } from '../src/town/componentes.ts';
+import { PRACTICA, PRACTICAS } from '../src/town/practicas.ts';
+import { CAMINO, despues, ETAPA, ETAPAS, etapaDe, siguiente } from '../src/town/ruta.ts';
 import { bandas, PIECE, PIECES } from '../src/render/piece.ts';
 import { DAY, HOUR } from '../src/town/data.ts';
 import { begin, get, step, wealth, type City } from '../src/town/index.ts';
@@ -81,6 +84,40 @@ test('cada pieza tiene sus fotos dentro de la app, con autor, licencia y número
     }
   }
   for (const f of readdirSync('../assets/dique').filter((q) => q.startsWith('foto-'))) assert.ok(usadas.has(f), `${f} no se usa`);
+});
+
+test('cada pieza dice cómo se usa y cómo saber si está rota', () => {
+  assert.deepEqual(Object.keys(MANO).sort(), PIEZAS.slice().sort());
+  for (const id of PIEZAS) for (const l of [MANO[id].usa, MANO[id].prueba]) {
+    assert.ok(l.length >= 1, id);
+    for (const q of l) assert.ok(/[.]$/.test(q) && !/\d\.\d{1,2}(?!\d)/.test(q), `${id}: «${q}»`);
+  }
+});
+
+test('el camino pasa una vez por cada cosa, y nada pide saber algo que viene después', () => {
+  const luz = CARDS.filter((k) => CARD[k].field === 'luz');
+  assert.deepEqual(CAMINO.slice().sort(), luz.sort());
+  assert.deepEqual(ETAPAS.flatMap((k) => ETAPA[k].piezas).sort(), PIEZAS.slice().sort());
+  assert.deepEqual(ETAPAS.flatMap((k) => ETAPA[k].practicas).sort(), PRACTICAS.slice().sort());
+  for (const k of CAMINO) for (const q of CARD[k].needs) assert.ok(CAMINO.indexOf(q) < CAMINO.indexOf(k), `${k} pide ${q}, que se enseña después`);
+  const c = begin(3);
+  assert.equal(siguiente(c.lab), CAMINO[0]);
+  c.lab.got[CAMINO[0]] = 3;
+  assert.equal(siguiente(c.lab), CAMINO[1]);
+  assert.equal(despues(CAMINO.at(-1)!), undefined);
+  assert.equal(etapaDe('zener'), 'semis');
+});
+
+test('cada práctica dice qué hace falta, qué tiene que salir y qué mirar si no sale', () => {
+  for (const k of PRACTICAS) {
+    const d = PRACTICA[k];
+    for (const id of d.piezas) assert.ok(PIEZA[id], `${k}: ${id}`);
+    assert.ok(d.pasos.length >= 5 && d.debe.length >= 2 && d.falla.length >= 1, k);
+    assert.ok(!/undefined|NaN|\d\.\d{1,2}(?!\d)/.test([...d.necesitas, ...d.pasos, ...d.debe, ...d.falla].join(' ')), k);
+    assert.ok(!/230/.test(d.pasos.join(' ')), `${k}: en la mesa no se toca la red`);
+  }
+  assert.match(PRACTICA.led.debe.join(' '), /7 V \/ 470 Ω = 14,9 mA/);
+  assert.match(PRACTICA.baliza.debe.join(' '), /= 0,949 s/);
 });
 
 test('los colores de una resistencia son los de verdad', () => {
@@ -170,7 +207,7 @@ test('se puede medir antes de decidir, y lo que marca sale del circuito', () => 
   const o: Open = { trial: 'regulador', seed: 1, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o);
   assert.equal(probe(cs, 'vin'), '12 V'); assert.equal(probe(cs, 'vout'), '5 V'); assert.equal(probe(cs, 'amb'), '40 °C');
   meter(o, 'vin'); meter(o, 'vin'); assert.deepEqual(o.med, ['vin']);
-  for (const t of TRIALS) for (const seed of [1, 5, 9]) { const q = TRIAL[t].make(seed); for (const k of q.mide?.puntos ?? []) assert.match(probe(q, k.id), /^−?[\d,]+( (V|mV|A|°C|Ω|kΩ|W|kWh|h|ms|s|m|%|cm|mm|m²|L|t|kg|mol|µmol|dS\/m|mg\/L|mg\/kg))?$/, `${t}/${k.id}`); }
+  for (const t of TRIALS) for (const seed of [1, 5, 9]) { const q = TRIAL[t].make(seed); for (const k of q.mide?.puntos ?? []) assert.match(probe(q, k.id), /^−?[\d,]+( (V|mV|A|mA|°C|Ω|kΩ|W|kWh|h|ms|s|m|%|cm|mm|m²|L|t|kg|mol|µmol|Ah|Hz|µF|µH|vueltas|dS\/m|mg\/L|mg\/kg))?$/, `${t}/${k.id}`); }
 });
 
 test('todo problema se mide antes y enseña su cuenta, y la cuenta del libro la da por buena el solucionador', () => {

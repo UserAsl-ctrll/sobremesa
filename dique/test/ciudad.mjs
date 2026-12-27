@@ -154,13 +154,22 @@ async function play([w, h, d]) {
   await p.tap('[data-a=panel][data-v=lab]');
   await check('cuaderno');
   // El libro: cada concepto se puede abrir y leer, con su ejemplo resuelto y dónde verlo hecho.
+  await p.locator('#town .fichas [data-a=libro]').first().tap();
+  await check('tramo');
+  if (!(await p.$('#town .fichas [data-a=ficha]')) || !(await p.$('#town .piezas .foto'))) no('el tramo no enseña sus fichas y sus piezas');
+  await p.locator('#town [data-a=libro][data-v="p:led"]').tap();
+  await check('mesa');
+  if (!/14,9 mA/.test(await p.textContent('#town .sheet'))) no('la práctica no dice lo que tiene que marcar');
+  await p.tap('[data-a=atras]'); if ((await at('t.panel')) !== 'lab') no('volver cierra el cuaderno');
+  await at("t.act('libro', 'e:semis')"); await check('tramo-semis');
   await p.locator('#town .fichas [data-a=ficha]').first().tap();
   await check('libro');
   if (!(await p.$('#town .pasos li'))) no('la ficha no trae su ejemplo resuelto');
   if (!(await p.$('#town .math2'))) no('la ficha no enseña la fórmula');
   if (!(await p.$('[data-a=ver]'))) no('la ficha no dice qué buscar en vídeo');
-  await p.tap('[data-a=lab][data-v="-1"]');
-  if (await at('t.card')) no('no se vuelve del libro al cuaderno');
+  await p.tap('[data-a=atras]');
+  if ((await at('t.card')) || (await at('t.libro')) !== 'e:semis') no('no se vuelve del libro a su tramo');
+  await at("t.act('libro', 't')"); await check('taller');
   // El taller: cada pieza, por fuera y por dentro.
   await p.evaluate(() => { const e = document.querySelector('#town .scroll'); if (e) e.scrollTop = e.scrollHeight; });
   await p.locator('#town .piezas [data-a=pieza]').first().tap();
@@ -168,7 +177,10 @@ async function play([w, h, d]) {
   const vistas = await p.evaluate(async () => { const l = [...document.querySelectorAll('#town .laminas .foto')]; l.forEach((q) => { q.loading = 'eager'; }); await Promise.all(l.map((q) => q.decode().catch(() => {}))); return l.length > 1 && l.every((q) => q.naturalWidth > 0); });
   if (!vistas) no('las fotos de la pieza no se ven');
   if (!(await p.$('#town .pasos li'))) no('la pieza no cuenta cómo está hecha');
-  await p.tap('[data-a=lab][data-v="-1"]');
+  if (!/Cómo saber si está bien/.test(await p.textContent('#town .sheet'))) no('la pieza no dice cómo probarla');
+  await p.evaluate(() => dique.back());
+  if ((await at('t.pieza')) || (await at('t.libro')) !== 't') no('atrás no vuelve de la pieza al taller');
+  await at("t.act('lab', '-1')");
   await p.tap('[data-a=train]');
   if (!(await at('c.lab.open.length'))) no('no da problemas para practicar');
   await check('practica');

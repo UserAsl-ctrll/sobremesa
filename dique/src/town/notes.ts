@@ -3,6 +3,8 @@
  * y qué buscar si se quiere ver hecho. Aquí no hay reglas de juego: es el libro.
  * El ejemplo no cuenta como pista, porque lleva números distintos a los del problema: enseña el camino, no la respuesta.
  */
+import { NOTE_E } from './electronica.ts';
+
 export interface Note {
   /** Un caso resuelto paso a paso, con números que no son los del problema. */
   ejemplo: string[];
@@ -430,3 +432,4 @@ export const NOTE: Record<string, Note> = {
     busca: 'clorosis férrica suelo calizo por qué el hierro se bloquea',
   },
 };
+Object.assign(NOTE, NOTE_E);

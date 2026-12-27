@@ -2,6 +2,8 @@
  * El taller: qué es cada pieza que se toca en el juego, para qué sirve, cómo está hecha por dentro y por qué funciona así.
  * El dibujo de cada una está en `render/piece.ts`; aquí van las palabras. Ninguna regla del juego depende de este archivo.
  */
+import { PIEZA_E } from './componentes.ts';
+
 export interface Pieza {
   /** Cómo se llama, si no lo dice ya su dibujo. */
   name?: string;
@@ -251,4 +253,5 @@ export const PIEZA: Record<string, Pieza> = {
     busca: 'electrodo de pH cómo funciona vidrio Nernst',
   },
 };
+Object.assign(PIEZA, PIEZA_E);
 export const PIEZAS = Object.keys(PIEZA);

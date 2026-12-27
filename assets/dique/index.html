@@ -629,6 +629,641 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var warm = (mass, leak, watts, out2) => (y, u) => (u * watts - (y - out2) * leak) / mass;
   var dose = (litres, strength, drift) => (y, u) => -u * strength / litres / (1 + Math.abs(y - 7) * 0.35) + drift;
 
+  // src/town/nums.ts
+  var dec = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
+  var tidy = (n) => n === 0 ? 0 : dec(n, Math.max(0, 3 - Math.ceil(Math.log10(Math.abs(n)))));
+  var es = (n) => String(tidy(n)).replace(".", ",");
+  var neg = (n) => n < 0 ? `(−${es(-n)})` : es(n);
+  var dato = (id, name, val, unit2) => ({ id, name, val, unit: unit2 });
+  var vary = (seed, l) => l[Math.floor(Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % l.length)];
+  var opt = (l, unit2) => l.map((v2) => ({ v: v2, name: unit2(v2) }));
+  var ohms = (v2) => v2 >= 1e3 ? `${dec(v2 / 1e3, 1)} kΩ` : `${v2} Ω`;
+  var amps = (v2) => v2 < 1 ? `${Math.round(v2 * 1e3)} mA` : `${dec(v2, 1)} A`;
+  var mm2 = (v2) => `${v2} mm²`;
+  var big = (n) => Math.round(n).toLocaleString("es");
+
+  // src/town/electronica.ts
+  var luz = (id, lv, needs, name, law, math, why) => ({ id, field: "luz", name, lv, needs, law, math, why });
+  var CARD_E = {
+    carga: luz("carga", 0, [], "Qué es la corriente", "La corriente es carga que pasa: un amperio es un culombio cada segundo", "Q = I · t", "Es lo que hay detrás de los amperios hora de cualquier batería"),
+    kirchhoff: luz("kirchhoff", 0, ["paralelo"], "Nudos y vueltas", "Lo que entra en un nudo sale de él, y dando una vuelta entera a un circuito las tensiones suman cero", "Σ I = 0 y Σ V = 0", "Con estas dos reglas se resuelve cualquier circuito, por enredado que esté"),
+    interna: luz("interna", 0, ["serie"], "La resistencia de dentro", "Toda fuente lleva una resistencia dentro: cuanta más corriente le pides, más tensión se queda ella", "V = V vacío − I · r", "Explica por qué una batería vieja marca bien y se hunde al arrancar algo"),
+    cuerpo: luz("cuerpo", 0, ["ohm"], "Lo que te puede hacer", "No daña la tensión sola, sino la corriente que atraviesa el cuerpo: con 10 mA ya puede que no sueltes, y con 30 se puede parar el corazón", "I = V / R del cuerpo", "Es lo primero que hay que saber antes de tocar nada enchufado"),
+    filtro: luz("filtro", 1, ["condensador"], "Filtro RC", "Una resistencia y un condensador dejan pasar lo lento y se tragan lo rápido, a partir de una frecuencia que eliges", "fc = 1 / (2π · R · C)", "Quita el zumbido de una señal con dos piezas de céntimos"),
+    sensor: luz("sensor", 1, ["divisor"], "Leer un sensor que cambia de resistencia", "Un termistor o una fotorresistencia se ponen en un divisor, y de la tensión del centro se saca cuánto resisten", "Rs = R · V / (Vcc − V)", "Así se miden temperatura, luz, humedad o posición con la misma cuenta"),
+    zener: luz("zener", 1, ["diodo"], "Diodo zener", "Puesto al revés, un zener conduce al llegar a su tensión y no deja que suba más; la resistencia de delante carga con lo que sobra", "Iz = (Vin − Vz) / R − I carga", "Protege una entrada o da una referencia fija con dos piezas"),
+    transistor: luz("transistor", 1, ["diodo"], "Transistor como interruptor", "Una corriente pequeña en la base deja pasar una grande por el colector; para abrirlo del todo se le da una décima parte", "Rb = (V pin − 0,7) / Ib", "Es la pieza que inventó la electrónica: con ella lo pequeño manda sobre lo grande"),
+    opto: luz("opto", 1, ["led", "transistor"], "Separar con luz", "Un LED y un transistor que lo mira pasan la señal sin que haya un solo cable entre los dos lados", "Ic = I led · CTR", "Un fallo en el lado peligroso no llega al lado donde están tus manos"),
+    alterna: luz("alterna", 1, ["potencia"], "Corriente alterna", "Va y viene; lo que marca el aparato es el valor eficaz, el que calienta igual que una continua, y el pico es mayor", "V pico = V eficaz · √2", "Una pieza elegida por lo que marca el multímetro revienta con el pico"),
+    trafo: luz("trafo", 1, ["alterna", "bobina"], "Transformador", "Dos bobinas en el mismo hierro cambian la tensión según sus vueltas, y la corriente, al revés", "V1 / V2 = N1 / N2 = I2 / I1", "Permite llevar la electricidad lejos con poca corriente, y separa de la red"),
+    rectificador: luz("rectificador", 1, ["alterna", "condensador"], "De alterna a continua", "Un puente de cuatro diodos le da la vuelta a la mitad de la onda, y un condensador rellena los huecos", "ΔV = I / (2 · f · C)", "Es la entrada de cualquier aparato que se enchufe a la pared"),
+    pullup: luz("pullup", 1, ["divisor"], "Una entrada nunca se deja al aire", "Una entrada suelta lee cualquier cosa: una resistencia la sujeta en alto, y el pulsador la baja", "V = Vcc · Rf / (R + Rf)", "La mitad de los aparatos que se vuelven locos solos tienen esto mal"),
+    binario: luz("binario", 1, [], "Contar con ceros y unos", "Cada cifra vale el doble que la de su derecha; con n cifras se cuentan 2 elevado a n cosas", "0 … 2ⁿ − 1", "Es el idioma en el que piensa cualquier chip"),
+    logica: luz("logica", 1, ["binario"], "Puertas lógicas", "Cada puerta decide con una regla fija: Y pide las dos, O se conforma con una, y las que llevan N dan lo contrario", "Y, O, NO, O exclusiva", "Con estas pocas reglas, repetidas millones de veces, está hecho un ordenador"),
+    micro: luz("micro", 1, ["led", "binario"], "Lo que puede dar un micro", "Una pata da unos pocos miliamperios y el chip entero tiene su propio tope: lo que pase de ahí va con transistores", "I total = n · I", "Un micro decide, pero no tiene fuerza: el que empuja es otro"),
+    reactancia: luz("reactancia", 2, ["alterna", "condensador", "bobina"], "Resistir según la frecuencia", "A un condensador le cuesta dejar pasar lo lento y a una bobina, lo rápido", "Xc = 1 / (2π·f·C) y XL = 2π·f·L", "Separa graves de agudos, y ruido de señal"),
+    resonancia: luz("resonancia", 2, ["reactancia"], "Resonancia", "Una bobina y un condensador juntos se pasan la energía de uno a otro, siempre al mismo ritmo", "f = 1 / (2π · √(L · C))", "Así elige una radio una emisora entre todas las que hay en el aire"),
+    amplificador: luz("amplificador", 2, ["transistor"], "Amplificar con un transistor", "A medio abrir, el transistor copia una señal pequeña en grande: la ganancia la ponen dos resistencias", "G = Rc / Re", "Hace oír lo que un micrófono apenas susurra"),
+    opamp: luz("opamp", 2, ["divisor"], "Amplificador operacional", "Hace lo que haga falta en su salida para que sus dos entradas queden iguales; dos resistencias deciden cuánto amplifica", "G = 1 + R2 / R1", "Convierte los milivoltios de un sensor en algo que se puede leer"),
+    comparador: luz("comparador", 2, ["opamp"], "Comparador", "Mira dos tensiones y dice cuál es mayor, sin medias tintas; una de ellas la fijas tú", "V corte = V ref · (R1 + R2) / R2", "Corta solo antes de que una batería se estropee, sin micro ni programa"),
+    temporizador: luz("temporizador", 2, ["condensador"], "Un reloj con un 555", "Un condensador se llena y se vacía entre dos tensiones, y el chip cambia su salida cada vez que llega a una", "T = 0,693 · (R1 + 2·R2) · C", "Hace parpadear, pitar o esperar sin programar nada"),
+    pwm: luz("pwm", 2, ["mosfet"], "Regular a golpes", "Encender y apagar muy deprisa reparte la potencia según el tiempo que está encendido, sin quemar lo que sobra", "P media = D · P", "Baja una luz o frena un motor sin tirar energía en calor"),
+    motor: luz("motor", 2, ["bobina", "mosfet"], "Motores", "Parado, un motor es solo su hilo y traga muchísima corriente; al girar genera su propia tensión y la frena", "I arranque = V / R y E = V − I · R", "Lo que se elige por la corriente de trabajo se quema al arrancar"),
+    buck: luz("buck", 2, ["pwm", "regulador", "bobina"], "Convertidor reductor", "Un interruptor trocea la entrada y una bobina la alisa: la salida es la parte del tiempo que está encendido", "D = Vout / Vin", "Baja la tensión perdiendo un 10 % en vez de la mitad"),
+    datos: luz("datos", 2, ["binario"], "Cómo hablan dos chips", "En serie, los bits van uno detrás de otro a una velocidad pactada; cada letra lleva uno de aviso y otro de cierre", "t = 10 · letras / baudios", "Es como se conecta casi todo: sensores, radios y GPS")
+  };
+  var reto = (id, lv, make3, breaks) => ({ id, card: id, lv, ...breaks ? { breaks } : {}, make: (seed) => ({ trial: id, card: id, goals: [], wire: () => [], ...make3(seed) }) });
+  var dice = (id, name, unit2, help, scale) => ({ id, name, unit: unit2, of: { part: "", read: id }, ...help ? { help } : {}, ...scale ? { scale } : {} });
+  var elige = (id, name, l, help) => ({ id, name, unit: "", opts: l.map(([v2, n]) => ({ v: v2, name: n })), ...help ? { help } : {} });
+  var bien = (name) => ({ k: "bien", min: 1, unit: "", name });
+  var barato = (name) => ({ k: "barato", min: 1, unit: "", name });
+  var kohm = (v2) => v2 >= 1e3 ? `${es(v2 / 1e3)} kΩ` : `${es(v2)} Ω`;
+  var TRIAL_E = {
+    carga: reto("carga", 0, (seed) => {
+      const ah = vary(seed, [1.3, 2.6, 3.9]), i = vary(seed + 1, [0.5, 0.65, 1.3]), plazo = vary(seed + 2, [3.5, 5]), h = ah / i, da = h <= plazo ? 1 : 0;
+      return {
+        title: "La radio de la patrulla está vacía",
+        text: `La patrulla sale dentro de ${es(plazo)} horas y la batería de la radio está a cero. Hay un cargador, pero nadie sabe si llegará a tiempo.`,
+        ask: "Di cuánto tarda en llenarse, cuánta carga le va a entrar, y si la radio sale cargada.",
+        mide: { puntos: [dato("ah", "Lo que guarda la batería, en su etiqueta", ah, "Ah"), dato("i", "Corriente que da el cargador", i, "A")] },
+        slots: [dice("h", "Tiempo hasta llenarse", "h", "Un amperio hora es un amperio durante una hora"), dice("q", "Carga que entra", "C", "Un culombio es un amperio durante un segundo, y una hora tiene 3600"), elige("da", "La radio", [[1, "Sale llena"], [0, "No da tiempo: llevar otra"]])],
+        goals: [bien("Con ese tiempo, esa no es la decisión")],
+        key: { da },
+        calc: (p) => ({ h, q: ah * 3600, bien: p.da === da ? 1 : 0 }),
+        pasos: () => [`Tiempo: ${es(ah)} Ah / ${es(i)} A = ${es(h)} h`, `Carga: ${es(ah)} A × 3600 s = ${big(ah * 3600)} C`, `Hay ${es(plazo)} horas: ${da ? "llega" : "no llega"}`],
+        tip: `Divide lo que cabe entre lo que entra cada hora. Para los culombios, cuenta cuántos segundos hay en una hora.`
+      };
+    }),
+    kirchhoff: reto("kirchhoff", 0, (seed) => {
+      const sol = vary(seed, [8.2, 10.4, 12.6]), a = vary(seed + 1, [2, 3]), b = vary(seed + 2, [4, 5.5]), d = vary(seed + 3, [1.5, 7]), ib = sol - a - b - d, entra = ib > 0 ? 1 : 0;
+      return {
+        title: "Hace sol y la batería se vacía",
+        text: "En la caja de conexiones se juntan cinco cables: el de las placas, el de las luces, el de la nevera, el de la bomba y el de la batería. Dicen que la batería está rota, porque con sol se vacía.",
+        ask: "Mide los otros cuatro y di qué pasa por el de la batería: cuánta corriente y hacia dónde.",
+        mide: { puntos: [dato("sol", "Llega de las placas", sol, "A"), dato("a", "Se va a las luces", a, "A"), dato("b", "Se va a la nevera", b, "A"), dato("d", "Se va a la bomba", d, "A")] },
+        slots: [dice("i", "Corriente en el cable de la batería", "A", "En el nudo no se queda nada: lo que entra tiene que salir"), elige("va", "Hacia dónde va", [[1, "Entra: se está cargando"], [0, "Sale: se está vaciando"]])],
+        goals: [bien("Mira otra vez si llega más de lo que se va, o al revés")],
+        key: { va: entra },
+        wire: () => [{ id: "sol", kind: "panel", a: 1, b: 0, isc: sol, voc: 22 }, { id: "luces", kind: "load", a: 1, b: 0, w: a * 12 }, { id: "nevera", kind: "load", a: 1, b: 0, w: b * 12 }, { id: "bomba", kind: "load", a: 1, b: 0, w: d * 12 }, { id: "bat", kind: "battery", a: 1, b: 0, v: 12 }],
+        calc: (p) => ({ i: Math.abs(ib), bien: p.va === entra ? 1 : 0 }),
+        pasos: () => [`Se van: ${es(a)} + ${es(b)} + ${es(d)} = ${es(a + b + d)} A`, `Llegan ${es(sol)} A de las placas`, entra ? `Sobran ${es(sol)} − ${es(a + b + d)} = ${es(ib)} A, que entran en la batería` : `Faltan ${es(a + b + d)} − ${es(sol)} = ${es(-ib)} A, que los pone la batería: no está rota, se gasta más de lo que llega`],
+        tip: "Suma lo que se va del nudo y compáralo con lo que llega. La diferencia no puede desaparecer: es la batería."
+      };
+    }, ["battery"]),
+    interna: reto("interna", 0, (seed) => {
+      const r = vary(seed, [0.04, 0.12, 0.2]), i1 = 5, i2 = vary(seed + 1, [15, 20]), voc = 12.6, v1 = voc - i1 * r, v2 = voc - i2 * r, min = 10.5, vale = v2 >= min ? 1 : 0;
+      return {
+        title: "Al arrancar la bomba se apaga la radio",
+        text: `Sin nada enchufado la batería marca como nueva. Pero al arrancar la bomba, que pide ${i2} A, la radio se reinicia: necesita ${es(min)} V como poco.`,
+        ask: "Saca la resistencia que lleva dentro, di qué tensión queda al arrancar, y si hay que cambiarla.",
+        mide: { puntos: [dato("voc", "Tensión sin nada enchufado", voc, "V"), dato("v1", "Tensión con las luces encendidas", v1, "V"), dato("i1", "Corriente de las luces", i1, "A")] },
+        slots: [dice("r", "Resistencia interna", "mΩ", "Lo que baja la tensión, dividido por la corriente que la hace bajar", 1e-3), dice("v", "Tensión al arrancar la bomba", "V"), elige("q", "La batería", [[1, "Vale: el fallo está en otro sitio"], [0, "Hay que cambiarla"]])],
+        goals: [bien("Compara lo que queda al arrancar con lo que necesita la radio")],
+        key: { q: vale },
+        wire: () => [{ id: "linea", kind: "src", a: 1, b: 0, v: voc }, { id: "dentro", kind: "res", a: 1, b: 2, r: 0 }, { id: "bomba", kind: "load", a: 2, b: 0, w: i2 * 12 }],
+        calc: (p) => ({ r, v: v2, bien: p.q === vale ? 1 : 0 }),
+        pasos: () => [`Con ${i1} A baja ${es(voc)} − ${es(v1)} = ${es(voc - v1)} V`, `Resistencia interna: ${es(voc - v1)} V / ${i1} A = ${es(r)} Ω, o sea ${es(r * 1e3)} mΩ`, `Al arrancar: ${es(voc)} − ${i2} A × ${es(r)} Ω = ${es(v2)} V, y la radio pide ${es(min)}`],
+        tip: "La tensión en vacío no dice nada: mira cuánto baja con una corriente que conoces, y repite la cuenta con la del arranque."
+      };
+    }, ["battery"]),
+    cuerpo: reto("cuerpo", 0, (seed) => {
+      const r = vary(seed, [1e3, 2e3, 1e4, 15e3]), v2 = 230, i = v2 / r, salta = i >= 0.03 ? 1 : 0;
+      return {
+        title: "El cable pelado del comedor",
+        text: "En el comedor, el cable de 230 V que sale del inversor está pelado, y alguien iba a taparlo con cinta sin cortar la corriente. Hay un diferencial, que corta seguro si se escapan 30 mA o más.",
+        ask: "Di cuánta corriente le atravesaría el cuerpo hasta el suelo, y si el diferencial cortaría con seguridad.",
+        mide: { puntos: [dato("v", "Tensión del cable", v2, "V"), dato("r", r === 1e3 ? "Resistencia hasta el suelo, con las manos mojadas" : r === 2e3 ? "Resistencia hasta el suelo, con las manos secas" : "Resistencia hasta el suelo, con calzado de goma húmedo", r / 1e3, "kΩ")] },
+        slots: [dice("i", "Corriente por el cuerpo", "mA", "Es la ley de Ohm, y la resistencia eres tú y lo que pisas", 1e-3), elige("d", "El diferencial de 30 mA", [[1, "Corta seguro"], [0, "Puede que no corte"]])],
+        goals: [bien("Compara esa corriente con los 30 mA")],
+        key: { d: salta },
+        calc: (p) => ({ i, bien: p.d === salta ? 1 : 0 }),
+        pasos: () => [`Corriente: ${v2} V / ${big(r)} Ω = ${es(i)} A, o sea ${es(i * 1e3)} mA`, salta ? "Pasa de 30 mA: el diferencial corta, pero ya te has llevado la sacudida" : "No llega a 30 mA: puede que no corte, y con más de 10 ya puede que no consigas soltar el cable", "Siempre igual: cortar, comprobar con el aparato que no hay tensión, y entonces tocar"],
+        tip: "Divide la tensión por la resistencia del cuerpo y pásalo a miliamperios."
+      };
+    }),
+    filtro: reto("filtro", 1, (seed) => {
+      const r = vary(seed, [4700, 1e4, 47e3]), C2 = [0.1, 1, 10, 100], f = 50;
+      const cuenta = (c) => {
+        const t = r * c * 1e-6, fc = 1 / (2 * Math.PI * t);
+        return { fc, queda: 100 / Math.hypot(1, f / fc), tarda: 5 * t };
+      };
+      return {
+        title: "La sonda del suelo zumba",
+        text: "La sonda de humedad está lejos y su cable recoge el zumbido de la red. La lectura baila sin parar, aunque la humedad cambia despacio. En la entrada ya hay una resistencia: falta el condensador.",
+        ask: "Elige el condensador para que quede menos del 10 % del zumbido y la lectura no tarde más de 2 segundos en asentarse. Di en qué frecuencia corta.",
+        mide: { puntos: [dato("r", "Resistencia de la entrada", r / 1e3, "kΩ"), dato("f", "Frecuencia del zumbido", f, "Hz")] },
+        slots: [{ id: "c", name: "Condensador", unit: "µF", opts: opt(C2, (v2) => `${es(v2)} µF`) }, dice("fc", "Frecuencia de corte", "Hz", "Con R en ohmios y C en faradios")],
+        goals: [{ k: "queda", max: 10, unit: "%", name: "Aún pasa demasiado zumbido" }, { k: "tarda", max: 2, unit: "s", name: "Tarda demasiado en asentarse" }],
+        key: { c: C2.find((c) => cuenta(c).queda <= 10 && cuenta(c).tarda <= 2) },
+        wire: (p) => [{ id: "linea", kind: "src", a: 1, b: 0, v: 0.1 }, { id: "r", kind: "res", a: 1, b: 2, r }, { id: "c", kind: "cap", a: 2, b: 0, cap: p.c * 1e-6 }],
+        calc: (p) => cuenta(p.c),
+        pasos: (p) => {
+          const q = cuenta(p.c);
+          return [`R · C = ${es(r / 1e3)} kΩ × ${es(p.c)} µF = ${es(r * p.c * 1e-3)} ms`, `Corta en 1 / (6,283 × ${es(r * p.c * 1e-6)} s) = ${es(q.fc)} Hz`, `El zumbido, a 50 Hz, está ${es(f / q.fc)} veces por encima: queda un ${es(q.queda)} %`, `Se asienta en unas cinco veces R · C: ${es(q.tarda)} s`];
+        },
+        tip: "Para dejar un 10 %, el corte tiene que quedar unas diez veces por debajo de los 50 Hz."
+      };
+    }),
+    sensor: reto("sensor", 1, (seed) => {
+      const T = [[0, 32.7], [10, 19.9], [25, 10], [40, 5.33]], [t, rs] = vary(seed, T), v2 = 3.3 * rs / (rs + 10);
+      return {
+        title: "A cuántos grados está el semillero",
+        text: "El termistor del semillero va a masa, con una resistencia de 10 kΩ por arriba hasta los 3,3 V. Su tabla dice: 32,7 kΩ a 0 °C, 19,9 a 10, 10 a 25 y 5,33 a 40.",
+        ask: "Mide el punto del medio, di cuánto resiste ahora el termistor y a qué temperatura está.",
+        mide: { puntos: [dato("v", "Tensión en el punto del medio", v2, "V"), dato("vcc", "Tensión de arriba", 3.3, "V")] },
+        slots: [dice("rs", "Resistencia del termistor", "kΩ", "Por las dos resistencias pasa la misma corriente"), elige("t", "Temperatura", T.map(([q]) => [q, `${q} °C`]))],
+        goals: [bien("Busca en la tabla la resistencia que te ha salido")],
+        key: { t },
+        piezas: ["termistor", "ldr"],
+        wire: () => [{ id: "linea", kind: "src", a: 1, b: 0, v: 3.3 }, { id: "r", kind: "res", a: 1, b: 2, r: 1e4 }, { id: "termistor", kind: "res", a: 2, b: 0, r: 0 }],
+        calc: (p) => ({ rs, bien: p.t === t ? 1 : 0 }),
+        pasos: () => [`En la de 10 kΩ quedan 3,3 − ${es(v2)} = ${es(3.3 - v2)} V`, `Corriente: ${es(3.3 - v2)} V / 10 kΩ = ${es((3.3 - v2) / 10)} mA`, `Termistor: ${es(v2)} V / ${es((3.3 - v2) / 10)} mA = ${es(rs)} kΩ`, `En la tabla, eso son ${t} °C`],
+        tip: "Saca primero la corriente con la resistencia que conoces. Con esa misma corriente y la tensión del termistor sale lo que resiste."
+      };
+    }),
+    zener: reto("zener", 1, (seed) => {
+      const vin = vary(seed, [9, 12, 15]), il = vary(seed + 1, [0.01, 0.03]), vz = 5.1, R = [47, 100, 220, 470, 1e3];
+      const cuenta = (r) => {
+        const it = (vin - vz) / r;
+        return { iz: it - il, pz: vz * it };
+      };
+      const vale = (r) => cuenta(r).iz >= 5e-3 && cuenta(r).pz <= 0.5;
+      return {
+        title: "La sonda se quema cuando sube la tensión",
+        text: "La sonda del vivero trabaja a 5 V y la línea da más. Alguien puso un zener de 5,1 V y medio vatio, pero sin resistencia delante, y el zener se quemó.",
+        ask: "Elige la resistencia de delante. Al zener le tienen que quedar 5 mA o más, y si se desconecta la sonda no puede pasar de 0,5 W. Di cuánta corriente le queda.",
+        mide: { puntos: [dato("vin", "Tensión de la línea", vin, "V"), dato("il", "Corriente que gasta la sonda", il * 1e3, "mA")] },
+        slots: [{ id: "r", name: "Resistencia", unit: "Ω", opts: opt(R, kohm) }, dice("iz", "Corriente por el zener", "mA", "La que pasa por la resistencia, menos la que se lleva la sonda", 1e-3)],
+        goals: [{ k: "iz", min: 5e-3, unit: "A", name: "Al zener le queda tan poca corriente que deja de sujetar la tensión" }, { k: "pz", max: 0.5, unit: "W", name: "Al quitar la sonda, el zener se quema" }],
+        key: { r: [...R].reverse().find(vale) },
+        piezas: ["zener", "resistencia"],
+        wire: (p) => [{ id: "linea", kind: "src", a: 1, b: 0, v: vin }, { id: "r", kind: "res", a: 1, b: 2, r: p.r }, { id: "zener", kind: "diode", a: 0, b: 2, vf: vz }, { id: "sonda", kind: "load", a: 2, b: 0, w: il * vz }],
+        calc: (p) => cuenta(p.r),
+        pasos: (p) => {
+          const it = (vin - vz) / p.r;
+          return [`En la resistencia quedan ${vin} − 5,1 = ${es(vin - vz)} V`, `Pasan ${es(vin - vz)} V / ${kohm(p.r)} = ${es(it * 1e3)} mA`, `Al zener le quedan ${es(it * 1e3)} − ${es(il * 1e3)} = ${es((it - il) * 1e3)} mA`, `Sin sonda se lo traga todo: 5,1 V × ${es(it * 1e3)} mA = ${es(vz * it)} W`];
+        },
+        tip: "Saca los límites: la corriente total tiene que ser al menos la de la sonda más 5 mA, y como mucho 0,5 W / 5,1 V."
+      };
+    }),
+    transistor: reto("transistor", 1, (seed) => {
+      const ic = vary(seed, [0.05, 0.08, 0.12]), vp = vary(seed + 1, [3.3, 5]), R = [100, 180, 330, 470, 1e3, 1e4];
+      const cuenta = (r) => ({ ib: (vp - 0.7) / r }), vale = (r) => cuenta(r).ib >= ic / 10 && cuenta(r).ib <= 0.02;
+      return {
+        title: "El micro no puede con el relé",
+        text: "El micro tiene que encender el relé de la bomba, pero una pata suya no da más de 20 mA. En medio va un transistor NPN. El que hay se calienta: se queda a medio abrir.",
+        ask: "Elige la resistencia de la base. Tiene que recibir al menos una décima parte de la corriente del relé, sin pasarse de los 20 mA de la pata. Di cuánta corriente entra por la base.",
+        mide: { puntos: [dato("ic", "Corriente del relé", ic * 1e3, "mA"), dato("vp", "Tensión de la pata del micro", vp, "V")] },
+        slots: [{ id: "r", name: "Resistencia de la base", unit: "Ω", opts: opt(R, kohm) }, dice("ib", "Corriente de la base", "mA", "Entre la base y el emisor hay un diodo: se queda con 0,7 V", 1e-3)],
+        goals: [{ k: "ib", min: ic / 10, unit: "A", name: "El transistor se queda a medio abrir y se calienta: a la base solo le llegan" }, { k: "ib", max: 0.02, unit: "A", name: "Es más de lo que da una pata del micro" }],
+        key: { r: [...R].reverse().find(vale) },
+        piezas: ["transistor", "rele"],
+        calc: (p) => cuenta(p.r),
+        pasos: (p) => [`Hacen falta ${es(ic * 1e3)} mA / 10 = ${es(ic * 100)} mA en la base`, `En la resistencia quedan ${es(vp)} − 0,7 = ${es(vp - 0.7)} V`, `Corriente de la base: ${es(vp - 0.7)} V / ${kohm(p.r)} = ${es(cuenta(p.r).ib * 1e3)} mA`],
+        tip: "Calcula la corriente que hace falta en la base y divide por ella lo que queda después de quitar los 0,7 V. Elige la más cercana por debajo."
+      };
+    }, ["pump"]),
+    opto: reto("opto", 1, (seed) => {
+      const v2 = vary(seed, [12, 24]), ctr = vary(seed + 1, [0.5, 1]), rp = 1e3, R = [470, 1e3, 2200, 4700, 1e4];
+      const cuenta = (r) => {
+        const f = (v2 - 1.2) / r;
+        return { f, ic: f * ctr };
+      }, vale = (r) => cuenta(r).f <= 0.02 && cuenta(r).ic >= 3.3 / rp;
+      return {
+        title: "Un rayo se llevó tres micros",
+        text: `El sensor del pozo está a cien metros y cada tormenta quema el micro que lo lee. Se separan con un optoacoplador: su LED cae 1,2 V y aguanta 20 mA, y a la salida deja pasar un ${ctr * 100} % de lo que entra. Para que el micro lea un cero, la salida tiene que tragar 3,3 mA.`,
+        ask: "Elige la resistencia del LED y di cuánta corriente puede tragar la salida.",
+        mide: { puntos: [dato("v", "Tensión que manda el sensor", v2, "V")] },
+        slots: [{ id: "r", name: "Resistencia del LED", unit: "Ω", opts: opt(R, kohm) }, dice("ic", "Corriente que puede tragar la salida", "mA", "La del LED, por el porcentaje de la hoja", 1e-3)],
+        goals: [{ k: "f", max: 0.02, unit: "A", name: "El LED de dentro no aguanta tanto" }, { k: "ic", min: 3.3 / rp, unit: "A", name: "La salida no llega a bajar a cero: solo puede tragar" }],
+        key: { r: R.find(vale) },
+        calc: (p) => cuenta(p.r),
+        pasos: (p) => [`En la resistencia quedan ${v2} − 1,2 = ${es(v2 - 1.2)} V`, `Por el LED: ${es(v2 - 1.2)} V / ${kohm(p.r)} = ${es(cuenta(p.r).f * 1e3)} mA, y aguanta 20`, `A la salida: ${es(cuenta(p.r).f * 1e3)} × ${es(ctr)} = ${es(cuenta(p.r).ic * 1e3)} mA, y hacen falta 3,3`],
+        tip: "Es la cuenta del LED con su resistencia. Después se multiplica por el porcentaje para saber qué pasa al otro lado."
+      };
+    }),
+    alterna: reto("alterna", 1, (seed) => {
+      const v2 = vary(seed, [12, 24, 48, 230]), f = vary(seed + 1, [50, 60]), pico = v2 * Math.SQRT2, C2 = [16, 25, 50, 100, 400], justo = C2.find((c) => c >= pico);
+      return {
+        title: "El condensador reventó al enchufarlo",
+        text: "En la fuente del taller, el multímetro marcaba una tensión y pusieron un condensador que aguantaba justo esa. Duró un segundo.",
+        ask: "Di a cuánto llega la tensión en su punto más alto, cuánto dura cada vuelta de la onda, y elige el condensador más barato que la aguanta.",
+        mide: { puntos: [dato("v", "Tensión alterna en el multímetro", v2, "V"), dato("f", "Frecuencia", f, "Hz")] },
+        slots: [dice("pico", "Tensión de pico", "V", "El multímetro da el valor eficaz: el pico es 1,414 veces mayor"), dice("t", "Lo que dura una vuelta", "ms", "La frecuencia es cuántas caben en un segundo"), { id: "c", name: "Condensador que aguante", unit: "V", opts: opt(C2, (q) => `${q} V`) }],
+        goals: [{ k: "aguanta", min: pico, unit: "V", name: "El pico lo revienta: ese condensador solo aguanta" }, barato("Aguanta, pero hay uno más barato que también")],
+        key: { c: justo },
+        piezas: ["osciloscopio", "electrolitico"],
+        calc: (p) => ({ pico, t: 1e3 / f, aguanta: p.c, barato: p.c > justo ? 0 : 1 }),
+        pasos: () => [`Pico: ${v2} V × 1,414 = ${es(pico)} V`, `Una vuelta: 1000 ms / ${f} = ${es(1e3 / f)} ms`, `El primero de la lista que pasa de ${es(pico)} V es el de ${justo}`],
+        tip: "Multiplica lo que marca el multímetro por la raíz de dos, y busca el primero que lo supere."
+      };
+    }),
+    trafo: reto("trafo", 1, (seed) => {
+      const n1 = vary(seed, [920, 1150, 2300]), v2 = vary(seed + 1, [12, 24]), i2 = vary(seed + 2, [2, 4]), v1 = 230, n22 = n1 * v2 / v1, i1 = i2 * v2 / v1;
+      return {
+        title: "Rebobinar el transformador del taller",
+        text: `Al transformador de la soldadora pequeña se le quemó el bobinado de salida. El de entrada está bien. Tiene que volver a dar ${v2} V y ${i2} A.`,
+        ask: "Di cuántas vueltas hay que darle al hilo de salida y cuánta corriente pedirá a la entrada, sin contar pérdidas.",
+        mide: { puntos: [dato("v1", "Tensión de entrada", v1, "V"), dato("n1", "Vueltas del bobinado de entrada", n1, "vueltas")] },
+        slots: [dice("n2", "Vueltas de salida", "vueltas", "Todas las vueltas, las de un lado y las del otro, tocan a los mismos voltios"), dice("i1", "Corriente de entrada", "A", "La potencia que entra es la que sale")],
+        key: {},
+        piezas: ["transformador", "bobina"],
+        calc: () => ({ n2: n22, i1 }),
+        pasos: () => [`Cada voltio son ${big(n1)} / ${v1} = ${es(n1 / v1)} vueltas`, `Salida: ${v2} V × ${es(n1 / v1)} = ${es(n22)} vueltas`, `Potencia: ${v2} V × ${i2} A = ${v2 * i2} W`, `Entrada: ${v2 * i2} W / ${v1} V = ${es(i1)} A`],
+        tip: "Mira cuántas vueltas tocan a cada voltio en la entrada. En la salida tocan las mismas."
+      };
+    }),
+    rectificador: reto("rectificador", 1, (seed) => {
+      const v2 = vary(seed, [12, 15]), i = vary(seed + 1, [0.5, 1]), max = vary(seed + 2, [1.2, 2.5]), C2 = [470, 1e3, 2200, 4700, 1e4], alto = v2 * Math.SQRT2 - 1.4;
+      const dv = (c) => i / (100 * c * 1e-6), justo = C2.find((c) => dv(c) <= max);
+      return {
+        title: "La emisora zumba",
+        text: `La fuente de la emisora se hizo con un transformador, un puente de diodos y un condensador pequeño. Se oye un zumbido de fondo: la tensión baja y sube cien veces por segundo. No puede variar más de ${es(max)} V.`,
+        ask: "Di hasta qué tensión se llena el condensador, elige el más pequeño que quita el zumbido, y di cuánto variará con él.",
+        mide: { puntos: [dato("v", "Alterna a la salida del transformador", v2, "V"), dato("i", "Corriente que gasta la emisora", i, "A")] },
+        slots: [dice("alto", "Tensión más alta", "V", "El pico de la alterna, menos los dos diodos por los que pasa siempre: 1,4 V"), { id: "c", name: "Condensador", unit: "µF", opts: opt(C2, (q) => `${big(q)} µF`) }, dice("dv", "Lo que varía", "V", "Entre recarga y recarga pasan 10 ms")],
+        goals: [{ k: "dv", max, unit: "V", name: "Sigue zumbando: la tensión varía" }, barato("Quita el zumbido, pero hay uno más pequeño que también")],
+        key: { c: justo },
+        piezas: ["puente", "electrolitico"],
+        calc: (p) => ({ alto, dv: dv(p.c), barato: p.c > justo ? 0 : 1 }),
+        pasos: (p) => [`Pico: ${v2} V × 1,414 = ${es(v2 * Math.SQRT2)} V, menos 1,4 de los diodos: ${es(alto)} V`, `En 10 ms, la emisora saca ${es(i)} A × 0,01 s = ${es(i * 0.01)} C`, `Varía: ${es(i * 0.01)} C / ${big(p.c)} µF = ${es(dv(p.c))} V`],
+        tip: "Lo que baja el condensador es la carga que le sacan entre dos recargas, dividida por su capacidad."
+      };
+    }),
+    pullup: reto("pullup", 1, (seed) => {
+      const rf = vary(seed, [22e3, 47e3, 1e5]), R = [1e3, 4700, 1e4, 47e3, 1e5], v2 = (r) => 3.3 * rf / (rf + r), vale = (r) => 3.3 / r <= 1e-3 && v2(r) >= 2.31;
+      return {
+        title: "El timbre del almacén suena solo",
+        text: "El pulsador del timbre une la entrada del micro con masa. Cuando nadie lo toca, la entrada queda al aire, y los días húmedos el timbre suena solo: por la caja mojada se escapa algo de corriente a masa.",
+        ask: "Elige la resistencia que sujeta la entrada en alto. Sin pulsar tienen que quedar 2,31 V o más, y al pulsar no puede gastar más de 1 mA. Di qué tensión queda sin pulsar.",
+        mide: { puntos: [dato("vcc", "Tensión del micro", 3.3, "V"), dato("rf", "Lo que resiste la caja mojada hasta masa", rf / 1e3, "kΩ")] },
+        slots: [{ id: "r", name: "Resistencia", unit: "Ω", opts: opt(R, kohm) }, { id: "v", name: "Tensión sin pulsar", unit: "V", of: { part: "fuga", read: "v" }, tol: 0.03, help: "Con la fuga forma un divisor" }],
+        goals: [{ k: "v", part: "fuga", min: 2.31, name: "El micro lee un cero sin que nadie pulse" }, { k: "pulsa", max: 1, unit: "mA", name: "Al pulsar gasta demasiado" }],
+        key: { r: [...R].reverse().find(vale) },
+        piezas: ["pulsador", "resistencia"],
+        wire: (p) => [{ id: "linea", kind: "src", a: 1, b: 0, v: 3.3, r: 0.01 }, { id: "r", kind: "res", a: 1, b: 2, r: p.r }, { id: "fuga", kind: "res", a: 2, b: 0, r: rf }],
+        mas: (p) => ({ pulsa: 3300 / p.r }),
+        pasos: (p) => [`Sin pulsar: 3,3 V × ${es(rf / 1e3)} / (${es(p.r / 1e3)} + ${es(rf / 1e3)}) = ${es(v2(p.r))} V`, `Al pulsar: 3,3 V / ${kohm(p.r)} = ${es(3300 / p.r)} mA`],
+        tip: "Cuanto más pequeña, mejor sujeta, pero más gasta al pulsar. Busca la mayor que aún aguanta la humedad."
+      };
+    }),
+    binario: reto("binario", 1, (seed) => {
+      const n = vary(seed, [178, 201, 150, 229]), hasta = vary(seed + 1, [200, 900, 3500]), B = [8, 10, 12, 16], justo = B.find((q) => 2 ** q > hasta);
+      const bits = n.toString(2), suma = [...bits].map((q, k) => q === "1" ? 2 ** (bits.length - 1 - k) : 0).filter(Boolean);
+      return {
+        title: "Los ocho interruptores de la compuerta",
+        text: `La compuerta del río se identifica con ocho interruptores: arriba es 1 y abajo es 0. El mando nuevo pide su número normal. Además, el mando tiene que contar hasta ${big(hasta)} aperturas.`,
+        ask: "Di qué número marcan los interruptores, y elige el contador más pequeño al que le quepan esas aperturas.",
+        mide: { puntos: [dato("b", "Los interruptores, de izquierda a derecha", +bits, "")] },
+        slots: [dice("n", "El número de la compuerta", "", "El de más a la derecha vale 1; cada uno hacia la izquierda, el doble"), { id: "q", name: "Contador", unit: "bits", opts: opt(B, (v2) => `${v2} bits`) }],
+        goals: [{ k: "cabe", min: hasta, unit: "aperturas", name: "Se queda corto: como mucho cuenta" }, barato("Cabe, pero hay un contador más pequeño que también vale")],
+        key: { q: justo },
+        piezas: ["integrado", "micro"],
+        calc: (p) => ({ n, cabe: 2 ** p.q - 1, barato: p.q > justo ? 0 : 1 }),
+        pasos: (p) => [`Las cifras valen 128, 64, 32, 16, 8, 4, 2 y 1`, `Están arriba: ${suma.join(" + ")} = ${n}`, `Con ${p.q} bits se llega a ${big(2 ** p.q - 1)}, y hacen falta ${big(hasta)}`],
+        tip: "Escribe debajo de cada interruptor lo que vale y suma solo los que están a 1."
+      };
+    }),
+    logica: reto("logica", 1, (seed) => {
+      const P = [["Y (AND)", (a2, b2) => a2 & b2], ["O (OR)", (a2, b2) => a2 | b2], ["NO-Y (NAND)", (a2, b2) => 1 - (a2 & b2)], ["O exclusiva (XOR)", (a2, b2) => a2 ^ b2]];
+      const W2 = [
+        ["La bomba arranca sola con el aljibe vacío", "La bomba solo puede arrancar si hay agua (A) y además hay batería (B)."],
+        ["Solo una puerta avisa", "La luz del almacén tiene que encenderse si se abre la puerta de delante (A) o la de atrás (B), o las dos."],
+        ["La alarma que no se calla", "La alarma tiene que sonar siempre, salvo cuando la verja (A) y el gallinero (B) están los dos cerrados."],
+        ["Dos interruptores para una luz", "La luz de la escalera tiene un interruptor abajo (A) y otro arriba (B): tiene que encenderse cuando están en posiciones distintas."]
+      ];
+      const w = vary(seed, [0, 1, 2, 3]), a = vary(seed + 1, [0, 1]), b = vary(seed + 2, [0, 1]), T = [[0, 0], [0, 1], [1, 0], [1, 1]];
+      const fallos = (g2) => T.filter(([x, y]) => P[g2][1](x, y) !== P[w][1](x, y)).length;
+      return {
+        title: W2[w][0],
+        text: `${W2[w][1]} Un 1 es que sí y un 0 es que no.`,
+        ask: "Elige la puerta que lo cumple siempre, y di qué da ahora mismo con lo que marcan los dos cables.",
+        mide: { puntos: [dato("a", "Cable A", a, ""), dato("b", "Cable B", b, "")] },
+        slots: [elige("g", "Puerta", P.map(([n], k) => [k, n])), dice("sal", "Lo que da ahora", "", "Un 1 o un 0")],
+        goals: [{ k: "fallos", max: 0, unit: "de los 4 casos", name: "Esa puerta no hace lo que se pide en" }],
+        key: { g: w },
+        piezas: ["integrado", "pulsador"],
+        calc: (p) => {
+          var _a2, _b2;
+          return { fallos: fallos((_a2 = p.g) != null ? _a2 : 0), sal: P[(_b2 = p.g) != null ? _b2 : 0][1](a, b) };
+        },
+        pasos: (p) => [...T.map(([x, y]) => `A = ${x} y B = ${y}: da ${P[p.g][1](x, y)}${P[p.g][1](x, y) === P[w][1](x, y) ? "" : `, y tenía que dar ${P[w][1](x, y)}`}`), `Ahora, con A = ${a} y B = ${b}: da ${P[p.g][1](a, b)}`],
+        tip: "Escribe los cuatro casos posibles de A y B, pon al lado lo que tiene que salir, y busca la puerta que da eso mismo."
+      };
+    }),
+    micro: reto("micro", 1, (seed) => {
+      const n = vary(seed, [8, 12, 16]), i = vary(seed + 1, [10, 15, 19]), total = n * i, cabe = total <= 200 ? 1 : 0;
+      return {
+        title: "El panel de luces apaga el micro",
+        text: "El panel de la casa común enciende un LED por cada zona, cada uno en su pata del micro. Con pocas luces va bien; con todas, el micro se reinicia. Su hoja dice: 20 mA por pata y 200 mA el chip entero.",
+        ask: "Di cuánta corriente sale del micro con todas encendidas, y si puede con ellas él solo.",
+        mide: { puntos: [dato("n", "LED que hay en el panel", n, ""), dato("i", "Corriente de cada uno", i, "mA")] },
+        slots: [dice("total", "Corriente total", "mA"), elige("q", "Cómo se conectan", [[1, "Directos a las patas"], [0, "Cada uno con su transistor"]])],
+        goals: [bien("Compara el total con lo que aguanta el chip entero, no solo cada pata")],
+        key: { q: cabe },
+        calc: (p) => ({ total, bien: p.q === cabe ? 1 : 0 }),
+        pasos: () => [`Cada pata da ${i} mA, y aguanta 20: por ahí va bien`, `El chip entero: ${n} × ${i} = ${total} mA, y aguanta 200`, cabe ? "Cabe: el fallo no es de corriente, hay que mirar la alimentación" : "No cabe: la corriente tiene que venir de la fuente, por transistores"],
+        tip: "Hay dos límites, el de cada pata y el del chip. Tienen que cumplirse los dos."
+      };
+    }),
+    reactancia: reto("reactancia", 2, (seed) => {
+      const c = vary(seed, [4.7, 10, 22]), x = (f) => 1 / (2 * Math.PI * f * c * 1e-6);
+      return {
+        title: "El altavoz de los agudos se quema",
+        text: "El altavoz de los agudos es de 8 Ω y los graves lo rompen. En serie con él va un condensador, que tiene que frenar lo lento y dejar pasar lo rápido.",
+        ask: "Di cuánto frena ese condensador a un grave de 50 Hz y a un agudo de 5.000 Hz.",
+        mide: { puntos: [dato("c", "Condensador que hay puesto", c, "µF")] },
+        slots: [dice("x1", "Lo que resiste a 50 Hz", "Ω", "Xc = 1 / (6,283 · f · C), con C en faradios"), dice("x2", "Lo que resiste a 5.000 Hz", "Ω")],
+        key: {},
+        piezas: ["ceramico", "bobina"],
+        wire: () => [{ id: "linea", kind: "src", a: 1, b: 0, v: 12 }, { id: "c", kind: "cap", a: 1, b: 2, cap: c * 1e-6 }, { id: "altavoz", kind: "res", a: 2, b: 0, r: 8 }],
+        calc: () => ({ x1: x(50), x2: x(5e3) }),
+        pasos: () => [`A 50 Hz: 1.000.000 / (6,283 × 50 × ${es(c)} µF) = ${es(x(50))} Ω, mucho más que el altavoz: el grave casi no pasa`, `A 5.000 Hz, cien veces más rápido, frena cien veces menos: ${es(x(5e3))} Ω, y el agudo pasa`],
+        tip: "Haz la cuenta una vez. Cien veces más frecuencia es cien veces menos freno."
+      };
+    }),
+    resonancia: reto("resonancia", 2, (seed) => {
+      const l = vary(seed, [100, 200]), bueno = vary(seed + 1, [100, 220, 470]), C2 = [47, 100, 220, 470], f = (c) => 1 / (2 * Math.PI * Math.sqrt(l * 1e-6 * c * 1e-12)) / 1e3, busca2 = Math.round(f(bueno) / 10) * 10;
+      return {
+        title: "La emisora del otro valle",
+        text: `Al otro lado de la sierra emiten en ${big(busca2)} kHz. La radio del almacén tiene su bobina, pero le falta el condensador que elige la emisora.`,
+        ask: "Elige el condensador que la sintoniza, con un 3 % de margen, y di en qué frecuencia resuena.",
+        mide: { puntos: [dato("l", "Bobina de la antena", l, "µH")] },
+        slots: [{ id: "c", name: "Condensador", unit: "pF", opts: opt(C2, (v2) => `${v2} pF`) }, { ...dice("f", "Frecuencia", "kHz", "Pasa la bobina a henrios y el condensador a faradios"), tol: 0.02 }],
+        goals: [{ k: "f", min: busca2 * 0.97, unit: "kHz", name: "Se queda por debajo de la emisora" }, { k: "f", max: busca2 * 1.03, unit: "kHz", name: "Se queda por encima de la emisora" }],
+        key: { c: bueno },
+        piezas: ["bobina", "ceramico"],
+        calc: (p) => ({ f: f(p.c) }),
+        pasos: (p) => {
+          const lc = Math.sqrt(l * 1e-6 * p.c * 1e-12) * 1e9;
+          return [`L · C = ${l} µH × ${p.c} pF, y su raíz son ${es(lc)} ns`, `Una vuelta entera: 6,283 × ${es(lc)} = ${es(2 * Math.PI * lc)} ns`, `Frecuencia: 1.000.000 / ${es(2 * Math.PI * lc)} = ${es(f(p.c))} kHz, y la emisora está en ${big(busca2)}`];
+        },
+        tip: "Con cuatro veces más condensador, la frecuencia baja a la mitad. Prueba uno y corrige."
+      };
+    }),
+    amplificador: reto("amplificador", 2, (seed) => {
+      const vcc = vary(seed, [9, 12]), pide = vary(seed + 1, [20, 40]), re = 100, ic = 1e-3, R = [1e3, 2200, 4700, 1e4, 22e3];
+      const cuenta = (r) => ({ g: r / re, vc: Math.max(0.1, vcc - ic * r) }), vale = (r) => cuenta(r).g >= pide && cuenta(r).vc >= 3;
+      return {
+        title: "El micrófono de la asamblea no se oye",
+        text: `El micrófono da muy poca señal y hay que amplificarla ${pide} veces o más con un transistor. En reposo pasa 1 mA por él, y en su emisor hay 100 Ω, contando los 26 que pone el propio transistor.`,
+        ask: "Elige la resistencia del colector. En reposo, el colector tiene que quedar a 3 V o más, para que la señal tenga sitio donde moverse. Di cuánto amplifica y a qué tensión queda.",
+        mide: { puntos: [dato("vcc", "Tensión de la alimentación", vcc, "V"), dato("ic", "Corriente en reposo", 1, "mA")] },
+        slots: [{ id: "r", name: "Resistencia del colector", unit: "Ω", opts: opt(R, kohm) }, dice("g", "Amplifica", "veces"), dice("vc", "Tensión del colector en reposo", "V")],
+        goals: [{ k: "g", min: pide, unit: "veces", name: "No llega a oírse: solo amplifica" }, { k: "vc", min: 3, unit: "V", name: "La señal choca con el suelo y sale rota: en reposo queda a" }],
+        key: { r: R.find(vale) },
+        calc: (p) => cuenta(p.r),
+        pasos: (p) => [`Amplifica: ${kohm(p.r)} / 100 Ω = ${es(cuenta(p.r).g)} veces`, `En la resistencia se quedan 1 mA × ${kohm(p.r)} = ${es(ic * p.r)} V`, ic * p.r >= vcc ? `Son más de los ${vcc} V que hay: el transistor se queda aplastado abajo, a unos 0,1 V` : `El colector queda a ${vcc} − ${es(ic * p.r)} = ${es(cuenta(p.r).vc)} V`],
+        tip: "Más resistencia amplifica más, pero también baja más la tensión de reposo. Hay que cumplir las dos cosas."
+      };
+    }),
+    opamp: reto("opamp", 2, (seed) => {
+      const mv = vary(seed, [20, 50, 100]), R = [10, 27, 56, 150, 470], cuenta = (r) => ({ vo: Math.min(5, mv / 1e3 * (1 + r)) }), vale = (r) => cuenta(r).vo <= 3.3 && cuenta(r).vo >= 2.5;
+      return {
+        title: "La báscula del grano no pasa de cero",
+        text: "La célula de carga del granero da unos pocos milivoltios con el silo lleno, y el aparato que la lee trabaja de 0 a 3,3 V. Va con un operacional alimentado a 5 V; la resistencia que va a masa, R1, es de 1 kΩ.",
+        ask: "Elige R2 para que el silo lleno dé entre 2,5 y 3,3 V, y di cuánto saldrá.",
+        mide: { puntos: [dato("mv", "Señal con el silo lleno", mv, "mV")] },
+        slots: [{ id: "r", name: "R2", unit: "kΩ", opts: opt(R, (v2) => `${v2} kΩ`) }, dice("vo", "Tensión con el silo lleno", "V", "G = 1 + R2 / R1")],
+        goals: [{ k: "vo", max: 3.3, unit: "V", name: "Se sale de lo que puede leer el aparato" }, { k: "vo", min: 2.5, unit: "V", name: "Desaprovecha casi todo el margen: solo llega a" }],
+        key: { r: R.find(vale) },
+        piezas: ["operacional", "resistencia"],
+        calc: (p) => cuenta(p.r),
+        pasos: (p) => [`Amplifica: 1 + ${p.r} / 1 = ${p.r + 1} veces`, `Salida: ${mv} mV × ${p.r + 1} = ${es(mv * (p.r + 1) / 1e3)} V`, ...mv * (p.r + 1) / 1e3 > 5 ? ["Pero está alimentado a 5 V y no puede dar más: se queda en 5 V"] : []],
+        tip: "Divide 3 V entre la señal para saber cuánto amplificar, quítale 1 y ya tienes R2 en kilohmios."
+      };
+    }),
+    comparador: reto("comparador", 2, (seed) => {
+      const w = vary(seed, [0, 1, 2]), [lo, hi] = [[10.6, 11.1], [11.5, 12], [9.9, 10.4]][w], R = [22, 27, 30, 33, 47], vc = (r) => 2.5 * (100 + r) / r;
+      return {
+        title: "Las baterías se mueren de vaciarse",
+        text: `Nadie apaga nada y las baterías se vacían hasta el fondo. Se pone un comparador que corta solo: compara 2,5 V fijos con un trozo de la tensión de la batería, sacado con un divisor de 100 kΩ arriba y R2 abajo. Tiene que cortar entre ${es(lo)} y ${es(hi)} V.`,
+        ask: "Elige R2 y di a qué tensión de la batería cortará.",
+        mide: { puntos: [dato("ref", "Referencia fija", 2.5, "V"), dato("r1", "Resistencia de arriba", 100, "kΩ")] },
+        slots: [{ id: "r", name: "R2", unit: "kΩ", opts: opt(R, (v2) => `${v2} kΩ`) }, { ...dice("vc", "Corta a", "V", "La tensión de batería que deja justo 2,5 V en el punto del medio"), tol: 0.015 }],
+        goals: [{ k: "vc", min: lo, unit: "V", name: "Corta demasiado tarde, con la batería ya dañada" }, { k: "vc", max: hi, unit: "V", name: "Corta demasiado pronto y desaprovecha la batería" }],
+        key: { r: [30, 27, 33][w] },
+        piezas: ["operacional", "celda"],
+        calc: (p) => ({ vc: vc(p.r) }),
+        pasos: (p) => [`Por R2 pasan 2,5 V / ${p.r} kΩ = ${es(2500 / p.r)} µA justo al cortar`, `Las dos resistencias suman ${100 + p.r} kΩ`, `Corta a ${es(2500 / p.r)} µA × ${100 + p.r} kΩ = ${es(vc(p.r))} V`],
+        tip: "Dale la vuelta al divisor: V batería = 2,5 · (100 + R2) / R2."
+      };
+    }, ["battery"]),
+    temporizador: reto("temporizador", 2, (seed) => {
+      const w = vary(seed, [0, 1, 2]), quiere = [0.5, 1, 2][w], R = [10, 33, 68, 150, 330], t = (r) => 0.693 * (1 + 2 * r) * 0.01;
+      return {
+        title: "La baliza del puente",
+        text: `La baliza del puente tiene que dar un destello cada ${es(quiere)} s para que se vea de noche. Se hace con un 555. Ya están puestos el condensador y R1.`,
+        ask: "Elige R2 para acercarte a ese ritmo, con un 10 % de margen, y di cuánto dura cada vuelta.",
+        mide: { puntos: [dato("c", "Condensador", 10, "µF"), dato("r1", "R1", 1, "kΩ")] },
+        slots: [{ id: "r", name: "R2", unit: "kΩ", opts: opt(R, (v2) => `${v2} kΩ`) }, dice("t", "Lo que dura una vuelta", "s", "Kilohmios por microfaradios dan milisegundos")],
+        goals: [{ k: "t", max: quiere * 1.1, unit: "s", name: "Va demasiado lenta" }, { k: "t", min: quiere * 0.9, unit: "s", name: "Va demasiado rápida" }],
+        key: { r: [33, 68, 150][w] },
+        piezas: ["temporizador", "electrolitico"],
+        calc: (p) => ({ t: t(p.r) }),
+        pasos: (p) => [`R1 + 2 · R2 = 1 + 2 × ${p.r} = ${1 + 2 * p.r} kΩ`, `T = 0,693 × ${1 + 2 * p.r} kΩ × 10 µF = ${es(t(p.r) * 1e3)} ms, o sea ${es(t(p.r))} s`],
+        tip: "R1 casi no cuenta. Cada kilohmio de R2 añade unos 14 milisegundos."
+      };
+    }),
+    pwm: reto("pwm", 2, (seed) => {
+      const r = vary(seed, [3, 4]), quiere = vary(seed + 1, [12, 18, 24]), v2 = 12, lleno = v2 * v2 / r, d = quiere / lleno * 100;
+      return {
+        title: "La manta de semillas las cuece",
+        text: `La manta que calienta las semillas va a toda potencia y las cuece. Necesitan ${quiere} W, y se regula encendiéndola y apagándola mil veces por segundo con un MOSFET.`,
+        ask: "Di qué parte del tiempo tiene que estar encendida y qué corriente media gastará.",
+        mide: { puntos: [dato("v", "Tensión de la línea", v2, "V"), dato("r", "Resistencia de la manta", r, "Ω")] },
+        slots: [dice("d", "Tiempo encendida", "%", "Compara lo que necesita con lo que da a toda potencia"), dice("im", "Corriente media", "A")],
+        key: {},
+        piezas: ["mosfet", "micro"],
+        wire: () => [{ id: "linea", kind: "src", a: 1, b: 0, v: v2 }, { id: "manta", kind: "res", a: 1, b: 2, r }, { id: "m", kind: "mosfet", a: 2, b: 0, r: 0.01 }],
+        calc: () => ({ d, im: d / 100 * v2 / r }),
+        pasos: () => [`A toda potencia: ${v2}² / ${r} = ${es(lleno)} W`, `Encendida: ${quiere} / ${es(lleno)} = ${es(d)} % del tiempo`, `Cuando está encendida pasan ${v2} / ${r} = ${es(v2 / r)} A; de media, ${es(d / 100 * v2 / r)} A`],
+        tip: "Saca primero lo que da encendida del todo. La parte que necesitas es la parte del tiempo."
+      };
+    }),
+    motor: reto("motor", 2, (seed) => {
+      const w = vary(seed, [0, 1, 2]), r = [0.5, 0.8, 1.2][w], i = vary(seed + 1, [2, 3]), v2 = 12, ia = v2 / r, D = [5, 12, 20, 30], justo = D.find((q) => q >= ia);
+      return {
+        title: "El motor de la compuerta quema transistores",
+        text: "El motor de la compuerta gasta poco cuando gira, y le pusieron transistores para esa corriente. Se queman siempre en el mismo momento: al arrancar.",
+        ask: "Di qué corriente pide al arrancar, elige los transistores más pequeños que la aguantan, y di qué tensión genera el motor cuando gira.",
+        mide: { puntos: [dato("v", "Tensión de la línea", v2, "V"), dato("r", "Resistencia del motor, parado", r, "Ω"), dato("i", "Corriente cuando ya gira", i, "A")] },
+        slots: [dice("ia", "Corriente al arrancar", "A", "Parado, un motor es solo un hilo"), { id: "q", name: "Transistores", unit: "A", opts: opt(D, (q) => `De ${q} A`) }, dice("e", "Tensión que genera girando", "V", "Lo que falta: la línea, menos lo que se queda en el hilo")],
+        goals: [{ k: "aguanta", min: ia, unit: "A", name: "Se queman al arrancar: solo aguantan" }, barato("Aguantan, pero los hay más pequeños que también")],
+        key: { q: justo },
+        piezas: ["motor", "mosfet"],
+        wire: () => [{ id: "linea", kind: "src", a: 1, b: 0, v: v2 }, { id: "motor", kind: "res", a: 1, b: 2, r }, { id: "m", kind: "mosfet", a: 2, b: 0, r: 0.01 }],
+        calc: (p) => ({ ia, e: v2 - i * r, aguanta: p.q, barato: p.q > justo ? 0 : 1 }),
+        pasos: () => [`Al arrancar: ${v2} V / ${es(r)} Ω = ${es(ia)} A`, `Girando, en el hilo se quedan ${i} A × ${es(r)} Ω = ${es(i * r)} V`, `El motor genera ${v2} − ${es(i * r)} = ${es(v2 - i * r)} V, y por eso ya casi no traga corriente`],
+        tip: "La corriente de arranque es la ley de Ohm con la resistencia del hilo. La de giro no sirve para elegir."
+      };
+    }, ["pump"]),
+    buck: reto("buck", 2, (seed) => {
+      const vin = vary(seed, [12, 24]), khz = vary(seed + 1, [100, 300]), vo = 5, d = vo / vin, L = [10, 33, 100, 330], di = (l) => (vin - vo) * d / (khz * 1e3 * l * 1e-6), justo = L.find((l) => di(l) <= 0.6);
+      return {
+        title: "Cargar los móviles sin tirar la mitad",
+        text: `En la casa común quieren una toma de 5 V y 2 A. Con un regulador lineal se tira en calor más de lo que se usa, así que se monta un reductor conmutado a ${khz} kHz.`,
+        ask: "Di qué parte del tiempo está encendido el interruptor y elige la bobina más pequeña con la que la corriente no sube y baja más de 0,6 A.",
+        mide: { puntos: [dato("vin", "Tensión de la línea", vin, "V")] },
+        slots: [dice("d", "Tiempo encendido", "%"), { id: "l", name: "Bobina", unit: "µH", opts: opt(L, (v2) => `${v2} µH`) }, dice("di", "Lo que sube y baja la corriente", "A", "Mientras está encendido, la bobina recibe entrada menos salida: ΔI = V · t / L")],
+        goals: [{ k: "di", max: 0.6, unit: "A", name: "La corriente va a tirones: varía" }, barato("Vale, pero hay una bobina más pequeña que también")],
+        key: { l: justo },
+        piezas: ["regulador", "bobina"],
+        calc: (p) => ({ d: d * 100, di: di(p.l), barato: p.l > justo ? 0 : 1 }),
+        pasos: (p) => [`Encendido: 5 / ${vin} = ${es(d * 100)} % del tiempo`, `Cada vuelta dura 1000 / ${khz} = ${es(1e3 / khz)} µs, y está encendido ${es(d * 1e3 / khz)} µs`, `La bobina recibe ${vin} − 5 = ${vin - vo} V: sube ${vin - vo} V × ${es(d * 1e3 / khz)} µs / ${p.l} µH = ${es(di(p.l))} A`],
+        tip: "La parte del tiempo es la salida entre la entrada. Con el tiempo encendido y los voltios de la bobina sale cuánto sube la corriente."
+      };
+    }),
+    datos: reto("datos", 2, (seed) => {
+      const w = vary(seed, [0, 1, 2]), n = [48, 120, 240][w], B = [2400, 9600, 19200, 57600], t = (b) => n * 10 * 1e3 / b, justo = B.find((b) => t(b) <= 100);
+      return {
+        title: "La estación del tiempo se atasca",
+        text: "La estación del tiempo manda un mensaje diez veces por segundo por un cable largo, y llegan cortados: no ha acabado uno cuando empieza el siguiente. Cuanto más despacio se hable, mejor aguanta el cable.",
+        ask: "Elige la velocidad más baja con la que el mensaje cabe en 100 ms, y di cuánto tarda.",
+        mide: { puntos: [dato("n", "Letras de cada mensaje", n, "")] },
+        slots: [{ id: "b", name: "Velocidad", unit: "baudios", opts: opt(B, (v2) => `${big(v2)} baudios`) }, dice("t", "Lo que tarda un mensaje", "ms", "Cada letra son 8 bits, más uno de aviso y otro de cierre")],
+        goals: [{ k: "t", max: 100, unit: "ms", name: "Se pisan los mensajes: cada uno tarda" }, barato("Cabe, pero también cabría más despacio")],
+        key: { b: justo },
+        piezas: ["micro", "integrado"],
+        calc: (p) => ({ t: t(p.b), barato: p.b > justo ? 0 : 1 }),
+        pasos: (p) => [`Bits: ${n} letras × 10 = ${big(n * 10)}`, `Tarda: ${big(n * 10)} / ${big(p.b)} = ${es(n * 10 / p.b)} s, o sea ${es(t(p.b))} ms`],
+        tip: "Los baudios son bits por segundo. Cuenta diez bits por letra."
+      };
+    })
+  };
+  var NOTE_E = {
+    carga: {
+      ejemplo: ["Un hilo de cobre está lleno de electrones que se pueden mover. Al conectar una pila, todos empujan a la vez.", "Por una bombilla pasan 0,5 A durante 10 minutos, que son 600 s.", "Q = I · t = 0,5 · 600 = 300 C.", "La misma carga en amperios hora: 300 / 3600 = 0,0833 Ah, o sea 83 mAh.", "La tensión es lo que empuja, la corriente lo que pasa, y la resistencia lo que estorba."],
+      monta: ["En los esquemas la corriente se dibuja del positivo al negativo. Los electrones van al revés, pero las cuentas salen igual.", "Los electrones avanzan muy despacio, milímetros por segundo. Lo que va rapidísimo es el empujón."],
+      busca: "qué es la corriente eléctrica electrones culombio amperio"
+    },
+    kirchhoff: {
+      ejemplo: ["A una caja llegan 6 A del cargador, y salen 2 A a una luz y 1,5 A a una radio.", "Lo que falta sale por el tercer cable: 6 − 2 − 1,5 = 2,5 A.", "La segunda regla: con 12 V y dos resistencias seguidas que se quedan 7 V y 5 V, la vuelta entera da 12 − 7 − 5 = 0.", "Si la vuelta no suma cero, hay una medida mal tomada o una pieza que no has visto."],
+      monta: ["Para encontrar una avería, mide la tensión de cada pieza de la vuelta. Donde salga lo que no toca, ahí está el fallo."],
+      busca: "leyes de Kirchhoff nudos y mallas ejercicio resuelto"
+    },
+    interna: {
+      ejemplo: ["Una pila marca 9 V sola y 8,4 V al dar 0,3 A.", "Baja 0,6 V: r = 0,6 / 0,3 = 2 Ω.", "Si le pides 1 A se quedaría en 9 − 1 · 2 = 7 V.", "Con las puntas en corto daría como mucho 9 / 2 = 4,5 A."],
+      monta: ["Una batería se prueba siempre con carga. En vacío, una muerta puede marcar como una nueva.", "Mide en los bornes de la batería, no en el cable: si no, mides también lo que se pierde en él."],
+      busca: "resistencia interna de una batería cómo medirla"
+    },
+    cuerpo: {
+      ejemplo: ["Con 24 V y las manos secas, unos 20.000 Ω: 24 / 20.000 = 0,0012 A, o sea 1,2 mA. Se nota apenas un cosquilleo.", "Con 230 V y las manos mojadas, unos 1.500 Ω: 230 / 1.500 = 0,153 A, o sea 153 mA. Eso mata.", "La resistencia de la piel no es fija: baja con el agua, con el sudor y con la propia tensión.", "El camino también cuenta: de mano a mano pasa por el pecho."],
+      monta: ["Antes de tocar: cortar, comprobar con el aparato que no hay tensión, y asegurarse de que nadie pueda volver a darla.", "Un condensador grande sigue cargado después de desenchufar. Se descarga con una resistencia y se comprueba.", "El diferencial solo nota lo que se escapa al suelo. Si tocas los dos cables a la vez, no corta.", "Un fusible protege el cable, no a la persona: a ti te mata mucha menos corriente de la que hace falta para fundirlo.", "Si alguien está enganchado, no se le toca: primero se corta la corriente, y después se llama al 112."],
+      busca: "efectos de la corriente en el cuerpo humano diferencial 30 mA"
+    },
+    filtro: {
+      ejemplo: ["Una resistencia de 1 kΩ y un condensador de 100 nF.", "fc = 1 / (6,283 · 1.000 · 0,0000001) = 1.592 Hz.", "A esa frecuencia la señal sale al 71 %. A diez veces más, al 10 %.", "Por debajo de 159 Hz casi ni se entera de que hay un filtro."],
+      monta: ["El condensador va pegado a la entrada que se quiere limpiar, con el camino a masa lo más corto posible.", "Cambiando de sitio la resistencia y el condensador se hace lo contrario: pasa lo rápido y se queda lo lento."],
+      busca: "filtro RC paso bajo frecuencia de corte explicado"
+    },
+    sensor: {
+      ejemplo: ["Una fotorresistencia con una resistencia de 4,7 kΩ hasta 5 V. En el medio se miden 2 V.", "En la fija quedan 5 − 2 = 3 V, así que pasan 3 / 4.700 = 0,638 mA.", "La fotorresistencia vale 2 / 0,000638 = 3.133 Ω.", "De noche subiría a cientos de kilohmios, y el punto del medio se iría casi a 5 V."],
+      monta: ["La resistencia fija se elige parecida a lo que vale el sensor en la zona que te interesa: ahí es donde más se nota el cambio.", "La corriente calienta al propio termistor. Con resistencias de miles de ohmios ese error no se nota."],
+      busca: "termistor NTC divisor de tensión calcular temperatura"
+    },
+    zener: {
+      ejemplo: ["Línea de 18 V, zener de 12 V y una carga que gasta 5 mA.", "Con 390 Ω pasan (18 − 12) / 390 = 0,0154 A, o sea 15,4 mA.", "Al zener le quedan 15,4 − 5 = 10,4 mA: de sobra para sujetar.", "Sin carga se traga los 15,4 mA: 12 · 0,0154 = 0,185 W."],
+      monta: ["Va al revés que un diodo normal: la raya, hacia el positivo.", "Sirve para poca corriente. Para dar más de unas decenas de miliamperios se usa un regulador."],
+      busca: "diodo zener como regulador resistencia limitadora cálculo"
+    },
+    transistor: {
+      ejemplo: ["Una sirena de 200 mA mandada desde una salida de 5 V.", "Para abrirlo del todo, una décima parte en la base: 200 / 10 = 20 mA.", "Rb = (5 − 0,7) / 0,02 = 215 Ω: se pone de 200.", "Abierto se queda con 0,2 V: calienta 0,2 · 0,2 = 0,04 W, nada.", "A medio abrir, con 6 V encima, serían 6 · 0,2 = 1,2 W, y uno pequeño se quema."],
+      monta: ["NPN: el emisor a masa, y la carga entre el positivo y el colector. PNP es lo mismo del revés.", "Si la carga es una bobina, un relé o un motor, lleva su diodo en paralelo.", "Mira la hoja para saber qué pata es cada una: dos transistores iguales por fuera pueden tenerlas cambiadas."],
+      busca: "transistor NPN como interruptor calcular resistencia de base"
+    },
+    opto: {
+      ejemplo: ["Un optoacoplador con un CTR del 80 % y 5 mA en su LED.", "A la salida puede tragar 5 · 0,8 = 4 mA.", "Con una resistencia de 2,2 kΩ a 3,3 V hacen falta 3,3 / 2.200 = 0,0015 A, o sea 1,5 mA: sobra.", "El CTR baja con los años, así que se deja margen del doble."],
+      monta: ["Las masas de los dos lados no se unen nunca. Si se unen, el optoacoplador no sirve de nada.", "En la placa se deja un hueco sin cobre debajo de él, para que nada salte de un lado a otro."],
+      busca: "optoacoplador PC817 cómo funciona CTR aislamiento"
+    },
+    alterna: {
+      ejemplo: ["Un enchufe de 120 V eficaces y 60 Hz.", "Pico: 120 · 1,414 = 170 V.", "De la punta de arriba a la de abajo hay 340 V.", "Cada vuelta dura 1 / 60 = 0,0167 s, o sea 16,7 ms.", "Una estufa calienta igual con 120 V eficaces de alterna que con 120 V de continua: eso es lo que significa eficaz."],
+      monta: ["En el multímetro, alterna es la V con la onda y continua, la V con la raya. En la escala equivocada marca cero, y cero no quiere decir que no haya tensión.", "Los condensadores y los diodos se eligen por el pico, nunca por lo que marca el aparato."],
+      busca: "valor eficaz RMS y valor pico corriente alterna"
+    },
+    trafo: {
+      ejemplo: ["Un transformador de 230 V a 9 V, con 1.840 vueltas a la entrada.", "Por voltio: 1.840 / 230 = 8 vueltas.", "Salida: 9 · 8 = 72 vueltas.", "Si da 3 A, son 27 W: a la entrada pide 27 / 230 = 0,117 A."],
+      monta: ["Solo funciona con alterna. Con continua, el bobinado es un hilo de cobre y se quema.", "Las pérdidas son reales: se le dan un 5 % más de vueltas a la salida.", "El lado de pocas vueltas lleva hilo grueso, porque ahí va mucha corriente."],
+      busca: "transformador relación de vueltas cómo funciona"
+    },
+    rectificador: {
+      ejemplo: ["Transformador de 9 V y una carga de 0,2 A, con 1.000 µF.", "Pico: 9 · 1,414 = 12,7 V, menos 1,4 de los diodos: 11,3 V.", "Entre recargas pasan 10 ms: se van 0,2 · 0,01 = 0,002 C.", "Baja 0,002 / 0,001 = 2 V: va y viene entre 11,3 y 9,3 V."],
+      monta: ["En el puente, las patas con la onda son la entrada de alterna, y las marcadas + y −, la salida.", "Detrás suele ir un regulador, que quita lo que queda de ondulación. Tiene que recibir siempre más tensión de la que da.", "El condensador sigue cargado al desenchufar."],
+      busca: "puente rectificador con condensador de filtro rizado"
+    },
+    pullup: {
+      ejemplo: ["Una entrada a 5 V con 10 kΩ hasta el positivo y una fuga de 90 kΩ.", "V = 5 · 90 / (10 + 90) = 4,5 V: se lee un 1 sin dudas.", "Al pulsar gasta 5 / 10.000 = 0,0005 A, o sea 0,5 mA.", "Con 1 MΩ quedaría en 5 · 90 / 1.090 = 0,413 V: se leería un 0 sin tocar nada."],
+      monta: ["Lo normal son 10 kΩ. Muchos micros traen una dentro, de unos 30 a 50 kΩ, que se activa por programa.", "Un pulsador rebota: al apretar da varios golpes en milésimas. Se quita con un condensador o esperando unos milisegundos."],
+      busca: "resistencia pull-up y pull-down pulsador microcontrolador"
+    },
+    binario: {
+      ejemplo: ["El número 1101, leído de derecha a izquierda: 1, 2, 4 y 8.", "Hay un 1 en el 8, en el 4 y en el 1: 8 + 4 + 1 = 13.", "Al revés, el 20: 16 + 4, o sea 10100.", "Con 5 cifras se cuentan 32 cosas, del 0 al 31."],
+      monta: ["Ocho bits son un byte. En hexadecimal, cada cifra resume cuatro bits: 1111 es F.", "Un contador que llega a su tope vuelve a cero sin avisar. Es un fallo clásico en los programas."],
+      busca: "sistema binario explicado convertir a decimal"
+    },
+    logica: {
+      ejemplo: ["Un horno que solo enciende con la puerta cerrada (A) y el reloj en marcha (B).", "Los cuatro casos: 0 y 0 da 0, 0 y 1 da 0, 1 y 0 da 0, 1 y 1 da 1.", "Solo enciende con las dos: es una puerta Y.", "Con la O bastaría una: tres de los cuatro casos = 1, y encendería con la puerta abierta."],
+      monta: ["Un 1 no es una tensión exacta: a 5 V vale cualquier cosa por encima de unos 3,5 V, y es un 0 por debajo de 1,5.", "Las entradas que no se usan se atan a masa o al positivo. Al aire, el chip gasta más y hace cosas raras.", "Con puertas NO-Y se pueden hacer todas las demás."],
+      busca: "puertas lógicas AND OR NAND XOR tabla de verdad"
+    },
+    micro: {
+      ejemplo: ["Un micro con 5 zumbadores de 30 mA.", "Cada pata daría 30 mA y aguanta 20: ya no vale, aunque el total sea 5 · 30 = 150 mA.", "Con un transistor por zumbador, la pata solo da 3 mA.", "El total del micro baja a 5 · 3 = 15 mA."],
+      monta: ["Pegado a cada pata de alimentación va un condensador de 100 nF. Sin él, el micro se reinicia cuando cambia algo.", "Una pata de 3,3 V no se conecta a una señal de 5 V sin un divisor.", "Un programa que se cuelga se recupera solo con el perro guardián: un reloj que reinicia el chip si nadie lo toca."],
+      busca: "corriente máxima por pin microcontrolador transistor driver"
+    },
+    reactancia: {
+      ejemplo: ["Un condensador de 1 µF a 1.000 Hz.", "Xc = 1 / (6,283 · 1.000 · 0,000001) = 159 Ω.", "Una bobina de 10 mH a la misma frecuencia: XL = 6,283 · 1.000 · 0,01 = 62,8 Ω.", "Al doblar la frecuencia, el condensador frena la mitad y la bobina, el doble."],
+      monta: ["Un condensador frena pero no se calienta como una resistencia: guarda energía y la devuelve.", "Los electrolíticos llevan polaridad. Para una señal de sonido se usan los que no la tienen."],
+      busca: "reactancia capacitiva e inductiva explicada"
+    },
+    resonancia: {
+      ejemplo: ["Una bobina de 1 mH y un condensador de 1 µF.", "L · C = 0,001 · 0,000001, y su raíz es 0,0000316 s.", "f = 1 / (6,283 · 0,0000316) = 5.033 Hz.", "Es como un columpio: empujando a su ritmo, con poco sube mucho."],
+      monta: ["Las radios antiguas giran un condensador variable. Las de ahora lo hacen con un diodo que cambia de capacidad.", "Un cristal de cuarzo hace lo mismo con mucha más precisión: por eso lleva el reloj de los micros."],
+      busca: "circuito LC resonancia sintonizar radio"
+    },
+    amplificador: {
+      ejemplo: ["Alimentación de 15 V, 2 mA en reposo, Rc de 3,3 kΩ y 220 Ω en el emisor, todo contado.", "G = 3.300 / 220 = 15 veces.", "En Rc se quedan 0,002 · 3.300 = 6,6 V.", "El colector descansa a 15 − 6,6 = 8,4 V: puede subir y bajar unos 6 V sin tocar los topes."],
+      monta: ["La señal entra y sale por condensadores, para que no arrastre la tensión de reposo.", "La base se fija con un divisor de dos resistencias, y así el punto de reposo no depende del transistor que toque.", "La salida sale del revés: cuando la entrada sube, la salida baja.", "El transistor pone su propia resistencia en el emisor: unos 26 Ω con 1 mA, y la mitad con 2. Se suma a Re."],
+      busca: "amplificador emisor común ganancia punto de reposo"
+    },
+    opamp: {
+      ejemplo: ["Una señal de 0,2 V, con R1 de 2 kΩ y R2 de 18 kΩ.", "G = 1 + 18 / 2 = 10 veces.", "A la salida quedan 0,2 · 10 = 2 V.", "Con R2 en 0 Ω la ganancia es 1: copia la señal sin gastarla, y se llama seguidor."],
+      monta: ["La salida no puede pasar de su alimentación, y los corrientes se quedan a más de un voltio de ella. Los llamados de carril a carril sí llegan.", "La resistencia que vuelve va siempre a la entrada marcada con el menos. En la otra, el circuito se engancha en un tope.", "Lleva su condensador de 100 nF al lado, como todos los chips."],
+      busca: "amplificador operacional no inversor ganancia explicado"
+    },
+    comparador: {
+      ejemplo: ["Referencia de 1,2 V y un divisor de 47 kΩ arriba y 15 kΩ abajo.", "Corta a 1,2 · (47 + 15) / 15 = 4,96 V.", "Con 10 kΩ abajo cortaría a 1,2 · 57 / 10 = 6,84 V.", "Menos resistencia abajo hace que corte antes."],
+      monta: ["Justo en el límite, el ruido lo haría cambiar mil veces. Una resistencia de la salida a la entrada separa los dos puntos: eso es la histéresis.", "Al cortar, la batería sube sola un poco. Sin histéresis volvería a conectar, y así sin parar.", "La salida de muchos comparadores solo sabe tirar hacia abajo: necesita su resistencia al positivo."],
+      busca: "comparador con histéresis corte por batería baja"
+    },
+    temporizador: {
+      ejemplo: ["R1 de 10 kΩ, R2 de 47 kΩ y un condensador de 1 µF.", "R1 + 2 · R2 = 10 + 94 = 104 kΩ.", "T = 0,693 · 104 = 72 ms, unas 14 veces por segundo.", "Encendido está 0,693 · 57 = 39,5 ms de esos 72."],
+      monta: ["El 555 vigila si el condensador pasa de dos tercios de la alimentación o baja de un tercio. Por eso el ritmo casi no depende de la tensión.", "La pata 4 va al positivo: si queda al aire, se para cuando quiere.", "Los electrolíticos se desvían hasta un 20 %, y el ritmo con ellos."],
+      busca: "555 astable cálculo de frecuencia montaje en protoboard"
+    },
+    pwm: {
+      ejemplo: ["Una luz de 20 W encendida el 30 % del tiempo.", "P media = 0,3 · 20 = 6 W.", "La tensión media de una línea de 24 V sería 0,3 · 24 = 7,2 V.", "Con una resistencia para bajarla, lo que sobra se habría ido en calor."],
+      monta: ["A menos de 100 veces por segundo, una luz parpadea a la vista. Por debajo de 20.000, un motor pita.", "Cada cambio calienta un poco el MOSFET, así que correr más de la cuenta tampoco es gratis.", "Hazlo con uno de nivel lógico: a medio abrir se quema."],
+      busca: "PWM ciclo de trabajo control de velocidad y luz"
+    },
+    motor: {
+      ejemplo: ["Un motor de 24 V con 2 Ω de hilo, que girando gasta 1,5 A.", "Arranque: 24 / 2 = 12 A, ocho veces más.", "Girando se quedan 1,5 · 2 = 3 V en el hilo.", "Genera 24 − 3 = 21 V. Si se atasca, esos 21 desaparecen y vuelve a pedir 12 A."],
+      monta: ["Con cuatro transistores en puente se le da la vuelta a la corriente y gira al revés. Nunca se encienden los dos del mismo lado: es un corto.", "Subir la potencia poco a poco al arrancar evita el golpe de corriente.", "Las escobillas hacen chispas y ruido: se le suelda un condensador de 100 nF entre los bornes."],
+      busca: "motor DC corriente de arranque puente H explicado"
+    },
+    buck: {
+      ejemplo: ["De 9 V a 3 V, a 200 kHz y con 47 µH.", "Encendido, D = 3 / 9 = 33,3 % del tiempo.", "Cada vuelta dura 5 µs: está encendido 1,67.", "La bobina recibe 9 − 3 = 6 V: sube 6 · 1,67 / 47 = 0,213 A.", "Al apagar, la corriente sigue por el diodo y baja lo mismo que subió."],
+      monta: ["La vuelta que forman el condensador de entrada, el interruptor y el diodo tiene que ser lo más corta posible. Es lo que más ruido mete.", "La bobina no puede saturarse: se elige por la corriente máxima, no solo por sus microhenrios.", "Un módulo hecho cuesta menos que las piezas. Montarlo sirve para entenderlo."],
+      busca: "convertidor buck reductor cómo funciona bobina diodo"
+    },
+    datos: {
+      ejemplo: ["Un GPS que manda 80 letras a 4.800 baudios.", "Son 80 · 10 = 800 bits.", "Tarda 800 / 4.800 = 0,167 s, o sea 167 ms.", "Como mucho cabrían unos seis mensajes por segundo."],
+      monta: ["El que habla de uno va al que escucha del otro: TX con RX, cruzados. Y las dos masas, unidas.", "Si la velocidad no es la misma en los dos lados, salen letras sin sentido.", "I2C usa dos cables para muchos aparatos, cada uno con su número. SPI usa cuatro y es mucho más rápido."],
+      busca: "comunicación serie UART I2C SPI diferencias"
+    }
+  };
+
   // src/town/book.ts
   var FIELDS = ["luz", "tierra"];
   var FIELD = {
@@ -671,18 +1306,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     retardo: { id: "retardo", field: "luz", name: "Retardo y sobredosis", lv: 2, needs: ["pid"], law: "Cuando el sensor va tarde, sigues mandando sobre algo que ya está hecho: con retardo, más ganancia no es mejor, es pasarse", math: "con retardo, menos Ki", why: "Dosificar a ciegas es como se estropea una cosecha entera en veinte minutos" },
     regulador: { id: "regulador", field: "luz", name: "Bajar la tensión", lv: 1, needs: ["potencia", "termica"], law: "Un regulador lineal tira en calor toda la tensión que sobra; uno conmutado la convierte y pierde poco", math: "P perdida = (Vin − Vout) · I", why: "La misma tarea, con el mismo aparato, puede gastar cinco veces más según cómo bajes la tensión" }
   };
+  Object.assign(CARD, CARD_E);
   var CARDS = Object.keys(CARD);
-  var dec = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
-  var tidy = (n) => n === 0 ? 0 : dec(n, Math.max(0, 3 - Math.ceil(Math.log10(Math.abs(n)))));
-  var es = (n) => String(tidy(n)).replace(".", ",");
-  var neg = (n) => n < 0 ? `(−${es(-n)})` : es(n);
-  var dato = (id, name, val, unit2) => ({ id, name, val, unit: unit2 });
-  var vary = (seed, l) => l[Math.floor(Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % l.length)];
-  var opt = (l, unit2) => l.map((v2) => ({ v: v2, name: unit2(v2) }));
-  var ohms = (v2) => v2 >= 1e3 ? `${dec(v2 / 1e3, 1)} kΩ` : `${v2} Ω`;
-  var amps = (v2) => v2 < 1 ? `${Math.round(v2 * 1e3)} mA` : `${dec(v2, 1)} A`;
-  var mm2 = (v2) => `${v2} mm²`;
-  var big = (n) => Math.round(n).toLocaleString("es");
   var SECTION = [1.5, 2.5, 4, 6, 10, 16, 25];
   var GAINS = [[0.5, 2e-3], [1, 4e-3], [2, 0.01], [3, 0.01], [1, 2e-3], [0.5, 5e-3], [5, 0.02], [1, 0], [2, 4e-3], [3, 4e-3], [5, 0.01], [2, 2e-3], [4, 0.02], [1.5, 6e-3], [8, 0.03], [0.8, 3e-3]];
   var TRIAL = {
@@ -1460,27 +2085,27 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       lv: 0,
       make: (seed) => {
         const verde = vary(seed, [200, 300, 450]), meta = vary(seed + 1, [25, 30]);
-        const V = { c: 40, n: 2.5 }, P = { c: 45, n: 0.5 };
-        const paja = verde * (meta * V.n - V.c) / (P.c - meta * P.n);
+        const V2 = { c: 40, n: 2.5 }, P = { c: 45, n: 0.5 };
+        const paja = verde * (meta * V2.n - V2.c) / (P.c - meta * P.n);
         return {
           trial: "compost",
           card: "compost",
           title: "El montón apesta",
-          text: `En el montón solo hay restos verdes, con un ${String(V.n).replace(".", ",")} % de nitrógeno y un ${V.c} % de carbono. Huele a amoníaco, que es el nitrógeno yéndose por el aire. La paja que hay al lado lleva un ${String(P.n).replace(".", ",")} % de nitrógeno y un ${P.c} % de carbono.`,
+          text: `En el montón solo hay restos verdes, con un ${String(V2.n).replace(".", ",")} % de nitrógeno y un ${V2.c} % de carbono. Huele a amoníaco, que es el nitrógeno yéndose por el aire. La paja que hay al lado lleva un ${String(P.n).replace(".", ",")} % de nitrógeno y un ${P.c} % de carbono.`,
           mide: { puntos: [dato("verde", "Lo que pesa el montón", verde, "kg")] },
           pasos: () => [
-            `Los verdes traen ${es(verde * V.c / 100)} kg de carbono y ${es(verde * V.n / 100)} de nitrógeno: ${es(V.c / V.n)} a 1`,
-            `Para ${meta} a 1, ese nitrógeno pide ${es(verde * V.n / 100)} × ${meta} = ${es(verde * V.n * meta / 100)} kg de carbono: faltan ${es(verde * (V.n * meta - V.c) / 100)}`,
+            `Los verdes traen ${es(verde * V2.c / 100)} kg de carbono y ${es(verde * V2.n / 100)} de nitrógeno: ${es(V2.c / V2.n)} a 1`,
+            `Para ${meta} a 1, ese nitrógeno pide ${es(verde * V2.n / 100)} × ${meta} = ${es(verde * V2.n * meta / 100)} kg de carbono: faltan ${es(verde * (V2.n * meta - V2.c) / 100)}`,
             `Cada kilo de paja trae ${es(P.c / 100)} de carbono, pero ${es(P.n * meta / 100)} se van en su propio nitrógeno: ayuda con ${es((P.c - P.n * meta) / 100)}`,
-            `Paja: ${es(verde * (V.n * meta - V.c) / 100)} / ${es((P.c - P.n * meta) / 100)} = ${es(paja)} kg`
+            `Paja: ${es(verde * (V2.n * meta - V2.c) / 100)} / ${es((P.c - P.n * meta) / 100)} = ${es(paja)} kg`
           ],
           ask: `Di cuánta paja hay que echarle para dejar el montón en ${meta} de carbono por cada uno de nitrógeno.`,
           slots: [{ id: "kg", name: "Paja que hay que echar", unit: "kg", of: { part: "", read: "paja" }, tol: 0.08, help: "Cuenta los kilos de carbono y los de nitrógeno de cada montón, no los kilos de material" }],
           goals: [],
           key: {},
           wire: () => [],
-          calc: () => ({ paja, carbono: verde * V.c / 100, nitro: verde * V.n / 100 }),
-          tip: `Los ${verde} kg verdes traen ${String(tidy(verde * V.c / 100)).replace(".", ",")} kg de carbono y ${String(tidy(verde * V.n / 100)).replace(".", ",")} de nitrógeno. Cada kilo de paja suma ${String(P.c / 100).replace(".", ",")} de carbono y ${String(P.n / 100).replace(".", ",")} de nitrógeno: busca cuántos hacen falta para que la división dé ${meta}.`
+          calc: () => ({ paja, carbono: verde * V2.c / 100, nitro: verde * V2.n / 100 }),
+          tip: `Los ${verde} kg verdes traen ${String(tidy(verde * V2.c / 100)).replace(".", ",")} kg de carbono y ${String(tidy(verde * V2.n / 100)).replace(".", ",")} de nitrógeno. Cada kilo de paja suma ${String(P.c / 100).replace(".", ",")} de carbono y ${String(P.n / 100).replace(".", ",")} de nitrógeno: busca cuántos hacen falta para que la división dé ${meta}.`
         };
       }
     },
@@ -1746,6 +2371,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       }
     }
   };
+  Object.assign(TRIAL, TRIAL_E);
   var TRIALS = Object.keys(TRIAL);
   var fieldOf = (t) => CARD[TRIAL[t].card].field;
   function pickTrial(seed, lv, recent) {
@@ -4527,50 +5153,50 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       const join = n.map(P), sh = k === SEA ? [far[i], ...n.map((j) => j < 0 ? far[i] : far[j])] : null;
       const plain2 = (u, v2) => {
         var _a2;
-        const U = x * 16 + u, V = y * 16 + v2, h = hash(U, V, 5);
+        const U = x * 16 + u, V2 = y * 16 + v2, h = hash(U, V2, 5);
         if (wet) {
-          const a = u / 15 - 0.5, b = v2 / 15 - 0.5, d = sh[0] + (a > 0 ? (sh[2] - sh[0]) * a : (sh[0] - sh[4]) * a) + (b > 0 ? (sh[3] - sh[0]) * b : (sh[0] - sh[1]) * b) + (noise2(U / 13, V / 13, 3) - 0.5) * 1.6;
+          const a = u / 15 - 0.5, b = v2 / 15 - 0.5, d = sh[0] + (a > 0 ? (sh[2] - sh[0]) * a : (sh[0] - sh[4]) * a) + (b > 0 ? (sh[3] - sh[0]) * b : (sh[0] - sh[1]) * b) + (noise2(U / 13, V2 / 13, 3) - 0.5) * 1.6;
           const edge = d - 0.5;
           if (edge < 0.16 || edge > 0.62 && edge < 0.72 && h > 0.35) return FOAM;
-          const t2 = d + (noise2((U - V) / 26, (U + V) / 9, 8) - 0.5) * 2.2;
+          const t2 = d + (noise2((U - V2) / 26, (U + V2) / 9, 8) - 0.5) * 2.2;
           return t2 < 1.3 ? SHOAL : t2 < 2.3 ? mix(SHOAL, MID, 0.55) : t2 < 4.2 ? MID : t2 < 8 ? DEEP : ABYSS;
         }
         if (r === 4) {
           const along = s.road[n[0]] === 4 || s.road[n[2]] === 4 || join[0] && join[2], p = along ? v2 : u, q = along ? u : v2;
           if (q < 1 || q > 14) return shade(PLANK, 0.6);
-          return p % 4 === 0 ? shade(PLANK, 0.62) : shade(PLANK, 0.92 + hash(U >> (along ? 9 : 2), V >> (along ? 2 : 9), 3) * 0.22);
+          return p % 4 === 0 ? shade(PLANK, 0.62) : shade(PLANK, 0.92 + hash(U >> (along ? 9 : 2), V2 >> (along ? 2 : 9), 3) * 0.22);
         }
         if (r && r < 4) {
-          const a = u - 7.5, b = v2 - 7.5, half = 6.6 + (noise2(U / 4, V / 4, 2) - 0.5) * 3.4, m = Math.max(Math.abs(a) - (a < 0 ? join[3] ? 9 : 0 : join[1] ? 9 : 0), 0), q = Math.max(Math.abs(b) - (b < 0 ? join[0] ? 9 : 0 : join[2] ? 9 : 0), 0);
+          const a = u - 7.5, b = v2 - 7.5, half = 6.6 + (noise2(U / 4, V2 / 4, 2) - 0.5) * 3.4, m = Math.max(Math.abs(a) - (a < 0 ? join[3] ? 9 : 0 : join[1] ? 9 : 0), 0), q = Math.max(Math.abs(b) - (b < 0 ? join[0] ? 9 : 0 : join[2] ? 9 : 0), 0);
           const ew = join[1] || join[3], ns = join[0] || join[2], ok = ew && Math.abs(b) < half && m < half || ns && Math.abs(a) < half && q < half || a * a + b * b < half * half;
           if (ok) {
             const lim = Math.min(ew ? half - Math.abs(b) : 9, ns ? half - Math.abs(a) : 9);
             if (r === 1) {
               if (lim < 1.3 && !(ew && ns)) return DIRT[0];
-              const rut = ew && !ns ? Math.abs(Math.abs(b) - 3) < 1 : ns && !ew ? Math.abs(Math.abs(a) - 3) < 1 : false, f2 = noise2(U / 6, V / 6, 4);
+              const rut = ew && !ns ? Math.abs(Math.abs(b) - 3) < 1 : ns && !ew ? Math.abs(Math.abs(a) - 3) < 1 : false, f2 = noise2(U / 6, V2 / 6, 4);
               return rut && h > 0.25 ? DIRT[1] : h > 0.985 ? DIRT[0] : f2 > 0.62 ? DIRT[3] : f2 > 0.32 ? DIRT[2] : DIRT[1];
             }
-            const w = r === 3 ? 8 : 5, col = (U + (V / w | 0) % 2 * (w >> 1)) % w, base = shade(r === 3 ? rgb("#D6D2C4") : STONE, 0.93 + hash((U + (V / w | 0) % 2 * (w >> 1)) / w | 0, V / w | 0, 7) * 0.14);
-            return r === 3 && (ew && !ns && Math.abs(b) < 1 || ns && !ew && Math.abs(a) < 1) ? grass[1] : col === 0 || V % w === 0 ? shade(STONE, 0.74) : base;
+            const w = r === 3 ? 8 : 5, col = (U + (V2 / w | 0) % 2 * (w >> 1)) % w, base = shade(r === 3 ? rgb("#D6D2C4") : STONE, 0.93 + hash((U + (V2 / w | 0) % 2 * (w >> 1)) / w | 0, V2 / w | 0, 7) * 0.14);
+            return r === 3 && (ew && !ns && Math.abs(b) < 1 || ns && !ew && Math.abs(a) < 1) ? grass[1] : col === 0 || V2 % w === 0 ? shade(STONE, 0.74) : base;
           }
         }
-        const ju = u + (noise2(U / 6, V / 6, 21) - 0.5) * 15, jv = v2 + (noise2(U / 6, V / 6, 22) - 0.5) * 15, side = (_a2 = n[ju < 0 ? 3 : ju > 15 ? 1 : jv < 0 ? 0 : jv > 15 ? 2 : -1]) != null ? _a2 : i, L = side >= 0 && !s.ground[side] ? alive(side) : own;
+        const ju = u + (noise2(U / 6, V2 / 6, 21) - 0.5) * 15, jv = v2 + (noise2(U / 6, V2 / 6, 22) - 0.5) * 15, side = (_a2 = n[ju < 0 ? 3 : ju > 15 ? 1 : jv < 0 ? 0 : jv > 15 ? 2 : -1]) != null ? _a2 : i, L = side >= 0 && !s.ground[side] ? alive(side) : own;
         if (L < 2 && !k) {
-          const f2 = noise2(U / 15, V / 15, 9) * 0.6 + noise2(U / 5, V / 5, 10) * 0.4, c2 = bare2[L], crack = Math.abs(noise2(U / 7, V / 7, 23) - 0.5) < 0.022;
-          return crack ? shade(c2[0], 0.82) : h > 0.985 ? c2[3] : L === 1 && season2 < 3 && hash(U >> 1, V >> 1, 12) > 0.972 ? green[1] : c2[f2 > 0.6 ? 3 : f2 > 0.42 ? 2 : f2 > 0.27 ? 1 : 0];
+          const f2 = noise2(U / 15, V2 / 15, 9) * 0.6 + noise2(U / 5, V2 / 5, 10) * 0.4, c2 = bare2[L], crack = Math.abs(noise2(U / 7, V2 / 7, 23) - 0.5) < 0.022;
+          return crack ? shade(c2[0], 0.82) : h > 0.985 ? c2[3] : L === 1 && season2 < 3 && hash(U >> 1, V2 >> 1, 12) > 0.972 ? green[1] : c2[f2 > 0.6 ? 3 : f2 > 0.42 ? 2 : f2 > 0.27 ? 1 : 0];
         }
-        if (L === 2 && !k && noise2(U / 4, V / 4, 24) > 0.53) return bare2[1][h > 0.5 ? 2 : 1];
+        if (L === 2 && !k && noise2(U / 4, V2 / 4, 24) > 0.53) return bare2[1][h > 0.5 ? 2 : 1];
         if (k === ROCK) {
-          const f2 = noise2(U / 5, V / 5, 6);
+          const f2 = noise2(U / 5, V2 / 5, 6);
           return f2 > 0.62 ? CLIFF[3] : f2 > 0.34 ? CLIFF[2] : h > 0.6 ? grass[1] : CLIFF[1];
         }
         if (k === RUINS) {
-          const f2 = noise2(U / 6, V / 6, 6);
+          const f2 = noise2(U / 6, V2 / 6, 6);
           return h > 0.95 ? rgb("#A8623C") : h > 0.91 ? CLIFF[2] : f2 > 0.6 ? DIRT[0] : f2 > 0.35 ? rgb("#A98A62") : grass[0];
         }
-        const f = noise2(U / 17, V / 17, 9) * 0.65 + noise2(U / 5, V / 5, 10) * 0.35, t = hash(U >> 1, V >> 1, 12);
+        const f = noise2(U / 17, V2 / 17, 9) * 0.65 + noise2(U / 5, V2 / 5, 10) * 0.35, t = hash(U >> 1, V2 >> 1, 12);
         if (t > (L > 3 ? 0.982 : 0.996) && season2 < 3) return FLOWER[h * 3 | 0];
-        if (L > 3 && season2 < 3 && noise2(U / 5, V / 5, 25) > 0.66) return shade(green[0], 0.9);
+        if (L > 3 && season2 < 3 && noise2(U / 5, V2 / 5, 25) > 0.66) return shade(green[0], 0.9);
         if (t > 0.93) return grass[f > 0.5 ? 1 : 0];
         if (t < 0.05) return grass[3];
         return grass[f > 0.56 ? 2 : f > 0.4 ? h > 0.12 ? 1 : 2 : h > 0.2 ? 1 : 0];
@@ -6271,6 +6897,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
 
   // src/render/scheme.ts
   var TALLER = { res: "resistencia", fuse: "fusible", diode: "diodo", led: "led", mosfet: "mosfet", switch: "rele", cap: "electrolitico", ind: "bobina", panel: "celula", battery: "celda", src: "celda", reg: "regulador" };
+  var MIA = { termistor: "termistor", zener: "zener", motor: "motor", r: "resistencia" };
   var esc2 = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   var num = (n, d = 2) => {
     const v2 = Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10 ** d) / 10 ** d;
@@ -6282,7 +6909,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   function label(p) {
     var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
     const name = { src: "Fuente", battery: "Batería", panel: "Placa", res: "Resistencia", load: "Carga", wire: "Cable", fuse: "Fusible", switch: "Interruptor", diode: "Diodo", led: "LED", mosfet: "MOSFET", cap: "Condensador", ind: "Bobina", reg: "Regulador" };
-    const mine = { bomba: "Bomba", taller: "Taller", linea: "Línea", luces: "Luces", casa: "Casa", calentador: "Estufa", carga: "Carga", sol: "Placa", bat: "Batería", bob: "Bobina", rb: "Su resistencia", fuga: "Fuga", pulso: "Sensor", alta: "Arriba", baja: "Abajo", empalme: "Empalme", medidor: "Multímetro", f: "Fusible", s: "Interruptor", m: "MOSFET", c: "Condensador", d: "Diodo", r: "Resistencia", a: "Primer tramo", b: "Segundo tramo" };
+    const mine = { bomba: "Bomba", taller: "Taller", linea: "Línea", luces: "Luces", casa: "Casa", calentador: "Estufa", carga: "Carga", sol: "Placa", bat: "Batería", bob: "Bobina", rb: "Su resistencia", fuga: "Fuga", pulso: "Sensor", alta: "Arriba", baja: "Abajo", empalme: "Empalme", medidor: "Multímetro", f: "Fusible", s: "Interruptor", m: "MOSFET", c: "Condensador", d: "Diodo", r: "Resistencia", nevera: "Nevera", dentro: "Por dentro", termistor: "Termistor", zener: "Zener", sonda: "Sonda", altavoz: "Altavoz", manta: "Manta", motor: "Motor", a: "Primer tramo", b: "Segundo tramo" };
     const top = (_b2 = mine[p.id]) != null ? _b2 : p.id.startsWith("luz") ? "Lámpara" : (_a2 = name[p.kind]) != null ? _a2 : p.kind;
     if (p.kind === "src" || p.kind === "battery") return [top, `${num((_c = p.v) != null ? _c : 0, 1)} V`];
     if (p.kind === "panel") return [top, `${num((_d = p.isc) != null ? _d : 0, 1)} A · ${num((_e = p.voc) != null ? _e : 0, 1)} V`];
@@ -6352,12 +6979,13 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     const wide = PAD * 2 + (last2 + 1) * W, tall = 170 + (bridge.length ? 60 + bridge.length * 30 : 0);
     const cx = (c) => PAD + c * W, top = 40, bot = top + 72;
     const box2 = (p, px, py, turn2, aside = false) => {
+      var _a2;
       const [a, b] = label(p);
       const tx = px + (aside ? 30 : 0);
       const ny = aside ? py - 4 : turn2 ? bot + 24 : py - 16;
       const vy = aside ? py + 14 : turn2 ? bot + 42 : py + 26;
-      const pieza2 = TALLER[p.kind];
-      return `<g transform="translate(${px - 20},${py - 11})${turn2 ? ` rotate(90,20,11)` : ""}" class="pz"${pieza2 ? ` data-a="pieza" data-v="${pieza2}"` : ""}>${symbol(p)}</g>
+      const pieza2 = (_a2 = MIA[p.id]) != null ? _a2 : TALLER[p.kind];
+      return `<g transform="translate(${px - 20},${py - 11})${turn2 ? ` rotate(${p.a === 0 ? -90 : 90},20,11)` : ""}" class="pz"${pieza2 ? ` data-a="pieza" data-v="${pieza2}"` : ""}>${symbol(p)}</g>
 <text x="${tx}" y="${ny}" class="nm" stroke="none" text-anchor="${aside ? "start" : "middle"}">${esc2(a)}</text>
 <text x="${tx}" y="${vy}" class="vl" stroke="none" text-anchor="${aside ? "start" : "middle"}">${esc2(b)}</text>`;
     };
@@ -6787,6 +7415,445 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
       busca: "clorosis férrica suelo calizo por qué el hierro se bloquea"
     }
   };
+  Object.assign(NOTE, NOTE_E);
+
+  // src/town/componentes.ts
+  var PIEZA_E = {
+    transistor: {
+      name: "Transistor",
+      que: "Una pieza de tres patas en la que una corriente pequeña, por la base, manda sobre una grande, del colector al emisor.",
+      sirve: "Dos cosas: encender algo que un micro no puede mover, y copiar en grande una señal débil. Todo lo que hace un ordenador sale de repetir la primera.",
+      dentro: [
+        "Tres capas de silicio, como un bocadillo: emisor, base y colector. La del medio, la base, es finísima.",
+        "Entre la base y el emisor hay un diodo. Al pasarle corriente, el emisor suelta electrones hacia la base.",
+        "Como la base es tan fina, casi todos la cruzan de largo y acaban en el colector. Por cada uno que se queda pasan cien o más: esa es su ganancia.",
+        "En un NPN mandan los electrones y se enciende con la base en positivo. En un PNP es todo al revés.",
+        "Cerrado no pasa nada; abierto del todo se queda con unos 0,2 V. En medio se reparte la tensión con la carga, y ahí es donde calienta.",
+        "Se diferencia del MOSFET en que este gasta corriente para seguir abierto. Para mucha corriente se usa el MOSFET; para poca, este es más barato y se abre con 0,7 V."
+      ],
+      lee: ["El BC547 y el 2N2222 son NPN pequeños: aguantan 0,1 y unos 0,6 A. El BC557 es el PNP que hace pareja con el BC547.", "Con la cara plana hacia ti, el BC547 lleva colector, base y emisor. Otros llevan otro orden: se mira en su hoja."],
+      donde: "Entre el micro y el relé de la bomba.",
+      card: "transistor",
+      busca: "transistor bipolar NPN cómo funciona por dentro"
+    },
+    zener: {
+      name: "Diodo zener",
+      que: "Un diodo hecho para trabajar al revés: al llegar a una tensión exacta deja pasar la corriente.",
+      sirve: "Sujetar una tensión para que no suba de ahí. Protege la entrada de un micro o sirve de referencia para comparar.",
+      dentro: [
+        "Es la misma unión que un diodo, pero con mucha más mezcla en el silicio, para que la zona que cierra el paso sea muy estrecha.",
+        "En una zona tan estrecha, pocos voltios bastan para arrancar electrones de su sitio. En un diodo normal harían falta cientos.",
+        "La tensión a la que pasa se elige al fabricarlo: los hay de 2 a 200 V.",
+        "No se rompe por conducir al revés: se rompe si pasa demasiada corriente. Por eso lleva siempre una resistencia delante."
+      ],
+      lee: ["La raya marca el cátodo, que aquí va hacia el positivo.", "En un BZX55C5V1, 5V1 quiere decir 5,1 V: la V hace de coma."],
+      donde: "A la entrada de la sonda del vivero.",
+      card: "zener",
+      busca: "diodo zener cómo funciona regulador"
+    },
+    puente: {
+      name: "Puente rectificador",
+      que: "Cuatro diodos en una sola pieza, puestos para que la corriente salga siempre hacia el mismo lado.",
+      sirve: "Convertir la alterna del transformador en una tensión que ya no cambia de signo. Es lo primero que hay en cualquier fuente.",
+      dentro: [
+        "Cuando la onda va hacia arriba conducen dos diodos; cuando va hacia abajo, los otros dos. A la salida, las dos veces es positivo.",
+        "La corriente pasa siempre por dos diodos, así que se pierden dos veces 0,7 V: 1,4 en total.",
+        "Lo que sale no es liso: son jorobas, cien por segundo. De alisarlas se encarga el condensador de detrás.",
+        "También sirve para que no importe cómo se conecta una batería: la salida sale bien de las dos maneras."
+      ],
+      lee: ["Las dos patas con la onda ~ son la entrada, y las marcadas + y −, la salida.", "Un KBPC3510 aguanta 35 A y 1.000 V. Los grandes llevan un agujero para atornillarlos a un disipador."],
+      donde: "En la fuente de la emisora.",
+      card: "rectificador",
+      busca: "puente de diodos rectificador onda completa"
+    },
+    potenciometro: {
+      name: "Potenciómetro",
+      que: "Una resistencia con un contacto que se mueve por encima al girar un eje.",
+      sirve: "Ajustar algo con la mano: un volumen, una luz, un umbral. Es un divisor de tensión que puedes mover.",
+      dentro: [
+        "Una pista de carbón en forma de herradura, con una pata en cada punta.",
+        "Un cursor de metal roza la pista y va a la pata del centro. Al girar, un lado se acorta y el otro se alarga.",
+        "La suma de los dos lados es siempre la misma: el valor que lleva escrito.",
+        "Con los años la pista se desgasta o se ensucia, y entonces rasca y da saltos."
+      ],
+      lee: ["Una B delante, como en B10K, dice que la resistencia sube igual en todo el giro. La A es para volumen y sube a otro ritmo, como oye el oído.", "Los pequeños que se giran con destornillador se ajustan una vez y se dejan."],
+      donde: "En el mando de la luz del vivero.",
+      card: "divisor",
+      busca: "potenciómetro por dentro cómo se conecta"
+    },
+    termistor: {
+      name: "Termistor",
+      que: "Una resistencia que cambia mucho con la temperatura.",
+      sirve: "Medir temperatura por céntimos: la del semillero, la de una batería que se está cargando o la de un disipador.",
+      dentro: [
+        "Una gota de óxidos metálicos cocidos, con dos hilos dentro y una capa de resina o de vidrio.",
+        "Al calentarse, más electrones quedan sueltos y conduce mejor. Por eso en los NTC la resistencia baja al subir la temperatura.",
+        "No es una recta: cerca de 25 °C cambia un 4 % por cada grado, y en caliente, menos. Por eso se usa su tabla.",
+        "Los PTC hacen lo contrario: suben de golpe al pasar de cierta temperatura. Se usan como fusibles que se recuperan solos."
+      ],
+      lee: ["Se nombran por lo que valen a 25 °C: el más común es de 10 kΩ.", "El número B dice cuánto cambia. Uno con B de 3950 cambia más deprisa que uno de 3435, y sus tablas no son la misma."],
+      donde: "En el semillero.",
+      card: "sensor",
+      busca: "termistor NTC 10k tabla cómo medir temperatura"
+    },
+    ldr: {
+      name: "Fotorresistencia",
+      que: "Una resistencia que baja cuando le da la luz.",
+      sirve: "Saber si es de día o de noche, y encender las luces solas.",
+      dentro: [
+        "Una pista en zigzag de sulfuro de cadmio, entre dos peines de metal.",
+        "La luz suelta electrones en esa pista, y con más electrones sueltos conduce mejor.",
+        "Es lenta: tarda décimas de segundo en enterarse. Para algo rápido se usa un fotodiodo o un fototransistor.",
+        "El cadmio es tóxico, así que en muchos aparatos nuevos ya no se permite."
+      ],
+      lee: ["No lleva nada escrito. A oscuras pasa de cientos de kilohmios y a pleno sol baja a unos cientos de ohmios."],
+      donde: "En las farolas del camino.",
+      card: "sensor",
+      busca: "LDR fotorresistencia encender luz de noche"
+    },
+    transformador: {
+      name: "Transformador",
+      que: "Dos bobinas enrolladas en el mismo hierro, sin que ningún cable las una.",
+      sirve: "Cambiar una tensión alterna por otra, y separar tu aparato de la red para que no te dé la corriente.",
+      dentro: [
+        "La primera bobina crea un campo magnético que cambia de sentido cincuenta veces por segundo, y el hierro lo lleva hasta la segunda.",
+        "Un campo que cambia empuja electrones en cualquier bobina que tenga cerca. En cada vuelta aparece la misma tensión: a más vueltas, más voltios.",
+        "El hierro no es macizo: son chapas finas y barnizadas. En un bloque entero, el campo haría girar corrientes dentro y se pondría al rojo.",
+        "A 50 veces por segundo hace falta mucho hierro. A 100.000 basta uno del tamaño de un dado: por eso los cargadores de ahora no pesan."
+      ],
+      lee: ["Lleva la tensión de cada lado y los voltamperios que aguanta: 230 V, 12 V, 24 VA son 2 A a la salida.", "El lado de la red es el de hilo fino y más resistencia."],
+      donde: "En la fuente del taller.",
+      card: "trafo",
+      busca: "transformador por dentro cómo funciona núcleo laminado"
+    },
+    cristal: {
+      name: "Cristal de cuarzo",
+      que: "Una lámina de cuarzo que vibra siempre al mismo ritmo cuando se le da tensión.",
+      sirve: "Llevar el compás de un micro, un reloj o una radio. Se equivoca en menos de un minuto al mes; un condensador y una resistencia, en minutos al día.",
+      dentro: [
+        "El cuarzo se deforma al ponerle tensión, y da tensión al deformarse. Las dos cosas a la vez hacen que se quede vibrando.",
+        "El ritmo depende del grosor de la lámina: cuanto más fina, más rápido. Se lima hasta clavarlo.",
+        "Lleva un electrodo de metal en cada cara, sujeto con dos muelles para que pueda moverse.",
+        "La cápsula va cerrada, sin humedad: cualquier mota de polvo le cambiaría el ritmo."
+      ],
+      lee: ["Lleva escrita su frecuencia: 16.000 son 16 MHz.", "Los de reloj son de 32.768 Hz, que dividido por dos quince veces da justo un segundo."],
+      donde: "En el micro de la estación del tiempo.",
+      card: "resonancia",
+      busca: "cristal de cuarzo oscilador cómo funciona"
+    },
+    optoacoplador: {
+      name: "Optoacoplador",
+      que: "Un LED y un transistor que lo mira, encerrados juntos en una cápsula negra.",
+      sirve: "Pasar una señal de un circuito a otro sin que se toquen. Si un lado recibe un rayo, el otro no se entera.",
+      dentro: [
+        "El LED es infrarrojo, así que aunque pudieras mirar dentro no lo verías encendido.",
+        "La luz cruza un hueco de plástico transparente que aguanta miles de voltios sin dejar pasar corriente.",
+        "Al otro lado, la luz hace de corriente de base: cuanta más llega, más deja pasar el transistor.",
+        "De lo que entra al LED solo llega una parte. Ese tanto por ciento es el CTR, y baja con los años."
+      ],
+      lee: ["El PC817 lleva cuatro patas: las 1 y 2 son el LED y las 3 y 4, el transistor.", "El punto marca la pata 1."],
+      donde: "En el cable del sensor del pozo.",
+      card: "opto",
+      busca: "optoacoplador PC817 por dentro"
+    },
+    pulsador: {
+      name: "Pulsador",
+      que: "Un interruptor que solo une sus patas mientras lo aprietas.",
+      sirve: "Avisar a un aparato de que quieres algo.",
+      dentro: [
+        "Una lámina de metal curvada, como una tapa de tarro. Al apretar se hunde de golpe, une los dos contactos, y ese es el clic.",
+        "Al soltar vuelve sola a su forma.",
+        "Al cerrarse rebota varias veces en pocas milésimas. A mano no se nota, pero un micro cuenta diez pulsaciones.",
+        "Los pequeños de cuatro patas las tienen unidas de dos en dos: mal girado, parece que siempre está apretado."
+      ],
+      donde: "En el timbre del almacén.",
+      card: "pullup",
+      busca: "pulsador rebote antirrebote cómo conectarlo"
+    },
+    motor: {
+      name: "Motor de continua",
+      que: "Una bobina que gira dentro de unos imanes cuando le pasa corriente.",
+      sirve: "Mover: abrir una compuerta, empujar agua o aire. Y girándolo a mano hace lo contrario, genera electricidad.",
+      dentro: [
+        "Fuera, dos imanes fijos. Dentro, varias bobinas enrolladas en el eje. Al pasar corriente, cada bobina se vuelve un imán y los otros la empujan.",
+        "Cuando ha dado media vuelta habría que cambiarle el sentido o se pararía. De eso se encarga el colector: un anillo partido que gira con el eje.",
+        "Las escobillas, dos trozos de carbón, rozan ese anillo y le pasan la corriente. Hacen chispas y se gastan.",
+        "Al girar también genera, y esa tensión va contra la que lo mueve. Por eso gasta menos girando que parado.",
+        "Los que no llevan escobillas hacen el cambio con transistores: duran mucho más, pero necesitan su circuito."
+      ],
+      lee: ["Importan tres datos: la tensión, la corriente al girar y la corriente atascado."],
+      donde: "En la compuerta del río.",
+      card: "motor",
+      busca: "motor de corriente continua por dentro escobillas colector"
+    },
+    temporizador: {
+      name: "Temporizador 555",
+      que: "Un chip de ocho patas que cuenta tiempo con una resistencia y un condensador.",
+      sirve: "Hacer parpadear una luz, pitar, o esperar un rato, sin escribir ningún programa. Se fabrica desde 1972.",
+      dentro: [
+        "Tres resistencias iguales, de 5 kΩ, parten la alimentación en tercios.",
+        "Dos comparadores miran el condensador: uno avisa cuando pasa de dos tercios y el otro, cuando baja de uno.",
+        "Una memoria de un solo bit recuerda cuál avisó el último, y con eso enciende o apaga la salida.",
+        "Un transistor vacía el condensador cuando toca, y todo vuelve a empezar."
+      ],
+      lee: ["Patas: 1 masa, 2 disparo, 3 salida, 4 reinicio, 5 control, 6 umbral, 7 descarga y 8 positivo.", "El NE555 pide 4,5 V o más. Para menos están los de tecnología CMOS, como el TLC555."],
+      donde: "En la baliza del puente.",
+      card: "temporizador",
+      busca: "NE555 por dentro cómo funciona patas"
+    },
+    operacional: {
+      name: "Amplificador operacional",
+      que: "Un chip con dos entradas y una salida, que amplifica enormemente la diferencia entre las dos.",
+      sirve: "Amplificar un sensor, comparar dos tensiones, sumar o filtrar. Lo que hace no lo decide el chip: lo deciden las resistencias que le pones alrededor.",
+      dentro: [
+        "La entrada son dos transistores iguales que compiten: el que recibe más tensión se lleva más corriente.",
+        "Esa pequeña diferencia se amplifica cien mil veces o más.",
+        "Solo, no sirve para amplificar: con una milésima de voltio ya se va al tope. Por eso se le devuelve parte de la salida a la entrada del menos.",
+        "Con esa vuelta, el chip mueve la salida hasta igualar las dos entradas. De ahí sale toda su utilidad.",
+        "Sus entradas casi no gastan corriente, así que no estorban a lo que miden."
+      ],
+      lee: ["El LM358 trae dos en ocho patas: la 4 es masa y la 8, el positivo.", "Un LM358 a 5 V no llega más que a unos 3,5 a la salida. Si hace falta más, se usa uno de carril a carril."],
+      donde: "En la báscula del granero.",
+      card: "opamp",
+      busca: "amplificador operacional explicado realimentación"
+    },
+    micro: {
+      name: "Microcontrolador",
+      que: "Un ordenador entero en un chip: procesador, memoria y patas que leen y escriben.",
+      sirve: "Decidir. Lee sensores, sigue un programa y enciende cosas. Está en la lavadora, en el coche y en el mando de la tele.",
+      dentro: [
+        "El programa vive en una memoria que no se borra al apagar, y el procesador lo lee orden a orden, millones por segundo.",
+        "Lo que está pensando va en otra memoria, mucho más pequeña, que se vacía al apagar.",
+        "Cada pata se configura por programa: leer un 1 o un 0, dar un 1 o un 0, o algo especial, como medir una tensión.",
+        "Trae hechas las piezas que siempre hacen falta: relojes, un conversor de tensión a número, PWM y puertos para hablar con otros chips.",
+        "Un reloj le marca el compás. A 16 MHz, cada paso dura 62,5 milmillonésimas de segundo."
+      ],
+      lee: ["El ATmega328P es el de la placa Arduino Uno. Va a 5 V; un ESP32 va a 3,3 V y lleva wifi.", "La muesca marca la pata 1, y se cuentan al revés que el reloj."],
+      donde: "En el panel de la casa común.",
+      card: "micro",
+      busca: "qué es un microcontrolador por dentro explicado"
+    },
+    placa: {
+      name: "Placa de circuito",
+      que: "Una lámina de fibra de vidrio con caminos de cobre que hacen de cables.",
+      sirve: "Sujetar las piezas y unirlas siempre igual, sin cables sueltos que se rompan o se crucen.",
+      dentro: [
+        "La base es fibra de vidrio con resina, que no conduce. Encima lleva cobre de 35 milésimas de milímetro.",
+        "Se protege el dibujo de los caminos y se disuelve el resto del cobre con ácido.",
+        "Los agujeros con metal por dentro, las vías, pasan la corriente de una cara a otra. Las placas de un móvil llevan diez capas o más.",
+        "El color, casi siempre verde, es un barniz: tapa el cobre para que no se oxide y para que el estaño solo se pegue donde debe.",
+        "El ancho del camino depende de la corriente: para 1 A basta con medio milímetro, y para 10 hacen falta unos siete."
+      ],
+      lee: ["Las letras dicen qué va en cada sitio: R resistencia, C condensador, D diodo, Q transistor, U chip y L bobina."],
+      donde: "Dentro de cualquier aparato del valle.",
+      card: "cable",
+      busca: "cómo se fabrica una placa de circuito impreso PCB"
+    },
+    protoboard: {
+      name: "Placa de pruebas",
+      que: "Un tablero con agujeros donde se pinchan las piezas para probar un circuito sin soldar.",
+      sirve: "Montar, equivocarse, cambiar una pieza y volver a probar en segundos. Aquí se hacen todas las prácticas.",
+      dentro: [
+        "Debajo de los agujeros hay pinzas de metal. Los cinco agujeros de cada media fila están unidos entre sí.",
+        "El surco del centro separa las dos mitades: a caballo de él se ponen los chips, para que sus patas no se toquen.",
+        "Las tiras largas de los lados van unidas a lo largo: una para el positivo y otra para masa. En algunas se cortan a la mitad.",
+        "No es para mucha corriente: pasa de 1 A y las pinzas se calientan. Tampoco para 230 V, nunca."
+      ],
+      lee: ["La raya roja es el positivo y la azul o negra, la masa."],
+      donde: "En la mesa del taller.",
+      card: "serie",
+      busca: "cómo usar una protoboard por dentro filas unidas"
+    },
+    multimetro: {
+      name: "Multímetro",
+      que: "El aparato que mide tensión, corriente y resistencia, según dónde pongas la rueda.",
+      sirve: "Dejar de adivinar. Casi todas las averías se encuentran con él y un poco de orden.",
+      dentro: [
+        "Por dentro solo sabe medir una tensión pequeña. Todo lo demás lo convierte en eso.",
+        "Para tensiones grandes usa un divisor de 10 MΩ: por eso casi no molesta a lo que mide.",
+        "Para corriente, la hace pasar por una resistencia muy pequeña y mide lo que cae en ella. Por eso va en el camino, no a los lados.",
+        "Para resistencia, manda él una corriente conocida. Por eso el circuito tiene que estar apagado.",
+        "Dentro lleva un fusible para la corriente. Si marca siempre cero amperios, casi seguro que está fundido."
+      ],
+      lee: ["El cable negro va en COM y el rojo, en V y Ω. Solo se cambia al agujero de A para medir corriente, y después se devuelve a su sitio.", "CAT II o CAT III dice dónde es seguro: para un cuadro eléctrico, CAT III o más."],
+      donde: "En el bolsillo de quien repara.",
+      card: "medir",
+      busca: "cómo usar un multímetro paso a paso"
+    },
+    soldador: {
+      name: "Soldador",
+      que: "Una punta de cobre caliente para fundir estaño y unir piezas a una placa.",
+      sirve: "Que un montaje dure. Una buena soldadura sujeta y conduce durante décadas.",
+      dentro: [
+        "Una resistencia calienta la punta, y un sensor la mantiene a la temperatura que pides. Lo normal son unos 350 °C.",
+        "La punta es de cobre con una capa de hierro, para que el estaño no se la coma. Si se lima, se estropea.",
+        "El hilo de estaño lleva dentro resina, que limpia el óxido al fundirse. Sin ella el estaño hace bolitas y no se pega.",
+        "La unión no es pegamento: el estaño y el cobre se mezclan en una capa finísima."
+      ],
+      lee: ["El estaño con plomo, 60/40, funde a unos 190 °C y es más fácil. Sin plomo, a unos 220.", "El humo es de la resina: se suelda con la ventana abierta, y después se lavan las manos."],
+      donde: "En la mesa del taller.",
+      card: "union",
+      busca: "aprender a soldar electrónica paso a paso estaño"
+    },
+    osciloscopio: {
+      name: "Osciloscopio",
+      que: "Un aparato que dibuja cómo cambia una tensión con el tiempo.",
+      sirve: "Ver lo que un multímetro esconde: un zumbido, un pico que dura una milésima o un reloj que no arranca.",
+      dentro: [
+        "Mide la tensión millones de veces por segundo y pinta cada medida como un punto. De izquierda a derecha va el tiempo y de abajo arriba, los voltios.",
+        "El disparo decide cuándo empieza a dibujar. Sin él, la onda corre por la pantalla y no se ve nada.",
+        "La sonda lleva un divisor de diez: así no carga el circuito, y aguanta diez veces más tensión.",
+        "Su pinza de masa está unida a la tierra del enchufe. Puesta en un punto con tensión de red es un corto."
+      ],
+      lee: ["Cada cuadro vale lo que diga la rueda. Si una vuelta ocupa 4 cuadros de 5 ms, dura 20 ms: son 50 Hz."],
+      donde: "En la mesa del taller.",
+      card: "alterna",
+      busca: "cómo usar un osciloscopio para principiantes"
+    }
+  };
+  var APAGA = "Con el circuito apagado y la pieza suelta, o al menos una pata fuera.";
+  var MANO = {
+    resistencia: {
+      usa: ["No tiene lado: da igual cómo se ponga.", "Saca su calor, V · I, y ponla del doble de vatios que eso.", "Si no tienes el valor justo, dos en serie suman y dos iguales en paralelo dan la mitad."],
+      prueba: [APAGA, "Rueda en Ω: tiene que marcar su valor, con el margen de su última banda.", "Si no marca nada, está abierta. Es como mueren casi todas, y suelen verse tostadas."]
+    },
+    electrolitico: {
+      usa: ["La pata larga al positivo y la franja a masa. Al revés revienta.", "Elige uno que aguante al menos una vez y media la tensión que va a ver.", "Va cerca de lo que tiene que alimentar, no al otro lado del cable."],
+      prueba: ["Primero descárgalo con una resistencia de 1 kΩ entre las patas, y comprueba que marca 0 V.", "Mira la tapa: hinchada o mojada, está muerto.", "Rueda en el símbolo del condensador: si da menos del 80 % de lo escrito, se cambia.", "Sin esa escala, en Ω: el número sube poco a poco. Si se queda en cero, está en corto."]
+    },
+    ceramico: {
+      usa: ["No tiene lado.", "Uno de 100 nF pegado a las patas de alimentación de cada chip. Si está a cinco centímetros, no sirve de nada.", "Con tensión guardan menos de lo que dicen: se elige de bastante más tensión que la que va a ver."],
+      prueba: [APAGA, "En Ω no tiene que marcar nada. Si marca pocos ohmios, está en corto.", "Es la avería típica de un aparato que no enciende: un cerámico roto que une el positivo con masa."]
+    },
+    diodo: {
+      usa: ["La corriente sale por la raya.", "Elige uno que aguante el doble de la corriente y de la tensión que va a ver.", "En una bobina va en paralelo y al revés: la raya hacia el positivo."],
+      prueba: [APAGA, "Rueda en el símbolo del diodo, rojo en la pata sin raya: marca entre 0,5 y 0,7 V. Un Schottky, unos 0,2.", "Del revés no tiene que marcar nada.", "Cero en los dos sentidos es un corto; nada en los dos es que está abierto."]
+    },
+    led: {
+      usa: ["La pata larga al positivo, y siempre con su resistencia en serie.", "R = (tensión − la del LED) / corriente. Con 10 mA ya se ve bien.", "Varios en paralelo, cada uno con su resistencia: si comparten una, el primero se lleva casi todo."],
+      prueba: ["Rueda en el símbolo del diodo, rojo en la pata larga: se enciende un poco.", "Los azules y blancos piden unos 3 V, y con algunos aparatos no llegan a encender aunque estén bien.", "Nunca lo pruebes directo a una pila de 9 V: se quema al instante."]
+    },
+    mosfet: {
+      usa: ["De canal N: la fuente a masa, y la carga entre el positivo y el drenador.", "Una resistencia de 10 kΩ de la puerta a la fuente, para que quede cerrado cuando nadie manda.", "Si lo manda un micro, que su hoja diga Rds(on) a 4,5 V o menos, no solo a 10.", "La electricidad de tus dedos lo puede matar: toca algo metálico antes de cogerlo."],
+      prueba: ["Une las tres patas un momento para vaciar la puerta.", "Rueda en el diodo, rojo en la fuente y negro en el drenador: marca unos 0,5 V. Al revés, nada.", "Toca la puerta con el rojo dejando el negro en la fuente: ahora entre drenador y fuente conduce.", "Si entre drenador y fuente marca cero siempre, está quemado. Es lo más común."]
+    },
+    fusible: {
+      usa: ["En el positivo, y lo más cerca posible de la batería: lo que quede antes de él no está protegido.", "Más que la corriente normal y menos que lo que aguanta el cable.", "Si salta, primero se busca por qué. Poner uno mayor es quemar el cable."],
+      prueba: ["Fuera del circuito, rueda en el pitido: si pita, está bien.", "Sin sacarlo y con tensión: mide entre sus dos puntas. Si sale la tensión de la batería, está fundido."]
+    },
+    rele: {
+      usa: ["La bobina lleva siempre un diodo en paralelo, con la raya al positivo.", "Una pata de un micro no puede con ella: se pone un transistor en medio.", "Los contactos: COM es el común, NO se une al activarlo y NC está unido en reposo."],
+      prueba: ["En Ω, la bobina marca entre 50 y 500. Si no marca, está cortada.", "Al darle su tensión hace clic, y entre COM y NO tiene que pitar.", "Si hace clic pero no pasa corriente, los contactos están quemados."]
+    },
+    bobina: {
+      usa: ["No tiene lado, salvo que lleve varias.", "Mira dos números: los microhenrios y la corriente a la que se satura.", "Nunca se le corta la corriente de golpe sin un diodo que le dé salida."],
+      prueba: [APAGA, "En Ω marca casi cero: es un hilo. Si no marca nada, está cortada.", "Los microhenrios no los ve un multímetro normal: hace falta un medidor LCR."]
+    },
+    integrado: {
+      usa: ["Busca la muesca y cuenta desde la pata 1. Al revés, se quema.", "Un condensador de 100 nF entre su positivo y masa, pegado al chip.", "Las entradas que no uses, a masa o al positivo."],
+      prueba: ["Lo primero, siempre: mide entre su pata de positivo y su pata de masa. Sin alimentación no hay nada que mirar.", "Tócalo: si quema sin hacer nada, está roto o al revés.", "Si le llega alimentación y lo que entra es correcto, pero no sale nada, se cambia."]
+    },
+    regulador: {
+      usa: ["La entrada tiene que ir 2 V o más por encima de la salida.", "Un condensador a la entrada y otro a la salida, pegados. Sin ellos puede ponerse a oscilar.", "Calcula el calor, (entrada − salida) · corriente, antes de encender. Si pasa de 1 W, disipador."],
+      prueba: ["Con tensión, el negro a masa y el rojo a la entrada: tienen que llegar 7 V o más.", "Pasa el rojo a la salida: 5 V, con un 4 % de margen.", "Si da 5 V sin carga y baja al conectarla, o le falta entrada o se está calentando."]
+    },
+    disipador: {
+      usa: ["Pasta en capa fina, lo justo para tapar los poros. Mucha empeora.", "La chapa del chip suele estar unida a una pata: si el disipador toca otra cosa, se pone una lámina aislante.", "Aletas de pie y aire alrededor."],
+      prueba: ["Con todo en marcha, a los diez minutos, mide la temperatura junto al chip.", "Si el chip quema y el disipador está frío, el calor no pasa: falta pasta o el tornillo está flojo."]
+    },
+    celda: {
+      usa: ["Siempre con su fusible en el positivo y su circuito de protección.", "En serie, todas iguales y cargadas igual. No se mezclan viejas y nuevas.", "No se cargan por debajo de 0 °C: se estropean por dentro sin que se note."],
+      prueba: ["Mide la tensión de cada una. En litio-hierro, por debajo de 2,5 V está dañada.", "Mide otra vez con algo encendido: si se hunde, su resistencia interna es alta.", "Hinchada, caliente o con olor dulce: no se carga más. Se lleva fuera, lejos de lo que arda, y a reciclar."]
+    },
+    celula: {
+      usa: ["Al sol y sin ninguna sombra: una sola célula tapada frena a todas las de su fila.", "Con un regulador de carga entre la placa y la batería.", "De día una placa siempre da tensión: se tapa antes de tocar sus cables."],
+      prueba: ["Al sol y sin conectar, mide la tensión: tiene que salir la de vacío de su etiqueta.", "Con el multímetro en 10 A y las puntas en sus dos cables, mide el corto: da casi la corriente de la etiqueta a pleno sol.", "Esto se hace con una placa suelta. Con varias en serie hay tensión de sobra para hacerte daño."]
+    },
+    union: {
+      usa: ["Pela lo justo: que no quede cobre a la vista ni plástico dentro.", "Terminal, cable y tenaza del mismo tamaño.", "Tira con fuerza: si sale, estaba mal.", "Tápala con funda termorretráctil. La cinta se despega con el calor."],
+      prueba: ["Con corriente pasando, mide la tensión entre un lado y otro de la unión: tiene que dar casi cero.", "Si da más de unas décimas, se rehace.", "Una unión templada al tacto ya está mal."]
+    },
+    sonda: {
+      usa: ["Se calibra con dos patrones, uno de pH 7 y otro de pH 4, y se enjuaga entre uno y otro.", "La punta no se seca nunca: se guarda en su líquido, no en agua destilada.", "Va a una entrada muy alta, por un cable corto y apantallado."],
+      prueba: ["En el patrón de 7 tiene que dar cerca de 0 mV, con unos 30 de margen.", "Entre los dos patrones tiene que haber más de 150 mV.", "Si tarda más de un minuto en asentarse, límpiala. Si sigue igual, está gastada."]
+    },
+    transistor: {
+      usa: ["NPN: el emisor a masa, y la carga entre el positivo y el colector.", "Siempre con resistencia en la base: sin ella se quema la base o la pata del micro.", "Para abrirlo del todo, dale a la base una décima parte de la corriente de la carga."],
+      prueba: [APAGA, "Rueda en el diodo, rojo en la base: hacia el emisor y hacia el colector marca unos 0,65 V.", "Con el negro en la base no marca nada en ninguno de los dos. Si es un PNP, sale todo al revés.", "Entre colector y emisor no tiene que marcar en ningún sentido. Si marca cero, está roto."]
+    },
+    zener: {
+      usa: ["Al revés que un diodo: la raya hacia el positivo.", "Con su resistencia delante, siempre.", "Calcula lo que se traga cuando no hay nada conectado detrás: es su peor momento."],
+      prueba: ["Con el multímetro solo se ve la mitad: en el símbolo del diodo marca unos 0,7 V en un sentido.", "Para ver su tensión: ponlo con 1 kΩ a una fuente de más voltios y mide entre sus patas."]
+    },
+    puente: {
+      usa: ["La alterna a las dos patas con la onda. Da igual cuál.", "Detrás, el condensador, con el + y el − en su sitio.", "Más de 2 A: atornillado a algo de metal."],
+      prueba: [APAGA, "En el símbolo del diodo, rojo en − y negro en +: marca unos 1,1 V, que son dos diodos seguidos.", "De cada pata de alterna al + hay un diodo, y del − a cada una, otro. Los cuatro tienen que marcar unos 0,55 V."]
+    },
+    potenciometro: {
+      usa: ["Una punta al positivo, la otra a masa, y del centro sale la tensión que eliges.", "Usando solo el centro y una punta es una resistencia variable.", "No es para potencia: con una bombilla o un motor se quema la pista."],
+      prueba: ["Entre las dos puntas, en Ω: su valor entero, y no cambia al girar.", "Entre el centro y una punta: sube y baja suave. Si da saltos, la pista está gastada."]
+    },
+    termistor: {
+      usa: ["Con una resistencia fija formando un divisor. Si es de 10 kΩ, la fija también.", "No tiene lado.", "Bien pegado a lo que mide y tapado del aire."],
+      prueba: ["En Ω, a temperatura de casa: cerca de su valor.", "Apriétalo entre los dedos: un NTC baja poco a poco. Si no se mueve, está roto."]
+    },
+    ldr: {
+      usa: ["En un divisor, con una resistencia fija de unos 10 kΩ.", "Que no vea la luz que ella misma enciende: se pondría a parpadear."],
+      prueba: ["En Ω: tápala con la mano y sube mucho; ponla al sol y baja."]
+    },
+    transformador: {
+      usa: ["Solo alterna. Con continua se quema.", "El lado de la red lleva fusible, y sus bornes se tapan: ahí hay 230 V.", "Se elige por voltamperios: tensión por corriente de salida, y un 30 % más."],
+      prueba: ["Desenchufado, en Ω: el lado de la red marca decenas o cientos, y el de salida, muy poco.", "Entre un lado y otro no puede marcar nada. Si marca, no aísla: se tira.", "Entre los bobinados y el hierro, tampoco."]
+    },
+    cristal: {
+      usa: ["Pegado a las dos patas de reloj del micro, con dos condensadores de unos 22 pF a masa.", "Pistas cortas y nada ruidoso cerca.", "No tiene lado, pero no le gustan los golpes."],
+      prueba: ["Con el multímetro no se puede: siempre marca abierto.", "Se mira con un osciloscopio y su sonda de diez, o se prueba con otro igual."]
+    },
+    optoacoplador: {
+      usa: ["El LED de dentro lleva su resistencia, como cualquier LED.", "La salida es un transistor: resistencia al positivo, y de ahí se lee. Sale del revés.", "Las dos masas, separadas siempre."],
+      prueba: ["Entre las patas 1 y 2, en el símbolo del diodo: marca alrededor de 1 V.", "Deja encendido ese LED con otra pila y su resistencia: entre 4 y 3 tiene que conducir, y al apagarlo, no."]
+    },
+    pulsador: {
+      usa: ["Entre la entrada y masa, con una resistencia de 10 kΩ al positivo.", "En los de cuatro patas usa dos en diagonal: así nunca te equivocas.", "No le hagas llevar la corriente de un motor: que mande a un transistor."],
+      prueba: ["Rueda en el pitido: pita al apretar y calla al soltar.", "Si pita siempre, está girado o en corto."]
+    },
+    motor: {
+      usa: ["Con un transistor o un MOSFET que aguante la corriente de arranque, no la de giro.", "Un diodo en paralelo, y 100 nF soldados entre los bornes para el ruido.", "Para que gire al revés se le cambian los cables, o se usa un puente de cuatro transistores."],
+      prueba: ["En Ω, girando el eje a mano: pocos ohmios en todas las posiciones. Si en alguna no marca, una bobina está cortada o las escobillas no tocan.", "Conectado, mide la corriente: si pide mucha y no gira, está atascado."]
+    },
+    temporizador: {
+      usa: ["La 8 al positivo, la 1 a masa y la 4 al positivo.", "Para que se repita: 2 y 6 unidas al condensador, R1 del positivo a la 7 y R2 de la 7 a la 6.", "Un condensador de 10 nF de la 5 a masa, y uno de 100 nF en la alimentación."],
+      prueba: ["Mide entre 8 y 1: tiene que haber alimentación.", "Pon un condensador grande para que vaya lento y mira la 3: sube y baja.", "Mide la 6: tiene que ir y venir entre un tercio y dos tercios de la alimentación."]
+    },
+    operacional: {
+      usa: ["De la salida a la entrada del menos va la resistencia que manda.", "La señal, a la entrada del más.", "Comprueba hasta dónde llega su salida con tu alimentación.", "El que no uses de los dos: la salida a su menos, y su más a masa."],
+      prueba: ["Si está amplificando, sus dos entradas marcan lo mismo. Si son distintas y la salida está en un tope, algo falla.", "Únele la salida con el menos y ponle 1 V en el más: tiene que salir 1 V."]
+    },
+    micro: {
+      usa: ["100 nF en cada pata de alimentación, y la de reinicio al positivo con 10 kΩ.", "Comprueba si es de 3,3 o de 5 V antes de conectarle nada.", "Ninguna pata mueve un motor, un relé ni una tira de luces: transistor en medio."],
+      prueba: ["Alimentación en sus patas, reinicio en alto y reloj en marcha, en ese orden.", "Cárgale un programa que solo haga parpadear una pata. Si parpadea, el chip está bien y el fallo es tuyo."]
+    },
+    placa: {
+      usa: ["Primero las piezas bajas y después las altas.", "Caminos anchos para la corriente y cortos para lo rápido.", "Una cara casi entera de masa quita la mitad de los problemas de ruido."],
+      prueba: ["Mírala a contraluz y con lupa: grietas, estaño que une dos caminos, zonas tostadas.", "Antes de darle tensión, en Ω entre positivo y masa. Si marca casi cero, hay un corto.", "Rueda en el pitido: sigue el camino de una pieza a la siguiente."]
+    },
+    protoboard: {
+      usa: ["Cada pata de una pieza, en una fila distinta. Dos en la misma fila están unidas.", "Los chips, a caballo del surco.", "Une las tiras de los dos lados: rojo con rojo y azul con azul.", "Cables cortos y de colores: rojo positivo, negro masa."],
+      prueba: ["Con el pitido, comprueba que las tiras largas no están cortadas a la mitad.", "Si algo falla al moverlo, es un agujero flojo: cambia de fila."]
+    },
+    multimetro: {
+      usa: ["Tensión: rueda en V, una punta a cada lado, con el circuito encendido.", "Corriente: cable rojo en A, abre el circuito y métete en medio.", "Resistencia y pitido: con todo apagado.", "Si no sabes cuánto va a salir, empieza por la escala más grande."],
+      prueba: ["Junta las puntas en el pitido: tiene que sonar.", "Antes de fiarte de un cero, mide algo que sabes que tiene tensión, después lo tuyo, y otra vez lo primero.", "Mide una pila nueva: 1,5 V y un poco. Si se va mucho, cambia la del aparato."]
+    },
+    soldador: {
+      usa: ["Limpia la punta y ponle una gota de estaño.", "Calienta a la vez la pata y el cobre, uno o dos segundos.", "Acerca el estaño a la pieza, no a la punta. Cuando fluya, quita el estaño y después el soldador.", "No soples ni muevas hasta que se enfríe."],
+      prueba: ["Buena: brillante y con forma de volcán, que sube por la pata.", "Mala: una bola, o mate y con grumos. Se recalienta con un poco de estaño nuevo.", "Mueve la pieza: si la soldadura se mueve, está fría."]
+    },
+    osciloscopio: {
+      usa: ["La pinza a la masa del circuito y la punta a lo que quieres ver.", "Ajusta los voltios hasta que la onda llene media pantalla, y el tiempo hasta ver dos o tres vueltas.", "Pon el disparo a media altura de la onda: se queda quieta."],
+      prueba: ["Conecta la sonda a la señal de prueba que trae delante: sale una onda cuadrada.", "Si las esquinas salen redondas o con picos, se gira el tornillo de la sonda.", "Si la onda sale diez veces mayor o menor, la escala de la sonda no coincide."]
+    }
+  };
 
   // src/town/pieces.ts
   var PIEZA = {
@@ -7020,6 +8087,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
       busca: "electrodo de pH cómo funciona vidrio Nernst"
     }
   };
+  Object.assign(PIEZA, PIEZA_E);
   var PIEZAS = Object.keys(PIEZA);
 
   // src/render/piece.ts
@@ -7323,6 +8391,134 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   var PIECES = Object.keys(PIECE);
   var draw = (id, cual) => `<svg class="pieza" viewBox="-28 -16 176 116" role="img" aria-label="${PIECE[id].name}">${PIECE[id][cual]}</svg>`;
 
+  // src/town/practicas.ts
+  var V = 9;
+  var LED = 2;
+  var iLed = (V - LED) / 470 * 1e3;
+  var tau = 1e4 * 47e-5;
+  var t555 = 0.693 * (1e3 + 2 * 68e3) * 1e-5;
+  var PRACTICA = {
+    medir: {
+      name: "Medir sin quemar el aparato",
+      para: "Usar las tres escalas que resuelven casi todas las averías.",
+      piezas: ["multimetro", "resistencia"],
+      necesitas: ["Un multímetro.", "Una pila de 9 V.", "Una resistencia de 1 kΩ."],
+      pasos: ["Cable negro en COM y rojo en V. Rueda en la V de la raya, en 20.", "Una punta a cada borne de la pila. Apunta lo que marca.", "Quita la pila. Rueda en Ω y una punta a cada pata de la resistencia.", "Calcula ahora qué corriente pasará al unirlas: tensión entre resistencia.", "Cambia el rojo al agujero de mA y la rueda a mA. Haz un anillo: pila, resistencia, aparato y vuelta a la pila.", "Al acabar, devuelve el rojo a V. Es lo que se olvida y lo que funde el fusible."],
+      debe: ["La pila nueva marca entre 9 y 9,6 V.", "La resistencia, entre 950 y 1050 Ω.", `La corriente, unos ${es(V / 1)} mA: es la ley de Ohm, medida por ti.`],
+      falla: ["Si marca cero corriente, el anillo no está cerrado o el fusible del aparato está fundido.", "Si sale con un menos delante, tienes las puntas cambiadas. No pasa nada."]
+    },
+    led: {
+      name: "Encender un LED sin quemarlo",
+      para: "La placa de pruebas, la ley de Ohm y lo que hace la resistencia.",
+      piezas: ["protoboard", "led", "resistencia"],
+      necesitas: ["Una placa de pruebas y cables.", "Una pila de 9 V con su conector.", "Un LED rojo y una resistencia de 470 Ω: amarillo, violeta y marrón."],
+      pasos: ["El rojo de la pila a la tira roja, y el negro a la azul.", "La resistencia, de la tira roja a una fila vacía.", "El LED: la pata larga en esa misma fila y la corta en otra.", "Un cable de esa última fila a la tira azul. Se enciende.", "Mide la tensión en el LED, y después en la resistencia."],
+      debe: [`En el LED, unos ${LED} V. En la resistencia, unos ${V - LED}. Suman los de la pila.`, `Pasan ${V - LED} V / 470 Ω = ${es(iLed)} mA.`],
+      falla: ["No se enciende: dale la vuelta al LED.", "Sigue sin encender: mira que la resistencia y la pata larga estén en la misma fila."]
+    },
+    mando: {
+      name: "Una tensión que mueves con la mano",
+      para: "El divisor de tensión, que está dentro de casi todos los sensores.",
+      piezas: ["potenciometro", "multimetro"],
+      necesitas: ["La placa y la pila.", "Un potenciómetro de 10 kΩ.", "El multímetro."],
+      pasos: ["Las tres patas del potenciómetro, en tres filas distintas.", "Una de las puntas a la tira roja y la otra a la azul.", "Multímetro en V: negro en la tira azul y rojo en la pata del centro.", "Gira despacio y mira el número.", "Déjalo en la mitad del giro y calcula lo que tendría que marcar."],
+      debe: [`Va de 0 a ${V} V sin saltos.`, `A la mitad, ${V} × 5 / (5 + 5) = ${es(V / 2)} V.`],
+      falla: ["Marca siempre lo mismo: el rojo no está en la pata del centro.", "La pila se calienta: has unido el centro con una tira y girado hasta el tope. Quítala."]
+    },
+    carga: {
+      name: "Ver cómo se llena un condensador",
+      para: "Entender el tiempo RC con tus ojos y un reloj.",
+      piezas: ["electrolitico", "resistencia"],
+      necesitas: ["La placa y la pila.", "Un condensador de 470 µF y 16 V o más.", "Una resistencia de 10 kΩ y otra de 1 kΩ.", "El multímetro y un reloj."],
+      pasos: ["La franja del condensador a la tira azul, y la otra pata a una fila vacía.", "De esa fila sale la resistencia de 10 kΩ. La otra punta, de momento, al aire.", "Multímetro en V, a los lados del condensador: tiene que marcar cero.", "Lleva la punta suelta a la tira roja y cuenta segundos.", "Cuando pare de subir, desconecta la pila y descárgalo con la de 1 kΩ entre sus patas."],
+      debe: [`R · C = 10 kΩ × 470 µF = ${es(tau)} s.`, `A los ${es(tau)} s marca unos ${es(V * 0.632)} V, el 63 %.`, `A los ${es(tau * 5)} s, casi los ${V}.`],
+      falla: ["Va hasta un 20 % más rápido o más lento: es lo normal en un electrolítico.", "Se calienta: está al revés. Suelta la pila sin acercar la cara."]
+    },
+    transistor: {
+      name: "Encender algo con el dedo",
+      para: "Ver con tus manos que un transistor amplifica.",
+      piezas: ["transistor", "led"],
+      necesitas: ["La placa y la pila.", "Un transistor BC547.", "Un LED, una resistencia de 470 Ω y otra de 10 kΩ."],
+      pasos: ["El transistor con la cara plana hacia ti: colector, base y emisor. Cada pata en su fila.", "El emisor a la tira azul.", "De la tira roja: la de 470 Ω, el LED y el colector, uno detrás de otro.", "La de 10 kΩ, de la base a una fila vacía.", "Une esa fila con la tira roja: el LED se enciende.", "Quita ese cable y pon un dedo entre esa fila y la tira roja. Con la pila de 9 V no hay peligro."],
+      debe: [`Por la base entran (9 − 0,7) / 10 kΩ = ${es((V - 0.7) / 10)} mA, y por el LED pasan unos ${es(iLed)}: dieciocho veces más.`, "Entre colector y emisor, encendido, queda menos de 0,2 V.", "Con el dedo se enciende flojo: lo que pasa por ti son millonésimas de amperio, y el transistor las multiplica."],
+      falla: ["Está siempre encendido: colector y base están en la misma fila.", "No enciende ni con el cable: mira el orden de las patas en su hoja."]
+    },
+    noche: {
+      name: "Una luz que se enciende sola de noche",
+      para: "Juntar sensor, divisor y transistor en algo útil.",
+      piezas: ["ldr", "transistor"],
+      necesitas: ["El montaje anterior, sin la resistencia de 10 kΩ.", "Una fotorresistencia.", "Una resistencia de 47 kΩ."],
+      pasos: ["La de 47 kΩ, de la tira roja a la base.", "La fotorresistencia, de la base a la tira azul.", "Con luz tiene que estar apagado. Tápala con la mano.", "Acerca y aleja la mano hasta encontrar el punto justo donde cambia.", "Mide la tensión de la base con luz y tapada."],
+      debe: ["Con luz, la base queda por debajo de 0,5 V, y el transistor cerrado.", "Tapada, sube a unos 0,7 V y se enciende.", `Cambia cuando la fotorresistencia pasa de unos ${es(47 * 0.7 / (V - 0.7))} kΩ.`],
+      falla: ["Se enciende al revés, con luz: has cambiado de sitio la fotorresistencia y la de 47 kΩ.", "No se apaga nunca: hay poca luz en la mesa. Pon una de 100 kΩ en vez de la de 47."]
+    },
+    baliza: {
+      name: "Una baliza con un 555",
+      para: "Tu primer chip: leer sus patas y calcular su ritmo.",
+      piezas: ["temporizador", "electrolitico"],
+      necesitas: ["La placa y la pila.", "Un NE555.", "Resistencias de 1 kΩ, 68 kΩ y 470 Ω.", "Condensadores de 10 µF y de 10 nF.", "Un LED."],
+      pasos: ["El 555 a caballo del surco, con la muesca hacia arriba. La pata 1 es la primera de la izquierda.", "La 1 a la tira azul. La 8 y la 4, a la roja.", "La de 1 kΩ, de la roja a la 7. La de 68 kΩ, de la 7 a la 6.", "Une la 2 con la 6. De ahí, el condensador de 10 µF a la azul, con la franja en la azul.", "El de 10 nF, de la 5 a la azul.", "De la 3 sale la de 470 Ω, después el LED y a la azul."],
+      debe: [`T = 0,693 × (1 + 2 × 68) kΩ × 10 µF = ${es(t555)} s: un destello por segundo.`, "En la pata 6, la tensión sube y baja entre 3 y 6 V."],
+      falla: ["Encendido fijo: la 2 y la 6 no están unidas.", "Nada: mide entre la 8 y la 1. Tienen que salir 9 V.", "Se para a ratos: la 4 está al aire."]
+    },
+    fuente: {
+      name: "Una fuente de 5 V",
+      para: "Montar un regulador y calcular su calor antes de encenderlo.",
+      piezas: ["regulador", "ceramico"],
+      necesitas: ["La placa y la pila.", "Un L7805CV.", "Condensadores de 330 nF y 100 nF.", "Una resistencia de 220 Ω, que hará de aparato conectado."],
+      pasos: ["El 7805 con el texto hacia ti: entrada, masa y salida.", "La entrada a la pila y la masa a la tira azul.", "El de 330 nF entre entrada y masa. El de 100 nF entre salida y masa.", "Mide la salida sin nada conectado.", "Pon la de 220 Ω entre salida y masa, y mide otra vez."],
+      debe: ["La salida marca entre 4,8 y 5,2 V, y no cambia al poner la resistencia.", `Por ella pasan 5 / 220 = ${es(5e3 / 220)} mA.`, `El 7805 suelta (9 − 5) × ${es(5e3 / 220)} mA = ${es(4 * 5 / 220)} W: ni se templa.`],
+      falla: ["Sale menos de 5: la pila está gastada. Necesita 7 V o más a la entrada.", "Quema al momento: está al revés. Suelta la pila."]
+    },
+    motor: {
+      name: "Mover un motor sin quemar nada",
+      para: "MOSFET, diodo de rueda libre y corriente de arranque.",
+      piezas: ["mosfet", "motor", "diodo"],
+      necesitas: ["La placa.", "Un portapilas con cuatro pilas AA, que son 6 V.", "Un motor pequeño, de los de juguete.", "Un MOSFET de nivel lógico, como el IRLZ44N.", "Un diodo 1N4007, un pulsador y una resistencia de 10 kΩ."],
+      pasos: ["El MOSFET con el texto hacia ti: puerta, drenador y fuente.", "La fuente a la tira azul. La de 10 kΩ, de la puerta a la azul.", "El motor, entre la tira roja y el drenador.", "El diodo en paralelo con el motor, con la raya hacia la roja.", "El pulsador, de la tira roja a la puerta. Aprieta.", "Mide los ohmios del motor, suelto y parado, y calcula lo que pide al arrancar."],
+      debe: ["Al soltar se para. Sin la de 10 kΩ seguiría girando un rato: la puerta guarda la carga.", "Con 2 Ω de motor, al arrancar pediría 6 / 2 = 3 A. Lo miden las pilas: su tensión se hunde un instante."],
+      falla: ["Gira siempre: drenador y fuente cambiados, y conduce el diodo que lleva dentro el MOSFET.", "El MOSFET quema: no es de nivel lógico y se queda a medio abrir."]
+    },
+    soldar: {
+      name: "Tus primeras diez soldaduras",
+      para: "Que lo que montes deje de caerse.",
+      piezas: ["soldador", "placa"],
+      necesitas: ["Un soldador de temperatura regulable y su soporte.", "Estaño con resina, de 0,8 mm o menos.", "Una placa perforada y diez resistencias baratas.", "Gafas, una esponja húmeda y la ventana abierta."],
+      pasos: ["Ponlo a 350 °C. Limpia la punta y mójala en estaño: tiene que brillar.", "Mete una resistencia y dobla un poco las patas por detrás.", "Toca a la vez la pata y el cobre. Cuenta uno, dos.", "Acerca el estaño a la pata, no a la punta. Cuando fluya, retíralo, y después el soldador.", "Espera quieto tres segundos. Corta la pata que sobra, tapándola con la mano para que no salte.", "Repite. A la décima te saldrá sola."],
+      debe: ["Cada una brilla y tiene forma de volcán.", "Con el multímetro en el pitido, suena de la pata al cobre.", "Entre dos soldaduras vecinas no suena."],
+      falla: ["Sale una bola: el cobre estaba frío. Calienta las dos cosas a la vez.", "El estaño no se pega a la punta: está oxidada. Límpiala y vuelve a mojarla.", "Te has quemado: diez minutos bajo el grifo de agua fresca, sin hielo."]
+    },
+    micro: {
+      name: "Tu primer programa que toca el mundo",
+      para: "Que un micro lea, decida y regule.",
+      piezas: ["micro", "potenciometro", "led"],
+      necesitas: ["Una placa Arduino Uno o compatible, y su cable.", "Un ordenador con su programa, que es gratis.", "Un LED, una resistencia de 220 Ω y el potenciómetro de 10 kΩ."],
+      pasos: ["De la pata 9, la de 220 Ω, el LED y a GND.", "El potenciómetro: las puntas a 5V y GND, y el centro a A0.", "En setup escribe: pinMode(9, OUTPUT);", "En loop escribe: analogWrite(9, analogRead(A0) / 4);", "Súbelo y gira el mando: la luz sube y baja.", "Con el mando a la mitad, mide la tensión media de la pata 9."],
+      debe: [`El mando a la mitad se lee como 512 de 1023, y 512 / 4 = 128 de 255: encendido un ${es(100 * 128 / 255)} % del tiempo.`, `El multímetro marca de media unos ${es(5 * 128 / 255)} V, aunque la pata solo da 0 o 5.`],
+      falla: ["No sube: elige en el menú la placa y el puerto correctos.", "La luz solo parpadea o va a saltos: el cable del centro no está en A0."]
+    }
+  };
+  var PRACTICAS = Object.keys(PRACTICA);
+
+  // src/town/ruta.ts
+  var ETAPA = {
+    bases: { name: "Las bases", text: "Qué es la electricidad, qué te puede hacer y las cuentas que sirven para todo", cards: ["carga", "ohm", "cuerpo", "potencia", "energia", "serie", "paralelo", "kirchhoff", "divisor", "medir"], piezas: ["resistencia", "potenciometro", "multimetro", "protoboard"], practicas: ["medir", "led", "mando"] },
+    linea: { name: "Cables y baterías", text: "Llevar la corriente lejos, protegerla y guardarla", cards: ["cable", "union", "fusible", "interna", "bateria", "panel"], piezas: ["union", "fusible", "celda", "celula", "soldador"], practicas: ["soldar"] },
+    tiempo: { name: "Condensadores, bobinas y sensores", text: "Las piezas que guardan energía, y las que notan el mundo", cards: ["condensador", "filtro", "sensor", "pullup"], piezas: ["electrolitico", "ceramico", "bobina", "termistor", "ldr", "pulsador"], practicas: ["carga"] },
+    semis: { name: "Diodos y transistores", text: "El silicio: dejar pasar, cortar y mandar", cards: ["diodo", "led", "zener", "transistor", "mosfet", "termica", "bobina", "opto", "amplificador"], piezas: ["diodo", "led", "zener", "transistor", "mosfet", "disipador", "rele", "optoacoplador"], practicas: ["transistor", "noche"] },
+    fuentes: { name: "Alterna y fuentes", text: "De la pared o del sol a los 5 voltios limpios de un chip", cards: ["alterna", "trafo", "rectificador", "regulador", "pwm", "buck", "motor", "mppt", "bms"], piezas: ["transformador", "puente", "regulador", "motor", "osciloscopio"], practicas: ["fuente", "motor"] },
+    senal: { name: "Señales", text: "Hacer grande lo pequeño, comparar, medir y contar tiempo", cards: ["reactancia", "resonancia", "opamp", "comparador", "temporizador", "adc", "calibracion"], piezas: ["operacional", "temporizador", "cristal", "sonda"], practicas: ["baliza"] },
+    digital: { name: "Chips que deciden", text: "Ceros y unos, micros y mandos que se corrigen solos", cards: ["binario", "logica", "micro", "datos", "pid", "retardo"], piezas: ["integrado", "micro", "placa"], practicas: ["micro"] }
+  };
+  var ETAPAS = Object.keys(ETAPA);
+  var CAMINO = ETAPAS.flatMap((k) => ETAPA[k].cards);
+  var siguiente = (l) => CAMINO.find((k) => !master(l, k));
+  var despues = (card) => {
+    const i = CAMINO.indexOf(card);
+    return i < 0 ? void 0 : CAMINO[i + 1];
+  };
+  var sabidas = (l, k) => ETAPA[k].cards.filter((q) => CARDS.includes(q) && master(l, q)).length;
+
   // src/town/photos.ts
   var FOTO = {
     resistencia: [
@@ -7428,10 +8624,13 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     const q = k.startsWith("p:") ? (_b2 = (_a2 = PIEZA[k.slice(2)]) == null ? void 0 : _a2.busca) != null ? _b2 : "" : busca(k);
     return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
   };
+  var lista = (l) => `<ol class="pasos">${l.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>`;
+  var puntos = (l) => `<ul class="hoja">${l.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`;
+  var volver = () => part3("", button("atras", "Volver"));
   var foto = (q) => {
     const nums = q.marcas.map(([x, y], i) => `<span class="marca" style="left:${x}%;top:${y}%" aria-hidden="true">${i + 1}</span>`).join("");
-    const dice = q.marcas.length ? `<ol class="leyenda">${q.marcas.map(([, , t]) => `<li>${esc(t)}</li>`).join("")}</ol>` : "";
-    return `<figure><div class="marco"><img class="foto" alt="${esc(q.pie)}" src="${esc(q.file)}" width="${q.w}" height="${q.h}" loading="lazy">${nums}</div><figcaption>${esc(q.pie)}</figcaption>${dice}${button("origen", `Foto: ${esc(q.autor)}, ${esc(q.lic)}${q.corte ? ", recortada" : ""}. Ver original`, { v: q.de })}</figure>`;
+    const dice2 = q.marcas.length ? `<ol class="leyenda">${q.marcas.map(([, , t]) => `<li>${esc(t)}</li>`).join("")}</ol>` : "";
+    return `<figure><div class="marco"><img class="foto" alt="${esc(q.pie)}" src="${esc(q.file)}" width="${q.w}" height="${q.h}" loading="lazy">${nums}</div><figcaption>${esc(q.pie)}</figcaption>${dice2}${button("origen", `Foto: ${esc(q.autor)}, ${esc(q.lic)}${q.corte ? ", recortada" : ""}. Ver original`, { v: q.de })}</figure>`;
   };
   var nombre = (id) => {
     var _a2;
@@ -7439,26 +8638,53 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   };
   var cara = (id) => {
     var _a2;
-    return ((_a2 = FOTO[id]) == null ? void 0 : _a2.length) ? `<img class="foto" alt="" src="${esc(FOTO[id][0].file)}">` : draw(id, "real");
+    return ((_a2 = FOTO[id]) == null ? void 0 : _a2.length) ? `<img class="foto" alt="" src="${esc(FOTO[id][0].file)}">` : PIECE[id] ? draw(id, "real") : "";
   };
   function pieza(id) {
     var _a2, _b2;
     const d = PIEZA[id];
-    const lista = (l) => `<ol class="pasos">${l.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>`;
     return `${head2(nombre(id), "Del taller")}
-${part3("", `<div class="laminas">${((_a2 = FOTO[id]) == null ? void 0 : _a2.length) ? FOTO[id].map(foto).join("") : `<figure>${draw(id, "real")}<figcaption>por fuera</figcaption></figure><figure>${draw(id, "dentro")}<figcaption>por dentro</figcaption></figure>`}</div>`)}
+${part3("", `<div class="laminas">${((_a2 = FOTO[id]) == null ? void 0 : _a2.length) ? FOTO[id].map(foto).join("") : !PIECE[id] ? "" : `<figure>${draw(id, "real")}<figcaption>por fuera</figcaption></figure><figure>${draw(id, "dentro")}<figcaption>por dentro</figcaption></figure>`}</div>`)}
 ${part3("Qué es", `<p>${esc(d.que)}</p>`)}
 ${part3("Para qué sirve", `<p>${esc(d.sirve)}</p>`)}
 ${part3("Cómo está hecha", lista(d.dentro))}
 ${((_b2 = d.lee) == null ? void 0 : _b2.length) ? part3("Lo que lleva escrito", lista(d.lee)) : ""}
+${part3("Cómo se usa", lista(MANO[id].usa))}
+${part3("Cómo saber si está bien", lista(MANO[id].prueba))}
+${(() => {
+      const l = PRACTICAS.filter((k) => PRACTICA[k].piezas.includes(id));
+      return l.length ? part3("Pruébala en la mesa", l.map((k) => button("libro", esc(PRACTICA[k].name), { v: `p:${k}` })).join("")) : "";
+    })()}
 ${part3("", `<p class="small">En el valle: ${esc(d.donde)}</p>${d.card ? button("ficha", `El concepto: ${esc(CARD[d.card].name.toLowerCase())}`, { v: d.card }) : ""}${d.card ? button("train", "Resolver un problema con esto", { v: d.card }) : ""}${d.busca ? button("ver", `Verlo hecho: «${esc(d.busca)}»`, { v: `p:${id}` }) : ""}`)}
-${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
+${volver()}`;
   }
-  var taller = () => part3("El taller", `<p class="small">Cada pieza que se toca en el juego, en fotos, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button("pieza", `${cara(id)}<span>${esc(nombre(id))}</span>`, { v: id })}`).join("")}</div>`);
+  var caras = (l) => `<div class="piezas">${l.map((id) => button("pieza", `${cara(id)}<span>${esc(nombre(id))}</span>`, { v: id })).join("")}</div>`;
+  var taller = () => `${head2("El taller", `${PIEZAS.length} piezas y herramientas, por fuera y por dentro`)}
+${ETAPAS.map((k) => part3(ETAPA[k].name, caras(ETAPA[k].piezas))).join("")}
+${volver()}`;
+  function practica(k) {
+    const d = PRACTICA[k];
+    return `${head2(d.name, "Para hacer en tu mesa, con pilas")}
+${part3("Para qué", `<p>${esc(d.para)}</p>${caras(d.piezas)}`)}
+${part3("Lo que necesitas", puntos(d.necesitas))}
+${part3("Paso a paso", lista(d.pasos))}
+${part3("Lo que tiene que salir", puntos(d.debe))}
+${part3("Si no sale", puntos(d.falla))}
+${volver()}`;
+  }
+  function etapa(l, k) {
+    const d = ETAPA[k], sigue = ETAPAS[ETAPAS.indexOf(k) + 1];
+    return `${head2(d.name, `${sabidas(l, k)} de ${d.cards.length} aprendidas`)}
+${part3("", `<p>${esc(d.text)}.</p>`)}
+${part3("Lo que se aprende", `<ul class="fichas">${d.cards.map((q) => renglon(l, q)).join("")}</ul>`)}
+${part3("Prácticas con piezas de verdad", d.practicas.map((q) => button("libro", esc(PRACTICA[q].name), { v: `p:${q}` })).join(""))}
+${part3("Las piezas", caras(d.piezas))}
+${part3("", `${sigue ? button("libro", `Siguiente tramo: ${esc(ETAPA[sigue].name.toLowerCase())}`, { v: `e:${sigue}` }) : ""}${button("atras", "Volver")}`)}`;
+  }
+  var libro = (l, v2) => v2 === "t" ? taller() : v2.startsWith("p:") && PRACTICA[v2.slice(2)] ? practica(v2.slice(2)) : etapa(l, ETAPA[v2.slice(2)] ? v2.slice(2) : ETAPAS[0]);
   function page(card) {
     var _a2, _b2;
     const d = CARD[card], n = (_a2 = NOTE[card]) != null ? _a2 : { ejemplo: [] };
-    const lista = (l) => `<ol class="pasos">${l.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>`;
     return `${head2(d.name, `${FIELD[d.field].name}, nivel ${d.lv}`)}
 ${part3("", `<p>${esc(d.law)}.</p><p class="math2">${esc(d.math)}</p><p class="small">${esc(d.why)}.</p>`)}
 ${n.ejemplo.length ? part3("Un ejemplo resuelto", lista(n.ejemplo)) : ""}
@@ -7467,23 +8693,22 @@ ${(() => {
       const l = PIEZAS.filter((q) => PIEZA[q].card === card);
       return l.length ? part3("Las piezas", l.map((q) => button("pieza", `${cara(q)}<span>${esc(nombre(q))}</span>`, { v: q })).join("")) : "";
     })()}
-${part3("", button("train", "Resolver un problema de esto", { v: card }))}
+${part3("", `${button("train", "Resolver un problema de esto", { v: card, kind: "main" })}${despues(card) ? button("ficha", `Lo siguiente: ${esc(CARD[despues(card)].name.toLowerCase())}`, { v: despues(card) }) : ""}`)}
 ${n.busca ? part3("", `${button("ver", `Verlo hecho: «${esc(n.busca)}»`, { v: card })}<p class="small">Sale del juego para buscarlo en vídeo.</p>`) : ""}
-${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
+${volver()}`;
+  }
+  function renglon(l, k) {
+    var _a2;
+    const d = CARD[k], yes = master(l, k);
+    return `<li class="${yes ? "yes" : ""}">${button("ficha", `<div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? "Sabida" : `${(_a2 = l.got[k]) != null ? _a2 : 0} de 3`}</em>`, { v: k })}</li>`;
   }
   function shelf(l) {
-    const got = CARDS.filter((k) => master(l, k));
-    const uno = (f) => {
-      const lv = level(l, f);
-      const rows2 = CARDS.filter((k) => CARD[k].field === f && (CARD[k].lv <= lv || master(l, k))).map((k) => {
-        var _a2;
-        const d = CARD[k], n = (_a2 = l.got[k]) != null ? _a2 : 0, yes = master(l, d.id);
-        return `<li class="${yes ? "yes" : ""}">${button("ficha", `<div><b>${esc(d.name)}</b><small>${esc(yes ? d.law : d.why)}</small></div><em>${yes ? esc(d.math) : `${n} de 3`}</em>`, { v: k })}</li>`;
-      });
+    const cuenta = (f) => {
       const mios = CARDS.filter((k) => CARD[k].field === f);
-      return part3(`${FIELD[f].name}: ${got.filter((k) => CARD[k].field === f).length} de ${mios.length}`, `<p class="small">${esc(FIELD[f].text)}. Nivel ${lv}${lv < 3 ? `, y con cuatro fichas más se abre el ${lv + 1}` : ""}.</p><ul class="fichas">${rows2.join("")}</ul>`);
+      return `${FIELD[f].name}: ${mios.filter((k) => master(l, k)).length} de ${mios.length}`;
     };
-    return FIELDS.map(uno).join("");
+    const tramos = ETAPAS.map((k, i) => `<li class="${sabidas(l, k) === ETAPA[k].cards.length ? "yes" : ""}">${button("libro", `<div><b>${i + 1}. ${esc(ETAPA[k].name)}</b><small>${esc(ETAPA[k].text)}</small></div><em>${sabidas(l, k)} de ${ETAPA[k].cards.length}</em>`, { v: `e:${k}` })}</li>`).join("");
+    return part3(cuenta("luz"), `<ul class="fichas">${tramos}</ul>${button("libro", `El taller: ${PIEZAS.length} piezas en fotos`, { v: "t" })}`) + FIELDS.filter((f) => f !== "luz").map((f) => part3(cuenta(f), `<ul class="fichas">${CARDS.filter((k) => CARD[k].field === f).map((k) => renglon(l, k)).join("")}</ul>`)).join("");
   }
   function job(c, o, ans, typed, typing, mark) {
     var _a2, _b2, _c;
@@ -7501,7 +8726,7 @@ ${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
       var _a3, _b3;
       return button("meter", `<span>${esc(q.name)}</span><b>${((_a3 = o.med) == null ? void 0 : _a3.includes(q.id)) ? esc(probe(cs, q.id)) : "Medir"}</b>`, { v: q.id, on: !!((_b3 = o.med) == null ? void 0 : _b3.includes(q.id)) });
     }).join("")}</div>`) : "";
-    const plano = cs.ctrl || cs.calc ? "" : scheme(cs.wire(ans));
+    const plano = scheme(cs.wire(ans));
     return `${head2(cs.title, l ? "Está parado hasta que lo arregles" : `Práctica: ${d.name.toLowerCase()}`)}
 ${part3("", `<p class="small">${esc(FIELD[d.field].name)}, nivel ${d.lv}</p><p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>${piezas.length ? `<div class="piezas">${piezas.map((q) => button("pieza", `${cara(q)}<span>${esc(nombre(q))}</span>`, { v: q })).join("")}</div>` : ""}`)}
 ${medidas}
@@ -7512,12 +8737,11 @@ ${mark ? part3(mark.status === "bien" ? "Funciona" : mark.status === "falta" ? "
 ${part3("", `${button("check", "Comprobar", { kind: "main" })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button("tip", "Dame una pista", {})}${button("ficha", `Cómo se hace esto: ${esc(d.name.toLowerCase())}`, { v: cs.card })}`)}`;
   }
   function lab(c) {
-    const l = c.lab, hurt = l.open.filter((o) => o.lot);
+    const l = c.lab, hurt = l.open.filter((o) => o.lot), va = siguiente(l);
     return `${head2("Cuaderno", FIELDS.map((f) => `${FIELD[f].name.toLowerCase()}, nivel ${level(l, f)}`).join(" · "))}
-${hurt.length ? part3("Parado ahora mismo", hurt.map((o) => button("lab", `<b>${esc(caseOf(o).title)}</b><small>${esc(CARD[TRIAL[o.trial].card].name)}</small>`, { v: String(l.open.indexOf(o)), kind: "main" })).join("")) : part3("", "<p>No hay nada roto. Se aprende igual: pide un problema y resuélvelo antes de que haga falta.</p>")}
-${part3("", button("train", "Un problema para practicar", hurt.length ? {} : { kind: "main" }))}
-${shelf(l)}
-${taller()}`;
+${hurt.length ? part3("Parado ahora mismo", hurt.map((o) => button("lab", `<b>${esc(caseOf(o).title)}</b><small>${esc(CARD[TRIAL[o.trial].card].name)}</small>`, { v: String(l.open.indexOf(o)), kind: "main" })).join("")) : ""}
+${va ? part3(va === CAMINO[0] ? "Empieza por aquí" : "Sigue por aquí", `<p><b>${esc(CARD[va].name)}</b>. ${esc(CARD[va].why)}.</p>${button("ficha", "Aprenderlo", { v: va, ...hurt.length ? {} : { kind: "main" } })}${button("train", "Un problema de lo que toque")}`) : part3("", button("train", "Un problema para practicar", hurt.length ? {} : { kind: "main" }))}
+${shelf(l)}`;
   }
   var won = (card, pasos = []) => {
     const d = CARD[card];
@@ -7564,6 +8788,7 @@ ${taller()}`;
       __publicField(this, "typing", "");
       __publicField(this, "card", "");
       __publicField(this, "pieza", "");
+      __publicField(this, "libro", "");
       __publicField(this, "saved");
       __publicField(this, "past", "");
       __publicField(this, "old", false);
@@ -7777,7 +9002,16 @@ ${taller()}`;
             this.task = -1;
           }
           this.pieza = v2;
+        },
+        libro: (v2) => {
+          this.libro = v2;
           this.card = "";
+          this.pieza = "";
+        },
+        atras: () => {
+          if (this.pieza) this.pieza = "";
+          else if (this.card) this.card = "";
+          else this.libro = "";
         },
         origen: (v2) => {
           if (!v2.startsWith("https://commons.wikimedia.org/")) return;
@@ -7902,6 +9136,7 @@ ${taller()}`;
       if (this.learnt) this.learnt = "";
       this.card = "";
       this.pieza = "";
+      this.libro = "";
       this.panel = "";
       this.tray = "";
       this.layer = "";
@@ -7928,6 +9163,7 @@ ${taller()}`;
       this.mark = null;
       this.card = "";
       this.pieza = "";
+      this.libro = "";
       const o = this.c.lab.open[this.task];
       this.typing = o ? (_b2 = (_a2 = caseOf(o).slots.find((s) => s.of || s.free)) == null ? void 0 : _a2.id) != null ? _b2 : "" : "";
     }
@@ -7962,6 +9198,10 @@ ${taller()}`;
         return false;
       }
       if (this.full === "over") return false;
+      if (this.panel === "lab" && (this.pieza || this.card || this.libro)) {
+        this.act("atras", "");
+        return true;
+      }
       if (this.panel || this.tray || this.tool.t !== "none" || this.asking || this.full === "rank") {
         this.act("close", "");
         return true;
@@ -8311,7 +9551,7 @@ ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butt
       const c = this.c, l = get(c, this.pick), p = who(c, this.who);
       if (this.panel === "lot" && !l) this.panel = "";
       if (this.panel === "who" && !p) this.panel = "";
-      const f = { "": () => "", store: () => store(c), work: () => work2(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l), who: () => person(c, p, this.follow === p.id), lab: () => this.pieza ? pieza(this.pieza) : this.card ? page(this.card) : (() => {
+      const f = { "": () => "", store: () => store(c), work: () => work2(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l), who: () => person(c, p, this.follow === p.id), lab: () => this.pieza ? pieza(this.pieza) : this.card ? page(this.card) : this.libro ? libro(c.lab, this.libro) : (() => {
         const o = c.lab.open[this.task];
         return o ? job(c, o, this.ans, this.typed, this.typing, this.mark) : lab(c);
       })() }[this.panel]();

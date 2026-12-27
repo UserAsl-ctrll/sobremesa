@@ -6,6 +6,8 @@
 import { cable, mppt as topOf, panel as curve, run as solveOver, solve, type Part } from './circuit.ts';
 import { control, dose, warm, type Control, type Gains, type Loop } from './control.ts';
 import { next } from './rng.ts';
+import { CARD_E, TRIAL_E } from './electronica.ts';
+import { amps, big, dato, dec, es, mm2, neg, ohms, opt, tidy, vary } from './nums.ts';
 
 export type Field = 'luz' | 'tierra';
 export const FIELDS: Field[] = ['luz', 'tierra'];
@@ -61,6 +63,7 @@ export const CARD: Record<string, Card> = {
   retardo: { id: 'retardo', field: 'luz', name: 'Retardo y sobredosis', lv: 2, needs: ['pid'], law: 'Cuando el sensor va tarde, sigues mandando sobre algo que ya está hecho: con retardo, más ganancia no es mejor, es pasarse', math: 'con retardo, menos Ki', why: 'Dosificar a ciegas es como se estropea una cosecha entera en veinte minutos' },
   regulador: { id: 'regulador', field: 'luz', name: 'Bajar la tensión', lv: 1, needs: ['potencia', 'termica'], law: 'Un regulador lineal tira en calor toda la tensión que sobra; uno conmutado la convierte y pierde poco', math: 'P perdida = (Vin − Vout) · I', why: 'La misma tarea, con el mismo aparato, puede gastar cinco veces más según cómo bajes la tensión' },
 };
+Object.assign(CARD, CARD_E);
 export const CARDS = Object.keys(CARD);
 
 /** Lo que el jugador tiene que decidir. O eliges una pieza, o dices qué va a marcar el aparato; las dos cosas las comprueba el solucionador. */
@@ -134,21 +137,6 @@ export interface Trial {
   make: (seed: number) => Case;
 }
 
-const dec = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
-/** Tres cifras, que es lo que se lee de un aparato. */
-export const tidy = (n: number) => (n === 0 ? 0 : dec(n, Math.max(0, 3 - Math.ceil(Math.log10(Math.abs(n))))));
-/** Un número distinto en cada partida, de una lista. */
-const es = (n: number) => String(tidy(n)).replace('.', ',');
-const neg = (n: number) => (n < 0 ? `(−${es(-n)})` : es(n));
-/** Un dato que da un aparato, sin circuito que resolver. */
-const dato = (id: string, name: string, val: number, unit: string) => ({ id, name, val, unit });
-const vary = <T>(seed: number, l: T[]): T => l[Math.floor(Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % l.length)];
-const opt = (l: number[], unit: (v: number) => string) => l.map((v) => ({ v, name: unit(v) }));
-const ohms = (v: number) => (v >= 1000 ? `${dec(v / 1000, 1)} kΩ` : `${v} Ω`);
-const amps = (v: number) => (v < 1 ? `${Math.round(v * 1000)} mA` : `${dec(v, 1)} A`);
-const mm2 = (v: number) => `${v} mm²`;
-/** Un número como se escribe aquí: con punto en los miles. */
-const big = (n: number) => Math.round(n).toLocaleString('es');
 /** Las secciones de cable que hay en el almacén, en milímetros cuadrados. */
 export const SECTION = [1.5, 2.5, 4, 6, 10, 16, 25];
 /** Mandos que se prueban al montar un reto de control, para asegurar que el problema tiene solución con números redondos. */
@@ -1046,6 +1034,7 @@ export const TRIAL: Record<string, Trial> = {
     },
   },
 };
+Object.assign(TRIAL, TRIAL_E);
 export const TRIALS = Object.keys(TRIAL);
 
 /** Qué campo trata un reto. */
@@ -1068,4 +1057,4 @@ export function measure(run: ReturnType<typeof solve>, part: string, read: strin
 export const measureCtrl = (c: Control, read: string): number => (read === 'settle' ? c.settle : read === 'over' ? c.over : read === 'err' ? c.err : read === 'swing' ? c.swing : 0);
 /** Lo que mide el solucionador para una predicción. */
 export const reading = (run: ReturnType<typeof solve>, s: Slot) => measure(run, s.of!.part, s.of!.read, s.of!.h ?? 0);
-export { next };
+export { next, tidy };
