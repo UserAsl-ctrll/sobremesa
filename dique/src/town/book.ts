@@ -3,7 +3,7 @@
  * Una ficha (`CARD`) es un concepto con su ley y su fórmula. Un reto (`TRIAL`) es un problema de la ciudad que obliga a usarla.
  * Para añadir un concepto: una entrada en `CARD` y un reto en `TRIAL`. La prueba `test/book.test.ts` comprueba que la solución del reto funciona de verdad.
  */
-import { cable, run as solveOver, solve, type Part } from './circuit.ts';
+import { cable, mppt as topOf, panel as curve, run as solveOver, solve, type Part } from './circuit.ts';
 import { control, dose, warm, type Control, type Gains, type Loop } from './control.ts';
 import { next } from './rng.ts';
 
@@ -15,7 +15,7 @@ export interface Card {
   id: string;
   field: Field;
   name: string;
-  lv: 0 | 1 | 2;
+  lv: 0 | 1 | 2 | 3;
   needs: string[];
   law: string;
   math: string;
@@ -40,6 +40,8 @@ export const CARD: Record<string, Card> = {
   bobina: { id: 'bobina', field: 'luz', name: 'Bobina y diodo de rueda libre', lv: 1, needs: ['diodo', 'mosfet'], law: 'Una bobina no deja que su corriente se corte de golpe: si le quitas el paso, la tensión sube hasta donde haga falta', math: 'V = L · ΔI / Δt', why: 'Sin un diodo que le dé camino, esa punta se lleva por delante lo que haya conmutado: relés, motores y bombas' },
   adc: { id: 'adc', field: 'luz', name: 'Lo que ve el aparato', lv: 2, needs: ['divisor'], law: 'Un conversor parte su margen en pasos iguales: con doce bits y 3,3 V son 4.096 pasos de 0,8 mV, y lo que no llene ese margen se mide a trozos más gordos', math: 'paso = fondo / 2ⁿ', why: 'Una señal pequeña metida en un margen grande se mide a saltos, y entonces el sensor no distingue un palmo de agua' },
   calibracion: { id: 'calibracion', field: 'luz', name: 'Calibrar con dos puntos', lv: 2, needs: ['adc'], law: 'Dos patrones conocidos dan la recta del sensor: su pendiente y por dónde pasa. Una sonda con poca pendiente ya no mide, por mucho que marque algo', math: 'pendiente = ΔmV / Δvalor', why: 'Sin calibrar, un número con tres decimales puede estar entero equivocado, y encima parece de fiar' },
+  mppt: { id: 'mppt', field: 'luz', name: 'Sacarle todo al sol', lv: 3, needs: ['panel', 'regulador'], law: 'Un panel da su máxima potencia a una tensión suya, que no es la de la batería. Un regulador sencillo lo obliga a trabajar donde mande la batería; uno de seguimiento lo deja en su punto y convierte lo que sobra en corriente', math: 'P = V · I(V), máximo en Vmp', why: 'Entre engancharlo directo y seguir su punto hay casi la quinta parte de la cosecha de sol, y en invierno más' },
+  bms: { id: 'bms', field: 'luz', name: 'Cuidar las baterías', lv: 3, needs: ['bateria'], law: 'En una batería de litio la tensión casi no se mueve entre el 20 y el 90 %, así que por la tensión no se sabe lo que queda: hay que contar lo que entra y lo que sale. Y manda la celda que más suba, no la suma', math: 'carga = Ah metidos − Ah sacados', why: 'Una celda que se adelanta se carga sola hasta romperse mientras el conjunto parece estar perfecto' },
   pid: { id: 'pid', field: 'luz', name: 'Mando que se corrige solo', lv: 2, needs: ['condensador'], law: 'Tres partes: una que responde a lo que falta, otra que arregla lo que se queda corto por mucho que tarde, y otra que frena antes de llegar', math: 'u = Kp·e + Ki·∫e + Kd·de/dt', why: 'Es lo que mantiene un semillero a su temperatura, un depósito a su nivel y una solución a su pH, sin estar encima' },
   retardo: { id: 'retardo', field: 'luz', name: 'Retardo y sobredosis', lv: 2, needs: ['pid'], law: 'Cuando el sensor va tarde, sigues mandando sobre algo que ya está hecho: con retardo, más ganancia no es mejor, es pasarse', math: 'con retardo, menos Ki', why: 'Dosificar a ciegas es como se estropea una cosecha entera en veinte minutos' },
   regulador: { id: 'regulador', field: 'luz', name: 'Bajar la tensión', lv: 1, needs: ['potencia', 'energia'], law: 'Un regulador lineal tira en calor toda la tensión que sobra; uno conmutado la convierte y pierde poco', math: 'P perdida = (Vin − Vout) · I', why: 'La misma tarea, con el mismo aparato, puede gastar cinco veces más según cómo bajes la tensión' },
@@ -99,7 +101,7 @@ export interface Case {
 export interface Trial {
   id: string;
   card: string;
-  lv: 0 | 1 | 2;
+  lv: 0 | 1 | 2 | 3;
   /** Qué avería de la ciudad lo levanta, si alguna. */
   breaks?: string[];
   make: (seed: number) => Case;
@@ -530,6 +532,52 @@ export const TRIAL: Record<string, Trial> = {
         wire: () => [],
         calc: (p) => ({ ph, pendiente, bien: p.vale === sirve ? 1 : 0 }),
         tip: `Entre los dos patrones hay tres puntos de pH y ${String(tidy(mv4 - mv7)).replace('.', ',')} mV de diferencia. Esa es la pendiente de esta sonda, no la del catálogo.`,
+      };
+    },
+  },
+  mppt: {
+    id: 'mppt', card: 'mppt', lv: 3, breaks: ['solar'],
+    make: (seed) => {
+      const n = vary(seed, [3, 4, 6]), bat = vary(seed + 1, [13.8, 27.6]), voc = bat > 20 ? 45 : 22.5, isc = 5.9, horas = 4.5;
+      const top = topOf(voc, isc), directa = bat * curve(voc, isc, bat), eff = 0.96;
+      return {
+        trial: 'mppt', card: 'mppt', title: 'Pega el sol y las baterías no se llenan',
+        text: `${n} placas al sol y el banco a ${String(bat).replace('.', ',')} V. La hoja de cada placa dice: ${String(voc).replace('.', ',')} V en vacío, ${String(isc).replace('.', ',')} A en corto, y su máxima potencia a ${String(tidy(top.v)).replace('.', ',')} V con ${String(tidy(top.i)).replace('.', ',')} A. El regulador que hay puesto las engancha directas a la batería.`,
+        ask: 'Di cuántos vatios está sacando ahora el conjunto, elige qué regulador poner, y di cuántos sacaría con él.',
+        slots: [
+          { id: 'ahora', name: 'Lo que sacan ahora, enganchadas directas', unit: 'W', of: { part: '', read: 'directa' }, tol: 0.05, help: 'A la batería no le importa el punto del panel: le impone su tensión, y el panel da la corriente que le toque ahí' },
+          { id: 'tipo', name: 'Qué regulador pones', unit: '', opts: [{ v: 0, name: 'El de ahora, más barato' }, { v: 1, name: 'Uno que siga el punto (MPPT)' }] },
+          { id: 'luego', name: 'Lo que sacarían con él', unit: 'W', of: { part: '', read: 'siguiendo' }, tol: 0.05 },
+        ],
+        goals: [{ k: 'bien', min: 1, unit: '', name: 'Con esa diferencia, ese no es el regulador' }],
+        key: { tipo: 1 },
+        wire: () => [],
+        calc: (p) => ({ directa: directa * n, siguiendo: top.w * eff * n, dia: (top.w * eff - directa) * n * horas, bien: p.tipo === 1 ? 1 : 0 }),
+        tip: `Enganchadas directas trabajan a ${String(bat).replace('.', ',')} V, no a su punto: multiplica esa tensión por la corriente que dan ahí, que es casi la de corto. Siguiendo el punto, multiplica los dos números de su hoja y quítale un 4 % del convertidor.`,
+        fixes: 'Las placas vuelven a dar lo suyo',
+      };
+    },
+  },
+  bms: {
+    id: 'bms', card: 'bms', lv: 3, breaks: ['battery'],
+    make: (seed) => {
+      const desde = vary(seed, [40, 55, 70]), amp = vary(seed + 1, [10, 12, 18]), horas = vary(seed + 2, [3, 4, 5]), gasto = vary(seed + 3, [20, 35, 50]);
+      const alta = vary(seed + 5, [3.44, 3.62, 3.71]), otras = [3.38, 3.41, 3.39];
+      const ah = desde + amp * horas - gasto, pack = alta + otras.reduce((a, b) => a + b, 0), parar = alta >= 3.6 ? 1 : 0;
+      return {
+        trial: 'bms', card: 'bms', title: 'La celda que se adelanta',
+        text: `El banco es de cuatro celdas en serie y 100 Ah, y esta mañana tenía ${desde} Ah dentro. Hoy ha entrado ${amp} A durante ${horas} horas y la casa ha sacado ${gasto} Ah. Las celdas marcan ahora ${[...otras, alta].map((v) => String(v).replace('.', ',')).join(' · ')} V, y el conjunto ${String(tidy(pack)).replace('.', ',')} V, que parece de libro.`,
+        ask: 'Di cuánta carga queda dentro y decide qué se hace con el cargador. Una celda de estas no puede pasar de 3,65 V.',
+        slots: [
+          { id: 'ah', name: 'Carga que queda', unit: 'Ah', of: { part: '', read: 'ah' }, tol: 0.03, help: 'Lo que entró menos lo que salió, desde lo que había' },
+          { id: 'que', name: 'Con el cargador', unit: '', opts: [{ v: 0, name: 'Seguir cargando: el conjunto va bien' }, { v: 1, name: 'Parar y equilibrar celdas' }] },
+        ],
+        goals: [{ k: 'bien', min: 1, unit: '', name: 'Mira la celda más alta otra vez, no la suma' }],
+        key: { que: parar },
+        wire: () => [],
+        calc: (p) => ({ ah, alta, bien: p.que === parar ? 1 : 0 }),
+        tip: `La tensión del conjunto es una media y esconde a la que se adelanta. Con ${String(alta).replace('.', ',')} V en una celda, mira cuánto le queda para los 3,65.`,
+        fixes: 'El banco deja de maltratar su celda floja',
       };
     },
   },

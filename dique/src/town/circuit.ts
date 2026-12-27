@@ -33,6 +33,8 @@ export interface Part {
   /** Corriente de cortocircuito y tensión en vacío de un panel solar, en amperios y voltios. */
   isc?: number;
   voc?: number;
+  /** Lo que redondea la rodilla de la curva del panel, en voltios. Sale del número de células y de la temperatura. */
+  nvt?: number;
   /** Un interruptor cerrado deja pasar; abierto, no. */
   on?: boolean;
   /** Capacidad en faradios y inductancia en henrios. En continua, un condensador no deja pasar y una bobina es un cable. */
@@ -69,6 +71,18 @@ export interface Run {
   flow: Record<string, Flow>;
   fault: Fault[];
   ok: boolean;
+}
+
+/**
+ * La curva de un panel: da casi toda su corriente hasta cerca de la tensión de vacío, y ahí se dobla.
+ * No es una recta ni un escalón, y por eso hay un punto donde da su máxima potencia y no está donde está la batería.
+ */
+export const panel = (voc: number, isc: number, v: number, nvt = 1.8) => Math.max(0, Math.min(isc, isc * (1 - Math.exp((v - voc) / nvt))));
+/** El punto de máxima potencia de ese panel: la tensión a la que hay que trabajar y los vatios que salen de ahí. */
+export function mppt(voc: number, isc: number, nvt = 1.8): { v: number; i: number; w: number } {
+  let best = { v: 0, i: 0, w: 0 };
+  for (let v = 0; v <= voc; v += voc / 400) { const i = panel(voc, isc, v, nvt), w = v * i; if (w > best.w) best = { v, i, w }; }
+  return best;
 }
 
 /** Cobre: lo que vale un metro de un milímetro cuadrado, en ohmios. */
@@ -139,9 +153,12 @@ export function solve(parts: Part[], amb = 25, step?: Step): Run {
       if (open.has(p.id)) continue;
       if (p.kind === 'src' || p.kind === 'battery') { const g = 1 / (p.r ?? 0.05); link(p.a, p.b, g); feed(p.a, p.b, (p.v ?? 0) * g); continue; }
       if (p.kind === 'panel') {
-        // Un panel da su corriente de cortocircuito mientras la tensión se lo permite; al llegar a la de vacío, deja de subir.
-        const voc = p.voc ?? 22, isc = p.isc ?? 5, v = node[p.a] - node[p.b];
-        if (v >= voc * 0.98) { const g = 1 / 0.2; link(p.a, p.b, g); feed(p.a, p.b, voc * g); } else feed(p.a, p.b, isc);
+        // Un panel sigue su curva, que no es una recta: en cada pasada se cambia por la recta que la toca donde está, y así converge en unas pocas.
+        // La recta se toma siempre dentro de la curva: fuera de ella la exponencial se dispara y el cálculo no vuelve.
+        const voc = p.voc ?? 22, isc = p.isc ?? 5, nvt = p.nvt ?? 1.8, v = Math.max(0, Math.min(voc, node[p.a] - node[p.b]));
+        const i0 = panel(voc, isc, v, nvt), g = Math.max(1e-6, (isc / nvt) * Math.exp((v - voc) / nvt));
+        link(p.a, p.b, g);
+        feed(p.a, p.b, i0 + g * v);
         continue;
       }
       if (step && (p.kind === 'cap' || p.kind === 'ind')) {
@@ -179,7 +196,7 @@ export function solve(parts: Part[], amb = 25, step?: Step): Run {
       let i = 0;
       if (open.has(p.id)) i = 0;
       else if (p.kind === 'src' || p.kind === 'battery') i = ((p.v ?? 0) - v) / (p.r ?? 0.05);
-      else if (p.kind === 'panel') i = v >= (p.voc ?? 22) * 0.98 ? ((p.voc ?? 22) - v) / 0.2 : p.isc ?? 5;
+      else if (p.kind === 'panel') i = panel(p.voc ?? 22, p.isc ?? 5, Math.max(0, v), p.nvt);
       else if (p.kind === 'diode' || p.kind === 'led') i = v > (p.vf ?? 0.7) - 0.05 ? (v - (p.vf ?? 0.7)) / (p.r ?? 2) : 0;
       else if (step && p.kind === 'cap') i = ((v - (step.was[p.id] ?? 0)) * (p.cap ?? 1e-6)) / step.dt;
       else if (step && p.kind === 'ind') i = (step.was[p.id] ?? 0) + (v * step.dt) / (p.ind ?? 1e-3);

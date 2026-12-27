@@ -35,7 +35,7 @@ export const learned = (l: Lab) => CARDS.filter((k) => master(l, k));
 export function level(l: Lab): number {
   const got = learned(l);
   let lv = 0;
-  while (lv < 2 && got.filter((k) => CARD[k].lv === lv).length >= 4) lv++;
+  while (lv < 3 && got.filter((k) => CARD[k].lv === lv).length >= 4) lv++;
   return lv;
 }
 /** Montar un reto cuesta: algunos buscan su propia solución probando. Como un reto con la misma semilla siempre sale igual, se guarda hecho. */

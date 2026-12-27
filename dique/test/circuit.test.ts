@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cable, energy, run, solve, type Part } from '../src/town/circuit.ts';
+import { cable, energy, mppt, panel, run, solve, type Part } from '../src/town/circuit.ts';
 
 const near = (a: number, b: number, tol: number, m = '') => assert.ok(Math.abs(a - b) < tol, `${m}: ${a} ≠ ${b}`);
 const src = (v: number, extra: Partial<Part> = {}): Part => ({ id: 'bat', kind: 'src', a: 1, b: 0, v, r: 0.001, ...extra });
@@ -59,11 +59,17 @@ test('un MOSFET sin disipador se pasa de temperatura', () => {
   assert.equal(caliente.ok, false); assert.equal(caliente.fault[0].card, 'termica');
   assert.ok(solve(m(3)).ok, 'con tres amperios aguanta');
 });
-test('un panel sube hasta su tensión de vacío y ahí se queda', () => {
+test('un panel tiene su curva, y su punto de máxima potencia no está donde está la batería', () => {
   const p: Part = { id: 'sol', kind: 'panel', a: 1, b: 0, isc: 5.9, voc: 22.5 };
-  near(solve([p, { id: 'r', kind: 'res', a: 1, b: 0, r: 2 }]).flow.r.i, 5.9, 0.05, 'con poca resistencia da su corriente');
-  const flojo = solve([p, { id: 'r', kind: 'res', a: 1, b: 0, r: 100 }]);
-  near(flojo.flow.r.v, 22.5, 0.3, 'con mucha, se queda en la de vacío');
+  const carga = (r: number) => solve([p, { id: 'r', kind: 'res', a: 1, b: 0, r }]).flow.r;
+  near(carga(2).i, 5.89, 0.05, 'en corto da casi toda su corriente');
+  near(carga(100).v, 22.4, 0.2, 'en vacío se queda cerca de su tensión de vacío');
+  // Lo que de verdad se le puede sacar a una placa de 100 Wp, y dónde.
+  const top = mppt(22.5, 5.9);
+  near(top.v, 18.2, 0.3, 'la tensión del punto de máxima potencia');
+  near(top.w, 97.5, 1, 'y los vatios de ahí');
+  near(13.8 * panel(22.5, 5.9, 13.8), 80.8, 1, 'enganchado directo a una batería de 13,8 V se pierde casi la quinta parte');
+  near(carga(top.v / top.i).p, top.w, 1.5, 'y con la carga justa, el circuito da ese máximo');
 });
 test('la energía de la noche sale de la potencia por las horas', () => {
   const r = solve([src(12.8, { kind: 'battery', r: 0.02 }), { id: 'luz', kind: 'load', a: 1, b: 0, vn: 12, w: 50 }]);
