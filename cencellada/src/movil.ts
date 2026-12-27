@@ -1,5 +1,5 @@
 /** Dentro de la app, lo que el juego le pide al móvil. En un navegador no hay móvil: se guarda en el propio navegador. */
-export type Hola = { save?: string | null; marks?: string | null; muted?: boolean; bottom?: number };
+export type Hola = { save?: string | null; marks?: string | null; muted?: boolean };
 type Pide = { t: 'ready' | 'exit' } | { t: 'save'; s: string | null; day: number } | { t: 'marks'; s: string } | { t: 'mute'; v: boolean } | { t: 'buzz'; v: number };
 declare global { interface Window { Movil?: { postMessage: (t: string) => void }; cencelladaStart?: (h: Hola) => void; cencellada?: unknown } }
 export const enMovil = !!window.Movil;

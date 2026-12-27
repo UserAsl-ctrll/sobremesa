@@ -124,7 +124,7 @@ export class Escena {
 
   tamano() {
     const w = this.lienzo.clientWidth, h = this.lienzo.clientHeight; if (!w || !h) return;
-    const k = Math.min(1, 330 / Math.min(w, h)), rw = Math.max(2, Math.round(w * k)), rh = Math.max(2, Math.round(h * k));
+    const k = Math.min(1, 270 / Math.min(w, h)), rw = Math.max(2, Math.round(w * k)), rh = Math.max(2, Math.round(h * k));
     this.r.setPixelRatio(1); this.r.setSize(rw, rh, false); this.foto.setSize(rw, rh); u.uTam.value.set(rw, rh); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
 
@@ -182,7 +182,7 @@ export class Escena {
     if (this.camara === 'caja') { a = g + 0.5; lejos = 4.6; alto = 3.5; m = new T.Vector3(p.x - Math.sin(g) * 0.7, p.y + 0.85, p.z - Math.cos(g) * 0.7); } else if (this.camara === 'paseo') { a = g + 2.5 + Math.sin(this.t * 0.07) * 0.5; lejos = 7.6; alto = 1.7; m = new T.Vector3(p.x, p.y + 1.7, p.z); }
     const d = new T.Vector3(p.x - Math.sin(a) * lejos, 0, p.z - Math.cos(a) * lejos); d.y = Math.max(altura(this.m, d.x, d.z) + 1.1, p.y + alto);
     const k = this.salta ? 1 : Math.min(1, dt * (this.camara === 'sigue' ? 9 : 4)); this.salta = false;
-    c.position.lerp(d, k); this.mira.lerp(m, k); c.position.y += (Math.random() - 0.5) * this.golpeCam * 0.5; c.fov = 60; c.updateProjectionMatrix(); c.lookAt(this.mira);
+    c.position.lerp(d, k); this.mira.lerp(m, k); c.position.y += (Math.random() - 0.5) * this.golpeCam * 0.5; c.fov = c.aspect > 1.5 ? 44 : 60; c.updateProjectionMatrix(); c.lookAt(this.mira);
     for (const t of this.trozos) t.o.visible = Math.hypot(t.x - c.position.x, t.z - c.position.z) < this.ve * 1.25 + t.r;
     if (this.aspas) this.aspas.rotation.z = this.t * 0.35;
     const cerca = this.farolas.map((f) => ({ f, d: f.distanceTo(p) })).sort((x, y) => x.d - y.d);

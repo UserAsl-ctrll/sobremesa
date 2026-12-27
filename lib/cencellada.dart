@@ -28,12 +28,16 @@ class _CencelladaPantallaState extends State<CencelladaPantalla> with WidgetsBin
   late final WebViewController _web;
   bool _listo = false, _falla = false;
   Timer? _espera;
+  EdgeInsets _bordes = EdgeInsets.zero;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(WakelockPlus.enable().catchError((_) {}));
+    // Este juego se juega tumbado y a pantalla completa; al salir, la app vuelve a su sitio.
+    unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]));
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     _web = WebViewController();
     unawaited(_abre());
   }
@@ -63,8 +67,8 @@ class _CencelladaPantallaState extends State<CencelladaPantalla> with WidgetsBin
     switch (o['t']) {
       case 'ready':
         _espera?.cancel();
-        final b = MediaQuery.viewPaddingOf(context);
-        unawaited(_web.runJavaScript('cencelladaStart(${jsonEncode({'save': m.aMedias('cencellada'), 'marks': m.aMedias('cencellada_marcas'), 'muted': !Sonido.activo, 'bottom': b.bottom})})'));
+        unawaited(_web.runJavaScript('cencelladaStart(${jsonEncode({'save': m.aMedias('cencellada'), 'marks': m.aMedias('cencellada_marcas'), 'muted': !Sonido.activo})})'));
+        _mandaBordes();
         setState(() {
           _listo = true;
           _falla = false;
@@ -83,6 +87,18 @@ class _CencelladaPantallaState extends State<CencelladaPantalla> with WidgetsBin
     }
   }
 
+  /// La muesca queda a un lado o al otro según se gire el móvil.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final b = MediaQuery.viewPaddingOf(context);
+    if (b == _bordes) return;
+    _bordes = b;
+    if (_listo) _mandaBordes();
+  }
+
+  void _mandaBordes() => unawaited(_web.runJavaScript('cencellada.bordes(${_bordes.left}, ${_bordes.right}, ${_bordes.bottom})'));
+
   /// Atrás lo decide el juego: del volante a los papeles, de una hoja a la anterior y, desde su portada, fuera.
   Future<void> _atras() async {
     if (!_listo) return Navigator.pop(context);
@@ -99,6 +115,8 @@ class _CencelladaPantallaState extends State<CencelladaPantalla> with WidgetsBin
     _espera?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(WakelockPlus.disable().catchError((_) {}));
+    unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     super.dispose();
   }
 

@@ -29,11 +29,21 @@ function h<K extends keyof HTMLElementTagNameMap>(k: K, a: { c?: string; toca?: 
 const boton = (t: string, toca: () => void, c = '', no = false) => h('button', { c: `boton ${c}`, toca, no }, t);
 const fila = (t: string, s: string, v: string, toca: () => void, no = false) => h('button', { c: 'fila', toca, no }, h('span', {}, h('b', {}, t), s ? h('small', {}, s) : null), v ? h('strong', {}, v) : null);
 const suma = (a: string, b: string) => h('div', { c: 'suma' }, h('span', {}, a), h('b', {}, b));
-const abre = (o: HTMLElement, alto: number) => { document.documentElement.style.setProperty('--alto', `${alto}%`); raiz.replaceChildren(o); e.tamano(); };
+/** Pone una pantalla. `ancho` es el tanto por ciento que ocupa la escena, a la izquierda; al volante la ocupa toda y los mandos van encima. */
+const abre = (o: HTMLElement, ancho: number) => { const c = document.body, vuela = ancho === 100; c.style.setProperty('--ancho', `${ancho}%`); c.style.setProperty('--barra', vuela ? '52px' : '0px'); c.classList.toggle('volando', vuela); raiz.replaceChildren(o); e.tamano(); };
+/** El juego va siempre en horizontal. En un móvil de pie que no deja girar, se tumba la página; en un ordenador se encaja en una ventana apaisada. */
+let girada = false;
+function encaja() {
+  const W = innerWidth, H = innerHeight, c = document.body, dedo = matchMedia('(pointer: coarse)').matches; girada = H > W && dedo;
+  const w = girada ? H : W, a = girada ? W : Math.min(H, Math.round(W * 0.66)); c.classList.toggle('girada', girada); c.classList.toggle('chica', Math.min(w, a) < 350 || w < 640);
+  c.style.width = `${w}px`; c.style.height = `${a}px`; c.style.transformOrigin = '0 0'; c.style.transform = girada ? `translateX(${W}px) rotate(90deg)` : ''; c.style.top = girada ? '0' : `${(H - a) / 2}px`;
+}
+/** Dónde está el dedo a lo ancho del juego, aunque la página esté tumbada. */
+const aLoAncho = (x: PointerEvent) => (girada ? x.clientY : x.clientX);
 /** Una hoja de papel: título, contenido, y abajo un botón principal y otro más discreto. */
-function hoja(titulo: string, cuerpo: Hijo[], si: [string, () => void, boolean?], no?: [string, () => void], alto = 38) {
+function hoja(titulo: string, cuerpo: Hijo[], si: [string, () => void, boolean?], no?: [string, () => void], ancho = 42) {
   modo = 'hoja'; pinta = null; suelta(); atras = no ? no[1] : si[1];
-  abre(h('section', { c: 'hoja' }, h('div', { c: 'rollo' }, h('h1', {}, titulo), ...cuerpo), h('div', { c: 'pie' }, boton(si[0], si[1], 'rojo', si[2]), no ? h('button', { c: 'otro', toca: no[1] }, no[0]) : null)), alto);
+  abre(h('section', { c: 'hoja' }, h('div', { c: 'rollo' }, h('h1', {}, titulo), ...cuerpo), h('div', { c: 'pie' }, boton(si[0], si[1], 'rojo', si[2]), no ? h('button', { c: 'otro', toca: no[1] }, no[0]) : null)), ancho);
 }
 const parr = (t: string) => h('p', { c: 'dicho' }, t);
 
@@ -47,7 +57,7 @@ function titulo() {
   modo = 'titulo'; pinta = null; carrera = null; e.ponPuertas(null); e.entra(null); e.camara = 'paseo'; e.escarcha = e.parpado = 0; e.salto(); atras = () => pide({ t: 'exit' });
   const hay = p && !p.fin;
   abre(h('section', { c: 'titulo' }, h('h1', {}, 'Cencellada'), h('p', {}, hay ? `Día ${p!.dia}, ${P.reloj(p!.hora)}. Llevas ${euros(p!.dinero)} y debes ${euros(p!.deuda)}.` : 'Niebla que se congela sobre lo que toca. También sobre quien reparte.'),
-    boton(hay ? 'Seguir el turno' : 'Empezar el turno', () => (hay ? conduce() : empieza()), 'rojo'), h('div', { c: 'dos' }, boton('Contrarreloj', pruebas), hay ? boton('Empezar de cero', () => hoja('Empezar de cero', [parr(`Se pierde este turno: ${p!.dia} ${p!.dia === 1 ? 'día' : 'días'} y ${euros(p!.dinero)}. Las marcas de contrarreloj se quedan.`)], ['Seguir con el mío', titulo], ['Borrarlo y empezar', empieza])) : enMovil ? boton('Salir', () => pide({ t: 'exit' })) : null)), 58);
+    boton(hay ? 'Seguir el turno' : 'Empezar el turno', () => (hay ? conduce() : empieza()), 'rojo'), h('div', { c: 'dos' }, boton('Contrarreloj', pruebas), hay ? boton('Empezar de cero', () => hoja('Empezar de cero', [parr(`Se pierde este turno: ${p!.dia} ${p!.dia === 1 ? 'día' : 'días'} y ${euros(p!.dinero)}. Las marcas de contrarreloj se quedan.`)], ['Seguir con el mío', titulo], ['Borrarlo y empezar', empieza])) : enMovil ? boton('Salir', () => pide({ t: 'exit' })) : null)), 48);
 }
 function empieza() {
   p = P.nueva(m, (Date.now() ^ (Math.random() * 1e9)) | 0); e.salto();
@@ -63,25 +73,24 @@ function dice(texto: string, quien = '', grave = 1) { Object.assign(frase, { tex
 
 function salpicadero(accion: () => { t: string; f: () => void } | null, lado: HTMLElement, hora: () => [string, string, string], tocaRadio: (() => void) | null) {
   const quien = h('span'), barras = h('span', { c: 'barras' }, h('i'), h('i'), h('i'), h('i')), texto = h('p'), lcd = h(tocaRadio ? 'button' : 'div', { c: 'lcd', toca: tocaRadio ?? undefined, di: tocaRadio ? 'Radio. Tocar para buscar emisora' : undefined }, h('b', {}, quien, barras), texto);
-  const hh = h('b'), eu = h('span'), av = h('em'), accionB = h('button', { c: 'boton mano' }), zona = h('div', { c: 'mandos' });
+  const hh = h('b'), eu = h('span'), av = h('em'), accionB = h('button', { c: 'boton mano' });
   const vol = h('div', { c: 'volante', id: 'volante', di: 'Volante: arrastra a los lados' }); vol.innerHTML = '<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="38" fill="none" stroke="#3c474a" stroke-width="9"/><path d="M-36 2H36M0 2V38" stroke="#3c474a" stroke-width="8"/><circle r="11" fill="#c4412f"/></svg>';
   const fre = h('div', { c: 'pedal', id: 'freno', di: 'Freno y marcha atrás' }, h('span', {}, 'Freno')), gas = h('div', { c: 'pedal', id: 'gas', di: 'Acelerador' }, h('span', {}, 'Gas')), rueda = vol.firstElementChild as SVGElement;
-  zona.append(vol, fre, gas);
   let desde: number | null = null;
-  vol.onpointerdown = (x) => { vol.setPointerCapture(x.pointerId); desde = x.clientX; son.arranca(); };
+  vol.onpointerdown = (x) => { vol.setPointerCapture(x.pointerId); desde = aLoAncho(x); son.arranca(); };
   // Zona muerta en el centro y curva suave: cerca del centro se corrige fino; al final, todo.
-  vol.onpointermove = (x) => { if (desde === null) return; const d = tope((x.clientX - desde) / Math.max(46, vol.clientWidth * 0.36), -1, 1), a = Math.max(0, Math.abs(d) - 0.05) / 0.95; mandos.volante = -Math.sign(d) * a ** 1.55; };
+  vol.onpointermove = (x) => { if (desde === null) return; const d = tope((aLoAncho(x) - desde) / 62, -1, 1), a = Math.max(0, Math.abs(d) - 0.05) / 0.95; mandos.volante = -Math.sign(d) * a ** 1.55; };
   vol.onpointerup = vol.onpointercancel = () => { desde = null; mandos.volante = 0; };
-  const pedal = (o: HTMLElement, k: 'gas' | 'freno') => { const pisa = (x: PointerEvent) => { const r = o.getBoundingClientRect(); mandos[k] = 0.45 + 0.55 * entre01(1.25 - ((x.clientY - r.top) / r.height) * 1.25); }; o.onpointerdown = (x) => { o.setPointerCapture(x.pointerId); o.classList.add('si'); pisa(x); son.arranca(); }; o.onpointermove = (x) => { if (o.classList.contains('si')) pisa(x); }; o.onpointerup = o.onpointercancel = () => { o.classList.remove('si'); mandos[k] = 0; }; };
+  const pedal = (o: HTMLElement, k: 'gas' | 'freno') => { const pisa = (x: PointerEvent) => { const r = o.getBoundingClientRect(), baja = girada ? (r.right - x.clientX) / r.width : (x.clientY - r.top) / r.height; mandos[k] = 0.45 + 0.55 * entre01(1.25 - baja * 1.25); }; o.onpointerdown = (x) => { o.setPointerCapture(x.pointerId); o.classList.add('si'); pisa(x); son.arranca(); }; o.onpointermove = (x) => { if (o.classList.contains('si')) pisa(x); }; o.onpointerup = o.onpointercancel = () => { o.classList.remove('si'); mandos[k] = 0; }; };
   pedal(fre, 'freno'); pedal(gas, 'gas');
   let haz: { t: string; f: () => void } | null = null;
   accionB.onpointerdown = (x) => { son.arranca(); if (!haz) { mandos.mano = true; accionB.setPointerCapture(x.pointerId); accionB.classList.add('si'); } }; accionB.onpointerup = accionB.onpointercancel = () => { mandos.mano = false; accionB.classList.remove('si'); };
   accionB.addEventListener('click', () => { if (haz) { son.toque(); haz.f(); } });
   const dial = h('div', { c: 'dial', id: 'dial' }), out = h('output'), num = h('input'); Object.assign(num, { type: 'range', min: '87.5', max: '108', step: '0.1' }); num.setAttribute('aria-label', 'Frecuencia'); num.oninput = () => { if (p) p.emisora = +num.value; frase.texto = ''; siguienteRadio = 1.2; }; dial.append(out, num);
-  const t = h('section', { c: 'tablero' }, h('div', { c: 'arriba' }, lcd, h('div', { c: 'hora' }, hh, eu, av)), h('div', { c: 'medio' }, accionB, lado), zona, dial);
+  const t = h('section', { c: 'tablero' }, h('div', { c: 'arriba' }, lcd, h('div', { c: 'hora' }, hh, eu, av), lado), vol, h('div', { c: 'pedales' }, accionB, fre, gas), dial);
   pinta = () => {
     haz = dialAbierto ? { t: 'Dejar la radio', f: () => { dialAbierto = false; } } : accion(); accionB.textContent = haz?.t ?? 'Freno de mano'; accionB.classList.toggle('rojo', !!haz); accionB.id = haz ? 'accion' : 'mano';
-    zona.hidden = dialAbierto; dial.hidden = !dialAbierto; if (dialAbierto && p) { out.textContent = `${p.emisora.toFixed(1).replace('.', ',')} FM`; if (document.activeElement !== num) num.value = String(p.emisora); }
+    vol.hidden = fre.hidden = gas.hidden = dialAbierto; dial.hidden = !dialAbierto; if (dialAbierto && p) { out.textContent = `${p.emisora.toFixed(1).replace('.', ',')} FM`; if (document.activeElement !== num) num.value = String(p.emisora); }
     [hh.textContent, eu.textContent, av.textContent] = hora(); quien.textContent = frase.texto && frase.quien ? frase.quien : p && tocaRadio ? `${p.emisora.toFixed(1).replace('.', ',')} FM` : ''; texto.textContent = frase.texto.slice(0, Math.floor(frase.va)); texto.scrollTop = 1e4;
     const n = tocaRadio && p ? Math.ceil(capta(p, p.emisora).calidad * 4 - 0.15) : 0; barras.hidden = !tocaRadio; [...barras.children].forEach((b, i) => b.classList.toggle('si', i < n)); rueda.style.transform = `rotate(${-mandos.volante * 110}deg)`;
   };
@@ -96,7 +105,7 @@ function conduce(aviso?: string) {
   if (p.fin) return final(p.fin);
   modo = 'conduce'; suelta(); dialAbierto = false; e.entra(null); e.camara = 'sigue'; guarda(); atras = () => { if (dialAbierto) dialAbierto = false; else papeles(); };
   if (aviso) { dice(aviso); siguienteRadio = 14; }
-  abre(salpicadero(accionAqui, h('button', { c: 'boton', id: 'papeles', toca: papeles }, 'Papeles'), () => [P.reloj(p!.hora), euros(p!.dinero), p!.gasolina < 6 ? (p!.gasolina <= 0 ? 'Sin gasolina' : 'Reserva') : ''], () => { dialAbierto = !dialAbierto; }), 62);
+  abre(salpicadero(accionAqui, h('button', { c: 'boton', id: 'papeles', toca: papeles }, 'Papeles'), () => [P.reloj(p!.hora), euros(p!.dinero), p!.gasolina < 6 ? (p!.gasolina <= 0 ? 'Sin gasolina' : 'Reserva') : ''], () => { dialAbierto = !dialAbierto; }), 100);
   pinta?.();
 }
 const quieta = () => Math.hypot(p!.coche.u, p!.coche.v) < 1.4;
@@ -139,14 +148,16 @@ function papeles() {
       ...q.map((x) => fila(`Dar por perdido: ${SITIOS[x.destino].nombre}`, `Se descuentan ${P.REGLAS.perdido} € por cada bulto que falte.`, '', () => { const v = P.cierra(p!, x.id); conduce(v >= 0 ? `Envío cerrado: ${v} €.` : 'Envío perdido. Lo descuentan.'); })),
       fila(son.mudo ? 'Encender el sonido' : 'Apagar el sonido', '', '', () => { son.mudo = !son.mudo; pide({ t: 'mute', v: son.mudo }); papeles(); }),
       fila('Dejarlo por ahora', 'Se guarda donde estás.', '', titulo))),
-  ], ['Volver al volante', () => conduce()], undefined, 26);
+  ], ['Volver al volante', () => conduce()]);
 }
 function mapa() {
   const l = h('canvas', { c: 'mapa' }), W = 720; l.width = l.height = W; const c = l.getContext('2d')!, f = (v: number) => ((v + 600) / 1200) * W;
   c.lineCap = 'round'; c.strokeStyle = '#8d8068'; c.lineWidth = 7; for (const t of m.tramos) if (!t.pista) { c.beginPath(); t.p.forEach((q, i) => (i ? c.lineTo(f(q.x), f(q.z)) : c.moveTo(f(q.x), f(q.z)))); c.stroke(); }
   c.fillStyle = '#b9c8cc'; c.beginPath(); c.arc(f(-26), f(268), 60, 0, 7); c.fill(); c.fillStyle = '#4a5b60'; c.font = '700 24px "Courier Prime"'; c.textAlign = 'center'; c.fillText('lago', f(-26), f(268) + 8);
   c.font = '700 27px "Courier Prime"'; for (const k of CLAVES) { if (k === 'bunker') continue; const s = SITIOS[k], x = f(s.x), y = f(s.z); c.fillStyle = '#c4412f'; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); const n = s.nombre.replace(/^(La|El) /, ''), w = c.measureText(n).width / 2 + 8, tx = tope(x, w, W - w), ty = y + (k === 'casa' || k === 'puerto' || k === 'tienda' ? 36 : -18); c.fillStyle = '#f6f0e1cc'; c.fillRect(tx - w + 4, ty - 22, w * 2 - 8, 28); c.fillStyle = '#2a2623'; c.fillText(n, tx, ty); }
-  hoja('El valle', [l, parr('El norte está arriba. Lo dibujó alguien que ya no reparte.')], ['Volver al volante', () => conduce()], ['Papeles', papeles], 20);
+  // El plano es cuadrado y ocupa el sitio de la escena, de arriba abajo; a la izquierda queda margen para la muesca.
+  const c0 = document.body, lado = c0.clientHeight; l.style.width = `${lado}px`;
+  hoja('El valle', [parr('El norte está arriba. Lo dibujó alguien que ya no reparte.')], ['Volver al volante', () => conduce()], ['Papeles', papeles], Math.min(57, ((lado + 48) / c0.clientWidth) * 100)); raiz.append(h('div', { c: 'plano' }, l));
 }
 
 // ——— La Cooperativa ———
@@ -169,14 +180,14 @@ function carga() {
   // La furgoneta está en el patio.
   const cola = P.enMuelle(p!), b: Bulto | undefined = cola[0], peso = p!.carga.reduce((s, x) => s + x.kg, 0), arriba = p!.carga.some((x) => x.piso > 0);
   if (!p!.carga.length) quitando = false;
-  const casillas = [0, 1, 2, 3, 4, 5].map((i) => { const pila = pilaDe(p!.carga, i), kg = pila.reduce((s, x) => s + x.kg, 0), no = quitando ? !pila.length : !b || !!pega(p!.carga, i, P.pisos(p!)); return h('button', { c: no ? 'no' : '', di: `Hueco ${i + 1}: ${pila.length} bultos`, toca: () => {
+  const casillas = [0, 1, 2, 3, 4, 5].map((i) => { const pila = pilaDe(p!.carga, i), kg = pila.reduce((s, x) => s + x.kg, 0), no = quitando ? !pila.length : !b || !!pega(p!.carga, i, P.pisos(p!)); const o = h('button', { c: no ? 'no' : '', di: `Hueco ${i + 1}: ${pila.length} bultos`, toca: () => {
     if (quitando) { const x = P.descarga(p!, i); aviso = x ? '' : 'Eso no se deja aquí.'; if (x) son.caja(x.kg); } else if (b) { aviso = pega(p!.carga, i, P.pisos(p!)) ?? ''; if (P.carga(p!, b, i)) son.caja(b.kg); else son.mal(); }
     carga();
-  } }, pila.length ? `${'▪'.repeat(pila.length)} ${kg} kg` : 'libre'); });
+  } }, pila.length ? `${'▪'.repeat(pila.length)} ${kg} kg` : 'libre'); o.style.gridArea = `${1 + (i % 2)} / ${3 - (i >> 1)}`; return o; });
   const de = b && p!.pedidos.find((q) => q.id === b.pedido), sale = () => { aviso = ''; quitando = false; conduce(primera() ?? (arriba ? 'Llevas cajas en alto. En las curvas lo vas a notar antes tú que ellas.' : undefined)); };
-  hoja(quitando ? 'Quitar de la caja' : b ? `${CLASES[b.clase].nombre}, ${b.kg} kg` : 'Todo cargado', [parr(aviso || (quitando ? 'Toca un hueco para bajar lo de arriba.' : b ? `Para ${SITIOS[de!.destino].nombre}. Quedan ${cola.length}. ¿Dónde va?` : `Llevas ${peso} kg. Lo pesado, abajo y contra la cabina, da menos sustos.`)), h('div', { c: 'cabina' }, 'cabina'), h('div', { c: 'caja' }, ...casillas),
+  hoja(quitando ? 'Quitar de la caja' : b ? `${CLASES[b.clase].nombre}, ${b.kg} kg` : 'Todo cargado', [parr(aviso || (quitando ? 'Toca un hueco para bajar lo de arriba.' : b ? `Para ${SITIOS[de!.destino].nombre}. Quedan ${cola.length}. ¿Dónde va?` : `Llevas ${peso} kg. Lo pesado, abajo y contra la cabina, da menos sustos.`)), h('div', { c: 'caja' }, ...casillas, h('div', { c: 'cabina' }, h('span', {}, 'cabina'))),
     p!.carga.length ? h('button', { c: 'otro', toca: () => { quitando = !quitando; aviso = ''; carga(); } }, quitando ? 'Seguir cargando' : 'Quitar algún bulto') : null,
-  ], [b ? 'Salir sin el resto' : 'Salir a la carretera', sale], ['Volver al mostrador', () => { aviso = ''; quitando = false; mostrador(); }], 32);
+  ], [b ? 'Salir sin el resto' : 'Salir a la carretera', sale], ['Volver al mostrador', () => { aviso = ''; quitando = false; mostrador(); }], 38);
 }
 
 // ——— Casa Remedios ———
@@ -225,7 +236,7 @@ function pesca(vuelve: () => void) {
 function puerta(puestas: number[] = []) {
   if (p!.abierto) return bunker();
   const oye = p!.oidas.map((o, i) => (o ? p!.codigo[i] : '·')).join(' ');
-  hoja('Puerta sin nombre', [parr('Hormigón, nieve y un teclado con luz. Detrás zumba algo.'), h('div', { c: 'cifras' }, [0, 1, 2].map((i) => puestas[i] ?? '_').join('')), h('div', { c: 'teclas' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => h('button', { toca: () => { const q = [...puestas, n]; if (q.length < 3) return puerta(q); if (q.every((v, i) => v === p!.codigo[i])) { p!.abierto = true; son.puerta(); son.raro(); return bunker(); } son.mal(); puerta(); } }, `${n}`))), p!.oidas.some(Boolean) ? parr(`Lo que has oído en la 103,7: ${oye}`) : parr('Tres cifras. Alguien las tiene que estar diciendo en alguna parte.')], ['Volver a la furgoneta', () => conduce()], undefined, 30);
+  hoja('Puerta sin nombre', [parr('Hormigón, nieve y un teclado con luz. Detrás zumba algo.'), h('div', { c: 'cifras' }, [0, 1, 2].map((i) => puestas[i] ?? '_').join('')), h('div', { c: 'teclas' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => h('button', { toca: () => { const q = [...puestas, n]; if (q.length < 3) return puerta(q); if (q.every((v, i) => v === p!.codigo[i])) { p!.abierto = true; son.puerta(); son.raro(); return bunker(); } son.mal(); puerta(); } }, `${n}`))), p!.oidas.some(Boolean) ? parr(`Lo que has oído en la 103,7: ${oye}`) : parr('Tres cifras. Alguien las tiene que estar diciendo en alguna parte.')], ['Volver a la furgoneta', () => conduce()], undefined);
 }
 function bunker() { e.entra('bunker'); hoja('Dentro', [parr(TEXTOS.bunker), fila('Sentarte al micrófono', 'Alguien tiene que leer la lista.', '', () => final('relevo')), fila('Bajar la palanca', 'Y que se calle.', '', () => final('silencio'))], ['Salir y cerrar', () => conduce('No has tocado nada. La radio lo sabe.')]); }
 function barrera() {
@@ -246,7 +257,7 @@ function crono(k: ClavePrueba) {
   carrera = corre(m, k); const q = carrera.puertas[0], lejos = 16; cocheCrono = cocheEn(q.x - Math.sin(q.giro) * lejos, q.z - Math.cos(q.giro) * lejos, q.giro);
   if (k !== 'lago') { const v = viaCerca(m, cocheCrono.x, cocheCrono.z); cocheCrono.x = v.x; cocheCrono.z = v.z; }
   modo = 'crono'; suelta(); dialAbierto = false; e.entra(null); e.camara = 'sigue'; e.salto(); e.ponPuertas(carrera.puertas); e.enciendePuertas(0); atras = pruebasSale; frase.texto = ''; dice('El reloj empieza en la primera puerta.', PRUEBAS[k].nombre);
-  abre(salpicadero(() => null, boton('Dejarlo', pruebasSale), () => [seg(carrera!.t), carrera!.derrape > 0 ? `−${seg(carrera!.derrape)}` : '', `${carrera!.va} de ${carrera!.puertas.length}`], null), 62);
+  abre(salpicadero(() => null, boton('Dejarlo', pruebasSale), () => [seg(carrera!.t), carrera!.derrape > 0 ? `−${seg(carrera!.derrape)}` : '', `${carrera!.va} de ${carrera!.puertas.length}`], null), 100);
 }
 const pruebasSale = () => { carrera = null; e.ponPuertas(null); pruebas(); };
 function acabaCrono() {
@@ -340,15 +351,18 @@ const portadaCoche = cocheEn(8, 1, 1.9);
 let arrancado = false;
 async function arranca(x: Hola) {
   if (arrancado) return; arrancado = true;
-  document.documentElement.style.setProperty('--abajo', `${x.bottom ?? 0}px`); son.mudo = !!x.muted; p = P.lee(x.save); try { marcas = JSON.parse(x.marks ?? '{}') ?? {}; } catch { marcas = {}; }
+  son.mudo = !!x.muted; p = P.lee(x.save); try { marcas = JSON.parse(x.marks ?? '{}') ?? {}; } catch { marcas = {}; }
   // Los carteles se pintan con la letra ya cargada.
   await Promise.all([document.fonts.load('900 40px Overpass'), document.fonts.load('700 27px "Courier Prime"')]).catch(() => null);
-  e = new Escena(lienzo, m); addEventListener('resize', () => e.tamano()); titulo(); requestAnimationFrame(cuadro);
+  e = new Escena(lienzo, m); addEventListener('resize', () => { encaja(); e.tamano(); }); titulo(); requestAnimationFrame(cuadro);
 }
 document.addEventListener('visibilitychange', () => { pausado = document.hidden; son.pausa(pausado); if (pausado) { suelta(); guarda(); } });
 window.cencelladaStart = (x) => void arranca(x);
 /** Lo que usan la app (volver atrás y guardar) y las pruebas de pantalla (mirar y colocar la partida). */
 window.cencellada = {
+  /** Lo que tapan la muesca y los bordes del móvil: izquierda, derecha y abajo. */
+  bordes: (iz: number, de: number, ab: number) => { [['--iz', iz], ['--de', de], ['--abajo', ab]].forEach(([k, v]) => document.body.style.setProperty(k as string, `${v}px`)); },
   back: () => { atras?.(); return true; }, keep: () => { guarda(); }, get p() { return p; }, set p(x) { p = x; }, get modo() { return modo; }, get carrera() { return carrera; }, conduce, casa, tienda, refugio, papeles, bunker, puerta, taller, barrera, mostrador, final, mapa, ocurre, mandos, get e() { return e; }, get coche() { return carrera ? cocheCrono : p?.coche; }, emisoras: EMISORAS,
 };
+encaja();
 if (enMovil) pide({ t: 'ready' }); else void arranca(deCasa());

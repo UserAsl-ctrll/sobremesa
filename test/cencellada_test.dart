@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,7 +23,7 @@ void main() {
     Visor.pon();
   });
 
-  Future<Memoria> entra(WidgetTester t, {Size tam = const Size(360, 740), String? partida}) async {
+  Future<Memoria> entra(WidgetTester t, {Size tam = const Size(740, 360), String? partida}) async {
     if (partida != null) SharedPreferences.setMockInitialValues({'cencellada:a_medias': partida});
     t.view.physicalSize = tam;
     t.view.devicePixelRatio = 1;
@@ -43,10 +44,11 @@ void main() {
     Visor.ultimo.dice('{"t":"ready"}');
     await t.pump();
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    final x = Visor.ultimo.hecho.single, o = jsonDecode(x.substring('cencelladaStart('.length, x.length - 1)) as Map;
+    final x = Visor.ultimo.hecho.first, o = jsonDecode(x.substring('cencelladaStart('.length, x.length - 1)) as Map;
     expect(o['save'], '{"v":1,"x":"con \\"comillas\\""}');
     expect(o['marks'], null);
     expect(o['muted'], false);
+    expect(Visor.ultimo.hecho.last, 'cencellada.bordes(0.0, 0.0, 0.0)');
     Visor.ultimo.dice(jsonEncode({'t': 'save', 's': 'nueva', 'day': 6}));
     expect(m.aMedias('cencellada'), 'nueva');
     expect(m.numero('cencellada_dia', 0), 6);
@@ -73,6 +75,25 @@ void main() {
     expect(find.byType(CencelladaPantalla), findsNothing);
   });
 
+  testWidgets('pone el móvil en horizontal, avisa de la muesca y al salir lo deja en vertical', (t) async {
+    final giros = <Object?>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (x) async {
+      if (x.method == 'SystemChrome.setPreferredOrientations') giros.add(x.arguments);
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await entra(t);
+    expect(giros.last, ['DeviceOrientation.landscapeLeft', 'DeviceOrientation.landscapeRight']);
+    Visor.ultimo.dice('{"t":"ready"}');
+    await t.pump();
+    t.view.viewPadding = const FakeViewPadding(left: 44, bottom: 21);
+    await t.pump();
+    expect(Visor.ultimo.hecho.last, 'cencellada.bordes(44.0, 0.0, 21.0)');
+    Visor.ultimo.dice('{"t":"exit"}');
+    await t.pumpAndSettle();
+    expect(giros.last, ['DeviceOrientation.portraitUp']);
+  });
+
   testWidgets('al dejar la app en segundo plano, guarda', (t) async {
     await entra(t);
     Visor.ultimo.dice('{"t":"ready"}');
@@ -82,7 +103,7 @@ void main() {
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
 
-  for (final tam in const [Size(320, 568), Size(360, 740)]) {
+  for (final tam in const [Size(568, 320), Size(740, 360)]) {
     testWidgets('si la página no contesta, lo cuenta y se puede reintentar o volver, $tam', (t) async {
       await entra(t, tam: tam);
       await t.pump(const Duration(seconds: 13));

@@ -7,7 +7,7 @@ npm install
 npm run dev        # http://localhost:5174, se rehace al guardar. Flechas o WASD, espacio para el freno de mano
 npm run build      # la página que lleva la app: hay que ejecutarlo antes de compilarla
 npm test           # reglas y física, con un piloto que lleva la caja llena a cada sitio
-npm run pantalla   # todas las pantallas a cuatro tamaños y un envío entero. FOTOS=carpeta guarda las fotos
+npm run pantalla   # todas las pantallas en horizontal, a cinco tamaños, y un envío entero. FOTOS=carpeta guarda las fotos
 npm run turnos -- 6 11   # cuánto se gana al día: 6 partidas a 11 m/s
 ```
 
@@ -29,6 +29,7 @@ npm run turnos -- 6 11   # cuánto se gana al día: 6 partidas a 11 m/s
 
 ## Cómo está hecho
 
+- Se juega siempre en horizontal. `encaja()`, en `src/main.ts`, da la medida: si el móvil está de pie y no gira, tumba la página; en un ordenador, la encaja en una ventana apaisada. `abre(pantalla, ancho)` reparte: la escena a la izquierda y el papel a la derecha, o la escena entera con los mandos encima.
 - `src/nucleo/` no sabe nada de pantallas: paso fijo de 1/120 s y azar con semilla. Con lo mismo sale siempre lo mismo.
 - `src/vista/` dibuja con three.js y un solo material, a unos 330 puntos de lado corto. Ni modelos ni sonidos vienen de archivos: se hacen por código.
 - La partida entera es un objeto que se guarda como texto. No hace falta base de datos. Si cambia su forma, sube `v` y convierte la anterior en `lee`.
