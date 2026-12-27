@@ -15,6 +15,8 @@ export interface Open {
   seed: number;
   tries: number;
   tip: boolean;
+  /** Lo que ya se ha medido. */
+  med?: string[];
   /** El edificio parado, o 0 si es un problema de práctica. */
   lot: number;
   day: number;
@@ -63,6 +65,8 @@ export interface Mark {
   /** Las fichas que explican lo que ha fallado, para poder ir a leerlas. */
   cards: string[];
   parts: Part[];
+  /** La cuenta hecha con lo que se ha elegido, paso a paso. */
+  pasos: string[];
 }
 const n2 = (v: number, unit: string) => `${String(tidy(v)).replace('.', ',')} ${unit}`.trim();
 
@@ -73,23 +77,51 @@ const isNamed = (g: Goal): g is Extract<Goal, { unit: string }> => 'unit' in g;
 /** Cuánto cabe: o un número fijo, o lo que dé la pieza que haya elegido el jugador, como la capacidad de un banco de baterías. */
 const limit = (g: Extract<Goal, { k: 'e' }>, pick: Record<string, number>): number => (g.room ? (pick[g.room.slot] ?? 0) * g.room.k : g.max ?? 0);
 
+/** Monta lo elegido y lo resuelve, en reposo o paso a paso en el tiempo, con el aire que haga ese día. */
+export const mount = (cs: Case, pick: Record<string, number>): Run => {
+  const parts = cs.wire(pick), amb = cs.amb ?? 25;
+  return cs.sim ? overTime(parts, cs.sim.dt, cs.sim.steps, amb, cs.sim.change) : solve(parts, amb);
+};
+/** Lo que marca el aparato en un punto, antes de tocar nada. */
+export function probe(cs: Case, id: string): string {
+  const q = cs.mide?.puntos.find((k) => k.id === id);
+  if (!q) return '';
+  return n2(q.val ?? measure(solve(cs.mide!.antes(), cs.amb ?? 25), q.part!, q.read!), q.unit);
+}
+/** La cuenta del calor de cada pieza que se calienta o se quema, con sus números: es lo que hay que aprender a hacer. */
+function heat(parts: Part[], run: Run, amb: number): string[] {
+  const out: string[] = [], n = (v: number) => n2(v, '');
+  for (const p of parts) {
+    const f = run.flow[p.id], quema = run.fault.some((q) => q.part === p.id && q.unit === 'W');
+    if (!f || (f.t === undefined && !quema)) continue;
+    const i = Math.abs(f.i), w = Math.abs(f.p);
+    if (p.kind === 'reg') {
+      const vo = run.node[p.b], sale = vo * i;
+      out.push(p.eff ? `Calor: entran ${n(sale + w)} W y salen ${n(sale)} W, así que se quedan ${n(w)} W` : `Calor: (${n(run.node[p.a])} − ${n(vo)}) V × ${n(i)} A = ${n(w)} W`);
+      out.push(`Rinde un ${Math.round((100 * sale) / Math.max(1e-9, sale + w))} %: lo demás se va en calor`);
+    } else out.push(`Calor: ${n(Math.abs(f.v))} V × ${n(i)} A = ${n(w)} W`);
+    if (f.t !== undefined) out.push(`Temperatura: ${n(amb)} °C del aire + ${n(w)} W × ${n(p.rth!)} °C/W = ${n(f.t)} °C${p.tjmax ? `, y aguanta ${n(p.tjmax)}` : ''}`);
+  }
+  return out;
+}
+
 /** Corrige un intento. No admite respuestas a medias ni aproximadas: o están los datos y salen los números, o no. */
 export function grade(cs: Case, pick: Record<string, number>): Mark {
   const miss = cs.slots.filter((s) => !Number.isFinite(pick[s.id]));
-  if (miss.length) return { status: 'falta', why: miss.map((s) => `Falta por decidir: ${s.name.toLowerCase()}`), run: null, ctrl: null, cards: [], parts: [] };
+  if (miss.length) return { status: 'falta', why: [`Especificación incompleta. Falta: ${miss.map((s) => s.name[0].toLowerCase() + s.name.slice(1)).join(', ')}`], run: null, ctrl: null, cards: [], parts: [], pasos: [] };
 
   // Tres maneras de mirarlo: un lazo de control, un circuito paso a paso en el tiempo, o un circuito en reposo.
   const sums = cs.calc?.(pick) ?? null;
   const ctrl = cs.ctrl ? control(cs.ctrl.loop(pick), cs.ctrl.gains(pick)) : null;
   const parts = ctrl || sums ? [] : cs.wire(pick);
-  const run = ctrl || sums ? null : cs.sim ? overTime(parts, cs.sim.dt, cs.sim.steps, 25, cs.sim.change) : solve(parts);
+  const run = ctrl || sums ? null : mount(cs, pick), mas = cs.mas?.(pick) ?? {};
   const read = (part: string, k: string, h = 0) => (sums ? sums[k] ?? 0 : ctrl ? measureCtrl(ctrl, k) : measure(run!, part, k, h));
   const why: string[] = [];
   for (const f of run?.fault ?? []) why.push(`${f.text}: ${n2(f.got, f.unit)}, y el límite son ${n2(f.limit, f.unit)}`);
 
   for (const g of cs.goals) {
     if (isNamed(g)) {
-      const got = read('', g.k);
+      const got = mas[g.k] ?? read('', g.k);
       const bad = (g.max !== undefined && got > g.max * 1.001) || (g.min !== undefined && got < g.min * 0.999);
       if (bad) why.push(`${g.name}: ${Number.isFinite(got) ? n2(got, g.unit) : 'no llega a estabilizarse'}`);
       continue;
@@ -111,7 +143,8 @@ export function grade(cs: Case, pick: Record<string, number>): Mark {
   }
   // Lo que se ha quemado sabe qué ficha lo explica: así, de un fallo se va derecho a lo que hay que leer.
   const cards = [...new Set((run?.fault ?? []).map((f) => f.card).filter((k) => k in CARD && k !== cs.card))];
-  return { status: why.length ? 'mal' : 'bien', why, run, ctrl, cards, parts };
+  const pasos = [...(cs.pasos?.(pick) ?? []), ...(run ? heat(parts, run, cs.amb ?? 25) : [])];
+  return { status: why.length ? 'mal' : 'bien', why, run, ctrl, cards, parts, pasos };
 }
 
 // ---------------------------------------------------------------- Lo que pasa en la ciudad
@@ -137,11 +170,14 @@ export function breakdown(c: City) {
   lab.open.push({ trial, seed: Math.floor(next(c) * 9999), tries: 0, tip: false, lot: lot.id, day });
   say(c, `${BREAKS[lot.kind]}. Te toca a ti`, 'bad', lot);
 }
-/** Un problema para practicar, sin que nada se haya roto. Vuelve antes lo que más se falla. */
-export function practice(c: City): Open {
+/** Pone el aparato en un punto. Lo medido se queda apuntado. */
+export function meter(o: Open, id: string) { if (!o.med?.includes(id)) (o.med ??= []).push(id); }
+/** Un problema para practicar, sin que nada se haya roto. Vuelve antes lo que más se falla, salvo que se pida uno de un concepto. */
+export function practice(c: City, card = ''): Open {
   const lab = c.lab, weak = CARDS.filter((k) => (lab.flop[k] ?? 0) > (lab.got[k] ?? 0) && CARD[k].lv <= level(lab, CARD[k].field));
   const from = weak.length && next(c) < 0.6 ? Object.keys(TRIAL).filter((t) => weak.includes(TRIAL[t].card) && !lab.seen.includes(t)) : [];
-  const trial = from.length ? from[Math.floor(next(c) * from.length)] : pickTrial(c.tick + lab.seen.length, levels(lab), lab.seen);
+  const asked = Object.keys(TRIAL).filter((t) => TRIAL[t].card === card);
+  const trial = asked.length ? asked[Math.floor(next(c) * asked.length)] : from.length ? from[Math.floor(next(c) * from.length)] : pickTrial(c.tick + lab.seen.length, levels(lab), lab.seen);
   const o: Open = { trial, seed: Math.floor(next(c) * 9999), tries: 0, tip: false, lot: 0, day: dayOf(c) };
   lab.open.push(o);
   return o;

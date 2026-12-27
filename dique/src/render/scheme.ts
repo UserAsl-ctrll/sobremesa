@@ -6,7 +6,7 @@
 import type { Part } from '../town/circuit.ts';
 
 /** Qué pieza del taller es cada cosa del esquema, para poder tocarla y leer qué es. */
-const TALLER: Partial<Record<Part['kind'], string>> = { res: 'resistencia', fuse: 'fusible', diode: 'diodo', led: 'led', mosfet: 'mosfet', switch: 'rele', cap: 'electrolitico', ind: 'bobina', panel: 'celula', battery: 'celda', src: 'celda' };
+const TALLER: Partial<Record<Part['kind'], string>> = { res: 'resistencia', fuse: 'fusible', diode: 'diodo', led: 'led', mosfet: 'mosfet', switch: 'rele', cap: 'electrolitico', ind: 'bobina', panel: 'celula', battery: 'celda', src: 'celda', reg: 'regulador' };
 
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const num = (n: number, d = 2) => {
@@ -20,11 +20,12 @@ const amps = (i: number) => (!i ? NADA : i < 1 ? `${num(i * 1000, 0)} mA` : `${n
 
 /** Cómo se llama cada pieza en el dibujo, y qué pone debajo. */
 function label(p: Part): [string, string] {
-  const name: Record<string, string> = { src: 'Fuente', battery: 'Batería', panel: 'Placa', res: 'Resistencia', load: 'Carga', wire: 'Cable', fuse: 'Fusible', switch: 'Interruptor', diode: 'Diodo', led: 'LED', mosfet: 'MOSFET', cap: 'Condensador', ind: 'Bobina' };
-  const mine: Record<string, string> = { bomba: 'Bomba', taller: 'Taller', linea: 'Línea', luces: 'Luces', casa: 'Casa', calentador: 'Estufa', carga: 'Carga', sol: 'Placa', bat: 'Batería', bob: 'Bobina', rb: 'Su resistencia', fuga: 'Fuga', pulso: 'Sensor', radio: 'Radio', lineal: 'Regulador', alta: 'Arriba', baja: 'Abajo', empalme: 'Empalme', medidor: 'Multímetro', f: 'Fusible', s: 'Interruptor', m: 'MOSFET', c: 'Condensador', d: 'Diodo', r: 'Resistencia', a: 'Primer tramo', b: 'Segundo tramo' };
+  const name: Record<string, string> = { src: 'Fuente', battery: 'Batería', panel: 'Placa', res: 'Resistencia', load: 'Carga', wire: 'Cable', fuse: 'Fusible', switch: 'Interruptor', diode: 'Diodo', led: 'LED', mosfet: 'MOSFET', cap: 'Condensador', ind: 'Bobina', reg: 'Regulador' };
+  const mine: Record<string, string> = { bomba: 'Bomba', taller: 'Taller', linea: 'Línea', luces: 'Luces', casa: 'Casa', calentador: 'Estufa', carga: 'Carga', sol: 'Placa', bat: 'Batería', bob: 'Bobina', rb: 'Su resistencia', fuga: 'Fuga', pulso: 'Sensor', alta: 'Arriba', baja: 'Abajo', empalme: 'Empalme', medidor: 'Multímetro', f: 'Fusible', s: 'Interruptor', m: 'MOSFET', c: 'Condensador', d: 'Diodo', r: 'Resistencia', a: 'Primer tramo', b: 'Segundo tramo' };
   const top = mine[p.id] ?? (p.id.startsWith('luz') ? 'Lámpara' : name[p.kind] ?? p.kind);
   if (p.kind === 'src' || p.kind === 'battery') return [top, `${num(p.v ?? 0, 1)} V`];
   if (p.kind === 'panel') return [top, `${num(p.isc ?? 0, 1)} A · ${num(p.voc ?? 0, 1)} V`];
+  if (p.kind === 'reg') return [top, p.name ?? `${num(p.v ?? 5, 1)} V`];
   if (p.kind === 'fuse') return [top, amps(p.imax ?? 0)];
   if (p.kind === 'load') return [top, p.w ? `${num(p.w, 0)} W` : NADA];
   if (p.kind === 'cap') return [top, p.cap ? `${num(p.cap * 1e6, 2)} µF` : NADA];
@@ -41,6 +42,7 @@ function symbol(p: Part): string {
   if (k === 'res' || k === 'load' || k === 'wire') return '<path d="M0 11h7l2-6 4 12 4-12 4 12 4-12 2 6h9"/>';
   if (k === 'src' || k === 'battery') return '<path d="M0 11h12M12 3v16M18 6v10M18 11h22"/>';
   if (k === 'panel') return '<path d="M0 11h8M32 11h8"/><rect x="8" y="3" width="24" height="16"/><path d="M14 3l-4 16M20 3l-4 16M26 3l-4 16"/>';
+  if (k === 'reg') return '<path d="M0 11h8M32 11h8M20 19v5"/><rect x="8" y="3" width="24" height="16"/>';
   if (k === 'fuse') return '<path d="M0 11h8M32 11h8M8 11h24"/><rect x="8" y="5" width="24" height="12"/>';
   if (k === 'switch' || k === 'mosfet') return `<path d="M0 11h12M28 11h12"/><circle cx="12" cy="11" r="1.6"/><circle cx="28" cy="11" r="1.6"/><path d="M12 11L${p.on === false ? '27 3' : '28 8'}"/>${k === 'mosfet' ? '<path d="M20 14v6"/>' : ''}`;
   if (k === 'diode' || k === 'led') return `<path d="M0 11h13M27 11h13"/><path d="M13 4v14l14-7z"/><path d="M27 4v14"/>${k === 'led' ? '<path d="M22 2l4-4M27 4l4-4"/>' : ''}`;

@@ -5,7 +5,7 @@
  */
 
 /** Lo que puede haber en un circuito. `src` es una fuente cualquiera; `battery` y `panel` traen además su propia forma de dar corriente. */
-export type Kind = 'src' | 'battery' | 'panel' | 'res' | 'load' | 'wire' | 'fuse' | 'switch' | 'diode' | 'led' | 'mosfet' | 'cap' | 'ind';
+export type Kind = 'src' | 'battery' | 'panel' | 'res' | 'load' | 'wire' | 'fuse' | 'switch' | 'diode' | 'led' | 'mosfet' | 'cap' | 'ind' | 'reg';
 
 /** Una pieza entre dos nodos. La corriente que se calcula es la que va de `a` a `b`. */
 export interface Part {
@@ -18,6 +18,11 @@ export interface Part {
   v?: number;
   /** Resistencia propia en ohmios. En una fuente, la interna; en un cable, la del cobre; en un MOSFET abierto, su Rds(on). */
   r?: number;
+  /** Un regulador deja `v` voltios en `b` sacándolos de `a`. Con `eff` es conmutado y rinde eso; sin ella es lineal y quema lo que sobra. `drop` es lo que necesita de más en la entrada. */
+  eff?: number;
+  drop?: number;
+  /** Lo que pone en la cápsula, para el dibujo. */
+  name?: string;
   /** Una carga se describe por lo que consume a su tensión nominal: `w` vatios a `vn` voltios. */
   w?: number;
   vn?: number;
@@ -107,6 +112,12 @@ const res = (p: Part): number => {
   return p.r ?? ON;
 };
 
+/** Lo que hace un regulador con las tensiones que hay: lo que deja a la salida, lo que entrega y lo que pide a la entrada. */
+function regula(p: Part, node: number[]): { set: number; out: number; in: number } {
+  const vin = Math.max(0, node[p.a]), set = Math.max(0, Math.min(p.v ?? 5, vin - (p.drop ?? 2))), out = Math.max(0, (set - node[p.b]) / (p.r ?? 0.001));
+  return { set, out, in: p.eff ? (node[p.b] * out) / (p.eff * Math.max(0.1, vin)) : out };
+}
+
 /** Resuelve A·x = b por eliminación con pivote. Devuelve null si el sistema no tiene una sola solución. */
 function gauss(A: number[][], b: number[]): number[] | null {
   const n = b.length;
@@ -152,6 +163,12 @@ export function solve(parts: Part[], amb = 25, step?: Step): Run {
     for (const p of parts) {
       if (open.has(p.id)) continue;
       if (p.kind === 'src' || p.kind === 'battery') { const g = 1 / (p.r ?? 0.05); link(p.a, p.b, g); feed(p.a, p.b, (p.v ?? 0) * g); continue; }
+      if (p.kind === 'reg') {
+        // Hacia la salida es una fuente; hacia la entrada, algo que pide la corriente que haga falta. En cada pasada se ajusta a lo que sale.
+        const g = 1 / (p.r ?? 0.001), q = regula(p, node);
+        link(p.b, 0, g); feed(p.b, 0, q.set * g); feed(0, p.a, pass ? q.in : 0);
+        continue;
+      }
       if (p.kind === 'panel') {
         // Un panel sigue su curva, que no es una recta: en cada pasada se cambia por la recta que la toca donde está, y así converge en unas pocas.
         // La recta se toma siempre dentro de la curva: fuera de ella la exponencial se dispara y el cálculo no vuelve.
@@ -196,6 +213,12 @@ export function solve(parts: Part[], amb = 25, step?: Step): Run {
       let i = 0;
       if (open.has(p.id)) i = 0;
       else if (p.kind === 'src' || p.kind === 'battery') i = ((p.v ?? 0) - v) / (p.r ?? 0.05);
+      else if (p.kind === 'reg') {
+        // Lo que se queda dentro es lo que entra menos lo que sale, y eso es calor.
+        const q = regula(p, node), calor = Math.max(0, node[p.a] * q.in - node[p.b] * q.out);
+        flow[p.id] = { v, i: q.out, p: calor, ...(p.rth ? { t: amb + calor * p.rth } : {}) };
+        continue;
+      }
       else if (p.kind === 'panel') i = panel(p.voc ?? 22, p.isc ?? 5, Math.max(0, v), p.nvt);
       else if (p.kind === 'diode' || p.kind === 'led') i = v > (p.vf ?? 0.7) - 0.05 ? (v - (p.vf ?? 0.7)) / (p.r ?? 2) : 0;
       else if (step && p.kind === 'cap') i = ((v - (step.was[p.id] ?? 0)) * (p.cap ?? 1e-6)) / step.dt;
@@ -224,7 +247,7 @@ export function solve(parts: Part[], amb = 25, step?: Step): Run {
     if (p.imax && i > p.imax * 1.001) fault.push({ part: p.id, text: p.kind === 'wire' ? 'Pasa más corriente de la que aguanta el cable: se calienta' : 'Pasa más corriente de la que aguanta', got: i, limit: p.imax, unit: 'A', card: p.kind === 'wire' ? 'cable' : 'potencia', fatal: true });
     if (p.pmax && Math.abs(f.p) > p.pmax * 1.001) fault.push({ part: p.id, text: 'Disipa más potencia de la que aguanta y se quema', got: Math.abs(f.p), limit: p.pmax, unit: 'W', card: 'potencia', fatal: true });
     if (p.vmax && Math.abs(f.v) > p.vmax * 1.001) fault.push({ part: p.id, text: 'Le llega más tensión de la que aguanta', got: Math.abs(f.v), limit: p.vmax, unit: 'V', card: 'ohm', fatal: true });
-    if (p.tjmax && f.t && f.t > p.tjmax * 1.001) fault.push({ part: p.id, text: 'La unión pasa de su temperatura máxima: hace falta disipador', got: f.t, limit: p.tjmax, unit: '°C', card: 'termica', fatal: true });
+    if (p.tjmax && f.t && f.t > p.tjmax * 1.001) fault.push({ part: p.id, text: p.kind === 'reg' ? 'El chip pasa de su temperatura máxima: se corta para protegerse, vuelve, se corta otra vez, y así hasta que muere' : 'La unión pasa de su temperatura máxima: hace falta disipador', got: f.t, limit: p.tjmax, unit: '°C', card: 'termica', fatal: true });
   }
   return { node, flow, fault, ok: !fault.some((q) => q.fatal) };
 }

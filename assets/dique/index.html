@@ -133,6 +133,13 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 #town .laminas { display: grid; gap: 26px; }
 #town .laminas figure { margin: 0; }
 #town .laminas figcaption { font-size: 16px; font-weight: 700; line-height: 1.35; padding-top: 8px; }
+#town .opts.medir button { flex: 1 1 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; font-weight: 500; line-height: 1.25; }
+#town .opts.medir b { flex: none; font-weight: 800; }
+#town .opts.medir button:not(.on) b { text-decoration: underline; }
+#town .hoja { list-style: none; padding: 0; margin: 0; }
+#town .hoja li { font-size: 14px; line-height: 1.4; padding: 7px 10px; margin-bottom: 6px; background: #fffaf0; border-radius: 8px; }
+#town .paper h3 { font-size: 16px; font-weight: 800; margin-top: 12px; }
+#town .paper .pasos { margin: 6px 0 4px; }
 #town .piezas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #town .piezas button { display: block; width: 100%; padding: 4px 4px 2px; background: #fffaf0; min-height: 76px; }
 #town .piezas button span { display: block; font-size: 13px; font-weight: 700; line-height: 1.2; padding: 2px 0 1px; }
@@ -401,6 +408,11 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     if (p.kind === "ind") return (_c = p.r) != null ? _c : ON;
     return (_d = p.r) != null ? _d : ON;
   };
+  function regula(p, node) {
+    var _a2, _b2, _c;
+    const vin = Math.max(0, node[p.a]), set = Math.max(0, Math.min((_a2 = p.v) != null ? _a2 : 5, vin - ((_b2 = p.drop) != null ? _b2 : 2))), out2 = Math.max(0, (set - node[p.b]) / ((_c = p.r) != null ? _c : 1e-3));
+    return { set, out: out2, in: p.eff ? node[p.b] * out2 / (p.eff * Math.max(0.1, vin)) : out2 };
+  }
   function gauss(A, b) {
     const n = b.length;
     for (let k = 0; k < n; k++) {
@@ -425,7 +437,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     return x;
   }
   function solve(parts, amb = 25, step4) {
-    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j;
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k;
     const n = Math.max(0, ...parts.flatMap((p) => [p.a, p.b])) + 1;
     const open3 = /* @__PURE__ */ new Set();
     let node = new Array(n).fill(0);
@@ -453,21 +465,28 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           feed(p.a, p.b, ((_b2 = p.v) != null ? _b2 : 0) * g2);
           continue;
         }
+        if (p.kind === "reg") {
+          const g2 = 1 / ((_c = p.r) != null ? _c : 1e-3), q = regula(p, node);
+          link2(p.b, 0, g2);
+          feed(p.b, 0, q.set * g2);
+          feed(0, p.a, pass ? q.in : 0);
+          continue;
+        }
         if (p.kind === "panel") {
-          const voc = (_c = p.voc) != null ? _c : 22, isc = (_d = p.isc) != null ? _d : 5, nvt = (_e = p.nvt) != null ? _e : 1.8, v2 = Math.max(0, Math.min(voc, node[p.a] - node[p.b]));
+          const voc = (_d = p.voc) != null ? _d : 22, isc = (_e = p.isc) != null ? _e : 5, nvt = (_f = p.nvt) != null ? _f : 1.8, v2 = Math.max(0, Math.min(voc, node[p.a] - node[p.b]));
           const i0 = panel(voc, isc, v2, nvt), g2 = Math.max(1e-6, isc / nvt * Math.exp((v2 - voc) / nvt));
           link2(p.a, p.b, g2);
           feed(p.a, p.b, i0 + g2 * v2);
           continue;
         }
         if (step4 && (p.kind === "cap" || p.kind === "ind")) {
-          const was = (_f = step4.was[p.id]) != null ? _f : 0;
+          const was = (_g = step4.was[p.id]) != null ? _g : 0;
           if (p.kind === "cap") {
-            const g2 = ((_g = p.cap) != null ? _g : 1e-6) / step4.dt;
+            const g2 = ((_h = p.cap) != null ? _h : 1e-6) / step4.dt;
             link2(p.a, p.b, g2);
             feed(p.a, p.b, was * g2);
           } else {
-            const g2 = step4.dt / ((_h = p.ind) != null ? _h : 1e-3);
+            const g2 = step4.dt / ((_i = p.ind) != null ? _i : 1e-3);
             link2(p.a, p.b, g2);
             feed(p.a, p.b, -was);
           }
@@ -483,7 +502,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           }
         }
         if (p.kind === "diode" || p.kind === "led") {
-          const vf = (_i = p.vf) != null ? _i : 0.7, r = (_j = p.r) != null ? _j : 2, v2 = node[p.a] - node[p.b];
+          const vf = (_j = p.vf) != null ? _j : 0.7, r = (_k = p.r) != null ? _k : 2, v2 = node[p.a] - node[p.b];
           if (v2 > vf - 0.05) {
             const g2 = 1 / r;
             link2(p.a, p.b, g2);
@@ -501,16 +520,20 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
     const flow = {}, fault = [];
     const read = () => {
-      var _a3, _b3, _c2, _d2, _e2, _f2, _g2, _h2, _i2, _j2, _k;
+      var _a3, _b3, _c2, _d2, _e2, _f2, _g2, _h2, _i2, _j2, _k2;
       for (const p of parts) {
         const v2 = node[p.a] - node[p.b];
         let i = 0;
         if (open3.has(p.id)) i = 0;
         else if (p.kind === "src" || p.kind === "battery") i = (((_a3 = p.v) != null ? _a3 : 0) - v2) / ((_b3 = p.r) != null ? _b3 : 0.05);
-        else if (p.kind === "panel") i = panel((_c2 = p.voc) != null ? _c2 : 22, (_d2 = p.isc) != null ? _d2 : 5, Math.max(0, v2), p.nvt);
+        else if (p.kind === "reg") {
+          const q = regula(p, node), calor = Math.max(0, node[p.a] * q.in - node[p.b] * q.out);
+          flow[p.id] = { v: v2, i: q.out, p: calor, ...p.rth ? { t: amb + calor * p.rth } : {} };
+          continue;
+        } else if (p.kind === "panel") i = panel((_c2 = p.voc) != null ? _c2 : 22, (_d2 = p.isc) != null ? _d2 : 5, Math.max(0, v2), p.nvt);
         else if (p.kind === "diode" || p.kind === "led") i = v2 > ((_e2 = p.vf) != null ? _e2 : 0.7) - 0.05 ? (v2 - ((_f2 = p.vf) != null ? _f2 : 0.7)) / ((_g2 = p.r) != null ? _g2 : 2) : 0;
         else if (step4 && p.kind === "cap") i = (v2 - ((_h2 = step4.was[p.id]) != null ? _h2 : 0)) * ((_i2 = p.cap) != null ? _i2 : 1e-6) / step4.dt;
-        else if (step4 && p.kind === "ind") i = ((_j2 = step4.was[p.id]) != null ? _j2 : 0) + v2 * step4.dt / ((_k = p.ind) != null ? _k : 1e-3);
+        else if (step4 && p.kind === "ind") i = ((_j2 = step4.was[p.id]) != null ? _j2 : 0) + v2 * step4.dt / ((_k2 = p.ind) != null ? _k2 : 1e-3);
         else if ((p.kind === "mosfet" || p.kind === "switch") && p.on === false && p.vmax && Math.abs(v2) >= p.vmax * 0.999) i = v2 - Math.sign(v2) * p.vmax;
         else i = v2 / res(p);
         const p_ = p.kind === "src" || p.kind === "battery" || p.kind === "panel" ? v2 * i : Math.abs(v2 * i);
@@ -532,7 +555,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       if (p.imax && i > p.imax * 1.001) fault.push({ part: p.id, text: p.kind === "wire" ? "Pasa más corriente de la que aguanta el cable: se calienta" : "Pasa más corriente de la que aguanta", got: i, limit: p.imax, unit: "A", card: p.kind === "wire" ? "cable" : "potencia", fatal: true });
       if (p.pmax && Math.abs(f.p) > p.pmax * 1.001) fault.push({ part: p.id, text: "Disipa más potencia de la que aguanta y se quema", got: Math.abs(f.p), limit: p.pmax, unit: "W", card: "potencia", fatal: true });
       if (p.vmax && Math.abs(f.v) > p.vmax * 1.001) fault.push({ part: p.id, text: "Le llega más tensión de la que aguanta", got: Math.abs(f.v), limit: p.vmax, unit: "V", card: "ohm", fatal: true });
-      if (p.tjmax && f.t && f.t > p.tjmax * 1.001) fault.push({ part: p.id, text: "La unión pasa de su temperatura máxima: hace falta disipador", got: f.t, limit: p.tjmax, unit: "°C", card: "termica", fatal: true });
+      if (p.tjmax && f.t && f.t > p.tjmax * 1.001) fault.push({ part: p.id, text: p.kind === "reg" ? "El chip pasa de su temperatura máxima: se corta para protegerse, vuelve, se corta otra vez, y así hasta que muere" : "La unión pasa de su temperatura máxima: hace falta disipador", got: f.t, limit: p.tjmax, unit: "°C", card: "termica", fatal: true });
     }
     return { node, flow, fault, ok: !fault.some((q) => q.fatal) };
   }
@@ -646,11 +669,12 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     bms: { id: "bms", field: "luz", name: "Cuidar las baterías", lv: 3, needs: ["bateria"], law: "En una batería de litio la tensión casi no se mueve entre el 20 y el 90 %, así que por la tensión no se sabe lo que queda: hay que contar lo que entra y lo que sale. Y manda la celda que más suba, no la suma", math: "carga = Ah metidos − Ah sacados", why: "Una celda que se adelanta se carga sola hasta romperse mientras el conjunto parece estar perfecto" },
     pid: { id: "pid", field: "luz", name: "Mando que se corrige solo", lv: 2, needs: ["condensador"], law: "Tres partes: una que responde a lo que falta, otra que arregla lo que se queda corto por mucho que tarde, y otra que frena antes de llegar", math: "u = Kp·e + Ki·∫e + Kd·de/dt", why: "Es lo que mantiene un semillero a su temperatura, un depósito a su nivel y una solución a su pH, sin estar encima" },
     retardo: { id: "retardo", field: "luz", name: "Retardo y sobredosis", lv: 2, needs: ["pid"], law: "Cuando el sensor va tarde, sigues mandando sobre algo que ya está hecho: con retardo, más ganancia no es mejor, es pasarse", math: "con retardo, menos Ki", why: "Dosificar a ciegas es como se estropea una cosecha entera en veinte minutos" },
-    regulador: { id: "regulador", field: "luz", name: "Bajar la tensión", lv: 1, needs: ["potencia", "energia"], law: "Un regulador lineal tira en calor toda la tensión que sobra; uno conmutado la convierte y pierde poco", math: "P perdida = (Vin − Vout) · I", why: "La misma tarea, con el mismo aparato, puede gastar cinco veces más según cómo bajes la tensión" }
+    regulador: { id: "regulador", field: "luz", name: "Bajar la tensión", lv: 1, needs: ["potencia", "termica"], law: "Un regulador lineal tira en calor toda la tensión que sobra; uno conmutado la convierte y pierde poco", math: "P perdida = (Vin − Vout) · I", why: "La misma tarea, con el mismo aparato, puede gastar cinco veces más según cómo bajes la tensión" }
   };
   var CARDS = Object.keys(CARD);
   var dec = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
   var tidy = (n) => n === 0 ? 0 : dec(n, Math.max(0, 3 - Math.ceil(Math.log10(Math.abs(n)))));
+  var es = (n) => String(tidy(n)).replace(".", ",");
   var vary = (seed, l) => l[Math.floor(Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % l.length)];
   var opt = (l, unit2) => l.map((v2) => ({ v: v2, name: unit2(v2) }));
   var ohms = (v2) => v2 >= 1e3 ? `${dec(v2 / 1e3, 1)} kΩ` : `${v2} Ω`;
@@ -784,7 +808,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           trial: "cable",
           card: "cable",
           title: "La bomba del río se queda corta",
-          text: `La bomba está a ${m} metros de las baterías y pide ${w} W a 12 V. Con el cable que hay puesto le llegan menos de 11 voltios y no arranca bien.`,
+          text: `La bomba está a ${m} metros de las baterías y pide ${w} W a 12 V. Zumba, pero no arranca bien. El cable que hay puesto es de 1,5 mm².`,
+          mide: { antes: () => line3(1.5), puntos: [{ id: "bat", name: "Tensión en las baterías", unit: "V", part: "bat", read: "v" }, { id: "bomba", name: "Tensión en la bomba", unit: "V", part: "bomba", read: "v" }, { id: "i", name: "Corriente por el cable", unit: "A", part: "linea", read: "i" }] },
           ask: "Elige la sección del cable para que a la bomba le lleguen al menos 11,4 V, sin gastar cobre de más.",
           slots: [
             { id: "s", name: "Sección del cable", unit: "mm²", opts: opt(SECTION, mm2), help: "R = 0,0175 · 2L / S, y esa resistencia está en serie con la bomba" },
@@ -806,21 +831,24 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       make: (seed) => {
         const w = vary(seed, [100, 150, 200]), s = vary(seed + 7, [4, 6]);
         const i = w / 12;
+        const monta = (f) => [
+          { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.02 },
+          { id: "f", kind: "fuse", a: 1, b: 2, imax: f },
+          { id: "linea", kind: "wire", a: 2, b: 3, r: cable(10, s), imax: s * 8 },
+          { id: "taller", kind: "load", a: 3, b: 0, vn: 12, w }
+        ];
         return {
           trial: "fusible",
           card: "fusible",
           title: "Otra vez a oscuras el taller",
           text: `La línea del taller lleva ${w} W a 12 V por un cable de ${s} mm², que aguanta ${s * 8} A. El fusible que hay salta cada tarde.`,
+          mide: { antes: () => monta(1e3), puntos: [{ id: "i", name: "Corriente con todo el taller en marcha", unit: "A", part: "taller", read: "i" }, { id: "v", name: "Tensión en el taller", unit: "V", part: "taller", read: "v" }] },
           ask: "Elige el fusible: tiene que aguantar lo que pasa de normal y fundirse antes que el cable.",
-          slots: [{ id: "f", name: "Fusible", unit: "A", opts: opt([5, 10, 16, 20, 25, 40, 63], amps), help: `De normal pasan ${dec(i, 1)} A y el cable aguanta ${s * 8} A` }],
-          goals: [{ k: "safe" }],
+          slots: [{ id: "f", name: "Fusible", unit: "A", opts: opt([5, 10, 16, 20, 25, 40, 63], amps), help: "Por encima de lo que pasa de normal y por debajo de lo que aguanta el cable" }],
+          goals: [{ k: "calibre", max: s * 8, unit: "A", name: `El cable aguanta ${s * 8} A y se quemaría antes que un fusible de` }, { k: "safe" }],
+          mas: (p) => ({ calibre: p.f }),
           key: { f: [10, 16, 20, 25, 40].find((f) => f > i * 1.25 && f < s * 8) },
-          wire: (p) => [
-            { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.02 },
-            { id: "f", kind: "fuse", a: 1, b: 2, imax: p.f || 0 },
-            { id: "linea", kind: "wire", a: 2, b: 3, r: cable(10, s), imax: s * 8 },
-            { id: "taller", kind: "load", a: 3, b: 0, vn: 12, w }
-          ],
+          wire: (p) => monta(p.f || 0),
           tip: `Si el fusible es menor que ${dec(i, 1)} A se funde solo; si pasa de ${s * 8} A, el que se calienta es el cable.`,
           fixes: "El taller deja de quedarse a oscuras"
         };
@@ -887,7 +915,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           text: `El barrio nuevo gasta ${String(kwh).replace(".", ",")} kWh al día. Aquí el invierno deja unas ${String(hsp).replace(".", ",")} horas de sol pleno, y cada placa es de 100 Wp.`,
           ask: "Elige cuántas placas poner para cubrir el gasto del día más flojo.",
           slots: [{ id: "n", name: "Placas de 100 Wp", unit: "placas", opts: opt([2, 4, 6, 8, 10, 12], (v2) => `${v2}`), help: `Cada placa da 100 · ${String(hsp).replace(".", ",")} Wh al día` }],
-          goals: [{ k: "safe" }],
+          goals: [{ k: "dia", min: kwh * 1e3, unit: "Wh", name: `Hacen falta ${big(kwh * 1e3)} Wh al día, y con esas placas salen` }, { k: "safe" }],
+          mas: (p) => ({ dia: p.n * 100 * hsp }),
+          pasos: (p) => [`Al día: ${p.n} placas × 100 Wp × ${es(hsp)} h = ${big(p.n * 100 * hsp)} Wh`],
           key: { n: [2, 4, 6, 8, 10, 12].find((n) => n * 100 * hsp >= kwh * 1e3) },
           wire: (p) => [{ id: "sol", kind: "panel", a: 1, b: 0, isc: 5.9 * (p.n || 1), voc: 22.5 }, { id: "carga", kind: "res", a: 1, b: 0, r: 4 }],
           tip: `Mira cuántos vatios hora da una placa en un día de ${String(hsp).replace(".", ",")} horas de sol, y cuántas veces cabe eso en ${String(kwh).replace(".", ",")} kWh.`,
@@ -920,6 +950,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           card: "union",
           title: "El empalme se pone al rojo",
           text: `Donde el cable de la bomba se empalmó a toda prisa, el plástico está negro y huele. Por ahí pasan los ${String(tidy(w / 12.6)).replace(".", ",")} A que pide la bomba, y ese punto no es más grande que una uña.`,
+          mide: { antes: () => arma(500), puntos: [{ id: "v", name: "Tensión que se pierde en el empalme", unit: "V", part: "empalme", read: "v" }, { id: "i", name: "Corriente que pasa ahora, con el empalme así", unit: "A", part: "empalme", read: "i" }] },
           ask: `Elige cómo se rehace el empalme para que ahí no se vaya más de ${String(tope).replace(".", ",")} W, y di cuánto calor queda.`,
           slots: [
             { id: "u", name: "Cómo se une", unit: "mΩ", opts: uniones, help: "Lo que calienta no es la tensión: es la corriente al cuadrado por la resistencia de la unión" },
@@ -1069,6 +1100,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
             { id: "t", name: "Temperatura de la unión", unit: "°C", of: { part: "m", read: "t" }, tol: 0.06 }
           ],
           goals: [{ k: "safe" }],
+          amb: 40,
           key: { rth: [20, 8, 3].find((r) => 40 + i * i * 0.022 * r < 125) },
           wire: (p) => [
             { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 5e-3 },
@@ -1157,26 +1189,64 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       id: "regulador",
       card: "regulador",
       lv: 1,
+      breaks: ["solar"],
       make: (seed) => {
-        const i = vary(seed, [0.5, 1, 2]);
+        const i = vary(seed, [0.8, 0.6, 1]), amb = 40;
+        const REG = [
+          { name: "L7805CV", caja: "TO-220", eff: 0, drop: 2, imax: 1.5, ja: 50, jc: 5 },
+          { name: "L78L05", caja: "TO-92", eff: 0, drop: 2, imax: 0.1, ja: 200, jc: 0 },
+          { name: "LM2596-5.0", caja: "TO-220", eff: 0.8, drop: 1.5, imax: 3, ja: 50, jc: 2 }
+        ];
+        const PASTA = 0.5;
+        const rth = (m, sa) => {
+          const q = REG[m];
+          return sa && q.jc ? q.jc + PASTA + sa : q.ja;
+        };
+        const wire2 = (p) => {
+          const m = REG[p.mod] ? p.mod : 0, q = REG[m];
+          return [
+            { id: "linea", kind: "src", a: 1, b: 0, v: 12, r: 1e-3 },
+            { id: "reg", kind: "reg", a: 1, b: 2, v: 5, name: REG[p.mod] ? q.name : "—", drop: q.drop, imax: q.imax, rth: rth(m, p.sa || 0), tjmax: 125, ...q.eff ? { eff: q.eff } : {} },
+            { id: "bomba", kind: "res", a: 2, b: 0, r: 5 / i }
+          ];
+        };
         return {
           trial: "regulador",
           card: "regulador",
-          title: "Bajar de 12 a 5 voltios",
-          text: `La radio del valle funciona a 5 V y pide ${String(i).replace(".", ",")} A, pero la línea es de 12 V. Hay dos maneras de bajarla: un regulador lineal, que tira en calor lo que sobra, o uno conmutado, que pierde poco.`,
-          ask: "Di cuánta potencia tiraría en calor el lineal, y elige con cuál te quedas.",
+          title: "El regulador huele a quemado",
+          text: "La línea de las placas va a 12 V, y las bombas del cultivo hidropónico, a 5. Entre medias hay un L7805CV sin disipador, dentro de una caja cerrada. Huele a quemado y la placa está marrón: da 5 V un rato, se corta y vuelve. Sin caudal, las raíces se secan.",
+          ask: "Mide, elige regulador y disipador, y di cuánto calor va a soltar y a qué temperatura se queda el chip.",
+          piezas: ["regulador", "disipador"],
+          mide: {
+            antes: () => wire2({}),
+            puntos: [
+              { id: "vin", name: "Tensión a la entrada", unit: "V", part: "linea", read: "v" },
+              { id: "vout", name: "Tensión a la salida, recién encendido", unit: "V", part: "bomba", read: "v" },
+              { id: "i", name: "Corriente que piden las bombas", unit: "A", part: "bomba", read: "i" },
+              { id: "amb", name: "Aire dentro de la caja", unit: "°C", val: amb }
+            ]
+          },
+          hoja: [
+            ...REG.map((q) => `${q.name}, cápsula ${q.caja}: ${q.eff ? `conmutado, rinde un ${q.eff * 100} %` : "lineal"}, hasta ${es(q.imax)} A, 125 °C en el chip. Del chip al aire, ${q.ja} °C/W sin disipador${q.jc ? `; del chip a la chapa, ${q.jc} °C/W` : ", y no admite disipador"}.`),
+            `Pasta entre la chapa y el disipador: ${es(PASTA)} °C/W.`
+          ],
           slots: [
-            { id: "p", name: "Calor del regulador lineal", unit: "W", of: { part: "lineal", read: "p" }, tol: 0.1, help: "P = (12 − 5) · I" },
-            { id: "cual", name: "Cuál pones", unit: "", opts: [{ v: 1, name: "El lineal, más sencillo" }, { v: 2, name: "El conmutado, que pierde poco" }] }
+            { id: "mod", name: "Modelo de regulador", unit: "", opts: REG.map((q, v2) => ({ v: v2, name: `${q.name} (${q.caja})` })), help: "Lineal: calor = (entrada − salida) · corriente. Conmutado: calor = lo que entra − lo que sale" },
+            { id: "sa", name: "Resistencia térmica del disipador", unit: "°C/W", opts: [{ v: 0, name: "Sin disipador" }, { v: 21, name: "De clip, 21 °C/W" }, { v: 10, name: "De aletas, 10 °C/W" }, { v: 4, name: "Grande, 4 °C/W" }], help: "Se suman: chip a chapa + pasta + disipador" },
+            { id: "i", name: "Corriente de carga", unit: "A", of: { part: "reg", read: "i" }, tol: 0.03 },
+            { id: "p", name: "Calor que suelta", unit: "W", of: { part: "reg", read: "p" }, tol: 0.05 },
+            { id: "t", name: "Temperatura del chip", unit: "°C", of: { part: "reg", read: "t" }, tol: 0.05, help: "Aire + calor · resistencia térmica total" }
           ],
-          goals: [{ k: "safe" }],
-          key: { cual: 2 },
-          wire: () => [
-            { id: "linea", kind: "src", a: 1, b: 0, v: 12, r: 1e-3 },
-            { id: "lineal", kind: "res", a: 1, b: 2, r: 7 / i },
-            { id: "radio", kind: "res", a: 2, b: 0, r: 5 / i }
-          ],
-          tip: `El lineal se queda con los 12 − 5 = 7 voltios que sobran, y por él pasan los mismos ${String(i).replace(".", ",")} amperios.`
+          goals: [{ k: "v", part: "bomba", min: 4.75, name: "A las bombas les tienen que llegar 4,75 V o más" }, { k: "safe" }],
+          amb,
+          pasos: (p) => {
+            const q = REG[p.mod];
+            return [p.sa && q.jc ? `Del chip al aire: ${q.jc} + ${es(PASTA)} + ${p.sa} = ${es(rth(p.mod, p.sa))} °C/W` : `Del chip al aire, ${p.sa ? "porque esa cápsula no admite disipador" : "sin disipador"}: ${q.ja} °C/W`];
+          },
+          key: { mod: 0, sa: [21, 10, 4].find((sa) => amb + 7 * i * rth(0, sa) < 125) },
+          wire: wire2,
+          tip: "Con el lineal, multiplica los 7 V que sobran por la corriente que has medido: eso es calor. Los grados que quedan hasta 125, divididos por ese calor, son la resistencia térmica que te puedes permitir. O elige uno que no tire lo que sobra.",
+          fixes: "Las bombas del cultivo vuelven a dar caudal"
         };
       }
     },
@@ -1279,7 +1349,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         const et0 = vary(seed, [4.5, 5.5, 6.5]), m2 = vary(seed + 1, [80, 120, 200]), cultivo = vary(seed + 2, [0, 1, 2]);
         const cul = [{ name: "lechuga", kc: 0.95 }, { name: "tomate en plena carga", kc: 1.15 }, { name: "maíz crecido", kc: 1.2 }][cultivo];
         const riego = [{ v: 90, name: "Goteo (90 % aprovechado)" }, { v: 75, name: "Aspersión (75 %)" }, { v: 55, name: "A manta (55 %)" }];
-        const necesita = et0 * cul.kc * m2, tope = 2500;
+        const necesita = et0 * cul.kc * m2, tope = Math.ceil(necesita / vary(seed + 3, [0.7, 0.85]) / 10) * 10;
         return {
           trial: "sed",
           card: "sed",
@@ -1513,11 +1583,11 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       make: (seed) => {
         var _a2;
         const out2 = vary(seed, [4, 6, 8]), set = vary(seed + 1, [20, 22, 24]), w = vary(seed + 3, [1500, 2e3]);
-        const heat = warm(5e4, 50, w, out2);
+        const heat2 = warm(5e4, 50, w, out2);
         let floor = 0;
-        for (let y = out2; y < set - 0.5 && floor < 2e4; floor++) y += heat(y, 1);
+        for (let y = out2; y < set - 0.5 && floor < 2e4; floor++) y += heat2(y, 1);
         const mark = { settle: Math.round(Math.max(1200, floor * 1.45)), over: 0.6, err: 0.2, swing: 0.8 };
-        const loop = (g2) => ({ set, band: 0.5, dt: 1, secs: Math.round(mark.settle * 2.2), min: 0, max: 1, lag: 30, start: out2, rate: heat });
+        const loop = (g2) => ({ set, band: 0.5, dt: 1, secs: Math.round(mark.settle * 2.2), min: 0, max: 1, lag: 30, start: out2, rate: heat2 });
         const fits = (g2) => {
           const r = control(loop(g2), g2);
           return r.settle <= mark.settle && r.over <= mark.over && r.err <= mark.err && r.swing <= mark.swing;
@@ -1637,23 +1707,49 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     var _a2, _b2;
     return g2.room ? ((_a2 = pick3[g2.room.slot]) != null ? _a2 : 0) * g2.room.k : (_b2 = g2.max) != null ? _b2 : 0;
   };
+  var mount = (cs, pick3) => {
+    var _a2;
+    const parts = cs.wire(pick3), amb = (_a2 = cs.amb) != null ? _a2 : 25;
+    return cs.sim ? run(parts, cs.sim.dt, cs.sim.steps, amb, cs.sim.change) : solve(parts, amb);
+  };
+  function probe(cs, id) {
+    var _a2, _b2, _c;
+    const q = (_a2 = cs.mide) == null ? void 0 : _a2.puntos.find((k) => k.id === id);
+    if (!q) return "";
+    return n2((_c = q.val) != null ? _c : measure(solve(cs.mide.antes(), (_b2 = cs.amb) != null ? _b2 : 25), q.part, q.read), q.unit);
+  }
+  function heat(parts, run2, amb) {
+    const out2 = [], n = (v2) => n2(v2, "");
+    for (const p of parts) {
+      const f = run2.flow[p.id], quema = run2.fault.some((q) => q.part === p.id && q.unit === "W");
+      if (!f || f.t === void 0 && !quema) continue;
+      const i = Math.abs(f.i), w = Math.abs(f.p);
+      if (p.kind === "reg") {
+        const vo = run2.node[p.b], sale = vo * i;
+        out2.push(p.eff ? `Calor: entran ${n(sale + w)} W y salen ${n(sale)} W, así que se quedan ${n(w)} W` : `Calor: (${n(run2.node[p.a])} − ${n(vo)}) V × ${n(i)} A = ${n(w)} W`);
+        out2.push(`Rinde un ${Math.round(100 * sale / Math.max(1e-9, sale + w))} %: lo demás se va en calor`);
+      } else out2.push(`Calor: ${n(Math.abs(f.v))} V × ${n(i)} A = ${n(w)} W`);
+      if (f.t !== void 0) out2.push(`Temperatura: ${n(amb)} °C del aire + ${n(w)} W × ${n(p.rth)} °C/W = ${n(f.t)} °C${p.tjmax ? `, y aguanta ${n(p.tjmax)}` : ""}`);
+    }
+    return out2;
+  }
   function grade(cs, pick3) {
-    var _a2, _b2, _c, _d, _e, _f, _g;
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
     const miss = cs.slots.filter((s) => !Number.isFinite(pick3[s.id]));
-    if (miss.length) return { status: "falta", why: miss.map((s) => `Falta por decidir: ${s.name.toLowerCase()}`), run: null, ctrl: null, cards: [], parts: [] };
+    if (miss.length) return { status: "falta", why: [`Especificación incompleta. Falta: ${miss.map((s) => s.name[0].toLowerCase() + s.name.slice(1)).join(", ")}`], run: null, ctrl: null, cards: [], parts: [], pasos: [] };
     const sums2 = (_b2 = (_a2 = cs.calc) == null ? void 0 : _a2.call(cs, pick3)) != null ? _b2 : null;
     const ctrl = cs.ctrl ? control(cs.ctrl.loop(pick3), cs.ctrl.gains(pick3)) : null;
     const parts = ctrl || sums2 ? [] : cs.wire(pick3);
-    const run2 = ctrl || sums2 ? null : cs.sim ? run(parts, cs.sim.dt, cs.sim.steps, 25, cs.sim.change) : solve(parts);
+    const run2 = ctrl || sums2 ? null : mount(cs, pick3), mas = (_d = (_c = cs.mas) == null ? void 0 : _c.call(cs, pick3)) != null ? _d : {};
     const read = (part4, k, h = 0) => {
       var _a3;
       return sums2 ? (_a3 = sums2[k]) != null ? _a3 : 0 : ctrl ? measureCtrl(ctrl, k) : measure(run2, part4, k, h);
     };
     const why = [];
-    for (const f of (_c = run2 == null ? void 0 : run2.fault) != null ? _c : []) why.push(`${f.text}: ${n2(f.got, f.unit)}, y el límite son ${n2(f.limit, f.unit)}`);
+    for (const f of (_e = run2 == null ? void 0 : run2.fault) != null ? _e : []) why.push(`${f.text}: ${n2(f.got, f.unit)}, y el límite son ${n2(f.limit, f.unit)}`);
     for (const g2 of cs.goals) {
       if (isNamed(g2)) {
-        const got2 = read("", g2.k);
+        const got2 = (_f = mas[g2.k]) != null ? _f : read("", g2.k);
         const bad = g2.max !== void 0 && got2 > g2.max * 1.001 || g2.min !== void 0 && got2 < g2.min * 0.999;
         if (bad) why.push(`${g2.name}: ${Number.isFinite(got2) ? n2(got2, g2.unit) : "no llega a estabilizarse"}`);
         continue;
@@ -1675,11 +1771,12 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
     for (const s of cs.slots) {
       if (!s.of) continue;
-      const real = read(s.of.part, s.of.read, (_d = s.of.h) != null ? _d : 0), said = pick3[s.id], tol = (_e = s.tol) != null ? _e : 0.05, k = (_f = s.scale) != null ? _f : 1;
+      const real = read(s.of.part, s.of.read, (_g = s.of.h) != null ? _g : 0), said = pick3[s.id], tol = (_h = s.tol) != null ? _h : 0.05, k = (_i = s.scale) != null ? _i : 1;
       if (Math.abs(said - real) > Math.max(Math.abs(real) * tol, 1e-9)) why.push(`${s.name}: dijiste ${n2(said / k, s.unit)} y salen ${n2(real / k, s.unit)}`);
     }
-    const cards = [...new Set(((_g = run2 == null ? void 0 : run2.fault) != null ? _g : []).map((f) => f.card).filter((k) => k in CARD && k !== cs.card))];
-    return { status: why.length ? "mal" : "bien", why, run: run2, ctrl, cards, parts };
+    const cards = [...new Set(((_j = run2 == null ? void 0 : run2.fault) != null ? _j : []).map((f) => f.card).filter((k) => k in CARD && k !== cs.card))];
+    const pasos = [...(_l = (_k = cs.pasos) == null ? void 0 : _k.call(cs, pick3)) != null ? _l : [], ...run2 ? heat(parts, run2, (_m = cs.amb) != null ? _m : 25) : []];
+    return { status: why.length ? "mal" : "bien", why, run: run2, ctrl, cards, parts, pasos };
   }
   var BREAKS = { pump: "La bomba del río se ha parado", solar: "Las placas han dejado de dar", battery: "Las baterías no cargan", turbine: "El aerogenerador se ha parado", wheel: "La noria se ha parado", repair: "La casa de arreglos se ha quedado sin corriente", farm: "Una huerta se ha echado a perder" };
   function breakdown(c) {
@@ -1700,13 +1797,18 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     lab2.open.push({ trial, seed: Math.floor(next(c) * 9999), tries: 0, tip: false, lot: lot2.id, day });
     say(c, `${BREAKS[lot2.kind]}. Te toca a ti`, "bad", lot2);
   }
-  function practice(c) {
+  function meter(o, id) {
+    var _a2, _b2;
+    if (!((_a2 = o.med) == null ? void 0 : _a2.includes(id))) ((_b2 = o.med) != null ? _b2 : o.med = []).push(id);
+  }
+  function practice(c, card = "") {
     const lab2 = c.lab, weak = CARDS.filter((k) => {
       var _a2, _b2;
       return ((_a2 = lab2.flop[k]) != null ? _a2 : 0) > ((_b2 = lab2.got[k]) != null ? _b2 : 0) && CARD[k].lv <= level(lab2, CARD[k].field);
     });
     const from2 = weak.length && next(c) < 0.6 ? Object.keys(TRIAL).filter((t) => weak.includes(TRIAL[t].card) && !lab2.seen.includes(t)) : [];
-    const trial = from2.length ? from2[Math.floor(next(c) * from2.length)] : pickTrial(c.tick + lab2.seen.length, levels(lab2), lab2.seen);
+    const asked = Object.keys(TRIAL).filter((t) => TRIAL[t].card === card);
+    const trial = asked.length ? asked[Math.floor(next(c) * asked.length)] : from2.length ? from2[Math.floor(next(c) * from2.length)] : pickTrial(c.tick + lab2.seen.length, levels(lab2), lab2.seen);
     const o = { trial, seed: Math.floor(next(c) * 9999), tries: 0, tip: false, lot: 0, day: dayOf(c) };
     lab2.open.push(o);
     return o;
@@ -6075,7 +6177,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   var HEAR = 4;
 
   // src/render/scheme.ts
-  var TALLER = { res: "resistencia", fuse: "fusible", diode: "diodo", led: "led", mosfet: "mosfet", switch: "rele", cap: "electrolitico", ind: "bobina", panel: "celula", battery: "celda", src: "celda" };
+  var TALLER = { res: "resistencia", fuse: "fusible", diode: "diodo", led: "led", mosfet: "mosfet", switch: "rele", cap: "electrolitico", ind: "bobina", panel: "celula", battery: "celda", src: "celda", reg: "regulador" };
   var esc2 = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   var num = (n, d = 2) => {
     const v2 = Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10 ** d) / 10 ** d;
@@ -6085,26 +6187,28 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   var ohms2 = (r) => !r || !Number.isFinite(r) ? NADA : r >= 1e3 ? `${num(r / 1e3, 1)} kΩ` : r >= 1 ? `${num(r, 1)} Ω` : `${num(r * 1e3, 0)} mΩ`;
   var amps2 = (i) => !i ? NADA : i < 1 ? `${num(i * 1e3, 0)} mA` : `${num(i, 1)} A`;
   function label(p) {
-    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j;
-    const name = { src: "Fuente", battery: "Batería", panel: "Placa", res: "Resistencia", load: "Carga", wire: "Cable", fuse: "Fusible", switch: "Interruptor", diode: "Diodo", led: "LED", mosfet: "MOSFET", cap: "Condensador", ind: "Bobina" };
-    const mine = { bomba: "Bomba", taller: "Taller", linea: "Línea", luces: "Luces", casa: "Casa", calentador: "Estufa", carga: "Carga", sol: "Placa", bat: "Batería", bob: "Bobina", rb: "Su resistencia", fuga: "Fuga", pulso: "Sensor", radio: "Radio", lineal: "Regulador", alta: "Arriba", baja: "Abajo", empalme: "Empalme", medidor: "Multímetro", f: "Fusible", s: "Interruptor", m: "MOSFET", c: "Condensador", d: "Diodo", r: "Resistencia", a: "Primer tramo", b: "Segundo tramo" };
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
+    const name = { src: "Fuente", battery: "Batería", panel: "Placa", res: "Resistencia", load: "Carga", wire: "Cable", fuse: "Fusible", switch: "Interruptor", diode: "Diodo", led: "LED", mosfet: "MOSFET", cap: "Condensador", ind: "Bobina", reg: "Regulador" };
+    const mine = { bomba: "Bomba", taller: "Taller", linea: "Línea", luces: "Luces", casa: "Casa", calentador: "Estufa", carga: "Carga", sol: "Placa", bat: "Batería", bob: "Bobina", rb: "Su resistencia", fuga: "Fuga", pulso: "Sensor", alta: "Arriba", baja: "Abajo", empalme: "Empalme", medidor: "Multímetro", f: "Fusible", s: "Interruptor", m: "MOSFET", c: "Condensador", d: "Diodo", r: "Resistencia", a: "Primer tramo", b: "Segundo tramo" };
     const top = (_b2 = mine[p.id]) != null ? _b2 : p.id.startsWith("luz") ? "Lámpara" : (_a2 = name[p.kind]) != null ? _a2 : p.kind;
     if (p.kind === "src" || p.kind === "battery") return [top, `${num((_c = p.v) != null ? _c : 0, 1)} V`];
     if (p.kind === "panel") return [top, `${num((_d = p.isc) != null ? _d : 0, 1)} A · ${num((_e = p.voc) != null ? _e : 0, 1)} V`];
-    if (p.kind === "fuse") return [top, amps2((_f = p.imax) != null ? _f : 0)];
+    if (p.kind === "reg") return [top, (_g = p.name) != null ? _g : `${num((_f = p.v) != null ? _f : 5, 1)} V`];
+    if (p.kind === "fuse") return [top, amps2((_h = p.imax) != null ? _h : 0)];
     if (p.kind === "load") return [top, p.w ? `${num(p.w, 0)} W` : NADA];
     if (p.kind === "cap") return [top, p.cap ? `${num(p.cap * 1e6, 2)} µF` : NADA];
-    if (p.kind === "ind") return [top, `${num(((_g = p.ind) != null ? _g : 0) * 1e3, 0)} mH`];
-    if (p.kind === "led" || p.kind === "diode") return [top, `${num((_h = p.vf) != null ? _h : 0.7, 1)} V${p.imax ? ` · ${amps2(p.imax)}` : ""}`];
-    if (p.kind === "mosfet") return [top, ohms2((_i = p.r) != null ? _i : 0.02)];
+    if (p.kind === "ind") return [top, `${num(((_i = p.ind) != null ? _i : 0) * 1e3, 0)} mH`];
+    if (p.kind === "led" || p.kind === "diode") return [top, `${num((_j = p.vf) != null ? _j : 0.7, 1)} V${p.imax ? ` · ${amps2(p.imax)}` : ""}`];
+    if (p.kind === "mosfet") return [top, ohms2((_k = p.r) != null ? _k : 0.02)];
     if (p.kind === "switch") return [top, p.on === false ? "abierto" : "cerrado"];
-    return [top, ohms2((_j = p.r) != null ? _j : 1)];
+    return [top, ohms2((_l = p.r) != null ? _l : 1)];
   }
   function symbol(p) {
     const k = p.kind;
     if (k === "res" || k === "load" || k === "wire") return '<path d="M0 11h7l2-6 4 12 4-12 4 12 4-12 2 6h9"/>';
     if (k === "src" || k === "battery") return '<path d="M0 11h12M12 3v16M18 6v10M18 11h22"/>';
     if (k === "panel") return '<path d="M0 11h8M32 11h8"/><rect x="8" y="3" width="24" height="16"/><path d="M14 3l-4 16M20 3l-4 16M26 3l-4 16"/>';
+    if (k === "reg") return '<path d="M0 11h8M32 11h8M20 19v5"/><rect x="8" y="3" width="24" height="16"/>';
     if (k === "fuse") return '<path d="M0 11h8M32 11h8M8 11h24"/><rect x="8" y="5" width="24" height="12"/>';
     if (k === "switch" || k === "mosfet") return `<path d="M0 11h12M28 11h12"/><circle cx="12" cy="11" r="1.6"/><circle cx="28" cy="11" r="1.6"/><path d="M12 11L${p.on === false ? "27 3" : "28 8"}"/>${k === "mosfet" ? '<path d="M20 14v6"/>' : ""}`;
     if (k === "diode" || k === "led") return `<path d="M0 11h13M27 11h13"/><path d="M13 4v14l14-7z"/><path d="M27 4v14"/>${k === "led" ? '<path d="M22 2l4-4M27 4l4-4"/>' : ""}`;
@@ -6593,6 +6697,37 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
 
   // src/town/pieces.ts
   var PIEZA = {
+    regulador: {
+      name: "Regulador",
+      que: "Un chip de tres patas que recibe una tensión cualquiera y deja a la salida siempre la misma.",
+      sirve: "Dar 5 V limpios a lo que se quema con 12. El 7805 es el de toda la vida; el conmutado hace lo mismo sin tirar tanto en calor.",
+      dentro: [
+        "En el lineal, un transistor en serie hace de grifo: se abre o se cierra lo justo para que a la salida queden 5 V.",
+        "Una referencia fija y un comparador miran la salida todo el tiempo y corrigen el grifo. No hay nada que ajustar.",
+        "La tensión que sobra se queda en ese transistor, y por la corriente que pasa se convierte en calor: (entrada − salida) · corriente.",
+        "Trae dos protecciones: limita la corriente y se corta solo si se calienta demasiado. Por eso un 7805 sin disipador da 5 V a ratos.",
+        "El conmutado no hace de grifo, sino de interruptor: abre y cierra miles de veces por segundo y una bobina alisa el resultado. Por eso apenas se calienta."
+      ],
+      lee: ["En 7805, el 78 es de tensión positiva y el 05, los voltios de salida: un 7812 da 12.", "Visto de frente y con las patas hacia abajo: entrada, masa y salida.", "La letra importa: un L7805CV aguanta 1,5 A, y un L78L05, con su cápsula pequeña, solo 0,1."],
+      donde: "Entre la línea de las placas y las bombas del cultivo hidropónico.",
+      card: "regulador",
+      busca: "regulador 7805 cómo funciona disipador"
+    },
+    disipador: {
+      name: "Disipador",
+      que: "Un trozo de aluminio con aletas que se atornilla a una pieza para que su calor llegue al aire.",
+      sirve: "Que el chip no pase de su temperatura. Sin él, una cápsula TO-220 sube unos 50 grados por cada vatio.",
+      dentro: [
+        "No enfría por debajo del aire: solo hace más fácil el camino del calor. Con el aire a 40 °C, el chip siempre estará por encima.",
+        "Las aletas dan más superficie en el mismo sitio, y es la superficie la que suelta el calor.",
+        "Los caminos se suman, como resistencias en serie: del chip a la chapa, de la chapa al disipador y del disipador al aire.",
+        "Entre las dos superficies va pasta térmica: el aire que queda en los poros aísla, y la pasta lo echa fuera."
+      ],
+      lee: ["Se vende por sus °C/W: cuantos menos, mejor. Uno de 10 °C/W sube 10 grados por cada vatio que tenga que sacar.", "Se monta con las aletas de pie, para que el aire caliente suba entre ellas, y nunca encerrado en una caja sin rejillas."],
+      donde: "En el regulador de las placas y en el MOSFET de la bomba.",
+      card: "termica",
+      busca: "cómo elegir disipador TO-220 resistencia térmica"
+    },
     resistencia: {
       que: "Un trozo de material que deja pasar la corriente a duras penas, y siempre la misma para la misma tensión.",
       sirve: "Fijar cuánta corriente pasa por algo que no sabe limitarse solo -un LED-, repartir una tensión en dos trozos, o convertir electricidad en calor a propósito.",
@@ -7160,6 +7295,15 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     sonda: [
       { file: "foto-sonda-1.webp", w: 242, h: 1e3, pie: "Dos electrodos de laboratorio. El de la bola es el que mide.", autor: "Nolf", lic: "dominio público", de: "https://commons.wikimedia.org/wiki/File:Zilverchloridereferentie-_en_PH-glaselektrode.jpg", marcas: [] },
       { file: "foto-sonda-2.webp", w: 440, h: 747, pie: "Los mismos, de cerca.", autor: "Nolf", lic: "dominio público", de: "https://commons.wikimedia.org/wiki/File:Zilverchloridereferentie-_en_PH-glaselektrode_dichtbij.jpg", corte: true, marcas: [[74, 86, "La bola de vidrio fino: aquí nace la tensión que dice el pH."], [73, 43, "Dentro van los hilos con los que se toma esa tensión."], [18, 31, "El electrodo de referencia, contra el que se compara."]] }
+    ],
+    regulador: [
+      { file: "foto-regulador-1.webp", w: 836, h: 583, pie: "Un 7805: tres patas y una chapa con agujero para atornillarlo.", autor: "oomlout", lic: "CC BY-SA 2.0", de: "https://commons.wikimedia.org/wiki/File:LM7805C_5_Volt_Regulator.jpg", corte: true, marcas: [[16, 25, "La chapa: por aquí sale el calor."], [53, 32, "El modelo va escrito aquí: 78 es tensión positiva y 05, los voltios."]] },
+      { file: "foto-regulador-2.webp", w: 634, h: 720, pie: "Otro 7805, atornillado a su disipador como debe ser.", autor: "Raimond Spekking", lic: "CC BY-SA 4.0", de: "https://commons.wikimedia.org/wiki/File:Analog_Monitor_Splitter_(unbranded)_-_Motorola_MC7805CT-3149.jpg", corte: true, marcas: [[48, 17, "El tornillo aprieta la chapa contra el aluminio."], [17, 42, "El disipador, con las aletas de pie."], [35, 78, "Entrada. Después, masa y salida."]] },
+      { file: "foto-regulador-3.webp", w: 900, h: 473, pie: "Un módulo conmutado: hace el mismo trabajo tirando mucho menos calor.", autor: "MAmberg", lic: "CC BY-SA 4.0", de: "https://commons.wikimedia.org/wiki/File:Spannungsregler.jpg", marcas: [[11, 72, "Condensador de entrada."], [36, 82, "El chip, debajo de su disipador."], [65, 90, "La bobina, que alisa los pulsos."], [90, 72, "Condensador de salida."], [66, 5, "El tornillo que ajusta la tensión de salida."]] }
+    ],
+    disipador: [
+      { file: "foto-disipador-1.webp", w: 836, h: 547, pie: "El de una cápsula TO-220, por las dos caras.", autor: "Suyash Dwivedi", lic: "CC BY-SA 4.0", de: "https://commons.wikimedia.org/wiki/File:Heat_sink_to220.jpg", corte: true, marcas: [[25, 18, "El agujero del tornillo."], [23, 61, "Aquí se apoya la chapa, con su pasta."], [76, 61, "Las aletas."]] },
+      { file: "foto-disipador-2.webp", w: 718, h: 1e3, pie: "Cuanta más aleta y más sitio, menos grados por cada vatio.", autor: "Lucasbosch", lic: "CC BY-SA 4.0", de: "https://commons.wikimedia.org/wiki/File:Black_anodised_aluminium_heatsinks_6.5%E2%80%9335_mm_width_with_dimensions.jpg", marcas: [] }
     ]
   };
 
@@ -7196,24 +7340,28 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     const dice = q.marcas.length ? `<ol class="leyenda">${q.marcas.map(([, , t]) => `<li>${esc(t)}</li>`).join("")}</ol>` : "";
     return `<figure><div class="marco"><img class="foto" alt="${esc(q.pie)}" src="${esc(q.file)}" width="${q.w}" height="${q.h}" loading="lazy">${nums}</div><figcaption>${esc(q.pie)}</figcaption>${dice}${button("origen", `Foto: ${esc(q.autor)}, ${esc(q.lic)}${q.corte ? ", recortada" : ""}. Ver original`, { v: q.de })}</figure>`;
   };
+  var nombre = (id) => {
+    var _a2;
+    return (_a2 = PIEZA[id].name) != null ? _a2 : PIECE[id].name;
+  };
   var cara = (id) => {
     var _a2;
     return ((_a2 = FOTO[id]) == null ? void 0 : _a2.length) ? `<img class="foto" alt="" src="${esc(FOTO[id][0].file)}">` : draw(id, "real");
   };
   function pieza(id) {
     var _a2, _b2;
-    const d = PIEZA[id], p = PIECE[id];
+    const d = PIEZA[id];
     const lista = (l) => `<ol class="pasos">${l.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>`;
-    return `${head2(p.name, "Del taller")}
+    return `${head2(nombre(id), "Del taller")}
 ${part3("", `<div class="laminas">${((_a2 = FOTO[id]) == null ? void 0 : _a2.length) ? FOTO[id].map(foto).join("") : `<figure>${draw(id, "real")}<figcaption>por fuera</figcaption></figure><figure>${draw(id, "dentro")}<figcaption>por dentro</figcaption></figure>`}</div>`)}
 ${part3("Qué es", `<p>${esc(d.que)}</p>`)}
 ${part3("Para qué sirve", `<p>${esc(d.sirve)}</p>`)}
 ${part3("Cómo está hecha", lista(d.dentro))}
 ${((_b2 = d.lee) == null ? void 0 : _b2.length) ? part3("Lo que lleva escrito", lista(d.lee)) : ""}
-${part3("", `<p class="small">En el valle: ${esc(d.donde)}</p>${d.card ? button("ficha", `El concepto: ${esc(CARD[d.card].name.toLowerCase())}`, { v: d.card }) : ""}${d.busca ? button("ver", `Verlo hecho: «${esc(d.busca)}»`, { v: `p:${id}` }) : ""}`)}
+${part3("", `<p class="small">En el valle: ${esc(d.donde)}</p>${d.card ? button("ficha", `El concepto: ${esc(CARD[d.card].name.toLowerCase())}`, { v: d.card }) : ""}${d.card ? button("train", "Resolver un problema con esto", { v: d.card }) : ""}${d.busca ? button("ver", `Verlo hecho: «${esc(d.busca)}»`, { v: `p:${id}` }) : ""}`)}
 ${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
   }
-  var taller = () => part3("El taller", `<p class="small">Cada pieza que se toca en el juego, en fotos, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button("pieza", `${cara(id)}<span>${esc(PIECE[id].name)}</span>`, { v: id })}`).join("")}</div>`);
+  var taller = () => part3("El taller", `<p class="small">Cada pieza que se toca en el juego, en fotos, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button("pieza", `${cara(id)}<span>${esc(nombre(id))}</span>`, { v: id })}`).join("")}</div>`);
   function page(card) {
     var _a2, _b2;
     const d = CARD[card], n = (_a2 = NOTE[card]) != null ? _a2 : { ejemplo: [] };
@@ -7224,8 +7372,9 @@ ${n.ejemplo.length ? part3("Un ejemplo resuelto", lista(n.ejemplo)) : ""}
 ${((_b2 = n.monta) == null ? void 0 : _b2.length) ? part3("Cómo se hace de verdad", lista(n.monta)) : ""}
 ${(() => {
       const l = PIEZAS.filter((q) => PIEZA[q].card === card);
-      return l.length ? part3("Las piezas", l.map((q) => button("pieza", `${cara(q)}<span>${esc(PIECE[q].name)}</span>`, { v: q })).join("")) : "";
+      return l.length ? part3("Las piezas", l.map((q) => button("pieza", `${cara(q)}<span>${esc(nombre(q))}</span>`, { v: q })).join("")) : "";
     })()}
+${part3("", button("train", "Resolver un problema de esto", { v: card }))}
 ${n.busca ? part3("", `${button("ver", `Verlo hecho: «${esc(n.busca)}»`, { v: card })}<p class="small">Sale del juego para buscarlo en vídeo.</p>`) : ""}
 ${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
   }
@@ -7244,7 +7393,7 @@ ${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
     return FIELDS.map(uno).join("");
   }
   function job(c, o, ans, typed, typing, mark) {
-    var _a2, _b2;
+    var _a2, _b2, _c;
     const cs = caseOf(o), l = o.lot ? get(c, o.lot) : void 0, d = CARD[cs.card];
     const row = (s) => {
       var _a3;
@@ -7253,14 +7402,21 @@ ${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
       const now = (_a3 = typed[s.id]) != null ? _a3 : "";
       return `${head22}${s.id === typing ? pad(s, now) : `<div class="opts">${button("type", `${esc(now || "Escribir")} ${esc(now ? s.unit : "")}`.trim(), { v: s.id, on: !!now })}</div>`}`;
     };
-    const said = cs.slots.every((s) => Number.isFinite(ans[s.id]));
+    const piezas = (_a2 = cs.piezas) != null ? _a2 : PIEZAS.filter((q) => PIEZA[q].card === cs.card).slice(0, 2);
+    const cuenta = (mark == null ? void 0 : mark.pasos.length) ? `<h4>La cuenta</h4><ol class="pasos">${mark.pasos.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>` : "";
+    const medidas = cs.mide ? part3("Mide antes de decidir", `<div class="opts medir">${cs.mide.puntos.map((q) => {
+      var _a3, _b3;
+      return button("meter", `<span>${esc(q.name)}</span><b>${((_a3 = o.med) == null ? void 0 : _a3.includes(q.id)) ? esc(probe(cs, q.id)) : "Medir"}</b>`, { v: q.id, on: !!((_b3 = o.med) == null ? void 0 : _b3.includes(q.id)) });
+    }).join("")}</div>`) : "";
     const plano = cs.ctrl || cs.calc ? "" : scheme(cs.wire(ans));
     return `${head2(cs.title, l ? "Está parado hasta que lo arregles" : `Práctica: ${d.name.toLowerCase()}`)}
-${part3("", `<p class="small">${esc(FIELD[d.field].name)}, nivel ${d.lv}</p><p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>`)}
+${part3("", `<p class="small">${esc(FIELD[d.field].name)}, nivel ${d.lv}</p><p>${esc(cs.text)}</p><p class="ask2"><b>${esc(cs.ask)}</b></p>${piezas.length ? `<div class="piezas">${piezas.map((q) => button("pieza", `${cara(q)}<span>${esc(nombre(q))}</span>`, { v: q })).join("")}</div>` : ""}`)}
+${medidas}
+${cs.hoja ? part3("Lo que hay en el almacén", `<ul class="hoja">${cs.hoja.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`) : ""}
 ${plano ? part3("Lo que estás montando", `${plano}<p class="small">Cambia al elegir las piezas.</p>`) : ""}
 ${part3("", cs.slots.map(row).join(""))}
-${mark ? part3(mark.status === "bien" ? "Funciona" : mark.status === "falta" ? "Faltan datos" : "No sale", `${mark.ctrl ? curve(mark.ctrl, (_b2 = (_a2 = cs.ctrl) == null ? void 0 : _a2.unit) != null ? _b2 : "") : ""}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join("") || "<li>Todo dentro de sus límites</li>"}</ul>${mark.status === "bien" ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : mark.cards.map((k) => button("ficha", `Leer: ${esc(CARD[k].name.toLowerCase())}`, { v: k })).join("")}`) : ""}
-${part3("", `${button("check", said ? "Comprobar" : "Faltan datos", { kind: "main", off: !said })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button("tip", "Dame una pista", {})}${button("ficha", `Cómo se hace esto: ${esc(d.name.toLowerCase())}`, { v: cs.card })}`)}`;
+${mark ? part3(mark.status === "bien" ? "Funciona" : mark.status === "falta" ? "Faltan datos" : "No sale", `${mark.ctrl ? curve(mark.ctrl, (_c = (_b2 = cs.ctrl) == null ? void 0 : _b2.unit) != null ? _c : "") : ""}<ul class="why ${mark.status}">${mark.why.map((w) => `<li>${esc(w)}</li>`).join("") || "<li>Todo dentro de sus límites</li>"}</ul>${cuenta}${mark.status === "bien" ? `<p class="small">${esc(d.law)}. <b>${esc(d.math)}</b></p>` : mark.cards.map((k) => button("ficha", `Leer: ${esc(CARD[k].name.toLowerCase())}`, { v: k })).join("")}`) : ""}
+${part3("", `${button("check", "Comprobar", { kind: "main" })}${o.tip ? `<p class="small">${esc(cs.tip)}</p>` : button("tip", "Dame una pista", {})}${button("ficha", `Cómo se hace esto: ${esc(d.name.toLowerCase())}`, { v: cs.card })}`)}`;
   }
   function lab(c) {
     const l = c.lab, hurt = l.open.filter((o) => o.lot);
@@ -7270,9 +7426,9 @@ ${part3("", button("train", "Un problema para practicar", hurt.length ? {} : { k
 ${shelf(l)}
 ${taller()}`;
   }
-  var won = (card) => {
+  var won = (card, pasos = []) => {
     const d = CARD[card];
-    return `<div class="veil"><div class="paper"><h2>${esc(d.name)}</h2><p>${esc(d.law)}.</p><p class="math">${esc(d.math)}</p><p>${esc(d.why)}.</p>${button("close", "Seguir", { kind: "main" })}</div></div>`;
+    return `<div class="veil"><div class="paper"><h2>${esc(d.name)}</h2>${pasos.length ? "" : `<p>${esc(d.law)}.</p>`}<p class="math">${esc(d.math)}</p>${pasos.length ? `<h3>Tu montaje</h3><ol class="pasos">${pasos.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>` : `<p>${esc(d.why)}.</p>`}${button("close", "Seguir", { kind: "main" })}</div></div>`;
   };
   var entry = (c) => {
     const l = c.lab, hurt = l.open.filter((o) => o.lot).length, got = CARDS.filter((k) => master(l, k)).length;
@@ -7310,6 +7466,7 @@ ${taller()}`;
       __publicField(this, "ans", {});
       __publicField(this, "mark", null);
       __publicField(this, "learnt", "");
+      __publicField(this, "hecho", []);
       __publicField(this, "typed", {});
       __publicField(this, "typing", "");
       __publicField(this, "card", "");
@@ -7565,8 +7722,12 @@ ${taller()}`;
             this.mark = null;
           }
         },
-        train: () => {
-          practice(this.c);
+        meter: (v2) => {
+          const o = this.c.lab.open[this.task];
+          if (o) meter(o, v2);
+        },
+        train: (v2) => {
+          practice(this.c, v2);
           this.shut();
           this.panel = "lab";
           this.task = this.c.lab.open.length - 1;
@@ -7580,6 +7741,7 @@ ${taller()}`;
           play(m.status === "bien" ? "built" : "no");
           if (m.status === "bien") {
             this.learnt = card;
+            this.hecho = m.pasos;
             this.task = -1;
             this.mark = null;
             this.fresh2();
@@ -8065,7 +8227,7 @@ ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butt
     // ---------------------------------------------------------------- In the middle
     mid() {
       const c = this.c;
-      if (this.learnt && !this.intro) return won(this.learnt);
+      if (this.learnt && !this.intro) return won(this.learnt, this.hecho);
       if (this.intro) {
         if (this.full === "fresh") return `<div class="paper"><h2>¿Empezar de cero?</h2><p>Se pierde la ciudad de ${big3(people(c))} vecinos.</p>${button("fresh", "Empezar otra", { kind: "warn" })}${button("close", "No, seguir con la mía")}</div>`;
         const d = date(c);

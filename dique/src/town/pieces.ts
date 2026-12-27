@@ -3,6 +3,8 @@
  * El dibujo de cada una está en `render/piece.ts`; aquí van las palabras. Ninguna regla del juego depende de este archivo.
  */
 export interface Pieza {
+  /** Cómo se llama, si no lo dice ya su dibujo. */
+  name?: string;
   /** Qué es, en una frase. */
   que: string;
   /** Para qué sirve, y qué pasa si no está. */
@@ -19,6 +21,37 @@ export interface Pieza {
 }
 
 export const PIEZA: Record<string, Pieza> = {
+  regulador: {
+    name: 'Regulador',
+    que: 'Un chip de tres patas que recibe una tensión cualquiera y deja a la salida siempre la misma.',
+    sirve: 'Dar 5 V limpios a lo que se quema con 12. El 7805 es el de toda la vida; el conmutado hace lo mismo sin tirar tanto en calor.',
+    dentro: [
+      'En el lineal, un transistor en serie hace de grifo: se abre o se cierra lo justo para que a la salida queden 5 V.',
+      'Una referencia fija y un comparador miran la salida todo el tiempo y corrigen el grifo. No hay nada que ajustar.',
+      'La tensión que sobra se queda en ese transistor, y por la corriente que pasa se convierte en calor: (entrada − salida) · corriente.',
+      'Trae dos protecciones: limita la corriente y se corta solo si se calienta demasiado. Por eso un 7805 sin disipador da 5 V a ratos.',
+      'El conmutado no hace de grifo, sino de interruptor: abre y cierra miles de veces por segundo y una bobina alisa el resultado. Por eso apenas se calienta.',
+    ],
+    lee: ['En 7805, el 78 es de tensión positiva y el 05, los voltios de salida: un 7812 da 12.', 'Visto de frente y con las patas hacia abajo: entrada, masa y salida.', 'La letra importa: un L7805CV aguanta 1,5 A, y un L78L05, con su cápsula pequeña, solo 0,1.'],
+    donde: 'Entre la línea de las placas y las bombas del cultivo hidropónico.',
+    card: 'regulador',
+    busca: 'regulador 7805 cómo funciona disipador',
+  },
+  disipador: {
+    name: 'Disipador',
+    que: 'Un trozo de aluminio con aletas que se atornilla a una pieza para que su calor llegue al aire.',
+    sirve: 'Que el chip no pase de su temperatura. Sin él, una cápsula TO-220 sube unos 50 grados por cada vatio.',
+    dentro: [
+      'No enfría por debajo del aire: solo hace más fácil el camino del calor. Con el aire a 40 °C, el chip siempre estará por encima.',
+      'Las aletas dan más superficie en el mismo sitio, y es la superficie la que suelta el calor.',
+      'Los caminos se suman, como resistencias en serie: del chip a la chapa, de la chapa al disipador y del disipador al aire.',
+      'Entre las dos superficies va pasta térmica: el aire que queda en los poros aísla, y la pasta lo echa fuera.',
+    ],
+    lee: ['Se vende por sus °C/W: cuantos menos, mejor. Uno de 10 °C/W sube 10 grados por cada vatio que tenga que sacar.', 'Se monta con las aletas de pie, para que el aire caliente suba entre ellas, y nunca encerrado en una caja sin rejillas.'],
+    donde: 'En el regulador de las placas y en el MOSFET de la bomba.',
+    card: 'termica',
+    busca: 'cómo elegir disipador TO-220 resistencia térmica',
+  },
   resistencia: {
     que: 'Un trozo de material que deja pasar la corriente a duras penas, y siempre la misma para la misma tensión.',
     sirve: 'Fijar cuánta corriente pasa por algo que no sabe limitarse solo -un LED-, repartir una tensión en dos trozos, o convertir electricidad en calor a propósito.',

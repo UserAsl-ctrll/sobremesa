@@ -75,7 +75,7 @@ async function play([w, h, d]) {
   // Se prueban todas las opciones: una tiene que funcionar, y las demás tienen que decir con qué número fallan.
   let bien = false, razones = 0;
   for (let k = 0; k < 12 && !bien; k++) {
-    const groups = await p.$$('#town .opts');
+    const groups = await p.$$('#town .opts:not(.medir)');
     if (!groups.length) break;
     let n = k;
     for (const g of groups) { const b = await g.$$('button'); await b[n % b.length].tap(); n = Math.floor(n / b.length); }
@@ -106,6 +106,35 @@ async function play([w, h, d]) {
     await check('acertado');
     await p.tap('.veil [data-a=close]');
   }
+  // El bucle entero: medir, que falte algo, equivocarse con la cuenta delante, y acertar.
+  await at("(c.lots[0].off = true, c.lab.open = [{ trial: 'regulador', seed: 1, tries: 0, tip: false, lot: c.lots[0].id, day: 0 }], t.act('lab', '0'))");
+  await check('regulador');
+  if (!(await p.$('#town .sheet .piezas .foto'))) no('el problema no enseña la pieza');
+  await p.tap('[data-a=check]');
+  if (!/Especificación incompleta. Falta: modelo de regulador/.test(await p.textContent('#t-side'))) no('no dice qué falta por especificar');
+  if (!(await at('c.lots[0].off'))) no('sin datos, se arregla');
+  await check('incompleta');
+  for (const k of ['vin', 'vout', 'i', 'amb']) await p.tap(`[data-a=meter][data-v=${k}]`);
+  const amp = parseFloat((await p.textContent('[data-a=meter][data-v=i] b')).replace(',', '.')), calor = 7 * amp;
+  const escribe = async (k, n) => {
+    const e = await p.$(`#town [data-a=type][data-v=${k}]`); if (e) await e.tap();
+    for (let i = 0; i < 7; i++) await p.tap('#town .keys [data-a=del]');
+    for (const ch of String(Math.round(n * 100) / 100).replace('.', ',')) await p.tap(`#town .keys [data-v="${ch}"]`);
+  };
+  const monta = async (sa, rth) => {
+    await p.tap('[data-a=pin][data-v="mod:0"]'); await p.tap(`[data-a=pin][data-v="sa:${sa}"]`);
+    await escribe('i', amp); await escribe('p', calor); await escribe('t', 40 + calor * rth);
+    await p.tap('[data-a=check]');
+  };
+  await monta(0, 50);
+  if (!/V × .* A = .* W[^]*°C del aire/.test(await p.textContent('#t-side'))) no('al fallar no enseña la cuenta');
+  if (!(await at('c.lots[0].off'))) no('sin disipador, se arregla');
+  await check('quemado');
+  await monta(4, 9.5);
+  if (await at('c.lots[0].off')) no('con el disipador bueno sigue parado');
+  if (!/Tu montaje/.test(await p.textContent('.veil'))) no('al acertar no enseña tu montaje');
+  await check('salvado');
+  await p.tap('.veil [data-a=close]');
   // Un mando con tres números: se escriben, y lo que sale se ve dibujado antes de darlo por bueno.
   await at("(c.lab.open = [{ trial: 'pid', seed: 2, tries: 0, tip: false, lot: 0, day: 0 }], t.act('lab', '0'))");
   await check('mando');

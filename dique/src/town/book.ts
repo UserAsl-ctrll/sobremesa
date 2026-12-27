@@ -59,7 +59,7 @@ export const CARD: Record<string, Card> = {
   bms: { id: 'bms', field: 'luz', name: 'Cuidar las baterías', lv: 3, needs: ['bateria'], law: 'En una batería de litio la tensión casi no se mueve entre el 20 y el 90 %, así que por la tensión no se sabe lo que queda: hay que contar lo que entra y lo que sale. Y manda la celda que más suba, no la suma', math: 'carga = Ah metidos − Ah sacados', why: 'Una celda que se adelanta se carga sola hasta romperse mientras el conjunto parece estar perfecto' },
   pid: { id: 'pid', field: 'luz', name: 'Mando que se corrige solo', lv: 2, needs: ['condensador'], law: 'Tres partes: una que responde a lo que falta, otra que arregla lo que se queda corto por mucho que tarde, y otra que frena antes de llegar', math: 'u = Kp·e + Ki·∫e + Kd·de/dt', why: 'Es lo que mantiene un semillero a su temperatura, un depósito a su nivel y una solución a su pH, sin estar encima' },
   retardo: { id: 'retardo', field: 'luz', name: 'Retardo y sobredosis', lv: 2, needs: ['pid'], law: 'Cuando el sensor va tarde, sigues mandando sobre algo que ya está hecho: con retardo, más ganancia no es mejor, es pasarse', math: 'con retardo, menos Ki', why: 'Dosificar a ciegas es como se estropea una cosecha entera en veinte minutos' },
-  regulador: { id: 'regulador', field: 'luz', name: 'Bajar la tensión', lv: 1, needs: ['potencia', 'energia'], law: 'Un regulador lineal tira en calor toda la tensión que sobra; uno conmutado la convierte y pierde poco', math: 'P perdida = (Vin − Vout) · I', why: 'La misma tarea, con el mismo aparato, puede gastar cinco veces más según cómo bajes la tensión' },
+  regulador: { id: 'regulador', field: 'luz', name: 'Bajar la tensión', lv: 1, needs: ['potencia', 'termica'], law: 'Un regulador lineal tira en calor toda la tensión que sobra; uno conmutado la convierte y pierde poco', math: 'P perdida = (Vin − Vout) · I', why: 'La misma tarea, con el mismo aparato, puede gastar cinco veces más según cómo bajes la tensión' },
 };
 export const CARDS = Object.keys(CARD);
 
@@ -107,6 +107,18 @@ export interface Case {
   ctrl?: { loop: (pick: Record<string, number>) => Loop; gains: (pick: Record<string, number>) => Gains; unit: string };
   /** Si está, no hay circuito que resolver sino cuentas que salen: devuelve cada cosa medida con su nombre, y las metas y las predicciones leen de ahí. */
   calc?: (pick: Record<string, number>) => Record<string, number>;
+  /** La temperatura del aire, si no son 25 grados. */
+  amb?: number;
+  /** Lo que se puede medir antes de tocar nada: el circuito tal como está ahora, y dónde se pone el aparato. Con `val`, lo da otro aparato, como un termómetro. */
+  mide?: { antes: () => Part[]; puntos: { id: string; name: string; unit: string; part?: string; read?: Read; val?: number }[] };
+  /** Las hojas de datos de lo que hay en el almacén. */
+  hoja?: string[];
+  /** Cuentas que el circuito no da y que también tiene que cumplir: las leen las metas con nombre. */
+  mas?: (pick: Record<string, number>) => Record<string, number>;
+  /** Pasos previos de la cuenta, que se enseñan al corregir. */
+  pasos?: (pick: Record<string, number>) => string[];
+  /** Las piezas del taller que salen en el problema. Si no se dicen, las de su ficha. */
+  piezas?: string[];
   /** La respuesta buena, para generar las opciones y para que las pruebas comprueben el reto. */
   key: Record<string, number>;
   tip: string;
@@ -126,6 +138,7 @@ const dec = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
 /** Tres cifras, que es lo que se lee de un aparato. */
 export const tidy = (n: number) => (n === 0 ? 0 : dec(n, Math.max(0, 3 - Math.ceil(Math.log10(Math.abs(n))))));
 /** Un número distinto en cada partida, de una lista. */
+const es = (n: number) => String(tidy(n)).replace('.', ',');
 const vary = <T>(seed: number, l: T[]): T => l[Math.floor(Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % l.length)];
 const opt = (l: number[], unit: (v: number) => string) => l.map((v) => ({ v, name: unit(v) }));
 const ohms = (v: number) => (v >= 1000 ? `${dec(v / 1000, 1)} kΩ` : `${v} Ω`);
@@ -234,7 +247,8 @@ export const TRIAL: Record<string, Trial> = {
       ];
       return {
         trial: 'cable', card: 'cable', title: 'La bomba del río se queda corta',
-        text: `La bomba está a ${m} metros de las baterías y pide ${w} W a 12 V. Con el cable que hay puesto le llegan menos de 11 voltios y no arranca bien.`,
+        text: `La bomba está a ${m} metros de las baterías y pide ${w} W a 12 V. Zumba, pero no arranca bien. El cable que hay puesto es de 1,5 mm².`,
+        mide: { antes: () => line(1.5), puntos: [{ id: 'bat', name: 'Tensión en las baterías', unit: 'V', part: 'bat', read: 'v' }, { id: 'bomba', name: 'Tensión en la bomba', unit: 'V', part: 'bomba', read: 'v' }, { id: 'i', name: 'Corriente por el cable', unit: 'A', part: 'linea', read: 'i' }] },
         ask: 'Elige la sección del cable para que a la bomba le lleguen al menos 11,4 V, sin gastar cobre de más.',
         slots: [
           { id: 's', name: 'Sección del cable', unit: 'mm²', opts: opt(SECTION, mm2), help: 'R = 0,0175 · 2L / S, y esa resistencia está en serie con la bomba' },
@@ -253,19 +267,22 @@ export const TRIAL: Record<string, Trial> = {
     make: (seed) => {
       const w = vary(seed, [100, 150, 200]), s = vary(seed + 7, [4, 6]);
       const i = w / 12;
+      const monta = (f: number): Part[] => [
+        { id: 'bat', kind: 'battery', a: 1, b: 0, v: 12.6, r: 0.02 },
+        { id: 'f', kind: 'fuse', a: 1, b: 2, imax: f },
+        { id: 'linea', kind: 'wire', a: 2, b: 3, r: cable(10, s), imax: s * 8 },
+        { id: 'taller', kind: 'load', a: 3, b: 0, vn: 12, w },
+      ];
       return {
         trial: 'fusible', card: 'fusible', title: 'Otra vez a oscuras el taller',
         text: `La línea del taller lleva ${w} W a 12 V por un cable de ${s} mm², que aguanta ${s * 8} A. El fusible que hay salta cada tarde.`,
+        mide: { antes: () => monta(1000), puntos: [{ id: 'i', name: 'Corriente con todo el taller en marcha', unit: 'A', part: 'taller', read: 'i' }, { id: 'v', name: 'Tensión en el taller', unit: 'V', part: 'taller', read: 'v' }] },
         ask: 'Elige el fusible: tiene que aguantar lo que pasa de normal y fundirse antes que el cable.',
-        slots: [{ id: 'f', name: 'Fusible', unit: 'A', opts: opt([5, 10, 16, 20, 25, 40, 63], amps), help: `De normal pasan ${dec(i, 1)} A y el cable aguanta ${s * 8} A` }],
-        goals: [{ k: 'safe' }],
+        slots: [{ id: 'f', name: 'Fusible', unit: 'A', opts: opt([5, 10, 16, 20, 25, 40, 63], amps), help: 'Por encima de lo que pasa de normal y por debajo de lo que aguanta el cable' }],
+        goals: [{ k: 'calibre', max: s * 8, unit: 'A', name: `El cable aguanta ${s * 8} A y se quemaría antes que un fusible de` }, { k: 'safe' }],
+        mas: (p) => ({ calibre: p.f }),
         key: { f: [10, 16, 20, 25, 40].find((f) => f > i * 1.25 && f < s * 8)! },
-        wire: (p) => [
-          { id: 'bat', kind: 'battery', a: 1, b: 0, v: 12.6, r: 0.02 },
-          { id: 'f', kind: 'fuse', a: 1, b: 2, imax: p.f || 0 },
-          { id: 'linea', kind: 'wire', a: 2, b: 3, r: cable(10, s), imax: s * 8 },
-          { id: 'taller', kind: 'load', a: 3, b: 0, vn: 12, w },
-        ],
+        wire: (p) => monta(p.f || 0),
         tip: `Si el fusible es menor que ${dec(i, 1)} A se funde solo; si pasa de ${s * 8} A, el que se calienta es el cable.`,
         fixes: 'El taller deja de quedarse a oscuras',
       };
@@ -317,7 +334,9 @@ export const TRIAL: Record<string, Trial> = {
         text: `El barrio nuevo gasta ${String(kwh).replace('.', ',')} kWh al día. Aquí el invierno deja unas ${String(hsp).replace('.', ',')} horas de sol pleno, y cada placa es de 100 Wp.`,
         ask: 'Elige cuántas placas poner para cubrir el gasto del día más flojo.',
         slots: [{ id: 'n', name: 'Placas de 100 Wp', unit: 'placas', opts: opt([2, 4, 6, 8, 10, 12], (v) => `${v}`), help: `Cada placa da 100 · ${String(hsp).replace('.', ',')} Wh al día` }],
-        goals: [{ k: 'safe' }],
+        goals: [{ k: 'dia', min: kwh * 1000, unit: 'Wh', name: `Hacen falta ${big(kwh * 1000)} Wh al día, y con esas placas salen` }, { k: 'safe' }],
+        mas: (p) => ({ dia: p.n * 100 * hsp }),
+        pasos: (p) => [`Al día: ${p.n} placas × 100 Wp × ${es(hsp)} h = ${big(p.n * 100 * hsp)} Wh`],
         key: { n: [2, 4, 6, 8, 10, 12].find((n) => n * 100 * hsp >= kwh * 1000)! },
         wire: (p) => [{ id: 'sol', kind: 'panel', a: 1, b: 0, isc: 5.9 * (p.n || 1), voc: 22.5 }, { id: 'carga', kind: 'res', a: 1, b: 0, r: 4 }],
         tip: `Mira cuántos vatios hora da una placa en un día de ${String(hsp).replace('.', ',')} horas de sol, y cuántas veces cabe eso en ${String(kwh).replace('.', ',')} kWh.`,
@@ -346,6 +365,7 @@ export const TRIAL: Record<string, Trial> = {
       return {
         trial: 'union', card: 'union', title: 'El empalme se pone al rojo',
         text: `Donde el cable de la bomba se empalmó a toda prisa, el plástico está negro y huele. Por ahí pasan los ${String(tidy(w / 12.6)).replace('.', ',')} A que pide la bomba, y ese punto no es más grande que una uña.`,
+        mide: { antes: () => arma(500), puntos: [{ id: 'v', name: 'Tensión que se pierde en el empalme', unit: 'V', part: 'empalme', read: 'v' }, { id: 'i', name: 'Corriente que pasa ahora, con el empalme así', unit: 'A', part: 'empalme', read: 'i' }] },
         ask: `Elige cómo se rehace el empalme para que ahí no se vaya más de ${String(tope).replace('.', ',')} W, y di cuánto calor queda.`,
         slots: [
           { id: 'u', name: 'Cómo se une', unit: 'mΩ', opts: uniones, help: 'Lo que calienta no es la tensión: es la corriente al cuadrado por la resistencia de la unión' },
@@ -473,6 +493,7 @@ export const TRIAL: Record<string, Trial> = {
           { id: 't', name: 'Temperatura de la unión', unit: '°C', of: { part: 'm', read: 't' }, tol: 0.06 },
         ],
         goals: [{ k: 'safe' }],
+        amb: 40,
         key: { rth: [20, 8, 3].find((r) => 40 + i * i * 0.022 * r < 125)! },
         wire: (p) => [
           { id: 'bat', kind: 'battery', a: 1, b: 0, v: 12.6, r: 0.005 },
@@ -541,25 +562,60 @@ export const TRIAL: Record<string, Trial> = {
     },
   },
   regulador: {
-    id: 'regulador', card: 'regulador', lv: 1,
+    id: 'regulador', card: 'regulador', lv: 1, breaks: ['solar'],
     make: (seed) => {
-      const i = vary(seed, [0.5, 1, 2]);
-      return {
-        trial: 'regulador', card: 'regulador', title: 'Bajar de 12 a 5 voltios',
-        text: `La radio del valle funciona a 5 V y pide ${String(i).replace('.', ',')} A, pero la línea es de 12 V. Hay dos maneras de bajarla: un regulador lineal, que tira en calor lo que sobra, o uno conmutado, que pierde poco.`,
-        ask: 'Di cuánta potencia tiraría en calor el lineal, y elige con cuál te quedas.',
-        slots: [
-          { id: 'p', name: 'Calor del regulador lineal', unit: 'W', of: { part: 'lineal', read: 'p' }, tol: 0.1, help: 'P = (12 − 5) · I' },
-          { id: 'cual', name: 'Cuál pones', unit: '', opts: [{ v: 1, name: 'El lineal, más sencillo' }, { v: 2, name: 'El conmutado, que pierde poco' }] },
-        ],
-        goals: [{ k: 'safe' }],
-        key: { cual: 2 },
-        wire: () => [
+      const i = vary(seed, [0.8, 0.6, 1]), amb = 40;
+      // Lo que hay en el almacén, con los números típicos de su hoja: del chip al aire sin nada (`ja`) y del chip a la chapa (`jc`).
+      const REG = [
+        { name: 'L7805CV', caja: 'TO-220', eff: 0, drop: 2, imax: 1.5, ja: 50, jc: 5 },
+        { name: 'L78L05', caja: 'TO-92', eff: 0, drop: 2, imax: 0.1, ja: 200, jc: 0 },
+        { name: 'LM2596-5.0', caja: 'TO-220', eff: 0.8, drop: 1.5, imax: 3, ja: 50, jc: 2 },
+      ];
+      const PASTA = 0.5;
+      const rth = (m: number, sa: number) => { const q = REG[m]; return sa && q.jc ? q.jc + PASTA + sa : q.ja; };
+      const wire = (p: Record<string, number>): Part[] => {
+        const m = REG[p.mod] ? p.mod : 0, q = REG[m];
+        return [
           { id: 'linea', kind: 'src', a: 1, b: 0, v: 12, r: 0.001 },
-          { id: 'lineal', kind: 'res', a: 1, b: 2, r: 7 / i },
-          { id: 'radio', kind: 'res', a: 2, b: 0, r: 5 / i },
+          { id: 'reg', kind: 'reg', a: 1, b: 2, v: 5, name: REG[p.mod] ? q.name : '—', drop: q.drop, imax: q.imax, rth: rth(m, p.sa || 0), tjmax: 125, ...(q.eff ? { eff: q.eff } : {}) },
+          { id: 'bomba', kind: 'res', a: 2, b: 0, r: 5 / i },
+        ];
+      };
+      return {
+        trial: 'regulador', card: 'regulador', title: 'El regulador huele a quemado',
+        text: 'La línea de las placas va a 12 V, y las bombas del cultivo hidropónico, a 5. Entre medias hay un L7805CV sin disipador, dentro de una caja cerrada. Huele a quemado y la placa está marrón: da 5 V un rato, se corta y vuelve. Sin caudal, las raíces se secan.',
+        ask: 'Mide, elige regulador y disipador, y di cuánto calor va a soltar y a qué temperatura se queda el chip.',
+        piezas: ['regulador', 'disipador'],
+        mide: {
+          antes: () => wire({}),
+          puntos: [
+            { id: 'vin', name: 'Tensión a la entrada', unit: 'V', part: 'linea', read: 'v' },
+            { id: 'vout', name: 'Tensión a la salida, recién encendido', unit: 'V', part: 'bomba', read: 'v' },
+            { id: 'i', name: 'Corriente que piden las bombas', unit: 'A', part: 'bomba', read: 'i' },
+            { id: 'amb', name: 'Aire dentro de la caja', unit: '°C', val: amb },
+          ],
+        },
+        hoja: [
+          ...REG.map((q) => `${q.name}, cápsula ${q.caja}: ${q.eff ? `conmutado, rinde un ${q.eff * 100} %` : 'lineal'}, hasta ${es(q.imax)} A, 125 °C en el chip. Del chip al aire, ${q.ja} °C/W sin disipador${q.jc ? `; del chip a la chapa, ${q.jc} °C/W` : ', y no admite disipador'}.`),
+          `Pasta entre la chapa y el disipador: ${es(PASTA)} °C/W.`,
         ],
-        tip: `El lineal se queda con los 12 − 5 = 7 voltios que sobran, y por él pasan los mismos ${String(i).replace('.', ',')} amperios.`,
+        slots: [
+          { id: 'mod', name: 'Modelo de regulador', unit: '', opts: REG.map((q, v) => ({ v, name: `${q.name} (${q.caja})` })), help: 'Lineal: calor = (entrada − salida) · corriente. Conmutado: calor = lo que entra − lo que sale' },
+          { id: 'sa', name: 'Resistencia térmica del disipador', unit: '°C/W', opts: [{ v: 0, name: 'Sin disipador' }, { v: 21, name: 'De clip, 21 °C/W' }, { v: 10, name: 'De aletas, 10 °C/W' }, { v: 4, name: 'Grande, 4 °C/W' }], help: 'Se suman: chip a chapa + pasta + disipador' },
+          { id: 'i', name: 'Corriente de carga', unit: 'A', of: { part: 'reg', read: 'i' }, tol: 0.03 },
+          { id: 'p', name: 'Calor que suelta', unit: 'W', of: { part: 'reg', read: 'p' }, tol: 0.05 },
+          { id: 't', name: 'Temperatura del chip', unit: '°C', of: { part: 'reg', read: 't' }, tol: 0.05, help: 'Aire + calor · resistencia térmica total' },
+        ],
+        goals: [{ k: 'v', part: 'bomba', min: 4.75, name: 'A las bombas les tienen que llegar 4,75 V o más' }, { k: 'safe' }],
+        amb,
+        pasos: (p) => {
+          const q = REG[p.mod];
+          return [p.sa && q.jc ? `Del chip al aire: ${q.jc} + ${es(PASTA)} + ${p.sa} = ${es(rth(p.mod, p.sa))} °C/W` : `Del chip al aire, ${p.sa ? 'porque esa cápsula no admite disipador' : 'sin disipador'}: ${q.ja} °C/W`];
+        },
+        key: { mod: 0, sa: [21, 10, 4].find((sa) => amb + 7 * i * rth(0, sa) < 125)! },
+        wire,
+        tip: 'Con el lineal, multiplica los 7 V que sobran por la corriente que has medido: eso es calor. Los grados que quedan hasta 125, divididos por ese calor, son la resistencia térmica que te puedes permitir. O elige uno que no tire lo que sobra.',
+        fixes: 'Las bombas del cultivo vuelven a dar caudal',
       };
     },
   },
@@ -644,7 +700,7 @@ export const TRIAL: Record<string, Trial> = {
       const et0 = vary(seed, [4.5, 5.5, 6.5]), m2 = vary(seed + 1, [80, 120, 200]), cultivo = vary(seed + 2, [0, 1, 2]);
       const cul = [{ name: 'lechuga', kc: 0.95 }, { name: 'tomate en plena carga', kc: 1.15 }, { name: 'maíz crecido', kc: 1.2 }][cultivo];
       const riego = [{ v: 90, name: 'Goteo (90 % aprovechado)' }, { v: 75, name: 'Aspersión (75 %)' }, { v: 55, name: 'A manta (55 %)' }];
-      const necesita = et0 * cul.kc * m2, tope = 2500;
+      const necesita = et0 * cul.kc * m2, tope = Math.ceil(necesita / vary(seed + 3, [0.7, 0.85]) / 10) * 10;
       return {
         trial: 'sed', card: 'sed', title: 'No llega el agua a la huerta',
         text: `Hoy la referencia del valle es de ${String(et0).replace('.', ',')} mm, y hay ${m2} m² de ${cul.name}, que bebe ${String(cul.kc).replace('.', ',')} veces esa referencia. De la bomba no se pueden sacar más de ${big(tope)} litros al día para la huerta.`,

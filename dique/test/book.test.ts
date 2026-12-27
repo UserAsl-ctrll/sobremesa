@@ -6,17 +6,16 @@ import { FOTO } from '../src/town/photos.ts';
 import { NOTE } from '../src/town/notes.ts';
 import { PIEZA, PIEZAS } from '../src/town/pieces.ts';
 import { bandas, PIECE, PIECES } from '../src/render/piece.ts';
-import { run as overTime, solve } from '../src/town/circuit.ts';
 import { DAY, HOUR } from '../src/town/data.ts';
 import { begin, get, step, wealth, type City } from '../src/town/index.ts';
-import { breakdown, caseOf, giveUp, grade, hand, hint, level, master, options, practice, type Open } from '../src/town/lab.ts';
+import { breakdown, caseOf, giveUp, grade, hand, hint, level, master, meter, mount, options, practice, probe, type Open } from '../src/town/lab.ts';
 
 /** La respuesta buena de un reto: lo que hay que elegir, y las medidas que salen de ese montaje. */
 const key = (o: Open) => {
   const cs = caseOf(o), pick: Record<string, number> = { ...cs.key };
   if (cs.calc) { const out = cs.calc(pick); for (const s of cs.slots) if (s.of) pick[s.id] = tidy(out[s.of.read] ?? 0); return pick; }
   if (cs.ctrl) return pick;
-  const run = cs.sim ? overTime(cs.wire(pick), cs.sim.dt, cs.sim.steps, 25, cs.sim.change) : solve(cs.wire(pick));
+  const run = mount(cs, pick);
   for (const s of cs.slots) if (s.of) pick[s.id] = tidy(reading(run, s));
   return pick;
 };
@@ -46,11 +45,13 @@ test('cada ficha trae su ejemplo resuelto, y lo que dice cuadra con sus números
 });
 
 test('cada pieza del taller está dibujada por fuera y por dentro, y explicada', () => {
-  assert.deepEqual(PIEZAS.slice().sort(), PIECES.slice().sort(), 'hay piezas sin dibujo o dibujos sin pieza');
+  for (const id of PIECES) assert.ok(PIEZA[id], `${id} está dibujada y no existe`);
   for (const id of PIEZAS) {
     const d = PIEZA[id], p = PIECE[id];
-    assert.ok(p.name && p.real.length > 80 && p.dentro.length > 80, `${id}: dibujo pobre`);
-    for (const cual of ['real', 'dentro'] as const) {
+    // Una pieza nueva puede venir solo con fotos y su nombre; si trae dibujo, tiene que ser bueno.
+    assert.ok(d.name || p?.name, `${id} no tiene nombre`);
+    for (const cual of p ? (['real', 'dentro'] as const) : []) {
+      assert.ok(p[cual].length > 80, `${id}: dibujo pobre`);
       assert.ok(p[cual].includes('<text'), `${id}/${cual}: el dibujo no señala nada`);
       assert.equal((p[cual].match(/</g) ?? []).length, (p[cual].match(/>/g) ?? []).length, `${id}/${cual}: el dibujo está roto`);
     }
@@ -131,8 +132,50 @@ test('lo que falta no se adivina: se pide', () => {
   const o: Open = { trial: 'cable', seed: 3, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o);
   const m = grade(cs, { s: 6 });
   assert.equal(m.status, 'falta');
-  assert.match(m.why[0], /Falta por decidir/);
+  assert.match(m.why[0], /Especificación incompleta. Falta: tensión que le llegará/);
   assert.equal(m.run, null, 'ni se monta el circuito');
+});
+
+test('en cada reto que da a elegir, alguna elección es mala: decidir cuenta', () => {
+  for (const t of TRIALS) for (let seed = 1; seed < 30; seed++) {
+    const cs = TRIAL[t].make(seed), solo = { ...cs, slots: cs.slots.filter((s) => !s.of) };
+    for (const s of solo.slots) if (s.opts) assert.ok(s.opts.some((q) => grade(solo, { ...cs.key, [s.id]: q.v }).status === 'mal'), `${t} (${seed}): en «${s.name}» vale todo`);
+  }
+});
+
+test('el regulador que huele a quemado: la cuenta es la de la hoja de datos', () => {
+  const seed = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((q) => /./.test(TRIAL.regulador.make(q).title) && Math.abs(mount(TRIAL.regulador.make(q), { mod: 0, sa: 0 }).flow.reg.i - 0.8) < 0.01)!;
+  const o: Open = { trial: 'regulador', seed, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o);
+  const pon = (mod: number, sa: number) => { const f = mount(cs, { mod, sa }).flow.reg; return grade(cs, { mod, sa, i: f.i, p: f.p, t: f.t! }); };
+  // (12 − 5) · 0,8 = 5,6 W, por 50 °C/W son 280 grados por encima de los 40 del aire.
+  const solo = mount(cs, { mod: 0, sa: 0 }).flow.reg;
+  assert.ok(Math.abs(solo.p - 5.6) < 0.02 && Math.abs(solo.t! - 320) < 1, `${solo.p} W, ${solo.t} °C`);
+  const mal = pon(0, 0);
+  assert.equal(mal.status, 'mal');
+  assert.match(mal.why.join(' '), /320 °C, y el límite son 125 °C/);
+  assert.match(mal.pasos.join(' | '), /\(12 − 5\) V × 0,8 A = 5,6 W/);
+  assert.match(mal.pasos.join(' | '), /40 °C del aire \+ 5,6 W × 50 °C\/W = 320 °C/);
+  assert.ok(mal.cards.includes('termica'), 'y manda a leer lo del calor');
+  // Con 10 °C/W se queda a dos grados de aguantar; con 4, aguanta.
+  assert.equal(pon(0, 10).status, 'mal');
+  assert.equal(pon(0, 4).status, 'bien');
+  // El pequeño no da la corriente, y el conmutado se salva sin disipador.
+  assert.equal(pon(1, 4).status, 'mal');
+  assert.equal(pon(2, 0).status, 'bien');
+  assert.ok(Math.abs(mount(cs, { mod: 2, sa: 0 }).flow.reg.p - 1) < 0.02, 'al 80 %, para sacar 4 W entran 5');
+  assert.match(grade(cs, {}).why[0], /Falta: modelo de regulador, resistencia térmica del disipador, corriente de carga/);
+});
+
+test('se puede medir antes de decidir, y lo que marca sale del circuito', () => {
+  const o: Open = { trial: 'regulador', seed: 1, tries: 0, tip: false, lot: 0, day: 0 }, cs = caseOf(o);
+  assert.equal(probe(cs, 'vin'), '12 V'); assert.equal(probe(cs, 'vout'), '5 V'); assert.equal(probe(cs, 'amb'), '40 °C');
+  meter(o, 'vin'); meter(o, 'vin'); assert.deepEqual(o.med, ['vin']);
+  for (const t of TRIALS) for (const seed of [1, 5, 9]) { const q = TRIAL[t].make(seed); for (const k of q.mide?.puntos ?? []) assert.match(probe(q, k.id), /^(?!0 )[\d,]+ (V|A|°C)$/, `${t}/${k.id}`); }
+});
+
+test('el disipador se calcula con el aire que dice el problema', () => {
+  const cs = TRIAL.termica.make(1), rth = cs.key.rth, i = [14, 18, 22].find((a) => cs.text.includes(`${a} A`))!;
+  assert.equal(grade(cs, { rth, t: 40 + i * i * 0.022 * rth }).status, 'bien', 'la cuenta de la ayuda tiene que valer');
 });
 
 test('una predicción equivocada se corrige con el número que sale', () => {

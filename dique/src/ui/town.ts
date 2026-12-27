@@ -16,7 +16,7 @@ import { button, esc, icon } from './kit.ts';
 import { LAYERS, city, council, face, kw, lot, person, store, work } from './panels.ts';
 import { GLYPH, costs, dot, views } from './words.ts';
 import { buscaUrl, entry, job, lab as labSheet, page, pieza, reads, typedOk, won } from './lab.ts';
-import { caseOf, hand, hint, practice, type Mark } from '../town/lab.ts';
+import { caseOf, hand, hint, meter, practice, type Mark } from '../town/lab.ts';
 import { type Slot } from '../town/book.ts';
 import { PIEZA } from '../town/pieces.ts';
 
@@ -28,7 +28,7 @@ export class TownUI {
   c: City; me: Mayor; tool: Tool = { t: 'none' }; tray: Tray = ''; panel: Panel = ''; group: string = 'Energía'; layer: Layer = ''; speed = 1; pace = 1; nap = false; intro = true; full: '' | 'rank' | 'over' | 'fresh' | 'hello' = ''; asking = false;
   draft: Draft | null = null; ghost: View['ghost'] = null; from = -1; pick = 0; who = 0; follow = 0;
   /** El cuaderno: qué problema se mira, lo que se ha elegido, lo que dijo el solucionador y la ficha recién aprendida. */
-  task = 0; ans: Record<string, number> = {}; mark: Mark | null = null; learnt = ''; typed: Record<string, string> = {}; typing = ''; card = ''; pieza = ''; saved: boolean; past = ''; old = false; calls = { keep: () => {}, exit: () => {} };
+  task = 0; ans: Record<string, number> = {}; mark: Mark | null = null; learnt = ''; hecho: string[] = []; typed: Record<string, string> = {}; typing = ''; card = ''; pieza = ''; saved: boolean; past = ''; old = false; calls = { keep: () => {}, exit: () => {} };
   private root = document.getElementById('town')!; private html: Record<string, string> = {}; private told = 0; private rank: number; private acc = 0; private pops: { text: string; tone: string; x: number; y: number; until: number }[] = []; private bubble: { f: Person; text: string; until: number } | null = null; private shots = new Map<string, string>(); private app: boolean;
   constructor(public r: TownView, c: City | null, o: { app: boolean; past?: string; old?: boolean }) {
     this.saved = !!c; this.app = o.app; this.past = o.past ?? ''; this.old = !!o.old; this.c = c ?? this.fresh(); this.me = mayor(this.c); this.rank = this.c.rank; this.told = this.c.tick;
@@ -69,12 +69,13 @@ export class TownUI {
     key: (v) => { const k = this.typing, t = (this.typed[k] ?? '') + v; if (k && t.length < 8 && !(v === ',' && t.split(',').length > 2)) this.put(k, t); },
     del: () => { const k = this.typing; if (k) this.put(k, (this.typed[k] ?? '').slice(0, -1)); },
     tip: () => { const o = this.c.lab.open[this.task]; if (o) { hint(this.c, o); this.mark = null; } },
-    train: () => { practice(this.c); this.shut(); this.panel = 'lab'; this.task = this.c.lab.open.length - 1; this.fresh2(); },
+    meter: (v) => { const o = this.c.lab.open[this.task]; if (o) meter(o, v); },
+    train: (v) => { practice(this.c, v); this.shut(); this.panel = 'lab'; this.task = this.c.lab.open.length - 1; this.fresh2(); },
     check: () => {
       const o = this.c.lab.open[this.task]; if (!o) return;
       const card = caseOf(o).card, m = hand(this.c, o, this.ans);
       this.mark = m; play(m.status === 'bien' ? 'built' : 'no');
-      if (m.status === 'bien') { this.learnt = card; this.task = -1; this.mark = null; this.fresh2(); }
+      if (m.status === 'bien') { this.learnt = card; this.hecho = m.pasos; this.task = -1; this.mark = null; this.fresh2(); }
     },
     decide: () => { this.shut(); this.asking = true; const a = this.c.ask; if (a && a.x >= 0) this.r.cam.go = { x: a.x + 1, y: a.y + 3 }; }, ask: (v) => { answer(this.c, v === '1'); this.asking = false; },
   };
@@ -182,7 +183,7 @@ ${busy ? '' : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butto
 
   // ---------------------------------------------------------------- In the middle
   private mid(): string {
-    const c = this.c; if (this.learnt && !this.intro) return won(this.learnt);
+    const c = this.c; if (this.learnt && !this.intro) return won(this.learnt, this.hecho);
     if (this.intro) {
       if (this.full === 'fresh') return `<div class="paper"><h2>¿Empezar de cero?</h2><p>Se pierde la ciudad de ${big(people(c))} vecinos.</p>${button('fresh', 'Empezar otra', { kind: 'warn' })}${button('close', 'No, seguir con la mía')}</div>`; const d = date(c);
       return `<div class="title2">${this.app ? `<button data-a="exit" class="out2" aria-label="Salir a la portada">${icon('back')}</button>` : ''}<h1 aria-label="Verdant Covenant">VERDANT<br>COVENANT</h1><div class="go2">${button('play', this.saved ? `<b>Seguir</b><small>${RANKS[c.rank].name}, ${big(people(c))} vecinos, año ${d.year}</small>` : '<b>Jugar</b><small>Veintidós personas y un valle muerto</small>', { kind: 'main' })}${this.saved ? button('fresh', 'Otra ciudad') : this.old ? '<p class="note">Las reglas han cambiado de raíz y la ciudad de antes no cabe en ellas. Sigue guardada.</p>' : ''}</div></div>`;
