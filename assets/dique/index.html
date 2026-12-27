@@ -119,6 +119,18 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 #town .why.bien li { border-color: #5fa845; }
 #town .why.falta li { border-color: #e8a02a; }
 #town .fichas { list-style: none; padding: 0; }
+#town .pieza { display: block; width: 100%; height: auto; background: #fdfbf6; border: 2px solid var(--k); border-radius: 12px; }
+#town .pieza .pn { font-size: 7.5px; font-weight: 600; fill: #6b5a3e; }
+#town .pieza .pv { font-size: 9px; font-weight: 800; fill: #f0ede4; }
+#town .laminas { display: grid; gap: 10px; }
+#town .laminas figure { margin: 0; }
+#town .laminas figcaption { font-size: 13px; font-weight: 600; text-align: center; padding-top: 3px; opacity: .8; }
+#town .piezas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#town .piezas button { display: block; width: 100%; padding: 4px 4px 2px; background: #fffaf0; min-height: 76px; }
+#town .piezas button span { display: block; font-size: 13px; font-weight: 700; line-height: 1.2; padding: 2px 0 1px; }
+#town .piezas .pieza { border: 0; background: none; }
+/* En la lista del taller las piezas se ven pequeñas: ahí sobran las palabras de dentro del dibujo. */
+#town .piezas .nt { display: none; }
 #town .pasos { padding-left: 20px; margin: 2px 0; }
 #town .pasos li { font-size: 15px; line-height: 1.4; padding: 4px 0; }
 #town .math2 { font-size: 18px; font-weight: 800; text-align: center; padding: 8px; background: #fffaf0; border: 2px solid var(--k); border-radius: 12px; margin: 8px 0; }
@@ -167,14 +179,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   }
   function tone(f, at3, len, type, v2, to2 = f) {
     if (!ctx || !out || muted) return;
-    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at3;
+    const o = ctx.createOscillator(), g2 = ctx.createGain(), t = ctx.currentTime + at3;
     o.type = type;
     o.frequency.setValueAtTime(f, t);
     o.frequency.exponentialRampToValueAtTime(to2, t + len);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(v2, t + 5e-3);
-    g.gain.exponentialRampToValueAtTime(1e-3, t + len);
-    o.connect(g).connect(out);
+    g2.gain.setValueAtTime(0, t);
+    g2.gain.linearRampToValueAtTime(v2, t + 5e-3);
+    g2.gain.exponentialRampToValueAtTime(1e-3, t + len);
+    o.connect(g2).connect(out);
     o.start(t);
     o.stop(t + len + 0.02);
   }
@@ -182,12 +194,12 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     if (!ctx || !out || muted) return;
     const n = Math.floor(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
-    const s = ctx.createBufferSource(), q = ctx.createBiquadFilter(), g = ctx.createGain();
+    const s = ctx.createBufferSource(), q = ctx.createBiquadFilter(), g2 = ctx.createGain();
     s.buffer = b;
     q.type = "lowpass";
     q.frequency.value = f;
-    g.gain.value = v2;
-    s.connect(q).connect(g).connect(out);
+    g2.gain.value = v2;
+    s.connect(q).connect(g2).connect(out);
     s.start();
   }
   var last = {};
@@ -411,14 +423,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     let node = new Array(n).fill(0);
     for (let pass = 0; pass < 40; pass++) {
       const G = Array.from({ length: n - 1 }, () => new Array(n - 1).fill(0)), I = new Array(n - 1).fill(0);
-      const put3 = (i, j, g) => {
-        if (i > 0 && j > 0) G[i - 1][j - 1] += g;
+      const put3 = (i, j, g2) => {
+        if (i > 0 && j > 0) G[i - 1][j - 1] += g2;
       };
-      const link2 = (a, b, g) => {
-        put3(a, a, g);
-        put3(b, b, g);
-        put3(a, b, -g);
-        put3(b, a, -g);
+      const link2 = (a, b, g2) => {
+        put3(a, a, g2);
+        put3(b, b, g2);
+        put3(a, b, -g2);
+        put3(b, a, -g2);
       };
       const feed = (a, b, i) => {
         if (a > 0) I[a - 1] += i;
@@ -428,27 +440,27 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       for (const p of parts) {
         if (open3.has(p.id)) continue;
         if (p.kind === "src" || p.kind === "battery") {
-          const g = 1 / ((_a2 = p.r) != null ? _a2 : 0.05);
-          link2(p.a, p.b, g);
-          feed(p.a, p.b, ((_b2 = p.v) != null ? _b2 : 0) * g);
+          const g2 = 1 / ((_a2 = p.r) != null ? _a2 : 0.05);
+          link2(p.a, p.b, g2);
+          feed(p.a, p.b, ((_b2 = p.v) != null ? _b2 : 0) * g2);
           continue;
         }
         if (p.kind === "panel") {
           const voc = (_c = p.voc) != null ? _c : 22, isc = (_d = p.isc) != null ? _d : 5, nvt = (_e = p.nvt) != null ? _e : 1.8, v2 = Math.max(0, Math.min(voc, node[p.a] - node[p.b]));
-          const i0 = panel(voc, isc, v2, nvt), g = Math.max(1e-6, isc / nvt * Math.exp((v2 - voc) / nvt));
-          link2(p.a, p.b, g);
-          feed(p.a, p.b, i0 + g * v2);
+          const i0 = panel(voc, isc, v2, nvt), g2 = Math.max(1e-6, isc / nvt * Math.exp((v2 - voc) / nvt));
+          link2(p.a, p.b, g2);
+          feed(p.a, p.b, i0 + g2 * v2);
           continue;
         }
         if (step4 && (p.kind === "cap" || p.kind === "ind")) {
           const was = (_f = step4.was[p.id]) != null ? _f : 0;
           if (p.kind === "cap") {
-            const g = ((_g = p.cap) != null ? _g : 1e-6) / step4.dt;
-            link2(p.a, p.b, g);
-            feed(p.a, p.b, was * g);
+            const g2 = ((_g = p.cap) != null ? _g : 1e-6) / step4.dt;
+            link2(p.a, p.b, g2);
+            feed(p.a, p.b, was * g2);
           } else {
-            const g = step4.dt / ((_h = p.ind) != null ? _h : 1e-3);
-            link2(p.a, p.b, g);
+            const g2 = step4.dt / ((_h = p.ind) != null ? _h : 1e-3);
+            link2(p.a, p.b, g2);
             feed(p.a, p.b, -was);
           }
           continue;
@@ -456,18 +468,18 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         if ((p.kind === "mosfet" || p.kind === "switch") && p.on === false && p.vmax) {
           const v2 = node[p.a] - node[p.b];
           if (Math.abs(v2) > p.vmax) {
-            const g = 1;
-            link2(p.a, p.b, g);
-            feed(p.a, p.b, Math.sign(v2) * p.vmax * g);
+            const g2 = 1;
+            link2(p.a, p.b, g2);
+            feed(p.a, p.b, Math.sign(v2) * p.vmax * g2);
             continue;
           }
         }
         if (p.kind === "diode" || p.kind === "led") {
           const vf = (_i = p.vf) != null ? _i : 0.7, r = (_j = p.r) != null ? _j : 2, v2 = node[p.a] - node[p.b];
           if (v2 > vf - 0.05) {
-            const g = 1 / r;
-            link2(p.a, p.b, g);
-            feed(p.a, p.b, vf * g);
+            const g2 = 1 / r;
+            link2(p.a, p.b, g2);
+            feed(p.a, p.b, vf * g2);
           } else link2(p.a, p.b, 1 / OFF);
           continue;
         }
@@ -543,7 +555,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 
   // src/town/control.ts
   var DRAW = 140;
-  function control(l, g) {
+  function control(l, g2) {
     var _a2;
     const n = Math.max(1, Math.round(l.secs / l.dt)), lag = Math.max(0, Math.round(l.lag / l.dt));
     const hist = new Array(lag + 1).fill(l.start);
@@ -553,8 +565,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     for (let k = 0; k < n; k++) {
       const seen2 = (_a2 = hist[hist.length - 1 - lag]) != null ? _a2 : l.start;
       const e = l.reverse ? seen2 - l.set : l.set - seen2;
-      const d = -g.kd * ((seen2 - was) / l.dt);
-      let u = g.kp * e + g.ki * acc + d;
+      const d = -g2.kd * ((seen2 - was) / l.dt);
+      let u = g2.kp * e + g2.ki * acc + d;
       const capped = Math.max(l.min, Math.min(l.max, u));
       if (capped === u || e * (u - capped) < 0) acc += e * l.dt;
       u = capped;
@@ -755,7 +767,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       make: (seed) => {
         var _a2;
         const m = vary(seed, [20, 30, 40, 60]), w = vary(seed + 2, [100, 150]);
-        const line2 = (s) => [
+        const line3 = (s) => [
           { id: "bat", kind: "battery", a: 1, b: 0, v: 12.6, r: 0.02 },
           { id: "linea", kind: "wire", a: 1, b: 2, r: s ? cable(m, s) : 0, imax: s * 8 },
           { id: "bomba", kind: "load", a: 2, b: 0, vn: 12.6, w }
@@ -771,8 +783,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
             { id: "v", name: "Tensión que le llegará", unit: "V", of: { part: "bomba", read: "v" }, tol: 0.03 }
           ],
           goals: [{ k: "v", part: "bomba", min: 11.4, name: "A la bomba le tienen que llegar 11,4 V o más" }, { k: "safe" }],
-          key: { s: (_a2 = SECTION.find((s) => solve(line2(s)).flow.bomba.v >= 11.4)) != null ? _a2 : 25 },
-          wire: (p) => line2(p.s || 0),
+          key: { s: (_a2 = SECTION.find((s) => solve(line3(s)).flow.bomba.v >= 11.4)) != null ? _a2 : 25 },
+          wire: (p) => line3(p.s || 0),
           tip: `Prueba qué resistencia tiene el cable con cada sección: ${m} metros de ida y vuelta son ${dec(2 * m)} metros de cobre.`,
           fixes: "La bomba vuelve a dar su caudal"
         };
@@ -1167,8 +1179,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       make: (seed) => {
         var _a2;
         const mv = vary(seed, [80, 100, 150]), metros = vary(seed + 1, [2, 2.5]), bits = 12, fondo = 3.3, paso = 5;
-        const cuenta = (g) => {
-          const salida = mv / 1e3 * g, pasos = fondo / 2 ** bits;
+        const cuenta = (g2) => {
+          const salida = mv / 1e3 * g2, pasos = fondo / 2 ** bits;
           return { fondo: salida, paso: metros * 1e3 * pasos / Math.max(1e-9, salida) };
         };
         return {
@@ -1185,7 +1197,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
             { k: "paso", max: paso, unit: "mm", name: "Sigue midiendo a saltos demasiado gordos" },
             { k: "fondo", max: fondo, unit: "V", name: "Con tanta amplificación se sale del margen y por arriba no mide nada" }
           ],
-          key: { g: (_a2 = [1, 10, 30, 100].find((g) => cuenta(g).paso <= paso && cuenta(g).fondo <= fondo)) != null ? _a2 : 30 },
+          key: { g: (_a2 = [1, 10, 30, 100].find((g2) => cuenta(g2).paso <= paso && cuenta(g2).fondo <= fondo)) != null ? _a2 : 30 },
           wire: () => [],
           calc: (p) => cuenta(p.g || 1),
           tip: `Mira cuántos pasos del conversor entran en la señal amplificada, y reparte entre ellos los ${String(metros).replace(".", ",")} metros.`
@@ -1497,9 +1509,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         let floor = 0;
         for (let y = out2; y < set - 0.5 && floor < 2e4; floor++) y += heat(y, 1);
         const mark = { settle: Math.round(Math.max(1200, floor * 1.45)), over: 0.6, err: 0.2, swing: 0.8 };
-        const loop = (g) => ({ set, band: 0.5, dt: 1, secs: Math.round(mark.settle * 2.2), min: 0, max: 1, lag: 30, start: out2, rate: heat });
-        const fits = (g) => {
-          const r = control(loop(g), g);
+        const loop = (g2) => ({ set, band: 0.5, dt: 1, secs: Math.round(mark.settle * 2.2), min: 0, max: 1, lag: 30, start: out2, rate: heat });
+        const fits = (g2) => {
+          const r = control(loop(g2), g2);
           return r.settle <= mark.settle && r.over <= mark.over && r.err <= mark.err && r.swing <= mark.swing;
         };
         const good = (_a2 = GAINS.map(([kp, ki]) => ({ kp, ki, kd: 0 })).find(fits)) != null ? _a2 : { kp: 0.5, ki: 2e-3, kd: 0 };
@@ -1536,8 +1548,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         const from2 = vary(seed, [7.2, 7.4, 7.6]), set = vary(seed + 2, [5.8, 6]), lag = vary(seed + 5, [60, 90, 120]);
         const loop = () => ({ set, band: 0.1, dt: 2, secs: 5400, min: 0, max: 1, lag, start: from2, reverse: true, rate: dose(1e3, 2.2, 5e-5) });
         const mark = { settle: 2100, over: 0.15, err: 0.05, swing: 0.1 };
-        const fits = (g) => {
-          const r = control(loop(), g);
+        const fits = (g2) => {
+          const r = control(loop(), g2);
           return r.settle <= mark.settle && r.over <= mark.over && r.err <= mark.err && r.swing <= mark.swing;
         };
         const good = (_a2 = GAINS.map(([kp, ki]) => ({ kp, ki, kd: 0 })).find(fits)) != null ? _a2 : { kp: 3, ki: 0.01, kd: 0 };
@@ -1612,10 +1624,10 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     var _a2;
     return (_a2 = s.opts) != null ? _a2 : [];
   };
-  var isNamed = (g) => "unit" in g;
-  var limit = (g, pick3) => {
+  var isNamed = (g2) => "unit" in g2;
+  var limit = (g2, pick3) => {
     var _a2, _b2;
-    return g.room ? ((_a2 = pick3[g.room.slot]) != null ? _a2 : 0) * g.room.k : (_b2 = g.max) != null ? _b2 : 0;
+    return g2.room ? ((_a2 = pick3[g2.room.slot]) != null ? _a2 : 0) * g2.room.k : (_b2 = g2.max) != null ? _b2 : 0;
   };
   function grade(cs, pick3) {
     var _a2, _b2, _c, _d, _e, _f, _g;
@@ -1631,27 +1643,27 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     };
     const why = [];
     for (const f of (_c = run2 == null ? void 0 : run2.fault) != null ? _c : []) why.push(`${f.text}: ${n2(f.got, f.unit)}, y el límite son ${n2(f.limit, f.unit)}`);
-    for (const g of cs.goals) {
-      if (isNamed(g)) {
-        const got2 = read("", g.k);
-        const bad = g.max !== void 0 && got2 > g.max * 1.001 || g.min !== void 0 && got2 < g.min * 0.999;
-        if (bad) why.push(`${g.name}: ${Number.isFinite(got2) ? n2(got2, g.unit) : "no llega a estabilizarse"}`);
+    for (const g2 of cs.goals) {
+      if (isNamed(g2)) {
+        const got2 = read("", g2.k);
+        const bad = g2.max !== void 0 && got2 > g2.max * 1.001 || g2.min !== void 0 && got2 < g2.min * 0.999;
+        if (bad) why.push(`${g2.name}: ${Number.isFinite(got2) ? n2(got2, g2.unit) : "no llega a estabilizarse"}`);
         continue;
       }
-      if (g.k === "safe") continue;
-      if (run2 && !run2.flow[g.part]) {
-        why.push(`No hay ${g.part} en el montaje`);
+      if (g2.k === "safe") continue;
+      if (run2 && !run2.flow[g2.part]) {
+        why.push(`No hay ${g2.part} en el montaje`);
         continue;
       }
-      const got = g.k === "e" ? read(g.part, "p") * g.h : read(g.part, g.k);
-      const unit2 = g.k === "e" ? "Wh" : g.k === "i" || g.k === "ip" ? "A" : g.k === "v" || g.k === "vp" ? "V" : "W";
-      if (g.k === "e") {
-        const max = limit(g, pick3);
-        if (got > max * 1.001) why.push(`${g.name}: salen ${n2(got, unit2)} y caben ${n2(max, unit2)}`);
+      const got = g2.k === "e" ? read(g2.part, "p") * g2.h : read(g2.part, g2.k);
+      const unit2 = g2.k === "e" ? "Wh" : g2.k === "i" || g2.k === "ip" ? "A" : g2.k === "v" || g2.k === "vp" ? "V" : "W";
+      if (g2.k === "e") {
+        const max = limit(g2, pick3);
+        if (got > max * 1.001) why.push(`${g2.name}: salen ${n2(got, unit2)} y caben ${n2(max, unit2)}`);
         continue;
       }
-      if (g.min !== void 0 && got < g.min * 0.999) why.push(`${g.name}: solo hay ${n2(got, unit2)}`);
-      if (g.max !== void 0 && got > g.max * 1.001) why.push(`${g.name}: hay ${n2(got, unit2)}`);
+      if (g2.min !== void 0 && got < g2.min * 0.999) why.push(`${g2.name}: solo hay ${n2(got, unit2)}`);
+      if (g2.max !== void 0 && got > g2.max * 1.001) why.push(`${g2.name}: hay ${n2(got, unit2)}`);
     }
     for (const s of cs.slots) {
       if (!s.of) continue;
@@ -1850,10 +1862,10 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     spend(c, k, n);
     c.outside += n;
   }
-  function stock(c, g, n, why) {
-    const k = n > 0 ? Math.min(n, Math.max(0, room(c) - c.pile[g])) : -Math.min(-n, c.pile[g]);
-    c.pile[g] += k;
-    add(k > 0 ? c.now.got : c.now.used, `${g}|${why}`, Math.abs(k));
+  function stock(c, g2, n, why) {
+    const k = n > 0 ? Math.min(n, Math.max(0, room(c) - c.pile[g2])) : -Math.min(-n, c.pile[g2]);
+    c.pile[g2] += k;
+    add(k > 0 ? c.now.got : c.now.used, `${g2}|${why}`, Math.abs(k));
     return Math.abs(k);
   }
   var meals = (c) => (c.pile.food + c.lots.reduce((n, l) => n + l.food, 0)) / Math.max(1, c.folk.length);
@@ -1942,7 +1954,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   };
   var sites = (c) => c.lots.filter((l) => l.left > 0);
   var owed = (c) => sites(c).reduce((t, l) => {
-    if (l.need) for (const g of GOODS) t[g] += l.need[g];
+    if (l.need) for (const g2 of GOODS) t[g2] += l.need[g2];
     return t;
   }, pile());
   function cannot(c, id, x, y) {
@@ -2072,10 +2084,10 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   }
   function undo(c, l) {
     const n = isZone(l.kind) ? Array.from({ length: l.lv + 1 }, (_, i) => RAISE[l.kind][i].need).reduce((t, q) => {
-      for (const g of GOODS) t[g] += q[g] * (size(l) > 1 ? 3 : 1);
+      for (const g2 of GOODS) t[g2] += q[g2] * (size(l) > 1 ? 3 : 1);
       return t;
     }, pile()) : { ...SERVICE[l.kind].need };
-    if (l.lv) for (const g of GOODS) stock(c, g, Math.floor(n[g] / 2), "undo");
+    if (l.lv) for (const g2 of GOODS) stock(c, g2, Math.floor(n[g2] / 2), "undo");
     for (const f of gone) f(c, l);
     raze(c, l);
   }
@@ -2952,17 +2964,17 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       return true;
     }
     if (w.kind === "farm" || w.kind === "work") {
-      const g = w.kind === "farm" ? "food" : "parts", n = w[g], load2 = w.kind === "farm" ? 12 : 6, dry = w.kind === "work" && w.scrap < 1.5;
+      const g2 = w.kind === "farm" ? "food" : "parts", n = w[g2], load2 = w.kind === "farm" ? 12 : 6, dry = w.kind === "work" && w.scrap < 1.5;
       if ((n >= load2 || n >= 1 && hourOf(c) > 6.6 + shift(c) - 1.5 || dry) && !staff(c, w).some((q) => q !== p && q.act === "haul")) {
         if (n < 0.1 && c.pile.scrap < 1) return false;
         if (n < 0.1 && w.cash < 1) {
           spend(c, "goods", 6);
           w.cash += 6;
         }
-        if (c.pile[g] < room(c) - 1 || dry) {
-          p.load = g;
+        if (c.pile[g2] < room(c) - 1 || dry) {
+          p.load = g2;
           p.n = Math.min(n, 30);
-          w[g] -= p.n;
+          w[g2] -= p.n;
           home2(c, p, "haul", 12, -w.id);
           p.ride = p.n > 0 ? "bike" : "";
           return true;
@@ -2984,13 +2996,13 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   function supply(c, p, l) {
     const w = l.need;
     if (!w) return false;
-    const g = ["wood", "scrap", "parts", "food"].find((k) => w[k] > 0 && c.pile[k] >= 1);
-    if (!g) return false;
+    const g2 = ["wood", "scrap", "parts", "food"].find((k) => w[k] > 0 && c.pile[k] >= 1);
+    if (!g2) return false;
     const d = depot(c, p), a = way(c, tileOf(p), spot(c, d)), b = a && way(c, a[a.length - 1], spot(c, l));
     if (!a || !b) return false;
-    const n = Math.min(16, w[g], Math.floor(c.pile[g]));
-    w[g] -= n;
-    stock(c, g, -n, "build");
+    const n = Math.min(16, w[g2], Math.floor(c.pile[g2]));
+    w[g2] -= n;
+    stock(c, g2, -n, "build");
     if (!Object.values(w).some((v2) => v2 > 0)) l.need = null;
     p.path = [...a, ...b.slice(1)];
     p.k = 0;
@@ -2999,7 +3011,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     p.inn = 0;
     p.to = l.id;
     p.job = l.id;
-    p.load = g;
+    p.load = g2;
     p.n = n;
     p.ride = "barrow";
     return true;
@@ -3017,14 +3029,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     return false;
   }
   function collect(c, p) {
-    const o = owed(c), low = (g) => c.pile[g] / (30 + o[g] + c.aim[g] * 0.5), q = net(c), taken = new Set(c.folk.filter((f) => f.act === "gather").map((f) => f.job)), hall = c.lots.find((l) => l.kind === "hall"), full2 = room(c) - 6;
-    for (const g of low("wood") < low("scrap") ? ["wood", "scrap"] : ["scrap", "wood"]) {
-      if (c.pile[g] >= full2) continue;
-      const near = reach(c), free = (i2) => near[i2] > 0 && !q.occ[i2] && !c.road[i2] && !taken.has(i2), i = g === "scrap" ? nearest(hall.x + 1, hall.y + 1, 70, (j2) => c.ground[j2] === RUINS && c.ore[j2] > 0 && free(j2)) : Math.max(nearest(hall.x + 1, hall.y + 1, 26, (j2) => c.tree[j2] > 0 && c.life[j2] < 2 && !c.ground[j2] && free(j2)), -1), j = i >= 0 || g === "scrap" || c.laws.includes("half") ? i : nearest(hall.x + 1, hall.y + 1, 45, (k) => c.tree[k] > 0 && !c.ground[k] && free(k));
+    const o = owed(c), low = (g2) => c.pile[g2] / (30 + o[g2] + c.aim[g2] * 0.5), q = net(c), taken = new Set(c.folk.filter((f) => f.act === "gather").map((f) => f.job)), hall = c.lots.find((l) => l.kind === "hall"), full2 = room(c) - 6;
+    for (const g2 of low("wood") < low("scrap") ? ["wood", "scrap"] : ["scrap", "wood"]) {
+      if (c.pile[g2] >= full2) continue;
+      const near = reach(c), free = (i2) => near[i2] > 0 && !q.occ[i2] && !c.road[i2] && !taken.has(i2), i = g2 === "scrap" ? nearest(hall.x + 1, hall.y + 1, 70, (j2) => c.ground[j2] === RUINS && c.ore[j2] > 0 && free(j2)) : Math.max(nearest(hall.x + 1, hall.y + 1, 26, (j2) => c.tree[j2] > 0 && c.life[j2] < 2 && !c.ground[j2] && free(j2)), -1), j = i >= 0 || g2 === "scrap" || c.laws.includes("half") ? i : nearest(hall.x + 1, hall.y + 1, 45, (k) => c.tree[k] > 0 && !c.ground[k] && free(k));
       if (j >= 0) {
         p.load = "";
         if (go(c, p, j, "gather", HOUR * 0.8, null, j)) {
-          p.load = g;
+          p.load = g2;
           return true;
         }
       }
@@ -3074,9 +3086,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         a.foe = b.id;
         b.foe = a.id;
       } else if (next(c) < 0.2) {
-        const [g, t] = a.trait === 4 ? [a, b] : [b, a];
-        remember(c, t, "help", g.id);
-        show(c, g, "heart");
+        const [g2, t] = a.trait === 4 ? [a, b] : [b, a];
+        remember(c, t, "help", g2.id);
+        show(c, g2, "heart");
       }
     }
   }
@@ -3152,9 +3164,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     let have = e.made + e.bank;
     const order = ["home", "care", "work"].slice().sort((a, b) => +(b === c.first.light) - +(a === c.first.light));
     for (const k of order) {
-      const g = Math.min(need[k], have);
-      e[k] += ((need[k] ? g / need[k] : 1) - e[k]) * 0.5;
-      have -= g;
+      const g2 = Math.min(need[k], have);
+      e[k] += ((need[k] ? g2 / need[k] : 1) - e[k]) * 0.5;
+      have -= g2;
     }
     e.bank = Math.max(0, Math.min(e.room, have));
     w.used = thirst.home + thirst.farm;
@@ -3162,9 +3174,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     const sip = { home: thirst.home / 24, farm: thirst.farm / 24 }, got = { home: Math.min(thirst.home / 24 * DRINK, left), farm: 0 };
     left -= got.home;
     for (const k of c.first.water === "home" ? ["home", "farm"] : ["farm", "home"]) {
-      const g = Math.min(sip[k] - got[k], left);
-      got[k] += g;
-      left -= g;
+      const g2 = Math.min(sip[k] - got[k], left);
+      got[k] += g2;
+      left -= g2;
     }
     for (const k of ["home", "farm"]) w[k] += ((sip[k] ? got[k] / sip[k] : 1) - w[k]) * 0.5;
     w.bank = Math.max(0, Math.min(w.room, left));
@@ -3326,12 +3338,12 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     }
   }
   function greens(c) {
-    let g = 0, all = 0;
+    let g2 = 0, all = 0;
     for (let i = 0; i < N * N; i++) if (c.ground[i] !== SEA && c.ground[i] !== 2) {
       all++;
-      if (c.life[i] > 2 && c.ground[i] !== RUINS) g++;
+      if (c.life[i] > 2 && c.ground[i] !== RUINS) g2++;
     }
-    c.green = Math.round(g / all * 1e3) / 10;
+    c.green = Math.round(g2 / all * 1e3) / 10;
   }
   var has = (c, id) => c.lots.some((l) => l.kind === id && open(l));
 
@@ -3434,8 +3446,8 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
               if (x2 < 0 || y2 < 0 || x2 >= m.w || y2 >= m.h) continue;
               const ex = x2 === 0 || x2 === m.w - 1, ey = y2 === 0 || y2 === m.h - 1;
               if (m.round && ex && ey) continue;
-              const g = R ? 0.8 : 1;
-              q = m.rim && (ex || ey) ? shade(m.rim, g) : m.kind === "hazard" ? (x2 + y2) % 6 < 3 ? shade(rgb("#E8B023"), g) : rgb("#33302E") : m.kind === "slats" ? shade(m.c, (y2 % 2 ? 0.8 : 1) * g) : m.kind === "visor" && (x2 + y2 === m.h || x2 + y2 === m.h + 1) ? rgb("#6E94A4") : shade(m.c, g);
+              const g2 = R ? 0.8 : 1;
+              q = m.rim && (ex || ey) ? shade(m.rim, g2) : m.kind === "hazard" ? (x2 + y2) % 6 < 3 ? shade(rgb("#E8B023"), g2) : rgb("#33302E") : m.kind === "slats" ? shade(m.c, (y2 % 2 ? 0.8 : 1) * g2) : m.kind === "visor" && (x2 + y2 === m.h || x2 + y2 === m.h + 1) ? rgb("#6E94A4") : shade(m.c, g2);
               lit = m.lit && !(m.rim && (ex || ey)) ? m.lit : void 0;
             }
             this.dot(x, y - z, k + z, q, lit);
@@ -3520,9 +3532,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         if (y > y1) y1 = y;
       }
       const W2 = Math.max(1, x1 - x0 + 1), H = Math.max(1, y1 - y0 + 1), out2 = (d) => {
-        const c = canvas(W2, H), g = c.getContext("2d"), im = g.createImageData(W2, H);
+        const c = canvas(W2, H), g2 = c.getContext("2d"), im = g2.createImageData(W2, H);
         for (let y = 0; y < H; y++) im.data.set(d.subarray(((y + y0) * w + x0) * 4, ((y + y0) * w + x0 + W2) * 4), y * W2 * 4);
-        g.putImageData(im, 0, 0);
+        g2.putImageData(im, 0, 0);
         return c;
       };
       const mask = new Uint8Array(W2 * H);
@@ -3615,14 +3627,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       const W2 = 44, D = 26;
       p.add({ u: 2, v: 3, z: 0, w: W2, d: D, h: 5, c: C.white, r: 3, worn: 1, marks: [hazard("L", 4, 0, 10, 2)] });
       beds(p, 5, 6, 5, W2 - 6, D - 6, look);
-      const g = rgb("#CFE6DF");
+      const g2 = rgb("#CFE6DF");
       for (const a of [2, 16, 30, W2 + 1]) {
-        for (const v2 of [3, D + 2]) p.add({ u: a, v: v2, z: 5, w: 1, d: 1, h: 11, c: g });
-        p.line(a, 3, 16, a, 16, 21, g);
-        p.line(a, 16, 21, a, D + 2, 16, g);
+        for (const v2 of [3, D + 2]) p.add({ u: a, v: v2, z: 5, w: 1, d: 1, h: 11, c: g2 });
+        p.line(a, 3, 16, a, 16, 21, g2);
+        p.line(a, 16, 21, a, D + 2, 16, g2);
       }
-      for (const v2 of [3, D + 2]) p.line(2, v2, 16, W2 + 1, v2, 16, g);
-      p.line(2, 16, 21, W2 + 1, 16, 21, g);
+      for (const v2 of [3, D + 2]) p.line(2, v2, 16, W2 + 1, v2, 16, g2);
+      p.line(2, 16, 21, W2 + 1, 16, 21, g2);
       return [{ u: 2, v: 3, z: 0, w: W2, d: D, h: 5 }];
     },
     clinic: (p) => {
@@ -4122,11 +4134,11 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
           p.leaves(4 + a * 3.4, v2 + 2, 7, 1.7);
         }
       }
-      const g = rgb("#CFE6DF");
-      for (const u of [21, 30]) for (let t = 0; t <= 14; t++) p.put(u, 4 + 8 - Math.cos(t * Math.PI / 14) * 8, 1 + Math.sin(t * Math.PI / 14) * 12, g, 3);
+      const g2 = rgb("#CFE6DF");
+      for (const u of [21, 30]) for (let t = 0; t <= 14; t++) p.put(u, 4 + 8 - Math.cos(t * Math.PI / 14) * 8, 1 + Math.sin(t * Math.PI / 14) * 12, g2, 3);
       for (let t = 0; t <= 4; t++) {
         const a = t * Math.PI / 4;
-        p.line(21, 12 - Math.cos(a) * 8, 1 + Math.sin(a) * 12, 30, 12 - Math.cos(a) * 8, 1 + Math.sin(a) * 12, g, 3);
+        p.line(21, 12 - Math.cos(a) * 8, 1 + Math.sin(a) * 12, 30, 12 - Math.cos(a) * 8, 1 + Math.sin(a) * 12, g2, 3);
       }
       for (let i = 0; i < 6; i++) p.leaves(23 + i % 2 * 5, 6 + Math.floor(i / 2) * 5, 3, 2.2);
       shack(p, 3, 22, 11, 8, 8, 2, 1);
@@ -4286,16 +4298,16 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     return z;
   }
   function piece(s, cx, cy, season2) {
-    const g = paints(s, cx, cy, season2);
+    const g2 = paints(s, cx, cy, season2);
     for (; ; ) {
-      const r = g.next();
+      const r = g2.next();
       if (r.done) return r.value;
     }
   }
   function* paints(s, cx, cy, season2) {
-    const [ox, oy] = pieceAt(cx, cy), W2 = PIECE_W, H = PIECE_H, c = canvas(W2, H), g = c.getContext("2d"), im = g.createImageData(W2, H), px = new Uint32Array(im.data.buffer), far = shore2(s);
+    const [ox, oy] = pieceAt(cx, cy), W2 = PIECE_W, H = PIECE_H, c = canvas(W2, H), g2 = c.getContext("2d"), im = g2.createImageData(W2, H), px = new Uint32Array(im.data.buffer), far = shore2(s);
     const pack2 = (q) => 255 << 24 | Math.min(255, q[2]) << 16 | Math.min(255, q[1]) << 8 | Math.min(255, q[0] | 0);
-    const dot2 = (x, y, q) => {
+    const dot3 = (x, y, q) => {
       x -= ox;
       y -= oy;
       if (x >= 0 && y >= 0 && x < W2 && y < H) px[y * W2 + x] = q;
@@ -4310,7 +4322,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       const x = i % N, y = i / N | 0, k = s.ground[i], e = s.elev[i], r = s.road[i], wet = k === SEA && r !== 4, n = [tile(x, y - 1), tile(x + 1, y), tile(x, y + 1), tile(x - 1, y)], E = (j) => j < 0 ? e : s.elev[j], P = (j) => j >= 0 && s.road[j] > 0;
       const own = alive(i), about = k === ROCK || k === RUINS ? Math.max(...n.map((j) => j < 0 ? 0 : alive(j))) : own, grass = about >= 2 ? green : bare2[about];
       const join = n.map(P), sh = k === SEA ? [far[i], ...n.map((j) => j < 0 ? far[i] : far[j])] : null;
-      const plain = (u, v2) => {
+      const plain2 = (u, v2) => {
         var _a2;
         const U = x * 16 + u, V = y * 16 + v2, h = hash(U, V, 5);
         if (wet) {
@@ -4361,14 +4373,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         return grass[f > 0.56 ? 2 : f > 0.4 ? h > 0.12 ? 1 : 2 : h > 0.2 ? 1 : 0];
       };
       for (let v2 = 0; v2 < 16; v2++) for (let u = 0; u < 16; u++) {
-        const q = plain(u, v2);
+        const q = plain2(u, v2);
         const z = r && r < 4 ? slope(s, x, y, (u - 7.5) / 16, (v2 - 7.5) / 16) : e, X2 = (x - y) * 16 + u - v2, Y2 = (x + y) * 8 - 8 + (u + v2 >> 1) - Math.round(z * LIFT);
         const dark2 = !wet && (E(n[3]) > e + 1 && u < 3 || E(n[0]) > e + 1 && v2 < 3) ? pack2(shade(q, 0.72)) : pack2(q);
-        dot2(X2, Y2, dark2);
-        dot2(X2 + 1, Y2, dark2);
+        dot3(X2, Y2, dark2);
+        dot3(X2 + 1, Y2, dark2);
         if (z !== e) {
-          dot2(X2, Y2 + 1, dark2);
-          dot2(X2 + 1, Y2 + 1, dark2);
+          dot3(X2, Y2 + 1, dark2);
+          dot3(X2 + 1, Y2 + 1, dark2);
         }
       }
       for (const right of [false, true]) {
@@ -4404,13 +4416,13 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
               if (d < lip + 3) q = shade(q, 0.72);
             }
             const w = pack2(q);
-            dot2(X2, Y2 + d, w);
-            dot2(X2 + 1, Y2 + d, w);
+            dot3(X2, Y2 + d, w);
+            dot3(X2 + 1, Y2 + d, w);
           }
         }
       }
     }
-    g.putImageData(im, 0, 0);
+    g2.putImageData(im, 0, 0);
     return c;
   }
 
@@ -4452,9 +4464,9 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       }
     }
     done() {
-      const c = canvas(this.w, this.h), g = c.getContext("2d"), i = g.createImageData(this.w, this.h);
+      const c = canvas(this.w, this.h), g2 = c.getContext("2d"), i = g2.createImageData(this.w, this.h);
       i.data.set(this.d);
-      g.putImageData(i, 0, 0);
+      g2.putImageData(i, 0, 0);
       return c;
     }
   };
@@ -4524,12 +4536,12 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     return p.done();
   });
   var RIDE = { ox: 19, oy: 15 };
-  function diamond(color, line2) {
-    return keep(`d|${color}|${line2}`, () => {
+  function diamond(color, line3) {
+    return keep(`d|${color}|${line3}`, () => {
       const c = rgb(color), p = new Pix(34, 18, 17, 9);
       for (let r = 0; r < 16; r++) {
         const n = (Math.min(r, 15 - r) + 1) * 2;
-        if (line2) {
+        if (line3) {
           p.rect(-n, r - 8, 2, 1, c);
           p.rect(n - 2, r - 8, 2, 1, c);
         } else p.rect(-n, r - 8, n * 2, 1, c);
@@ -4565,15 +4577,15 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   function dark(img, lit = null) {
     const key = lit != null ? lit : img, old = dim.get(key);
     if (old) return old;
-    const v2 = canvas(img.width, img.height), g = v2.getContext("2d");
-    g.drawImage(img, 0, 0);
-    g.globalCompositeOperation = "multiply";
-    g.fillStyle = NIGHT;
-    g.fillRect(0, 0, v2.width, v2.height);
-    g.globalCompositeOperation = "destination-in";
-    g.drawImage(img, 0, 0);
-    g.globalCompositeOperation = "source-over";
-    if (lit) g.drawImage(lit, 0, 0);
+    const v2 = canvas(img.width, img.height), g2 = v2.getContext("2d");
+    g2.drawImage(img, 0, 0);
+    g2.globalCompositeOperation = "multiply";
+    g2.fillStyle = NIGHT;
+    g2.fillRect(0, 0, v2.width, v2.height);
+    g2.globalCompositeOperation = "destination-in";
+    g2.drawImage(img, 0, 0);
+    g2.globalCompositeOperation = "source-over";
+    if (lit) g2.drawImage(lit, 0, 0);
     dim.set(key, v2);
     return v2;
   }
@@ -4705,14 +4717,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         this.world.height = Math.ceil(H / 128 + 0.5) * 128;
       }
       this.sync(c);
-      const g = this.pix, q = net(c), R = L + W2, B = T + H;
-      g.imageSmoothingEnabled = false;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = 1;
-      g.globalCompositeOperation = "source-over";
-      g.fillStyle = "#1B6D8A";
-      g.fillRect(0, 0, W2, H);
-      g.setTransform(1, 0, 0, 1, -L, -T);
+      const g2 = this.pix, q = net(c), R = L + W2, B = T + H;
+      g2.imageSmoothingEnabled = false;
+      g2.setTransform(1, 0, 0, 1, 0, 0);
+      g2.globalAlpha = 1;
+      g2.globalCompositeOperation = "source-over";
+      g2.fillStyle = "#1B6D8A";
+      g2.fillRect(0, 0, W2, H);
+      g2.setTransform(1, 0, 0, 1, -L, -T);
       const on = (x, y, m2 = 40) => x > L - m2 && x < R + m2 && y > T - m2 && y < B + m2 + 60, n = N / CHUNK;
       for (let d = 0; d < n * 2; d++) for (let cx = 0; cx < n; cx++) {
         const cy = d - cx;
@@ -4720,31 +4732,31 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         const [x, y] = pieceAt(cx, cy);
         if (x > R || y > B || x + PIECE_W < L || y + PIECE_H < T) continue;
         const p = this.pieces.get(`${cx},${cy}`);
-        if (p) g.drawImage(p, x, y);
+        if (p) g2.drawImage(p, x, y);
       }
       const mx = Math.round(cam.x), my = Math.round(cam.y), span = Math.ceil(Math.max(cam.w / Z / 32 + cam.h / Z / 16, 4)) + 4, beat = o.still ? 0 : Math.floor(now / 420), deep = shore2(c), night = nightOf(c);
-      const tile = (x, y, col, a, line2 = false) => {
-        g.globalAlpha = a;
-        g.drawImage(diamond(col, line2), x - 17, y - 9);
-        g.globalAlpha = 1;
+      const tile = (x, y, col, a, line3 = false) => {
+        g2.globalAlpha = a;
+        g2.drawImage(diamond(col, line3), x - 17, y - 9);
+        g2.globalAlpha = 1;
       }, each = (f) => {
         for (let y = Math.max(0, my - span); y <= Math.min(N - 1, my + span); y++) for (let x = Math.max(0, mx - span); x <= Math.min(N - 1, mx + span); x++) {
           const i = at(x, y), p = project(x, y, c.elev[i]);
           if (on(p[0], p[1], 20)) f(i, p[0], p[1]);
         }
       };
-      const spot3 = (i, col, a, line2 = false) => {
+      const spot3 = (i, col, a, line3 = false) => {
         const p = project(X(i), Y(i), c.elev[i]);
-        if (on(p[0], p[1], 20)) tile(p[0], p[1], col, a, line2);
+        if (on(p[0], p[1], 20)) tile(p[0], p[1], col, a, line3);
       };
       if (Z > 0.7) each((i, x, y) => {
         if (c.ground[i] === SEA && c.road[i] !== 4) {
           const h = hash(X(i), Y(i), 21), f = (beat + Math.floor(h * 13)) % 13;
           if (f > 5) return;
           const m2 = [4, 8, 11, 11, 8, 4][f], px = Math.round(x - 8 + h * 10), py = Math.round(y - 4 + h * 37 % 7);
-          g.fillStyle = deep[i] < 3 ? "#A5E6DF" : "#58B6C4";
-          g.fillRect(px, py, m2, 1);
-          g.fillRect(px - 2, py + 1, 2, 1);
+          g2.fillStyle = deep[i] < 3 ? "#A5E6DF" : "#58B6C4";
+          g2.fillRect(px, py, m2, 1);
+          g2.fillRect(px - 2, py + 1, 2, 1);
         }
       });
       if (!o.layer) each((i, x, y) => {
@@ -4778,17 +4790,17 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       }
       const live = c.light.home;
       if (night > 0) {
-        g.globalCompositeOperation = "multiply";
-        g.fillStyle = NIGHT;
-        g.globalAlpha = night;
-        g.fillRect(L, T, W2, H);
-        g.globalAlpha = 1;
-        g.globalCompositeOperation = "source-over";
+        g2.globalCompositeOperation = "multiply";
+        g2.fillStyle = NIGHT;
+        g2.globalAlpha = night;
+        g2.fillRect(L, T, W2, H);
+        g2.globalAlpha = 1;
+        g2.globalCompositeOperation = "source-over";
         if (night > 0.3 && live > 0.4) each((i, x, y) => {
           if (c.road[i] && (X(i) * 3 + Y(i) * 5) % 7 === 0) {
             tile(x, y, "#FFD98A", 0.17 * night);
-            g.fillStyle = "#FFE9B8";
-            g.fillRect(x - 1, y - 9, 2, 2);
+            g2.fillStyle = "#FFE9B8";
+            g2.fillRect(x - 1, y - 9, 2, 2);
           }
         });
       }
@@ -4796,14 +4808,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       this.folk = [];
       const ink = (img, x, y, a = 1, lit = null) => {
         if (night < 1) {
-          g.globalAlpha = a;
-          g.drawImage(img, x, y);
+          g2.globalAlpha = a;
+          g2.drawImage(img, x, y);
         }
         if (night > 0) {
-          g.globalAlpha = a * night;
-          g.drawImage(dark(img, lit), x, y);
+          g2.globalAlpha = a * night;
+          g2.drawImage(dark(img, lit), x, y);
         }
-        g.globalAlpha = 1;
+        g2.globalAlpha = 1;
       };
       const on1 = (p) => {
         if (!p.path.length) return [p.x, p.y];
@@ -4821,49 +4833,49 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       for (let r = 0; r < this.rows.length; r++) {
         const top = r / 2 * 8 - 6 * LIFT;
         if (top - 140 > B + 60) break;
-        if (top + 160 > T) for (const i of this.rows[r]) if (i < 0) this.lot(c, g, -i, on, ink, lift, live, now, o);
+        if (top + 160 > T) for (const i of this.rows[r]) if (i < 0) this.lot(c, g2, -i, on, ink, lift, live, now, o);
         else {
           const x = X(i), y = Y(i), p = project(x - 0.5, y - 0.5, c.elev[i]);
           if (!on(p[0], p[1])) continue;
           const v2 = c.tree[i] - 1, n22 = c.ground[i] === ROCK ? 7 + i % 3 : v2, dry = n22 < 7 && c.life[i] < 2, s = sprite(`tree${n22}${dry ? "x" : this.season}`, 1, 1, 60, (P) => n22 > 6 ? rock(P, n22) : dry ? snag(P, n22) : tree(P, n22, this.season));
           ink(s.img, p[0] - s.ox + n22 % 3 * 2 - 2, p[1] - s.oy + n22 % 2, lift < 1 ? 0.4 : 1);
         }
-        while (m < people2.length && people2[m].r <= r) this.person(c, g, people2[m++], me, on, ink, now, o);
-        if (car && Math.floor((car.x + car.y) * 2 + 1) === r) this.car(c, g, car, on, ink);
+        while (m < people2.length && people2[m].r <= r) this.person(c, g2, people2[m++], me, on, ink, now, o);
+        if (car && Math.floor((car.x + car.y) * 2 + 1) === r) this.car(c, g2, car, on, ink);
       }
       const wet = c.sky === "rain" || c.sky === "storm";
       if (wet) {
-        g.globalCompositeOperation = "multiply";
-        g.fillStyle = c.sky === "rain" ? "#C9D3DC" : "#97A5B8";
-        g.fillRect(L, T, W2, H);
-        g.globalCompositeOperation = "source-over";
+        g2.globalCompositeOperation = "multiply";
+        g2.fillStyle = c.sky === "rain" ? "#C9D3DC" : "#97A5B8";
+        g2.fillRect(L, T, W2, H);
+        g2.globalCompositeOperation = "source-over";
         if (!o.still && this.season !== 3) {
-          g.fillStyle = "#DCEBF2";
-          g.globalAlpha = 0.5;
-          for (let i = 0; i < W2 * H / (c.sky === "rain" ? 900 : 420); i++) g.fillRect(Math.round(L + (hash(i, 1, 9) * W2 + now / 14) % W2), Math.round(T + (hash(i, 2, 9) * H + now / 3.5) % H), 1, 4);
-          g.globalAlpha = 1;
+          g2.fillStyle = "#DCEBF2";
+          g2.globalAlpha = 0.5;
+          for (let i = 0; i < W2 * H / (c.sky === "rain" ? 900 : 420); i++) g2.fillRect(Math.round(L + (hash(i, 1, 9) * W2 + now / 14) % W2), Math.round(T + (hash(i, 2, 9) * H + now / 3.5) % H), 1, 4);
+          g2.globalAlpha = 1;
         }
       }
       if (this.season === 3 && wet && !o.still) {
-        g.fillStyle = "#FFFFFF";
-        g.globalAlpha = 0.75;
-        for (let i = 0; i < 160; i++) g.fillRect(Math.round(L + (hash(i, 1, 5) * W2 + Math.sin(now / 900 + i) * 6 + W2) % W2), Math.round(T + (hash(i, 2, 5) * H + now / 70) % H), 1, 1);
-        g.globalAlpha = 1;
+        g2.fillStyle = "#FFFFFF";
+        g2.globalAlpha = 0.75;
+        for (let i = 0; i < 160; i++) g2.fillRect(Math.round(L + (hash(i, 1, 5) * W2 + Math.sin(now / 900 + i) * 6 + W2) % W2), Math.round(T + (hash(i, 2, 5) * H + now / 70) % H), 1, 1);
+        g2.globalAlpha = 1;
       }
       if (!o.layer && Z > 0.6) for (const e of this.shown) {
         const l = e.l, bad = l.door < 0 && l.kind !== "hall" ? "road" : !l.lv ? "" : l.kind === "home" ? c.water.home < 0.6 && l.id % 3 === beat % 3 ? "drop" : c.light.home < 0.6 && l.id % 3 === beat % 3 ? "bolt" : "" : "";
-        if (bad) this.mark(g, bad, e.x + (e.s.img.width >> 1), e.y - 6 - (o.still ? 0 : Math.round(Math.sin(now / 300 + l.id))));
+        if (bad) this.mark(g2, bad, e.x + (e.s.img.width >> 1), e.y - 6 - (o.still ? 0 : Math.round(Math.sin(now / 300 + l.id))));
       }
       if (!o.layer && Z > 1) for (const q2 of this.folk) {
         const f = q2.f, s = c.tick < f.till ? f.sign : f.act === "strike" && !f.path.length ? "fist" : f.act === "sleep" && !f.path.length && f.id % 2 ? "sleep" : "";
-        if (s) this.sign(g, s, q2.x, q2.y - 20 - (o.still ? 0 : Math.round(Math.sin(now / 260 + f.id))));
+        if (s) this.sign(g2, s, q2.x, q2.y - 20 - (o.still ? 0 : Math.round(Math.sin(now / 260 + f.id))));
       }
       const at0 = pick3 && this.shown.find((e) => e.l === pick3);
       if (at0) {
         const x = Math.round(at0.x + at0.s.img.width / 2), y = Math.round(at0.y - 7 + (o.still ? 0 : Math.sin(now / 220) * 2));
         for (const [k2, col] of [[7, "#2A2523"], [5, "#FFC526"]]) {
-          g.fillStyle = col;
-          for (let i = 0; i < k2; i++) g.fillRect(x - k2 + i, y - k2 + i + (7 - k2) / 2, (k2 - i) * 2, 1);
+          g2.fillStyle = col;
+          for (let i = 0; i < k2; i++) g2.fillRect(x - k2 + i, y - k2 + i + (7 - k2) / 2, (k2 - i) * 2, 1);
         }
       }
       const u = this.out;
@@ -4874,7 +4886,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       u.drawImage(this.world, 0, 0, W2, H, (L - cam.left) * Z, (T - cam.top) * Z, W2 * Z, H * Z);
       this.ms = performance.now() - t0;
     }
-    lot(c, g, id, on, ink, lift, live, now, o) {
+    lot(c, g2, id, on, ink, lift, live, now, o) {
       const l = get(c, id);
       if (!l) return;
       const p = project(l.x - 0.5, l.y - 0.5, c.elev[at(l.x, l.y)]);
@@ -4889,10 +4901,10 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       if (l.kind === "turbine" && l.lv) {
         const [cx, cy] = u([8, 9, 40]), a0 = t * (c.sky === "storm" ? 9 : c.sky === "heat" ? 1 : 3.2) + l.id;
         for (const [col, f] of [["#3A3B3E", 1], ["#F6F3EA", 0]]) {
-          g.fillStyle = col;
+          g2.fillStyle = col;
           for (let i = 0; i < 3; i++) for (let r = 1; r < 14; r++) {
             const a = a0 + i * Math.PI * 2 / 3;
-            g.fillRect(Math.round(cx + Math.cos(a) * r * 0.8) - f, Math.round(cy + Math.sin(a) * r) - f, 2 + f * 2, 2 + f * 2);
+            g2.fillRect(Math.round(cx + Math.cos(a) * r * 0.8) - f, Math.round(cy + Math.sin(a) * r) - f, 2 + f * 2, 2 + f * 2);
           }
         }
       }
@@ -4901,14 +4913,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
         const [cx, cy] = u(from2);
         for (let i = 0; i < 4; i++) {
           const a = (t * 0.3 + i / 4 + l.id % 7 / 7) % 1, r = 2 + Math.round(a * 4);
-          g.globalAlpha = 0.55 * (1 - a);
-          g.fillStyle = l.lv === 1 ? "#5A5550" : "#CFC8BC";
-          g.fillRect(Math.round(cx + Math.sin(a * 5 + l.id) * 3 + a * 7), Math.round(cy - a * 22), r, r);
+          g2.globalAlpha = 0.55 * (1 - a);
+          g2.fillStyle = l.lv === 1 ? "#5A5550" : "#CFC8BC";
+          g2.fillRect(Math.round(cx + Math.sin(a * 5 + l.id) * 3 + a * 7), Math.round(cy - a * 22), r, r);
         }
-        g.globalAlpha = 1;
+        g2.globalAlpha = 1;
       }
     }
-    person(c, g, q, m, on, ink, now, o) {
+    person(c, g2, q, m, on, ink, now, o) {
       var _a2;
       const p = project(q.x, q.y, this.z(c, q.x, q.y)), x = Math.round(p[0]), y = Math.round(p[1]), f = q.f;
       if (!f) this.me = { x, y };
@@ -4916,13 +4928,13 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       if (f) this.folk.push({ f, x, y });
       const go2 = f ? f.path.length > 0 : m.path.length > 0, face2 = f ? f.face : m.face, step4 = Math.floor(now / 130 + ((_a2 = f == null ? void 0 : f.id) != null ? _a2 : 0)) % 4;
       if (!f || f.id === o.who) {
-        g.fillStyle = f ? "#FFFFFF" : "#FFC526";
-        g.globalAlpha = 0.9;
-        g.fillRect(x - 7, y - 1, 15, 1);
-        g.fillRect(x - 5, y + 1, 11, 1);
-        g.fillRect(x - 8, y, 2, 1);
-        g.fillRect(x + 7, y, 2, 1);
-        g.globalAlpha = 1;
+        g2.fillStyle = f ? "#FFFFFF" : "#FFC526";
+        g2.globalAlpha = 0.9;
+        g2.fillRect(x - 7, y - 1, 15, 1);
+        g2.fillRect(x - 5, y + 1, 11, 1);
+        g2.fillRect(x - 8, y, 2, 1);
+        g2.fillRect(x + 7, y, 2, 1);
+        g2.globalAlpha = 1;
       }
       const load2 = (f == null ? void 0 : f.load) && f.n > 0 ? GOOD[f.load].color : null, toil2 = f && !go2 && (f.act === "build" || f.act === "land" || f.act === "gather" || f.act === "plant" || f.act === "work" && !f.inn), rest = f && !go2 && (f.act === "sleep" || f.act !== "work" && f.id % 3 === 0), pose = toil2 ? Math.floor(now / 420 + f.id) % 2 ? "work1" : "work2" : rest ? "sit" : go2 && !((f == null ? void 0 : f.ride) === "bike") ? ["a", "c", "b", "c"][step4] : "c";
       if ((f == null ? void 0 : f.ride) && go2) {
@@ -4934,57 +4946,57 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       }
       ink(figure(f ? `f${f.fac}` : "mayor", pose, face2, load2, !!(f == null ? void 0 : f.sick), !!f && f.age < 14), x - FIG.ox, y - FIG.oy);
       if (!f) {
-        g.fillStyle = "#2A2523";
-        g.fillRect(x - 1, y - 27, 1, 11);
-        g.fillStyle = "#FFC526";
-        g.fillRect(x, y - 27, 7, 4);
-        g.fillRect(x, y - 23, 4, 1);
+        g2.fillStyle = "#2A2523";
+        g2.fillRect(x - 1, y - 27, 1, 11);
+        g2.fillStyle = "#FFC526";
+        g2.fillRect(x, y - 27, 7, 4);
+        g2.fillRect(x, y - 23, 4, 1);
       } else if (c.lead[f.fac] === f.id) {
-        g.fillStyle = "#2A2523";
-        g.fillRect(x - 4, y - 20, 9, 5);
-        g.fillStyle = "#FFD23C";
-        g.fillRect(x - 3, y - 17, 7, 1);
-        for (const u of [-3, 0, 3]) g.fillRect(x + u, y - 19, 1, 2);
+        g2.fillStyle = "#2A2523";
+        g2.fillRect(x - 4, y - 20, 9, 5);
+        g2.fillStyle = "#FFD23C";
+        g2.fillRect(x - 3, y - 17, 7, 1);
+        for (const u of [-3, 0, 3]) g2.fillRect(x + u, y - 19, 1, 2);
       }
     }
-    car(c, g, v2, on, ink) {
+    car(c, g2, v2, on, ink) {
       const p = project(v2.x, v2.y, this.z(c, v2.x, v2.y)), x = Math.round(p[0]), y = Math.round(p[1]);
       if (!on(x, y, 40)) return;
       const s = sprite(`van${v2.load}`, 2, 1, 34, (P) => van(P, v2.load ? rgb(GOOD[v2.load].color) : null)), a = v2.path[Math.min(v2.path.length - 1, Math.floor(v2.k) + 1)] - v2.path[Math.floor(Math.min(v2.k, v2.path.length - 1))], flip = Math.abs(a) > 1;
-      g.save();
-      g.translate(x, y);
-      if (flip) g.scale(-1, 1);
+      g2.save();
+      g2.translate(x, y);
+      if (flip) g2.scale(-1, 1);
       ink(s.img, -s.ox - 9, -s.oy - 10);
-      g.restore();
+      g2.restore();
     }
-    sign(g, k, x, y) {
+    sign(g2, k, x, y) {
       x = Math.round(x) - 4;
       y = Math.round(y) - 7;
       MARK[k].forEach((r, j) => [...r].forEach((q, i) => {
         if (q !== ".") {
-          g.fillStyle = "#2A2523";
-          g.fillRect(x + i - 1, y + j - 1, 3, 3);
+          g2.fillStyle = "#2A2523";
+          g2.fillRect(x + i - 1, y + j - 1, 3, 3);
         }
       }));
       MARK[k].forEach((r, j) => [...r].forEach((q, i) => {
         if (TINT[q]) {
-          g.fillStyle = q === "k" ? "#FFFFFF" : TINT[q];
-          g.fillRect(x + i, y + j, 1, 1);
+          g2.fillStyle = q === "k" ? "#FFFFFF" : TINT[q];
+          g2.fillRect(x + i, y + j, 1, 1);
         }
       }));
     }
-    mark(g, k, x, y) {
+    mark(g2, k, x, y) {
       x = Math.round(x) - 6;
       y = Math.round(y) - 6;
-      g.fillStyle = "#2A2523";
-      g.fillRect(x - 1, y - 2, 13, 12);
-      g.fillRect(x + 4, y + 10, 3, 2);
-      g.fillStyle = "#F7ECD3";
-      g.fillRect(x, y - 1, 11, 10);
+      g2.fillStyle = "#2A2523";
+      g2.fillRect(x - 1, y - 2, 13, 12);
+      g2.fillRect(x + 4, y + 10, 3, 2);
+      g2.fillStyle = "#F7ECD3";
+      g2.fillRect(x, y - 1, 11, 10);
       MARK[k].forEach((r, j) => [...r].forEach((q, i) => {
         if (TINT[q]) {
-          g.fillStyle = TINT[q];
-          g.fillRect(x + 2 + i, y + 1 + j, 1, 1);
+          g2.fillStyle = TINT[q];
+          g2.fillRect(x + 2 + i, y + 1 + j, 1, 1);
         }
       }));
     }
@@ -5046,7 +5058,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     const r = RAISE[l.kind][lv].need, k = size(l) > 1 ? 3 : 1;
     return pile(0, r.wood * k, r.scrap * k, r.parts * k);
   };
-  var bill = (p) => GOODS.reduce((n, g) => n + p[g] * GOOD[g].ask, 0);
+  var bill = (p) => GOODS.reduce((n, g2) => n + p[g2] * GOOD[g2].ask, 0);
   function plot(c, z, wide, near) {
     const q = net(c), k = ZONES.indexOf(z) + 1;
     let top = -1e9, best = null;
@@ -5254,7 +5266,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var soon = (c, id) => c.lots.some((l) => l.kind === id && !l.lv);
   function build(c, id, x, y) {
     const s = SERVICE[id];
-    if (c.rank < s.rank || soon(c, id) || sites(c).filter((l) => !(l.kind in { home: 1, farm: 1, work: 1, shop: 1 })).length > c.rank + 1 || c.pile.food < c.folk.length && sites(c).filter((l) => l.kind === "farm" && !l.lv).length > 2 || GOODS.some((g) => s.need[g] > c.pile[g] + 40)) return false;
+    if (c.rank < s.rank || soon(c, id) || sites(c).filter((l) => !(l.kind in { home: 1, farm: 1, work: 1, shop: 1 })).length > c.rank + 1 || c.pile.food < c.folk.length && sites(c).filter((l) => l.kind === "farm" && !l.lv).length > 2 || GOODS.some((g2) => s.need[g2] > c.pile[g2] + 40)) return false;
     const p = spot2(c, id, x, y);
     return !!p && !!put(c, id, p[0], p[1]);
   }
@@ -5329,42 +5341,42 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   }
   var every = (c) => has(c, "dock") ? 2 : 4;
   var due = (c) => every(c) - dayOf(c) % every(c);
-  var price = (c, g, k) => GOOD[g][k] * (1 + Math.sin(dayOf(c) / YEAR * 9 + GOODS.indexOf(g) * 2) * 0.18);
+  var price = (c, g2, k) => GOOD[g2][k] * (1 + Math.sin(dayOf(c) / YEAR * 9 + GOODS.indexOf(g2) * 2) * 0.18);
   function deal(c) {
     const out2 = { food: 0, wood: 0, scrap: 0, parts: 0 }, into = { ...out2 };
     let van2 = Math.round((VAN + Math.max(0, c.folk.length - 60) * 0.7) * (has(c, "dock") ? 1.5 : 1)), back = van2, purse = c.cash - 60;
-    for (const g of [...GOODS].sort((a, b) => GOOD[b].out - GOOD[a].out)) {
-      const n = Math.floor(Math.min(van2, c.pile[g] - c.aim[g]));
+    for (const g2 of [...GOODS].sort((a, b) => GOOD[b].out - GOOD[a].out)) {
+      const n = Math.floor(Math.min(van2, c.pile[g2] - c.aim[g2]));
       if (n > 0) {
-        out2[g] = n;
+        out2[g2] = n;
         van2 -= n;
-        purse += n * price(c, g, "out");
+        purse += n * price(c, g2, "out");
       }
     }
-    for (const g of GOODS) {
-      const n = Math.floor(Math.min(back, c.aim[g] / 3 - c.pile[g], purse / price(c, g, "in")));
+    for (const g2 of GOODS) {
+      const n = Math.floor(Math.min(back, c.aim[g2] / 3 - c.pile[g2], purse / price(c, g2, "in")));
       if (n > 0) {
-        into[g] = n;
+        into[g2] = n;
         back -= n;
-        purse -= n * price(c, g, "in");
+        purse -= n * price(c, g2, "in");
       }
     }
     return { out: out2, in: into };
   }
   function swap(c) {
     const d = deal(c), l = [], m = [];
-    for (const g of GOODS) {
-      if (d.out[g]) {
-        const n = stock(c, g, -d.out[g], "van"), v2 = n * price(c, g, "out");
+    for (const g2 of GOODS) {
+      if (d.out[g2]) {
+        const n = stock(c, g2, -d.out[g2], "van"), v2 = n * price(c, g2, "out");
         c.outside -= v2;
         earn(c, "sold", v2);
-        l.push(`${Math.round(n)} de ${GOOD[g].one}`);
-        c.van.load = g;
+        l.push(`${Math.round(n)} de ${GOOD[g2].one}`);
+        c.van.load = g2;
       }
-      if (d.in[g]) {
-        const n = stock(c, g, d.in[g], "van");
-        buy(c, "bought", n * price(c, g, "in"));
-        m.push(`${Math.round(n)} de ${GOOD[g].one}`);
+      if (d.in[g2]) {
+        const n = stock(c, g2, d.in[g2], "van");
+        buy(c, "bought", n * price(c, g2, "in"));
+        m.push(`${Math.round(n)} de ${GOOD[g2].one}`);
       }
     }
     say(c, l.length || m.length ? `Caravana: ${[l.length ? `se lleva ${l.join(" y ")}` : "", m.length ? `deja ${m.join(" y ")}` : ""].filter(Boolean).join(" y ")}` : "La caravana se va de vacío: no sobraba nada", l.length ? "good" : "info", c.van);
@@ -5800,7 +5812,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
       if (c.light.used > 1 && c.light.home < 0.8 && (c.light.home < 0.5 || !soon2("turbine", "solar", "battery", "wheel"))) return tip("Hay cortes de luz", "group", "Energía", c.light.home < 0.5);
       if (c.water.used > c.water.made * 0.98 && c.water.home + c.water.farm < 1.8 && (c.water.farm < 0.5 || c.water.home < 0.8 || !soon2("pump", "cistern"))) return tip(drought(c) ? "La sequía deja los campos secos" : "No llega el agua a todos", "group", "Agua", c.water.home < 0.75);
     }
-    const s = sites(c), low = ["wood", "scrap", "parts"].find((g) => o[g] > 0 && c.pile[g] < 1);
+    const s = sites(c), low = ["wood", "scrap", "parts"].find((g2) => o[g2] > 0 && c.pile[g2] < 1);
     if (s.length && low) return tip(`Las obras esperan ${GOOD[low].one}`, "panel", low === "parts" ? "store" : "work");
     if (s.length && !h.build.want) return tip("Hay obras y nadie construye", "panel", "work");
     if (!c.auto) {
@@ -5947,7 +5959,7 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
     const up = FACS.filter((f) => v2[f] > 0), no = FACS.filter((f) => v2[f] < 0), l = (a) => a.map((f) => dot(f) + FAC[f].name.replace("La ", "")).join(" ");
     return up.length || no.length ? `<span class="vw">${up.length ? `<span>＋ ${l(up)}</span>` : ""}${no.length ? `<span>− ${l(no)}</span>` : ""}</span>` : "";
   };
-  var costs = (need, have) => GOODS.filter((g) => need[g] > 0).map((g) => `<span class="gd${have && have[g] < need[g] ? " neg" : ""}" title="${GOOD[g].name}">${GLYPH[g]}${Math.ceil(need[g])}</span>`).join("");
+  var costs = (need, have) => GOODS.filter((g2) => need[g2] > 0).map((g2) => `<span class="gd${have && have[g2] < need[g2] ? " neg" : ""}" title="${GOOD[g2].name}">${GLYPH[g2]}${Math.ceil(need[g2])}</span>`).join("");
 
   // src/ui/panels.ts
   var sign = (n) => `${n > 0.5 ? "+" : n < -0.5 ? "−" : ""}${big2(Math.abs(n))}`;
@@ -5962,14 +5974,14 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
   var step3 = (act, v2, name, value, hint2 = "", less = true, more = true) => `<div class="st"><span>${name}${hint2 ? `<small>${hint2}</small>` : ""}</span>${button(act, "−", { v: `${v2}-`, title: `Menos: ${name.replace(/<[^>]+>/g, "")}`, off: !less })}<b>${value}</b>${button(act, "+", { v: `${v2}+`, title: `Más: ${name.replace(/<[^>]+>/g, "")}`, off: !more })}</div>`;
   var pick2 = (act, now, l) => `<div class="seg">${l.map(([v2, t]) => button(act, t, { v: v2, on: v2 === now })).join("")}</div>`;
   var bar = (k, color = "#8fcf55") => `<div class="road2"><i style="width:${Math.max(0, Math.min(100, k * 100))}%;background:${color}"></i></div>`;
-  var sum = (b, g) => Object.entries(b).reduce((n, [k, v2]) => n + (k.startsWith(`${g}|`) ? v2 : 0), 0);
+  var sum = (b, g2) => Object.entries(b).reduce((n, [k, v2]) => n + (k.startsWith(`${g2}|`) ? v2 : 0), 0);
   var INS = { tax: "Aportación de cada sueldo", goods: "Lo que vende el almacén", sold: "Ventas a la caravana", gift: "Ayuda de otras ciudades", loan: "Préstamo" };
   var OUTS = { goods: "Cosechas y piezas compradas", bought: "Compras a la caravana", build: "Obras y calles", gather: "Sueldos de recogida", land: "Sueldos de la tierra", care: "Sueldos de cuidados", make: "Talleres", ration: "Cenas de la caja común", start: "Arranque de negocios", loan: "Devolución del préstamo" };
   function store(c) {
-    const y = c.past.at(-1), d = deal(c), left = due(c), cap2 = room(c), out2 = GOODS.filter((g) => d.out[g]), into = GOODS.filter((g) => d.in[g]), net2 = out2.reduce((n, g) => n + d.out[g] * price(c, g, "out"), 0) - into.reduce((n, g) => n + d.in[g] * price(c, g, "in"), 0), list = (l, p) => l.map((g) => `${big2(p[g])} de ${GOOD[g].one}`).join(" y "), s = sums(y);
-    return `${head("Almacén", `Caben ${big2(cap2)} de cada cosa`)}${part2("Qué hay y cuánto se guarda", `<p>Lo que pase de la cantidad guardada se vende a la caravana.</p>${GOODS.map((g) => {
-      const a = y ? sum(y.got, g) : 0, b = y ? sum(y.used, g) : 0;
-      return `<div class="good">${GLYPH[g]}<div><p><b>${GOOD[g].name}</b> <b class="n${c.pile[g] < c.aim[g] / 3 ? " neg" : ""}">${big2(c.pile[g])}</b></p>${bar(c.pile[g] / cap2, GOOD[g].color)}<small>${y ? `Ayer entraron ${big2(a)} y salieron ${big2(b)}` : GOOD[g].from}</small></div></div>${step3("aim", g, "Guardar", big2(c.aim[g]), "", c.aim[g] > 0, c.aim[g] < cap2)}`;
+    const y = c.past.at(-1), d = deal(c), left = due(c), cap2 = room(c), out2 = GOODS.filter((g2) => d.out[g2]), into = GOODS.filter((g2) => d.in[g2]), net2 = out2.reduce((n, g2) => n + d.out[g2] * price(c, g2, "out"), 0) - into.reduce((n, g2) => n + d.in[g2] * price(c, g2, "in"), 0), list = (l, p) => l.map((g2) => `${big2(p[g2])} de ${GOOD[g2].one}`).join(" y "), s = sums(y);
+    return `${head("Almacén", `Caben ${big2(cap2)} de cada cosa`)}${part2("Qué hay y cuánto se guarda", `<p>Lo que pase de la cantidad guardada se vende a la caravana.</p>${GOODS.map((g2) => {
+      const a = y ? sum(y.got, g2) : 0, b = y ? sum(y.used, g2) : 0;
+      return `<div class="good">${GLYPH[g2]}<div><p><b>${GOOD[g2].name}</b> <b class="n${c.pile[g2] < c.aim[g2] / 3 ? " neg" : ""}">${big2(c.pile[g2])}</b></p>${bar(c.pile[g2] / cap2, GOOD[g2].color)}<small>${y ? `Ayer entraron ${big2(a)} y salieron ${big2(b)}` : GOOD[g2].from}</small></div></div>${step3("aim", g2, "Guardar", big2(c.aim[g2]), "", c.aim[g2] > 0, c.aim[g2] < cap2)}`;
     }).join("")}`)}
 ${part2(`La caravana ${c.van ? "está aquí" : left === 1 ? "viene mañana" : `viene en ${left} días`}`, `<p>${out2.length || into.length ? `Tal como está el almacén ${out2.length ? `se llevaría ${list(out2, d.out)}` : ""}${out2.length && into.length ? " y " : ""}${into.length ? `dejaría ${list(into, d.in)}` : ""}.` : "Tal como está el almacén se iría de vacío."}</p>${out2.length || into.length ? `<p>La caja ${net2 >= 0 ? "ganaría" : "pagaría"} <b class="${cls(net2)}">${big2(Math.abs(net2))}</b>.</p>` : ""}`)}
 ${part2("La caja común", `<p class="sum"><b class="${c.cash < 0 ? "neg" : ""}">${big2(c.cash)}</b>${y ? ` y ayer <b class="${cls(s.net)}">${sign(s.net)}</b>` : ""}</p>${y ? `<div class="two3"><div><h4>Entró</h4>${rows(Object.entries(y.in).sort((a, b) => b[1] - a[1]).map(([k, n]) => {
@@ -6029,7 +6041,7 @@ ${part2("Lo último", `<ul class="news">${c.news.slice(-10).reverse().map((q) =>
   function lot(c, l) {
     const s = isZone(l.kind) ? null : SERVICE[l.kind], raze2 = l.kind === "hall" ? "" : part2("", button("raze", "Derribar<small>Se recupera la mitad del material</small>", { kind: "warn" })), by = l.by >= 0 ? `<p>${dot(l.by)}Lo levanta ${FAC[l.by].name} por su cuenta.</p>` : "";
     if (l.left > 0) {
-      const wait = l.need && GOODS.some((g) => l.need[g] > 0), crew = c.folk.filter((p) => p.act === "build" && p.to === l.id), first = c.rush === l.id;
+      const wait = l.need && GOODS.some((g2) => l.need[g2] > 0), crew = c.folk.filter((p) => p.act === "build" && p.to === l.id), first = c.rush === l.id;
       return `${head(l.lv ? `${nameOf(l)} en obras` : `Obra: ${(isZone(l.kind) ? NAMES[l.kind][l.next] : s.name).toLowerCase()}`, wait ? "Falta traer material" : `Quedan ${Math.ceil(l.left)} horas de trabajo`)}${part2("", `${by}${wait ? `<p>Falta por llegar: ${costs(l.need, c.pile)}</p>` : ""}${bar(1 - l.left / l.total, "#E8A02A")}<p>${crew.length ? `Ahora ${crew.length === 1 ? "hay una persona" : `hay ${crew.length} personas`} en la obra.` : hands(c).build.now ? "Nadie está aquí ahora mismo." : '<span class="neg">Nadie trabaja en Obras: cámbialo en Trabajo.</span>'}</p>${button("rush", first ? "Es la primera de la lista" : "Hacer esta primero", { on: first })}`)}${s ? part2("", `<p>${s.text}.</p>`) : ""}${raze2}`;
     }
     const up = lacks(c, l), better = isZone(l.kind) && l.lv < 3 ? part2(`Para ser ${NAMES[l.kind][l.lv + 1].toLowerCase()}`, up.length ? `<ul class="need">${up.map((t) => `<li>${t}</li>`).join("")}</ul>` : "<p>Lo tiene todo. Pronto empezarán la obra.</p>") : "";
@@ -6055,6 +6067,7 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   var HEAR = 4;
 
   // src/render/scheme.ts
+  var TALLER = { res: "resistencia", fuse: "fusible", diode: "diodo", led: "led", mosfet: "mosfet", switch: "rele", cap: "electrolitico", ind: "bobina", panel: "celula", battery: "celda", src: "celda" };
   var esc2 = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   var num = (n, d = 2) => {
     const v2 = Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10 ** d) / 10 ** d;
@@ -6138,20 +6151,21 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
       const tx = px + (aside ? 30 : 0);
       const ny = aside ? py - 4 : turn2 ? bot + 24 : py - 16;
       const vy = aside ? py + 14 : turn2 ? bot + 42 : py + 26;
-      return `<g transform="translate(${px - 20},${py - 11})${turn2 ? ` rotate(90,20,11)` : ""}" class="pz">${symbol(p)}</g>
-<text x="${tx}" y="${ny}" class="nm" text-anchor="${aside ? "start" : "middle"}">${esc2(a)}</text>
-<text x="${tx}" y="${vy}" class="vl" text-anchor="${aside ? "start" : "middle"}">${esc2(b)}</text>`;
+      const pieza2 = TALLER[p.kind];
+      return `<g transform="translate(${px - 20},${py - 11})${turn2 ? ` rotate(90,20,11)` : ""}" class="pz"${pieza2 ? ` data-a="pieza" data-v="${pieza2}"` : ""}>${symbol(p)}</g>
+<text x="${tx}" y="${ny}" class="nm" stroke="none" text-anchor="${aside ? "start" : "middle"}">${esc2(a)}</text>
+<text x="${tx}" y="${vy}" class="vl" stroke="none" text-anchor="${aside ? "start" : "middle"}">${esc2(b)}</text>`;
     };
     const legs = new Set(bridge.flatMap((q) => [q.from, q.to]));
-    let g = `<path class="rail" d="M${cx(0)} ${top}h${cx(last2) - cx(0)}M${cx(0)} ${bot}h${cx(last2) - cx(0)}"/>`;
-    g += `<path class="rail" d="M${cx(0)} ${top}v${bot - top}"/>` + box2(src, cx(0), (top + bot) / 2, true, legs.has(0));
-    for (const { p, col: c } of cols) g += box2(p, cx(c) - W / 2, top, false);
-    for (const { p, col: c } of down) g += `<path class="rail" d="M${cx(c)} ${top}v${bot - top}"/>` + box2(p, cx(c), (top + bot) / 2, true, legs.has(c));
+    let g2 = `<path class="rail" d="M${cx(0)} ${top}h${cx(last2) - cx(0)}M${cx(0)} ${bot}h${cx(last2) - cx(0)}"/>`;
+    g2 += `<path class="rail" d="M${cx(0)} ${top}v${bot - top}"/>` + box2(src, cx(0), (top + bot) / 2, true, legs.has(0));
+    for (const { p, col: c } of cols) g2 += box2(p, cx(c) - W / 2, top, false);
+    for (const { p, col: c } of down) g2 += `<path class="rail" d="M${cx(c)} ${top}v${bot - top}"/>` + box2(p, cx(c), (top + bot) / 2, true, legs.has(c));
     for (const [i, q] of bridge.entries()) {
       const y = bot + 86 + i * 30, a = cx(q.from), b = cx(q.to);
-      g += `<path class="rail" d="M${a} ${bot}v${y - bot}h${b - a}V${bot}"/>` + box2(q.p, (a + b) / 2, y, false);
+      g2 += `<path class="rail" d="M${a} ${bot}v${y - bot}h${b - a}V${bot}"/>` + box2(q.p, (a + b) / 2, y, false);
     }
-    return `<div class="plano"><svg class="esquema" style="width:${Math.round(wide / 1.2)}px" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="Esquema del circuito">${g}</svg></div>`;
+    return `<div class="plano"><svg class="esquema" style="width:${Math.round(wide / 1.2)}px" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="Esquema del circuito">${g2}</svg></div>`;
   }
 
   // src/town/notes.ts
@@ -6569,6 +6583,510 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     }
   };
 
+  // src/town/pieces.ts
+  var PIEZA = {
+    resistencia: {
+      que: "Un trozo de material que deja pasar la corriente a duras penas, y siempre la misma para la misma tensión.",
+      sirve: "Fijar cuánta corriente pasa por algo que no sabe limitarse solo -un LED-, repartir una tensión en dos trozos, o convertir electricidad en calor a propósito.",
+      dentro: [
+        "Un tubito de cerámica con una capa finísima de carbono o de metal por fuera, y dos tapas metálicas con sus patillas.",
+        "En esa capa se corta un surco en espiral: cuanto más largo es el camino que le queda a la corriente, más ohmios tiene. Así se ajusta el valor pieza a pieza.",
+        "En la fábrica se va cortando mientras se mide: se para en cuanto llega al valor. De ahí vienen las tolerancias, el ±5 % o el ±1 %.",
+        "Lo que la mata es el calor: cada una aguanta unos vatios, y pasados, la capa se quema y se abre."
+      ],
+      lee: [
+        "Cuatro bandas: las dos primeras son cifras, la tercera dice cuántos ceros van detrás y la cuarta, lo que puede equivocarse.",
+        "Marrón 1, rojo 2, naranja 3, amarillo 4, verde 5, azul 6, violeta 7, gris 8, blanco 9, negro 0.",
+        "Amarillo, violeta, marrón y oro: 4, 7, un cero y ±5 %, o sea 470 Ω.",
+        "Las de cinco bandas llevan tres cifras, y las pequeñas de montaje superficial llevan el número impreso: 471 son 470 Ω."
+      ],
+      donde: "En el piloto del almacén y en el sensor del aljibe.",
+      card: "ohm",
+      busca: "código de colores de resistencias explicado"
+    },
+    electrolitico: {
+      que: "Un almacén pequeño de electricidad: se llena y se vacía muchas veces por segundo, y por eso aguanta lo que una batería no puede seguir.",
+      sirve: "Alisar una tensión que va a saltos y aguantar los bajones cuando algo arranca de golpe. Sin uno de estos, un motor al arrancar apaga el aparato que tiene al lado.",
+      dentro: [
+        "Dos láminas de aluminio enrolladas como un canuto, con papel empapado en electrolito entre ellas.",
+        "Lo que aísla no es el papel: es una capa de óxido de un grosor ridículo sobre una de las láminas. Como el aislante es tan fino, cabe mucha carga en muy poco sitio.",
+        "Esa capa solo se mantiene si la corriente va en un sentido: por eso tiene un lado positivo y otro negativo, y al revés se hincha y revienta.",
+        "El electrolito es líquido y con los años se seca, sobre todo si está caliente. Por eso en un aparato viejo lo primero que se cambia son estos."
+      ],
+      lee: ["Lleva escrito lo que guarda y lo que aguanta: 470 µF y 25 V.", "La raya con los signos menos marca el negativo, y de fábrica la pata larga es el positivo."],
+      donde: "En las placas de la ciudad y en el contador del aljibe.",
+      card: "condensador",
+      busca: "condensador electrolítico por dentro cómo funciona"
+    },
+    ceramico: {
+      que: "Otro almacén, mucho más pequeño y más rápido, y sin lado positivo ni negativo.",
+      sirve: "Quitarle el ruido a la alimentación justo al lado de cada chip, y dejar pasar las señales rápidas sin dejar pasar la continua.",
+      dentro: [
+        "Muchas placas metálicas muy finas, una encima de otra, con cerámica entre ellas; todas las pares van a una patilla y todas las impares a la otra.",
+        "Al apilar decenas de placas se suma mucha superficie en un grano del tamaño de un arroz.",
+        "La cerámica aguanta el calor y el tiempo, así que estos no se secan como los electrolíticos."
+      ],
+      lee: ["Un número de tres cifras: las dos primeras, y la tercera dice cuántos ceros le siguen, en picofaradios.", "104 son 10 y cuatro ceros: 100.000 pF, que son 100 nF."],
+      donde: "En cualquier placa, pegado a los chips.",
+      card: "condensador",
+      busca: "condensador cerámico código 104 cómo se lee"
+    },
+    diodo: {
+      que: "Una pieza que solo deja pasar la corriente en un sentido.",
+      sirve: "Que la batería no se vacíe hacia el panel de noche, convertir la corriente alterna en continua, y dar salida a la corriente de una bobina cuando se corta.",
+      dentro: [
+        "Dos trozos de silicio pegados, preparados de distinta manera: uno con sobra de electrones y otro con huecos donde caben.",
+        "En la frontera se forma una zona que no deja pasar a nadie. Empujando en un sentido, esa zona se estrecha y la corriente pasa; en el otro, se ensancha y cierra el paso.",
+        "Para abrir esa frontera hacen falta unos 0,7 V, y por eso un diodo de silicio siempre se queda con esa tensión. Los Schottky, hechos de otra manera, se quedan con la mitad.",
+        "El tamaño del trozo de silicio decide cuántos amperios aguanta."
+      ],
+      lee: ["La raya pintada marca el lado por el que sale la corriente.", "El número es el modelo: un 1N4007 aguanta 1 A y 1.000 V."],
+      donde: "Entre la placa y la batería, y en paralelo con la bobina del relé.",
+      card: "diodo",
+      busca: "cómo funciona un diodo unión PN explicado"
+    },
+    led: {
+      que: "Un diodo hecho de un material en el que la electricidad, al pasar, sale en forma de luz.",
+      sirve: "Avisar de que algo está encendido, y hoy también alumbrar: por cada vatio da varias veces más luz que una bombilla de hilo.",
+      dentro: [
+        "Un chip de medio milímetro metido en una copa que hace de espejo, y un hilo de oro finísimo que lleva la corriente a la cara de arriba.",
+        "Todo ello ahogado en una resina transparente que además hace de lente: la forma de la punta decide si la luz sale en un haz o abierta.",
+        "El color no se pinta: lo decide el material del chip, porque cada uno suelta la energía en un salto distinto. Por eso un LED azul cae 3 V y uno rojo 2.",
+        "El blanco es un LED azul con un polvo amarillo encima que se traga parte del azul y lo devuelve en amarillo. Juntos se ven blancos."
+      ],
+      lee: ["La pata larga es el positivo, y el lado plano del borde marca el negativo."],
+      donde: "El piloto del almacén.",
+      card: "led",
+      busca: "cómo está hecho un LED por dentro"
+    },
+    mosfet: {
+      que: "Un interruptor sin piezas que se muevan: una tensión en su puerta abre o cierra el paso entre las otras dos patas.",
+      sirve: "Encender una bomba o un motor desde un sensor o un micro, que no pueden con esa corriente, y conmutarlo miles de veces por segundo sin desgastarse.",
+      dentro: [
+        "Una placa de silicio con dos islas, la fuente y el drenador, y entre ellas un camino que normalmente está cortado.",
+        "Encima, una placa metálica -la puerta- separada por un aislante. Al poner tensión ahí, su campo atrae electrones a la superficie y abre un canal entre las dos islas.",
+        "La puerta no toca nada: es un condensador. No consume corriente para mantenerse abierta, solo un pellizco cada vez que cambia.",
+        "Abierto del todo se comporta como una resistencia pequeña, su Rds(on), y lo que disipa es I² por esa resistencia. La chapa metálica es la que saca ese calor al disipador.",
+        "Si la puerta no recibe bastante tensión, el canal se queda a medio abrir: la resistencia sube y la pieza se quema. Para mandarlos desde 3,3 V se hacen los de nivel lógico."
+      ],
+      donde: "El que enciende la bomba desde el sensor del aljibe.",
+      card: "mosfet",
+      busca: "MOSFET cómo funciona canal puerta explicado"
+    },
+    fusible: {
+      que: "Un hilo preparado para ser lo más débil del circuito.",
+      sirve: "Que cuando algo salga mal, lo que se rompa sea una pieza de céntimos y no el cable de dentro de la pared.",
+      dentro: [
+        "Un hilo de una aleación concreta dentro de un tubo de cristal o cerámica, con una tapa metálica en cada punta.",
+        "Por el hilo pasa la misma corriente que por el circuito, y como tiene algo de resistencia, se calienta con I² por R. Pasado su límite, se funde por el punto más fino.",
+        "No es instantáneo: los rápidos cortan en milésimas, y los lentos aguantan un rato el arranque de un motor sin saltar.",
+        "Los de cerámica rellenos de arena apagan el arco que se forma al cortar; por eso se usan donde hay mucha corriente."
+      ],
+      lee: ["Lleva marcado lo que aguanta y hasta qué tensión: 16 A y 250 V."],
+      donde: "En la línea del taller, pegado a la batería.",
+      card: "fusible",
+      busca: "tipos de fusibles rápido lento cómo funcionan"
+    },
+    rele: {
+      que: "Un interruptor que se cierra con un imán, y el imán lo haces tú con una bobina.",
+      sirve: "Mandar mucha corriente desde un hilo que lleva muy poca, y dejar los dos lados completamente separados: lo que conmuta no toca lo que manda.",
+      dentro: [
+        "Una bobina enrollada sobre un hierro. Al pasarle corriente, el hierro tira de una lámina.",
+        "Esa lámina lleva un contacto en la punta, que al bajar junta los dos bornes de potencia. Un muelle la devuelve cuando se quita la corriente.",
+        "Entre la bobina y los contactos solo hay aire y plástico: por eso se puede conmutar algo peligroso desde un aparato de 5 V.",
+        "Al cortar la bobina salta una punta de tensión enorme, que es lo que se lleva por delante el transistor que la manda. De ahí el diodo en paralelo.",
+        "Es mecánico, así que se gasta: tiene un número de maniobras contadas, y hace clic."
+      ],
+      donde: "El que enciende la bomba.",
+      card: "bobina",
+      busca: "relé por dentro cómo funciona bobina contactos"
+    },
+    bobina: {
+      que: "Hilo de cobre enrollado, muchas veces sobre un núcleo de hierro.",
+      sirve: "Guardar energía un instante y suavizar los cambios de corriente. Es lo que hay dentro de un transformador, de un relé y de cualquier fuente conmutada.",
+      dentro: [
+        "Al pasar corriente por el hilo aparece un campo magnético alrededor, y el núcleo lo concentra.",
+        "Ese campo guarda energía. Para crearlo hay que empujar, y por eso la corriente de una bobina sube despacio en vez de aparecer de golpe.",
+        "Y al revés: si se le corta el paso, el campo devuelve lo que tenía como una punta de tensión. Cuanto más rápido el corte, más alta la punta.",
+        "El núcleo se satura: pasada cierta corriente deja de ayudar y la bobina se comporta como un simple trozo de hilo."
+      ],
+      donde: "En el relé de la bomba.",
+      card: "bobina",
+      busca: "inductancia bobina campo magnético explicado"
+    },
+    integrado: {
+      que: "Un trozo de silicio del tamaño de una uña con miles o millones de transistores grabados, metido en una cápsula con patas.",
+      sirve: "Hacer en una pieza lo que necesitaría una placa entera: amplificar, medir, contar, decidir. Los chips de la radio del valle son de estos.",
+      dentro: [
+        "El chip se graba sobre una oblea de silicio en capas, por luz: se cubre, se ilumina a través de un dibujo y se ataca lo que ha quedado al descubierto. Decenas de veces, una capa encima de otra.",
+        "De una oblea salen cientos de chips. Se prueban uno a uno y los que no pasan se tiran: por eso el precio depende de cuántos salen buenos.",
+        "Cada chip se pega a un marco metálico y se le sueldan hilos finísimos de oro o aluminio desde sus pastillas hasta cada pata.",
+        "Después se envuelve todo en plástico negro. La cápsula no es adorno: protege de la luz y la humedad, y conduce el calor hacia fuera.",
+        "La muesca o el punto marcan la pata 1, y a partir de ahí se cuentan en el sentido contrario al reloj."
+      ],
+      donde: "En la radio y en los aparatos de medida.",
+      card: "adc",
+      busca: "cómo se fabrica un chip de silicio litografía"
+    },
+    celda: {
+      que: "Una pila recargable: guarda electricidad en forma de química y la devuelve cuando se le pide.",
+      sirve: "Pasar la noche. Es lo que convierte unas placas que solo dan de día en una casa con luz a las once.",
+      dentro: [
+        "Láminas apiladas o enrolladas: una de cobre con grafito, otra de aluminio con el material que da nombre a la celda, y entre las dos un separador muy fino empapado.",
+        "Al cargar, los iones de litio viajan de un lado al otro y se meten entre las capas de grafito; al descargar, vuelven. La electricidad va por fuera, por el circuito.",
+        "La tensión no la elige el fabricante: la fija la química. Una celda de litio-hierro-fosfato da 3,2 V, y para 12 V se ponen cuatro en serie.",
+        "El separador es lo único que impide que las dos caras se toquen. Si se perfora, se queman: por eso no se aplastan ni se perforan.",
+        "La capacidad en amperios hora se mide descargando despacio; tirando fuerte salen menos, y en frío todavía menos."
+      ],
+      donde: "El banco que aguanta la noche de la casa común.",
+      card: "bms",
+      busca: "celda LiFePO4 por dentro cómo funciona"
+    },
+    celula: {
+      que: "Una lámina de silicio que, cuando le da la luz, separa cargas y empuja corriente.",
+      sirve: "Es la pieza con la que el valle tiene electricidad sin quemar nada.",
+      dentro: [
+        "Silicio preparado de dos maneras distintas, una capa sobre otra. En la frontera entre las dos aparece un campo eléctrico fijo.",
+        "Cuando un fotón entra, le arranca un electrón a un átomo. El campo de la frontera manda el electrón a un lado y el hueco al otro, y si hay un cable fuera, el electrón da la vuelta por él.",
+        "Por eso cada célula da siempre la misma tensión -medio voltio y pico-, llueva o haga sol: lo que cambia con la luz es la corriente.",
+        "Las cintas finas de la cara son de plata y recogen la corriente; estorban un poco a la luz, y por eso son lo más finas posible.",
+        "Una placa de 36 células en serie da unos 18 V, que es justo lo que hace falta para cargar una batería de 12."
+      ],
+      donde: "Las placas del tejado de la casa común.",
+      card: "panel",
+      busca: "célula fotovoltaica cómo funciona unión PN"
+    },
+    union: {
+      que: "Lo que hace que dos cables sean uno solo, y el punto por donde más empalmes fallan.",
+      sirve: "Llevar la corriente de un sitio a otro sin dejarse por el camino tensión ni calor.",
+      dentro: [
+        "Un terminal engarzado no se aprieta y ya está: la tenaza deforma el metal hasta que los hilos de cobre y el terminal quedan sin aire en medio. Eso se llama unión en frío y, bien hecha, aguanta décadas.",
+        "En una regleta el tornillo aprieta los hilos contra una placa. Funciona, pero se afloja con el calor y el frío, y hay que volver a apretarla de vez en cuando.",
+        "Soldar junta los metales con estaño fundido, pero el estaño se agrieta si la unión se mueve: no vale donde haya vibración.",
+        "Retorcer y tapar con cinta deja aire entre los hilos. El aire no conduce, así que la corriente pasa por unos pocos puntos de contacto, que se calientan, se oxidan y conducen todavía peor. Cada día un poco más."
+      ],
+      donde: "En el empalme del cable de la bomba.",
+      card: "union",
+      busca: "engarzar terminales crimpado correcto cables"
+    },
+    sonda: {
+      que: "Un bulbo de cristal especial que genera una tensión pequeñísima según lo ácida que esté el agua que lo rodea.",
+      sirve: "Saber el pH de verdad, que es lo que decide si una planta puede coger el hierro del suelo o se queda amarilla rodeada de él.",
+      dentro: [
+        "El bulbo es de un vidrio que deja que los iones de hidrógeno se asomen a su superficie. Cuanto más ácido hay fuera, más se desequilibra respecto al líquido de dentro.",
+        "Ese desequilibrio es una tensión: unos 59 mV por cada punto de pH, y cero al llegar a 7.",
+        "Dentro lleva un hilo de plata en una solución conocida, que es la referencia contra la que se compara.",
+        "Da tan poquísima corriente que un multímetro normal la hunde solo con medirla: hace falta un amplificador de entrada muy alta.",
+        "El vidrio se va gastando y la pendiente baja de los 59 mV. Cuando cae por debajo de 50, la sonda ya no mide: se cambia."
+      ],
+      donde: "En el depósito de la huerta.",
+      card: "calibracion",
+      busca: "electrodo de pH cómo funciona vidrio Nernst"
+    }
+  };
+  var PIEZAS = Object.keys(PIEZA);
+
+  // src/render/piece.ts
+  var K = "#2a2523";
+  var COBRE = "#b87333";
+  var PLATA = "#c9cdd2";
+  var SILICIO = "#54657a";
+  var CREMA = "#e8dcc0";
+  var NEGRO = "#3a3632";
+  var ROJO = "#c0392b";
+  var AZUL = "#3f8fc4";
+  var g = (fill, d, w = 2.4) => `<path d="${d}" fill="${fill}" stroke="${K}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  var line2 = (d, color = K, w = 2.4, dash = "") => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+  var plain = (x, y, w, h, fill, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="none"/>`;
+  var dot2 = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${K}" stroke-width="2"/>`;
+  var nota = (x, y, tx, ty, t, anchor = "start") => {
+    const ex = tx + (anchor === "end" ? -8 : 8), ey = ty < 40 ? ty + 9 : ty - 9;
+    return `<g class="nt">${line2(`M${x} ${y}L${ex} ${ey}`, K, 1.4)}<text x="${tx + (anchor === "start" ? 3 : anchor === "end" ? -3 : 0)}" y="${ty + 3}" text-anchor="${anchor}" stroke="none" class="pn">${t}</text></g>`;
+  };
+  var BANDA = ["#2a2523", "#8a5a2b", "#c0392b", "#e08a2e", "#e3c84b", "#5fa845", "#3f8fc4", "#8e5fb8", "#9aa0a6", "#f2f0ea"];
+  var PIECE = {
+    resistencia: {
+      name: "Resistencia",
+      real: [
+        line2("M2 40h26M92 40h26", K, 3),
+        g(CREMA, "M28 26h64a10 14 0 0 1 0 28H28a10 14 0 0 1 0-28z"),
+        plain(38, 27, 7, 26, BANDA[1]),
+        plain(50, 27, 7, 26, BANDA[0]),
+        plain(62, 27, 7, 26, BANDA[2]),
+        plain(78, 27, 5, 26, "#d4af37"),
+        nota(41, 24, -26, -4, "bandas", "start"),
+        nota(100, 40, 146, -4, "patillas", "end")
+      ].join(""),
+      dentro: [
+        line2("M2 40h22M96 40h22", K, 3),
+        g(PLATA, "M24 28h10v24H24z"),
+        g(PLATA, "M86 28h10v24H86z"),
+        g("#efe7d2", "M34 28h52v24H34z"),
+        plain(34, 28, 52, 24, "#6b5a4e"),
+        line2("M38 52l8-24M48 52l8-24M58 52l8-24M68 52l8-24M78 52l6-18", "#efe7d2", 3),
+        `<rect x="34" y="28" width="52" height="24" fill="none" stroke="${K}" stroke-width="2.4"/>`,
+        nota(60, 30, -26, 94, "capa de carbono", "start"),
+        nota(44, 50, 146, 94, "surco en espiral", "end")
+      ].join("")
+    },
+    electrolitico: {
+      name: "Condensador electrolítico",
+      real: [
+        line2("M46 66v12M74 66v16", K, 3),
+        g(NEGRO, "M38 14h44v52H38z"),
+        `<ellipse cx="60" cy="14" rx="22" ry="7" fill="#4a4641" stroke="${K}" stroke-width="2.4"/>`,
+        line2("M50 11l10 6M70 11l-10 6M60 17v-9", "#8e8a84", 2),
+        plain(40, 20, 9, 44, "#d8d4cc"),
+        `<text x="44.5" y="36" text-anchor="middle" class="pn" stroke="none" fill="${K}">−</text><text x="44.5" y="50" text-anchor="middle" class="pn" stroke="none" fill="${K}">−</text>`,
+        `<text x="68" y="40" text-anchor="middle" class="pv" stroke="none">470</text><text x="68" y="54" text-anchor="middle" class="pv" stroke="none">25V</text>`,
+        nota(44, 24, -26, -4, "la raya: el −", "start"),
+        nota(74, 72, 146, 94, "pata larga: +", "end")
+      ].join(""),
+      dentro: [
+        g("#4a4641", "M20 16h80v48H20z"),
+        ...[0, 1, 2, 3].map((i) => `<ellipse cx="60" cy="40" rx="${36 - i * 8}" ry="${22 - i * 5}" fill="none" stroke="${i % 2 ? "#d8d4cc" : COBRE}" stroke-width="3.4"/>`),
+        `<rect x="20" y="16" width="80" height="48" fill="none" stroke="${K}" stroke-width="2.4"/>`,
+        nota(44, 30, -26, 94, "dos láminas de aluminio", "start"),
+        nota(52, 52, 146, -4, "papel con electrolito", "end")
+      ].join("")
+    },
+    ceramico: {
+      name: "Condensador cerámico",
+      real: [
+        line2("M50 56v22M70 56v22", K, 3),
+        g("#d98b2b", "M60 12a26 24 0 0 1 0 46a26 24 0 0 1 0-46z"),
+        `<text x="60" y="40" text-anchor="middle" class="pv" stroke="none" fill="${K}">104</text>`,
+        nota(72, 24, 146, -4, "su código", "end")
+      ].join(""),
+      dentro: [
+        g("#efe7d2", "M26 18h68v44H26z"),
+        ...[0, 1, 2, 3].map((i) => plain(32, 24 + i * 10, 44, 5, i % 2 ? COBRE : PLATA)),
+        g(PLATA, "M26 18h6v44h-6z"),
+        g(PLATA, "M88 18h6v44h-6z"),
+        `<rect x="26" y="18" width="68" height="44" fill="none" stroke="${K}" stroke-width="2.4"/>`,
+        nota(54, 26, -26, -4, "muchas placas", "start"),
+        nota(40, 44, -26, 94, "cerámica en medio", "start")
+      ].join("")
+    },
+    diodo: {
+      name: "Diodo",
+      real: [
+        line2("M2 40h26M92 40h26", K, 3),
+        g(NEGRO, "M28 28h64v24H28z"),
+        plain(82, 29, 7, 22, "#f0ede4"),
+        nota(85, 28, 146, -4, "la raya: el −", "end")
+      ].join(""),
+      dentro: [
+        line2("M2 40h22M96 40h22", K, 3),
+        g(PLATA, "M24 32h28v16H24z"),
+        g(PLATA, "M68 32h28v16H68z"),
+        g("#8e5fb8", "M52 26h8v28h-8z"),
+        g(SILICIO, "M60 26h8v28h-8z"),
+        nota(56, 26, -26, -4, "lado P", "start"),
+        nota(64, 54, 146, 94, "lado N", "end"),
+        line2("M60 20v-6", ROJO, 2)
+      ].join("")
+    },
+    led: {
+      name: "LED",
+      real: [
+        line2("M48 54v24M70 54v16", K, 3),
+        g("#e3524b", "M40 30a20 20 0 0 1 40 0v24H40z"),
+        line2("M40 48h40", K, 2),
+        g(PLATA, "M44 40h10v12H44z"),
+        nota(49, 44, -26, -4, "copa reflectora", "start"),
+        nota(48, 74, -26, 94, "pata larga: +", "start")
+      ].join(""),
+      dentro: [
+        line2("M44 58v20M76 58v20", K, 3),
+        g(PLATA, "M34 34l10-12h14l-6 12z"),
+        g(PLATA, "M70 22h8v36h-8z"),
+        g("#e3524b", "M44 26h8v6h-8z"),
+        line2("M48 26q14-16 26-4", K, 2),
+        ...[0, 1, 2].map((i) => line2(`M${36 - i * 6} ${18 - i * 4}l-8-6`, "#e3c84b", 2)),
+        nota(48, 30, 146, -4, "el chip da la luz", "end"),
+        nota(60, 18, 146, 94, "hilo de oro", "end")
+      ].join("")
+    },
+    mosfet: {
+      name: "MOSFET",
+      real: [
+        g(PLATA, "M34 8h52v18H34z"),
+        dot2(60, 17, 5, "#f0ede4"),
+        g(NEGRO, "M34 26h52v34H34z"),
+        line2("M42 60v18M60 60v18M78 60v18", K, 3),
+        `<text x="60" y="47" text-anchor="middle" class="pv" stroke="none">IRLZ44</text>`,
+        nota(72, 14, 146, -4, "chapa = drenador", "end"),
+        nota(42, 74, -26, 94, "puerta, drenador, fuente", "start")
+      ].join(""),
+      dentro: [
+        g(PLATA, "M18 50h84v12H18z"),
+        g(SILICIO, "M26 24h68v26H26z"),
+        g("#8e5fb8", "M34 24h14v10H34z"),
+        g("#8e5fb8", "M72 24h14v10H72z"),
+        g("#e3c84b", "M54 18h12v8H54z"),
+        line2("M60 26v10", K, 2),
+        nota(60, 18, -26, -4, "puerta: solo manda", "start"),
+        nota(40, 28, 146, 94, "fuente", "end"),
+        nota(60, 56, -26, 94, "por la chapa sale el calor", "start")
+      ].join("")
+    },
+    fusible: {
+      name: "Fusible",
+      real: [
+        line2("M2 40h18M100 40h18", K, 3),
+        g(PLATA, "M20 28h14v24H20z"),
+        g(PLATA, "M86 28h14v24H86z"),
+        g("#f6f3ec", "M34 28h52v24H34z"),
+        line2("M34 40h52", "#8e8a84", 2),
+        nota(60, 38, -26, -4, "un hilo muy fino", "start")
+      ].join(""),
+      dentro: [
+        g("#f6f3ec", "M14 24h92v32H14z"),
+        line2("M14 40h32M74 40h32", PLATA, 3),
+        line2("M46 40q7-9 14 0q7 9 14 0", ROJO, 3),
+        ...[0, 1, 2].map((i) => line2(`M${54 + i * 5} 32v-8`, ROJO, 2)),
+        nota(60, 48, -26, 94, "aquí se funde primero", "start")
+      ].join("")
+    },
+    rele: {
+      name: "Relé",
+      real: [
+        g("#f0ede4", "M24 16h72v44H24z"),
+        line2("M36 60v18M52 60v18M70 60v18M86 60v18", K, 3),
+        `<text x="60" y="42" text-anchor="middle" class="pv" stroke="none">12V 10A</text>`,
+        nota(40, 60, -26, 94, "bobina", "start"),
+        nota(78, 60, 146, 94, "contactos", "end")
+      ].join(""),
+      dentro: [
+        g(COBRE, "M20 30h26v30H20z"),
+        ...[0, 1, 2, 3].map((i) => line2(`M20 ${34 + i * 7}h26`, "#8a5a2b", 2)),
+        g(PLATA, "M30 24h6v40h-6z"),
+        line2("M33 24h44", K, 3),
+        line2("M77 24l18 10", K, 3),
+        dot2(95, 34, 4, PLATA),
+        dot2(95, 50, 4, PLATA),
+        nota(33, 46, -26, -4, "imán que tira", "start"),
+        nota(84, 28, 146, -4, "la lámina salta", "end")
+      ].join("")
+    },
+    bobina: {
+      name: "Bobina",
+      real: [
+        line2("M2 40h16M102 40h16", K, 3),
+        g("#5a4a3a", "M18 22h84v36H18z"),
+        ...[0, 1, 2, 3, 4].map((i) => line2(`M${26 + i * 16} 22v36`, COBRE, 5)),
+        nota(42, 20, -26, -4, "hilo de cobre", "start")
+      ].join(""),
+      dentro: [
+        g("#5a4a3a", "M30 26h60v28H30z"),
+        ...[0, 1, 2, 3].map((i) => line2(`M${38 + i * 14} 26v28`, COBRE, 5)),
+        line2("M24 40q36-30 72 0q-36 30-72 0", AZUL, 2, "5 4"),
+        nota(60, 26, 146, -4, "núcleo de hierro", "end"),
+        nota(28, 52, -26, 94, "campo magnético", "start")
+      ].join("")
+    },
+    integrado: {
+      name: "Circuito integrado",
+      real: [
+        g(NEGRO, "M26 18h68v44H26z"),
+        ...[0, 1, 2, 3, 4].map((i) => line2(`M${34 + i * 14} 62v14`, PLATA, 4)),
+        ...[0, 1, 2, 3, 4].map((i) => line2(`M${34 + i * 14} 18v-12`, PLATA, 4)),
+        `<path d="M26 34a8 8 0 0 0 0 12z" fill="#4a4641" stroke="${K}" stroke-width="2"/>`,
+        `<text x="64" y="45" text-anchor="middle" class="pv" stroke="none">4440</text>`,
+        nota(28, 40, -26, -4, "la muesca: pata 1", "start")
+      ].join(""),
+      dentro: [
+        g("#4a4641", "M18 18h84v44H18z"),
+        g(SILICIO, "M46 30h28v20H46z"),
+        ...[0, 1, 2].map((i) => plain(50, 34 + i * 5, 20, 2, "#9aa0a6")),
+        ...[0, 1, 2].map((i) => line2(`M46 ${34 + i * 6}L26 ${26 + i * 10}`, "#e3c84b", 1.6)),
+        ...[0, 1, 2].map((i) => line2(`M74 ${34 + i * 6}L94 ${26 + i * 10}`, "#e3c84b", 1.6)),
+        nota(60, 30, 146, -4, "el chip de silicio", "end"),
+        nota(32, 30, -26, 94, "un hilo a cada pata", "start")
+      ].join("")
+    },
+    celda: {
+      name: "Celda de batería",
+      real: [
+        g("#4a7a9a", "M22 16h76v48H22z"),
+        g(PLATA, "M34 8h14v10H34z"),
+        g(PLATA, "M72 8h14v10H72z"),
+        `<text x="41" y="30" text-anchor="middle" class="pv" stroke="none" fill="#f0ede4">+</text><text x="79" y="30" text-anchor="middle" class="pv" stroke="none" fill="#f0ede4">−</text>`,
+        `<text x="60" y="52" text-anchor="middle" class="pv" stroke="none" fill="#f0ede4">3,2 V 100 Ah</text>`,
+        nota(41, 12, -26, -4, "bornes", "start")
+      ].join(""),
+      dentro: [
+        g("#efe7d2", "M20 16h80v48H20z"),
+        ...[0, 1, 2, 3, 4].map((i) => plain(26, 22 + i * 9, 68, 4, i % 2 ? COBRE : "#6b7a86")),
+        ...[0, 1, 2, 3].map((i) => plain(26, 27 + i * 9, 68, 4, "#f6f3ec")),
+        `<rect x="20" y="16" width="80" height="48" fill="none" stroke="${K}" stroke-width="2.4"/>`,
+        nota(60, 24, 146, -4, "capas, una sobre otra", "end"),
+        nota(40, 48, -26, 94, "entre ellas, el separador", "start")
+      ].join("")
+    },
+    celula: {
+      name: "Célula solar",
+      real: [
+        g("#2c4a7a", "M18 14h84v52H18z"),
+        ...[0, 1].map((i) => plain(18, 28 + i * 20, 84, 4, PLATA)),
+        ...Array.from({ length: 9 }, (_, i) => plain(24 + i * 9, 14, 2, 52, "#9aa0a6")),
+        nota(60, 30, -26, -4, "cintas de plata", "start")
+      ].join(""),
+      dentro: [
+        g("#6b7a86", "M20 36h80v8H20z"),
+        g("#8e5fb8", "M20 44h80v14H20z"),
+        line2("M20 44h80", K, 3),
+        ...[0, 1, 2].map((i) => line2(`M${30 + i * 20} 10l10 20`, "#e3c84b", 2.4)),
+        ...[0, 1].map((i) => line2(`M${54 + i * 16} 40l-10-12`, AZUL, 2)),
+        nota(60, 46, -26, 94, "la unión de los dos lados", "start"),
+        nota(40, 24, 146, -4, "la luz entra", "end")
+      ].join("")
+    },
+    union: {
+      name: "Unión de cables",
+      real: [
+        line2("M4 24h30", COBRE, 5),
+        line2("M86 24h30", COBRE, 5),
+        g(AZUL, "M34 16h52v16H34z"),
+        ...[0, 1].map((i) => line2(`M${48 + i * 24} 12v6`, PLATA, 4)),
+        line2("M4 62h40M76 62h40", COBRE, 5),
+        g(ROJO, "M44 54h32v16H44z"),
+        nota(60, 16, -26, -4, "regleta: se aprieta", "start"),
+        nota(60, 62, -26, 94, "terminal: se engarza", "start")
+      ].join(""),
+      dentro: [
+        ...Array.from({ length: 7 }, (_, i) => dot2(28 + i % 4 * 7, 24 + Math.floor(i / 4) * 7, 3, COBRE)),
+        g("none", "M22 14h44v22H22z"),
+        ...Array.from({ length: 7 }, (_, i) => dot2(84 + i % 4 * 5, 58 + Math.floor(i / 4) * 5, 2.6, COBRE)),
+        g("none", "M80 52h30v16H80z"),
+        nota(44, 36, 146, -4, "mal: queda aire", "end"),
+        nota(92, 56, 146, 94, "bien: el metal lo abraza", "end")
+      ].join("")
+    },
+    sonda: {
+      name: "Sonda de pH",
+      real: [
+        g("#f0ede4", "M50 10h20v46H50z"),
+        g("#cfe3ef", "M50 56a10 10 0 0 0 20 0z"),
+        line2("M60 10v-8", K, 3),
+        nota(60, 62, -26, 94, "el bulbo de cristal", "start"),
+        nota(56, 20, -26, -4, "dentro, líquido", "start")
+      ].join(""),
+      dentro: [
+        g("#f6f3ec", "M46 8h28v48H46z"),
+        g("#cfe3ef", "M46 56a14 14 0 0 0 28 0z"),
+        line2("M60 12v40", PLATA, 3),
+        dot2(60, 52, 3, PLATA),
+        ...[0, 1, 2].map((i) => line2(`M${52 + i * 8} 66v6`, ROJO, 2)),
+        nota(60, 30, 146, -4, "hilo de plata", "end"),
+        nota(58, 70, 146, 94, "el cristal filtra", "end")
+      ].join("")
+    }
+  };
+  var PIECES = Object.keys(PIECE);
+  var draw = (id, cual) => `<svg class="pieza" viewBox="-28 -16 176 116" role="img" aria-label="${PIECE[id].name}">${PIECE[id][cual]}</svg>`;
+
   // src/ui/lab.ts
   var head2 = (t, sub) => `<header><div><h2>${esc(t)}</h2><p>${esc(sub)}</p></div>${button("close", "✕", { title: "Cerrar" })}</header>`;
   var part3 = (title, body) => `<section>${title ? `<h3>${esc(title)}</h3>` : ""}${body}</section>`;
@@ -6580,19 +7098,37 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     var _a2;
     const lo = Math.min(c.set - c.band * 3, ...c.y), hi = Math.max(c.set + c.band * 3, ...c.y), k = hi - lo || 1;
     const at3 = (v2) => (hi - v2) / k * 40;
-    const line2 = c.y.map((v2, i) => `${(i / Math.max(1, c.y.length - 1) * 100).toFixed(2)},${at3(v2).toFixed(2)}`).join(" ");
+    const line3 = c.y.map((v2, i) => `${(i / Math.max(1, c.y.length - 1) * 100).toFixed(2)},${at3(v2).toFixed(2)}`).join(" ");
     const mando = c.u.map((v2, i) => `${(i / Math.max(1, c.u.length - 1) * 100).toFixed(2)},${(40 - v2 * 6).toFixed(2)}`).join(" ");
     const mins = Math.round(((_a2 = c.t.at(-1)) != null ? _a2 : 0) / 60);
     return `<svg class="curva" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-<rect x="0" y="${at3(c.set + c.band).toFixed(2)}" width="100" height="${Math.max(0.6, c.band * 2 * 40 / k).toFixed(2)}" class="banda"/>
-<polyline points="${mando}" class="mando"/><polyline points="${line2}" class="dato"/></svg>
+<rect stroke="none" x="0" y="${at3(c.set + c.band).toFixed(2)}" width="100" height="${Math.max(0.6, c.band * 2 * 40 / k).toFixed(2)}" class="banda"/>
+<polyline points="${mando}" class="mando"/><polyline points="${line3}" class="dato"/></svg>
 <p class="small">De ${String(Math.round(lo * 10) / 10).replace(".", ",")} a ${String(Math.round(hi * 10) / 10).replace(".", ",")} ${esc(unit2)} en ${mins} minutos. La franja es lo que se pedía; la línea de abajo, lo que manda a la estufa.</p>`;
   }
   var busca = (card) => {
     var _a2, _b2;
     return (_b2 = (_a2 = NOTE[card]) == null ? void 0 : _a2.busca) != null ? _b2 : "";
   };
-  var buscaUrl = (card) => `https://www.youtube.com/results?search_query=${encodeURIComponent(busca(card))}`;
+  var buscaUrl = (k) => {
+    var _a2, _b2;
+    const q = k.startsWith("p:") ? (_b2 = (_a2 = PIEZA[k.slice(2)]) == null ? void 0 : _a2.busca) != null ? _b2 : "" : busca(k);
+    return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+  };
+  function pieza(id) {
+    var _a2;
+    const d = PIEZA[id], p = PIECE[id];
+    const lista = (l) => `<ol class="pasos">${l.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>`;
+    return `${head2(p.name, "Del taller")}
+${part3("", `<div class="laminas"><figure>${draw(id, "real")}<figcaption>por fuera</figcaption></figure><figure>${draw(id, "dentro")}<figcaption>por dentro</figcaption></figure></div>`)}
+${part3("Qué es", `<p>${esc(d.que)}</p>`)}
+${part3("Para qué sirve", `<p>${esc(d.sirve)}</p>`)}
+${part3("Cómo está hecha", lista(d.dentro))}
+${((_a2 = d.lee) == null ? void 0 : _a2.length) ? part3("Lo que lleva escrito", lista(d.lee)) : ""}
+${part3("", `<p class="small">En el valle: ${esc(d.donde)}</p>${d.card ? button("ficha", `El concepto: ${esc(CARD[d.card].name.toLowerCase())}`, { v: d.card }) : ""}${d.busca ? button("ver", `Verlo hecho: «${esc(d.busca)}»`, { v: `p:${id}` }) : ""}`)}
+${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
+  }
+  var taller = () => part3("El taller", `<p class="small">Cada pieza que se toca en el juego, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button("pieza", `${draw(id, "real")}<span>${esc(PIECE[id].name)}</span>`, { v: id })}`).join("")}</div>`);
   function page(card) {
     var _a2, _b2;
     const d = CARD[card], n = (_a2 = NOTE[card]) != null ? _a2 : { ejemplo: [] };
@@ -6601,6 +7137,10 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
 ${part3("", `<p>${esc(d.law)}.</p><p class="math2">${esc(d.math)}</p><p class="small">${esc(d.why)}.</p>`)}
 ${n.ejemplo.length ? part3("Un ejemplo resuelto", lista(n.ejemplo)) : ""}
 ${((_b2 = n.monta) == null ? void 0 : _b2.length) ? part3("Cómo se hace de verdad", lista(n.monta)) : ""}
+${(() => {
+      const l = PIEZAS.filter((q) => PIEZA[q].card === card);
+      return l.length ? part3("Las piezas", l.map((q) => button("pieza", `${draw(q, "real")}<span>${esc(PIECE[q].name)}</span>`, { v: q })).join("")) : "";
+    })()}
 ${n.busca ? part3("", `${button("ver", `Verlo hecho: «${esc(n.busca)}»`, { v: card })}<p class="small">Sale del juego para buscarlo en vídeo.</p>`) : ""}
 ${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
   }
@@ -6642,7 +7182,8 @@ ${part3("", `${button("check", said ? "Comprobar" : "Faltan datos", { kind: "mai
     return `${head2("Cuaderno", FIELDS.map((f) => `${FIELD[f].name.toLowerCase()}, nivel ${level(l, f)}`).join(" · "))}
 ${hurt.length ? part3("Parado ahora mismo", hurt.map((o) => button("lab", `<b>${esc(caseOf(o).title)}</b><small>${esc(CARD[TRIAL[o.trial].card].name)}</small>`, { v: String(l.open.indexOf(o)), kind: "main" })).join("")) : part3("", "<p>No hay nada roto. Se aprende igual: pide un problema y resuélvelo antes de que haga falta.</p>")}
 ${part3("", button("train", "Un problema para practicar", hurt.length ? {} : { kind: "main" }))}
-${shelf(l)}`;
+${shelf(l)}
+${taller()}`;
   }
   var won = (card) => {
     const d = CARD[card];
@@ -6687,6 +7228,7 @@ ${shelf(l)}`;
       __publicField(this, "typed", {});
       __publicField(this, "typing", "");
       __publicField(this, "card", "");
+      __publicField(this, "pieza", "");
       __publicField(this, "saved");
       __publicField(this, "past", "");
       __publicField(this, "old", false);
@@ -6843,8 +7385,8 @@ ${shelf(l)}`;
           this.pop("Manos repartidas según lo que hace falta", "info");
         },
         aim: (v2) => {
-          const g = v2.slice(0, -1), d = v2.endsWith("+") ? 20 : -20;
-          this.c.aim[g] = Math.max(0, Math.min(room(this.c), this.c.aim[g] + d));
+          const g2 = v2.slice(0, -1), d = v2.endsWith("+") ? 20 : -20;
+          this.c.aim[g2] = Math.max(0, Math.min(room(this.c), this.c.aim[g2] + d));
         },
         tax: (v2) => {
           this.c.tax = Math.max(0, Math.min(TAX_MAX, this.c.tax + (v2 === "+" ? 2 : -2)));
@@ -6890,6 +7432,17 @@ ${shelf(l)}`;
         },
         ficha: (v2) => {
           this.card = v2;
+          this.pieza = "";
+        },
+        pieza: (v2) => {
+          if (!PIEZA[v2]) return;
+          if (this.panel !== "lab") {
+            this.shut();
+            this.panel = "lab";
+            this.task = -1;
+          }
+          this.pieza = v2;
+          this.card = "";
         },
         ver: (v2) => {
           const u = buscaUrl(v2);
@@ -7003,6 +7556,7 @@ ${shelf(l)}`;
     shut() {
       if (this.learnt) this.learnt = "";
       this.card = "";
+      this.pieza = "";
       this.panel = "";
       this.tray = "";
       this.layer = "";
@@ -7028,6 +7582,7 @@ ${shelf(l)}`;
       this.typed = {};
       this.mark = null;
       this.card = "";
+      this.pieza = "";
       const o = this.c.lab.open[this.task];
       this.typing = o ? (_b2 = (_a2 = caseOf(o).slots.find((s) => s.of || s.free)) == null ? void 0 : _a2.id) != null ? _b2 : "" : "";
     }
@@ -7076,7 +7631,7 @@ ${shelf(l)}`;
       var _a2, _b2;
       const c = this.c;
       if (this.ghost && this.tool.t === "put") {
-        const g = this.ghost, l = put(c, g.id, g.x, g.y);
+        const g2 = this.ghost, l = put(c, g2.id, g2.x, g2.y);
         if (l) {
           play("place");
           if (l.door >= 0) walk(c, this.me, l.door);
@@ -7196,12 +7751,12 @@ ${shelf(l)}`;
           this.draw();
           return;
         }
-        const h = this.r.hit(p.x, p.y), g = i >= 0 ? net(this.c).occ[i] : 0;
+        const h = this.r.hit(p.x, p.y), g2 = i >= 0 ? net(this.c).occ[i] : 0;
         if (h == null ? void 0 : h.me) this.door("city");
         else if (h == null ? void 0 : h.f) {
           this.does.person(String(h.f.id));
-        } else if ((h == null ? void 0 : h.l) || g) {
-          const l = (_a2 = h == null ? void 0 : h.l) != null ? _a2 : get(this.c, g);
+        } else if ((h == null ? void 0 : h.l) || g2) {
+          const l = (_a2 = h == null ? void 0 : h.l) != null ? _a2 : get(this.c, g2);
           this.door("lot");
           this.pick = l.id;
           if (p.y > innerHeight * this.r.dpr * 0.36) this.show(l.x + l.w / 2, l.y + l.h / 2);
@@ -7329,11 +7884,11 @@ ${shelf(l)}`;
       e.classList.toggle("still", !!was && was === ((_g = e.querySelector("h2")) == null ? void 0 : _g.textContent));
     }
     draw() {
-      const b = document.body.classList, now = performance.now(), g = this.ghost;
+      const b = document.body.classList, now = performance.now(), g2 = this.ghost;
       b.toggle("t-intro", this.intro);
       b.toggle("t-open", !!this.panel);
       b.toggle("t-busy", !!this.tray || this.asking || !!this.ghost);
-      if ((g == null ? void 0 : g.ok) && cannot(this.c, g.id, g.x, g.y)) this.aim(g.x, g.y);
+      if ((g2 == null ? void 0 : g2.ok) && cannot(this.c, g2.id, g2.x, g2.y)) this.aim(g2.x, g2.y);
       this.pops = this.pops.filter((p) => p.until > now);
       const off = this.intro || this.full === "hello";
       this.set("hud", off ? "" : this.hud());
@@ -7346,7 +7901,7 @@ ${shelf(l)}`;
     hud() {
       const c = this.c, d = date(c), n = people(c), m = mood(c), tip2 = advice(c), h = hourOf(c), dark2 = h >= 22 || h < 5.5, sky = h > 20.5 || h < 6 ? "moon" : c.sky, busy2 = !!this.panel || !!this.tray || this.asking;
       return `<div class="line"><button data-a="panel" data-v="store" class="cash${c.cash < 0 ? " neg" : ""}" aria-label="Caja común: ${big3(c.cash)}"><i class="coin"></i><b>${big3(c.cash)}</b></button><button data-a="panel" data-v="city" class="folk" aria-label="${n} vecinos, ánimo ${Math.round(m)} de 100">${face(m)}<b>${big3(n)}</b></button><div class="time"><button data-a="pause" aria-label="${this.speed ? "Parar" : "Seguir"}" class="${this.speed ? "" : "on"}">${icon(this.speed ? "pause" : "play")}</button><button data-a="fast" aria-label="Velocidad ${this.pace}">×${this.pace}</button></div></div>
-<div class="line two"><button data-a="panel" data-v="store" class="goods" aria-label="${GOODS.map((g) => `${GOOD[g].name}: ${big3(c.pile[g])}`).join(". ")}">${GOODS.map((g) => `<span class="${(g === "food" ? meals(c) < 1.5 : c.pile[g] < 3) ? "neg" : ""}">${GLYPH[g]}${big3(c.pile[g])}</span>`).join("")}</button><p class="date">${GLYPH[sky]}<span><b>${d.hour}:${String(d.min).padStart(2, "0")}</b><small>Día ${d.day}, ${SEASONS[d.season]}</small></span></p></div>
+<div class="line two"><button data-a="panel" data-v="store" class="goods" aria-label="${GOODS.map((g2) => `${GOOD[g2].name}: ${big3(c.pile[g2])}`).join(". ")}">${GOODS.map((g2) => `<span class="${(g2 === "food" ? meals(c) < 1.5 : c.pile[g2] < 3) ? "neg" : ""}">${GLYPH[g2]}${big3(c.pile[g2])}</span>`).join("")}</button><p class="date">${GLYPH[sky]}<span><b>${d.hour}:${String(d.min).padStart(2, "0")}</b><small>Día ${d.day}, ${SEASONS[d.season]}</small></span></p></div>
 ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<button class="tip hot" data-a="lab" data-v="${c.lab.open.findIndex((o) => o.lot)}"><span>${esc(caseOf(c.lab.open.find((o) => o.lot)).title)}: te toca a ti</span></button>` : dark2 || this.nap ? `<button class="tip" data-a="nap"><span>${this.nap ? "Pasando la noche…" : "Es de noche. Pasar a la mañana"}</span></button>` : `<button class="tip${tip2.hot ? " hot" : ""}" ${tip2.act ? `data-a="${tip2.act}" data-v="${tip2.v}"` : ""}><span>${esc(tip2.text)}</span></button>`}</div>`}`;
     }
     dock() {
@@ -7360,9 +7915,9 @@ ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butt
     }
     bar() {
       var _a2, _b2;
-      const d = this.draft, g = this.ghost, c = this.c, t = this.tool;
-      if (g) {
-        const s = SERVICE[g.id], no = cannot(c, g.id, g.x, g.y), need = want(g.id, c), road = (_b2 = (_a2 = street(c, g.id, g.x, g.y)) == null ? void 0 : _a2.cost) != null ? _b2 : 0;
+      const d = this.draft, g2 = this.ghost, c = this.c, t = this.tool;
+      if (g2) {
+        const s = SERVICE[g2.id], no = cannot(c, g2.id, g2.x, g2.y), need = want(g2.id, c), road = (_b2 = (_a2 = street(c, g2.id, g2.x, g2.y)) == null ? void 0 : _a2.cost) != null ? _b2 : 0;
         return this.ok(s.name, no ? `<small class="neg">${esc(no)}</small>` : `<small>Unos ${this.days(s.hours)}${road ? `, y ${road} de la caja para su calle` : ""}</small><span class="gds">${costs(need, c.pile)}</span>`, "Construir", !no);
       }
       if (d && (d.zone.length || d.road.length || d.wipe.length)) {
@@ -7387,10 +7942,10 @@ ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butt
         h = `<div class="four">${ZONES.map((z) => {
           const w = q[z], n = Math.round(Math.max(0, w) * 5);
           return `<button data-a="zone" data-v="${z}" class="${t.t === "zone" && t.z === z ? "on" : ""}" style="--tone:${ZONE[z].color}"><i class="sw"></i><b>${ZONE[z].name}</b><span class="want" title="Demanda">${'<i class="y"></i>'.repeat(n)}${"<i></i>".repeat(5 - n)}</span><small>${w > 0.55 ? "Hacen falta" : w > 0.15 ? "Vienen bien" : w > -0.1 ? "Hay justas" : "Sobran"}</small></button>`;
-        }).join("")}</div><div class="trio">${[["1", "roads", "Calle"], ["3", "avenue", "Paseo"], ["wipe", "wipe", "Borrar"]].map(([v2, g, n]) => `<button data-a="road" data-v="${v2}" class="${t.t === "road" && `${t.kind}` === v2 || t.t === "wipe" && v2 === "wipe" ? "on" : ""}">${GLYPH[g]}${n}</button>`).join("")}</div>`;
+        }).join("")}</div><div class="trio">${[["1", "roads", "Calle"], ["3", "avenue", "Paseo"], ["wipe", "wipe", "Borrar"]].map(([v2, g2, n]) => `<button data-a="road" data-v="${v2}" class="${t.t === "road" && `${t.kind}` === v2 || t.t === "wipe" && v2 === "wipe" ? "on" : ""}">${GLYPH[g2]}${n}</button>`).join("")}</div>`;
       } else if (this.tray === "things") {
         const l = SERVICES.filter((k) => SERVICE[k].group === this.group), e = c.light, w = c.water, wait = owed(c);
-        h = `<div class="tabs">${GROUPS.map((g) => button("group", g, { v: g, on: g === this.group })).join("")}</div>${this.group === "Energía" ? `<p class="meters"><span class="${e.used > e.made + e.bank ? "neg" : ""}">Ahora se gastan <b>${kw(e.used)}</b> de ${kw(e.made)} kW</span>${e.room ? `<span>Guardado <b>${big3(e.bank)}</b>/${big3(e.room)} kWh</span>` : ""}</p>` : this.group === "Agua" ? `<p class="meters"><span class="${w.used > w.made + w.bank ? "neg" : ""}">Se beben <b>${kw(w.used)}</b> de ${kw(w.made)} m³ al día</span>${w.room ? `<span>Guardado <b>${big3(w.bank)}</b>/${big3(w.room)}</span>` : ""}</p>` : GOODS.some((g) => wait[g] > c.pile[g]) ? '<p class="meters"><span>Las obras abiertas ya esperan material</span></p>' : ""}<div class="cards">${l.map((k) => {
+        h = `<div class="tabs">${GROUPS.map((g2) => button("group", g2, { v: g2, on: g2 === this.group })).join("")}</div>${this.group === "Energía" ? `<p class="meters"><span class="${e.used > e.made + e.bank ? "neg" : ""}">Ahora se gastan <b>${kw(e.used)}</b> de ${kw(e.made)} kW</span>${e.room ? `<span>Guardado <b>${big3(e.bank)}</b>/${big3(e.room)} kWh</span>` : ""}</p>` : this.group === "Agua" ? `<p class="meters"><span class="${w.used > w.made + w.bank ? "neg" : ""}">Se beben <b>${kw(w.used)}</b> de ${kw(w.made)} m³ al día</span>${w.room ? `<span>Guardado <b>${big3(w.bank)}</b>/${big3(w.room)}</span>` : ""}</p>` : GOODS.some((g2) => wait[g2] > c.pile[g2]) ? '<p class="meters"><span>Las obras abiertas ya esperan material</span></p>' : ""}<div class="cards">${l.map((k) => {
           const s = SERVICE[k], shut2 = c.rank < s.rank;
           return `<button data-a="put" data-v="${k}"${shut2 ? " disabled" : ""} class="${t.t === "put" && t.id === k ? "on" : ""}"><span class="top"><img alt="" src="${this.shot(k)}"><b>${s.name}</b></span><small>${shut2 ? `Al llegar a ${RANKS[s.rank].name.toLowerCase()}` : s.text}</small>${shut2 ? "" : `${views(s.views)}<span class="gds">${costs(want(k, c), c.pile)}</span>`}</button>`;
         }).join("")}</div>`;
@@ -7411,7 +7966,7 @@ ${busy2 ? "" : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butt
       const c = this.c, l = get(c, this.pick), p = who(c, this.who);
       if (this.panel === "lot" && !l) this.panel = "";
       if (this.panel === "who" && !p) this.panel = "";
-      const f = { "": () => "", store: () => store(c), work: () => work2(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l), who: () => person(c, p, this.follow === p.id), lab: () => this.card ? page(this.card) : (() => {
+      const f = { "": () => "", store: () => store(c), work: () => work2(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l), who: () => person(c, p, this.follow === p.id), lab: () => this.pieza ? pieza(this.pieza) : this.card ? page(this.card) : (() => {
         const o = c.lab.open[this.task];
         return o ? job(c, o, this.ans, this.typed, this.typing, this.mark) : lab(c);
       })() }[this.panel]();

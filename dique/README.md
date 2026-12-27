@@ -17,7 +17,7 @@ npm test         # reglas, libros de cuentas, circuitos y temario
 | Carpeta | Qué hace | Qué no hace nunca |
 |---|---|---|
 | `src/town` | Reglas y cuentas, sin pantalla | Tocar la pantalla o el reloj, o usar `Math.random`: la suerte se guarda con la partida |
-| `src/render` | Pinta un estado. `paint.ts` esculpe piezas, `models.ts` y `blocks.ts` las definen, `ground.ts` el suelo, `town.ts` lo junta | Cambiar el estado |
+| `src/render` | Pinta un estado. `paint.ts` esculpe piezas, `models.ts` y `blocks.ts` las definen, `ground.ts` el suelo, `town.ts` lo junta. `scheme.ts` dibuja el circuito del reto y `piece.ts` cada componente por fuera y por dentro | Cambiar el estado |
 | `src/ui` | Paneles y controles | Aplicar reglas: solo da órdenes a `town` |
 | `src/phone.ts` | Lo que se le pide al móvil cuando va dentro de la app. En un navegador no hace nada | |
 | `src/main.ts` | El bucle que une las tres | |
@@ -43,6 +43,7 @@ Todo está en `src/town`. Se pinta con `src/render/town.ts`, `blocks.ts` y `spri
 | `book.ts` | **El temario:** cada concepto con su ley y su fórmula, y el problema de la ciudad que obliga a usarla. Para añadir uno, una entrada en `CARD` y otra en `TRIAL` |
 | `lab.ts` | Qué se ha roto, qué sabes, y si lo que propones funciona de verdad |
 | `notes.ts` | **El libro:** el ejemplo resuelto de cada concepto, cómo se hace con las manos y qué buscar en vídeo |
+| `pieces.ts` | **El taller:** qué es cada pieza, para qué sirve y cómo está hecha por dentro |
 | `path.ts`, `mayor.ts` | Caminos por el mapa, y el personaje del jugador |
 
 **Tiempo.** Diez pasos por segundo. Un día son 24 horas y dura seis minutos; una estación, siete días; un año, cuatro estaciones. La gente trabaja, cena y duerme a sus horas. Se puede ir a ×3 y ×8, y saltar la noche.
@@ -63,6 +64,8 @@ Hay tres maneras de comprobarlo, y un reto usa una:
 | `calc` | Cuentas con nombre, sin circuito | Resolución de un conversor, calibrar una sonda, balance de riego, mezcla de un compost, hierro bloqueado por el pH |
 
 **El libro.** Cada concepto tiene su página, y se abre desde el cuaderno o desde el propio problema: lo que dice la ley, su fórmula, **un ejemplo resuelto con otros números** -que enseña el camino sin dar la respuesta, por eso no cuenta como pista-, **cómo se hace eso de verdad con las manos** -polaridades, qué se mide en serie y qué en paralelo, cómo se calibra una sonda, por qué el montón de compost huele- y qué buscar para verlo hecho en vídeo. Eso último es una búsqueda, no un enlace guardado: los enlaces caducan y la búsqueda no. Sale del juego, que por dentro nunca abre internet. Todo eso está en `notes.ts`.
+
+**El taller.** Catorce piezas de las que se tocan en el juego, dibujadas por fuera y por dentro: la resistencia con su surco en espiral, el electrolítico con sus dos láminas enrolladas, el LED con su copa y su hilo de oro, el MOSFET con su puerta aislada, la celda de batería con sus capas, la célula solar con su unión. Cada una cuenta qué es, para qué sirve, cómo está hecha y por qué eso le da sus propiedades, y cómo se lee lo que lleva escrito -el código de colores, el 104 de un cerámico, los 470 µF 25 V de un electrolítico-. Las palabras están en `town/pieces.ts` y los dibujos en `render/piece.ts`; se llega desde el cuaderno, desde la ficha del concepto o tocando la pieza en el esquema.
 
 **El esquema.** En los retos de circuito se dibuja lo que estás montando, a partir de las mismas piezas que después se resuelven, con sus símbolos de toda la vida y los valores que has elegido (`render/scheme.ts`). Cambia al cambiar una pieza, y lo que aún no has elegido pone «—».
 

@@ -110,6 +110,18 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 #town .why.bien li { border-color: #5fa845; }
 #town .why.falta li { border-color: #e8a02a; }
 #town .fichas { list-style: none; padding: 0; }
+#town .pieza { display: block; width: 100%; height: auto; background: #fdfbf6; border: 2px solid var(--k); border-radius: 12px; }
+#town .pieza .pn { font-size: 7.5px; font-weight: 600; fill: #6b5a3e; }
+#town .pieza .pv { font-size: 9px; font-weight: 800; fill: #f0ede4; }
+#town .laminas { display: grid; gap: 10px; }
+#town .laminas figure { margin: 0; }
+#town .laminas figcaption { font-size: 13px; font-weight: 600; text-align: center; padding-top: 3px; opacity: .8; }
+#town .piezas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#town .piezas button { display: block; width: 100%; padding: 4px 4px 2px; background: #fffaf0; min-height: 76px; }
+#town .piezas button span { display: block; font-size: 13px; font-weight: 700; line-height: 1.2; padding: 2px 0 1px; }
+#town .piezas .pieza { border: 0; background: none; }
+/* En la lista del taller las piezas se ven pequeñas: ahí sobran las palabras de dentro del dibujo. */
+#town .piezas .nt { display: none; }
 #town .pasos { padding-left: 20px; margin: 2px 0; }
 #town .pasos li { font-size: 15px; line-height: 1.4; padding: 4px 0; }
 #town .math2 { font-size: 18px; font-weight: 800; text-align: center; padding: 8px; background: #fffaf0; border: 2px solid var(--k); border-radius: 12px; margin: 8px 0; }

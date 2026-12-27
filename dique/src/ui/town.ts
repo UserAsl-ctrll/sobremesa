@@ -15,9 +15,10 @@ import { TownView, nightOf, ramp, type Layer, type View } from '../render/town.t
 import { button, esc, icon } from './kit.ts';
 import { LAYERS, city, council, face, kw, lot, person, store, work } from './panels.ts';
 import { GLYPH, costs, dot, views } from './words.ts';
-import { buscaUrl, entry, job, lab as labSheet, page, reads, typedOk, won } from './lab.ts';
+import { buscaUrl, entry, job, lab as labSheet, page, pieza, reads, typedOk, won } from './lab.ts';
 import { caseOf, hand, hint, practice, type Mark } from '../town/lab.ts';
 import { type Slot } from '../town/book.ts';
+import { PIEZA } from '../town/pieces.ts';
 
 type Tool = { t: 'none' } | { t: 'zone'; z: Zone } | { t: 'road'; kind: 1 | 3 } | { t: 'wipe' } | { t: 'put'; id: ServiceId };
 type Tray = '' | 'zones' | 'things' | 'maps'; type Panel = '' | 'store' | 'work' | 'council' | 'city' | 'lot' | 'who' | 'lab';
@@ -27,7 +28,7 @@ export class TownUI {
   c: City; me: Mayor; tool: Tool = { t: 'none' }; tray: Tray = ''; panel: Panel = ''; group: string = 'Energía'; layer: Layer = ''; speed = 1; pace = 1; nap = false; intro = true; full: '' | 'rank' | 'over' | 'fresh' | 'hello' = ''; asking = false;
   draft: Draft | null = null; ghost: View['ghost'] = null; from = -1; pick = 0; who = 0; follow = 0;
   /** El cuaderno: qué problema se mira, lo que se ha elegido, lo que dijo el solucionador y la ficha recién aprendida. */
-  task = 0; ans: Record<string, number> = {}; mark: Mark | null = null; learnt = ''; typed: Record<string, string> = {}; typing = ''; card = ''; saved: boolean; past = ''; old = false; calls = { keep: () => {}, exit: () => {} };
+  task = 0; ans: Record<string, number> = {}; mark: Mark | null = null; learnt = ''; typed: Record<string, string> = {}; typing = ''; card = ''; pieza = ''; saved: boolean; past = ''; old = false; calls = { keep: () => {}, exit: () => {} };
   private root = document.getElementById('town')!; private html: Record<string, string> = {}; private told = 0; private rank: number; private acc = 0; private pops: { text: string; tone: string; x: number; y: number; until: number }[] = []; private bubble: { f: Person; text: string; until: number } | null = null; private shots = new Map<string, string>(); private app: boolean;
   constructor(public r: TownView, c: City | null, o: { app: boolean; past?: string; old?: boolean }) {
     this.saved = !!c; this.app = o.app; this.past = o.past ?? ''; this.old = !!o.old; this.c = c ?? this.fresh(); this.me = mayor(this.c); this.rank = this.c.rank; this.told = this.c.tick;
@@ -38,7 +39,7 @@ export class TownUI {
   home() { const h = this.c.lots.find((l) => l.kind === 'hall'); if (h) { this.r.cam.x = h.x - 1; this.r.cam.y = h.y; } }
   use(c: City) { this.c = c; this.me = mayor(c); this.rank = c.rank; this.told = c.tick; this.shut(); this.pops = []; this.shots.clear(); this.nap = false; }
   drop() { this.tool = { t: 'none' }; this.draft = this.ghost = null; this.from = -1; }
-  private shut() { if (this.learnt) this.learnt = ''; this.card = ''; this.panel = ''; this.tray = ''; this.layer = ''; this.full = ''; this.pick = this.who = this.follow = 0; this.asking = false; this.drop(); }
+  private shut() { if (this.learnt) this.learnt = ''; this.card = ''; this.pieza = ''; this.panel = ''; this.tray = ''; this.layer = ''; this.full = ''; this.pick = this.who = this.follow = 0; this.asking = false; this.drop(); }
   private door(p: Panel) { this.shut(); this.panel = p; }
 
   // ---------------------------------------------------------------- What each button does
@@ -59,7 +60,8 @@ export class TownUI {
     vote: (v) => { const ok = vote(this.c, v as LawId); play(ok ? 'built' : 'no'); }, promise: (v) => promise(this.c, +v as 0), rush: () => { this.c.rush = this.c.rush === this.pick ? 0 : this.pick; },
     raze: () => { const l = get(this.c, this.pick); if (l) { apply(this.c, draftWipe(this.c, l.x, l.y, l.x + l.w - 1, l.y + l.h - 1)); if (get(this.c, l.id)) raze(this.c, l); this.shut(); play('hit'); } },
     lab: (v) => { const i = +v || 0; this.shut(); this.panel = 'lab'; this.task = this.c.lab.open[i] ? i : -1; this.fresh2(); },
-    ficha: (v) => { this.card = v; },
+    ficha: (v) => { this.card = v; this.pieza = ''; },
+    pieza: (v) => { if (!PIEZA[v]) return; if (this.panel !== 'lab') { this.shut(); this.panel = 'lab'; this.task = -1; } this.pieza = v; this.card = ''; },
     ver: (v) => { const u = buscaUrl(v); if (phone) phone.ask({ t: 'ver', s: u }); else window.open(u, '_blank', 'noopener'); },
     pin: (v) => { const [k, n] = v.split(':'); this.ans[k] = +n; this.mark = null; },
     type: (v) => { this.typing = v; this.mark = null; },
@@ -78,7 +80,7 @@ export class TownUI {
   act(a: string, v: string) { play('tap'); this.does[a]?.(v); this.draw(); }
   /** Deja el cuaderno en blanco y pone el teclado en la primera medida que se pida. */
   private fresh2() {
-    this.ans = {}; this.typed = {}; this.mark = null; this.card = '';
+    this.ans = {}; this.typed = {}; this.mark = null; this.card = ''; this.pieza = '';
     const o = this.c.lab.open[this.task];
     this.typing = o ? caseOf(o).slots.find((s: Slot) => s.of || s.free)?.id ?? '' : '';
   }
@@ -174,7 +176,7 @@ ${busy ? '' : `<div class="line three">${c.lab.open.some((o) => o.lot) ? `<butto
   private shot(k: ServiceId) { const old = this.shots.get(k); if (old) return old; const s = SERVICE[k], q = this.r.look(this.c, { kind: k, lv: 1, look: 1, w: s.w, h: s.h, x: 1, y: 1 }).img.toDataURL(); this.shots.set(k, q); return q; }
   private sheet(): string {
     const c = this.c, l = get(c, this.pick), p = who(c, this.who); if (this.panel === 'lot' && !l) this.panel = ''; if (this.panel === 'who' && !p) this.panel = '';
-    const f = { '': () => '', store: () => store(c), work: () => work(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l!), who: () => person(c, p!, this.follow === p!.id), lab: () => (this.card ? page(this.card) : (() => { const o = c.lab.open[this.task]; return o ? job(c, o, this.ans, this.typed, this.typing, this.mark) : labSheet(c); })()) }[this.panel](); return f ? `<div class="sheet"><div class="scroll">${f}</div></div>` : '';
+    const f = { '': () => '', store: () => store(c), work: () => work(c), council: () => council(c), city: () => city(c) + entry(c), lot: () => lot(c, l!), who: () => person(c, p!, this.follow === p!.id), lab: () => (this.pieza ? pieza(this.pieza) : this.card ? page(this.card) : (() => { const o = c.lab.open[this.task]; return o ? job(c, o, this.ans, this.typed, this.typing, this.mark) : labSheet(c); })()) }[this.panel](); return f ? `<div class="sheet"><div class="scroll">${f}</div></div>` : '';
   }
 
   // ---------------------------------------------------------------- In the middle

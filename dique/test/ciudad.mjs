@@ -62,6 +62,12 @@ async function play([w, h, d]) {
   if (!(await at('c.lab.open[0] && c.lab.open[0].tip'))) no('no da pista');
   await check('pista');
   if (!(await p.$('#town .esquema'))) no('no se ve el circuito que se está montando');
+  // Tocando una pieza del esquema se abre lo que es.
+  await p.locator('#town .esquema [data-a=pieza]').first().tap();
+  if (!(await at('t.pieza'))) no('tocar una pieza del esquema no abre su página');
+  await check('pieza-esquema');
+  await p.tap('[data-a=lab][data-v="-1"]');
+  await p.tap('#t-side [data-a=lab][data-v="0"]');
   await p.locator('#town [data-a=ficha]').first().tap();
   await check('libro-reto');
   await p.tap('[data-a=lab][data-v="-1"]');
@@ -126,6 +132,13 @@ async function play([w, h, d]) {
   if (!(await p.$('[data-a=ver]'))) no('la ficha no dice qué buscar en vídeo');
   await p.tap('[data-a=lab][data-v="-1"]');
   if (await at('t.card')) no('no se vuelve del libro al cuaderno');
+  // El taller: cada pieza, por fuera y por dentro.
+  await p.evaluate(() => { const e = document.querySelector('#town .scroll'); if (e) e.scrollTop = e.scrollHeight; });
+  await p.locator('#town .piezas [data-a=pieza]').first().tap();
+  await check('pieza');
+  if ((await p.$$('#town .laminas .pieza')).length !== 2) no('la pieza no se ve por fuera y por dentro');
+  if (!(await p.$('#town .pasos li'))) no('la pieza no cuenta cómo está hecha');
+  await p.tap('[data-a=lab][data-v="-1"]');
   await p.tap('[data-a=train]');
   if (!(await at('c.lab.open.length'))) no('no da problemas para practicar');
   await check('practica');

@@ -24,6 +24,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Todo lo de Verdant Covenant (la ciudad y los archivos se llaman Dique): reglas, dibujo y menús | `dique/`, con su propia [guía](dique/README.md). Después, `cd dique && npm run build`, que rehace `assets/dique/index.html` |
 | Lo que se aprende en Verdant Covenant: conceptos, fórmulas y los problemas que levanta la ciudad | `dique/src/town/book.ts`. Quién los corrige: `circuit.ts` los circuitos, `control.ts` los mandos, y `lab.ts` lo junta |
 | Los ejemplos resueltos, cómo se monta cada cosa de verdad y qué buscar en vídeo | `dique/src/town/notes.ts`. El dibujo del circuito, `dique/src/render/scheme.ts` |
+| Qué es cada pieza y cómo es por dentro | `dique/src/town/pieces.ts` lo cuenta y `dique/src/render/piece.ts` lo dibuja |
 | Lo que ese juego le pide al móvil: guardar, sonido, copiar y el botón de atrás | `lib/dique.dart` y `dique/src/phone.ts` |
 | Todo lo de Cencellada: reglas, 3D, sonido y pantallas | `cencellada/`, con su propia [guía](cencellada/README.md). Después, `cd cencellada && npm run build`, que rehace `assets/cencellada/index.html` |
 | Lo que ese juego le pide al móvil: guardar, sonido, vibrar, girar la pantalla y el botón de atrás | `lib/cencellada.dart` y `cencellada/src/movil.ts` |

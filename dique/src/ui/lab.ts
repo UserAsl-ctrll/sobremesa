@@ -4,6 +4,8 @@ import { caseOf, level, master, options, type Lab, type Mark, type Open } from '
 import { type Control } from '../town/control.ts';
 import { scheme } from '../render/scheme.ts';
 import { NOTE } from '../town/notes.ts';
+import { PIEZA, PIEZAS } from '../town/pieces.ts';
+import { draw, PIECE } from '../render/piece.ts';
 import { get, type City } from '../town/city.ts';
 import { button, esc } from './kit.ts';
 
@@ -26,14 +28,35 @@ function curve(c: Control, unit: string): string {
   const mando = c.u.map((v, i) => `${((i / Math.max(1, c.u.length - 1)) * 100).toFixed(2)},${(40 - v * 6).toFixed(2)}`).join(' ');
   const mins = Math.round((c.t.at(-1) ?? 0) / 60);
   return `<svg class="curva" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-<rect x="0" y="${at(c.set + c.band).toFixed(2)}" width="100" height="${Math.max(0.6, (c.band * 2 * 40) / k).toFixed(2)}" class="banda"/>
+<rect stroke="none" x="0" y="${at(c.set + c.band).toFixed(2)}" width="100" height="${Math.max(0.6, (c.band * 2 * 40) / k).toFixed(2)}" class="banda"/>
 <polyline points="${mando}" class="mando"/><polyline points="${line}" class="dato"/></svg>
 <p class="small">De ${String(Math.round(lo * 10) / 10).replace('.', ',')} a ${String(Math.round(hi * 10) / 10).replace('.', ',')} ${esc(unit)} en ${mins} minutos. La franja es lo que se pedía; la línea de abajo, lo que manda a la estufa.</p>`;
 }
 
 /** Dónde buscar un concepto en vídeo. No es un enlace guardado, que caduca, sino una búsqueda. */
 export const busca = (card: string) => NOTE[card]?.busca ?? '';
-export const buscaUrl = (card: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(busca(card))}`;
+/** `p:tornillo` busca lo de una pieza del taller; lo demás, lo de un concepto. */
+export const buscaUrl = (k: string) => {
+  const q = k.startsWith('p:') ? PIEZA[k.slice(2)]?.busca ?? '' : busca(k);
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+};
+
+/** La pieza por fuera y por dentro: qué es, para qué sirve y por qué está hecha así. */
+export function pieza(id: string): string {
+  const d = PIEZA[id], p = PIECE[id];
+  const lista = (l: string[]) => `<ol class="pasos">${l.map((q) => `<li>${esc(q)}</li>`).join('')}</ol>`;
+  return `${head(p.name, 'Del taller')}
+${part('', `<div class="laminas"><figure>${draw(id, 'real')}<figcaption>por fuera</figcaption></figure><figure>${draw(id, 'dentro')}<figcaption>por dentro</figcaption></figure></div>`)}
+${part('Qué es', `<p>${esc(d.que)}</p>`)}
+${part('Para qué sirve', `<p>${esc(d.sirve)}</p>`)}
+${part('Cómo está hecha', lista(d.dentro))}
+${d.lee?.length ? part('Lo que lleva escrito', lista(d.lee)) : ''}
+${part('', `<p class="small">En el valle: ${esc(d.donde)}</p>${d.card ? button('ficha', `El concepto: ${esc(CARD[d.card].name.toLowerCase())}`, { v: d.card }) : ''}${d.busca ? button('ver', `Verlo hecho: «${esc(d.busca)}»`, { v: `p:${id}` }) : ''}`)}
+${part('', button('lab', 'Volver al cuaderno', { v: '-1' }))}`;
+}
+
+/** El taller entero, para mirar piezas sin que nadie te lo pida. */
+export const taller = () => part('El taller', `<p class="small">Cada pieza que se toca en el juego, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button('pieza', `${draw(id, 'real')}<span>${esc(PIECE[id].name)}</span>`, { v: id })}`).join('')}</div>`);
 
 /** La ficha entera de un concepto: lo que dice, cómo se usa con otros números, y cómo se hace con las manos. */
 export function page(card: string): string {
@@ -43,6 +66,7 @@ export function page(card: string): string {
 ${part('', `<p>${esc(d.law)}.</p><p class="math2">${esc(d.math)}</p><p class="small">${esc(d.why)}.</p>`)}
 ${n.ejemplo.length ? part('Un ejemplo resuelto', lista(n.ejemplo)) : ''}
 ${n.monta?.length ? part('Cómo se hace de verdad', lista(n.monta)) : ''}
+${(() => { const l = PIEZAS.filter((q) => PIEZA[q].card === card); return l.length ? part('Las piezas', l.map((q) => button('pieza', `${draw(q, 'real')}<span>${esc(PIECE[q].name)}</span>`, { v: q })).join('')) : ''; })()}
 ${n.busca ? part('', `${button('ver', `Verlo hecho: «${esc(n.busca)}»`, { v: card })}<p class="small">Sale del juego para buscarlo en vídeo.</p>`) : ''}
 ${part('', button('lab', 'Volver al cuaderno', { v: '-1' }))}`;
 }
@@ -87,7 +111,8 @@ export function lab(c: City): string {
   return `${head('Cuaderno', FIELDS.map((f) => `${FIELD[f].name.toLowerCase()}, nivel ${level(l, f)}`).join(' · '))}
 ${hurt.length ? part('Parado ahora mismo', hurt.map((o) => button('lab', `<b>${esc(caseOf(o).title)}</b><small>${esc(CARD[TRIAL[o.trial].card].name)}</small>`, { v: String(l.open.indexOf(o)), kind: 'main' })).join('')) : part('', '<p>No hay nada roto. Se aprende igual: pide un problema y resuélvelo antes de que haga falta.</p>')}
 ${part('', button('train', 'Un problema para practicar', hurt.length ? {} : { kind: 'main' }))}
-${shelf(l)}`;
+${shelf(l)}
+${taller()}`;
 }
 
 /** La ficha que se acaba de aprender. */

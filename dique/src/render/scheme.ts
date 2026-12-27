@@ -5,6 +5,9 @@
  */
 import type { Part } from '../town/circuit.ts';
 
+/** Qué pieza del taller es cada cosa del esquema, para poder tocarla y leer qué es. */
+const TALLER: Partial<Record<Part['kind'], string>> = { res: 'resistencia', fuse: 'fusible', diode: 'diodo', led: 'led', mosfet: 'mosfet', switch: 'rele', cap: 'electrolitico', ind: 'bobina', panel: 'celula', battery: 'celda', src: 'celda' };
+
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const num = (n: number, d = 2) => {
   const v = Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10 ** d) / 10 ** d;
@@ -90,9 +93,10 @@ export function scheme(parts: Part[]): string {
     const tx = px + (aside ? 30 : 0);
     const ny = aside ? py - 4 : turn ? bot + 24 : py - 16;
     const vy = aside ? py + 14 : turn ? bot + 42 : py + 26;
-    return `<g transform="translate(${px - 20},${py - 11})${turn ? ` rotate(90,20,11)` : ''}" class="pz">${symbol(p)}</g>
-<text x="${tx}" y="${ny}" class="nm" text-anchor="${aside ? 'start' : 'middle'}">${esc(a)}</text>
-<text x="${tx}" y="${vy}" class="vl" text-anchor="${aside ? 'start' : 'middle'}">${esc(b)}</text>`;
+    const pieza = TALLER[p.kind];
+    return `<g transform="translate(${px - 20},${py - 11})${turn ? ` rotate(90,20,11)` : ''}" class="pz"${pieza ? ` data-a="pieza" data-v="${pieza}"` : ''}>${symbol(p)}</g>
+<text x="${tx}" y="${ny}" class="nm" stroke="none" text-anchor="${aside ? 'start' : 'middle'}">${esc(a)}</text>
+<text x="${tx}" y="${vy}" class="vl" stroke="none" text-anchor="${aside ? 'start' : 'middle'}">${esc(b)}</text>`;
   };
 
   // Si por una columna baja un puente, el nombre se aparta a un lado para no quedar debajo del cable.

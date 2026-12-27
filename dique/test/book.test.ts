@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARD, CARDS, TRIAL, TRIALS, reading, tidy } from '../src/town/book.ts';
 import { NOTE } from '../src/town/notes.ts';
+import { PIEZA, PIEZAS } from '../src/town/pieces.ts';
+import { bandas, PIECE, PIECES } from '../src/render/piece.ts';
 import { run as overTime, solve } from '../src/town/circuit.ts';
 import { DAY, HOUR } from '../src/town/data.ts';
 import { begin, get, step, wealth, type City } from '../src/town/index.ts';
@@ -39,6 +41,34 @@ test('cada ficha trae su ejemplo resuelto, y lo que dice cuadra con sus números
     assert.ok(n.ejemplo.some((l) => /[=·×/]/.test(l) && /\d/.test(l)), `${k}: el ejemplo no hace ninguna cuenta`);
     if (n.busca) assert.ok(n.busca.length > 10 && !/https?:/.test(n.busca), `${k}: la búsqueda es un enlace, y los enlaces caducan`);
   }
+});
+
+test('cada pieza del taller está dibujada por fuera y por dentro, y explicada', () => {
+  assert.deepEqual(PIEZAS.slice().sort(), PIECES.slice().sort(), 'hay piezas sin dibujo o dibujos sin pieza');
+  for (const id of PIEZAS) {
+    const d = PIEZA[id], p = PIECE[id];
+    assert.ok(p.name && p.real.length > 80 && p.dentro.length > 80, `${id}: dibujo pobre`);
+    for (const cual of ['real', 'dentro'] as const) {
+      assert.ok(p[cual].includes('<text'), `${id}/${cual}: el dibujo no señala nada`);
+      assert.equal((p[cual].match(/</g) ?? []).length, (p[cual].match(/>/g) ?? []).length, `${id}/${cual}: el dibujo está roto`);
+    }
+    assert.ok(d.que.length > 30 && d.sirve.length > 30, `${id}: qué es y para qué sirve, más despacio`);
+    assert.ok(d.dentro.length >= 3, `${id}: por dentro tiene ${d.dentro.length} líneas`);
+    if (d.card) assert.ok(CARD[d.card], `${id} apunta a una ficha que no existe: ${d.card}`);
+    for (const l of [d.que, d.sirve, ...d.dentro, ...(d.lee ?? [])]) {
+      assert.ok(/[.:]$/.test(l.trim()), `${id}: «${l}»`);
+      assert.ok(!/\d\.\d{1,2}(?!\d)/.test(l), `${id}: decimal con punto, «${l}»`);
+    }
+  }
+  // Cada concepto que tiene pieza puede llegar a ella, y al revés.
+  for (const id of PIEZAS) if (PIEZA[id].card) assert.ok(CARDS.includes(PIEZA[id].card!));
+});
+
+test('los colores de una resistencia son los de verdad', () => {
+  assert.deepEqual(bandas(470).map((b) => b.name), ['amarillo', 'violeta', 'marrón', 'oro: ±5 %']);
+  assert.deepEqual(bandas(10000).map((b) => b.name), ['marrón', 'negro', 'naranja', 'oro: ±5 %']);
+  assert.deepEqual(bandas(220).map((b) => b.name), ['rojo', 'rojo', 'marrón', 'oro: ±5 %']);
+  assert.equal(bandas(0).length, 0);
 });
 
 test('cada reto se puede resolver, y su propia solución pasa el solucionador', () => {
