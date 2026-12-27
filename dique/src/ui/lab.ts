@@ -6,6 +6,7 @@ import { scheme } from '../render/scheme.ts';
 import { NOTE } from '../town/notes.ts';
 import { PIEZA, PIEZAS } from '../town/pieces.ts';
 import { draw, PIECE } from '../render/piece.ts';
+import { FOTO, type Foto } from '../town/photos.ts';
 import { get, type City } from '../town/city.ts';
 import { button, esc } from './kit.ts';
 
@@ -41,12 +42,17 @@ export const buscaUrl = (k: string) => {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 };
 
+/** Una foto con su pie y, debajo, de quién es. */
+const foto = (q: Foto) => `<figure><img class="foto" alt="${esc(q.pie)}" src="${esc(q.file)}"><figcaption>${esc(q.pie)}</figcaption><p class="credito">Foto: ${esc(q.autor)}, ${esc(q.lic)}, Wikimedia Commons</p></figure>`;
+/** La cara de la pieza en una lista: su primera foto o, si no hay ninguna, su dibujo. */
+const cara = (id: string) => (FOTO[id]?.length ? `<img class="foto" alt="" src="${esc(FOTO[id][0].file)}">` : draw(id, 'real'));
+
 /** La pieza por fuera y por dentro: qué es, para qué sirve y por qué está hecha así. */
 export function pieza(id: string): string {
   const d = PIEZA[id], p = PIECE[id];
   const lista = (l: string[]) => `<ol class="pasos">${l.map((q) => `<li>${esc(q)}</li>`).join('')}</ol>`;
   return `${head(p.name, 'Del taller')}
-${part('', `<div class="laminas"><figure>${draw(id, 'real')}<figcaption>por fuera</figcaption></figure><figure>${draw(id, 'dentro')}<figcaption>por dentro</figcaption></figure></div>`)}
+${part('', `<div class="laminas">${FOTO[id]?.length ? FOTO[id].map(foto).join('') : `<figure>${draw(id, 'real')}<figcaption>por fuera</figcaption></figure><figure>${draw(id, 'dentro')}<figcaption>por dentro</figcaption></figure>`}</div>`)}
 ${part('Qué es', `<p>${esc(d.que)}</p>`)}
 ${part('Para qué sirve', `<p>${esc(d.sirve)}</p>`)}
 ${part('Cómo está hecha', lista(d.dentro))}
@@ -56,7 +62,7 @@ ${part('', button('lab', 'Volver al cuaderno', { v: '-1' }))}`;
 }
 
 /** El taller entero, para mirar piezas sin que nadie te lo pida. */
-export const taller = () => part('El taller', `<p class="small">Cada pieza que se toca en el juego, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button('pieza', `${draw(id, 'real')}<span>${esc(PIECE[id].name)}</span>`, { v: id })}`).join('')}</div>`);
+export const taller = () => part('El taller', `<p class="small">Cada pieza que se toca en el juego, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button('pieza', `${cara(id)}<span>${esc(PIECE[id].name)}</span>`, { v: id })}`).join('')}</div>`);
 
 /** La ficha entera de un concepto: lo que dice, cómo se usa con otros números, y cómo se hace con las manos. */
 export function page(card: string): string {
@@ -66,7 +72,7 @@ export function page(card: string): string {
 ${part('', `<p>${esc(d.law)}.</p><p class="math2">${esc(d.math)}</p><p class="small">${esc(d.why)}.</p>`)}
 ${n.ejemplo.length ? part('Un ejemplo resuelto', lista(n.ejemplo)) : ''}
 ${n.monta?.length ? part('Cómo se hace de verdad', lista(n.monta)) : ''}
-${(() => { const l = PIEZAS.filter((q) => PIEZA[q].card === card); return l.length ? part('Las piezas', l.map((q) => button('pieza', `${draw(q, 'real')}<span>${esc(PIECE[q].name)}</span>`, { v: q })).join('')) : ''; })()}
+${(() => { const l = PIEZAS.filter((q) => PIEZA[q].card === card); return l.length ? part('Las piezas', l.map((q) => button('pieza', `${cara(q)}<span>${esc(PIECE[q].name)}</span>`, { v: q })).join('')) : ''; })()}
 ${n.busca ? part('', `${button('ver', `Verlo hecho: «${esc(n.busca)}»`, { v: card })}<p class="small">Sale del juego para buscarlo en vídeo.</p>`) : ''}
 ${part('', button('lab', 'Volver al cuaderno', { v: '-1' }))}`;
 }

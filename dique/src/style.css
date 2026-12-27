@@ -113,7 +113,10 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 #town .pieza { display: block; width: 100%; height: auto; background: #fdfbf6; border: 2px solid var(--k); border-radius: 12px; }
 #town .pieza .pn { font-size: 7.5px; font-weight: 600; fill: #6b5a3e; }
 #town .pieza .pv { font-size: 9px; font-weight: 800; fill: #f0ede4; }
-#town .laminas { display: grid; gap: 10px; }
+#town .foto { display: block; width: 100%; height: auto; background: #fff; border: 2px solid var(--k); border-radius: 12px; }
+#town .piezas .foto { aspect-ratio: 4 / 3; object-fit: cover; border: 0; border-radius: 8px; }
+#town .laminas .credito { font-size: 13px; line-height: 1.3; margin: 2px 0 0; text-align: center; color: var(--dim); }
+#town .laminas { display: grid; gap: 14px; }
 #town .laminas figure { margin: 0; }
 #town .laminas figcaption { font-size: 13px; font-weight: 600; text-align: center; padding-top: 3px; opacity: .8; }
 #town .piezas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

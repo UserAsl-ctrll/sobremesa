@@ -122,7 +122,10 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); } section:la
 #town .pieza { display: block; width: 100%; height: auto; background: #fdfbf6; border: 2px solid var(--k); border-radius: 12px; }
 #town .pieza .pn { font-size: 7.5px; font-weight: 600; fill: #6b5a3e; }
 #town .pieza .pv { font-size: 9px; font-weight: 800; fill: #f0ede4; }
-#town .laminas { display: grid; gap: 10px; }
+#town .foto { display: block; width: 100%; height: auto; background: #fff; border: 2px solid var(--k); border-radius: 12px; }
+#town .piezas .foto { aspect-ratio: 4 / 3; object-fit: cover; border: 0; border-radius: 8px; }
+#town .laminas .credito { font-size: 13px; line-height: 1.3; margin: 2px 0 0; text-align: center; color: var(--dim); }
+#town .laminas { display: grid; gap: 14px; }
 #town .laminas figure { margin: 0; }
 #town .laminas figcaption { font-size: 13px; font-weight: 600; text-align: center; padding-top: 3px; opacity: .8; }
 #town .piezas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -7087,6 +7090,9 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
   var PIECES = Object.keys(PIECE);
   var draw = (id, cual) => `<svg class="pieza" viewBox="-28 -16 176 116" role="img" aria-label="${PIECE[id].name}">${PIECE[id][cual]}</svg>`;
 
+  // src/town/photos.ts
+  var FOTO = {};
+
   // src/ui/lab.ts
   var head2 = (t, sub) => `<header><div><h2>${esc(t)}</h2><p>${esc(sub)}</p></div>${button("close", "✕", { title: "Cerrar" })}</header>`;
   var part3 = (title, body) => `<section>${title ? `<h3>${esc(title)}</h3>` : ""}${body}</section>`;
@@ -7115,20 +7121,25 @@ ${part2("Su vida", `<ul class="work">${h ? `<li><button data-a="see" data-v="${h
     const q = k.startsWith("p:") ? (_b2 = (_a2 = PIEZA[k.slice(2)]) == null ? void 0 : _a2.busca) != null ? _b2 : "" : busca(k);
     return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
   };
-  function pieza(id) {
+  var foto = (q) => `<figure><img class="foto" alt="${esc(q.pie)}" src="${esc(q.file)}"><figcaption>${esc(q.pie)}</figcaption><p class="credito">Foto: ${esc(q.autor)}, ${esc(q.lic)}, Wikimedia Commons</p></figure>`;
+  var cara = (id) => {
     var _a2;
+    return ((_a2 = FOTO[id]) == null ? void 0 : _a2.length) ? `<img class="foto" alt="" src="${esc(FOTO[id][0].file)}">` : draw(id, "real");
+  };
+  function pieza(id) {
+    var _a2, _b2;
     const d = PIEZA[id], p = PIECE[id];
     const lista = (l) => `<ol class="pasos">${l.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>`;
     return `${head2(p.name, "Del taller")}
-${part3("", `<div class="laminas"><figure>${draw(id, "real")}<figcaption>por fuera</figcaption></figure><figure>${draw(id, "dentro")}<figcaption>por dentro</figcaption></figure></div>`)}
+${part3("", `<div class="laminas">${((_a2 = FOTO[id]) == null ? void 0 : _a2.length) ? FOTO[id].map(foto).join("") : `<figure>${draw(id, "real")}<figcaption>por fuera</figcaption></figure><figure>${draw(id, "dentro")}<figcaption>por dentro</figcaption></figure>`}</div>`)}
 ${part3("Qué es", `<p>${esc(d.que)}</p>`)}
 ${part3("Para qué sirve", `<p>${esc(d.sirve)}</p>`)}
 ${part3("Cómo está hecha", lista(d.dentro))}
-${((_a2 = d.lee) == null ? void 0 : _a2.length) ? part3("Lo que lleva escrito", lista(d.lee)) : ""}
+${((_b2 = d.lee) == null ? void 0 : _b2.length) ? part3("Lo que lleva escrito", lista(d.lee)) : ""}
 ${part3("", `<p class="small">En el valle: ${esc(d.donde)}</p>${d.card ? button("ficha", `El concepto: ${esc(CARD[d.card].name.toLowerCase())}`, { v: d.card }) : ""}${d.busca ? button("ver", `Verlo hecho: «${esc(d.busca)}»`, { v: `p:${id}` }) : ""}`)}
 ${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
   }
-  var taller = () => part3("El taller", `<p class="small">Cada pieza que se toca en el juego, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button("pieza", `${draw(id, "real")}<span>${esc(PIECE[id].name)}</span>`, { v: id })}`).join("")}</div>`);
+  var taller = () => part3("El taller", `<p class="small">Cada pieza que se toca en el juego, por fuera y por dentro.</p><div class="piezas">${PIEZAS.map((id) => `${button("pieza", `${cara(id)}<span>${esc(PIECE[id].name)}</span>`, { v: id })}`).join("")}</div>`);
   function page(card) {
     var _a2, _b2;
     const d = CARD[card], n = (_a2 = NOTE[card]) != null ? _a2 : { ejemplo: [] };
@@ -7139,7 +7150,7 @@ ${n.ejemplo.length ? part3("Un ejemplo resuelto", lista(n.ejemplo)) : ""}
 ${((_b2 = n.monta) == null ? void 0 : _b2.length) ? part3("Cómo se hace de verdad", lista(n.monta)) : ""}
 ${(() => {
       const l = PIEZAS.filter((q) => PIEZA[q].card === card);
-      return l.length ? part3("Las piezas", l.map((q) => button("pieza", `${draw(q, "real")}<span>${esc(PIECE[q].name)}</span>`, { v: q })).join("")) : "";
+      return l.length ? part3("Las piezas", l.map((q) => button("pieza", `${cara(q)}<span>${esc(PIECE[q].name)}</span>`, { v: q })).join("")) : "";
     })()}
 ${n.busca ? part3("", `${button("ver", `Verlo hecho: «${esc(n.busca)}»`, { v: card })}<p class="small">Sale del juego para buscarlo en vídeo.</p>`) : ""}
 ${part3("", button("lab", "Volver al cuaderno", { v: "-1" }))}`;
