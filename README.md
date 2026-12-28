@@ -1,6 +1,6 @@
 # Sobremesa
 
-Tres juegos en una app Flutter para Android e iOS. Sin cuentas y sin anuncios. Los duelos de Pólvora, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
+Pólvora, un ajedrez a cuchillo, en una app Flutter para Android e iOS. Sin cuentas y sin anuncios. Los duelos, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
 La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 ![Pantallas](docs/pantallas.png)
@@ -8,8 +8,17 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
-| **Verdant Covenant** | Una ciudad que vive sola después del fin del mundo. Tú marcas zonas, levantas lo de todos, repartes manos y reservas, y pactas con cuatro bandos. Cada vecino vive a sus horas, recuerda lo que haces y puede cambiar de bando. Cuando algo se para, lo arreglas tú: eliges el fusible, la sección del cable o el disipador, y el juego resuelve el circuito y te dice con qué número falla. Se aprende electricidad de verdad, de lo más básico hacia arriba | 1, sin internet |
-| **Cencellada** | Repartes cajas con una furgoneta vieja en un valle nevado, en 3D de baja resolución y con niebla. Sin GPS: te dicen por dónde se va y te aprendes el valle. La carga se apila a mano y su peso cambia cómo se conduce; lo alto se cae en las curvas. Es el único que se juega en horizontal. Hay que pagar la letra cada noche, así que apetece alargar el turno, y de noche la radio se oye cada vez mejor. Cuatro finales y tres contrarreloj donde el derrape quita segundos | 1, sin internet |
+
+## Juegos dormidos
+
+No salen en la app ni pesan en el APK, pero su código, sus páginas y sus pruebas siguen aquí. Lo que cada persona tenga guardado en su móvil no se toca.
+
+Para despertar uno: su clave en `despiertos` (`lib/portada.dart`) y su carpeta en `pubspec.yaml`, que está comentada. `test/dormidos_test.dart` avisa si se olvida una de las dos. Con dos juegos despiertos vuelve la portada.
+
+| Juego (clave) | En una frase | Jugadores |
+|---|---|---|
+| **Verdant Covenant** (`dique`) | Una ciudad que vive sola después del fin del mundo. Tú marcas zonas, levantas lo de todos, repartes manos y reservas, y pactas con cuatro bandos. Cada vecino vive a sus horas, recuerda lo que haces y puede cambiar de bando. Cuando algo se para, lo arreglas tú: eliges el fusible, la sección del cable o el disipador, y el juego resuelve el circuito y te dice con qué número falla. Se aprende electricidad de verdad, de lo más básico hacia arriba | 1, sin internet |
+| **Cencellada** (`cencellada`) | Repartes cajas con una furgoneta vieja en un valle nevado, en 3D de baja resolución y con niebla. Sin GPS: te dicen por dónde se va y te aprendes el valle. La carga se apila a mano y su peso cambia cómo se conduce; lo alto se cae en las curvas. Es el único que se juega en horizontal. Hay que pagar la letra cada noche, así que apetece alargar el turno, y de noche la radio se oye cada vez mejor. Cuatro finales y tres contrarreloj donde el derrape quita segundos | 1, sin internet |
 
 ## Dónde se cambia cada cosa
 

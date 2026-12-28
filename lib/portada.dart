@@ -1,6 +1,7 @@
 /// La portada: una rueda con los juegos. Se gira con el dedo, el del centro se enciende y debajo está el botón para entrar.
 ///
 /// Para añadir un juego basta una línea en `_mundos`: su nombre, su letra, su color, su escena y lo que se cuenta de él.
+/// Para dormir o despertar uno, `despiertos`.
 library;
 
 import 'dart:async';
@@ -21,6 +22,13 @@ import 'sonido.dart';
 typedef _Mundo = ({String clave, String nombre, TextStyle rotulo, Color color, Color letra, Widget escena, Widget Function(Memoria) abre, String Function(Memoria) cuenta});
 
 const _negro = Color(0xFF1B1B1F), _gris = Color(0xFF66666E), _fondo = Color(0xFFF4F3F1);
+
+/// Los juegos que salen en la app. Los demás están dormidos: su código y sus pruebas siguen aquí, y lo guardado en el móvil no se toca.
+/// Despertar uno es poner aquí su clave y quitar la almohadilla de su carpeta en `pubspec.yaml`. Con uno solo, la app se abre en él, sin portada.
+const despiertos = {'polvora'};
+
+/// Lo primero que se ve.
+Widget inicio(Memoria m) => despiertos.length > 1 ? Portada(m) : _mundos.firstWhere((w) => w.clave == despiertos.single).abre(m);
 
 final _mundos = <_Mundo>[
   (
@@ -56,18 +64,20 @@ final _mundos = <_Mundo>[
 ];
 
 class Portada extends StatefulWidget {
-  const Portada(this.memoria, {super.key});
+  const Portada(this.memoria, {super.key, this.juegos = despiertos});
   final Memoria memoria;
+  final Set<String> juegos;
   @override
   State<Portada> createState() => _PortadaState();
 }
 
 class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
   Memoria get m => widget.memoria;
+  late final _rayos = [for (final w in _mundos) if (widget.juegos.contains(w.clave)) w];
 
   /// Por dónde va la rueda: en cada número entero hay un juego en el centro. Con tres o más no tiene tope; con dos sí,
   /// porque el mismo juego saldría a la vez por arriba y por abajo.
-  late final AnimationController _giro = AnimationController.unbounded(vsync: this, value: max(0, _mundos.indexWhere((w) => w.clave == m.aMedias('portada'))).toDouble());
+  late final AnimationController _giro = AnimationController.unbounded(vsync: this, value: max(0, _rayos.indexWhere((w) => w.clave == m.aMedias('portada'))).toDouble());
   late int _aqui = _giro.value.round();
   bool _puesta = false;
 
@@ -103,10 +113,10 @@ class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  static final _sinFin = _mundos.length > 2;
-  int _tope(int k) => _sinFin ? k : k.clamp(0, _mundos.length - 1);
+  late final _sinFin = _rayos.length > 2;
+  int _tope(int k) => _sinFin ? k : k.clamp(0, _rayos.length - 1);
 
-  _Mundo _en(int k) => _mundos[k % _mundos.length];
+  _Mundo _en(int k) => _rayos[k % _rayos.length];
 
   void _va(double a, [double impulso = 0]) {
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -203,7 +213,7 @@ class _PortadaState extends State<Portada> with SingleTickerProviderStateMixin {
       onVerticalDragStart: (_) => _giro.stop(),
       onVerticalDragUpdate: (d) {
         final v = _giro.value - d.delta.dy / paso;
-        _giro.value = _sinFin ? v : v.clamp(-.4, _mundos.length - .6);
+        _giro.value = _sinFin ? v : v.clamp(-.4, _rayos.length - .6);
       },
       onVerticalDragEnd: (d) {
         final v = -d.velocity.pixelsPerSecond.dy / paso;

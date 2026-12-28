@@ -1,5 +1,7 @@
 # Cencellada
 
+> **Dormido.** No sale en la app; el código y las pruebas siguen vivos. Cómo despertarlo, en el [README](../README.md#juegos-dormidos).
+
 Reparto en un valle nevado: 3D de baja resolución, carga que pesa y una radio que inquieta. Es una sola página que la app abre desde `assets/cencellada/index.html`. No usa internet.
 
 ```sh

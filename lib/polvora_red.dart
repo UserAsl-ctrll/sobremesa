@@ -16,7 +16,7 @@ const puertoDuelo = 47114;
 const frases = ['¡Desenfunda!', 'Te tiembla el pulso.', 'Buen tiro.', 'Eso ha dolido.', 'Así no se apunta.', 'Te espero al amanecer.'];
 
 /// Lo que se manda a la otra persona. Quien la recibe puede pegarla entera.
-String invitacion(String codigo) => '¿Un duelo a Pólvora? Abre Sobremesa y entra en Pólvora, «Con tu amigo», «Por internet», «Tengo una invitación». Allí pega este mensaje.\n\n$codigo';
+String invitacion(String codigo) => '¿Un duelo a Pólvora? Abre Pólvora, en la app Sobremesa, y toca «Con tu amigo», «Por internet», «Tengo una invitación». Allí pega este mensaje.\n\n$codigo';
 
 typedef Orden = List<Object?>;
 

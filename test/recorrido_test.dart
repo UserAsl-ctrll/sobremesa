@@ -58,7 +58,7 @@ void main() {
 
     group('$tam x$letra', () {
       testWidgets('portada', (t) async {
-        await pon(t, (m) => _app(Portada(m)), tam: tam, letra: letra);
+        await pon(t, (m) => _app(Portada(m, juegos: const {'polvora', 'dique', 'cencellada'})), tam: tam, letra: letra);
         await espera(t, 1200);
         await foto(t, 'portada');
         // El del centro se toca y se entra. Los otros se traen al centro, tocándolos o girando la rueda, y se entra con el botón.

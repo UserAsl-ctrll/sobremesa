@@ -204,7 +204,10 @@ const _nombresDuo = ['Marfil', 'Medianoche'];
 
 /// Marco propio de Pólvora: fondo de noche y letra que no crece hasta romper el tablero.
 class _Marco extends StatelessWidget {
-  const _Marco({required this.titulo, required this.child, this.extra, this.lugar = 0, this.partes, this.ayuda});
+  const _Marco({required this.titulo, required this.child, this.extra, this.lugar = 0, this.partes, this.ayuda, this.vuelve = true});
+
+  /// Si hay flecha para volver.
+  final bool vuelve;
   final String titulo;
   final int lugar;
 
@@ -228,7 +231,7 @@ class _Marco extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 600),
                 child: Column(children: [
                   Row(children: [
-                    IconButton(tooltip: 'Volver', onPressed: () => Navigator.maybePop(context), icon: const Dibujo('atras', 26)),
+                    if (!vuelve) const SizedBox(width: 48) else IconButton(tooltip: 'Volver', onPressed: () => Navigator.maybePop(context), icon: const Dibujo('atras', 26)),
                     Expanded(child: Text(titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(20))),
                     ?extra,
                     IconButton(tooltip: 'Cómo se juega', onPressed: () => _hoja(context, 'Cómo se juega', ayuda ?? _lasReglas(partes ?? Parte.grande(99))), icon: const Dibujo('ayuda', 24)),

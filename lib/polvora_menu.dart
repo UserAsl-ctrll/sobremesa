@@ -365,6 +365,8 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
   @override
   Widget build(BuildContext context) => _Marco(
         titulo: '',
+        // Si la app se abre aquí, no hay a dónde volver.
+        vuelve: !(ModalRoute.of(context)?.isFirst ?? false),
         extra: IconButton(
           tooltip: Sonido.activo ? 'Apagar sonido y música' : 'Encender sonido y música',
           onPressed: () => setState(() {

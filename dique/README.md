@@ -1,5 +1,7 @@
 # Verdant Covenant
 
+> **Dormido.** No sale en la app; el código y las pruebas siguen vivos. Cómo despertarlo, en el [README](../README.md#juegos-dormidos).
+
 Una ciudad que vive sola después del fin del mundo. Tú marcas zonas, levantas lo de todos, repartes manos y reservas, y pactas con cuatro bandos; cada vecino vive su vida y se acuerda de lo que haces. Uno de los dos juegos de Sobremesa; los archivos se llaman Dique. TypeScript y Canvas, sin dependencias en marcha y sin una sola imagen: todos los píxeles se calculan.
 
 ## Ponerlo en marcha
