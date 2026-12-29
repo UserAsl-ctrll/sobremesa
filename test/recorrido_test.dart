@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/cencellada.dart';
+import 'package:sobremesa/gravilla.dart';
 import 'package:sobremesa/dique.dart';
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_cadena_reglas.dart';
@@ -58,12 +59,12 @@ void main() {
 
     group('$tam x$letra', () {
       testWidgets('portada', (t) async {
-        await pon(t, (m) => _app(Portada(m, juegos: const {'polvora', 'dique', 'cencellada'})), tam: tam, letra: letra);
+        await pon(t, (m) => _app(Portada(m, juegos: const {'polvora', 'gravilla', 'dique', 'cencellada'})), tam: tam, letra: letra);
         await espera(t, 1200);
         await foto(t, 'portada');
         // El del centro se toca y se entra. Los otros se traen al centro, tocándolos o girando la rueda, y se entra con el botón.
-        for (final (vez, (juego, pantalla)) in const [('polvora', PolvoraPantalla), ('dique', DiquePantalla), ('cencellada', CencelladaPantalla), ('polvora', PolvoraPantalla)].indexed) {
-          if (juego == 'dique') {
+        for (final (vez, (juego, pantalla)) in const [('polvora', PolvoraPantalla), ('gravilla', GravillaPantalla), ('dique', DiquePantalla), ('cencellada', CencelladaPantalla), ('polvora', PolvoraPantalla)].indexed) {
+          if (juego == 'gravilla') {
             await t.fling(clave('rueda'), Offset(0, -tam.height * .14), 300);
           } else if (vez > 0) {
             // La rueda da la vuelta: del último se pasa al primero.

@@ -1,0 +1,34 @@
+// El juego de verdad en un navegador: todas las pantallas a varios tamaños de móvil, sus medidas, y una carrera entera con los dedos. «dedo» es un móvil de pie que no deja girar: la página se tumba sola. Necesita Playwright.
+// FOTOS=carpeta guarda además una foto de cada pantalla.
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+const { chromium } = createRequire(`${execSync('npm root -g').toString().trim()}/`)('playwright');
+const b = await chromium.launch(), mal = [], pagina = new URL('../../assets/gravilla/index.html', import.meta.url).href, solo = process.argv[2];
+async function abre(w, h, dedo) { const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: !!dedo }); p.on('pageerror', (x) => mal.push(`${w}×${h}: ${x.message}`)); await p.goto(pagina); await p.waitForSelector('.portada'); return p; }
+/** Letra de 13 y dedo de 44 (11 y 36 en un móvil de 320), nada fuera de la pantalla y ningún botón encima de otro. */
+const mide = (p, nombre) => p.evaluate((nombre) => {
+  const t = document.body.classList.contains('girada'), W = t ? innerHeight : innerWidth, H = t ? innerWidth : innerHeight, [l, d] = H < 360 ? [11, 36] : [13, 44], r = [], caja = (o) => { const q = o.getBoundingClientRect(); return t ? { left: q.top, right: q.bottom, top: innerWidth - q.right, bottom: innerWidth - q.left, width: q.height, height: q.width } : q; };
+  if (W <= H) r.push('no está en horizontal'); const vivos = [];
+  for (const o of document.querySelectorAll('main *')) { if (o.closest('.marca, .mio, .avisos')) continue; const q = caja(o); if (!q.width || !q.height) continue; const texto = [...o.childNodes].some((n) => n.nodeType === 3 && n.data.trim()), s = `${o.className} ${o.textContent.slice(0, 26)}`; if (texto && parseFloat(getComputedStyle(o).fontSize) < l) r.push(`letra de ${getComputedStyle(o).fontSize}: ${s}`); if (q.left < -1 || q.right > W + 1) r.push(`se sale: ${s}`);
+    if (o.matches('button, .tecla')) { if (q.width < d - .5 || q.height < d - .5) r.push(`dedo de ${Math.round(q.width)}×${Math.round(q.height)}: ${s}`); if (o.scrollWidth > o.clientWidth + 2 || o.scrollHeight > o.clientHeight + 2) r.push(`no cabe: ${s}`); if (!o.closest('.rollo')) { if (q.bottom > H + 1 || q.top < -1) r.push(`fuera por arriba o por abajo: ${s}`); if (!document.querySelector('.pausado') || o.closest('.pausado')) vivos.push([q, s]); } } }
+  vivos.forEach(([a, s], i) => vivos.slice(i + 1).forEach(([z, u]) => { if (a.left < z.right - 1 && z.left < a.right - 1 && a.top < z.bottom - 1 && z.top < a.bottom - 1) r.push(`se tapan: ${s} / ${u}`); })); const g = document.querySelector('.rollo'); if (g && g.scrollWidth > g.clientWidth + 1) r.push('la página se mueve de lado');
+  return r.map((x) => `${nombre} ${W}×${H}: ${x}`);
+}, nombre);
+/** Adelanta la carrera sin esperar: conduce sola. */
+const adelanta = (p, n) => p.evaluate((n) => { const v = gravilla; for (let i = 0; i < n && !v.k.acabada; i++) v.tic(v.k.t > 0 ? v.k.piensa(v.k.tu) : { giro: 0, freno: false, nitro: false }); }, n);
+async function pantallas(w, h, dedo) {
+  const p = await abre(w, h, dedo), mira = async (n, e = 90) => { await p.waitForTimeout(e); mal.push(...await mide(p, n)); if (process.env.FOTOS) await p.screenshot({ path: `${process.env.FOTOS}/${dedo ? 'pie' : w}_${n}.png` }); }, haz = (x) => p.evaluate(x), toca = (q) => p.locator(q).first().dispatchEvent('click');
+  await mira('portada', 700); await toca('[data-a=garaje]'); await mira('garaje'); await toca('.flecha.de'); await mira('garaje2'); await toca('[data-a=casa]'); await toca('[data-a=copas]'); await mira('copas'); await toca('[data-a=casa]'); await toca('[data-a=retos]'); await mira('retos'); await toca('[data-a=casa]');
+  await toca('[data-a=copa]'); await p.waitForSelector('.hud'); await mira('salida'); await adelanta(p, 520); await mira('corre'); await haz('gravilla.back()'); await mira('pausa'); await toca('[data-a=sigue]'); await adelanta(p, 9000); await p.waitForSelector('.fin', { timeout: 9000 }); await mira('fin'); await toca('[data-a=copa]'); await mira('previa');
+  await toca('[data-a=corre]'); await p.waitForSelector('.hud'); await adelanta(p, 700); await mira('fuera'); await haz('gravilla.back()'); await toca('.pausado [data-a=casa]'); await haz("gravilla.g.juradas.yaya = 3; gravilla.previa({ circuito: 'refugio', tipo: 'carrera', vueltas: 3, sorpresas: ['gallinas', 'noche'] }, false)"); await mira('loca');
+  await haz("gravilla.haz.crono('cantera')"); await p.waitForSelector('.hud'); await adelanta(p, 9000); await p.waitForSelector('.fin', { timeout: 9000 }); await mira('crono'); await haz("gravilla.haz.crono('cantera')"); await p.waitForSelector('.hud'); await adelanta(p, 420); await p.waitForTimeout(200); if (!(await haz('!!gravilla.esc.fantasma'))) mal.push(`${w}: no sale el fantasma`); await mira('fantasma'); await p.close();
+}
+/** Con los dedos y en tiempo real: los botones giran, derrapan y queman, y atrás hace una pausa. */
+async function dedos() {
+  const p = await abre(740, 360), c = await p.context().newCDPSession(p), pon = (l) => c.send('Input.dispatchTouchEvent', { type: l.length ? 'touchStart' : 'touchEnd', touchPoints: l.map(([x, y], id) => ({ x, y, id })) }), en = async (q) => { const o = await p.locator(q).boundingBox(); return [o.x + o.width / 2, o.y + o.height / 2]; }, v = (x) => p.evaluate(x);
+  await p.locator('[data-a=copa]').tap(); await p.waitForSelector('.hud'); await p.waitForFunction('gravilla.k.t > 0.4', null, { timeout: 15000 }); const de = await en('.tecla.de'), dr = await en('.tecla.derrapa'), ni = await en('.tecla.nitro');
+  await pon([de]); await p.waitForTimeout(250); if (!(await v('gravilla.k.tu.mando.giro > 0'))) mal.push('el botón no gira'); await pon([de, dr]); await p.waitForTimeout(250); if (!(await v('gravilla.k.tu.mando.freno'))) mal.push('no derrapa con dos dedos'); await pon([]); await p.waitForTimeout(150); await pon([ni]); await p.waitForTimeout(200); if (!(await v('gravilla.k.tu.quema'))) mal.push('no quema nitro'); await pon([]); await p.waitForTimeout(150); if (await v('gravilla.k.tu.mando.nitro || gravilla.k.tu.mando.freno')) mal.push('el botón se queda pulsado');
+  await p.locator('.pausa').tap(); const t = await v('gravilla.k.t'); await p.waitForTimeout(300); if ((await v('gravilla.k.t')) !== t) mal.push('la pausa no para'); await p.locator('[data-a=sigue]').tap(); await p.waitForTimeout(300); if ((await v('gravilla.k.t')) <= t) mal.push('no sigue tras la pausa'); await p.close();
+}
+const T = { 320: () => pantallas(568, 320), 360: () => pantallas(740, 360), 390: () => pantallas(844, 390), tableta: () => pantallas(1180, 820), pie: () => pantallas(360, 740, true), dedos };
+for (const k of solo ? [solo] : Object.keys(T)) await T[k](); await b.close(); console.log(mal.length ? mal.join('\n') : `${solo ?? 'todo'}: bien`); process.exit(mal.length ? 1 : 0);

@@ -1,7 +1,7 @@
 name: sobremesa
-description: "Pólvora: ajedrez a cuchillo."
+description: "Juegos para jugar de verdad: ajedrez a cuchillo y carreras con mucho polvo."
 publish_to: 'none'
-version: 0.102.0+105
+version: 0.103.0+106
 
 environment:
   sdk: ^3.14.4
@@ -30,6 +30,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sonidos/
+    - assets/gravilla/
     # Dormidos: no van en el APK. Se despiertan aquí y en `despiertos`, en lib/portada.dart.
     # - assets/dique/
     # - assets/cencellada/
@@ -44,3 +45,6 @@ flutter:
     - family: Overpass
       fonts:
         - asset: assets/fuentes/Overpass.ttf
+    - family: Handjet
+      fonts:
+        - asset: assets/fuentes/Handjet.ttf

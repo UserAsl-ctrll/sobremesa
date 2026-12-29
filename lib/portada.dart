@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'cencellada.dart';
 import 'dique.dart';
+import 'gravilla.dart';
 import 'memoria.dart';
 import 'polvora.dart';
 import 'polvora_traje.dart' show Dibujo, Telon, tx;
@@ -25,7 +26,7 @@ const _negro = Color(0xFF1B1B1F), _gris = Color(0xFF66666E), _fondo = Color(0xFF
 
 /// Los juegos que salen en la app. Los demás están dormidos: su código y sus pruebas siguen aquí, y lo guardado en el móvil no se toca.
 /// Despertar uno es poner aquí su clave y quitar la almohadilla de su carpeta en `pubspec.yaml`. Con uno solo, la app se abre en él, sin portada.
-const despiertos = {'polvora'};
+const despiertos = {'polvora', 'gravilla'};
 
 /// Lo primero que se ve.
 Widget inicio(Memoria m) => despiertos.length > 1 ? Portada(m) : _mundos.firstWhere((w) => w.clave == despiertos.single).abre(m);
@@ -40,6 +41,16 @@ final _mundos = <_Mundo>[
     escena: const _Duelo(),
     abre: (m) => PolvoraPantalla(memoria: m),
     cuenta: (m) => m.numero('polvora_grandes', 0) == 0 ? 'Ajedrez a cuchillo' : 'Vas por el nivel ${nivelDe(tinoDe(m))}',
+  ),
+  (
+    clave: 'gravilla',
+    nombre: 'Gravilla',
+    rotulo: const TextStyle(fontFamily: 'Handjet', fontSize: 34, height: 1.05, fontStyle: FontStyle.italic, fontWeight: FontWeight.w800, color: _negro),
+    color: const Color(0xFFE8D84A),
+    letra: _negro,
+    escena: Image.asset('assets/portada/gravilla.webp', fit: BoxFit.cover, filterQuality: FilterQuality.none),
+    abre: (m) => GravillaPantalla(memoria: m),
+    cuenta: (m) => m.aMedias('gravilla_copa') ?? 'Coches pequeños, mucho polvo',
   ),
   (
     clave: 'dique',
