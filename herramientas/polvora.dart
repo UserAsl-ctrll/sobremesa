@@ -1,10 +1,11 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|misiones|elige|tropas|profundidad|azar|palanca|tiempo|arsenal|ordago [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|misiones|elige|tropas|profundidad|azar|palanca|tiempo|arsenal|ordago|centauro [segundos] [semilla]
 library;
 
 import 'dart:io';
 import 'dart:math';
 
+import 'package:sobremesa/polvora_centauro_reglas.dart';
 import 'package:sobremesa/polvora_misiones_reglas.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 
@@ -90,6 +91,45 @@ void main(List<String> x) {
       stdout.writeln('${gente[quien].$1}: $partidas partidas, gana ${(100 * g.fold(0, (a, b) => a + b) / partidas).round()} %, ${turnos ~/ partidas} jugadas, barreras ${(muros / partidas).toStringAsFixed(1)}, tras las doce ${(100 * tarde / partidas).round()} %, piensa como mucho $tope ms');
       if (leyes.length > 1) stdout.writeln('  jugadas por ley: ${[for (final MapEntry(:key, :value) in leyes.entries) '$key ${value.reduce((a, b) => a + b) ~/ value.length}'].join(', ')}');
       if (fijo == null) stdout.writeln('  por partida: ${[for (var k = 0; k < 25; k++) if (n[k] > 0) '${(100 * g[k] / n[k]).round()}'].join(' ')}\n  nivel: ${[for (var k = 0; k < 25; k++) if (n[k] > 0) (niveles[k] / n[k]).toStringAsFixed(1)].join(' ')}');
+    case 'centauro':
+      // Una persona a solas, con las ideas eligiendo a ciegas, y con las ideas mirando. Pregunta cuando ve lío, hasta que se le acaban.
+      // El tercer número es lo bien que juega el rival (0 a 12); el cuarto, quién juega; el quinto, cuántas preguntas tiene. Con un sexto se salta lo de a ciegas.
+      final tino = x.length > 3 ? double.parse(x[3]) : 5.0, ojos = gente[x.length > 4 ? int.parse(x[4]) : 0], tope = x.length > 5 ? int.parse(x[5]) : consultas, g = [0, 0, 0], n = [0, 0, 0], b = Balance();
+      var turnos = 0, pide = 0;
+      for (var k = 0; queda(1); k++) {
+        final modo = x.length > 6 ? k % 2 * 2 : k % 3, p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30), partes: partesCentauro);
+        var quedan = modo == 0 ? 0 : tope;
+        while (p.arena.ganador == null && p.arena.hechas < 400) {
+          final a = p.arena;
+          final lio = a.jaque(0) || a.colgadas(0).isNotEmpty || a.jugadas.any((m) => m.$1 >= 0 && m.$1 < poder && esPieza(a.tab[m.$2]));
+          if (a.turno == 0 && modo > 0) turnos++;
+          if (a.turno == 1 || quedan == 0 || !lio) {
+            p.aplica(piensa(a, a.turno == 1 ? p.cabeza : ojos.$2, z));
+            continue;
+          }
+          quedan--;
+          pide++;
+          final c = Consulta(a, tino);
+          var m = c.ideas[z.nextInt(c.ideas.length)].jugada;
+          if (modo == 2 && z.nextDouble() >= ojos.$2.despiste) {
+            // Ve cómo queda el tablero tras cada idea y su respuesta, con los ojos y el margen de error de siempre.
+            double mira(Idea i) {
+              var y = (a.copia()..ciega = true).juega(i.jugada);
+              if (i.contesta case final r? when y.ganador == null) y = y.juega(r);
+              if (y.ganador case final w?) return w == 0 ? 999 : -999;
+              return (y.turno == 0 ? 1 : -1) * valora(y, Cabeza('', ojos.$2.hondo, ojos.$2.nodos, 9999), z).first.$1 + z.nextDouble() * ojos.$2.descuido;
+            }
+
+            final ve = {for (final i in c.ideas) i.jugada: mira(i)};
+            m = ([...c.ideas]..sort((i, j) => (ve[j.jugada] ?? -99).compareTo(ve[i.jugada] ?? -99))).first.jugada;
+          }
+          if (modo == 2) b.apunta(c, m, pidio: true);
+          p.aplica(m);
+        }
+        n[modo]++;
+        if (p.arena.ganador == 0) g[modo]++;
+      }
+      stdout.writeln('${ojos.$1} contra nivel ${1 + tino.round()}, $tope preguntas: ${[for (var i = 0; i < 3; i++) '${const ['a solas', 'a ciegas', 'mirando'][i]} ${g[i]}/${n[i]}'].join(', ')}. Acierta ${b.conIdeasBien} de ${b.conIdeas} turnos clave. Por partida: ${turnos ~/ max(1, n[1] + n[2])} turnos, ${pide ~/ max(1, n[1] + n[2])} preguntas');
     case 'arsenal':
       // Las cartas de guerra: cuántas se usan, qué material mueven en los dos turnos siguientes y cuánto gana quien las usa contra quien no.
       final nivel = x.length > 3 ? double.parse(x[3]) : 5.0, usos = List.filled(6, 0), mueve = List.filled(6, 0.0);

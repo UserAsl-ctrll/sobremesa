@@ -1414,7 +1414,7 @@ class Escena extends ChangeNotifier {
 }
 
 class TableroPintor extends CustomPainter {
-  TableroPintor(this.e, {this.sel, this.destinos = const {}, this.avisos = const {}, this.grietas = const {}, this.urgente = false, this.ultima, this.zona = const {}, this.lugar = 0, this.via = -1, this.faltan = 9, this.roba = false, this.alcance = const {}, this.cadenas = const {}, this.prevista, this.meta}) : super(repaint: e);
+  TableroPintor(this.e, {this.sel, this.destinos = const {}, this.avisos = const {}, this.grietas = const {}, this.urgente = false, this.ultima, this.zona = const {}, this.lugar = 0, this.via = -1, this.faltan = 9, this.roba = false, this.alcance = const {}, this.cadenas = const {}, this.prevista, this.meta, this.flechas = const []}) : super(repaint: e);
   final Escena e;
   final int? sel;
 
@@ -1430,6 +1430,9 @@ class TableroPintor extends CustomPainter {
   final int? prevista;
   Traca? get _cadena => cadenas[e._cogida != null && e._iman ? e._sobre : prevista];
   final bool urgente;
+
+  /// Jugadas dibujadas encima: cuál, de qué color y qué pone donde acaban.
+  final List<(Jugada, Color, String)> flechas;
 
   /// En una misión, adónde hay que ir.
   final Meta? meta;
@@ -1715,6 +1718,16 @@ class TableroPintor extends CustomPainter {
           }
         }
       }
+    }
+    for (final (m, k, _) in flechas) {
+      if (m.$1 >= 0 && m.$1 < e.ancho * e.alto) camino(c, u, m.$1, m.$2, k);
+    }
+    for (final (n, (m, k, t)) in flechas.indexed) {
+      // Si dos acaban en la misma casilla, los números van uno al lado del otro.
+      final antes = flechas.take(n).where((x) => x.$1.$2 == m.$2).length, r = Rect.fromLTWH(m.$2 % e.ancho * u + (antes * 7 - 1) * p, m.$2 ~/ e.ancho * u - p, 8 * p, 9 * p);
+      c.drawRect(r.inflate(p), q..color = k);
+      c.drawRect(r, q..color = noche);
+      _letra(c, t, r.center, 7.5 * p, k);
     }
     // El alma que te llevarías con ese tiro.
     if (roba && _cadena == null) {

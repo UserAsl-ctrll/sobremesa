@@ -1,7 +1,7 @@
 name: sobremesa
 description: "Juegos para jugar de verdad: ajedrez a cuchillo y carreras con mucho polvo."
 publish_to: 'none'
-version: 0.103.0+106
+version: 0.104.0+107
 
 environment:
   sdk: ^3.14.4

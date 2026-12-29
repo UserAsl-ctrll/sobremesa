@@ -98,6 +98,13 @@ void main() {
         await toca(t, 'entendido');
         servidorSalas = 'wss://ejemplo.invalid';
         addTearDown(() => servidorSalas = '');
+        await toca(t, 'centauro');
+        await toca(t, 'ideas');
+        await foto(t, 'p_centauro');
+        await toca(t, 'idea0');
+        await foto(t, 'p_centauro_idea');
+        await t.tap(find.byTooltip('Volver'));
+        await t.pumpAndSettle();
         await toca(t, 'alguien');
         await foto(t, 'p_alguien');
         Navigator.of(t.element(clave('duo'))).pop();

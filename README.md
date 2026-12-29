@@ -7,7 +7,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. También se puede jugar a medias con la máquina contra un rival más fuerte: ella calcula y tú decides. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
 | **Gravilla** (`gravilla`) | Carreras de seis coches en circuitos de tierra, asfalto, arena y nieve, vistas desde arriba y a píxeles. Derrapar en las curvas carga el nitro y el nitro se gasta en las rectas. Cuatro copas, ocho circuitos, seis coches con piezas, carreras locas con gallinas, apagones o coches gigantes, «Último fuera» y retos contra tu propio fantasma. A quien das golpes se acuerda. En horizontal | 1, sin internet |
 
 ## Juegos dormidos
@@ -45,7 +45,9 @@ Para despertar uno: su clave en `despiertos` (`lib/portada.dart`) y su carpeta e
 | Qué se estrena en cada combate, cicatrices, niveles, y cuánto se adapta la app a quien juega (`tino`) | `lib/polvora_viaje.dart`, y después `dart run herramientas/polvora_aventura.dart novato` (o `normal`, `experto`) |
 | Qué entra en un duelo «Sencillo» y qué en uno «Con todo», y en qué orden se estrenan las cosas en el 8 × 8 (`estrenos`) | `Parte` en `lib/polvora_reglas.dart` |
 | Tablero de 8 × 8: cuántas barreras (`cuantosMuros`), cuándo dan las doce (`doce`) y cuánto sube o baja el nivel (`Partida.ajusta`) | `lib/polvora_reglas.dart`; después, `dart run herramientas/polvora.dart grande 40` |
-| El arsenal del 8 × 8: cartas de guerra (`Ataque`: texto y precio), monedas de salida, cada cuántas jugadas hay puja (`cadaPuja`) y cuánto dura la nube (`dura`) | `lib/polvora_arsenal.dart`, y después `dart run herramientas/polvora.dart arsenal 40`. La hoja y el botón, `lib/polvora_cartas.dart`; cómo entra cada una en escena, `_despliega` en `lib/polvora_escena.dart` |
+| El arsenal del 8 × 8: cartas de guerra (`Ataque`: texto y precio), monedas de salida, cada cuántas jugadas hay puja (`cadaPuja`) y cuánto dura la nube (`dura`) | `lib/polvora_arsenal.dart`, y después `dart run herramientas/polvora.dart centauro 60 1 5 0 25   # a medias con la máquina: nivel del rival (0 a 11), quién juega (0 a 2) y cuántas preguntas
+dart run herramientas/polvora.dart arsenal 40`. La hoja y el botón, `lib/polvora_cartas.dart`; cómo entra cada una en escena, `_despliega` en `lib/polvora_escena.dart` |
+| A medias con la máquina: cuántas veces se pregunta (`consultas`), cuánto mejor es el rival (`ventajaRival`) y qué ideas propone | `lib/polvora_centauro_reglas.dart`. La pantalla, `lib/polvora_centauro.dart` |
 | Menús de Pólvora | `lib/polvora_menu.dart` |
 | Letra, botones, cajas y decorados de todo lo que no es el tablero, a píxel como él | `lib/polvora_traje.dart`. Un icono nuevo son unas filas de letras más en `iconos`, en `lib/polvora_sprites.dart` |
 | Por dónde viajan los mensajes entre móviles | Cada camino es una `Via`: la wifi, en `lib/red.dart`; internet, en `lib/red_lejos.dart`; Bluetooth, en `lib/red_cerca.dart`. El servidor de internet, `servidor/sala.js` |
@@ -98,6 +100,12 @@ En la aventura es parecido:
 Antes de cada combate se dice cómo van a jugar. La medida que hay que cuidar es cuántas veces gana a la primera quien empieza: ningún combate debería bajar de la mitad.
 
 Dejar una partida contra el móvil con ocho jugadas o más cuenta como perdida (`abandonoDesde`), y se avisa antes.
+
+### A medias con la máquina
+
+Sale de una idea del ajedrez avanzado: una persona, una máquina y una buena manera de trabajar juntas ganan a quien no podrían por separado. El rival empieza tres niveles por encima del tuyo y sube o baja uno con cada partida; tu nivel a solas no se toca.
+La máquina enseña tres jugadas y qué contestaría el rival a cada una. Una es la mejor y no dice cuál. Al acabar se cuenta en cuántos turnos se decidía algo (`Consulta.importa`) y cuántos acertaste a solas y con ideas.
+Se mide con `herramientas/polvora.dart centauro`. Quien empieza, contra el nivel 6, gana 2 de 16 a solas, ninguna de 16 si hace las ideas a ciegas y 6 de 15 si las mira antes de elegir. Con 15 preguntas ganaba 7 de 37, y sin límite, 14 de 23. Son jugadores simulados, no personas.
 
 ### Cómo está medida La mazmorra
 

@@ -200,7 +200,7 @@ class _CartasPantallaState extends State<CartasPantalla> {
 
 /// Con menos jugadas no ha habido partida: se puede dejar sin que pase nada.
 const abandonoDesde = 8;
-bool cuentaDejarla(Partida p) => p.grande && p.personas == 1 && p.fase == Fase.juega && (p.arena.hechas >= abandonoDesde || p.arena.ganador != null);
+bool cuentaDejarla(Partida p) => p.grande && !esCentauro(p) && p.personas == 1 && p.fase == Fase.juega && (p.arena.hechas >= abandonoDesde || p.arena.ganador != null);
 
 /// Lo que se estrena en la siguiente partida, si se estrena algo.
 Parte? estrenoDe(Memoria m) {
@@ -250,6 +250,16 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
     final q = await _partidaDe(context, m, 'polvora_grande', () => siguienteGrande(context, m));
     if (q == null || !mounted) return;
     await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PolvoraJuego(partida: q, memoria: m, clave: 'polvora_grande')));
+    Sonido.musica('musica');
+    _refresca();
+  }
+
+  /// Tú y la máquina contra alguien mejor que tú.
+  Future<void> _centauro() async {
+    toque('palanca');
+    final q = await _partidaDe(context, m, _claveCentauro, () => partidaCentauro(m));
+    if (q == null || !mounted) return;
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PolvoraJuego(partida: q, memoria: m, clave: _claveCentauro)));
     Sonido.musica('musica');
     _refresca();
   }
@@ -382,6 +392,8 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             const SizedBox(height: 14),
             _tarjetaMovil(),
             const SizedBox(height: 14),
+            _Modo('centauro', 'A medias con la máquina', switch (m.numero('polvora_c_mejor', 0)) { 0 => 'Un rival mejor que tú: ella calcula, tú decides', final n => 'Ya habéis ganado a un nivel $n' }, const [('caballo', 0), ('dama', 0)], _centauro),
+            const SizedBox(height: 12),
             _Modo('alguien', 'Con tu amigo', hayInternet ? 'Por internet, por Bluetooth o en este móvil' : 'Por Bluetooth, por la wifi o en este móvil', const [('caballo', 0), ('caballo', 1)], () => _va(ConAlguienPantalla(memoria: m))),
             const SizedBox(height: 12),
             _Modo('retos', 'Retos', 'Misiones, acertijos, mazmorra y aventura', const [('reloj', 0)], () => _va(RetosPantalla(memoria: m))),
