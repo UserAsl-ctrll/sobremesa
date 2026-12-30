@@ -51,4 +51,3 @@ app.*.map.json
 /dique/node_modules
 /dique/dist/
 /cencellada/node_modules
-/gravilla/node_modules

@@ -1,6 +1,6 @@
 # Sobremesa
 
-Dos juegos en una app Flutter para Android e iOS: Pólvora, un ajedrez a cuchillo, y Gravilla, carreras de coches pequeños con mucho polvo. Sin cuentas y sin anuncios. Los duelos de Pólvora, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
+Pólvora, un ajedrez a cuchillo, en una app Flutter para Android e iOS. Sin cuentas y sin anuncios. Los duelos, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
 La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 ![Pantallas](docs/pantallas.png)
@@ -8,18 +8,17 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. También se puede jugar a medias con la máquina contra un rival más fuerte: ella calcula y tú decides. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
-| **Gravilla** (`gravilla`) | Carreras de seis coches en circuitos de tierra, asfalto, arena y nieve, vistas desde arriba y a píxeles. Derrapar en las curvas carga el nitro y el nitro se gasta en las rectas. Cuatro copas, ocho circuitos, seis coches con piezas, carreras locas con gallinas, apagones o coches gigantes, «Último fuera» y retos contra tu propio fantasma. A quien das golpes se acuerda. En horizontal | 1, sin internet |
 
 ## Juegos dormidos
 
 No salen en la app ni pesan en el APK, pero su código, sus páginas y sus pruebas siguen aquí. Lo que cada persona tenga guardado en su móvil no se toca.
 
-Para despertar uno: su clave en `despiertos` (`lib/portada.dart`) y su carpeta en `pubspec.yaml`, que está comentada. `test/dormidos_test.dart` avisa si se olvida una de las dos. Con un solo juego despierto, la app se abre en él, sin portada.
+Para despertar uno: su clave en `despiertos` (`lib/portada.dart`) y su carpeta en `pubspec.yaml`, que está comentada. `test/dormidos_test.dart` avisa si se olvida una de las dos. Con dos juegos despiertos vuelve la portada.
 
 | Juego (clave) | En una frase | Jugadores |
 |---|---|---|
 | **Verdant Covenant** (`dique`) | Una ciudad que vive sola después del fin del mundo. Tú marcas zonas, levantas lo de todos, repartes manos y reservas, y pactas con cuatro bandos. Cada vecino vive a sus horas, recuerda lo que haces y puede cambiar de bando. Cuando algo se para, lo arreglas tú: eliges el fusible, la sección del cable o el disipador, y el juego resuelve el circuito y te dice con qué número falla. Se aprende electricidad de verdad, de lo más básico hacia arriba | 1, sin internet |
-| **Cencellada** (`cencellada`) | Repartes cajas con una furgoneta vieja en un valle nevado, en 3D de baja resolución y con niebla. Sin GPS: te dicen por dónde se va y te aprendes el valle. La carga se apila a mano y su peso cambia cómo se conduce; lo alto se cae en las curvas. Se juega en horizontal. Hay que pagar la letra cada noche, así que apetece alargar el turno, y de noche la radio se oye cada vez mejor. Cuatro finales y tres contrarreloj donde el derrape quita segundos | 1, sin internet |
+| **Cencellada** (`cencellada`) | Repartes cajas con una furgoneta vieja en un valle nevado, en 3D de baja resolución y con niebla. Sin GPS: te dicen por dónde se va y te aprendes el valle. La carga se apila a mano y su peso cambia cómo se conduce; lo alto se cae en las curvas. Es el único que se juega en horizontal. Hay que pagar la letra cada noche, así que apetece alargar el turno, y de noche la radio se oye cada vez mejor. Cuatro finales y tres contrarreloj donde el derrape quita segundos | 1, sin internet |
 
 ## Dónde se cambia cada cosa
 
@@ -38,8 +37,6 @@ Para despertar uno: su clave en `despiertos` (`lib/portada.dart`) y su carpeta e
 | Lo que ese juego le pide al móvil: guardar, sonido, copiar y el botón de atrás | `lib/dique.dart` y `dique/src/phone.ts` |
 | Todo lo de Cencellada: reglas, 3D, sonido y pantallas | `cencellada/`, con su propia [guía](cencellada/README.md). Después, `cd cencellada && npm run build`, que rehace `assets/cencellada/index.html` |
 | Lo que ese juego le pide al móvil: guardar, sonido, vibrar, girar la pantalla y el botón de atrás | `lib/cencellada.dart` y `cencellada/src/movil.ts` |
-| Todo lo de Gravilla: circuitos, coches, reglas, dibujo y sonido | `gravilla/`, con su propia [guía](gravilla/README.md). Después, `cd gravilla && npm run build`, que rehace `assets/gravilla/index.html` |
-| Lo que ese juego le pide al móvil | `lib/gravilla.dart` y `gravilla/src/movil.ts` |
 | Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. El duelo de Pólvora, `lib/polvora_red.dart` |
 | Historia, personajes, combates y premios de la aventura de Pólvora | `lib/polvora_cuento.dart`: listas de textos y datos. Un combate nuevo es una `Opcion` más |
 | Qué se estrena en cada combate, cicatrices, niveles, y cuánto se adapta la app a quien juega (`tino`) | `lib/polvora_viaje.dart`, y después `dart run herramientas/polvora_aventura.dart novato` (o `normal`, `experto`) |
@@ -167,8 +164,6 @@ Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un
 node dique/test/ciudad.mjs                                # el mismo juego a cuatro tamaños de móvil (necesita Playwright)
 (cd cencellada && npm install && npm test)                 # reglas de Cencellada, con un piloto que recorre el valle
 (cd cencellada && npm run pantalla)                       # el mismo juego en horizontal, a cinco tamaños, y un envío entero (necesita Playwright)
-(cd gravilla && npm install && npm test)                   # reglas de Gravilla: circuitos, carreras enteras y una temporada
-(cd gravilla && npm run pantalla)                         # todas sus pantallas a cinco tamaños y los mandos con dos dedos (necesita Playwright)
 flutter test                                              # reglas, partidas enteras y tamaño de letras y botones
 FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
 dart run herramientas/polvora.dart locas                   # cuánto ayuda cada carta de la racha en el tablero grande
@@ -186,4 +181,4 @@ dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la p
 dart run herramientas/mazmorra.dart 160 0 0              # La mazmorra: hasta dónde llega cada tipo de jugador, por nivel (0 a 3) y por quién baja (0 a 3)
 ```
 
-Dibujos propios. Las fotos del taller de Verdant Covenant son de Wikimedia Commons, con licencias CC BY, CC BY-SA, CC0 o dominio público; autor y licencia de cada una, en `dique/src/town/photos.ts`. Letras Inter, Jersey 15, Overpass, Handjet y Courier Prime, con licencia OFL (`assets/fuentes/`).
+Dibujos propios. Las fotos del taller de Verdant Covenant son de Wikimedia Commons, con licencias CC BY, CC BY-SA, CC0 o dominio público; autor y licencia de cada una, en `dique/src/town/photos.ts`. Letras Inter, Jersey 15, Overpass y Courier Prime, con licencia OFL (`assets/fuentes/`).

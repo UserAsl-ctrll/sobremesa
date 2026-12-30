@@ -16,7 +16,7 @@ void main() {
 
   test('cada juego con página lleva su carpeta solo si está despierto', () {
     final lineas = File('pubspec.yaml').readAsLinesSync().map((l) => l.trim());
-    for (final k in const ['gravilla', 'dique', 'cencellada']) {
+    for (final k in const ['dique', 'cencellada']) {
       expect(lineas.contains('- assets/$k/'), despiertos.contains(k), reason: k);
     }
   });
