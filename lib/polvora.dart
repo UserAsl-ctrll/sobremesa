@@ -852,10 +852,13 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     }
   }
 
+  /// Con esa jugada, y sea del tipo que sea, después te pueden comer el rey.
+  bool _expone(Arena n, int b) => p.grande && (n.ganador == 1 - b || n.ganador == null && n.turno != b && n.jaque(b));
+
   /// Apunta adónde se puede ir, y si allí corre peligro quien va o el rey.
   void _prueba(Arena a, Jugada m) {
     final n = a.juega(m), b = p.arena.turno;
-    if (p.grande && (n.ganador == 1 - b || n.ganador == null && n.turno != b && n.jaque(b))) _mortales.add(m.$2);
+    if (_expone(n, b)) _mortales.add(m.$2);
     if (!esMuro(m)) _ata(a, m);
     _destinos[m.$2] = _mortales.contains(m.$2) || (_cadenas[m.$2]?.mias ?? 0) > 0 || !esMuro(m) && n.ganador == null && n.amenazadas(b).contains(m.$2);
   }
@@ -912,10 +915,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     for (final i in a.blancosDe(x, b)) {
       final m = (guerra + x.index, i);
       _ata(a, m);
-      if (_jaque) {
-        final n = a.juega(m);
-        if (n.turno != b && n.jaque(b)) _mortales.add(i);
-      }
+      if (_expone(a.juega(m), b)) _mortales.add(i);
       _destinos[i] = _mortales.contains(i) || (_cadenas[i]?.mias ?? 0) > 0;
     }
   }
@@ -1057,10 +1057,13 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       _elige(null);
       _forja = x.receta;
       _palanca = x.receta == null;
-      if (x.receta case final f?) _destinos = {for (final m in _posibles) if (m.$1 == forja + f.index) m.$2: false};
-      if (x.receta case final f? when f.crea == null) {
-        for (final i in _destinos.keys) {
-          _ata(p.arena, (forja + f.index, i));
+      if (x.receta case final f?) {
+        final a = p.arena.copia()..ciega = true;
+        for (final m in _posibles) {
+          if (m.$1 != forja + f.index) continue;
+          if (_expone(a.juega(m), b)) _mortales.add(m.$2);
+          if (f.crea == null) _ata(p.arena, m);
+          _destinos[m.$2] = _mortales.contains(m.$2);
         }
       }
     });
