@@ -62,14 +62,14 @@ void main() {
   });
 
   group('el trato', () {
-    test('dos distintos, sin repetir lo que lleva cada cual y solo de lo abierto', () {
+    test('tres distintos, sin repetir lo que lleva cada cual y solo de lo abierto', () {
       for (var n = 0; n < 300; n++) {
         final partes = Parte.grande(n % 9 + 1), z = Random(n);
         var mias = <Cartucho>[], suyas = <Cartucho>[];
         for (var k = 0; k < (n % 9 < 4 ? 3 : maxCartuchos); k++) {
           final l = tratos(z, [...mias, ...Tropa.jinetes.cartas], suyas, partes);
-          expect(l.length, 2);
-          expect({for (final x in l) ...[x.tuya, x.suya]}.length, 4);
+          expect(l.length, 3);
+          expect({for (final x in l) ...[x.tuya, x.suya]}.length, 6);
           for (final x in l) {
             expect(mias.contains(x.tuya) || suyas.contains(x.suya) || Tropa.jinetes.cartas.contains(x.tuya), isFalse);
             for (final c in [x.tuya, x.suya]) {

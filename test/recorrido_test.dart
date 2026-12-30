@@ -13,6 +13,7 @@ import 'package:sobremesa/dique.dart';
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_cadena_reglas.dart';
 import 'package:sobremesa/polvora_mazmorra_reglas.dart';
+import 'package:sobremesa/polvora_recortada_reglas.dart' hide Pieza;
 import 'package:sobremesa/polvora_red.dart';
 import 'package:sobremesa/polvora_misiones_reglas.dart';
 import 'package:sobremesa/polvora_reglas.dart';
@@ -134,6 +135,27 @@ void main() {
         await pon(t, (m) => _app(RetosPantalla(memoria: m)), tam: tam, letra: letra);
         await toca(t, 'duelos');
         await foto(t, 'p_duelos');
+        // La recortada: al entrar, a media faena, con un jefe, el trato y los dos finales.
+        Recortada en(int s, int asalto, int turnos) {
+          final r = Recortada(s, 2), z = Random(s);
+          for (var n = 0; n < 4000 && (r.asalto < asalto || r.turnos < turnos) && r.paso != Paso.muerto; n++) {
+            if (r.paso == Paso.presenta) r.empieza();
+            if (r.paso == Paso.trato) {
+              r.elige(z.nextInt(3));
+              continue;
+            }
+            r.chalecos = max(2, r.chalecos);
+            final l = r.acciones, b = r.blancos;
+            r.juega(b.isNotEmpty ? tira(b.keys.reduce((x, y) => b[x]! >= b[y]! ? x : y)) : l[z.nextInt(l.length)]);
+          }
+          return r;
+        }
+
+        for (final (k, x) in [('', Recortada(7)), ('_medio', en(3, 0, 6)), ('_jefe', en(5, 2, 0)), ('_mellizos', en(4, 8, 0)), ('_grande', en(4, 7, 0)..empieza()), ('_trato', en(5, 1, 0)..juega(recarga)..paso = Paso.trato..barajado = false..baraja()..barajado = false), ('_muerto', en(6, 1, 0)..paso = Paso.muerto), ('_gana', en(6, 1, 0)..paso = Paso.gana)]) {
+          SharedPreferences.setMockInitialValues({'polvora_recortada_gana': 1, 'polvora_recortada:a_medias': jsonEncode({'r': x.aJson(), 'atras': <String>[jsonEncode(Recortada(1).aJson())]})});
+          await pon(t, (m) => _app(RecortadaPantalla(key: UniqueKey(), memoria: m)), tam: tam, letra: letra);
+          await foto(t, 'p_recortada$k');
+        }
         // La mazmorra: al entrar, con una carta en la mano, con un jefe, el mazo, el premio y los dos finales.
         for (final (k, x) in [('', Mazmorra(7)), ('_reja', _enSotano(3, 1)), ('_jefe', _enSotano(3, 2))]) {
           SharedPreferences.setMockInitialValues({'polvora_mazmorra:a_medias': jsonEncode(x.aJson())});

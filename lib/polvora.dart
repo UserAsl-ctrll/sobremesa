@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show InternetAddress;
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -22,6 +23,8 @@ import 'polvora_escena.dart';
 import 'polvora_traje.dart';
 import 'polvora_hazanas.dart';
 import 'polvora_mazmorra_reglas.dart';
+import 'polvora_recortada_reglas.dart' hide Pieza;
+import 'polvora_recortada_reglas.dart' as rec show Pieza;
 import 'polvora_misiones_reglas.dart';
 import 'polvora_red.dart';
 import 'polvora_reglas.dart';
@@ -38,6 +41,7 @@ part 'polvora_duelo.dart';
 part 'polvora_cadena.dart';
 part 'polvora_centauro.dart';
 part 'polvora_mazmorra.dart';
+part 'polvora_recortada.dart';
 part 'polvora_menu.dart';
 part 'polvora_misiones.dart';
 part 'polvora_cartas.dart';
@@ -50,7 +54,7 @@ const _reglasGrande = <(Parte?, String)>[
   (Parte.forja, 'Si forjas otro rey, tienes una vida más: pierdes cuando cae el último.'),
   (Parte.rey, 'Cada peón puede salir con dos casillas.'),
   (null, 'Tras tres partidas contra el móvil eliges ejército. Cada uno tiene sus piezas y sus ventajas; toca el nombre del rival para ver las suyas.'),
-  (null, 'Contra el móvil, cada victoria seguida te ofrece dos tratos: una carta para ti y otra para él. Valen hasta que pierdas o abandones, y entonces se van todas. Para leerlas, toca tu nombre o el suyo.'),
+  (null, 'Contra el móvil, cada victoria seguida te ofrece tres tratos: una carta para ti y otra para él. Valen hasta que pierdas o abandones, y entonces se van todas. Para leerlas, toca tu nombre o el suyo.'),
   (Parte.ordago, 'Órdago: una vez por partida, desde la jugada ${Envite.desde} y en tu turno, puedes doblar lo que se juega. El otro acepta, y ganar vale dos, o se retira y pierde solo una. Contra el móvil, si te retiras tú conservas la racha y tus cartas.'),
   (null, 'Los puntos de un golpe no dan ventaja: cuentan lo bruto que ha sido. Suma cada baja, barril, patada, rebote y carambola de la misma jugada.'),
   (Parte.muros, 'Tienes ${Arena.cuantosMuros} barreras: están en el arsenal. Elige dónde van: cortan el paso, se rompen de un golpe y ponerlas gasta el turno. Los poderes del alfil y de la torre las atraviesan. No hay enroque; para eso están.'),
@@ -411,6 +415,9 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   Map<int, bool> _destinos = {};
   Set<int> _avisos = {};
 
+  /// Los rivales que puedes cazar gratis: sudan.
+  Set<int> _apurados = {};
+
   @override
   void initState() {
     super.initState();
@@ -527,6 +534,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     final b = p.arena.turno;
     _jaque = p.grande && _mio(b) && p.arena.jaque(b);
     _avisos = !_mio(b) ? {} : p.grande ? {...p.arena.colgadas(b)..remove(p.arena.reyDe(b)), if (_jaque) p.arena.reyDe(b)} : p.arena.amenazadas(b);
+    _apurados = _mio(b) && p.grande ? (p.arena.colgadas(1 - b)..remove(p.arena.reyDe(1 - b))) : {};
     if (!p.persona(p.arena.turno)) {
       unawaited(_app());
     } else if (_mio(p.arena.turno) && _posibles.first == pasar) {
@@ -708,6 +716,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       _conPoder = false;
       _destinos = {};
       _avisos = {};
+      _apurados = {};
       _forja = null;
       _palanca = _tapia = _jaque = false;
       _ataque = null;
@@ -1278,6 +1287,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
                 sel: sel != null && sel! >= 0 ? _g(sel!) : null,
                 destinos: {for (final MapEntry(:key, :value) in _destinos.entries) _g(key): value},
                 avisos: {for (final i in _avisos) _g(i)},
+                sudan: {for (final i in _apurados) _g(i)},
                 grietas: v.hayMecha && (v.mecha <= 6 || v.caidas >= Arena.trozo) ? v.agrietadas.toSet() : const {},
                 urgente: a.mecha <= 2,
                 ultima: ultima == null ? null : (_g(ultima!.$1), _g(ultima!.$2)),

@@ -67,7 +67,7 @@ class TropasPantalla extends StatelessWidget {
 }
 int _partesGrande(Memoria m) => Parte.grande(m.numero('polvora_grandes', 0));
 
-// La racha: con cada victoria seguida contra el móvil se elige entre dos tratos: una carta para ti y otra para él. Al perder, se van todas.
+// La racha: con cada victoria seguida contra el móvil se elige entre tres tratos: una carta para ti y otra para él. Al perder, se van todas.
 
 int rachaDe(Memoria m) => m.numero('polvora_racha', 0);
 List<Cartucho> cartasDe(Memoria m) => Partida.desmascara(m.numero('polvora_cartas', 0));
@@ -98,7 +98,7 @@ Future<Partida?> siguienteGrande(BuildContext context, Memoria m) async {
   return partidaGrande(m);
 }
 
-/// Elegir entre dos tratos. Se toca uno, se ve marcado, y el botón lo confirma.
+/// Elegir entre tres tratos. Se toca uno, se ve marcado, y el botón lo confirma.
 class CartasPantalla extends StatefulWidget {
   const CartasPantalla({super.key, required this.memoria});
   final Memoria memoria;
@@ -395,6 +395,8 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             _Modo('centauro', 'A medias con la máquina', switch (m.numero('polvora_c_mejor', 0)) { 0 => 'Un rival mejor que tú: ella calcula, tú decides', final n => 'Ya habéis ganado a un nivel $n' }, const [('caballo', 0), ('dama', 0)], _centauro),
             const SizedBox(height: 12),
             _Modo('alguien', 'Con tu amigo', hayInternet ? 'Por internet, por Bluetooth o en este móvil' : 'Por Bluetooth, por la wifi o en este móvil', const [('caballo', 0), ('caballo', 1)], () => _va(ConAlguienPantalla(memoria: m))),
+            const SizedBox(height: 12),
+            _Modo('recortada', 'La recortada', RecortadaPantalla.resumen(m), const [('escopeta', 0), ('rey', 0)], () => _va(RecortadaPantalla(memoria: m))),
             const SizedBox(height: 12),
             _Modo('retos', 'Retos', 'Misiones, acertijos, mazmorra y aventura', const [('reloj', 0)], () => _va(RetosPantalla(memoria: m))),
             const SizedBox(height: 12),

@@ -31,7 +31,7 @@ const pegas = [Cartucho.bayoneta, Cartucho.granada, Cartucho.pistolero, Cartucho
 List<Trato> tratos(Random z, List<Cartucho> mias, List<Cartucho> suyas, int partes) {
   List<Cartucho> quedan(List<Cartucho> l, List<Cartucho> fuera) => [for (final c in l) if (!fuera.contains(c) && (c.pide == null || hayParte(partes, c.pide!))) c]..shuffle(z);
   // Si se acaban las suaves, le toca cualquiera de las demás.
-  final b = {...quedan(pegas, suyas), ...quedan(Cartucho.locas, suyas)}.take(2).toList(), a = quedan(Cartucho.locas, [...mias, ...b]);
+  final b = {...quedan(pegas, suyas), ...quedan(Cartucho.locas, suyas)}.take(3).toList(), a = quedan(Cartucho.locas, [...mias, ...b]);
   return [for (final (i, c) in b.indexed) if (i < a.length) (tuya: a[i], suya: c)];
 }
 

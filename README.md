@@ -7,7 +7,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. También se puede jugar a medias con la máquina contra un rival más fuerte: ella calcula y tú decides. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. También se puede jugar a medias con la máquina contra un rival más fuerte: ella calcula y tú decides. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, un rey solo con escopeta contra nueve escuadras (La recortada), acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, La recortada, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
 
 ## Juegos dormidos
 
@@ -50,6 +50,7 @@ dart run herramientas/polvora.dart arsenal 40`. La hoja y el botón, `lib/polvor
 | Por dónde viajan los mensajes entre móviles | Cada camino es una `Via`: la wifi, en `lib/red.dart`; internet, en `lib/red_lejos.dart`; Bluetooth, en `lib/red_cerca.dart`. El servidor de internet, `servidor/sala.js` |
 | Los acertijos de Pólvora: cómo se hacen y lo difíciles que son | `lib/polvora_cadena_reglas.dart`. La pantalla, `lib/polvora_cadena.dart` |
 | La mazmorra: cartas (`Truco`), quién baja, con qué mazo y qué maña (`Maestro`), encargos (`Encargo`), sótanos, vidas y dureza (`niveles`) | `lib/polvora_mazmorra_reglas.dart`, y después `dart run herramientas/mazmorra.dart`. La pantalla, `lib/polvora_mazmorra.dart` |
+| La recortada: cartas (`Mia`, `Suya`), jefes que tuercen una regla (`Capitan`), escuadras, vidas y relojes | `lib/polvora_recortada_reglas.dart`, y después `dart run herramientas/recortada.dart`. La pantalla, `lib/polvora_recortada.dart` |
 | Cuánto se despista la app en cada nivel de Pólvora | `cabezas` y `Cabeza.para` en `lib/polvora_reglas.dart` |
 | Pantallas de la aventura | `lib/polvora_aventura.dart` |
 | Quién vuelve a ayudar o a vengarse (`Cuenta`), las apuestas (`encargo`), la crónica y las siguientes vueltas (`Viaje.otra`) | `lib/polvora_viaje.dart` |
@@ -83,7 +84,7 @@ Al acabar se repiten los tres golpes más brutos (`Partida.proezas`, que ordena 
 
 La cuenta del golpe, los tratos y el órdago están en `lib/polvora_ordago.dart` (reglas) y `lib/polvora_lances.dart` (pantalla). La cuenta suma lo que desata una jugada y solo se enseña; lo que vale cada suceso está en `puntosDe`. El órdago dobla `enJuego` una vez por partida: quien se retira pierde lo sencillo y, contra el móvil, conserva la racha.
 
-La racha: cada victoria seguida contra el móvil da a elegir entre dos tratos (`tratos`): una carta para ti (`Cartucho.locas`) y otra para él (`pegas`, las más suaves), hasta `maxCartuchos`; al perder o abandonar se van todas. Lo guarda
+La racha: cada victoria seguida contra el móvil da a elegir entre tres tratos (`tratos`): una carta para ti (`Cartucho.locas`) y otra para él (`pegas`, las más suaves), hasta `maxCartuchos`; al perder o abandonar se van todas. Lo guarda
 `lib/polvora_menu.dart` (`_apuntaRacha`) y se elige en `CartasPantalla`. Una carta nueva va al final de `Cartucho`, con su dibujo en `iconos` y su efecto en `Arena`.
 
 ### Cómo se ajusta la dificultad de Pólvora
@@ -109,6 +110,12 @@ Se mide con `herramientas/polvora.dart centauro`. Quien empieza, contra el nivel
 Un rey solo baja nueve sótanos con un mazo de cartas que mueven como las piezas. Todo está a la vista, así que lo que se mide es cuánto piensa quien juega.
 Con 80 bajadas simuladas del Rey sin trono en el primer nivel: a lo loco no sale nadie, mirando una carta sale el 3 %, y mirando dos, el 69 %. Los sótanos donde más se cae son el 6 y el 9, los de jefe.
 Cada vez que se sale, la siguiente bajada es más dura: en el último nivel, mirando dos cartas sale el 21 %, y con La Relojera, el 43 %. Son jugadores simulados, no personas.
+
+### Cómo está medida La recortada
+
+Un rey solo con una escopeta, nueve asaltos y un jefe cada tres. `Recortada.duele` juega de mentira antes de dejarte jugar, así que el aviso no falla nunca: hay una prueba con cien partidas al azar.
+Con 100 partidas simuladas de alguien que mira si le van a dar pero no adónde irá cada cual, gana el 40 %, y en la dureza más alta (80 partidas), el 10 %. Quien juega a lo loco una de cada cuatro veces llega al cuarto asalto y no gana nunca.
+Cada carta se mide regalándola al empezar: todas las tuyas ayudan (entre medio asalto y uno y medio más) y las suyas estorban entre casi nada (Obispado) y algo más de asalto y medio (Dama). Son jugadores simulados, no personas.
 
 ### Cómo se hacen los acertijos
 
@@ -179,6 +186,7 @@ dart run herramientas/polvora.dart profundidad             # opciones por turno,
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas
 dart run herramientas/polvora_aventura.dart novato         # cuánto gana a la primera, combate a combate, quien empieza (o normal, experto)
 dart run herramientas/mazmorra.dart 160 0 0              # La mazmorra: hasta dónde llega cada tipo de jugador, por nivel (0 a 3) y por quién baja (0 a 3)
+dart run herramientas/recortada.dart 0 100 persona       # La recortada: hasta dónde llega cada jugador, por dureza (0 a 5); al final, el nombre de una carta para medirla
 ```
 
 Dibujos propios. Las fotos del taller de Verdant Covenant son de Wikimedia Commons, con licencias CC BY, CC BY-SA, CC0 o dominio público; autor y licencia de cada una, en `dique/src/town/photos.ts`. Letras Inter, Jersey 15, Overpass y Courier Prime, con licencia OFL (`assets/fuentes/`).
