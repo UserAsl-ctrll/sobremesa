@@ -129,7 +129,24 @@ void main() {
         await foto(t, 'p_mision_bum');
         await pon(t, (m) => _app(RetosPantalla(memoria: m)), tam: tam, letra: letra);
         await toca(t, 'duelos');
+        await toca(t, 'reglas1');
         await foto(t, 'p_duelos');
+        await toca(t, 'batalla');
+        await foto(t, 'p_batallas_cortas');
+        await toca(t, 'batalla_animas');
+        expect(find.text('Batalla: Ánimas'), findsOneWidget);
+        await toca(t, 'batalla');
+        await toca(t, 'batalla_toca');
+        final solo = Partida.duelo(personas: 1, nivel: 2, semilla: 3, partes: Batalla.animas.partesCorta)..listo();
+        solo.arena = Arena.dibujada(const ['..d.t', 'p..p.', '.c...', '.....', 'P..PP', 'T.D.C'], partes: solo.partes)
+          ..hechas = 6
+          ..cargas[1] = Arena.cargaLlena
+          ..preparaPoder(1);
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: solo, memoria: m, clave: 'polvora_contra')), tam: tam, letra: letra);
+        expect(find.textContaining('va a soltar su poder'), findsOneWidget);
+        await foto(t, 'p_poder_solo');
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: Partida.asalto(nivel: 1, semilla: 3)..listo(), memoria: m, clave: 'polvora_asalto')), tam: tam, letra: letra);
+        await foto(t, 'p_asalto_batalla');
         // La recortada: al entrar, a media faena, con un jefe, el trato y los dos finales.
         Recortada en(int s, int asalto, int turnos) {
           final r = Recortada(s, 2), z = Random(s);

@@ -88,32 +88,33 @@ final _primerasGrande = <(bool Function(Arena, int), String)>[
   ((a, b) => a.hay(Parte.ordago) && a.hechas >= Envite.desde, 'Si te ves ganando, canta órdago: la partida vale doble, o quien tienes enfrente se retira.'),
 ];
 
-/// Las partes del juego en los duelos: las sencillas o todas.
-int _partesDe(Memoria m) => m.numero('polvora_reglas', 0) == 1 ? Parte.todas : Parte.sencillas;
+/// Con otra persona se juega en 8 × 8, salvo que se pida el tablero pequeño. En «Partidas cortas», contra el móvil (`solo`), siempre en el pequeño.
+bool _pequeno(Memoria m, [bool solo = false]) => solo || m.numero('polvora_tablero', 0) == 1;
 
-/// Con otra persona se juega en 8 × 8, salvo que se pida el tablero pequeño.
-bool _pequeno(Memoria m) => m.numero('polvora_tablero', 0) == 1;
+/// Las reglas elegidas: 0 sencillo, 1 por batallas (si no se toca) y 2, solo en 8 × 8, sin suerte.
+int _cualesDuelo(Memoria m, [bool solo = false]) => switch (m.numero('polvora_reglas', 1)) { 2 when _pequeno(m, solo) => 0, final n => n };
 
-/// Las reglas elegidas entre dos: 0 sencillo, 1 por batallas (si no se toca) y 2, solo en 8 × 8, sin suerte.
-int _cualesDuelo(Memoria m) => switch (m.numero('polvora_reglas', 1)) { 2 when _pequeno(m) => 0, final n => n };
-
-/// La batalla que toca entre dos personas. 0 es una distinta cada vez, y pasada la última, todas a la vez.
+/// La batalla que toca. 0 es una distinta cada vez, y pasada la última, todas a la vez.
 int get _todoJunto => Batalla.values.length + 1;
-int _batallaFijaDuelo(Memoria m) => switch (m.numero('polvora_batalla_duo', 0)) { final n when _pequeno(m) && n == Batalla.guerra.index + 1 => 0, final n => n };
-Batalla? _batallaDuelo(Memoria m) => switch (_batallaFijaDuelo(m)) { 0 => Batalla.entreDos(m.numero('polvora_duos', 0), corta: _pequeno(m)), final n => Batalla.values.elementAtOrNull(n - 1) };
+String _claveBatalla(bool solo) => solo ? 'polvora_batalla_corta' : 'polvora_batalla_duo';
+String _claveCuenta(bool solo) => solo ? 'polvora_cortas' : 'polvora_duos';
+int _batallaFijaDuelo(Memoria m, [bool solo = false]) => switch (m.numero(_claveBatalla(solo), 0)) { final n when _pequeno(m, solo) && n == Batalla.guerra.index + 1 => 0, final n => n };
+Batalla? _batallaDuelo(Memoria m, [bool solo = false]) =>
+    switch (_batallaFijaDuelo(m, solo)) { 0 => Batalla.entreDos(m.numero(_claveCuenta(solo), 0), corta: _pequeno(m, solo)), final n => Batalla.values.elementAtOrNull(n - 1) };
 
-int _partesDuelo(Memoria m) {
-  final x = _batallaDuelo(m), n = _cualesDuelo(m);
-  return _pequeno(m)
-      ? Parte.junta(const [Parte.aviso]) | (n == 0 ? Parte.sencillas : x?.partesCorta ?? Parte.todas)
+int _partesDuelo(Memoria m, [bool solo = false]) {
+  final x = _batallaDuelo(m, solo), n = _cualesDuelo(m, solo);
+  // Entre dos personas, el poder se marca y espera; el móvil, en cambio, anuncia el suyo.
+  return _pequeno(m, solo)
+      ? (solo ? 0 : Parte.junta(const [Parte.aviso])) | (n == 0 ? Parte.sencillas : x?.partesCorta ?? Parte.todas)
       : Parte.junta(const [Parte.ordago, Parte.aviso]) | switch (n) { 0 => Parte.grande(0), 2 => Parte.sinSuerte, _ => x?.partes(99) ?? Parte.grande(99) };
 }
 
 /// Lo que trae la partida que empieza. La revancha trae otra batalla, salvo que se haya elegido una o se haya cambiado de tablero entretanto.
-int _reparte(Memoria m, [Partida? de]) {
-  if (de != null && de.grande == _pequeno(m)) return de.partes;
-  final x = _partesDuelo(m);
-  m.ponNumero('polvora_duos', m.numero('polvora_duos', 0) + 1);
+int _reparte(Memoria m, {Partida? de, bool solo = false}) {
+  if (de != null && de.grande == _pequeno(m, solo)) return de.partes;
+  final x = _partesDuelo(m, solo), k = _claveCuenta(solo);
+  m.ponNumero(k, m.numero(k, 0) + 1);
   return x;
 }
 
@@ -137,17 +138,17 @@ class _ReglamentoState extends State<_Reglamento> {
 
   @override
   Widget build(BuildContext context) {
-    final m = widget.m, grande = widget.tablero && !_pequeno(m), r = widget.tablero ? _cualesDuelo(m) : m.numero('polvora_reglas', 0), n = r == 2 && !grande ? 0 : r, batalla = _batallaDuelo(m);
+    final m = widget.m, solo = !widget.tablero, grande = !_pequeno(m, solo), n = _cualesDuelo(m, solo), batalla = _batallaDuelo(m, solo);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.tablero) ...[
         _Fila('tablero', const ['8 × 8', 'Pequeño'], _pequeno(m) ? 1 : 0, (i) => _pon('polvora_tablero', i)),
         const SizedBox(height: 10),
       ],
-      _Fila('reglas', ['Sencillo', widget.tablero ? 'Batalla' : 'Con todo', if (grande) 'Sin suerte'], n, (i) => _pon('polvora_reglas', i)),
+      _Fila('reglas', ['Sencillo', 'Batalla', if (grande) 'Sin suerte'], n, (i) => _pon('polvora_reglas', i)),
       const SizedBox(height: 10),
-      if (widget.tablero && n == 1)
+      if (n == 1)
         _FilaBatalla(_dibujoBatalla[batalla] ?? 'bala', 'Batalla: ${batalla?.nombre ?? 'todo a la vez'}', () async {
-          await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BatallasPantalla(memoria: m, duo: true)));
+          await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BatallasPantalla(memoria: m, duo: !solo, corta: solo)));
           if (!mounted) return;
           setState(() {});
           widget.alCambiar?.call();
@@ -155,7 +156,7 @@ class _ReglamentoState extends State<_Reglamento> {
       Text(
         grande
             ? (n == 2 ? sinSuerteTexto : n == 0 ? 'Ajedrez con barreras, cartas de guerra y órdago. Gana quien se come al rey.' : batalla == null ? 'Todas las reglas juntas. Gana quien se come al rey.' : 'Una sola cosa especial por partida. Gana quien se come al rey.')
-            : widget.tablero && n == 1 && batalla != null
+            : n == 1 && batalla != null
             ? 'Una sola cosa especial por partida. Gana quien se lleve dos rondas.'
             : (n == 0 ? 'Piezas, cuchillos, barriles y armas. Gana quien se lleve dos rondas.' : 'Además: almas, poderes, forja, máquina, leyes, subasta y tienda. A tres rondas.'),
         style: tx(16, color: cian),
@@ -503,7 +504,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     _posibles = p.arena.jugadas;
     final b = p.arena.turno;
     _jaque = p.grande && _mio(b) && p.arena.jaque(b);
-    _avisos = !_mio(b) ? {} : p.grande ? {...({...p.arena.colgadas(b), ...p.arena.deRebote(b)}..remove(p.arena.reyDe(b))), if (_jaque) p.arena.reyDe(b)} : {...p.arena.amenazadas(b), if (p.arena.hay(Parte.aviso)) ...p.arena.deRebote(b)};
+    _avisos = !_mio(b) ? {} : p.grande ? {...({...p.arena.colgadas(b), ...p.arena.deRebote(b)}..remove(p.arena.reyDe(b))), if (_jaque) p.arena.reyDe(b)} : {...p.arena.amenazadas(b), if (p.combate == null) ...p.arena.deRebote(b)};
     _apurados = _mio(b) && p.grande ? (p.arena.colgadas(1 - b)..remove(p.arena.reyDe(1 - b))) : {};
     if (!p.persona(p.arena.turno)) {
       unawaited(_app());
@@ -522,6 +523,8 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       if (p.arena.hechas == 0) _pista = x.que.texto;
       return;
     }
+    // Si va a salir un poder, eso es lo que hay que leer: la pista, otro turno.
+    if (p.arena.amago) return;
     // Al empezar a medias, lo que importa es el botón de las ideas.
     if (_socia != null && p.arena.hechas == 0) return;
     if (p.tropas?[1] case final x? when p.arena.hechas == 0 && _solo) {
@@ -707,7 +710,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       _socia?.hecha(m);
     }
     _guarda();
-    if ((p.grande || red != null) && !cara) _porque = _mio(quien) || m == pasar ? null : porQue(antes, m, p.estilo);
+    if (p.combate == null && !cara) _porque = _mio(quien) || m == pasar ? null : porQue(antes, m, p.estilo);
     setState(() {
       ocupada = true;
       sel = null;
@@ -752,7 +755,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   Future<void> _siguiente() async {
     final q = _solo
         ? await siguienteGrande(context, widget.memoria)
-        : _socia != null ? partidaCentauro(widget.memoria) : p.grande ? (Partida.grande(personas: 2, partes: _reparte(widget.memoria, p))..marcador = _cuentaDeHoy(p)) : p.duelo ? Partida.duelo(personas: p.personas, nivel: p.nivel, partes: p.personas == 2 ? _reparte(widget.memoria, p) : p.partes) : Partida.asalto(nivel: p.nivel);
+        : _socia != null ? partidaCentauro(widget.memoria) : p.grande ? (Partida.grande(personas: 2, partes: _reparte(widget.memoria, de: p))..marcador = _cuentaDeHoy(p)) : p.duelo ? Partida.duelo(personas: p.personas, nivel: p.nivel, partes: _reparte(widget.memoria, de: p, solo: p.personas == 1)) : Partida.asalto(nivel: p.nivel);
     if (q == null || !mounted) return;
     unawaited(Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => PolvoraJuego(partida: q, memoria: widget.memoria, clave: widget.clave))));
   }
@@ -1196,7 +1199,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     final i = sel ?? _mirada, a = p.arena;
     if (i == null) {
       if (_forja != null || _palanca || _tapia || _ataque != null || !_mio(a.turno)) return '';
-      if (p.personas == 2 && a.hechas < 2 && a.hay(Parte.aviso)) return switch (Batalla.de(p.partes)) { final x? => 'Batalla: ${x.nombre}', _ => '' };
+      if (a.hechas < 2 && (p.personas == 2 ? a.hay(Parte.aviso) : !p.grande)) return switch (p.batalla) { final x? => 'Batalla: ${x.nombre}', _ => '' };
       if (a.hechas == 0) return _socia != null ? 'Si dudas, pide ideas: tú decides' : p.estilo == null ? '' : 'El móvil: ${p.estilo!.texto.toLowerCase()}';
       if (a.amago) return 'Su ${fichaDe(a.tab[a.quienApunta]).nombre.toLowerCase()} va a soltar su poder en lo rojo';
       return switch (_porque) { final t? => '${_nombre(1 - a.turno)}: ${t[0].toLowerCase()}${t.substring(1)}', _ => '' };
@@ -1218,7 +1221,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   Widget build(BuildContext context) {
     final d = red, titulo = d != null
         ? (d.corta ? (yo == 0 ? 'Esperando a ${d.rival}…' : 'Se ha cortado. Volviendo…') : 'Tú ${p.victorias[yo]} · ${p.victorias[1 - yo]} ${d.rival}')
-        : p.combate != null ? p.combate!.nombre : p.grande ? '${_socia != null ? 'Rival de nivel ${nivelDe(p.tino)}' : p.personas == 1 ? 'Nivel ${nivelDe(p.tino)}' : p.marcador.any((x) => x > 0) ? 'Cara a cara · ${p.marcador[0]} a ${p.marcador[1]}' : 'Cara a cara'}${p.enJuego > 1 ? ' · vale doble' : ''}' : (p.duelo ? 'Duelo · ${p.victorias[0]} a ${p.victorias[1]}' : '${p.zona} · ${p.ronda + 1} de ${tableros.length}');
+        : p.combate != null ? p.combate!.nombre : p.grande ? '${_socia != null ? 'Rival de nivel ${nivelDe(p.tino)}' : p.personas == 1 ? 'Nivel ${nivelDe(p.tino)}' : p.marcador.any((x) => x > 0) ? 'Cara a cara · ${p.marcador[0]} a ${p.marcador[1]}' : 'Cara a cara'}${p.enJuego > 1 ? ' · vale doble' : ''}' : (p.duelo ? 'Duelo · ${p.victorias[0]} a ${p.victorias[1]}' : 'Asalto · ${p.ronda + 1}/${tableros.length}');
     final charla = d == null ? null : IconButton(key: const ValueKey('charla'), tooltip: 'Decir algo', onPressed: () => _frases(context, d), icon: const Dibujo('charla', 24));
     if (p.fase == Fase.subasta) {
       return _Marco(titulo: titulo, lugar: p.lugar, extra: charla, child: _Subasta(key: ValueKey('subasta${p.ronda}_${p.arena.hechas}'), p: p, nombre: _nombre, haz: _haz, red: d, sellado: _sellado, suSobre: _suSobre, sigue: () => setState(_entra)));
@@ -1268,7 +1271,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     return _Marco(
       titulo: titulo,
       lugar: p.lugar,
-      partes: p.partes,
+      partes: p.partesTablero,
       antes: [
         if (_solo && p.fase == Fase.juega && a.ganador == null) _QueHago(_consejosQuedan, _pideConsejo),
         if (_socia != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Tu rival juega mejor que tú, pero no estás a solas. Toca «Ideas» y la máquina te enseña tres jugadas: una es la mejor, y no dice cuál. Decides tú.', style: tx(18, color: cian))),

@@ -111,6 +111,8 @@ void main() {
           for (final b in [0, 1]) {
             final x = a.copia()..turno = 1 - b..ciega = true;
             final cae = a.reyDe(b) >= 0 && x.jugadas.any((m) {
+              // El móvil solo puede soltar el poder que ha anunciado.
+              if (b == 0 && esPoder(m) && (m.$1 - poder, m.$2) != (a.quienApunta, a.blanco)) return false;
               final y = x.juega(m);
               return !esTirada(m) && y.ganador == 1 - b && y.reyDe(b) < 0;
             });
@@ -119,6 +121,7 @@ void main() {
           }
           final l = a.jugadas;
           a = a.juega(l[azar.nextInt(l.length)]);
+          if (a.turno == 0) a.preparaPoder(1);
         }
       }
       expect(avisos, greaterThan(20));

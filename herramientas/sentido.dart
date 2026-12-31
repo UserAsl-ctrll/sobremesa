@@ -5,12 +5,13 @@
 /// dart run herramientas/sentido.dart 11 12         # nivel (0 a 12) y partidas
 /// dart run herramientas/sentido.dart 11 12 suerte  # lo mismo, sin suerte; o el nombre de una batalla, o «todo» a la vez
 /// dart run herramientas/sentido.dart 6 12 animas amigo  # entre dos personas; con «corto», una ronda en el tablero pequeño
+/// dart run herramientas/sentido.dart 6 12 animas contra  # el pequeño contra el móvil; o «asalto», un tablero de cada
 import 'dart:math';
 
 import 'package:sobremesa/polvora_reglas.dart';
 
 void main(List<String> x) {
-  final tino = double.parse(x.elementAtOrNull(0) ?? '11'), cuantas = int.parse(x.elementAtOrNull(1) ?? '12'), que = x.elementAtOrNull(2) ?? '', corto = x.contains('corto'), amigo = corto || x.contains('amigo'), antes = x.contains('antes');
+  final tino = double.parse(x.elementAtOrNull(0) ?? '11'), cuantas = int.parse(x.elementAtOrNull(1) ?? '12'), que = x.elementAtOrNull(2) ?? '', contra = x.contains('contra'), asalto = x.contains('asalto'), corto = x.contains('corto'), amigo = corto || x.contains('amigo'), antes = x.contains('antes');
   final de = <String, int>{}, como = <String, int>{};
   var mias = 0, avisos = 0, turnos = 0, muertes = 0, ciegas = 0, dobles = 0, caidas2 = 0, sucesos = 0, solas = 0, largo = 0, turnosRaros = 0;
   final gana = [0, 0], reloj = Stopwatch()..start();
@@ -18,7 +19,12 @@ void main(List<String> x) {
   for (var s = 0; s < cuantas && reloj.elapsed.inSeconds < 45; s++) {
     hechas++;
     final aviso = amigo && !antes ? Parte.junta(const [Parte.aviso]) : 0;
-    final p = corto ? (Partida.duelo(personas: 2, semilla: 100 + s, partes: aviso | (que == 'todo' ? Parte.todas : Batalla.values.byName(que).partesCorta))..listo()..listo()) : Partida.grande(personas: amigo ? 2 : 1, tino: tino, semilla: 100 + s, partes: aviso | switch (que) { 'suerte' => Parte.sinSuerte, 'todo' => Parte.grande(99), '' => Batalla.values[s % 5].partes(99), _ => Batalla.values.byName(que).partes(99) }), z = Random(s);
+    final p = asalto
+        ? ((Partida.asalto(nivel: 2, semilla: 100 + s)
+            ..ronda = s % 9
+            ..prepara())
+          ..listo())
+        : contra ? (Partida.duelo(personas: 1, nivel: 2, semilla: 100 + s, partes: que == 'todo' ? Parte.todas : Batalla.values.byName(que).partesCorta)..listo()) : corto ? (Partida.duelo(personas: 2, semilla: 100 + s, partes: aviso | (que == 'todo' ? Parte.todas : Batalla.values.byName(que).partesCorta))..listo()..listo()) : Partida.grande(personas: amigo ? 2 : 1, tino: tino, semilla: 100 + s, partes: aviso | switch (que) { 'suerte' => Parte.sinSuerte, 'todo' => Parte.grande(99), '' => Batalla.values[s % 5].partes(99), _ => Batalla.values.byName(que).partes(99) }), z = Random(s);
     for (var n = 0; n < 180 && p.arena.ganador == null && reloj.elapsed.inSeconds < 45; n++) {
       final a = p.arena, yo = a.turno;
       if (a.salida[yo].isNotEmpty) {
@@ -27,7 +33,7 @@ void main(List<String> x) {
       }
       final suya = a.copia()..preparaPoder(yo);
       // El móvil no sabe esperar a un poder con aviso: entre dos, lo suelta una de cada dos veces que puede.
-      final m = amigo && suya.apunta >= 0 && a.apunta != suya.apunta && z.nextBool() ? (poder + suya.quienApunta, suya.blanco) : piensa(a, Cabeza.grande(tino, yo == 0 || amigo ? null : Estilo.values[s % 3]), z), ev = <Evento>[], b = a.juega(m, ev);
+      final m = amigo && suya.apunta >= 0 && a.apunta != suya.apunta && z.nextBool() ? (poder + suya.quienApunta, suya.blanco) : piensa(a, contra || asalto ? cabezas[2] : Cabeza.grande(tino, yo == 0 || amigo ? null : Estilo.values[s % 3]), z), ev = <Evento>[], b = a.juega(m, ev);
       final tipo = m == pasar ? 'pasar' : esMuro(m) ? 'barrera' : esPoder(m) ? 'poder' : esForja(m) ? 'forja' : esTirada(m) ? 'máquina' : esGuerra(m) ? 'carta de guerra' : esEscoge(m) ? 'elige' : m.$1 < 0 ? 'refuerzo' : 'pieza';
       como[tipo] = (como[tipo] ?? 0) + 1;
       // Lo que el jugador contrario veía en peligro antes de esta jugada.
@@ -62,7 +68,8 @@ void main(List<String> x) {
       sucesos += ev.length;
       if (b.turno == yo && b.ganador == null) dobles++;
       turnos++;
-      if (!amigo && yo == 1 && b.turno == 0) b.preparaPoder(1);
+      if (!amigo && !antes && yo == 1 && b.turno == 0) b.preparaPoder(1);
+      if (antes && !amigo) b.apunta = -1;
       p.arena = b;
     }
     largo += p.arena.hechas;

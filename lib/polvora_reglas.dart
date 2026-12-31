@@ -2042,7 +2042,7 @@ List<(double, Jugada)> valora(Arena a, Cabeza c, Random z) {
   a = a.copia()..ciega = true;
   // Barreras, solo las que tapan algo: las demás son perder el turno.
   final tapan = a.muros[a.turno] > 0 ? a._murosUtiles().toSet() : const <int>{};
-  final l = _Busca.ordena(a, [for (final m in a.jugadas) if (m.$1 < guerra && !(c.estilo != null && esPoder(m) && !a._anunciado(m)) && (!esMuro(m) || tapan.contains(m.$2))) m, ...a._utiles(breve: false)]..shuffle(z));
+  final l = _Busca.ordena(a, [for (final m in a.jugadas) if (m.$1 < guerra && !((c.estilo != null || a.turno == 1 && a.apunta != -1 && !a.hay(Parte.aviso)) && esPoder(m) && !a._anunciado(m)) && (!esMuro(m) || tapan.contains(m.$2))) m, ...a._utiles(breve: false)]..shuffle(z));
   if (l.isEmpty) return [(0, pasar)];
   if (l.length == 1) return [(0, l.first)];
   final b = _Busca(c.nodos, c.estilo, a.turno);
@@ -2566,7 +2566,7 @@ class Partida {
         arena.tab[z] = q | f.id << 15;
       }
     }
-    if (estilo != null && yo == 1 && arena.turno == 0) arena.preparaPoder(1);
+    if (yo == 1 && arena.turno == 0) _avisaPoder();
     autor?.bajas += n;
     if (yo == 0) {
       marcas.turnos++;
@@ -2628,6 +2628,19 @@ class Partida {
     return zona == 0 ? c : Cabeza(c.nombre, zona == 2 && nivel > 0 ? s.hondo : c.hondo, zona == 2 ? s.nodos : c.nodos, c.descuido - (c.descuido - s.descuido) * zona / 2);
   }
 
+  /// Contra el móvil, su poder se anuncia un turno antes. La aventura y las misiones van a su manera.
+  void _avisaPoder() {
+    if (personas != 1 || combate != null) return;
+    // Si empieza él, no ha podido avisar: en ese turno no lo suelta.
+    arena.turno == 0 ? arena.preparaPoder(1) : arena.apunta = -2;
+  }
+
+  /// La batalla de este tablero. En el asalto, cada uno trae la suya; el del jefe, además, lo que él necesite.
+  Batalla? get batalla => duelo ? Batalla.de(partes) : combate == null ? Batalla.entreDos(semilla + ronda, corta: true) : null;
+  int get partesTablero => duelo || combate != null
+      ? partes
+      : batalla!.partesCorta | (esJefe ? Parte.junta([if (jefe.barriles > 0) Parte.barriles, for (final c in jefe.cartuchos) ?c.pide]) : 0);
+
   void prepara() {
     final z = _z;
     marcas = Marcas();
@@ -2641,7 +2654,7 @@ class Partida {
       return;
     }
     lugar = duelo ? (ronda + semilla) % 3 : ronda ~/ 3;
-    destino = destinoAl(z, ronda == 0 ? null : destino.ley, grande, grande || sencilla && hayParte(partes, Parte.leyes) ? partes : null);
+    destino = destinoAl(z, ronda == 0 ? null : destino.ley, grande, grande || !duelo || sencilla && hayParte(partes, Parte.leyes) ? partesTablero : null);
     if (grande) {
       // Quien empieza eres tú; entre dos personas, a suertes.
       final falta = switch (destino.terreno) { Terreno.polvorin => !hayParte(partes, Parte.barriles), Terreno.feria => !hayParte(partes, Parte.cosas), _ => false };
@@ -2656,9 +2669,10 @@ class Partida {
           ..mano = [for (final b in [0, 1]) persona(b) ? [] : [l.first]];
       }
       fase = Fase.juega;
+      _avisaPoder();
       return;
     }
-    if (sencilla) destino = (terreno: destino.terreno == Terreno.polvorin && !hayParte(partes, Parte.barriles) ? Terreno.trinchera : destino.terreno, refuerzo: destino.refuerzo, ley: hayParte(partes, Parte.leyes) ? destino.ley : null);
+    if (sencilla || !duelo) destino = (terreno: destino.terreno == Terreno.polvorin && !hayParte(partesTablero, Parte.barriles) ? Terreno.trinchera : destino.terreno, refuerzo: destino.refuerzo, ley: hayParte(partesTablero, Parte.leyes) ? destino.ley : null);
     caminos += log(Terreno.values.length * Ficha.values.length * (Ley.values.length - 1)) / ln10;
     _apunta(semilla + ronda);
     if (duelo) {
@@ -2668,7 +2682,7 @@ class Partida {
       final e = esJefe ? [...jefe.ejercito] : _rival(z, puntos + extraRival[nivel]);
       if (esJefe && nivel == 3) e.add(_c);
       cartuchos[1] = esJefe ? [...jefe.cartuchos] : (nivel >= 2 && ronda > 2 ? [Cartucho.values.where((c) => sirve(c, e) && c != Cartucho.ultimo).elementAt(z.nextInt(7))] : []);
-      arena = monta(w, h, [ejercitos[0], anonimos(e)], [reservas[0], const []], [for (final l in cartuchos) mascara(l)], esJefe ? jefe.barriles : barriles, z, tren: lugar == 2, destino: destino, paraLosDos: false);
+      arena = monta(w, h, [ejercitos[0], anonimos(e)], [reservas[0], const []], [for (final l in cartuchos) mascara(l)], max(batalla == Batalla.polvorin ? 2 : 0, esJefe ? jefe.barriles : barriles), z, tren: lugar == 2, destino: destino, paraLosDos: false, partes: partesTablero);
       final hay = arena.tab.contains(barril);
       reto = ([for (final r in Reto.asalto) if (hay || r != Reto.barril) r]..shuffle(z)).first;
     }
@@ -2680,7 +2694,7 @@ class Partida {
   /// El nivel de la app para la próxima. Baja más de lo que sube, así que se queda donde ganas unas seis de cada diez. Tras un paseo se mueve más.
   static double ajusta(double tino, bool ganas, int jugadas) => (tino + (ganas ? .8 : -1.2) * (jugadas < 40 ? 1.5 : 1)).clamp(0, 12);
 
-  static const extraRival = [-3, -5, -4, -3];
+  static const extraRival = [-2, -2, -1, -2];
   int _ultimo = 0, _colocados = 0;
 
   /// Ejército al azar que suma unos puntos, siempre con al menos dos peones.
@@ -2716,6 +2730,7 @@ class Partida {
       quien = 1 - quien;
     } else {
       fase = Fase.juega;
+      _avisaPoder();
     }
   }
 

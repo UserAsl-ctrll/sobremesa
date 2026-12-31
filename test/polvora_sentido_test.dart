@@ -159,6 +159,47 @@ void main() {
     expect([todo.sencilla, todo.rondasDuelo], [false, 3]);
   });
 
+  test('partidas cortas: cada tablero del asalto trae lo suyo, y el móvil solo suelta el poder que ha anunciado', () {
+    var sueltos = 0;
+    final vistas = <Batalla>{};
+    void juega(Partida p, Random z) {
+      while (p.arena.ganador == null) {
+        final a = p.arena, m = a.turno == 1 ? piensa(a, p.cabeza, z) : piensa(a, cabezas[2], z);
+        if (a.turno == 1 && esPoder(m)) {
+          sueltos++;
+          expect((m.$1 - poder, m.$2), (a.quienApunta, a.blanco));
+        }
+        expect(porQue(a, m), isNotEmpty);
+        p.aplica(m);
+      }
+    }
+
+    for (var s = 0; s < 4; s++) {
+      final p = Partida.asalto(nivel: 0, semilla: s), z = Random(s);
+      while (p.fase != Fase.fin) {
+        final b = p.batalla!;
+        vistas.add(b);
+        expect(p.arena.partes, p.partesTablero);
+        expect(p.destino.ley == null, b != Batalla.ley);
+        if (b == Batalla.polvorin) expect(p.arena.tab, contains(barril));
+        if (!p.esJefe) expect(p.partesTablero, b.partesCorta);
+        p.listo();
+        juega(p, z);
+        p.cierra();
+        if (p.fase != Fase.tienda) continue;
+        p.compraSola(z);
+        p.sigue();
+      }
+    }
+    expect(vistas, {Batalla.polvorin, Batalla.animas, Batalla.fragua, Batalla.ley});
+    for (var s = 0; s < 14; s++) {
+      final p = Partida.duelo(personas: 1, nivel: 1, semilla: s, partes: Batalla.animas.partesCorta), z = Random(s);
+      p.listo();
+      juega(p, z);
+    }
+    expect(sueltos, greaterThan(3));
+  });
+
   testWidgets('con tu amigo, una batalla cada vez, también en la revancha', (t) async {
     SharedPreferences.setMockInitialValues({'polvora_escuela': 1});
     final m = Memoria(await SharedPreferences.getInstance());

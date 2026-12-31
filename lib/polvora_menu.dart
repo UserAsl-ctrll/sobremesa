@@ -76,14 +76,17 @@ const _dibujoBatalla = {Batalla.polvorin: 'barril', Batalla.guerra: 'guerra_aere
 
 /// Elegir la batalla. Al tocar una se queda puesta y se vuelve.
 class BatallasPantalla extends StatelessWidget {
-  const BatallasPantalla({super.key, required this.memoria, this.duo = false});
+  const BatallasPantalla({super.key, required this.memoria, this.duo = false, this.corta = false});
   final Memoria memoria;
 
   /// Entre dos personas están todas abiertas, y se pueden jugar juntas.
   final bool duo;
+
+  /// Las del tablero pequeño contra el móvil.
+  final bool corta;
   @override
   Widget build(BuildContext context) {
-    final clave0 = duo ? 'polvora_batalla_duo' : 'polvora_batalla', fija = duo ? _batallaFijaDuelo(memoria) : memoria.numero(clave0, 0), corta = duo && _pequeno(memoria);
+    final otra = duo || corta, clave0 = otra ? _claveBatalla(corta) : 'polvora_batalla', fija = otra ? _batallaFijaDuelo(memoria, corta) : memoria.numero(clave0, 0), chico = otra && _pequeno(memoria, corta);
     Widget una(String clave, int n, String dibujo, String t, String que) => Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Semantics(
@@ -113,8 +116,8 @@ class BatallasPantalla extends StatelessWidget {
       child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
         Text('Cada partida trae una sola cosa especial.', textAlign: TextAlign.center, style: tx(17)),
         una('toca', 0, 'cartas', 'La que toque', 'Una distinta cada partida.'),
-        for (final x in corta ? Batalla.cortas : Batalla.abiertas(duo ? 99 : memoria.numero('polvora_grandes', 0))) una(x.name, x.index + 1, _dibujoBatalla[x]!, x.nombre, '${x.texto}.'),
-        if (duo) una('todo', _todoJunto, 'bala', 'Todo a la vez', corta ? 'Todas juntas, con subasta y tienda, a tres rondas.' : 'Todas juntas. Es un caos: para quien ya se las sepa.'),
+        for (final x in chico ? Batalla.cortas : Batalla.abiertas(duo ? 99 : memoria.numero('polvora_grandes', 0))) una(x.name, x.index + 1, _dibujoBatalla[x]!, x.nombre, '${x.texto}.'),
+        if (otra) una('todo', _todoJunto, 'bala', 'Todo a la vez', chico ? 'Todas juntas, con subasta y tienda, a tres rondas.' : 'Todas juntas. Es un caos: para quien ya se las sepa.'),
       ]),
     );
   }
@@ -738,9 +741,9 @@ class _DuelosPantallaState extends State<DuelosPantalla> with _Duelista {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _Modo('contra', 'Duelo', 'Las mismas armas para los dos', const [('dama', 1)], () => _abre('polvora_contra', () => Partida.duelo(personas: 1, nivel: nivel, partes: _partesDe(m)))),
+          _Modo('contra', 'Duelo', 'Las mismas armas para los dos', const [('dama', 1)], () => _abre('polvora_contra', () => Partida.duelo(personas: 1, nivel: nivel, partes: _reparte(m, solo: true)))),
           const SizedBox(height: 12),
-          _Modo('asalto', 'Asalto', mejor == 0 ? 'Nueve tableros, con todas las reglas' : (mejor >= tableros.length ? '¡Completado en ${dificultades[nivel].toLowerCase()}!' : 'Tu récord: $mejor de ${tableros.length}'), const [('barril', 0)], () => _abre('polvora_asalto', () => Partida.asalto(nivel: nivel))),
+          _Modo('asalto', 'Asalto', mejor == 0 ? 'Nueve tableros, cada uno con su batalla' : (mejor >= tableros.length ? '¡Completado en ${dificultades[nivel].toLowerCase()}!' : 'Tu récord: $mejor de ${tableros.length}'), const [('barril', 0)], () => _abre('polvora_asalto', () => Partida.asalto(nivel: nivel))),
           Padding(padding: const EdgeInsets.only(top: 28, bottom: 10), child: Text('Cómo juega la app', style: tx(20, color: oro))),
           _Fila('nivel', dificultades, nivel, (i) {
             m.ponNumero('polvora_nivel', i);

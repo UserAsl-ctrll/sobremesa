@@ -101,7 +101,7 @@ const _piezas = ['peón', 'caballo', 'alfil', 'torre', 'dama', 'rey'];
 /// Con `rival`, contado por quien la sufre.
 String queGana(Arena a, Jugada m, {bool rival = false}) {
   final yo = a.turno, n = (a.copia()..ciega = true).juega(m), mia = rival ? 'su' : 'tu', suya = rival ? 'tu' : 'su';
-  if (n.ganador == yo) return rival ? 'Come tu rey' : 'Se acaba la partida';
+  if (n.ganador == yo) return rival ? (a.reyDe(1 - yo) < 0 || !a.grande ? 'Acaba con los tuyos' : 'Come tu rey') : 'Se acaba la partida';
   if (m == pasar) return 'Pasa';
   final apuro = a.jaque(yo);
   if (esMuro(m)) return apuro && !n.jaque(yo) ? 'Tapa a $mia rey' : 'Levanta una barrera';

@@ -83,7 +83,7 @@ class _DueloEntradaState extends State<DueloEntrada> {
         m.guarda(DueloEntrada.clave, null);
       }
     }
-    final d = DueloAbierto(Yo.de(m, _nombre.text), sigue: p, reparte: (x) => _reparte(m, x), alGuardar: (x) => m.guarda(DueloEntrada.clave, x));
+    final d = DueloAbierto(Yo.de(m, _nombre.text), sigue: p, reparte: (x) => _reparte(m, de: x), alGuardar: (x) => m.guarda(DueloEntrada.clave, x));
     if (!mounted) return d.dispose();
     setState(() {
       _abriendo = true;
