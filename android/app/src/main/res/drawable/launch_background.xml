@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Lo que se ve mientras arranca. Desde Android 12 lo pone el móvil, con el icono. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
+    <item android:drawable="@color/noche" />
     <item>
         <bitmap android:gravity="center" android:src="@mipmap/arranque" />
     </item>

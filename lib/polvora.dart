@@ -88,11 +88,15 @@ final _primerasGrande = <(bool Function(Arena, int), String)>[
 ];
 
 /// Las partes del juego en los duelos: las sencillas o todas.
-int _partesDe(Memoria m) => m.numero('polvora_reglas', 0) == 0 ? Parte.sencillas : Parte.todas;
+int _partesDe(Memoria m) => m.numero('polvora_reglas', 0) == 1 ? Parte.todas : Parte.sencillas;
 
 /// Con otra persona se juega en 8 × 8, salvo que se pida el tablero pequeño.
 bool _pequeno(Memoria m) => m.numero('polvora_tablero', 0) == 1;
-int _partesDuelo(Memoria m) => _pequeno(m) ? _partesDe(m) : Parte.grande(m.numero('polvora_reglas', 0) == 0 ? 0 : Parte.estrenos.length) | Parte.junta(const [Parte.ordago]);
+int _partesDuelo(Memoria m) => _pequeno(m)
+    ? _partesDe(m)
+    : m.numero('polvora_reglas', 0) == 2
+        ? Parte.sinSuerte
+        : Parte.grande(m.numero('polvora_reglas', 0) == 0 ? 0 : Parte.estrenos.length) | Parte.junta(const [Parte.ordago]);
 
 /// Elegir entre jugar sencillo o con todo y, entre dos, en qué tablero.
 class _Reglamento extends StatefulWidget {
@@ -106,23 +110,25 @@ class _Reglamento extends StatefulWidget {
 
 class _ReglamentoState extends State<_Reglamento> {
   void _pon(String k, int i) {
-    setState(() => widget.m.ponNumero(k, i));
+    setState(() {
+      widget.m.ponNumero(k, i);
+    });
     widget.alCambiar?.call();
   }
 
   @override
   Widget build(BuildContext context) {
-    final m = widget.m, n = m.numero('polvora_reglas', 0), grande = widget.tablero && !_pequeno(m);
+    final m = widget.m, grande = widget.tablero && !_pequeno(m), r = m.numero('polvora_reglas', 0), n = r == 2 && !grande ? 0 : r;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.tablero) ...[
         _Fila('tablero', const ['8 × 8', 'Pequeño'], _pequeno(m) ? 1 : 0, (i) => _pon('polvora_tablero', i)),
         const SizedBox(height: 10),
       ],
-      _Fila('reglas', const ['Sencillo', 'Con todo'], n, (i) => _pon('polvora_reglas', i)),
+      _Fila('reglas', ['Sencillo', 'Con todo', if (grande) 'Sin suerte'], n, (i) => _pon('polvora_reglas', i)),
       const SizedBox(height: 10),
       Text(
         grande
-            ? (n == 0 ? 'Ajedrez con barreras, cartas de guerra y órdago. Gana quien se come al rey.' : 'Además: barriles, almas, poderes, máquina, forja y leyes. Gana quien se come al rey.')
+            ? (n == 2 ? sinSuerteTexto : n == 0 ? 'Ajedrez con barreras, cartas de guerra y órdago. Gana quien se come al rey.' : 'Además: barriles, almas, poderes, máquina, forja y leyes. Gana quien se come al rey.')
             : (n == 0 ? 'Piezas, cuchillos, barriles y armas. Gana quien se lleve dos rondas.' : 'Además: almas, poderes, forja, máquina, leyes, subasta y tienda. A tres rondas.'),
         style: tx(16, color: cian),
       ),

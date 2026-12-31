@@ -18,6 +18,7 @@ Lleva cada pieza con el dedo y nota cada golpe en la mano. ¿Perdiste? El juego 
 
 - ¿No sabes ajedrez? Te enseña desde cero, en ocho jugadas y sin perder
 - ¿No sabes qué hacer? Pregúntale: te señala una buena jugada, tres veces por partida
+- ¿Vienes del ajedrez y odias la suerte? Juega «Sin suerte»: el mismo tablero para los dos y ni una tirada de dados
 - Cartas que se emparejan entre sí, y un rival que contesta a lo que eliges
 - Partidas de cinco minutos o de toda una tarde
 - Sin anuncios y sin cuentas: tu progreso se queda en tu móvil. Solo hace falta internet para jugar con alguien que está lejos

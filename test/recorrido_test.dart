@@ -71,6 +71,9 @@ void main() {
         await t.pumpAndSettle();
         await toca(t, 'nivel_movil');
         await foto(t, 'p_nivel');
+        await toca(t, 'suerte1');
+        await foto(t, 'p_sin_suerte');
+        await toca(t, 'suerte0');
         await toca(t, 'entendido');
         servidorSalas = 'wss://ejemplo.invalid';
         addTearDown(() => servidorSalas = '');
@@ -83,6 +86,9 @@ void main() {
         await t.pumpAndSettle();
         await toca(t, 'alguien');
         await foto(t, 'p_alguien');
+        await toca(t, 'reglas2');
+        await foto(t, 'p_alguien_sin_suerte');
+        await toca(t, 'reglas0');
         Navigator.of(t.element(clave('duo'))).pop();
         await t.pumpAndSettle();
         await toca(t, 'mas');

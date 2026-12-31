@@ -265,6 +265,9 @@ enum Parte {
   /// El tablero grande se abre de partida en partida: de salida, manzanas y armas, y luego cada una estrena una cosa.
   static const estrenos = [cosas, arsenal, armas, barriles, almas, ordago, poderes, maquina, forja, leyes];
   static int grande(int partidas) => junta([rey, muros, suelo, ...estrenos.take(partidas + 2)]);
+
+  /// Sin suerte: lo que depende solo de lo que se juega. Nada sale de un dado una vez puesto el tablero, que es igual para los dos.
+  static final sinSuerte = junta(const [rey, muros, suelo, armas, barriles, almas, poderes]);
 }
 
 /// Lo que decide la máquina antes de cada ronda. Es igual para los dos bandos.

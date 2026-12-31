@@ -10,8 +10,9 @@ void ponTino(Memoria m, double t) => m.ponNumero('polvora_tino', (t * 10).round(
 int nivelDe(double tino) => 1 + tino.round().clamp(0, 11);
 
 /// La siguiente partida contra el móvil. Cada una abre una parte más del juego.
-Partida partidaGrande(Memoria m) =>
-    Partida.grande(personas: 1, tino: tinoDe(m), partes: _partesGrande(m), cartas: [cartasDe(m), suyasDe(m)], tropas: hayTropas(m) ? [tropaDe(m), tropaRival(Random(), suyasDe(m))] : null);
+Partida partidaGrande(Memoria m) => sinSuerte(m)
+    ? Partida.grande(personas: 1, tino: tinoDe(m), partes: Parte.sinSuerte)
+    : Partida.grande(personas: 1, tino: tinoDe(m), partes: _partesGrande(m), cartas: [cartasDe(m), suyasDe(m)], tropas: hayTropas(m) ? [tropaDe(m), tropaRival(Random(), suyasDe(m))] : null);
 
 /// Los ejércitos distintos se abren tras tres partidas: antes ya hay bastante que aprender. El del móvil lo elige `tropaRival`.
 const tropasDesde = 3;
@@ -67,6 +68,10 @@ class TropasPantalla extends StatelessWidget {
 }
 int _partesGrande(Memoria m) => Parte.grande(m.numero('polvora_grandes', 0));
 
+/// Para quien viene del ajedrez: ni dados, ni cartas de racha, ni ejércitos distintos.
+const sinSuerteTexto = 'Nada sale al azar: el tablero es igual para los dos, y lo que pasa depende de lo que juguéis.';
+bool sinSuerte(Memoria m) => m.numero('polvora_sin_suerte', 0) == 1;
+
 // La racha: con cada victoria seguida contra el móvil se elige entre tres tratos: una carta para ti y otra para él. Al perder, se van todas.
 
 int rachaDe(Memoria m) => m.numero('polvora_racha', 0);
@@ -94,7 +99,7 @@ void _apuntaRacha(Memoria m, Partida p) {
 
 /// La siguiente contra el móvil. Si hay trato que elegir, primero eso; si se echa atrás, nada.
 Future<Partida?> siguienteGrande(BuildContext context, Memoria m) async {
-  if (tocaCarta(m) && await Navigator.push(context, MaterialPageRoute<bool>(builder: (_) => CartasPantalla(memoria: m))) != true) return null;
+  if (!sinSuerte(m) && tocaCarta(m) && await Navigator.push(context, MaterialPageRoute<bool>(builder: (_) => CartasPantalla(memoria: m))) != true) return null;
   return partidaGrande(m);
 }
 
@@ -198,6 +203,8 @@ class _CartasPantallaState extends State<CartasPantalla> {
   final antes = tinoDe(m), gana = p.arena.ganador == 0, k = gana ? 'polvora_gv' : 'polvora_gd';
   ponTino(m, Partida.ajusta(antes, gana, p.arena.hechas));
   m.ponNumero(k, m.numero(k, 0) + p.enJuego);
+  // Sin suerte no hay racha ni estrenos: lo de las otras partidas se queda como estaba.
+  if (p.partes == Parte.sinSuerte) return (nivelDe(antes), nivelDe(tinoDe(m)));
   _apuntaRacha(m, p);
   if (p.arena.ganador != null) m.ponNumero('polvora_grandes', m.numero('polvora_grandes', 0) + 1);
   return (nivelDe(antes), nivelDe(tinoDe(m)));
@@ -210,7 +217,7 @@ bool cuentaDejarla(Partida p) => p.grande && !esCentauro(p) && p.personas == 1 &
 /// Lo que se estrena en la siguiente partida, si se estrena algo.
 Parte? estrenoDe(Memoria m) {
   final n = m.numero('polvora_grandes', 0);
-  return n == 0 ? null : Parte.estrenos.elementAtOrNull(n + 1);
+  return n == 0 || sinSuerte(m) ? null : Parte.estrenos.elementAtOrNull(n + 1);
 }
 
 class PolvoraPantalla extends StatefulWidget {
@@ -301,20 +308,27 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               Text('El nivel del móvil', style: tx(26, color: oro)),
               const SizedBox(height: 4),
-              Text('Se ajusta solo: sube cuando ganas y baja cuando pierdes. Si quieres, cámbialo tú.', style: tx(17)),
-              const SizedBox(height: 18),
+              Text('Sube cuando ganas y baja cuando pierdes. También puedes cambiarlo tú.', style: tx(17)),
+              const SizedBox(height: 10),
               Row(children: [
                 SizedBox(width: 64, child: BotonNoche('−', n > 1 ? () => pon(n - 1) : null, key: const ValueKey('menos'), color: borde, letra: 24)),
                 Expanded(child: Column(children: [Text('$n', key: const ValueKey('nivel'), style: tx(44, color: oro)), Text(const ['Se despista a menudo', 'Ve lo que tiene delante', 'Piensa antes de mover', 'Perdona poco'][(n - 1) ~/ 3], textAlign: TextAlign.center, style: tx(16, color: cian))])),
                 SizedBox(width: 64, child: BotonNoche('+', n < 12 ? () => pon(n + 1) : null, key: const ValueKey('mas_nivel'), color: borde, letra: 24)),
               ]),
-              const SizedBox(height: 22),
+              const SizedBox(height: 16),
               Text('Lo que hay en el tablero', style: tx(20, color: oro)),
               const SizedBox(height: 8),
-              if (todo)
+              _Fila('suerte', const ['Con sorpresas', 'Sin suerte'], sinSuerte(m) ? 1 : 0, (i) {
+                m.ponNumero('polvora_sin_suerte', i);
+                cambia(() {});
+              }),
+              const SizedBox(height: 10),
+              if (sinSuerte(m))
+                Text('$sinSuerteTexto Vale desde la próxima partida.', style: tx(17))
+              else if (todo)
                 Text('Ya lo tienes todo abierto.', style: tx(17))
               else ...[
-                Text('Cada partida estrena una cosa. Si ya sabes jugar, ábrelo todo de una vez.', style: tx(17)),
+                Text('Cada partida estrena una cosa.', style: tx(17)),
                 const SizedBox(height: 12),
                 BotonNoche('Abrirlo todo', () {
                   toque('premio8');
@@ -322,7 +336,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
                   cambia(() {});
                 }, key: const ValueKey('abre_todo'), color: borde, alto: 48, letra: 18),
               ],
-              const SizedBox(height: 22),
+              const SizedBox(height: 16),
               BotonNoche('Listo', () => Navigator.pop(x), key: const ValueKey('entendido')),
             ]),
           );
@@ -367,7 +381,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             Text('Tú contra el móvil', textAlign: TextAlign.center, style: tx(28, color: oro)),
             const SizedBox(height: 2),
             Text(v + d == 0 ? 'Ajedrez con barreras, armas y sorpresas.' : 'Llevas $v ${v == 1 ? 'ganada' : 'ganadas'} y $d ${d == 1 ? 'perdida' : 'perdidas'}.', textAlign: TextAlign.center, style: tx(17)),
-            if (rachaDe(m) case final n when n > 0) Text('Racha de $n. Tu mejor: ${m.numero('polvora_racha_mejor', 0)}.', textAlign: TextAlign.center, style: tx(17, color: oro)),
+            if (rachaDe(m) case final n when n > 0 && !sinSuerte(m)) Text('Racha de $n. Tu mejor: ${m.numero('polvora_racha_mejor', 0)}.', textAlign: TextAlign.center, style: tx(17, color: oro)),
             if (nuevo != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -377,8 +391,8 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             BotonNoche(sigue ? 'Seguir la partida' : 'Jugar', _contraMovil, key: const ValueKey('grande'), alto: 58, letra: 24),
             const SizedBox(height: 4),
             Row(children: [
-              if (hayTropas(m)) Expanded(flex: 3, child: _ajuste('tropa', tropaDe(m).nombre, _dibujoTropa[tropaDe(m)]!, () => _va(TropasPantalla(memoria: m)))),
-              Expanded(flex: 2, child: _ajuste('nivel_movil', hayTropas(m) ? 'Nivel $n' : 'Nivel $n de 12', 'ajustes', _nivel)),
+              if (hayTropas(m) && !sinSuerte(m)) Expanded(flex: 3, child: _ajuste('tropa', tropaDe(m).nombre, _dibujoTropa[tropaDe(m)]!, () => _va(TropasPantalla(memoria: m)))),
+              Expanded(flex: 2, child: _ajuste('nivel_movil', sinSuerte(m) ? 'Nivel $n · Sin suerte' : hayTropas(m) ? 'Nivel $n' : 'Nivel $n de 12', 'ajustes', _nivel)),
             ]),
           ]),
         ),
@@ -402,7 +416,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            FittedBox(fit: BoxFit.scaleDown, child: Row(children: [ExcludeSemantics(child: Image.asset('assets/logo/busto.webp', height: 104, filterQuality: FilterQuality.medium)), const SizedBox(width: 14), Text('Pólvora', textScaler: TextScaler.noScaling, style: tx(50, color: oro))])),
+            FittedBox(fit: BoxFit.scaleDown, child: Row(children: [ExcludeSemantics(child: Image.asset('assets/logo/logo.webp', height: 96, filterQuality: FilterQuality.medium)), const SizedBox(width: 14), Text('Pólvora', textScaler: TextScaler.noScaling, style: tx(50, color: oro))])),
             const SizedBox(height: 14),
             _tarjetaMovil(),
             const SizedBox(height: 14),
