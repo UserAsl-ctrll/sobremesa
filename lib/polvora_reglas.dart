@@ -270,6 +270,9 @@ enum Batalla {
   }
 
   int partes(int partidas) => comunes(partidas) | Parte.grande(partidas) & Parte.junta(trae);
+
+  /// La que se juega con esas partes, o nada si no hay ninguna o van varias juntas.
+  static Batalla? de(int partes) => values.where((x) => partes & _especiales == Parte.junta(x.trae)).firstOrNull;
 }
 
 /// Cómo juega el móvil una partida. Se dice al empezar, y se nota: entre dos jugadas parecidas, elige la de su plan.
@@ -296,12 +299,13 @@ enum Parte {
   rey('El rey manda', 'Tablero de siempre, de ocho por ocho. Si cae tu rey, has perdido'),
   muros('Tus barreras', 'En vez de mover, levanta una barrera donde haga falta. Se rompe de un golpe'),
   arsenal('Arsenal', 'Cartas de guerra: elige una de salida, compra más con tus monedas y puja por las que salgan'),
-  ordago('Órdago', 'Una vez por partida, dobla lo que se juega. El otro acepta o se retira');
+  ordago('Órdago', 'Una vez por partida, dobla lo que se juega. El otro acepta o se retira'),
+  aviso('Poderes con aviso', 'Un poder se marca al elegirlo y sale cuando el otro ya ha jugado');
 
   const Parte(this.nombre, this.texto);
   final String nombre, texto;
   static int junta(Iterable<Parte> l) => l.fold(0, (m, x) => m | 1 << x.index);
-  static final todas = junta(values.where((x) => x != rey && x != muros && x != arsenal && x != ordago)), sencillas = junta(const [barriles, suelo, cosas, armas, gracia]);
+  static final todas = junta(values.where((x) => x != rey && x != muros && x != arsenal && x != ordago && x != aviso)), sencillas = junta(const [barriles, suelo, cosas, armas, gracia]);
 
   /// El tablero grande se abre de partida en partida: de salida, manzanas y armas, y luego cada una estrena una cosa.
   static const estrenos = [cosas, arsenal, armas, barriles, almas, ordago, poderes, maquina, forja, leyes];
@@ -402,7 +406,7 @@ int conArma(int c, Arma? a) => c & ~_bitsArma | (a == null ? 0 : a.index + 1 << 
 int cosaEn(int i, Cosa c) => i * 16 + c.index;
 
 /// Lo que pasa en una jugada, en orden, para dibujarlo.
-enum Suceso { dispara, muere, mueve, chaleco, explota, cae, llega, asciende, otraVez, poder, lanza, rayo, tren, alma, forja, racha, medianoche, barrera, enjaula, crece, encoge, empuja, armado, anuncia, aparece, maquina, peonza, gracia, herida, rueda, choca, arde, quema, rebota, ataque, bombardea, mina, blinda }
+enum Suceso { dispara, muere, mueve, chaleco, explota, cae, llega, asciende, otraVez, poder, lanza, rayo, tren, alma, forja, racha, medianoche, barrera, enjaula, crece, encoge, empuja, armado, anuncia, apunta, aparece, maquina, peonza, gracia, herida, rueda, choca, arde, quema, rebota, ataque, bombardea, mina, blinda }
 
 typedef Evento = (Suceso, int a, int b, int pieza);
 
@@ -570,12 +574,33 @@ class Arena {
   /// Lo que está a punto de caer y dónde, como en `cosas`, o -1. Se marca dos jugadas antes: los dos pueden ir a por ello.
   int viene = -1;
 
-  /// El poder que el móvil soltará en su próximo turno: quién por 64 y a dónde, o -1. Lo anuncia antes, y solo puede ser ese.
+  /// El poder que está a punto de salir: quién por 64 y a dónde, o -1. El móvil lo anuncia antes de su turno, y solo puede ser ese.
+  /// Entre dos personas (`Parte.aviso`) se elige gastando el turno y sale solo cuando el otro ya ha jugado.
   /// Con -2, ha dicho que ninguno.
   int apunta = -1;
   int get quienApunta => apunta < 0 ? -1 : apunta ~/ 64;
   int get blanco => apunta < 0 ? -1 : apunta % 64;
   bool _anunciado(Jugada m) => apunta >= 0 && m.$1 == poder + quienApunta && m.$2 == blanco;
+
+  /// Hay un poder del otro a punto de salir.
+  bool get amago => apunta >= 0 && _enemiga(quienApunta, turno) && (hay(Parte.aviso) || lista(1 - turno));
+
+  /// Para mirar qué haría un poder sin esperar al aviso.
+  bool yaMismo = false;
+  bool get _avisan => hay(Parte.aviso) && !yaMismo;
+
+  /// Sale el poder que `b` dejó marcado, si quien lo iba a soltar sigue en pie y aún puede.
+  void _cumple(int que, int b, List<Evento>? ev) {
+    final m = (poder + que ~/ 64, que % 64);
+    if (!_mia(que ~/ 64, b)) return;
+    final x = copia()
+      ..turno = b
+      ..cargas[b] = cargaLlena;
+    if (!x._todasLas(true).contains(m)) return;
+    final carga = cargas[b];
+    _suelta(que ~/ 64, que % 64, ev);
+    cargas[b] = min(cargaLlena, cargas[b] + carga);
+  }
 
   /// Con la carga llena, el móvil elige ya a quien promete más. Se llama cuando acaba de jugar.
   void preparaPoder(int b) {
@@ -1409,9 +1434,12 @@ class Arena {
   /// Lo que pasaría de más con esa jugada, sin destapar la suerte. Nada si solo se anda o se come a quien se toca.
   Traca? cadena(Jugada m) {
     final ev = <Evento>[], b = turno;
-    (copia()..ciega = true).juega(m, ev);
-    // Lo del suelo, el tren y las bombas ya marcadas pasa se haga lo que se haga: aquí no cuenta.
-    final l = ev.takeWhile((e) => e.$1 != Suceso.cae && e.$1 != Suceso.tren && e.$1 != Suceso.bombardea).toList();
+    (copia()
+          ..ciega = true
+          ..yaMismo = esPoder(m))
+        .juega(m, ev);
+    // Lo del suelo, el tren y lo que ya estaba marcado pasa se haga lo que se haga: aquí no cuenta.
+    final l = ev.takeWhile((e) => e.$1 != Suceso.cae && e.$1 != Suceso.tren && e.$1 != Suceso.bombardea && (e.$1 != Suceso.poder || esPoder(m))).toList();
     final x = esGuerra(m) ? Ataque.values[m.$1 - guerra] : null;
     if (x == Ataque.muro || x == Ataque.mina) return null;
     if (x == null && !l.any((e) => const {Suceso.mina, Suceso.explota, Suceso.rueda, Suceso.choca, Suceso.quema, Suceso.empuja, Suceso.rebota}.contains(e.$1))) return null;
@@ -1457,6 +1485,12 @@ class Arena {
     } else if (esForja(m)) {
       n._forja(Receta.values[a - forja], z, ev);
       otra = Receta.values[a - forja].pide[2] > 1;
+    } else if (a >= poder && _avisan && fichaDe(tab[a - poder]) != Ficha.rey) {
+      // El del rey solo trae a alguien: no hace falta avisar.
+      n.apunta = (a - poder) * 64 + z;
+      n.cargas[yo] = 0;
+      otra = almaDe(tab[a - poder]) == Ficha.caballo;
+      ev?.add((Suceso.apunta, a - poder, z, tab[a - poder]));
     } else if (a >= poder) {
       otra = n._suelta(a - poder, z, ev);
     } else if (a < 0) {
@@ -1572,7 +1606,12 @@ class Arena {
     if (n.minas.isNotEmpty) n._revisaMinas(ev);
     final antesDeCaer = n.bajas[1 - yo];
     if (n.bombas.isNotEmpty && !otra) n._bombardea(1 - yo, ev);
-    final marcadas = n.bajas[1 - yo] - antesDeCaer;
+    final antesDelPoder = n.bajas[1 - yo];
+    if (_avisan && apunta >= 0 && !otra && !_mia(quienApunta, yo)) {
+      if (n.apunta == apunta) n.apunta = -1;
+      n._cumple(apunta, 1 - yo, ev);
+    }
+    final marcadas = n.bajas[1 - yo] - antesDeCaer, porPoder = n.bajas[1 - yo] - antesDelPoder;
     // Cada tres bajas, quien ha rematado se gana una pistola.
     if (ley != Ley.cuchillo && hay(Parte.armas) && n.bajas[yo] ~/ cadaPistola > bajas[yo] ~/ cadaPistola) {
       final de = esPoder(m) ? a - poder : (a < poder ? a : -1), quien = [z, de, for (var i = 0; i < tab.length; i++) i].where((i) => i >= 0 && i < tab.length && n._mia(i, yo) && armaDe(n.tab[i]) == null).firstOrNull;
@@ -1590,7 +1629,7 @@ class Arena {
       if (v % 3 == 0 && duo(yo, Duo.pulso)) n.usados &= ~(1 << (_doble * 2 + yo));
       if (v == 2 || v > 3) n._guardaMaterial(yo, Resto.polvora);
       if (v > 1) ev?.add((Suceso.racha, z, z, v));
-    } else if (n.rachas[yo] > 0 && !esForja(m) && !esTirada(m) && !esMuro(m) && !esGuerra(m)) {
+    } else if (n.rachas[yo] > 0 && !esForja(m) && !esTirada(m) && !esMuro(m) && !esGuerra(m) && !(esPoder(m) && _avisan)) {
       if (tiene(yo, Cartucho.frio) && !_gastado(yo, _frio)) {
         n._gasta(yo, _frio);
       } else {
@@ -1601,7 +1640,7 @@ class Arena {
     for (final b in [0, 1]) {
       final mias = n.bajas[b] - bajas[b], suyas = n.bajas[1 - b] - bajas[1 - b];
       // Lo que mata un poder no recarga a quien lo ha soltado.
-      n.cargas[b] = min(cargaLlena, n.cargas[b] + (esPoder(m) && b == yo ? 0 : mias) + 2 * suyas);
+      n.cargas[b] = min(cargaLlena, n.cargas[b] + (b != yo ? mias - porPoder : esPoder(m) ? 0 : mias) + 2 * suyas);
       // Las monedas, igual: lo que mata una carta no paga otra.
       if (hayArsenal) n.monedas[b] = min(Arsenal.maxMonedas, n.monedas[b] + (b == yo ? (esGuerra(m) ? 0 : mias) : mias - marcadas) + 2 * suyas);
       if (suyas > 0 && !soloPeones[b]) n._guardaMaterial(b, Resto.hierro);
@@ -1695,7 +1734,18 @@ class Arena {
     final r = <int>{}, x = copia()
       ..turno = 1 - b
       ..ciega = true;
-    for (final m in x._todasLas(apunta >= 0 && lista(1 - b))) {
+    void apuntaA(List<Evento> ev) {
+      for (final (q, i, _, c) in ev) {
+        if (q == Suceso.muere && bandoDe(c) == b) r.add(tab[i] == c ? i : ev.where((e) => e.$1 == Suceso.empuja && e.$3 == i).firstOrNull?.$2 ?? i);
+      }
+    }
+
+    if (_avisan && amago && turno == b) {
+      final ev = <Evento>[];
+      (copia()..ciega = true)._cumple(apunta, 1 - b, ev);
+      apuntaA(ev);
+    }
+    for (final m in x._todasLas(!hay(Parte.aviso) && apunta >= 0 && lista(1 - b))) {
       if (esPoder(m) ? !_anunciado(m) : (m.$1 < 0 || m.$1 >= tab.length || x._tranquila(m))) continue;
       final ev = <Evento>[];
       x.juega(m, ev);
@@ -1714,6 +1764,9 @@ class Arena {
   /// Se prueban sus jugadas con las reglas de verdad, así que el chaleco, un rey de repuesto o un barril cuentan solos.
   bool jaque(int b) {
     if (reyDe(b) < 0) return false;
+    if (_avisan && amago && turno == b && (copia()
+          ..ciega = true
+          .._cumple(apunta, 1 - b, null)).reyDe(b) < 0) return true;
     final x = copia()
       ..turno = 1 - b
       ..ciega = true;

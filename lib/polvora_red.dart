@@ -71,8 +71,11 @@ abstract class Duelo extends ChangeNotifier {
 }
 
 class DueloAbierto extends Duelo {
-  DueloAbierto(Yo yo, {Partida? sigue, this.semilla, this.partes, this.alGuardar}) : _p = sigue, super(0, yo);
+  DueloAbierto(Yo yo, {Partida? sigue, this.semilla, this.partes, this.reparte, this.alGuardar}) : _p = sigue, super(0, yo);
   final int? semilla, partes;
+
+  /// Qué trae la siguiente partida, según la que se acaba de jugar.
+  final int Function(Partida?)? reparte;
   final void Function(String?)? alGuardar;
   Partida? _p;
   Cable? _c;
@@ -118,7 +121,7 @@ class DueloAbierto extends Duelo {
         if (viejo != c) viejo?.corta();
         _id = l.id;
         rival = l.nombre;
-        _p ??= Partida.red(semilla: semilla, partes: partes);
+        _p ??= Partida.red(semilla: semilla, partes: reparte?.call(null) ?? partes);
         // Quien abre solo empieza de nuevo la primera vez; quien vuelve se pone al día.
         if (estado == null) _empieza(_copia());
         _manda();
@@ -159,7 +162,7 @@ class DueloAbierto extends Duelo {
         if (_otra.length < 2) return _reparte(b, ['quiere']);
         _otra.clear();
         marcador = [for (final k in [0, 1]) marcador[k] + (p.campeon == k ? p.enJuego : 0)];
-        _p = Partida.red(semilla: semilla == null ? null : semilla! + marcador[0] + marcador[1], partes: p.partes);
+        _p = Partida.red(semilla: semilla == null ? null : semilla! + marcador[0] + marcador[1], partes: reparte?.call(p) ?? p.partes);
         _empieza(_copia());
         _manda();
         _avisa();

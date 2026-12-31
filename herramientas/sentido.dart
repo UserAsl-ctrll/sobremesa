@@ -4,36 +4,40 @@
 ///
 /// dart run herramientas/sentido.dart 11 12         # nivel (0 a 12) y partidas
 /// dart run herramientas/sentido.dart 11 12 suerte  # lo mismo, sin suerte; o el nombre de una batalla, o «todo» a la vez
+/// dart run herramientas/sentido.dart 6 12 animas amigo  # entre dos personas
 import 'dart:math';
 
 import 'package:sobremesa/polvora_reglas.dart';
 
 void main(List<String> x) {
-  final tino = double.parse(x.elementAtOrNull(0) ?? '11'), cuantas = int.parse(x.elementAtOrNull(1) ?? '12'), que = x.elementAtOrNull(2) ?? '';
+  final tino = double.parse(x.elementAtOrNull(0) ?? '11'), cuantas = int.parse(x.elementAtOrNull(1) ?? '12'), que = x.elementAtOrNull(2) ?? '', amigo = x.contains('amigo'), antes = x.contains('antes');
   final de = <String, int>{}, como = <String, int>{};
   var mias = 0, avisos = 0, turnos = 0, muertes = 0, ciegas = 0, dobles = 0, caidas2 = 0, sucesos = 0, solas = 0, largo = 0, turnosRaros = 0;
   final gana = [0, 0], reloj = Stopwatch()..start();
   var hechas = 0;
   for (var s = 0; s < cuantas && reloj.elapsed.inSeconds < 45; s++) {
     hechas++;
-    final p = Partida.grande(personas: 1, tino: tino, semilla: 100 + s, partes: switch (que) { 'suerte' => Parte.sinSuerte, 'todo' => Parte.grande(99), '' => Batalla.values[s % 5].partes(99), _ => Batalla.values.byName(que).partes(99) }), z = Random(s);
+    final p = Partida.grande(personas: amigo ? 2 : 1, tino: tino, semilla: 100 + s, partes: (amigo && !antes ? Parte.junta(const [Parte.aviso]) : 0) | switch (que) { 'suerte' => Parte.sinSuerte, 'todo' => Parte.grande(99), '' => Batalla.values[s % 5].partes(99), _ => Batalla.values.byName(que).partes(99) }), z = Random(s);
     for (var n = 0; n < 180 && p.arena.ganador == null && reloj.elapsed.inSeconds < 45; n++) {
       final a = p.arena, yo = a.turno;
       if (a.salida[yo].isNotEmpty) {
         p.arena = a.juega((escoge + a.salida[yo][z.nextInt(a.salida[yo].length)], 0));
         continue;
       }
-      final m = piensa(a, Cabeza.grande(tino, yo == 0 ? null : Estilo.values[s % 3]), z), ev = <Evento>[], b = a.juega(m, ev);
+      final suya = a.copia()..preparaPoder(yo);
+      // El móvil no sabe esperar a un poder con aviso: entre dos, lo suelta una de cada dos veces que puede.
+      final m = amigo && suya.apunta >= 0 && a.apunta != suya.apunta && z.nextBool() ? (poder + suya.quienApunta, suya.blanco) : piensa(a, Cabeza.grande(tino, yo == 0 || amigo ? null : Estilo.values[s % 3]), z), ev = <Evento>[], b = a.juega(m, ev);
       final tipo = m == pasar ? 'pasar' : esMuro(m) ? 'barrera' : esPoder(m) ? 'poder' : esForja(m) ? 'forja' : esTirada(m) ? 'máquina' : esGuerra(m) ? 'carta de guerra' : esEscoge(m) ? 'elige' : m.$1 < 0 ? 'refuerzo' : 'pieza';
       como[tipo] = (como[tipo] ?? 0) + 1;
       // Lo que el jugador contrario veía en peligro antes de esta jugada.
-      final vistas = {...a.amenazadas(1 - yo), ...a.deRebote(1 - yo)};
-      if (yo == 1) avisos += vistas.length;
+      final vistas = {...a.amenazadas(1 - yo), ...a.deRebote(1 - yo)}, grietas = a.hayMecha ? a.agrietadas.toSet() : const <int>{};
+      if (yo == 1 || amigo) avisos += vistas.length;
       var van = 0;
       final directa = tipo == 'pieza' && esPieza(a.tab[m.$2]) ? m.$2 : -1;
       var causa = tipo == 'pieza' ? (m.$1 >= 0 && armaDe(a.tab[m.$1]) != null ? 'arma' : 'cuchillo') : tipo;
       for (final (q, i, _, c) in ev) {
         switch (q) {
+          case Suceso.poder: causa = 'poder';
           case Suceso.bombardea: causa = 'bomba aérea';
           case Suceso.mina: causa = 'mina';
           case Suceso.tren: causa = 'tren';
@@ -43,10 +47,10 @@ void main(List<String> x) {
             if (!esPieza(c)) break;
             muertes++;
             van++;
-            if (yo == 1 && bandoDe(c) == 0) mias++;
+            if (bandoDe(c) != yo && (yo == 1 || amigo)) mias++;
             final k = q == Suceso.cae ? 'suelo' : causa;
             de[k] = (de[k] ?? 0) + 1;
-            if (yo == 1 && i != directa && !vistas.contains(i) && bandoDe(c) == 0) ciegas++;
+            if (bandoDe(c) != yo && (yo == 1 || amigo) && i != directa && !vistas.contains(i) && !(q == Suceso.cae && grietas.contains(i))) ciegas++;
           case _:
         }
       }
@@ -57,7 +61,7 @@ void main(List<String> x) {
       sucesos += ev.length;
       if (b.turno == yo && b.ganador == null) dobles++;
       turnos++;
-      if (yo == 1 && b.turno == 0) b.preparaPoder(1);
+      if (!amigo && yo == 1 && b.turno == 0) b.preparaPoder(1);
       p.arena = b;
     }
     largo += p.arena.hechas;
@@ -68,7 +72,7 @@ void main(List<String> x) {
   print('${que.isEmpty ? '' : '$que. '}Nivel $tino, $hechas partidas, ${(largo / hechas).round()} jugadas de media. Gana quien empieza ${gana[0]}, el otro ${gana[1]}.');
   print('Qué se hace en un turno: ${lista(como, turnos)}');
   print('De qué se muere: ${lista(de, muertes)}');
-  print('A quien juega contra el móvil le caen sin aviso: ${pc(ciegas, mias)} de sus piezas. Avisos por turno: ${(2 * avisos / turnos).toStringAsFixed(1)}');
+  print('${amigo ? 'Caen' : 'A quien juega contra el móvil le caen'} sin aviso: ${pc(ciegas, mias)} de las piezas. Avisos por turno: ${((amigo ? 1 : 2) * avisos / turnos).toStringAsFixed(1)}');
   print('Turnos con dos bajas o más: ${pc(caidas2, turnos)}. Turnos dobles: ${pc(dobles, turnos)}. Con más de seis sucesos: ${pc(turnosRaros, turnos)}');
   print('Turnos en que pasa algo que nadie ha jugado: ${pc(solas, turnos)}. Sucesos por turno: ${(sucesos / turnos).toStringAsFixed(1)}');
 }

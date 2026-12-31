@@ -51,12 +51,51 @@ void main() {
       expect(a.marcador[0] + a.marcador[1], n);
     }
   });
+  test('por batallas: cada revancha trae otra, y los poderes con aviso salen igual en los dos', () async {
+    var n = 0;
+    final l = [Batalla.animas, Batalla.guerra, Batalla.fragua];
+    final a = DueloAbierto(gente(0), semilla: 5, reparte: (_) => l[n++ % 3].partes(99) | Parte.junta(const [Parte.aviso]));
+    addTearDown(a.dispose);
+    final x = Mano(a, 1)..sola = false;
+    await a.abre(enPuerto: 0);
+    final b = DueloInvitado(gente(1), aqui, enPuerto: a.enPuerto!), y = Mano(b, 2)..sola = false;
+    addTearDown(b.dispose);
+    await hasta(() => x.vez > 0 && y.vez > 0, 'entra');
+    // En la primera, quien puede suelta un poder: se marca en los dos móviles y cae a la vez.
+    var marcados = 0;
+    while (x.p.arena.ganador == null && marcados < 3) {
+      final z = x.p.arena, m = z.jugadas.where(esPoder).firstOrNull ?? piensa(z, cabezas[0], x.z);
+      (z.turno == 0 ? a : b).pide(['mueve', m.$1, m.$2]);
+      await hasta(() => !identical(x.p.arena, z) && foto(x.p) == foto(y.p), 'jugada');
+      if (x.p.arena.apunta >= 0) {
+        marcados++;
+        expect(y.p.arena.apunta, x.p.arena.apunta);
+      }
+    }
+    expect(marcados, greaterThan(0));
+    x.sola = y.sola = true;
+    if (x.p.arena.ganador == null) {
+      final z = x.p.arena, m = piensa(z, cabezas[0], x.z);
+      (z.turno == 0 ? a : b).pide(['mueve', m.$1, m.$2]);
+    } else {
+      a.pide(['listo']);
+      b.pide(['listo']);
+    }
+    for (var k = 1; k <= 2; k++) {
+      await hasta(() => x.p.fase == Fase.fin && y.p.fase == Fase.fin, 'final $k');
+      expect(foto(x.p), foto(y.p));
+      a.pide(['otra']);
+      b.pide(['otra']);
+      await hasta(() => a.vez > k && b.vez > k, 'revancha');
+      expect(Batalla.de(y.p.partes), l[k]);
+    }
+  });
   test('un móvil con la versión anterior no entra, y se le dice por qué', () async {
     final (a, _) = await abre();
     final s = await Socket.connect(aqui, a.enPuerto!), llega = StringBuffer();
     addTearDown(s.destroy);
     s.listen((t) => llega.write(utf8.decode(t)), onError: (_) {});
-    s.write('${jsonEncode({...gente(1).saludo, 'v': 1})}\n');
+    s.write('${jsonEncode({...gente(1).saludo, 'v': 12})}\n');
     await hasta(() => '$llega'.contains('la misma versión'), 'aviso');
     expect(a.estado, isNull);
   });

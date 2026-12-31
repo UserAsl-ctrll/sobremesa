@@ -76,26 +76,29 @@ const _dibujoBatalla = {Batalla.polvorin: 'barril', Batalla.guerra: 'guerra_aere
 
 /// Elegir la batalla. Al tocar una se queda puesta y se vuelve.
 class BatallasPantalla extends StatelessWidget {
-  const BatallasPantalla({super.key, required this.memoria});
+  const BatallasPantalla({super.key, required this.memoria, this.duo = false});
   final Memoria memoria;
+
+  /// Entre dos personas están todas abiertas, y se pueden jugar juntas.
+  final bool duo;
   @override
   Widget build(BuildContext context) {
-    final fija = batallaFija(memoria);
+    final clave0 = duo ? 'polvora_batalla_duo' : 'polvora_batalla', fija = memoria.numero(clave0, 0);
     Widget una(String clave, int n, String dibujo, String t, String que) => Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Semantics(
             button: true,
-            selected: n == (fija?.index ?? -1) + 1,
+            selected: n == fija,
             child: GestureDetector(
               key: ValueKey('batalla_$clave'),
               behavior: HitTestBehavior.opaque,
               onTap: () {
                 golpe('palanca');
-                memoria.ponNumero('polvora_batalla', n);
+                memoria.ponNumero(clave0, n);
                 Navigator.pop(context);
               },
               child: _Caja(
-                borde: n == (fija?.index ?? -1) + 1 ? oro : borde,
+                borde: n == fija ? oro : borde,
                 child: Row(children: [
                   Dibujo(dibujo, 44),
                   const SizedBox(width: 12),
@@ -110,10 +113,35 @@ class BatallasPantalla extends StatelessWidget {
       child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
         Text('Cada partida trae una sola cosa especial.', textAlign: TextAlign.center, style: tx(17)),
         una('toca', 0, 'cartas', 'La que toque', 'Una distinta cada partida.'),
-        for (final x in Batalla.abiertas(memoria.numero('polvora_grandes', 0))) una(x.name, x.index + 1, _dibujoBatalla[x]!, x.nombre, '${x.texto}.'),
+        for (final x in Batalla.abiertas(duo ? 99 : memoria.numero('polvora_grandes', 0))) una(x.name, x.index + 1, _dibujoBatalla[x]!, x.nombre, '${x.texto}.'),
+        if (duo) una('todo', _todoJunto, 'bala', 'Todo a la vez', 'Todas juntas. Es un caos: para quien ya se las sepa.'),
       ]),
     );
   }
+}
+
+/// La batalla que toca; se toca para elegir otra.
+class _FilaBatalla extends StatelessWidget {
+  const _FilaBatalla(this.dibujo, this.texto, this.alTocar);
+  final String dibujo, texto;
+  final VoidCallback alTocar;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: GestureDetector(
+          key: const ValueKey('batalla'),
+          behavior: HitTestBehavior.opaque,
+          onTap: alTocar,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Dibujo(dibujo, 26),
+              const SizedBox(width: 8),
+              Flexible(child: Text(texto, style: tx(18, color: cian))),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// Para quien viene del ajedrez: ni dados, ni cartas de racha, ni ejércitos distintos.
@@ -434,22 +462,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             Text(v + d == 0 ? 'Ajedrez con barreras, armas y sorpresas.' : 'Llevas $v ${v == 1 ? 'ganada' : 'ganadas'} y $d ${d == 1 ? 'perdida' : 'perdidas'}.', textAlign: TextAlign.center, style: tx(17)),
             if (rachaDe(m) case final n when n > 0 && !sinSuerte(m)) Text('Racha de $n. Tu mejor: ${m.numero('polvora_racha_mejor', 0)}.', textAlign: TextAlign.center, style: tx(17, color: oro)),
             if (!sigue && !sinSuerte(m))
-              Semantics(
-                button: true,
-                child: GestureDetector(
-                  key: const ValueKey('batalla'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _va(BatallasPantalla(memoria: m)),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Dibujo(_dibujoBatalla[batallaDe(m)]!, 26),
-                      const SizedBox(width: 8),
-                      Flexible(child: Text(nuevo != null && batallaDe(m).trae.contains(nuevo) ? 'Hoy estrenas: ${batallaDe(m).nombre}' : 'Batalla: ${batallaDe(m).nombre}', style: tx(18, color: cian))),
-                    ]),
-                  ),
-                ),
-              ),
+              _FilaBatalla(_dibujoBatalla[batallaDe(m)]!, nuevo != null && batallaDe(m).trae.contains(nuevo) ? 'Hoy estrenas: ${batallaDe(m).nombre}' : 'Batalla: ${batallaDe(m).nombre}', () => _va(BatallasPantalla(memoria: m))),
             const SizedBox(height: 14),
             BotonNoche(sigue ? 'Seguir la partida' : 'Jugar', _contraMovil, key: const ValueKey('grande'), alto: 58, letra: 24),
             const SizedBox(height: 4),
@@ -608,7 +621,7 @@ class _ConAlguienPantallaState extends State<ConAlguienPantalla> with _Duelista 
               _Modo('red_${c.name}', c.nombre, c.sub, [(switch (c) { Camino.lejos => 'dama', Camino.cerca => 'alfil', Camino.wifi => 'torre' }, 0), (switch (c) { Camino.lejos => 'dama', Camino.cerca => 'alfil', Camino.wifi => 'torre' }, 1)], () => _red(c)),
               const SizedBox(height: 12),
             ],
-            _Modo('duo', 'En este móvil', 'Cara a cara, con el móvil en medio', const [('caballo', 0), ('caballo', 1)], () => _abre('polvora_duo', () => _pequeno(m) ? Partida.duelo(personas: 2, partes: _partesDuelo(m)) : Partida.grande(personas: 2, partes: _partesDuelo(m)))),
+            _Modo('duo', 'En este móvil', 'Cara a cara, con el móvil en medio', const [('caballo', 0), ('caballo', 1)], () => _abre('polvora_duo', () => _pequeno(m) ? Partida.duelo(personas: 2, partes: _partesDuelo(m)) : Partida.grande(personas: 2, partes: _reparte(m)))),
             const SizedBox(height: 12),
             const SizedBox(height: 16),
             _Reglamento(m, tablero: true, alCambiar: () => setState(() {})),

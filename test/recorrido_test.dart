@@ -86,6 +86,12 @@ void main() {
         await t.pumpAndSettle();
         await toca(t, 'alguien');
         await foto(t, 'p_alguien');
+        await toca(t, 'batalla');
+        await foto(t, 'p_batallas_duo');
+        await toca(t, 'batalla_todo');
+        expect(find.text('Batalla: todo a la vez'), findsOneWidget);
+        await toca(t, 'batalla');
+        await toca(t, 'batalla_toca');
         await toca(t, 'reglas2');
         await foto(t, 'p_alguien_sin_suerte');
         await toca(t, 'reglas0');
@@ -257,8 +263,17 @@ void main() {
             ..cargas[1] = Arena.cargaLlena);
         poderoso.arena.preparaPoder(1);
         await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: poderoso, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
-        expect(find.textContaining('carga el poder'), findsOneWidget);
+        expect(find.textContaining('va a soltar su poder'), findsOneWidget);
         await foto(t, 'p_poder_avisa');
+        final entreDos = Partida.grande(personas: 2, semilla: 3, partes: Batalla.animas.partes(99) | Parte.junta(const [Parte.aviso]))
+          ..arena = (Arena.dibujada(const ['t...r...', 'pp...ppp', '..c.....', '....p...', '...P....', '..C.....', 'PP..PPPP', 'T..DR..T'], partes: Batalla.animas.partes(99) | Parte.junta(const [Parte.aviso]))
+            ..hechas = 9
+            ..turno = 1
+            ..cargas[1] = Arena.cargaLlena);
+        entreDos.aplica(entreDos.arena.jugadas.firstWhere((m) => m.$1 == poder + 18));
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: entreDos, memoria: m, clave: 'polvora_duo')), tam: tam, letra: letra);
+        expect(find.textContaining('va a soltar su poder'), findsOneWidget);
+        await foto(t, 'p_poder_duo');
         SharedPreferences.setMockInitialValues({'polvora_grandes': 40, 'polvora_gv': 22, 'polvora_gd': 18});
         await pon(t, (m) => _app(PolvoraPantalla(key: UniqueKey(), memoria: m)), tam: tam, letra: letra);
         await foto(t, 'p_menu_batalla');

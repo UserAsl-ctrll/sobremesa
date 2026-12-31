@@ -1395,6 +1395,11 @@ class Escena extends ChangeNotifier {
         case Suceso.anuncia:
           _viene = (a, Cosa.values[c]);
           _suena('paso');
+        case Suceso.apunta:
+          _apunta = a;
+          _blanco = b;
+          _suena('carga');
+          letrero(_x(b), _y(b), '¡APUNTA!', oro);
         case Suceso.aparece:
           _viene = null;
           await _anima(420, (k) => _cosas[a] = (Cosa.values[c], 3.2 * (1 - Curves.bounceOut.transform(k))));

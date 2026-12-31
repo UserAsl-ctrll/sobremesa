@@ -95,6 +95,67 @@ void main() {
     expect((a.copia()..preparaPoder(1)).quienApunta, 3);
   });
 
+  group('entre dos personas', () {
+    final partes = Parte.junta(const [Parte.rey, Parte.poderes, Parte.aviso]);
+    Arena con(List<String> l) => Arena.dibujada(l, partes: partes)..cargas[0] = Arena.cargaLlena;
+    // La torre blanca apunta a la dama por la columna.
+    final l = ['r.......', '...d....', _nada, _nada, _nada, _nada, '...T....', 'R.......'];
+    test('un poder se marca, se avisa y sale cuando el otro ya ha jugado', () {
+      final ev = <Evento>[], a = con(l), m = a.jugadas.firstWhere((m) => esPoder(m) && m.$1 == poder + 51), b = a.juega(m, ev);
+      expect(ev.map((e) => e.$1), [Suceso.apunta]);
+      expect([b.turno, b.quienApunta, b.cargas[0], b.amago], [1, 51, 0, true]);
+      expect(b.deRebote(1), contains(11));
+      expect(Arena.deJson(jsonDecode(jsonEncode(b.aJson())) as Map<String, dynamic>).apunta, b.apunta);
+      // Quien no se aparta, cae.
+      final c = b.juega((0, 1));
+      expect([c.tab[11], c.apunta, c.bajas[0], c.turno], [0, -1, 1, 0]);
+      expect(c.cargas[0], 0, reason: 'lo que mata un poder no recarga a quien lo ha soltado');
+      // Quien se aparta, no; y si se comen a quien apuntaba, no hay poder.
+      final d = b.juega((11, 12)), e = b.juega((11, 51));
+      expect([d.bajas[0], d.apunta], [0, -1]);
+      expect([e.bajas[0], e.apunta, bandoDe(e.tab[51])], [0, -1, 1]);
+    });
+    test('el rey apuntado está en jaque, y puede salir', () {
+      final a = con(['...r....', _nada, _nada, _nada, _nada, _nada, '...T....', 'R.......']), b = a.juega(a.jugadas.firstWhere((m) => esPoder(m) && m.$1 == poder + 51));
+      expect(b.jaque(1), isTrue);
+      expect(b.juega((3, 2)).ganador, isNull);
+    });
+    test('los dos pueden tener un poder a la vez y no se pisan', () {
+      final a = con(['r......t', '...d....', _nada, _nada, _nada, _nada, '...T...P', 'R.......'])..cargas[1] = Arena.cargaLlena;
+      final b = a.juega(a.jugadas.firstWhere((m) => esPoder(m) && m.$1 == poder + 51)), c = b.juega(b.jugadas.firstWhere((m) => esPoder(m) && m.$1 == poder + 7));
+      expect(c.tab[11], 0);
+      expect([c.quienApunta, c.turno, c.amago], [7, 0, true]);
+      final d = c.juega((56, 57));
+      expect([d.tab[55], d.apunta], [0, -1]);
+    });
+  });
+
+  testWidgets('con tu amigo, una batalla cada vez, también en la revancha', (t) async {
+    SharedPreferences.setMockInitialValues({'polvora_escuela': 1});
+    final m = Memoria(await SharedPreferences.getInstance());
+    await t.pumpWidget(MaterialApp(home: ConAlguienPantalla(memoria: m)));
+    await t.pumpAndSettle();
+    final vistas = <String>{};
+    for (var n = 0; n < 5; n++) {
+      m.ponNumero('polvora_duos', n);
+      vistas.add(Batalla.toca(100 + n).nombre);
+    }
+    expect(vistas.length, 5);
+    m.ponNumero('polvora_duos', 0);
+    expect(find.text('Batalla: ${Batalla.toca(100).nombre}'), findsOneWidget);
+    Future<Partida> juega() async {
+      await t.ensureVisible(find.byKey(const ValueKey('duo')));
+      await t.tap(find.byKey(const ValueKey('duo')));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      return t.widget<PolvoraJuego>(find.byType(PolvoraJuego)).partida;
+    }
+
+    final p = await juega();
+    expect([Batalla.de(p.partes), hayParte(p.partes, Parte.aviso), m.numero('polvora_duos', 0)], [Batalla.toca(100), true, 1]);
+    expect(m.numero('polvora_batalla_duo', 0), 0);
+  });
+
   test('una carta solo se usa si gana claramente a una jugada normal', () {
     var cartas = 0, turnos = 0;
     for (var s = 0; s < 4; s++) {
