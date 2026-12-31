@@ -402,7 +402,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            FittedBox(fit: BoxFit.scaleDown, child: Row(children: [ExcludeSemantics(child: Image.asset('assets/logo/caballo.webp', height: 84, filterQuality: FilterQuality.medium)), const SizedBox(width: 14), Text('Pólvora', textScaler: TextScaler.noScaling, style: tx(50, color: oro))])),
+            FittedBox(fit: BoxFit.scaleDown, child: Row(children: [ExcludeSemantics(child: Image.asset('assets/logo/busto.webp', height: 104, filterQuality: FilterQuality.medium)), const SizedBox(width: 14), Text('Pólvora', textScaler: TextScaler.noScaling, style: tx(50, color: oro))])),
             const SizedBox(height: 14),
             _tarjetaMovil(),
             const SizedBox(height: 14),
