@@ -1491,7 +1491,7 @@ class TableroPintor extends CustomPainter {
   void numero(Canvas c, String t, Offset en, double alto, Color k) => _letra(c, t, en, alto, k);
 
   /// Una flecha a píxeles de una casilla a otra. La del caballo dobla la esquina.
-  void camino(Canvas c, double u, int de, int a, Color k) {
+  void camino(Canvas c, double u, int de, int a, Color k, {bool corto = false}) {
     final p = u / 16, q = Paint()..isAntiAlias = false, w = e.ancho;
     final x0 = de % w + .5, y0 = de ~/ w + .5, x1 = a % w + .5, y1 = a ~/ w + .5, dx = (x1 - x0).abs(), dy = (y1 - y0).abs();
     final puntos = dx == 0 || dy == 0 || dx == dy ? [(x0, y0), (x1, y1)] : [(x0, y0), dy > dx ? (x0, y1) : (x1, y0), (x1, y1)];
@@ -1500,7 +1500,7 @@ class TableroPintor extends CustomPainter {
         final (ax, ay) = puntos[n];
         final (bx, by) = puntos[n + 1];
         final pasos = (max((bx - ax).abs(), (by - ay).abs()) * 4).round();
-        for (var t = n == 0 ? 2 : 0; t <= pasos; t++) {
+        for (var t = n == 0 ? 2 : 0; t <= pasos - (corto && n == puntos.length - 2 ? 2 : 0); t++) {
           final x = (ax + (bx - ax) * t / pasos) * u, y = (ay + (by - ay) * t / pasos) * u;
           c.drawRect(Rect.fromCenter(center: Offset(x, y), width: lado * p, height: lado * p), q..color = color);
         }
@@ -1778,10 +1778,18 @@ class TableroPintor extends CustomPainter {
         }
       }
     }
-    for (final (m, k, _) in flechas) {
-      if (m.$1 >= 0 && m.$1 < e.ancho * e.alto) camino(c, u, m.$1, m.$2, k);
+    for (final (m, k, t) in flechas) {
+      // Sin número, el camino se para antes: quien esté en la casilla se tiene que ver.
+      if (m.$1 >= 0 && m.$1 < e.ancho * e.alto) camino(c, u, m.$1, m.$2, k, corto: t.isEmpty);
     }
     for (final (n, (m, k, t)) in flechas.indexed) {
+      if (t.isEmpty) {
+        // Sin número: se marca la casilla a la que hay que ir.
+        final z = Rect.fromLTWH(m.$2 % e.ancho * u, m.$2 ~/ e.ancho * u, u, u).deflate(u * .06), w = Paint()..style = PaintingStyle.stroke;
+        c.drawRect(z, w..color = noche..strokeWidth = u * .13);
+        c.drawRect(z, w..color = k..strokeWidth = u * .06);
+        continue;
+      }
       // Si dos acaban en la misma casilla, los números van uno al lado del otro.
       final antes = flechas.take(n).where((x) => x.$1.$2 == m.$2).length, r = Rect.fromLTWH(m.$2 % e.ancho * u + (antes * 7 - 1) * p, m.$2 ~/ e.ancho * u - p, 8 * p, 9 * p);
       c.drawRect(r.inflate(p), q..color = k);

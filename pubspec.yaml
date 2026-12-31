@@ -1,7 +1,7 @@
 name: sobremesa
 description: "Pólvora: ajedrez a cuchillo."
 publish_to: 'none'
-version: 0.106.0+109
+version: 0.107.0+110
 
 environment:
   sdk: ^3.14.4
@@ -17,23 +17,17 @@ dependencies:
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
   wakelock_plus: ^1.8.2
-  webview_flutter: ^4.14.1
-  webview_flutter_android: ^4.14.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  webview_flutter_platform_interface: ^2.15.1
 
 flutter:
   uses-material-design: true
   assets:
     - assets/sonidos/
-    # Dormidos: no van en el APK. Se despiertan aquí y en `despiertos`, en lib/portada.dart.
-    # - assets/dique/
-    # - assets/cencellada/
-    - assets/portada/
+    - assets/logo/
   fonts:
     - family: Inter
       fonts:
@@ -41,6 +35,3 @@ flutter:
     - family: Jersey15
       fonts:
         - asset: assets/fuentes/Jersey15.ttf
-    - family: Overpass
-      fonts:
-        - asset: assets/fuentes/Overpass.ttf

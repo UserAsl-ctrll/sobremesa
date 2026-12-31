@@ -252,6 +252,15 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
 
   Future<void> _contraMovil() async {
     toque('palanca');
+    if (m.numero('polvora_escuela', 0) + m.numero('polvora_grandes', 0) == 0 && m.aMedias('polvora_grande') == null) {
+      final n = await _primeraVez(context);
+      if (n == null || !mounted) return;
+      if (n < 0) {
+        m.ponNumero('polvora_escuela', 1);
+      } else if (!await _escuela(context, m, n) || !mounted) {
+        return _refresca();
+      }
+    }
     final q = await _partidaDe(context, m, 'polvora_grande', () => siguienteGrande(context, m));
     if (q == null || !mounted) return;
     await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PolvoraJuego(partida: q, memoria: m, clave: 'polvora_grande')));
@@ -393,10 +402,17 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Pólvora', textAlign: TextAlign.center, textScaler: TextScaler.noScaling, style: tx(50, color: oro)),
+            FittedBox(fit: BoxFit.scaleDown, child: Row(children: [ExcludeSemantics(child: Image.asset('assets/logo/caballo.webp', height: 84, filterQuality: FilterQuality.medium)), const SizedBox(width: 14), Text('Pólvora', textScaler: TextScaler.noScaling, style: tx(50, color: oro))])),
             const SizedBox(height: 14),
             _tarjetaMovil(),
             const SizedBox(height: 14),
+            if (m.numero('polvora_grandes', 0) < 3) ...[
+              _Modo('aprende', 'Aprende a jugar', 'Desde cero, y sin perder', const [('peon', 0)], () async {
+                toque('papel');
+                if (await _escuela(context, m) && mounted) await _contraMovil();
+              }),
+              const SizedBox(height: 12),
+            ],
             _Modo('centauro', 'A medias con la máquina', switch (m.numero('polvora_c_mejor', 0)) { 0 => 'Un rival mejor que tú: ella calcula, tú decides', final n => 'Ya habéis ganado a un nivel $n' }, const [('caballo', 0), ('dama', 0)], _centauro),
             const SizedBox(height: 12),
             _Modo('alguien', 'Con tu amigo', hayInternet ? 'Por internet, por Bluetooth o en este móvil' : 'Por Bluetooth, por la wifi o en este móvil', const [('caballo', 0), ('caballo', 1)], () => _va(ConAlguienPantalla(memoria: m))),
@@ -430,10 +446,11 @@ Future<Partida?> _partidaDe(BuildContext context, Memoria m, String k, FutureOr<
   return nueva();
 }
 
-/// Un minuto de escuela, sin rival.
-Future<void> _escuela(BuildContext context, Memoria m) async {
-  await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const Escuela()));
+/// Unas jugadas de escuela, sin rival.
+Future<bool> _escuela(BuildContext context, Memoria m, [int desde = 0]) async {
+  final juega = await Navigator.push(context, MaterialPageRoute<bool>(builder: (_) => Escuela(desde: desde)));
   m.ponNumero('polvora_escuela', 1);
+  return juega ?? false;
 }
 
 /// Una manera de jugar: qué es, una línea y su dibujo.
@@ -600,7 +617,7 @@ class _MasPantallaState extends State<MasPantalla> {
         titulo: 'Más',
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
           for (final w in [
-            _Modo('escuela', 'Escuela', 'Cómo se mueve cada pieza, en un minuto', const [('peon', 0)], () => _escuela(context, m)),
+            _Modo('escuela', 'Escuela', 'Desde cero, y sin perder', const [('peon', 0)], () => _escuela(context, m)),
             if (_hallados(m).isNotEmpty) _Modo('album', 'Hallazgos', '${_hallados(m).length} de ${Hazana.values.length} descubiertos', [(_hallados(m).last.dibujo, 0)], () => _va(AlbumPantalla(memoria: m))),
             _Modo('cuaderno', 'Cuaderno de pruebas', 'Para ver cómo le va a quien lo prueba', const [('cuaderno', 0)], () => _va(CuadernoPantalla(memoria: m))),
           ])

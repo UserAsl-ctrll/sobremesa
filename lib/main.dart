@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'memoria.dart';
-import 'portada.dart';
+import 'polvora.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,8 +19,8 @@ class App extends StatelessWidget {
         title: 'Sobremesa',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Inter', scaffoldBackgroundColor: const Color(0xFF141414)),
-        // La hora y la batería, en claro. La portada, que es clara, pone las suyas.
+        // La hora y la batería, en claro.
         builder: (_, w) => AnnotatedRegion(value: SystemUiOverlayStyle.light, child: w!),
-        home: inicio(memoria),
+        home: PolvoraPantalla(memoria: memoria),
       );
 }

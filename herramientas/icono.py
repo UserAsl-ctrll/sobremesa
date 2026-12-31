@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 logo = Image.open('docs/logo.png').convert('RGB')
-en = lambda n: logo.resize((n, n), Image.BOX)  # son cuadros: así no salen halos
+en = lambda n: logo.resize((n, n), Image.LANCZOS)
 
 
 def redondo(n):

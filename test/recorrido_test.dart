@@ -8,8 +8,6 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sobremesa/cencellada.dart';
-import 'package:sobremesa/dique.dart';
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_cadena_reglas.dart';
 import 'package:sobremesa/polvora_mazmorra_reglas.dart';
@@ -18,12 +16,10 @@ import 'package:sobremesa/polvora_red.dart';
 import 'package:sobremesa/polvora_misiones_reglas.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 import 'package:sobremesa/polvora_viaje.dart';
-import 'package:sobremesa/portada.dart';
 import 'package:sobremesa/red.dart' as red;
 import 'package:sobremesa/red_lejos.dart';
 
 import 'ayuda.dart';
-import 'ayuda_visor.dart';
 import 'medidas.dart';
 
 Widget _app(Widget w) => MaterialApp(key: UniqueKey(), debugShowCheckedModeBanner: false, theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Inter'), home: w);
@@ -45,42 +41,13 @@ void main() {
   setUp(() {
     PolvoraJuego.enHilo = false;
     PolvoraJuego.quieto = true;
-    Visor.pon();
     SharedPreferences.setMockInitialValues({'poquer_nombre:a_medias': 'Leo'});
   });
 
   for (final (n, (tam, letra)) in const [(Size(360, 740), 1.0), (Size(320, 568), 1.0), (Size(360, 740), 1.5)].indexed) {
     Future<void> foto(WidgetTester t, String x) => retrata(t, '$x$n');
-    Future<void> espera(WidgetTester t, [int ms = 1500]) async {
-      for (var i = 0; i < ms ~/ 60; i++) {
-        await t.pump(const Duration(milliseconds: 60));
-      }
-    }
 
     group('$tam x$letra', () {
-      testWidgets('portada', (t) async {
-        await pon(t, (m) => _app(Portada(m, juegos: const {'polvora', 'dique', 'cencellada'})), tam: tam, letra: letra);
-        await espera(t, 1200);
-        await foto(t, 'portada');
-        // El del centro se toca y se entra. Los otros se traen al centro, tocándolos o girando la rueda, y se entra con el botón.
-        for (final (vez, (juego, pantalla)) in const [('polvora', PolvoraPantalla), ('dique', DiquePantalla), ('cencellada', CencelladaPantalla), ('polvora', PolvoraPantalla)].indexed) {
-          if (juego == 'dique') {
-            await t.fling(clave('rueda'), Offset(0, -tam.height * .14), 300);
-          } else if (vez > 0) {
-            // La rueda da la vuelta: del último se pasa al primero.
-            await t.tap(clave(juego));
-          }
-          await espera(t, 1200);
-          await foto(t, 'portada_$juego');
-          await t.tap(clave(vez == 0 ? juego : 'jugar'));
-          await espera(t, 600);
-          expect(find.byType(pantalla), findsOneWidget);
-          Navigator.of(t.element(find.byType(pantalla))).pop();
-          await espera(t, 600);
-          expect(find.byType(pantalla), findsNothing);
-        }
-      });
-
       testWidgets('pólvora', (t) async {
         final v = Viaje(semilla: 5)
           ..marcas.add('prologo')
@@ -93,6 +60,15 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         await pon(t, (m) => _app(PolvoraPantalla(memoria: m)), tam: tam, letra: letra);
         await foto(t, 'p_menu');
+        await toca(t, 'grande');
+        await foto(t, 'p_primera_vez');
+        await toca(t, 'de_nuevas');
+        await foto(t, 'p_escuela');
+        await toca(t, 'c17');
+        await toca(t, 'c2');
+        await foto(t, 'p_escuela_hecho');
+        await t.tap(find.byTooltip('Volver'));
+        await t.pumpAndSettle();
         await toca(t, 'nivel_movil');
         await foto(t, 'p_nivel');
         await toca(t, 'entendido');
@@ -349,6 +325,18 @@ void main() {
         await t.tap(find.byTooltip('Cómo se juega'));
         await t.pumpAndSettle();
         await foto(t, 'p_reglas');
+        await toca(t, 'tema_piezas');
+        await foto(t, 'p_reglas_piezas');
+        await toca(t, 'tema_piezas');
+        await toca(t, 'tema0');
+        await foto(t, 'p_reglas_rey');
+        await toca(t, 'entendido');
+        final duda = corta(['r..t....', 'ppp.....', nada, nada, '...c....', nada, 'PPP.D...', '...T...R'])..arena.hechas = 6;
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: duda, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await t.tap(find.byTooltip('Cómo se juega'));
+        await t.pumpAndSettle();
+        await toca(t, 'que_hago');
+        await foto(t, 'p_consejo');
         SharedPreferences.setMockInitialValues({'polvora_viaje:a_medias': jsonEncode(v.aJson())});
         await pon(t, (m) => _app(AventuraPantalla(memoria: m)), tam: tam, letra: letra);
         await foto(t, 'p_mapa');

@@ -48,6 +48,3 @@ app.*.map.json
 .widget_preview/
 /entrega/
 /servidor/.wrangler/
-/dique/node_modules
-/dique/dist/
-/cencellada/node_modules

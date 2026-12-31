@@ -732,7 +732,7 @@ void main() {
         await pon(t, (m) => app(DuelosPantalla(memoria: m)), tam: tam, letra: letra);
         await toca(t, 'asalto');
         // Primero mal, para ver que se repite; después, bien.
-        for (final l in [['c17', 'c16', 'c17', 'c2'], ['c12', 'c8'], ['c22', 'c12'], ['c0', 'c6'], ['c17', 'c12'], ['c21', 'c12'], ['c12', 'c7'], ['c12', 'c2'], ['c20', 'c24'], ['poder0', 'c20', 'c10'], ['poder0', 'c20', 'c10'], ['forja0', 'receta_jinete', 'c22']]) {
+        for (final l in [['c17', 'c16', 'c17', 'c2'], ['c16', 'c4'], ['c20', 'c5'], ['c12', 'c1'], ['c12', 'c8'], ['c12', 'c8'], ['c18', 'c3'], ['c17', 'c2', 'c17', 'c2'], ['c22', 'c12'], ['c0', 'c6'], ['c17', 'c12'], ['c21', 'c12'], ['c12', 'c7'], ['c12', 'c2'], ['c20', 'c24'], ['poder0', 'c20', 'c10'], ['poder0', 'c20', 'c10'], ['forja0', 'receta_jinete', 'c22']]) {
           for (final k in l) {
             await toca(t, k);
           }

@@ -9,34 +9,16 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. También se puede jugar a medias con la máquina contra un rival más fuerte: ella calcula y tú decides. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, un rey solo con escopeta contra nueve escuadras (La recortada), acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, La recortada, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
 
-## Juegos dormidos
-
-No salen en la app ni pesan en el APK, pero su código, sus páginas y sus pruebas siguen aquí. Lo que cada persona tenga guardado en su móvil no se toca.
-
-Para despertar uno: su clave en `despiertos` (`lib/portada.dart`) y su carpeta en `pubspec.yaml`, que está comentada. `test/dormidos_test.dart` avisa si se olvida una de las dos. Con dos juegos despiertos vuelve la portada.
-
-| Juego (clave) | En una frase | Jugadores |
-|---|---|---|
-| **Verdant Covenant** (`dique`) | Una ciudad que vive sola después del fin del mundo. Tú marcas zonas, levantas lo de todos, repartes manos y reservas, y pactas con cuatro bandos. Cada vecino vive a sus horas, recuerda lo que haces y puede cambiar de bando. Cuando algo se para, lo arreglas tú: eliges el fusible, la sección del cable o el disipador, y el juego resuelve el circuito y te dice con qué número falla. Se aprende electricidad de verdad, de lo más básico hacia arriba | 1, sin internet |
-| **Cencellada** (`cencellada`) | Repartes cajas con una furgoneta vieja en un valle nevado, en 3D de baja resolución y con niebla. Sin GPS: te dicen por dónde se va y te aprendes el valle. La carga se apila a mano y su peso cambia cómo se conduce; lo alto se cae en las curvas. Es el único que se juega en horizontal. Hay que pagar la letra cada noche, así que apetece alargar el turno, y de noche la radio se oye cada vez mejor. Cuatro finales y tres contrarreloj donde el derrape quita segundos | 1, sin internet |
-
 ## Dónde se cambia cada cosa
 
 | Quiero cambiar… | Archivo |
 |---|---|
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
-| La pantalla de un juego | `lib/polvora.dart`, `dique/src` |
-| El icono de la app y la pantalla de arranque | `docs/logo.png`, y después `python3 herramientas/icono.py` |
-| La portada | `lib/portada.dart`: una rueda que se gira con el dedo. Cada juego es una línea de `_mundos`: nombre, letra, color, escena y lo que se cuenta de él |
+| La pantalla de un juego | `lib/polvora.dart` |
+| El icono de la app y la pantalla de arranque | `docs/logo.png`, y después `python3 herramientas/icono.py`. El logo en vectorial y con letras, en `docs/logo/`; el del menú, `assets/logo/caballo.webp` |
+| Lo que explica el juego: las lecciones (`_lecciones`), cada regla de «Cómo se juega» (`_temas`) y el consejo en plena partida (`consejos`) | `lib/polvora_guia.dart`. `test/polvora_guia_test.dart` resuelve solo todas las lecciones y falla si alguna no tiene salida |
 | Lo mínimo que puede medir una letra o un botón | `letraMinima` y `dedo` en `test/medidas.dart`. `test/recorrido_test.dart` abre las pantallas en tres tamaños y falla si algo es más pequeño o no cabe |
 | Leyes (`Ley`), terrenos, armas (`Arma`, con lo que sale cada una), cada cuántas bajas se gana una pistola (`cadaPistola`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
-| Todo lo de Verdant Covenant (la ciudad y los archivos se llaman Dique): reglas, dibujo y menús | `dique/`, con su propia [guía](dique/README.md). Después, `cd dique && npm run build`, que rehace `assets/dique/index.html` |
-| Lo que se aprende en Verdant Covenant: conceptos, fórmulas y los problemas que levanta la ciudad | `dique/src/town/book.ts`. Quién los corrige: `circuit.ts` los circuitos, `control.ts` los mandos, y `lab.ts` lo junta |
-| Los ejemplos resueltos, cómo se monta cada cosa de verdad y qué buscar en vídeo | `dique/src/town/notes.ts`. El dibujo del circuito, `dique/src/render/scheme.ts` |
-| Qué es cada pieza y cómo es por dentro | `dique/src/town/pieces.ts` lo cuenta y `dique/src/town/photos.ts` lista sus fotos |
-| Lo que ese juego le pide al móvil: guardar, sonido, copiar y el botón de atrás | `lib/dique.dart` y `dique/src/phone.ts` |
-| Todo lo de Cencellada: reglas, 3D, sonido y pantallas | `cencellada/`, con su propia [guía](cencellada/README.md). Después, `cd cencellada && npm run build`, que rehace `assets/cencellada/index.html` |
-| Lo que ese juego le pide al móvil: guardar, sonido, vibrar, girar la pantalla y el botón de atrás | `lib/cencellada.dart` y `cencellada/src/movil.ts` |
 | Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. El duelo de Pólvora, `lib/polvora_red.dart` |
 | Historia, personajes, combates y premios de la aventura de Pólvora | `lib/polvora_cuento.dart`: listas de textos y datos. Un combate nuevo es una `Opcion` más |
 | Qué se estrena en cada combate, cicatrices, niveles, y cuánto se adapta la app a quien juega (`tino`) | `lib/polvora_viaje.dart`, y después `dart run herramientas/polvora_aventura.dart novato` (o `normal`, `experto`) |
@@ -63,7 +45,7 @@ dart run herramientas/polvora.dart arsenal 40`. La hoja y el botón, `lib/polvor
 | El salón, la luna y el público de Pólvora | `lib/polvora_salon.dart` |
 | Cómo anda cada pieza (`_camina`), cómo apuñala (`_apunala` y `_punaladas`), cómo remata a cámara lenta (`_remata`), cómo ataca cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` y `herramientas/sonidos_comunes.py` |
 
-Para añadir otro juego: sus reglas, su pantalla, una escena más en `Portada` y su recorrido en `test/recorrido_test.dart`.
+Para añadir otro juego: sus reglas, su pantalla, una portada donde elegir (`home`, en `lib/main.dart`) y su recorrido en `test/recorrido_test.dart`.
 
 ### De dónde sale la profundidad de Pólvora
 
@@ -172,10 +154,6 @@ Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un
 ## Comprobar
 
 ```sh
-(cd dique && npm install && npm test)                      # reglas de Verdant Covenant
-node dique/test/ciudad.mjs                                # el mismo juego a cuatro tamaños de móvil (necesita Playwright)
-(cd cencellada && npm install && npm test)                 # reglas de Cencellada, con un piloto que recorre el valle
-(cd cencellada && npm run pantalla)                       # el mismo juego en horizontal, a cinco tamaños, y un envío entero (necesita Playwright)
 flutter test                                              # reglas, partidas enteras y tamaño de letras y botones
 FOTOS=/tmp/fotos flutter test test/recorrido_test.dart    # además, guarda una foto de cada pantalla (la carpeta tiene que existir)
 dart run herramientas/polvora.dart locas                   # cuánto ayuda cada carta de la racha en el tablero grande
@@ -194,4 +172,4 @@ dart run herramientas/mazmorra.dart 160 0 0              # La mazmorra: hasta d�
 dart run herramientas/recortada.dart 0 100 persona       # La recortada: hasta dónde llega cada jugador, por dureza (0 a 5); al final, el nombre de una carta para medirla
 ```
 
-Dibujos propios. Las fotos del taller de Verdant Covenant son de Wikimedia Commons, con licencias CC BY, CC BY-SA, CC0 o dominio público; autor y licencia de cada una, en `dique/src/town/photos.ts`. Letras Inter, Jersey 15, Overpass y Courier Prime, con licencia OFL (`assets/fuentes/`).
+Dibujos propios. Letras Inter y Jersey 15, con licencia OFL (`assets/fuentes/`).

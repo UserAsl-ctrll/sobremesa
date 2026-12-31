@@ -42,83 +42,11 @@ part 'polvora_cadena.dart';
 part 'polvora_centauro.dart';
 part 'polvora_mazmorra.dart';
 part 'polvora_recortada.dart';
+part 'polvora_guia.dart';
 part 'polvora_menu.dart';
 part 'polvora_misiones.dart';
 part 'polvora_cartas.dart';
 part 'polvora_lances.dart';
-
-/// Lo que solo vale en el tablero de 8 × 8.
-const _reglasGrande = <(Parte?, String)>[
-  (Parte.rey, 'Ganas cuando cae el rey de enfrente. No hay jaque mate: hay que comérselo.'),
-  (Parte.rey, 'Cada rey lleva chaleco: aguanta un golpe y se queda sin él. El segundo ya no.'),
-  (Parte.forja, 'Si forjas otro rey, tienes una vida más: pierdes cuando cae el último.'),
-  (Parte.rey, 'Cada peón puede salir con dos casillas.'),
-  (null, 'Tras tres partidas contra el móvil eliges ejército. Cada uno tiene sus piezas y sus ventajas; toca el nombre del rival para ver las suyas.'),
-  (null, 'Contra el móvil, cada victoria seguida te ofrece tres tratos: una carta para ti y otra para él. Valen hasta que pierdas o abandones, y entonces se van todas. Para leerlas, toca tu nombre o el suyo.'),
-  (Parte.ordago, 'Órdago: una vez por partida, desde la jugada ${Envite.desde} y en tu turno, puedes doblar lo que se juega. El otro acepta, y ganar vale dos, o se retira y pierde solo una. Contra el móvil, si te retiras tú conservas la racha y tus cartas.'),
-  (null, 'Los puntos de un golpe no dan ventaja: cuentan lo bruto que ha sido. Suma cada baja, barril, patada, rebote y carambola de la misma jugada.'),
-  (Parte.muros, 'Tienes ${Arena.cuantosMuros} barreras: están en el arsenal. Elige dónde van: cortan el paso, se rompen de un golpe y ponerlas gasta el turno. Los poderes del alfil y de la torre las atraviesan. No hay enroque; para eso están.'),
-  (Parte.arsenal, 'El arsenal son cartas de guerra: ataque aéreo, dron, tanque, nube tóxica, mina y muro. Al empezar eliges una gratis entre tres; las demás se compran al usarlas. Todas gastan el turno, menos el muro.'),
-  (Parte.arsenal, 'Una baja da una moneda y perder una pieza, dos. Lo que mata una carta no paga. Ninguna carta puede con un rey.'),
-  (Parte.arsenal, 'Cada ${Arsenal.cadaPuja} jugadas sale una carta a puja: cada cual pone sus monedas en secreto, se la lleva quien más ponga y solo paga quien gana.'),
-];
-
-/// Y lo que solo vale en los tableros pequeños.
-const _reglasRapidas = <(Parte?, String)>[
-  (null, 'Ganas si dejas al otro sin piezas. Aquí el rey es una pieza más.'),
-  (Parte.gracia, 'Quien se queda con una sola pieza contra tres o más está vendido: se acaba ahí.'),
-  (Parte.leyes, 'Antes de cada ronda, la máquina decide tres cosas: cómo amanece el tablero, qué refuerzo llega y la ley de esa ronda. Vale igual para los dos. Toca el dibujo de arriba para leerla.'),
-  (Parte.leyes, 'En la estación pasa un tren por las vías y arrolla a quien pille. Se ve cuántos turnos faltan.'),
-  (Parte.leyes, 'Los refuerzos que tengas en el banquillo entran en tus dos primeras filas. Gastan turno.'),
-  (Parte.leyes, 'Entre rondas compras cartuchos, que cambian las reglas a tu favor, y tiras de la máquina para conseguir piezas.'),
-];
-
-const _reglas = <(Parte?, String)>[
-  (null, 'Las piezas se mueven como en el ajedrez. Todas llevan un cuchillo: comer es llegar, apuñalar y ocupar la casilla.'),
-  (null, 'Peón: avanza de frente y ataca en diagonal. Al llegar al fondo se convierte en dama.\nCaballo: salta en L.\nAlfil: en diagonal.\nTorre: en línea recta.\nDama: en todas direcciones.\nRey: una casilla, hacia donde quiera.'),
-  (Parte.cosas, 'Van cayendo cosas al tablero. Son de quien se pare encima: la manzana te pone forzudo, lo demás se irá explicando cuando salga.'),
-  (Parte.cosas, 'Quien está forzudo aguanta un golpe y, al moverse, empuja una casilla a los rivales de alrededor. Si los empuja a un agujero, caen.'),
-  (Parte.armas, 'Nadie empieza con pistola: las armas se ganan. Salen en las cajas, en la máquina y por el suelo, y cada ${Arena.cadaPistola} bajas quien remata se lleva una pistola.'),
-  (Parte.armas, 'Con un arma atacas sin moverte, y después se gasta. Hay ocho: toca la pieza que la lleva para leer lo que hace.'),
-  (Parte.armas, 'La cesta se lanza: quien queda debajo pierde su próximo turno, y tú repites. Si puedes apuñalar, apuñalas y la cesta se guarda.'),
-  (Parte.cosas, 'A veces salen del suelo dos barreras. Cortan el paso a los dos y se rompen de un golpe, pero romperlas gasta el turno.'),
-  (Parte.maquina, 'La máquina: dos iguales dan un premio y tres iguales, uno muy gordo. La calavera es mala, y sale menos a quien va perdiendo. También puedes tirar pagando tres materiales: no gasta el turno.'),
-  (Parte.poderes, 'Con la carga llena, toca la bala y elige a quién suelta su poder:\nPeón, dinamita. Caballo, estampida. Alfil, rayo. Torre, cañonazo. Dama, a quemarropa. Rey, llama a la banda.\nCada baja carga un punto; perder una pieza, dos.'),
-  (Parte.almas, 'Las piezas evolucionan al matar. Primera baja: se queda con el alma de su víctima y suma sus movimientos. Segunda: además se pone forzudo. Tercera: leyenda, de oro, y su cuchillo alcanza también a quien haya detrás. El alma es siempre la de la última víctima.'),
-  (Parte.poderes, 'Con un alma encima, el poder mejora y el alma se gasta. Seis poderes por seis almas: míralos tocando la bala.'),
-  (Parte.forja, 'Las bajas dejan materiales: hueso si matas de un golpe, pólvora con poderes, explosiones o rachas, hierro cuando te matan una pieza que no sea un peón. Con tres se forja una pieza nueva: toca los cuatro huecos.'),
-  (Parte.forja, 'Turnos seguidos matando son una racha: con dos, una pólvora; con tres, la carga llena.'),
-  (Parte.suelo, 'Al cabo de un rato dan las doce: jugada ${Arena.medianoche} en los tableros pequeños, 50 en el grande. Desde entonces el suelo cae, haya bajas o no.'),
-  (Parte.barriles, 'Un barril explota si le lanzas el cuchillo o le disparas y alcanza a las ocho casillas de alrededor, también a los tuyos. Donde estaba quedan llamas ${Arena.llamas} jugadas: quien entra se lleva un golpe.'),
-  (Parte.barriles, 'Si lo tienes pegado, le das una patada: rueda en línea recta y explota contra lo primero que encuentre. Antes de una explosión verás a quién alcanza; el segundo toque la hace.'),
-  (null, 'La carambola: quien aguanta una bala o una explosión sale despedido una casilla. Si tiene algo detrás, el golpe se lo lleva eso, sea de quien sea.'),
-  (Parte.suelo, 'En los tableros pequeños, ${Arena.mechaLarga} turnos sin bajas también tiran el suelo. Las casillas agrietadas son las próximas: siempre lo verás venir. Una baja apaga la mecha.'),
-];
-
-const _dibujoRegla = {Parte.rey: 'ascenso', Parte.muros: 'barrera', Parte.arsenal: 'guerra_tanque', Parte.ordago: 'ordago', Parte.suelo: 'pozo', Parte.gracia: 'lapida', Parte.leyes: 'redondo', Parte.cosas: 'manzana', Parte.armas: 'pistola', Parte.barriles: 'barril', Parte.almas: 'relicario', Parte.poderes: 'bala', Parte.forja: 'yunque', Parte.maquina: 'trucada'};
-
-/// Lo que quieren decir las marcas del tablero, pintadas como se ven en él.
-class _Marcas extends StatelessWidget {
-  const _Marcas();
-  static const _son = ['Puedes ir ahí', 'Puedes ir, pero te pueden dar', 'Puedes atacar a esa pieza', 'Se recoge al pasar por encima', 'De aquí salió, o aquí llegó, la última jugada'];
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Las marcas del tablero', style: tx(20, color: oro)),
-        for (final (n, t) in _son.indexed) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [CustomPaint(size: const Size.square(40), painter: MarcaPintor(n)), const SizedBox(width: 12), Expanded(child: Text(t, style: tx(17)))])),
-        Padding(padding: const EdgeInsets.only(top: 12), child: Text('¿Dudas de qué es algo? Tócalo y lo pone debajo del tablero.', style: tx(17, color: cian))),
-      ]);
-}
-
-/// Las reglas de lo que hay en juego, cada una con su dibujo.
-List<Widget> _lasReglas(int partes) => [
-      const Padding(padding: EdgeInsets.only(top: 8), child: _Marcas()),
-      for (final (x, t) in [...hayParte(partes, Parte.rey) ? _reglasGrande : _reglasRapidas, ..._reglas])
-        if (x == null || hayParte(partes, x))
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Dibujo(t.contains(' rey ') && x == Parte.rey ? 'rey' : _dibujoRegla[x] ?? 'peon', 34), const SizedBox(width: 14), Expanded(child: Text(t, style: tx(17)))]),
-          ),
-    ];
 
 /// Lo que se explica la primera vez que pasa, y solo entonces.
 final _pistas = <(bool Function(Arena, int), String)>[
@@ -150,7 +78,7 @@ final _primeras = <(bool Function(Arena, int), String)>[
 
 /// Y lo primero en el tablero de 8 × 8.
 final _primerasGrande = <(bool Function(Arena, int), String)>[
-  ((a, b) => a.hechas < 2, 'Toca una pieza y verás adónde llega. Ganas cuando caiga el rey de enfrente.'),
+  ((a, b) => a.hechas < 2, 'Toca una pieza y verás adónde llega. Cómete a su rey. ¿Dudas? Toca el ?.'),
   ((a, b) => a.jaque(b), 'Pueden comerte el rey. Muévelo, tapa el hueco con una barrera o come a quien apunta.'),
   ((a, b) => a.reyDe(b) >= 0 && a.amenazadas(b).contains(a.reyDe(b)), 'Apuntan a tu rey. El chaleco aguanta un golpe; el segundo ya no.'),
   ((a, b) => a.hechas > 5 && a.muros[b] > 0, 'Tienes ${Arena.cuantosMuros} barreras. Están en el arsenal, abajo. Poner una gasta el turno.'),
@@ -210,7 +138,7 @@ const _nombresDuo = ['Marfil', 'Medianoche'];
 
 /// Marco propio de Pólvora: fondo de noche y letra que no crece hasta romper el tablero.
 class _Marco extends StatelessWidget {
-  const _Marco({required this.titulo, required this.child, this.extra, this.lugar = 0, this.partes, this.ayuda, this.vuelve = true});
+  const _Marco({required this.titulo, required this.child, this.extra, this.lugar = 0, this.partes, this.ayuda, this.antes = const [], this.vuelve = true});
 
   /// Si hay flecha para volver.
   final bool vuelve;
@@ -222,6 +150,9 @@ class _Marco extends StatelessWidget {
 
   /// Lo que se explica en vez de las reglas del tablero.
   final List<Widget>? ayuda;
+
+  /// Lo que va delante de esas reglas: lo de este momento.
+  final List<Widget> antes;
   final Widget child;
   final Widget? extra;
   @override
@@ -240,7 +171,7 @@ class _Marco extends StatelessWidget {
                     if (!vuelve) const SizedBox(width: 48) else IconButton(tooltip: 'Volver', onPressed: () => Navigator.maybePop(context), icon: const Dibujo('atras', 26)),
                     Expanded(child: Text(titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(20))),
                     ?extra,
-                    IconButton(tooltip: 'Cómo se juega', onPressed: () => _hoja(context, 'Cómo se juega', ayuda ?? _lasReglas(partes ?? Parte.grande(99))), icon: const Dibujo('ayuda', 24)),
+                    IconButton(tooltip: 'Cómo se juega', onPressed: () => _hoja(context, 'Cómo se juega', ayuda ?? [...antes, ..._lasReglas(partes ?? Parte.grande(99))]), icon: const Dibujo('ayuda', 24)),
                   ]),
                   Expanded(child: child),
                 ]),
@@ -423,6 +354,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     super.initState();
     _vez = red?.vez ?? 0;
     escena.nombra = (c) => p.quienEs(c)?.nombre ?? '';
+    if (_solo && p.arena.hechas == 0) widget.memoria.ponNumero('polvora_consejos', consejos);
     if (p.fase == Fase.juega && p.arena.ganador != null) red == null && p.combate == null ? _cierra() : _cartel = true;
     _entra();
     if (p.fase == Fase.coloca || p.arena.hechas == 0) _cuaderno.empieza(_donde);
@@ -521,6 +453,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
 
   void _prepara() {
     _musica();
+    _dicho = null;
     _conPoder = false;
     _elige(null);
     if (p.fase != Fase.juega || p.arena.ganador != null) return;
@@ -619,6 +552,31 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
 
   // ------------------------------------------------------------ A medias con la máquina
 
+  /// Lo que ha aconsejado el móvil para este turno.
+  Jugada? _dicho;
+  bool _aconseja = false;
+  int get _consejosQuedan => widget.memoria.numero('polvora_consejos', consejos);
+
+  Future<void> _pideConsejo() async {
+    if (_aconseja || ocupada || !_mio(p.arena.turno)) return;
+    _aconseja = true;
+    final a = p.arena;
+    setState(() {
+      _elige(null);
+      _pista = 'Lo estoy mirando…';
+    });
+    final m = PolvoraJuego.enHilo ? await compute(_consejo, a) : _consejo(a);
+    _aconseja = false;
+    if (!mounted || !identical(a, p.arena) || ocupada) return;
+    widget.memoria.ponNumero('polvora_consejos', _consejosQuedan - 1);
+    toque('carta');
+    setState(() {
+      _elige(null);
+      _dicho = m;
+      _pista = _cuentaConsejo(a, m);
+    });
+  }
+
   bool get _conIdeas => _libre && (_socia?.pide ?? false);
 
   Future<void> _pideIdeas() async {
@@ -636,6 +594,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
 
   /// Las tres ideas con su número o, al mirar una, ella y la respuesta en rojo.
   List<(Jugada, Color, String)> get _flechas {
+    if (_dicho case final m? when !ocupada) return [(m, oro, '')];
     final s = _socia, l = s?.dice?.ideas;
     if (!_conIdeas || l == null) return const [];
     return switch (s!.mira) {
@@ -1264,6 +1223,11 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       titulo: titulo,
       lugar: p.lugar,
       partes: p.partes,
+      antes: [
+        if (_solo && p.fase == Fase.juega && a.ganador == null) _QueHago(_consejosQuedan, _pideConsejo),
+        if (_socia != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Tu rival juega mejor que tú, pero no estás a solas. Toca «Ideas» y la máquina te enseña tres jugadas: una es la mejor, y no dice cuál. Decides tú.', style: tx(18, color: cian))),
+        if (p.arena.meta case final x?) Padding(padding: const EdgeInsets.only(top: 10), child: Text(x.que.texto, style: tx(18, color: cian))),
+      ],
       extra: Row(mainAxisSize: MainAxisSize.min, children: [?charla, if (_deshace && _cinta.isNotEmpty && _moviola > 0) _BotonMoviola(_moviola, () => _rebobina()), if (p.destino.ley case final l?) IconButton(key: const ValueKey('ley'), tooltip: 'Ley de la ronda: ${l.nombre}', onPressed: _verDestino, icon: Dibujo(l.name, 26)), IconButton(
         tooltip: _rapido ? 'Animaciones rápidas' : 'Animaciones normales',
         onPressed: () => setState(() {
@@ -2474,229 +2438,6 @@ class _SubastaState extends State<_Subasta> with SingleTickerProviderStateMixin 
       ),
     ]);
   }
-}
-
-// ---------------------------------------------------------------- Escuela
-
-class _Leccion {
-  const _Leccion(this.t, this.filas, {this.fin = '', this.mecha = 10, this.carga = 0, this.bajas = 1, this.restos = const [], this.almas = const {}, this.chalecos = const {}, this.armas = const {}, this.cosas = const {}, this.meta});
-  final String t, fin;
-  final List<String> filas;
-  final int mecha, carga, bajas;
-  final List<Resto> restos;
-  final Map<int, Ficha> almas;
-  final Set<int> chalecos;
-  final Map<int, Arma> armas;
-  final Map<int, Cosa> cosas;
-
-  /// Cuándo está superada, si no basta con las bajas.
-  final bool Function(Arena)? meta;
-  Arena get arena {
-    final a = Arena.dibujada(filas, mecha: mecha, carga: carga, m0: restos, azar: Random().nextInt(1 << 30), cosas: [for (final MapEntry(:key, :value) in cosas.entries) cosaEn(key, value)]);
-    almas.forEach((i, f) => a.tab[i] = conAlma(a.tab[i], f));
-    armas.forEach((i, x) => a.tab[i] = conArma(a.tab[i], x));
-    for (final i in chalecos) {
-      a.tab[i] = codigo(bandoDe(a.tab[i]), fichaDe(a.tab[i]), chaleco: true);
-    }
-    return a;
-  }
-}
-
-final _lecciones = [
-  const _Leccion('Comer es apuñalar. Toca la torre y después a quien tiene delante.', ['..p..', '.....', '.....', '..T..', '.....'], fin: 'Apuñala y ocupa su sitio. Nadie empieza con pistola.'),
-  const _Leccion('El peón anda de frente, pero ataca en diagonal.', ['.....', '..tc.', '..P..', '.....', '.....'], fin: 'Por eso no podía con la torre.'),
-  const _Leccion('Son muchos. Busca algo que explote.', ['.....', '.ppp.', '.p*..', '.....', '..T..'], bajas: 4, fin: 'El barril alcanza a las ocho casillas de alrededor.'),
-  _Leccion('Si no hay bajas, el suelo agrietado se cae. ¡Saca al rey de ahí!', const ['R....', '.....', '.....', '....p', '.....'], mecha: 1, meta: (a) => a.cuantas(0) == 1, fin: 'Siempre lo verás venir.'),
-  _Leccion('Eso del suelo es de quien se pare encima. Cómete la manzana con el peón.', const ['..t..', '.....', '.....', '..P..', '.....'], cosas: const {12: Cosa.manzana}, meta: (a) => a.tab.any(esForzudo), fin: 'Forzudo: aguanta un golpe y, al moverse, empuja a los rivales de al lado.'),
-  _Leccion('La ficha tira de la máquina. Cógela con el caballo, a ver qué te toca.', const ['.p.p.', '.....', '.....', '.....', '.C...'], cosas: const {12: Cosa.ficha}, meta: (a) => a.cosas.isEmpty, fin: 'Dos iguales, premio. Tres iguales, a lo grande.'),
-  const _Leccion('Tu torre se ha ganado una escopeta: ataca sin moverse y alcanza también a los lados.', ['.....', '.ppp.', '..T..', '.....', '.....'], armas: {12: Arma.escopeta}, bajas: 3, fin: 'Las armas se gastan al usarlas. Después, otra vez a cuchillo.'),
-  _Leccion('Tu peón lleva una cesta. Lánzasela a la dama.', const ['..d..', '.....', '..P..', '.....', '.....'], armas: const {12: Arma.cesta}, meta: (a) => a.tab.any(atrapada), fin: 'Quien está debajo pierde un turno, y tú repites.'),
-  _Leccion('Quien mata se queda con el alma de su víctima. Hazte con la del caballo.', const ['p....', '.....', '.....', '.....', 'T...c'], meta: (a) => a.tab.any((c) => c != 0 && almaDe(c) == Ficha.caballo), fin: 'Ahora se mueve como torre y como caballo.'),
-  const _Leccion('Tienes el poder cargado. Toca la bala de abajo y suelta el cañonazo de la torre.', ['p....', 'p....', 'p....', '.....', 'T....'], carga: Arena.cargaLlena, bajas: 3, fin: 'Cada pieza tiene el suyo.'),
-  const _Leccion('Llevan chaleco, pero tu torre tiene alma de alfil: su cañonazo los atraviesa.', ['p....', 'p....', 'p....', '.....', 'T....'], carga: Arena.cargaLlena, bajas: 3, almas: {20: Ficha.alfil}, chalecos: {0, 5, 10}, fin: 'Cada alma mejora el poder de una forma. Y se gasta.'),
-  _Leccion('Las bajas dejan materiales. Con dos huesos y una pólvora sale un caballo: toca los cuatro huecos.', const ['....p', '.....', '.....', '.....', 'P....'], restos: const [Resto.hueso, Resto.polvora, Resto.hueso], meta: (a) => a.cuantas(0) == 2, fin: 'Hay diez recetas. Ya sabes jugar.'),
-];
-
-/// Las primeras bastan para jugar. El resto son trucos, para cuando apetezca.
-const _basicas = 6;
-
-/// Tableros de una jugada para aprender haciendo.
-class Escuela extends StatefulWidget {
-  const Escuela({super.key});
-  @override
-  State<Escuela> createState() => _EscuelaState();
-}
-
-class _EscuelaState extends State<Escuela> with TickerProviderStateMixin {
-  late final Escena escena = Escena(this);
-  int n = 0, _fallos = 0;
-  late Arena a;
-  int? sel;
-  Receta? _forja;
-  bool _poder = false, _hecho = false, _ocupada = false;
-  Set<int> _destinos = {};
-  _Leccion get l => _lecciones[n];
-
-  @override
-  void initState() {
-    super.initState();
-    _pon();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    escena.vive(!PolvoraJuego.quieto && !MediaQuery.disableAnimationsOf(context));
-  }
-
-  @override
-  void dispose() {
-    escena.dispose();
-    super.dispose();
-  }
-
-  void _pon() {
-    a = l.arena;
-    _forja = null;
-    sel = null;
-    _destinos = {};
-    _poder = _hecho = _ocupada = false;
-    escena.pon(a);
-  }
-
-  Future<void> _elige(int i) async {
-    final c = a.tab[i], mia = esPieza(c) && bandoDe(c) == 0;
-    setState(() {
-      _forja = null;
-      sel = mia ? i : null;
-      _destinos = mia ? {for (final m in a.jugadas) if (m.$1 == (_poder ? poder + i : i)) m.$2} : {};
-    });
-  }
-
-  Future<void> _toca(int i) async {
-    if (_ocupada || _hecho) return;
-    if ((sel == null && _forja == null) || !_destinos.contains(i)) {
-      toque('paso');
-      return _elige(i);
-    }
-    final m = (_forja != null ? forja + _forja!.index : (_poder ? poder + sel! : sel!), i), ev = <Evento>[];
-    setState(() {
-      a = a.juega(m, ev);
-      sel = null;
-      _destinos = {};
-      _poder = false;
-      _forja = null;
-      _ocupada = true;
-    });
-    await escena.representa(ev, a, 0);
-    if (!mounted) return;
-    final bien = l.meta?.call(a) ?? a.bajas[0] >= l.bajas;
-    if (bien) {
-      Sonido.toca('moneda8');
-      setState(() => _hecho = true);
-    } else {
-      await escena.espera(500);
-      if (!mounted) return;
-      setState(() {
-        _fallos++;
-        _pon();
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => _Marco(
-        titulo: n < _basicas ? 'Lo básico · ${n + 1} de $_basicas' : 'Trucos · ${n + 1 - _basicas} de ${_lecciones.length - _basicas}',
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Semantics(liveRegion: true, child: Text(_hecho ? l.fin : (_fallos > 0 ? 'Casi. ${l.t}' : l.t), textAlign: TextAlign.center, style: tx(20, color: _hecho ? oro : hueso))),
-            const SizedBox(height: 10),
-            Expanded(
-              child: TableroTactil(
-                escena: escena,
-                arena: a,
-                galeria: (_) => Galeria(lugar: 0, escena: escena, quieta: PolvoraJuego.quieto),
-                pintor: TableroPintor(escena, roba: sel != null && !_poder, sel: sel, destinos: {for (final i in _destinos) i: false}, grietas: l.mecha == 1 && a.caidas == 0 ? a.agrietadas.toSet() : const {}, urgente: true, zona: _poder && sel == null ? {for (final m in a.jugadas) if (esPoder(m)) m.$1 - poder} : const {}),
-                alTocar: _toca,
-                alCoger: (i) {
-                  final c = a.tab[i];
-                  if (_ocupada || _hecho || _forja != null || !esPieza(c) || bandoDe(c) != 0) return false;
-                  if (sel != i) unawaited(_elige(i));
-                  return true;
-                },
-                alSoltar: (i, j) {
-                  final va = j >= 0 && _destinos.contains(j);
-                  escena.deja(va: va);
-                  if (va) unawaited(_toca(j));
-                },
-                voz: (i) => a.tab[i] == 0 ? 'Vacía' : (!esPieza(a.tab[i]) ? _bulto(a.tab[i]) : '${fichaDe(a.tab[i]).nombre}${bandoDe(a.tab[i]) == 0 ? ' tuya' : ' rival'}'),
-              ),
-            ),
-            if (l.restos.isNotEmpty)
-              Align(
-                alignment: Alignment.centerRight,
-                child: _Yunque(
-                  key: const ValueKey('forja0'),
-                  l: a.materiales[0],
-                  lista: a.recetas(0).isNotEmpty,
-                  puesta: _forja != null,
-                  viva: true,
-                  alTocar: () async {
-                    if (_hecho || _ocupada) return;
-                    toque('palanca');
-                    final x = await _abreForja(context, a, 0, 'Tú', true);
-                    final f = x?.receta;
-                    if (f == null || !mounted) return;
-                    setState(() {
-                      sel = null;
-                      _forja = f;
-                      _destinos = {for (final m in a.jugadas) if (m.$1 == forja + f.index) m.$2};
-                    });
-                  },
-                ),
-              ),
-            if (l.carga > 0)
-              Align(
-                alignment: Alignment.centerRight,
-                child: _Carga(
-                  key: const ValueKey('poder0'),
-                  n: a.cargas[0],
-                  puesta: _poder,
-                  viva: true,
-                  alTocar: () {
-                    if (_hecho || _ocupada || !a.lista(0)) return;
-                    toque('palanca');
-                    setState(() {
-                      _poder = !_poder;
-                      sel = null;
-                      _destinos = {};
-                    });
-                  },
-                ),
-              ),
-            const SizedBox(height: 10),
-            if (_hecho && n == _basicas - 1) ...[BotonNoche('¡A jugar!', () {
-              toque('palanca');
-              Navigator.pop(context);
-            }, key: const ValueKey('a_jugar')), const SizedBox(height: 8)],
-            _hecho
-                ? BotonNoche(n == _lecciones.length - 1 ? '¡A jugar!' : (n == _basicas - 1 ? 'Ver los trucos' : 'Siguiente'), color: n == _basicas - 1 ? violeta : oro, () {
-                    toque('palanca');
-                    if (n == _lecciones.length - 1) {
-                      Navigator.pop(context);
-                      return;
-                    }
-                    setState(() {
-                      n++;
-                      _fallos = 0;
-                      _pon();
-                    });
-                  }, key: const ValueKey('leccion'))
-                : BotonNoche('Saltar', () => Navigator.pop(context), key: const ValueKey('saltar'), color: borde),
-          ]),
-        ),
-      );
 }
 
 // ---------------------------------------------------------------- Final
