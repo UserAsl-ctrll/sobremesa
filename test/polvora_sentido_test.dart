@@ -130,6 +130,35 @@ void main() {
     });
   });
 
+  test('en el tablero pequeño, cada batalla trae solo lo suyo, a dos rondas y sin tienda', () {
+    for (final b in Batalla.cortas) {
+      final partes = b.partesCorta | Parte.junta(const [Parte.aviso]);
+      expect(Batalla.de(partes), b);
+      for (var s = 0; s < 6; s++) {
+        final p = Partida.duelo(personas: 2, semilla: s, partes: partes), z = Random(s);
+        expect([p.grande, p.sencilla, p.rondasDuelo], [false, true, 2]);
+        while (p.fase != Fase.fin) {
+          expect(p.fase, isIn([Fase.coloca, Fase.juega]));
+          expect(p.destino.ley == null, b != Batalla.ley);
+          if (b != Batalla.polvorin) expect(p.arena.tab, isNot(contains(barril)));
+          if (p.fase == Fase.coloca) {
+            p.listo();
+            continue;
+          }
+          while (p.arena.ganador == null) {
+            final a = p.arena, l = a.jugadas.where(esPoder).toList(), m = l.isNotEmpty && z.nextBool() ? l.first : piensa(a, cabezas[0], z);
+            expect(porQue(a, m), isNotEmpty);
+            p.aplica(m);
+          }
+          p.cierra();
+        }
+        expect(p.victorias, contains(2));
+      }
+    }
+    final todo = Partida.duelo(personas: 2, semilla: 1, partes: Parte.todas | Parte.junta(const [Parte.aviso]));
+    expect([todo.sencilla, todo.rondasDuelo], [false, 3]);
+  });
+
   testWidgets('con tu amigo, una batalla cada vez, también en la revancha', (t) async {
     SharedPreferences.setMockInitialValues({'polvora_escuela': 1});
     final m = Memoria(await SharedPreferences.getInstance());
@@ -138,11 +167,11 @@ void main() {
     final vistas = <String>{};
     for (var n = 0; n < 5; n++) {
       m.ponNumero('polvora_duos', n);
-      vistas.add(Batalla.toca(100 + n).nombre);
+      vistas.add(Batalla.entreDos(n).nombre);
     }
     expect(vistas.length, 5);
     m.ponNumero('polvora_duos', 0);
-    expect(find.text('Batalla: ${Batalla.toca(100).nombre}'), findsOneWidget);
+    expect(find.text('Batalla: ${Batalla.entreDos(0).nombre}'), findsOneWidget);
     Future<Partida> juega() async {
       await t.ensureVisible(find.byKey(const ValueKey('duo')));
       await t.tap(find.byKey(const ValueKey('duo')));
@@ -152,8 +181,20 @@ void main() {
     }
 
     final p = await juega();
-    expect([Batalla.de(p.partes), hayParte(p.partes, Parte.aviso), m.numero('polvora_duos', 0)], [Batalla.toca(100), true, 1]);
+    expect([Batalla.de(p.partes), hayParte(p.partes, Parte.aviso), m.numero('polvora_duos', 0)], [Batalla.entreDos(0), true, 1]);
     expect(m.numero('polvora_batalla_duo', 0), 0);
+    // Y en el pequeño, igual. El bombardeo solo está en el grande: si estaba elegido, sale la que toque.
+    m
+      ..ponNumero('polvora_tablero', 1)
+      ..ponNumero('polvora_batalla_duo', Batalla.guerra.index + 1);
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), home: ConAlguienPantalla(memoria: m)));
+    await t.pumpAndSettle();
+    final toca = Batalla.entreDos(1, corta: true);
+    expect(find.text('Batalla: ${toca.nombre}'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const ValueKey('batalla')));
+    await t.tap(find.byKey(const ValueKey('batalla')));
+    await t.pumpAndSettle();
+    expect(find.text('Bombardeo'), findsNothing);
   });
 
   test('una carta solo se usa si gana claramente a una jugada normal', () {

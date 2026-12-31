@@ -4,20 +4,21 @@
 ///
 /// dart run herramientas/sentido.dart 11 12         # nivel (0 a 12) y partidas
 /// dart run herramientas/sentido.dart 11 12 suerte  # lo mismo, sin suerte; o el nombre de una batalla, o «todo» a la vez
-/// dart run herramientas/sentido.dart 6 12 animas amigo  # entre dos personas
+/// dart run herramientas/sentido.dart 6 12 animas amigo  # entre dos personas; con «corto», una ronda en el tablero pequeño
 import 'dart:math';
 
 import 'package:sobremesa/polvora_reglas.dart';
 
 void main(List<String> x) {
-  final tino = double.parse(x.elementAtOrNull(0) ?? '11'), cuantas = int.parse(x.elementAtOrNull(1) ?? '12'), que = x.elementAtOrNull(2) ?? '', amigo = x.contains('amigo'), antes = x.contains('antes');
+  final tino = double.parse(x.elementAtOrNull(0) ?? '11'), cuantas = int.parse(x.elementAtOrNull(1) ?? '12'), que = x.elementAtOrNull(2) ?? '', corto = x.contains('corto'), amigo = corto || x.contains('amigo'), antes = x.contains('antes');
   final de = <String, int>{}, como = <String, int>{};
   var mias = 0, avisos = 0, turnos = 0, muertes = 0, ciegas = 0, dobles = 0, caidas2 = 0, sucesos = 0, solas = 0, largo = 0, turnosRaros = 0;
   final gana = [0, 0], reloj = Stopwatch()..start();
   var hechas = 0;
   for (var s = 0; s < cuantas && reloj.elapsed.inSeconds < 45; s++) {
     hechas++;
-    final p = Partida.grande(personas: amigo ? 2 : 1, tino: tino, semilla: 100 + s, partes: (amigo && !antes ? Parte.junta(const [Parte.aviso]) : 0) | switch (que) { 'suerte' => Parte.sinSuerte, 'todo' => Parte.grande(99), '' => Batalla.values[s % 5].partes(99), _ => Batalla.values.byName(que).partes(99) }), z = Random(s);
+    final aviso = amigo && !antes ? Parte.junta(const [Parte.aviso]) : 0;
+    final p = corto ? (Partida.duelo(personas: 2, semilla: 100 + s, partes: aviso | (que == 'todo' ? Parte.todas : Batalla.values.byName(que).partesCorta))..listo()..listo()) : Partida.grande(personas: amigo ? 2 : 1, tino: tino, semilla: 100 + s, partes: aviso | switch (que) { 'suerte' => Parte.sinSuerte, 'todo' => Parte.grande(99), '' => Batalla.values[s % 5].partes(99), _ => Batalla.values.byName(que).partes(99) }), z = Random(s);
     for (var n = 0; n < 180 && p.arena.ganador == null && reloj.elapsed.inSeconds < 45; n++) {
       final a = p.arena, yo = a.turno;
       if (a.salida[yo].isNotEmpty) {

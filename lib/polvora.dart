@@ -94,20 +94,24 @@ int _partesDe(Memoria m) => m.numero('polvora_reglas', 0) == 1 ? Parte.todas : P
 /// Con otra persona se juega en 8 × 8, salvo que se pida el tablero pequeño.
 bool _pequeno(Memoria m) => m.numero('polvora_tablero', 0) == 1;
 
-/// Las reglas elegidas: 0 sencillo, 1 con todo o, en 8 × 8, por batallas, y 2 sin suerte. En 8 × 8, si no se toca, por batallas.
-int _cualesDuelo(Memoria m) => m.numero('polvora_reglas', _pequeno(m) ? 0 : 1);
+/// Las reglas elegidas entre dos: 0 sencillo, 1 por batallas (si no se toca) y 2, solo en 8 × 8, sin suerte.
+int _cualesDuelo(Memoria m) => switch (m.numero('polvora_reglas', 1)) { 2 when _pequeno(m) => 0, final n => n };
 
 /// La batalla que toca entre dos personas. 0 es una distinta cada vez, y pasada la última, todas a la vez.
 int get _todoJunto => Batalla.values.length + 1;
-Batalla? _batallaDuelo(Memoria m) => switch (m.numero('polvora_batalla_duo', 0)) { 0 => Batalla.toca(100 + m.numero('polvora_duos', 0)), final n => Batalla.values.elementAtOrNull(n - 1) };
+int _batallaFijaDuelo(Memoria m) => switch (m.numero('polvora_batalla_duo', 0)) { final n when _pequeno(m) && n == Batalla.guerra.index + 1 => 0, final n => n };
+Batalla? _batallaDuelo(Memoria m) => switch (_batallaFijaDuelo(m)) { 0 => Batalla.entreDos(m.numero('polvora_duos', 0), corta: _pequeno(m)), final n => Batalla.values.elementAtOrNull(n - 1) };
 
-int _partesDuelo(Memoria m) => _pequeno(m)
-    ? _partesDe(m)
-    : Parte.junta(const [Parte.ordago, Parte.aviso]) | switch (_cualesDuelo(m)) { 0 => Parte.grande(0), 2 => Parte.sinSuerte, _ => _batallaDuelo(m)?.partes(99) ?? Parte.grande(99) };
+int _partesDuelo(Memoria m) {
+  final x = _batallaDuelo(m), n = _cualesDuelo(m);
+  return _pequeno(m)
+      ? Parte.junta(const [Parte.aviso]) | (n == 0 ? Parte.sencillas : x?.partesCorta ?? Parte.todas)
+      : Parte.junta(const [Parte.ordago, Parte.aviso]) | switch (n) { 0 => Parte.grande(0), 2 => Parte.sinSuerte, _ => x?.partes(99) ?? Parte.grande(99) };
+}
 
-/// Lo que trae la partida que empieza. La revancha trae otra batalla, salvo que se haya elegido una.
+/// Lo que trae la partida que empieza. La revancha trae otra batalla, salvo que se haya elegido una o se haya cambiado de tablero entretanto.
 int _reparte(Memoria m, [Partida? de]) {
-  if (de != null && (!de.grande || _pequeno(m))) return de.partes;
+  if (de != null && de.grande == _pequeno(m)) return de.partes;
   final x = _partesDuelo(m);
   m.ponNumero('polvora_duos', m.numero('polvora_duos', 0) + 1);
   return x;
@@ -133,16 +137,16 @@ class _ReglamentoState extends State<_Reglamento> {
 
   @override
   Widget build(BuildContext context) {
-    final m = widget.m, grande = widget.tablero && !_pequeno(m), r = widget.tablero ? _cualesDuelo(m) : m.numero('polvora_reglas', 0), n = r == 2 && !grande ? 0 : r;
+    final m = widget.m, grande = widget.tablero && !_pequeno(m), r = widget.tablero ? _cualesDuelo(m) : m.numero('polvora_reglas', 0), n = r == 2 && !grande ? 0 : r, batalla = _batallaDuelo(m);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.tablero) ...[
         _Fila('tablero', const ['8 × 8', 'Pequeño'], _pequeno(m) ? 1 : 0, (i) => _pon('polvora_tablero', i)),
         const SizedBox(height: 10),
       ],
-      _Fila('reglas', ['Sencillo', grande ? 'Batalla' : 'Con todo', if (grande) 'Sin suerte'], n, (i) => _pon('polvora_reglas', i)),
+      _Fila('reglas', ['Sencillo', widget.tablero ? 'Batalla' : 'Con todo', if (grande) 'Sin suerte'], n, (i) => _pon('polvora_reglas', i)),
       const SizedBox(height: 10),
-      if (grande && n == 1)
-        _FilaBatalla(_dibujoBatalla[_batallaDuelo(m)] ?? 'bala', 'Batalla: ${_batallaDuelo(m)?.nombre ?? 'todo a la vez'}', () async {
+      if (widget.tablero && n == 1)
+        _FilaBatalla(_dibujoBatalla[batalla] ?? 'bala', 'Batalla: ${batalla?.nombre ?? 'todo a la vez'}', () async {
           await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BatallasPantalla(memoria: m, duo: true)));
           if (!mounted) return;
           setState(() {});
@@ -150,7 +154,9 @@ class _ReglamentoState extends State<_Reglamento> {
         }),
       Text(
         grande
-            ? (n == 2 ? sinSuerteTexto : n == 0 ? 'Ajedrez con barreras, cartas de guerra y órdago. Gana quien se come al rey.' : _batallaDuelo(m) == null ? 'Todas las reglas juntas. Gana quien se come al rey.' : 'Una sola cosa especial por partida. Gana quien se come al rey.')
+            ? (n == 2 ? sinSuerteTexto : n == 0 ? 'Ajedrez con barreras, cartas de guerra y órdago. Gana quien se come al rey.' : batalla == null ? 'Todas las reglas juntas. Gana quien se come al rey.' : 'Una sola cosa especial por partida. Gana quien se come al rey.')
+            : widget.tablero && n == 1 && batalla != null
+            ? 'Una sola cosa especial por partida. Gana quien se lleve dos rondas.'
             : (n == 0 ? 'Piezas, cuchillos, barriles y armas. Gana quien se lleve dos rondas.' : 'Además: almas, poderes, forja, máquina, leyes, subasta y tienda. A tres rondas.'),
         style: tx(16, color: cian),
       ),
@@ -497,7 +503,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     _posibles = p.arena.jugadas;
     final b = p.arena.turno;
     _jaque = p.grande && _mio(b) && p.arena.jaque(b);
-    _avisos = !_mio(b) ? {} : p.grande ? {...({...p.arena.colgadas(b), ...p.arena.deRebote(b)}..remove(p.arena.reyDe(b))), if (_jaque) p.arena.reyDe(b)} : p.arena.amenazadas(b);
+    _avisos = !_mio(b) ? {} : p.grande ? {...({...p.arena.colgadas(b), ...p.arena.deRebote(b)}..remove(p.arena.reyDe(b))), if (_jaque) p.arena.reyDe(b)} : {...p.arena.amenazadas(b), if (p.arena.hay(Parte.aviso)) ...p.arena.deRebote(b)};
     _apurados = _mio(b) && p.grande ? (p.arena.colgadas(1 - b)..remove(p.arena.reyDe(1 - b))) : {};
     if (!p.persona(p.arena.turno)) {
       unawaited(_app());
@@ -701,7 +707,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       _socia?.hecha(m);
     }
     _guarda();
-    if (p.grande && !cara) _porque = _mio(quien) || m == pasar ? null : porQue(antes, m, p.estilo);
+    if ((p.grande || red != null) && !cara) _porque = _mio(quien) || m == pasar ? null : porQue(antes, m, p.estilo);
     setState(() {
       ocupada = true;
       sel = null;
@@ -746,7 +752,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   Future<void> _siguiente() async {
     final q = _solo
         ? await siguienteGrande(context, widget.memoria)
-        : _socia != null ? partidaCentauro(widget.memoria) : p.grande ? (Partida.grande(personas: 2, partes: _reparte(widget.memoria, p))..marcador = _cuentaDeHoy(p)) : p.duelo ? Partida.duelo(personas: p.personas, nivel: p.nivel, partes: p.partes) : Partida.asalto(nivel: p.nivel);
+        : _socia != null ? partidaCentauro(widget.memoria) : p.grande ? (Partida.grande(personas: 2, partes: _reparte(widget.memoria, p))..marcador = _cuentaDeHoy(p)) : p.duelo ? Partida.duelo(personas: p.personas, nivel: p.nivel, partes: p.personas == 2 ? _reparte(widget.memoria, p) : p.partes) : Partida.asalto(nivel: p.nivel);
     if (q == null || !mounted) return;
     unawaited(Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => PolvoraJuego(partida: q, memoria: widget.memoria, clave: widget.clave))));
   }
@@ -1190,7 +1196,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     final i = sel ?? _mirada, a = p.arena;
     if (i == null) {
       if (_forja != null || _palanca || _tapia || _ataque != null || !_mio(a.turno)) return '';
-      if (p.personas == 2 && a.hechas < 2) return switch (Batalla.de(p.partes)) { final x? => 'Batalla: ${x.nombre}', _ => '' };
+      if (p.personas == 2 && a.hechas < 2 && a.hay(Parte.aviso)) return switch (Batalla.de(p.partes)) { final x? => 'Batalla: ${x.nombre}', _ => '' };
       if (a.hechas == 0) return _socia != null ? 'Si dudas, pide ideas: tú decides' : p.estilo == null ? '' : 'El móvil: ${p.estilo!.texto.toLowerCase()}';
       if (a.amago) return 'Su ${fichaDe(a.tab[a.quienApunta]).nombre.toLowerCase()} va a soltar su poder en lo rojo';
       return switch (_porque) { final t? => '${_nombre(1 - a.turno)}: ${t[0].toLowerCase()}${t.substring(1)}', _ => '' };

@@ -90,12 +90,28 @@ void main() {
       expect(Batalla.de(y.p.partes), l[k]);
     }
   });
+  test('en el tablero pequeño también: una batalla por duelo, y los dos acaban igual', () async {
+    var n = 0;
+    final a = DueloAbierto(gente(0), semilla: 9, reparte: (_) => Batalla.cortas[n++ % 5].partesCorta | Parte.junta(const [Parte.aviso]));
+    addTearDown(a.dispose);
+    final x = Mano(a, 1);
+    await a.abre(enPuerto: 0);
+    final b = DueloInvitado(gente(1), aqui, enPuerto: a.enPuerto!), y = Mano(b, 2);
+    addTearDown(b.dispose);
+    for (var k = 0; k < 5; k++) {
+      await hasta(() => x.vez > k && y.vez > k && x.p.fase == Fase.fin && y.p.fase == Fase.fin, 'final $k');
+      expect(foto(x.p), foto(y.p));
+      expect([Batalla.de(y.p.partes), y.p.rondasDuelo], [Batalla.cortas[k], 2]);
+      a.pide(['otra']);
+      b.pide(['otra']);
+    }
+  });
   test('un móvil con la versión anterior no entra, y se le dice por qué', () async {
     final (a, _) = await abre();
     final s = await Socket.connect(aqui, a.enPuerto!), llega = StringBuffer();
     addTearDown(s.destroy);
     s.listen((t) => llega.write(utf8.decode(t)), onError: (_) {});
-    s.write('${jsonEncode({...gente(1).saludo, 'v': 12})}\n');
+    s.write('${jsonEncode({...gente(1).saludo, 'v': 13})}\n');
     await hasta(() => '$llega'.contains('la misma versión'), 'aviso');
     expect(a.estado, isNull);
   });

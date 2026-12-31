@@ -83,7 +83,7 @@ class BatallasPantalla extends StatelessWidget {
   final bool duo;
   @override
   Widget build(BuildContext context) {
-    final clave0 = duo ? 'polvora_batalla_duo' : 'polvora_batalla', fija = memoria.numero(clave0, 0);
+    final clave0 = duo ? 'polvora_batalla_duo' : 'polvora_batalla', fija = duo ? _batallaFijaDuelo(memoria) : memoria.numero(clave0, 0), corta = duo && _pequeno(memoria);
     Widget una(String clave, int n, String dibujo, String t, String que) => Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Semantics(
@@ -113,8 +113,8 @@ class BatallasPantalla extends StatelessWidget {
       child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
         Text('Cada partida trae una sola cosa especial.', textAlign: TextAlign.center, style: tx(17)),
         una('toca', 0, 'cartas', 'La que toque', 'Una distinta cada partida.'),
-        for (final x in Batalla.abiertas(duo ? 99 : memoria.numero('polvora_grandes', 0))) una(x.name, x.index + 1, _dibujoBatalla[x]!, x.nombre, '${x.texto}.'),
-        if (duo) una('todo', _todoJunto, 'bala', 'Todo a la vez', 'Todas juntas. Es un caos: para quien ya se las sepa.'),
+        for (final x in corta ? Batalla.cortas : Batalla.abiertas(duo ? 99 : memoria.numero('polvora_grandes', 0))) una(x.name, x.index + 1, _dibujoBatalla[x]!, x.nombre, '${x.texto}.'),
+        if (duo) una('todo', _todoJunto, 'bala', 'Todo a la vez', corta ? 'Todas juntas, con subasta y tienda, a tres rondas.' : 'Todas juntas. Es un caos: para quien ya se las sepa.'),
       ]),
     );
   }
@@ -621,7 +621,7 @@ class _ConAlguienPantallaState extends State<ConAlguienPantalla> with _Duelista 
               _Modo('red_${c.name}', c.nombre, c.sub, [(switch (c) { Camino.lejos => 'dama', Camino.cerca => 'alfil', Camino.wifi => 'torre' }, 0), (switch (c) { Camino.lejos => 'dama', Camino.cerca => 'alfil', Camino.wifi => 'torre' }, 1)], () => _red(c)),
               const SizedBox(height: 12),
             ],
-            _Modo('duo', 'En este móvil', 'Cara a cara, con el móvil en medio', const [('caballo', 0), ('caballo', 1)], () => _abre('polvora_duo', () => _pequeno(m) ? Partida.duelo(personas: 2, partes: _partesDuelo(m)) : Partida.grande(personas: 2, partes: _reparte(m)))),
+            _Modo('duo', 'En este móvil', 'Cara a cara, con el móvil en medio', const [('caballo', 0), ('caballo', 1)], () => _abre('polvora_duo', () => _pequeno(m) ? Partida.duelo(personas: 2, partes: _reparte(m)) : Partida.grande(personas: 2, partes: _reparte(m)))),
             const SizedBox(height: 12),
             const SizedBox(height: 16),
             _Reglamento(m, tablero: true, alCambiar: () => setState(() {})),

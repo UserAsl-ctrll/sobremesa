@@ -271,6 +271,17 @@ enum Batalla {
 
   int partes(int partidas) => comunes(partidas) | Parte.grande(partidas) & Parte.junta(trae);
 
+  /// En el tablero pequeño no hay cartas de guerra: faltan casillas para apartarse.
+  static final cortas = [for (final x in values) if (x != guerra) x];
+
+  /// La que toca entre dos personas: una distinta cada vez.
+  static Batalla entreDos(int partidas, {bool corta = false}) {
+    final l = [for (final x in corta ? cortas : values) if (x != feria) x];
+    return l[partidas % l.length];
+  }
+
+  int get partesCorta => Parte.sencillas & ~_especiales | Parte.junta(trae);
+
   /// La que se juega con esas partes, o nada si no hay ninguna o van varias juntas.
   static Batalla? de(int partes) => values.where((x) => partes & _especiales == Parte.junta(x.trae)).firstOrNull;
 }
@@ -2431,7 +2442,8 @@ class Partida {
 
   /// Qué partes del juego hay. En un duelo sencillo tampoco hay subasta ni tienda: tres rondas y listo.
   final int partes;
-  bool get sencilla => duelo && partes != Parte.todas;
+  /// Una ronda tras otra, sin subasta ni tienda.
+  bool get sencilla => duelo && partes & ~(1 << Parte.aviso.index) != Parte.todas;
 
   /// Tablero de ocho por ocho, a una sola partida y con el rey en juego.
   bool get grande => hayParte(partes, Parte.rey);
@@ -2629,7 +2641,7 @@ class Partida {
       return;
     }
     lugar = duelo ? (ronda + semilla) % 3 : ronda ~/ 3;
-    destino = destinoAl(z, ronda == 0 ? null : destino.ley, grande, grande ? partes : null);
+    destino = destinoAl(z, ronda == 0 ? null : destino.ley, grande, grande || sencilla && hayParte(partes, Parte.leyes) ? partes : null);
     if (grande) {
       // Quien empieza eres tú; entre dos personas, a suertes.
       final falta = switch (destino.terreno) { Terreno.polvorin => !hayParte(partes, Parte.barriles), Terreno.feria => !hayParte(partes, Parte.cosas), _ => false };
@@ -2646,7 +2658,7 @@ class Partida {
       fase = Fase.juega;
       return;
     }
-    if (sencilla) destino = (terreno: destino.terreno, refuerzo: destino.refuerzo, ley: null);
+    if (sencilla) destino = (terreno: destino.terreno == Terreno.polvorin && !hayParte(partes, Parte.barriles) ? Terreno.trinchera : destino.terreno, refuerzo: destino.refuerzo, ley: hayParte(partes, Parte.leyes) ? destino.ley : null);
     caminos += log(Terreno.values.length * Ficha.values.length * (Ley.values.length - 1)) / ln10;
     _apunta(semilla + ronda);
     if (duelo) {
