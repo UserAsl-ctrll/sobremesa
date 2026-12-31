@@ -1,4 +1,4 @@
-"""El logo de Pólvora: cómo mueven la torre, el alfil, el caballo y la dama. Lo dibuja y lo pone en la app, en el arranque y en el menú, en Android, iPhone y web.
+"""El logo de Pólvora: triángulo, círculo, equis y cuadrado, en columna. Lo dibuja y lo pone en la app, en el arranque y en el menú, en Android, iPhone y web.
 
 python3 herramientas/icono.py   (necesita Pillow)
 
@@ -6,23 +6,30 @@ Para cambiarlo se tocan solo SIGNOS, los tamaños o los colores, y se vuelve a e
 """
 import glob
 import os
-from math import hypot
+from math import cos, hypot, pi, sin
 
 from PIL import Image, ImageDraw
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 BLANCO, NEGRO, HUESO = '#FFFFFF', '#000000', '#FFEBCF'  # El icono, y el logo sobre el fondo oscuro del juego
-# Cada signo cabe en 100 × 100 y son trazos: por dónde pasa la línea.
+
+
+def figura(lados, radio, y=50, gira=0):
+    """Un polígono regular cerrado: con muchos lados es un círculo."""
+    return [(round(50 + radio * sin(2 * pi * (n + gira) / lados), 2), round(y - radio * cos(2 * pi * (n + gira) / lados), 2)) for n in range(lados)]
+
+
+# Cada signo cabe en 100 × 100. Una lista de dos puntos es un trazo; de más, una figura cerrada.
 SIGNOS = [
-    [[(50, 2), (50, 98)], [(2, 50), (98, 50)]],
-    [[(12, 12), (88, 88)], [(88, 12), (12, 88)]],
-    [[(23, 6), (23, 88), (84, 88)]],
-    [[(50, 2), (50, 98)], [(2, 50), (98, 50)], [(16, 16), (84, 84)], [(84, 16), (16, 84)]],
+    [figura(3, 45.7, 64.4)],
+    [figura(60, 39)],
+    [[(10.7, 10.7), (89.3, 89.3)], [(89.3, 10.7), (10.7, 89.3)]],
+    [figura(4, 50.2, gira=.5)],
 ]
-GROSOR, PASO = 15, 124
+GROSOR, PASO = 12, 124
 ALTO = PASO * (len(SIGNOS) - 1) + 100
-TRAZOS = [[(x, y + n * PASO) for x, y in t] for n, s in enumerate(SIGNOS) for t in s]
-CAMINO = ''.join('M' + 'L'.join(f'{x} {y}' for x, y in t) for t in TRAZOS)
+TRAZOS = [[(x, round(y + n * PASO, 2)) for x, y in t] for n, s in enumerate(SIGNOS) for t in s]
+CAMINO = ''.join('M' + 'L'.join(f'{x:g} {y:g}' for x, y in t) + 'Z' * (len(t) > 2) for t in TRAZOS)
 
 
 def logo(n, alto=.74, color=NEGRO, fondo=None):
@@ -31,14 +38,18 @@ def logo(n, alto=.74, color=NEGRO, fondo=None):
     k, m = g * alto / ALTO, Image.new('L', (g, g))
     d, w = ImageDraw.Draw(m), GROSOR * k / 2
     for t in TRAZOS:
-        for (x, y), (u, v) in zip(t, t[1:]):
-            x, u, y, v = g / 2 + (x - 50) * k, g / 2 + (u - 50) * k, g / 2 + (y - ALTO / 2) * k, g / 2 + (v - ALTO / 2) * k
+        t = [(g / 2 + (x - 50) * k, g / 2 + (y - ALTO / 2) * k) for x, y in t]
+        if len(t) == 2:
+            (x, y), (u, v) = t
             l = hypot(u - x, v - y)
             p, q = (u - x) / l * w, (v - y) / l * w
             d.polygon([(x - q, y + p), (u - q, v + p), (u + q, v - p), (x + q, y - p)], fill=255)
-        for x, y in t[1:-1]:  # Las esquinas, en ángulo recto.
-            x, y = g / 2 + (x - 50) * k, g / 2 + (y - ALTO / 2) * k
-            d.rectangle((x - w, y - w, x + w, y + w), fill=255)
+            continue
+        # De una figura se pinta el borde de fuera y se vacía el de dentro: así las esquinas salen en punta.
+        x, y = (sum(c) / len(t) for c in zip(*t))
+        lado = w / (hypot(t[0][0] - x, t[0][1] - y) * cos(pi / len(t)))
+        for e, tinta in (1 + lado, 255), (1 - lado, 0):
+            d.polygon([(x + (u - x) * e, y + (v - y) * e) for u, v in t], fill=tinta)
     m = m.resize((n, n), Image.LANCZOS)
     if fondo:
         r = Image.new('RGB', (n, n), fondo)

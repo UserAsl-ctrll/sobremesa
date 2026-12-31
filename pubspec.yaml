@@ -1,7 +1,7 @@
 name: sobremesa
 description: "Pólvora: ajedrez a cuchillo."
 publish_to: 'none'
-version: 0.114.0+119
+version: 0.114.1+120
 
 environment:
   sdk: ^3.14.4
