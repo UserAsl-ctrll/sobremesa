@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo hace herramientas/icono.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="944" android:viewportHeight="944">
+    <group android:translateX="422" android:translateY="236">
+        <path android:strokeColor="#FFEBCF" android:strokeWidth="15" android:pathData="M50 2L50 98M2 50L98 50M12 136L88 212M88 136L12 212M23 254L23 336L84 336M50 374L50 470M2 422L98 422M16 388L84 456M84 388L16 456" />
+    </group>
+</vector>

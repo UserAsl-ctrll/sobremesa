@@ -15,7 +15,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 |---|---|
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
 | La pantalla de un juego | `lib/polvora.dart` |
-| El logo: icono de la app, pantalla de arranque y menú | `CABALLO` y los colores en `herramientas/icono.py`, y después `python3 herramientas/icono.py`. Deja en `docs/logo/` el vectorial y los transparentes, para fondo oscuro (`claro.png`) y claro (`oscuro.png`) |
+| El logo: icono de la app, pantalla de arranque y menú | `SIGNOS` y los colores en `herramientas/icono.py`, y después `python3 herramientas/icono.py`. Deja en `docs/logo/` el vectorial y los transparentes, para fondo oscuro (`claro.png`) y claro (`oscuro.png`) |
 | Qué hay en una partida «Sin suerte» | `Parte.sinSuerte`, en `lib/polvora_reglas.dart`. `test/polvora_sin_suerte_test.dart` juega 60 partidas y falla si se tira un solo dado |
 | Lo que explica el juego: las lecciones (`_lecciones`), cada regla de «Cómo se juega» (`_temas`) y el consejo en plena partida (`consejos`) | `lib/polvora_guia.dart`. `test/polvora_guia_test.dart` resuelve solo todas las lecciones y falla si alguna no tiene salida |
 | Lo mínimo que puede medir una letra o un botón | `letraMinima` y `dedo` en `test/medidas.dart`. `test/recorrido_test.dart` abre las pantallas en tres tamaños y falla si algo es más pequeño o no cabe |
