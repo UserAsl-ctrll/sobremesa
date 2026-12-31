@@ -27,12 +27,29 @@ typedef Trato = ({Cartucho tuya, Cartucho suya});
 /// Las que puede llevarse el móvil: las más suaves, medidas con `herramientas/polvora.dart locas`, y ninguna de las que ya trae un ejército.
 const pegas = [Cartucho.bayoneta, Cartucho.granada, Cartucho.pistolero, Cartucho.perforante, Cartucho.doble, Cartucho.recarga, Cartucho.frio];
 
-/// Dos tratos distintos entre los que elegir, sin repetir lo que ya lleva cada cual y solo con lo que ya se ha abierto.
+/// De la que menos cambia una partida a la que más, medido con `herramientas/polvora.dart locas`.
+const fuerzas = [Cartucho.mula, Cartucho.recarga, Cartucho.perforante, Cartucho.perdigones, Cartucho.pistolero, Cartucho.bayoneta, Cartucho.matrioska, Cartucho.frio, Cartucho.kamikaze, Cartucho.corona, Cartucho.rebote, Cartucho.piromano, Cartucho.reguero, Cartucho.granada, Cartucho.doble];
+
+/// Tres tratos distintos, sin repetir lo que ya lleva cada cual y solo con lo que ya se ha abierto.
+///
+/// Las cartas se relacionan de dos maneras. Si algo de lo que llevas tiene pareja, sale en uno de los tratos; el móvil, lo mismo.
+/// Y cada carta tuya se paga con una suya de su talla: la más fuerte de las tres va con la más fuerte que puede llevarse él.
 List<Trato> tratos(Random z, List<Cartucho> mias, List<Cartucho> suyas, int partes) {
-  List<Cartucho> quedan(List<Cartucho> l, List<Cartucho> fuera) => [for (final c in l) if (!fuera.contains(c) && (c.pide == null || hayParte(partes, c.pide!))) c]..shuffle(z);
-  // Si se acaban las suaves, le toca cualquiera de las demás.
-  final b = {...quedan(pegas, suyas), ...quedan(Cartucho.locas, suyas)}.take(3).toList(), a = quedan(Cartucho.locas, [...mias, ...b]);
-  return [for (final (i, c) in b.indexed) if (i < a.length) (tuya: a[i], suya: c)];
+  bool abierta(Cartucho c) => c.pide == null || hayParte(partes, c.pide!);
+  List<Cartucho> quedan(List<Cartucho> l, Iterable<Cartucho> fuera) => [for (final c in l) if (!fuera.contains(c) && abierta(c)) c]..shuffle(z);
+  // Primero la que hace pareja; si no hay, y para las demás, lo que toque.
+  List<Cartucho> tres(List<Cartucho> l, List<Cartucho> lleva) => {...l.where((c) => Duo.con(lleva, c) != null).take(1), ...l}.take(3).toList()..sort((x, y) => fuerzas.indexOf(x) - fuerzas.indexOf(y));
+  final a = tres(quedan(Cartucho.locas, mias), mias);
+  // Si al móvil se le acaban las suaves, le toca cualquiera de las demás.
+  final suaves = quedan(pegas, [...suyas, ...a]), resto = quedan(Cartucho.locas, [...suyas, ...a]);
+  final b = tres([...resto.where((c) => Duo.con(suyas, c) != null).take(1), ...suaves, ...resto], suyas);
+  return [for (var i = 0; i < min(a.length, b.length); i++) (tuya: a[i], suya: b[i])]..shuffle(z);
+}
+
+/// El ejército que saca el móvil: cualquiera, pero prefiere el que hace pareja con las cartas que le has dejado coger.
+Tropa tropaRival(Random z, List<Cartucho> suyas) {
+  final l = [for (final t in Tropa.values) for (var n = 0; n < 1 + 2 * Duo.de([...t.cartas, ...suyas]).length; n++) t];
+  return l[z.nextInt(l.length)];
 }
 
 // ------------------------------------------------------------ El órdago

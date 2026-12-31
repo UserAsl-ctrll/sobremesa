@@ -12,6 +12,7 @@ final _reglasRecortada = <(String, String)>[
   ('chaleco', 'Cada chaleco para un golpe. Sin chalecos, el siguiente es el último. Tras cada jefe ganas uno.'),
   ('corona', 'Se gana al tumbar a su rey. Los demás huyen.'),
   ('visto', 'Aquí no hay suerte escondida. Si con una jugada te van a dar, sale una ! y hay que tocar dos veces.'),
+  ('ascenso', 'Hay cartas que hacen pareja: juntas desatan algo más. Las suyas también, y siempre contestan a lo que elijas tú.'),
   ('piromano', 'Tras ${Recortada.paciencia} turnos sin bajas, el suelo se agrieta por los bordes y se hunde un turno después.'),
 ];
 
@@ -55,6 +56,9 @@ class _RecortadaPantallaState extends State<RecortadaPantalla> with SingleTicker
   Map<int, bool> _van = {};
   Map<int, int> _blancos = {};
   Set<int> _peligro = {};
+
+  /// Lo que haría cada tiro, con todo lo que desata.
+  Map<int, Map<int, int>> _efectos = {};
   bool _dueleRecargar = false, _ocupada = false;
   int? _trato;
 
@@ -118,6 +122,7 @@ class _RecortadaPantallaState extends State<RecortadaPantalla> with SingleTicker
   void _apunta() {
     final n = _alma;
     _blancos = r.paso != Paso.juega || n != null ? {} : r.blancos;
+    _efectos = {for (final z in _blancos.keys) z: r.efecto(z)};
     _van = r.paso != Paso.juega ? {} : {if (n != null) for (final z in r.vuelos(n)) z: r.duele(gastaAlma(n, z)) else ...{for (final z in r.pasos) z: r.duele(anda(z)), for (final z in _blancos.keys) z: r.duele(tira(z))}};
   }
 
@@ -163,7 +168,7 @@ class _RecortadaPantallaState extends State<RecortadaPantalla> with SingleTicker
   }
 
   Future<void> _haz(Accion x) async {
-    final antes = jsonEncode(r.aJson()), chalecos = r.chalecos, tiene = r.almas.length;
+    final antes = jsonEncode(r.aJson()), chalecos = r.chalecos, tiene = r.almas.length, rafaga = r.rafagado;
     final ev = r.juega(x);
     _atras = [..._atras, antes];
     if (_atras.length > Recortada.moviolas) _atras.removeAt(0);
@@ -174,6 +179,7 @@ class _RecortadaPantallaState extends State<RecortadaPantalla> with SingleTicker
       _alma = _mirado = _seguro = null;
       _van = {};
       _blancos = {};
+      _efectos = {};
       _peligro = {};
     });
     if (x.que == Hace.recarga) toque('palanca');
@@ -192,7 +198,9 @@ class _RecortadaPantallaState extends State<RecortadaPantalla> with SingleTicker
       escena.letrero((r.ancho - 1) / 2, (r.alto - 1) / 2, t, oro);
     }
 
-    if (r.almas.length > tiene && x.que != Hace.alma && r.paso == Paso.juega) dice('¡ALMA!', 'alma');
+    if (r.rafagado && !rafaga && r.paso == Paso.juega) {
+      dice('¡RÁFAGA! OTRA VEZ', 'racha');
+    } else if (r.almas.length > tiene && x.que != Hace.alma && r.paso == Paso.juega) dice('¡ALMA!', 'alma');
     if (r.chalecos < chalecos && r.paso == Paso.juega) toque('clinc');
     if (r.paso == Paso.trato || r.paso == Paso.gana) {
       dice(r.paso == Paso.gana ? '¡SE ACABÓ!' : '¡ASALTO GANADO!', r.paso == Paso.gana ? 'ganas' : 'gana8');
@@ -260,10 +268,12 @@ class _RecortadaPantallaState extends State<RecortadaPantalla> with SingleTicker
           if (r.mias.isNotEmpty) ...[
             Padding(padding: const EdgeInsets.only(top: 12), child: Text('Lo que llevas', style: tx(20, color: cian))),
             for (final x in r.mias.toSet()) _linea(x.dibujo, '${x.nombre}${r.cuantas(x) > 1 ? ' ×${r.cuantas(x)}' : ''}: ${_minuscula(x.texto)}', oro),
+            for (final x in Pareja.values.where(r.par)) _pareja(x),
           ],
           if (r.suyas.isNotEmpty) ...[
             Padding(padding: const EdgeInsets.only(top: 18), child: Text('Lo que llevan ellos', style: tx(20, color: cian))),
             for (final x in r.suyas.toSet()) _linea(x.dibujo, '${x.nombre}${r.sus(x) > 1 ? ' ×${r.sus(x)}' : ''}: ${_minuscula(x.texto)}', _alerta),
+            for (final x in Liga.values.where(r.liga)) _liga(x),
           ],
           if (r.mias.isNotEmpty || r.suyas.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 18), child: Text('Las reglas', style: tx(20, color: cian))),
           for (final (d, t) in _reglasRecortada) _linea(d, t, hueso),
@@ -280,6 +290,9 @@ class _RecortadaPantallaState extends State<RecortadaPantalla> with SingleTicker
           Paso.muerto || Paso.gana => _final(),
         },
       );
+
+  Widget _pareja(Pareja x, {bool corta = false}) => _Pareja(x.nombre, corta ? '' : '${x.a.nombre} y ${x.b.nombre}', x.texto, x.a.dibujo, x.b.dibujo, cian);
+  Widget _liga(Liga x) => _Pareja(x.nombre, '', x.texto, x.a.dibujo, x.b.dibujo, _alerta);
 
   static String _minuscula(String t) => t[0].toLowerCase() + t.substring(1);
   Widget _linea(String d, String t, Color c) => Padding(padding: const EdgeInsets.only(top: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Dibujo(d, 34), const SizedBox(width: 14), Expanded(child: Text(t, style: tx(17, color: c)))]));
@@ -326,7 +339,7 @@ class _RecortadaPantallaState extends State<RecortadaPantalla> with SingleTicker
           child: TableroTactil(
             escena: escena,
             arena: _ve(),
-            pintor: _RecortadaPintor(escena, r, quietos: !_ocupada, tiro: _mirado != null ? const {} : _blancos.keys.fold({}, (m, z) => {...m, z: _blancos[z]!}), destinos: _mirado != null ? const {} : _van, alcance: _mirado != null ? r.golpea(r.quien(_mirado!)!) : _peligro, sel: _mirado ?? r.rey, grietas: _ocupada ? const {} : r.grietas.toSet(), urgente: true, lugar: r.asalto ~/ 3, avisos: {if (!_ocupada && _dueleRecargar) r.rey}, sudan: {if (!_ocupada) for (final x in r.piezas) if (x.reloj == 1) x.en}),
+            pintor: _RecortadaPintor(escena, r, quietos: !_ocupada, tiro: _mirado != null ? const {} : _blancos, efectos: _efectos, destinos: _mirado != null ? const {} : _van, alcance: _mirado != null ? r.golpea(r.quien(_mirado!)!) : _peligro, sel: _mirado ?? r.rey, grietas: _ocupada ? const {} : r.grietas.toSet(), urgente: true, lugar: r.asalto ~/ 3, avisos: {if (!_ocupada && _dueleRecargar) r.rey}, sudan: {if (!_ocupada) for (final x in r.piezas) if (x.reloj == 1) x.en}),
             alTocar: _toca,
             alCoger: (i) => !_ocupada && i == r.rey && _van.isNotEmpty,
             alSoltar: (_, z) => _suelta(z),
@@ -399,7 +412,7 @@ class _RecortadaPantallaState extends State<RecortadaPantalla> with SingleTicker
     final luego = r.capitanDe(r.asalto + 1);
     return _Hoja(hijos: [
       _titular('Elige un trato'),
-      Text('Una carta para ti y otra para ellos.', textAlign: TextAlign.center, style: tx(17, color: cian)),
+      Text('Tú coges una y ellos contestan.', textAlign: TextAlign.center, style: tx(17, color: cian)),
       if (luego != null) Padding(padding: const EdgeInsets.only(top: 10), child: _Caja(borde: _alerta, child: Row(children: [const Dibujo('rey', 40, bando: 1), const SizedBox(width: 12), Expanded(child: Text('Ahora viene ${luego.nombre}. ${luego.regla}', style: tx(16)))]))),
       for (final (i, (mia, suya)) in r.oferta.indexed)
         Padding(
@@ -418,8 +431,10 @@ class _RecortadaPantallaState extends State<RecortadaPantalla> with SingleTicker
                 borde: _trato == i ? oro : borde,
                 child: Column(children: [
                   Row(children: [Dibujo(mia.dibujo, 40), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(mia.nombre, style: tx(20, color: oro)), Text(mia.texto, style: tx(16))]))]),
+                  if (r.parejaCon(mia) case final x?) _pareja(x, corta: true),
                   const SizedBox(height: 8),
                   Row(children: [SizedBox(width: 40, child: Center(child: Dibujo(suya.dibujo, 28, bando: 1))), const SizedBox(width: 12), Expanded(child: Text('Ellos: ${_minuscula(suya.texto)}', style: tx(16, color: _alerta)))]),
+                  if (r.ligaCon(suya) case final x?) _liga(x),
                 ]),
               ),
             ),
@@ -471,7 +486,7 @@ class _Cartucho extends CustomPainter {
 
 /// El tablero de siempre con el reloj y la vida de cada uno.
 class _RecortadaPintor extends TableroPintor {
-  _RecortadaPintor(super.e, this.r, {required this.quietos, required this.tiro, super.destinos, super.alcance, super.sel, super.lugar, super.avisos, super.grietas, super.urgente, super.sudan}) : piezas = [for (final x in r.piezas) x.copia()];
+  _RecortadaPintor(super.e, this.r, {required this.quietos, required this.tiro, required this.efectos, super.destinos, super.alcance, super.sel, super.lugar, super.avisos, super.grietas, super.urgente, super.sudan}) : piezas = [for (final x in r.piezas) x.copia()];
   final Recortada r;
   final List<rec.Pieza> piezas;
 
@@ -480,6 +495,7 @@ class _RecortadaPintor extends TableroPintor {
 
   /// Lo que le haría un tiro a cada blanco. Con el dedo puesto en uno, se ve el tiro entero, con los de los lados.
   final Map<int, int> tiro;
+  final Map<int, Map<int, int>> efectos;
 
   @override
   void paint(Canvas c, Size z) {
@@ -487,7 +503,7 @@ class _RecortadaPintor extends TableroPintor {
     if (!quietos) return;
     final u = z.width / r.ancho, p = u / 16, q = Paint()..isAntiAlias = false;
     void caja(double x, double y, double w, double h, Color k) => c.drawRect(Rect.fromLTWH(x, y, w, h), q..color = k);
-    final escena = this.e, apunta = escena.llevada >= 0 ? escena.sobre : escena.pulsada, dano = tiro.containsKey(apunta) ? r.tiro(apunta) : tiro;
+    final escena = this.e, apunta = escena.llevada >= 0 ? escena.sobre : escena.pulsada, dano = tiro.containsKey(apunta) ? efectos[apunta] ?? tiro : tiro;
     for (final x in piezas) {
       final a = x.en % r.ancho * u, b = x.en ~/ r.ancho * u, ya = x.reloj == 1, quita = min(x.vida, dano[x.en] ?? 0);
       // El reloj, arriba a la izquierda.

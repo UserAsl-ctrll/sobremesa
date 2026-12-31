@@ -151,10 +151,15 @@ void main() {
           return r;
         }
 
-        for (final (k, x) in [('', Recortada(7)), ('_medio', en(3, 0, 6)), ('_jefe', en(5, 2, 0)), ('_mellizos', en(4, 8, 0)), ('_grande', en(4, 7, 0)..empieza()), ('_trato', en(5, 1, 0)..juega(recarga)..paso = Paso.trato..barajado = false..baraja()..barajado = false), ('_muerto', en(6, 1, 0)..paso = Paso.muerto), ('_gana', en(6, 1, 0)..paso = Paso.gana)]) {
+        for (final (k, x) in [('', Recortada(7)), ('_medio', en(3, 0, 6)), ('_jefe', en(5, 2, 0)), ('_mellizos', en(4, 8, 0)), ('_grande', en(4, 7, 0)..empieza()), ('_trato', en(5, 1, 0)..juega(recarga)..paso = Paso.trato..barajado = false..baraja()..barajado = false), ('_ayuda', Recortada(9)..mias = [Mia.postas, Mia.culatazo]..suyas = [Suya.corona, Suya.obispado]), ('_pareja', Recortada(9)..mias = [Mia.postas, Mia.canon, Mia.sed]..suyas = [Suya.corona, Suya.establo]..paso = Paso.trato..baraja()), ('_muerto', en(6, 1, 0)..paso = Paso.muerto), ('_gana', en(6, 1, 0)..paso = Paso.gana)]) {
           SharedPreferences.setMockInitialValues({'polvora_recortada_gana': 1, 'polvora_recortada:a_medias': jsonEncode({'r': x.aJson(), 'atras': <String>[jsonEncode(Recortada(1).aJson())]})});
           await pon(t, (m) => _app(RecortadaPantalla(key: UniqueKey(), memoria: m)), tam: tam, letra: letra);
           await foto(t, 'p_recortada$k');
+          if (k == '_ayuda') {
+            await t.tap(find.byTooltip('Cómo se juega').first);
+            await t.pumpAndSettle();
+            await foto(t, 'p_recortada_hoja');
+          }
         }
         // La mazmorra: al entrar, con una carta en la mano, con un jefe, el mazo, el premio y los dos finales.
         for (final (k, x) in [('', Mazmorra(7)), ('_reja', _enSotano(3, 1)), ('_jefe', _enSotano(3, 2))]) {

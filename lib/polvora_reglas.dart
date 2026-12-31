@@ -67,6 +67,29 @@ enum Cartucho {
   int get bit => 1 << index;
 }
 
+/// Dos cartas que juntas hacen algo más. Vale para los dos bandos, y cuenta la que ya trae cada ejército.
+enum Duo {
+  goma('Balas de goma', 'Las balas rebotan dos veces.', Cartucho.rebote, Cartucho.recarga),
+  carga('Carga suicida', 'Los peones explotan también en diagonal.', Cartucho.kamikaze, Cartucho.bayoneta),
+  ariete('Ariete', 'Las cuchilladas de torres y damas atraviesan los chalecos.', Cartucho.mula, Cartucho.perforante),
+  maton('Rey matón', 'Cada vez que mata, el rey se pone un chaleco.', Cartucho.corona, Cartucho.pistolero),
+  viuda('Viuda armada', 'La torre que queda al caer la dama lleva chaleco.', Cartucho.matrioska, Cartucho.granada),
+  gemelas('Postas gemelas', 'Los caballos hieren a dos de los de al lado, no a uno.', Cartucho.perdigones, Cartucho.doble),
+  quemada('Tierra quemada', 'Las llamas de los barriles duran dos turnos más.', Cartucho.reguero, Cartucho.piromano),
+  pulso('Pulso de hielo', 'Con tres bajas seguidas vuelve el turno de regalo.', Cartucho.doble, Cartucho.frio);
+
+  const Duo(this.nombre, this.texto, this.a, this.b);
+  final String nombre, texto;
+  final Cartucho a, b;
+  int get bits => a.bit | b.bit;
+
+  /// Los que quedan completos con estas cartas.
+  static List<Duo> de(Iterable<Cartucho> l) => [for (final x in values) if (l.contains(x.a) && l.contains(x.b)) x];
+
+  /// El que se completa al añadir `c`, si alguno.
+  static Duo? con(Iterable<Cartucho> l, Cartucho c) => l.contains(c) ? null : values.where((x) => x.a == c && l.contains(x.b) || x.b == c && l.contains(x.a)).firstOrNull;
+}
+
 /// El poder que cada pieza suelta cuando la carga está llena. Se elige cuándo y con quién.
 enum Super {
   dinamita('Dinamita', 'Tira un cartucho hasta a dos casillas. Explota en cruz, también a los tuyos'),
@@ -565,6 +588,7 @@ class Arena {
   }
 
   bool tiene(int b, Cartucho c) => cartas[b] & c.bit != 0;
+  bool duo(int b, Duo x) => cartas[b] & x.bits == x.bits;
   bool _gastado(int b, int que) => usados & 1 << (que * 2 + b) != 0;
   void _gasta(int b, int que) => usados |= 1 << (que * 2 + b);
   /// La dama llega a todas partes, pero no de lejos: así no manda sola.
@@ -1010,7 +1034,7 @@ class Arena {
     ev?.add((Suceso.muere, i, i, c));
     if (tipoDe(c) == 1 && tiene(bandoDe(c), Cartucho.kamikaze)) {
       ev?.add((Suceso.explota, i, i, 0));
-      for (final (df, dk) in _recto) {
+      for (final (df, dk) in duo(bandoDe(c), Duo.carga) ? _todas : _recto) {
         if (_paso(i, df, dk) case final x? when _enemiga(x, bandoDe(c))) _da(x, ev);
       }
     }
@@ -1024,7 +1048,7 @@ class Arena {
       _enCadena = false;
     }
     if (tipoDe(c) == 5 && tiene(bandoDe(c), Cartucho.matrioska)) {
-      tab[i] = conAlma(c, null) & ~7 | Ficha.torre.index + 1;
+      tab[i] = conAlma(c, null) & ~7 | Ficha.torre.index + 1 | (duo(bandoDe(c), Duo.viuda) ? _bitChaleco : 0);
       ev?.add((Suceso.llega, i, i, tab[i]));
     } else if (almaDe(c) != null && tiene(bandoDe(c), Cartucho.relicario) && !_gastado(bandoDe(c), _relicario)) {
       _gasta(bandoDe(c), _relicario);
@@ -1043,7 +1067,7 @@ class Arena {
   }
 
   /// La bala sale rebotada de `z` hacia el rival más cercano, menos hacia atrás.
-  void _rebota(int z, (int, int) venia, List<Evento>? ev) {
+  void _rebota(int z, (int, int) venia, List<Evento>? ev, [int veces = 1]) {
     (int, int)? hacia;
     int? blanco;
     var cerca = 4;
@@ -1060,6 +1084,7 @@ class Arena {
     if (blanco == null) return;
     ev?.add((Suceso.rebota, z, blanco, 0));
     _daFuerte(blanco, hacia!.$1, hacia.$2, ev);
+    if (veces > 1) _rebota(blanco, hacia, ev, veces - 1);
   }
 
   /// La carambola: vuela una casilla, y si hay algo detrás, el golpe se lo lleva eso, y puede salir despedido a su vez.
@@ -1116,7 +1141,7 @@ class Arena {
   void _prende(int i, List<Evento>? ev) {
     fuegos
       ..removeWhere((x) => x ~/ 16 == i)
-      ..add(i * 16 + llamas + 1);
+      ..add(i * 16 + llamas + (duo(turno, Duo.quemada) ? 3 : 1));
     cosas.removeWhere((x) => x ~/ 16 == i);
     ev?.add((Suceso.arde, i, i, 0));
   }
@@ -1378,11 +1403,12 @@ class Arena {
         // Un arma se gasta al usarla. El bumerán espera a ver si mata.
         if (arma != null && arma != Arma.bumeran) n.tab[a] = conArma(c, null);
         var baja = false;
+        if (arma == null && duo(yo, Duo.ariete) && (f == Ficha.torre || f == Ficha.dama) && esPieza(q)) n.tab[z] &= ~_bitChaleco;
         if (q == barril && arma == null && rumbo != null && _paso(a, rumbo.$1, rumbo.$2) == z) {
           n._patea(z, rumbo.$1, rumbo.$2, ev);
         } else if (rumbo != null && (_empujan.contains(arma) || arma == null && tiene(yo, Cartucho.mula))) {
           baja = n._daFuerte(z, rumbo.$1, rumbo.$2, ev);
-          if (arma != null && tiene(yo, Cartucho.rebote)) n._rebota(z, rumbo, ev);
+          if (arma != null && tiene(yo, Cartucho.rebote)) n._rebota(z, rumbo, ev, duo(yo, Duo.goma) ? 2 : 1);
         } else {
           baja = n._da(z, ev);
         }
@@ -1423,15 +1449,14 @@ class Arena {
           // Un salto de caballo no tiene casilla de detrás.
           if (rumbo != null && !(arma == null && esLeyenda(c)) && tiene(yo, Cartucho.perforante) && (f == Ficha.torre || f == Ficha.dama)) tambien(_paso(z, rumbo.$1, rumbo.$2));
           if (tiene(yo, Cartucho.perdigones) && f == Ficha.caballo) {
-            int? mejor;
-            for (final (df, dk) in _todas) {
-              final j = _paso(z, df, dk);
-              if (j == null) continue;
-              final v = n.tab[j];
-              if (!esPieza(v) || bandoDe(v) == yo) continue;
-              if (mejor == null || fichaDe(v).valor < fichaDe(n.tab[mejor]).valor) mejor = j;
+            // Los más flojos de los de al lado. Se eligen antes de disparar, por si uno se lleva a otro por delante.
+            final l = [for (final (df, dk) in _todas) if (_paso(z, df, dk) case final j? when n._enemiga(j, yo)) j];
+            for (var k = duo(yo, Duo.gemelas) ? 2 : 1; k > 0 && l.isNotEmpty; k--) {
+              final j = l.reduce((x, y) => fichaDe(n.tab[y]).valor < fichaDe(n.tab[x]).valor ? y : x);
+              l.remove(j);
+              n._da(j, ev);
+              l.removeWhere((x) => !n._enemiga(x, yo));
             }
-            if (mejor != null) n._da(mejor, ev);
           }
           final quieta = arma != null || f == Ficha.alfil && tiene(yo, Cartucho.mira) || f == Ficha.torre && tiene(yo, Cartucho.canon);
           var en = a;
@@ -1451,7 +1476,10 @@ class Arena {
             n._asciende(en, ev);
             if (arma == null && tiene(yo, Cartucho.recarga) && hay(Parte.armas) && ley != Ley.cuchillo && armaDe(n.tab[en]) == null) n._arma(en, ev, Arma.pistola);
           }
-          if (f == Ficha.rey && tiene(yo, Cartucho.corona) && n._mia(en, yo)) otra = true;
+          if (f == Ficha.rey && tiene(yo, Cartucho.corona) && n._mia(en, yo)) {
+            otra = true;
+            if (duo(yo, Duo.maton)) n.tab[en] |= _bitChaleco;
+          }
           if (tiene(yo, Cartucho.doble) && !_gastado(yo, _doble)) {
             n._gasta(yo, _doble);
             otra = true;
@@ -1476,6 +1504,7 @@ class Arena {
       n.usados &= ~(1 << (_frio * 2 + yo));
       final v = ++n.rachas[yo];
       if (v == 3) llena = true;
+      if (v % 3 == 0 && duo(yo, Duo.pulso)) n.usados &= ~(1 << (_doble * 2 + yo));
       if (v == 2 || v > 3) n._guardaMaterial(yo, Resto.polvora);
       if (v > 1) ev?.add((Suceso.racha, z, z, v));
     } else if (n.rachas[yo] > 0 && !esForja(m) && !esTirada(m) && !esMuro(m) && !esGuerra(m)) {
@@ -1606,7 +1635,7 @@ class Arena {
 
 /// Cuánto piensa la app: jugadas por delante, tableros que mira y margen de error.
 class Cabeza {
-  const Cabeza(this.nombre, this.hondo, this.nodos, this.descuido, [this.despiste = 0]);
+  const Cabeza(this.nombre, this.hondo, this.nodos, this.descuido, [this.despiste = 0, this.torpeza]);
   final String nombre;
   final int hondo, nodos;
 
@@ -1616,10 +1645,14 @@ class Cabeza {
   /// De cada cien turnos, los que juega sin mirar, como cualquiera que empieza.
   final double despiste;
 
+  /// Lo más que cuesta uno de esos despistes, en puntos de pieza. Sin decirlo, vale cualquier jugada, por absurda que sea.
+  final double? torpeza;
+
   /// Lo mismo en el tablero grande, donde cada jugada tiene el doble de salidas y mirar cuesta más.
   static Cabeza grande(double tino) {
     final c = para(tino);
-    return Cabeza('', min(c.hondo, 4), c.nodos * 3 ~/ 2, c.descuido, c.despiste);
+    // Se despista menos que en los tableros pequeños, y nunca a lo loco.
+    return Cabeza('', min(c.hondo, 4), c.nodos * 3 ~/ 2, c.descuido, c.despiste * .85, 6);
   }
 
   /// La app que toca para alguien de este nivel, de 0 a 12. Sube si ganas con holgura y baja si pierdes.
@@ -1771,15 +1804,23 @@ class _Busca {
 /// Cómo va el tablero para quien tiene el turno, en puntos de pieza.
 double ventaja(Arena a) => _nota(a);
 
-/// La jugada que elige la app.
+/// La jugada que elige la app. Con `torpeza`, cuando se despista juega con sentido: anda en vez de comer, y ni ve que podía ganar.
 Jugada piensa(Arena a, Cabeza c, Random z) {
+  final pierde = c.despiste > 0 && z.nextDouble() < c.despiste, tope = c.torpeza;
+  if (pierde && tope != null) {
+    // Hace falta la nota exacta de todas, así que se mira de cerca y sin podar.
+    final l = [for (final x in valora(a, Cabeza('', 1, c.nodos, 9999), z)) if (x.$1.abs() < 900 && x.$2.$1 < poder) x], anda = [for (final x in l) if (!_Busca._tiro(a, x.$2)) x], de = anda.isEmpty ? l : anda;
+    final buenas = [for (final x in de) if (x.$1 >= de.first.$1 - tope) x.$2];
+    if (buenas.isNotEmpty) return buenas[z.nextInt(buenas.length)];
+  }
   final notas = valora(a, c, z);
-  final buenas = [for (final x in notas) if (x.$1 >= notas.first.$1 - c.descuido) x.$2];
-  if (notas.first.$1 < 900 && c.despiste > 0 && z.nextDouble() < c.despiste) {
+  if (notas.first.$1 >= 900) return notas.first.$2;
+  if (pierde && tope == null) {
     final l = [for (final x in notas) if (x.$1 > -900 && x.$2.$1 < poder) x.$2];
     if (l.isNotEmpty) return l[z.nextInt(l.length)];
   }
-  return notas.first.$1 >= 900 ? notas.first.$2 : buenas[z.nextInt(buenas.length)];
+  final buenas = [for (final x in notas) if (x.$1 >= notas.first.$1 - c.descuido) x.$2];
+  return buenas[z.nextInt(buenas.length)];
 }
 
 /// Las jugadas con su nota, de mejor a peor.

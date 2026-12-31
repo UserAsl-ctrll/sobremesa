@@ -151,6 +151,39 @@ void main() {
       expect(con(['t...r', 'R....'], [Cartucho.corona]).juega((5, 0)).turno, 0);
       expect(con(['t...r', 'R....'], [Cartucho.corona]).juega((5, 6)).turno, 1);
     });
+
+    test('cada carta loca tiene pareja, y cada pareja hace lo que dice', () {
+      expect({for (final x in Duo.values) ...[x.a, x.b]}, Cartucho.locas.toSet());
+      List<Cartucho> l(Duo x) => [x.a, x.b];
+      // Balas de goma: la segunda víctima del rebote.
+      const goma = ['c.....r', '.......', 'T.a....', '.......', '..p....'];
+      expect(_ve(con(goma, [Cartucho.rebote], {14: pistola}).juega((14, 0))), '......r.......T...............p....');
+      expect(_ve(con(goma, l(Duo.goma), {14: pistola}).juega((14, 0))), '......r.......T....................');
+      // Carga suicida: en diagonal también.
+      expect(_ve((con(['p.t.r', '.....', '.cP..', '...a.'], l(Duo.carga))..turno = 1).juega((2, 12))), 'p...r.......t.......');
+      // Ariete: la torre atraviesa el chaleco; el caballo, no.
+      const ariete = ['c...r', '.....', 'T....'];
+      final chaleco = {0: codigo(1, Ficha.caballo, chaleco: true)};
+      expect(_ve(con(ariete, l(Duo.ariete), chaleco).juega((10, 0))), 'T...r..........');
+      expect(_ve(con(ariete, [Cartucho.perforante], chaleco).juega((10, 0))), 'c...r.....T....');
+      // Rey matón: chaleco.
+      expect(conChaleco(con(['t...r', 'R....'], l(Duo.maton)).juega((5, 0)).tab[0]), isTrue);
+      expect(conChaleco(con(['t...r', 'R....'], [Cartucho.corona]).juega((5, 0)).tab[0]), isFalse);
+      // Viuda armada: la torre, con chaleco.
+      final viuda = (con(['t...r', '.....', 'D...R'], l(Duo.viuda))..turno = 1).juega((0, 10));
+      expect(viuda.tab[10], codigo(0, Ficha.torre, chaleco: true));
+      // Postas gemelas: dos de los de al lado.
+      const gemelas = ['.p.a.', '..t..', '....r', '.C...'];
+      expect(_ve(con(gemelas, [Cartucho.perdigones]).juega((16, 7))).split('').where('pat'.contains).length, 1);
+      expect(_ve(con(gemelas, l(Duo.gemelas)).juega((16, 7))).split('').where('pat'.contains).length, 0);
+      // Tierra quemada: el fuego dura más.
+      int dura(List<Cartucho> c) => con(['....r', '.....', '..*..', '.....', '.....', '..T..'], c).juega((27, 12)).fuegos.map((x) => x % 16).reduce(max);
+      expect(dura(l(Duo.quemada)) - dura([Cartucho.reguero]), 2);
+      // Pulso de hielo: a la tercera seguida vuelve el turno de regalo.
+      final pulso = con(['c...r', '.....', 'T....'], l(Duo.pulso))..rachas[0] = 2;
+      expect(pulso.juega((10, 0)).juega((0, 4)).turno, isNotNull);
+      expect(pulso.juega((10, 0)).usados & con(['c...r', '.....', 'T....'], [Cartucho.doble]).juega((10, 0)).usados, 0);
+    });
   });
 
   test('los tres golpes más brutos: del mejor al peor, solo los de personas, y se guardan', () {

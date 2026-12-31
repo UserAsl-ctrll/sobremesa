@@ -555,7 +555,8 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     // Al empezar a medias, lo que importa es el botón de las ideas.
     if (_socia != null && p.arena.hechas == 0) return;
     if (p.tropas?[1] case final x? when p.arena.hechas == 0 && _solo) {
-      _pista = 'Enfrente, ${x.nombre}. Toca su nombre para ver sus ventajas.';
+      // El móvil saca el ejército que casa con sus cartas, y lo dice.
+      _pista = switch (Duo.de(p.cartuchos[1]).lastOrNull) { final d? => 'Enfrente, ${x.nombre} con ${d.nombre}: ${d.texto[0].toLowerCase()}${d.texto.substring(1)}', null => 'Enfrente, ${x.nombre}. Toca su nombre para ver sus ventajas.' };
       return;
     }
     if (p.combate != null || p.grande) {
@@ -1690,7 +1691,7 @@ class _Banda extends StatelessWidget {
             child: GestureDetector(
               key: ValueKey('cartuchos$b'),
               behavior: HitTestBehavior.opaque,
-              onTap: p.grande && p.cartuchos[b].isEmpty ? null : cartel ?? () => _hoja(context, p.grande ? (b == 1 ? p.nombreTropa(1) ?? 'Sus cartas' : 'Tus cartas') : 'Cartuchos de $nombre', p.cartuchos[b].isEmpty ? [Text('Ninguno todavía. Se consiguen entre rondas.', style: tx(17))] : [for (final x in p.cartuchos[b]) Padding(padding: const EdgeInsets.only(top: 14), child: _Linea(x, ajeno: b == 1 && p.personas == 1))]),
+              onTap: p.grande && p.cartuchos[b].isEmpty ? null : cartel ?? () => _hoja(context, p.grande ? (b == 1 ? p.nombreTropa(1) ?? 'Sus cartas' : 'Tus cartas') : 'Cartuchos de $nombre', p.cartuchos[b].isEmpty ? [Text('Ninguno todavía. Se consiguen entre rondas.', style: tx(17))] : [for (final x in p.cartuchos[b]) Padding(padding: const EdgeInsets.only(top: 14), child: _Linea(x, ajeno: b == 1 && p.personas == 1)), for (final x in Duo.de(p.cartuchos[b])) _LineaDuo(x)]),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: p.grande ? _botin(c, MediaQuery.sizeOf(context).width >= 360) : FittedBox(
@@ -1973,6 +1974,30 @@ class _LineaPoder extends StatelessWidget {
 }
 
 String _deOtro(String t) => t.replaceAllMapped(RegExp(r'\b(Tus|tus|Tu|tu|tuyos|tuya|te|Empiezas|Ganas)\b'), (m) => const {'Tus': 'Sus', 'tus': 'sus', 'Tu': 'Su', 'tu': 'su', 'tuyos': 'suyos', 'tuya': 'suya', 'te': 'le', 'Empiezas': 'Empieza', 'Ganas': 'Gana'}[m[0]]!);
+
+/// Lo que ganan dos cartas por ir juntas.
+class _LineaDuo extends StatelessWidget {
+  const _LineaDuo(this.x);
+  final Duo x;
+  @override
+  Widget build(BuildContext context) => _Pareja(x.nombre, '${x.a.nombre} y ${x.b.nombre}', x.texto, x.a.name, x.b.name, cian);
+}
+
+/// Dos dibujos juntos y lo que hacen a la vez. Vale para el tablero grande y para La recortada.
+class _Pareja extends StatelessWidget {
+  const _Pareja(this.nombre, this.quienes, this.texto, this.uno, this.otro, this.color);
+  final String nombre, quienes, texto, uno, otro;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 44, child: Row(children: [Dibujo(uno, 21), const SizedBox(width: 2), Dibujo(otro, 21)])),
+          const SizedBox(width: 10),
+          Expanded(child: Text.rich(TextSpan(children: [TextSpan(text: 'Pareja: $nombre. ', style: tx(17, color: color)), if (quienes.isNotEmpty) TextSpan(text: '$quienes. ', style: tx(16, color: color)), TextSpan(text: texto, style: tx(16))]))),
+        ]),
+      );
+}
 
 class _Linea extends StatelessWidget {
   const _Linea(this.c, {this.color = hueso, this.ajeno = false});
@@ -2932,6 +2957,7 @@ class _Final extends StatelessWidget {
               ]),
             ],
             for (final c in p.cartuchos[lado]) Padding(padding: const EdgeInsets.only(top: 12), child: _Linea(c)),
+            for (final x in Duo.de(p.cartuchos[lado])) _LineaDuo(x),
           ]),
         ),
       ),

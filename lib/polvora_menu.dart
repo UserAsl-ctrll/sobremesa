@@ -11,9 +11,9 @@ int nivelDe(double tino) => 1 + tino.round().clamp(0, 11);
 
 /// La siguiente partida contra el móvil. Cada una abre una parte más del juego.
 Partida partidaGrande(Memoria m) =>
-    Partida.grande(personas: 1, tino: tinoDe(m), partes: _partesGrande(m), cartas: [cartasDe(m), suyasDe(m)], tropas: hayTropas(m) ? [tropaDe(m), Tropa.values[Random().nextInt(Tropa.values.length)]] : null);
+    Partida.grande(personas: 1, tino: tinoDe(m), partes: _partesGrande(m), cartas: [cartasDe(m), suyasDe(m)], tropas: hayTropas(m) ? [tropaDe(m), tropaRival(Random(), suyasDe(m))] : null);
 
-/// Los ejércitos distintos se abren tras tres partidas: antes ya hay bastante que aprender. El del móvil sale a suertes.
+/// Los ejércitos distintos se abren tras tres partidas: antes ya hay bastante que aprender. El del móvil lo elige `tropaRival`.
 const tropasDesde = 3;
 bool hayTropas(Memoria m) => m.numero('polvora_grandes', 0) >= tropasDesde;
 Tropa tropaDe(Memoria m) => Tropa.values[m.numero('polvora_tropa', 0)];
@@ -124,7 +124,12 @@ class _CartasPantallaState extends State<CartasPantalla> {
     });
   }
 
-  Widget _mitad(String t, Color c, Cartucho x, bool ajeno) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: tx(16, color: c)), const SizedBox(height: 4), _Linea(x, ajeno: ajeno)]);
+  Widget _mitad(String t, Color c, Cartucho x, bool ajeno) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(t, style: tx(16, color: c)),
+        const SizedBox(height: 4),
+        _Linea(x, ajeno: ajeno),
+        if (Duo.con(ajeno ? suyasDe(m) : [...cartasDe(m), if (hayTropas(m)) ...tropaDe(m).cartas], x) case final d?) _LineaDuo(d),
+      ]);
 
   Widget _trato(Trato x, int n) => TweenAnimationBuilder<double>(
         key: ValueKey('${x.tuya.name}${x.suya.name}'),

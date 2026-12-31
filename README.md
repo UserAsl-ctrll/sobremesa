@@ -84,13 +84,15 @@ Al acabar se repiten los tres golpes más brutos (`Partida.proezas`, que ordena 
 
 La cuenta del golpe, los tratos y el órdago están en `lib/polvora_ordago.dart` (reglas) y `lib/polvora_lances.dart` (pantalla). La cuenta suma lo que desata una jugada y solo se enseña; lo que vale cada suceso está en `puntosDe`. El órdago dobla `enJuego` una vez por partida: quien se retira pierde lo sencillo y, contra el móvil, conserva la racha.
 
-La racha: cada victoria seguida contra el móvil da a elegir entre tres tratos (`tratos`): una carta para ti (`Cartucho.locas`) y otra para él (`pegas`, las más suaves), hasta `maxCartuchos`; al perder o abandonar se van todas. Lo guarda
+La racha: cada victoria seguida contra el móvil da a elegir entre tres tratos (`tratos`): una carta para ti (`Cartucho.locas`) y otra para él (`pegas`, las más suaves), hasta `maxCartuchos`; al perder o abandonar se van todas. Si algo de lo que llevas tiene pareja (`Duo`), sale en uno de los tratos, y con el móvil lo mismo. Cada carta tuya se paga con una suya de su talla (`fuerzas`, medidas con `herramientas/polvora.dart locas`), y el ejército del móvil lo elige `tropaRival` para que case con sus cartas. Lo guarda
 `lib/polvora_menu.dart` (`_apuntaRacha`) y se elige en `CartasPantalla`. Una carta nueva va al final de `Cartucho`, con su dibujo en `iconos` y su efecto en `Arena`.
 
 ### Cómo se ajusta la dificultad de Pólvora
 
 En el tablero de 8 × 8, el nivel del móvil va de 0 a 12 (en pantalla, del 1 al 12). `Partida.ajusta` lo sube 0,8 si ganas y lo baja 1,2 si pierdes; tras un paseo de menos de 40 jugadas,
 una vez y media. Como baja más de lo que sube, se queda donde ganas unas seis de cada diez. Quien juega ve jugadas legales, jaque y piezas que caerían gratis; el móvil no hace trampas ni ve la suerte.
+Cuando se despista (`Cabeza.grande`, `torpeza`) juega con sentido: anda en vez de comer, o no ve que podía ganar, pero no se deja seis puntos a la vista. Se mide con `herramientas/polvora.dart despistes`: con los despistes al azar de antes, en el nivel 2 regalaba cinco puntos o más en el 52 % de sus jugadas y ahora en el 43 %; en el 3, del 36 % al 27 %, y quien empieza gana lo mismo.
+Probado y descartado, porque empataba con el de antes: que cuente quién ronda a su rey (gana 100 de 210) y que recuerde qué jugadas cortaban (32 de 66).
 
 En la aventura es parecido:
 
@@ -114,8 +116,11 @@ Cada vez que se sale, la siguiente bajada es más dura: en el último nivel, mir
 ### Cómo está medida La recortada
 
 Un rey solo con una escopeta, nueve asaltos y un jefe cada tres. `Recortada.duele` juega de mentira antes de dejarte jugar, así que el aviso no falla nunca: hay una prueba con cien partidas al azar.
-Con 100 partidas simuladas de alguien que mira si le van a dar pero no adónde irá cada cual, gana el 40 %, y en la dureza más alta (80 partidas), el 10 %. Quien juega a lo loco una de cada cuatro veces llega al cuarto asalto y no gana nunca.
-Cada carta se mide regalándola al empezar: todas las tuyas ayudan (entre medio asalto y uno y medio más) y las suyas estorban entre casi nada (Obispado) y algo más de asalto y medio (Dama). Son jugadores simulados, no personas.
+Quien mira si le van a dar pero no adónde irá cada cual gana el 37 % en la dureza normal, el 25 % en la primera, el 16 % en la tercera y el 5 % en la última (de 80 a 120 partidas cada una, y sin usar la vuelta atrás). Son jugadores simulados, no personas.
+
+Las cartas se relacionan de tres maneras. `Pareja` (tuyas) y `Liga` (suyas) son dos cartas que juntas hacen algo más: una nueva es una línea ahí y su efecto con `par` o `liga`. `respuestas` dice con qué contestan a cada carta tuya. Y en cuanto llevas algo, uno de los tres tratos al menos cierra una pareja.
+Los rivales miran lo que llevas (`_amenaza` y `_mueve`): no se ponen donde un tiro tuyo los tumba, se acercan cuando te quedas sin cartuchos y, según avanzas, te cierran las salidas entre todos.
+Para medir varias cartas juntas, se unen con un más: `dart run herramientas/recortada.dart 1 100 persona postas+culatazo`.
 
 ### Cómo se hacen los acertijos
 

@@ -31,7 +31,7 @@ enum Mia {
 enum Suya {
   leva('Leva', 'Dos peones más.', 'peon', 4),
   establo('Establo', 'Un caballo más.', 'caballo', 3),
-  obispado('Obispado', 'Un alfil más.', 'alfil', 3),
+  obispado('Obispado', 'Un alfil más. Todos aguantan un punto más y no dejan alma.', 'alfil', 3),
   torreon('Torreón', 'Una torre más.', 'torre', 3),
   cota('Cota de malla', 'Sus peones aguantan un punto más.', 'escudo', 1),
   corona('Corona de hierro', 'Su rey aguanta dos puntos más.', 'rey', 3),
@@ -43,6 +43,46 @@ enum Suya {
   final String nombre, texto, dibujo;
   final int tope;
 }
+
+/// Dos cartas tuyas que juntas hacen algo más. Se avisa al elegir.
+enum Pareja {
+  rafaga('Ráfaga', 'Una vez por asalto, una baja de un tiro no gasta turno.', Mia.cargador, Mia.sed),
+  martillo('Martillazo', 'Si el culatazo lo estampa contra otro, los dos pierden una vida.', Mia.postas, Mia.culatazo),
+  abanico('Abanico', 'Pegado también das a los de los lados.', Mia.canon, Mia.boca),
+  degollador('Degollador', 'Cada baja a cuchillo te llena el cargador.', Mia.navaja, Mia.botas),
+  fantasma('Fantasma', 'Gastar un alma atrasa un turno a quien iba a moverse ya.', Mia.espiritista, Mia.sigilo),
+  ojo('Ojo por ojo', 'Quien te quite un chaleco pierde dos vidas.', Mia.chaleco, Mia.postas);
+
+  const Pareja(this.nombre, this.texto, this.a, this.b);
+  final String nombre, texto;
+  final Mia a, b;
+}
+
+/// Lo mismo, pero suyo.
+enum Liga {
+  ligera('Caballería ligera', 'Sus caballos se mueven cada turno.', Suya.establo, Suya.espuelas),
+  enroque('Enroque', 'La primera herida de su rey en cada asalto lo cambia por una torre.', Suya.torreon, Suya.corona),
+  misa('Misa de campaña', 'Cuando se mueve un alfil, su rey recupera una vida.', Suya.obispado, Suya.corona);
+
+  const Liga(this.nombre, this.texto, this.a, this.b);
+  final String nombre, texto;
+  final Suya a, b;
+}
+
+/// Con qué contestan a cada carta tuya: lo que más la estorba. Si ya no les queda ninguna, cualquiera.
+const respuestas = {
+  Mia.cargador: [Suya.torreon, Suya.corona],
+  Mia.postas: [Suya.obispado, Suya.espuelas],
+  Mia.canon: [Suya.establo, Suya.obispado],
+  Mia.boca: [Suya.torreon, Suya.dama],
+  Mia.culatazo: [Suya.leva, Suya.dama],
+  Mia.navaja: [Suya.cota, Suya.torreon],
+  Mia.sed: [Suya.cota, Suya.corona],
+  Mia.espiritista: [Suya.leva, Suya.heredero],
+  Mia.chaleco: [Suya.dama, Suya.establo],
+  Mia.sigilo: [Suya.espuelas, Suya.leva],
+  Mia.botas: [Suya.obispado, Suya.establo],
+};
 
 /// Quien manda en los asaltos 3, 6 y 9. Cada cual tuerce una sola regla, y se cuenta antes de entrar.
 enum Capitan {
@@ -86,6 +126,8 @@ class Recortada {
   factory Recortada(int semilla, [int nivel = 0]) {
     final r = Recortada._(semilla, nivel);
     // Cada vez que se gana, la siguiente empieza con una carta más para ellos: cambia el rival, no te quita nada a ti.
+    // A cambio, desde la tercera sales con un chaleco más.
+    if (nivel > 2) r.chalecos++;
     for (var n = 0; n < min(nivel, topeNivel); n++) {
       r.suyas.add(r._unaSuya());
     }
@@ -102,8 +144,11 @@ class Recortada {
 
   final int semilla, nivel;
   int _tiradas = 0;
-  int asalto = 0, rey = 0, cartuchos = 0, chalecos = 2, bajas = 0, turnos = 0, quietos = 0, deshechas = 0;
+  int asalto = 0, rey = 0, cartuchos = 0, chalecos = 3, bajas = 0, turnos = 0, quietos = 0, deshechas = 0;
   bool barajado = false, heredado = false;
+
+  /// Lo que solo pasa una vez por asalto.
+  bool rafagado = false, enrocado = false;
   Paso paso = Paso.presenta;
   Set<int> huecos = {};
   List<int> grietas = [];
@@ -123,6 +168,11 @@ class Recortada {
 
   int cuantas(Mia x) => mias.where((y) => y == x).length;
   int sus(Suya x) => suyas.where((y) => y == x).length;
+  bool par(Pareja x) => mias.contains(x.a) && mias.contains(x.b);
+  /// La pareja que cerraría esa carta, si cierra alguna.
+  Pareja? parejaCon(Mia x) => mias.contains(x) ? null : Pareja.values.where((p) => p.a == x && mias.contains(p.b) || p.b == x && mias.contains(p.a)).firstOrNull;
+  Liga? ligaCon(Suya x) => suyas.contains(x) ? null : Liga.values.where((p) => p.a == x && suyas.contains(p.b) || p.b == x && suyas.contains(p.a)).firstOrNull;
+  bool liga(Liga x) => suyas.contains(x.a) && suyas.contains(x.b);
   int get cargador => 2 + cuantas(Mia.cargador);
   int get alcance => 3 + cuantas(Mia.canon);
   int get cuchillo => 1 + cuantas(Mia.navaja);
@@ -132,8 +182,8 @@ class Recortada {
 
   int _azar(int n) => Random(semilla * 7919 + _tiradas++).nextInt(n);
 
-  int _vidaDe(Ficha f) => vidas[f]! + (f == Ficha.peon ? sus(Suya.cota) : 0) + (f == Ficha.rey ? asalto ~/ 3 + 2 * sus(Suya.corona) : 0);
-  int relojDe(Ficha f) => relojes[f]! - (f == Ficha.peon ? sus(Suya.espuelas) : 0);
+  int _vidaDe(Ficha f) => vidas[f]! + (f == Ficha.peon ? sus(Suya.cota) : 0) + (f == Ficha.alfil && suyas.contains(Suya.obispado) ? 1 : 0) + (f == Ficha.rey ? asalto ~/ 3 + 2 * sus(Suya.corona) : 0);
+  int relojDe(Ficha f) => relojes[f]! - (f == Ficha.peon ? sus(Suya.espuelas) : f == Ficha.caballo && liga(Liga.ligera) ? 1 : 0);
 
   // ------------------------------------------------------------ Empezar un asalto
 
@@ -143,7 +193,7 @@ class Recortada {
     grietas = [];
     almas = [];
     quietos = 0;
-    heredado = false;
+    heredado = rafagado = enrocado = false;
     cartuchos = cargador;
     rey = (alto - 1) * ancho + ancho ~/ 2;
     // Los peones delante y los demás detrás. Los sitios cambian en cada partida, así que no hay una apertura que aprenderse.
@@ -245,7 +295,7 @@ class Recortada {
       if (p != null) {
         final dano = d == 1 ? 3 + cuantas(Mia.postas) : max(1 + cuantas(Mia.canon), fuerza);
         r[x] = dano;
-        if (primero && d > 1) {
+        if (primero && (d > 1 || par(Pareja.abanico))) {
           for (final (a, b) in f != 0 && k != 0 ? [(-f, 0), (0, -k)] : [(k, f), (-k, -f)]) {
             if (_a(x, a, b) case final l? when quien(l) != null) r[l] = 1 + cuantas(Mia.boca);
           }
@@ -277,6 +327,13 @@ class Recortada {
     return r;
   }
 
+  /// Lo que perdería cada cual con ese tiro, rebotes y culatazos incluidos. Es exacto: se dispara de mentira.
+  Map<int, int> efecto(int z) {
+    final y = copia(), antes = [for (final p in y.piezas) (p, p.en, p.vida)];
+    y._dispara(z, []);
+    return {for (final (p, en, vida) in antes) if (!y.piezas.contains(p)) en: vida else if (p.vida < vida) en: vida - p.vida};
+  }
+
   List<Accion> get acciones => paso != Paso.juega ? const [] : [for (final z in pasos) anda(z), for (final z in blancos.keys) tira(z), for (var n = 0; n < almas.length; n++) for (final z in vuelos(n)) gastaAlma(n, z), recarga];
 
   /// Cómo quedaría todo después, sin jugarlo.
@@ -304,35 +361,53 @@ class Recortada {
         final f = almas.removeAt(x.n);
         _ve(x.z, ev, como: f);
         cartuchos = cargador;
-      case Hace.tira:
-        cartuchos--;
-        final l = tiro(x.z), d0 = _lejos(rey, l.keys.first);
-        ev.add((Suceso.dispara, rey, l.keys.first, conArma(codigo(0, Ficha.rey), Arma.escopeta)));
-        // Primero caen todos y luego se cuentan: el tiro es uno solo.
-        for (final (z, n) in [for (final e in l.entries) (e.key, e.value)]) {
-          final p = quien(z);
-          if (p == null) continue;
-          final n2 = _dano(p, n, _lejos(rey, z));
-          if (n2 == 0) {
-            ev.add((Suceso.blinda, z, z, p.aspecto));
-            continue;
-          }
-          p.vida -= n2;
-          if (p.vida <= 0) {
-            _cae(p, ev);
-            if (cuantas(Mia.sed) > 0) cartuchos = min(cargador, cartuchos + 1);
-          } else {
-            ev.add((Suceso.herida, z, rey, n2));
-            if (cuantas(Mia.culatazo) > 0) _aparta(p, ev);
-            if (p.f == Ficha.rey && capitan == Capitan.fullero && d0 > 0) _cambiazo(p, ev);
+        if (par(Pareja.fantasma)) {
+          for (final p in piezas) {
+            if (p.reloj == 1) p.reloj++;
           }
         }
+      case Hace.tira:
+        _dispara(x.z, ev);
     }
     if (_ganado(ev)) return ev;
-    _corren(ev, x);
+    if (x.que == Hace.tira && bajas > antes && par(Pareja.rafaga) && !rafagado) {
+      rafagado = true;
+    } else {
+      _corren(ev, x);
+    }
     if (bajas > antes) quietos = 0;
     if (paso == Paso.juega) _ganado(ev);
     return ev;
+  }
+
+  void _dispara(int z0, List<Evento> ev) {
+    cartuchos--;
+    final l = tiro(z0), d0 = _lejos(rey, l.keys.first);
+    ev.add((Suceso.dispara, rey, l.keys.first, conArma(codigo(0, Ficha.rey), Arma.escopeta)));
+    // Primero caen todos y luego se cuentan: el tiro es uno solo.
+    for (final (z, n) in [for (final e in l.entries) (e.key, e.value)]) {
+      final p = quien(z);
+      if (p == null) continue;
+      final n2 = _dano(p, n, _lejos(rey, z));
+      if (n2 == 0) {
+        ev.add((Suceso.blinda, z, z, p.aspecto));
+        continue;
+      }
+      p.vida -= n2;
+      if (p.vida <= 0) {
+        _cae(p, ev);
+        if (cuantas(Mia.sed) > 0) cartuchos = min(cargador, cartuchos + 1);
+      } else {
+        ev.add((Suceso.herida, z, rey, n2));
+        if (cuantas(Mia.culatazo) > 0) _aparta(p, ev);
+        if (!piezas.contains(p)) continue;
+        if (p.f == Ficha.rey && capitan == Capitan.fullero && d0 > 0) _cambiazo(p, ev);
+        if (p.f == Ficha.rey && !enrocado && liga(Liga.enroque)) {
+          enrocado = true;
+          _cambiazo(p, ev, con: Ficha.torre);
+        }
+      }
+    }
   }
 
   void _ve(int z, List<Evento> ev, {Ficha? como}) {
@@ -340,6 +415,7 @@ class Recortada {
     if (v != null) {
       ev.add((Suceso.dispara, rey, z, yo));
       _cae(v, ev, pisada: true);
+      if (par(Pareja.degollador)) cartuchos = cargador;
     }
     ev.add((Suceso.mueve, rey, z, yo));
     _antes = rey;
@@ -350,7 +426,7 @@ class Recortada {
     piezas.remove(p);
     bajas++;
     ev.add((Suceso.muere, p.en, p.en, p.aspecto));
-    if (p.f != Ficha.peon && p.f != Ficha.rey) {
+    if (p.f != Ficha.peon && p.f != Ficha.rey && (p.f != Ficha.alfil || !suyas.contains(Suya.obispado))) {
       almas.add(p.f);
       if (almas.length > bolsa) almas.removeAt(0);
     }
@@ -380,14 +456,31 @@ class Recortada {
   void _aparta(Pieza p, List<Evento> ev) {
     p.reloj++;
     final z = _a(p.en, (p.en ~/ ancho - rey ~/ ancho).sign, (p.en % ancho - rey % ancho).sign);
-    if (z == null || quien(z) != null) return;
+    if (z == null) return;
+    if (quien(z) case final o?) {
+      if (!par(Pareja.martillo)) return;
+      ev.add((Suceso.choca, p.en, z, p.aspecto));
+      for (final y in [o, p]) {
+        _pierde(y, 1, ev);
+      }
+      return;
+    }
     ev.add((Suceso.empuja, p.en, z, p.aspecto));
     p.en = z;
     if (huecos.contains(z)) _cae(p, ev);
   }
 
-  void _cambiazo(Pieza p, List<Evento> ev) {
-    final o = (piezas.where((o) => o != p && o.f != Ficha.rey).toList()..sort((a, b) => _lejos(rey, b.en) - _lejos(rey, a.en))).firstOrNull;
+  /// Un daño que no es del tiro.
+  void _pierde(Pieza p, int n, List<Evento> ev) {
+    if ((p.vida -= n) <= 0) {
+      _cae(p, ev);
+    } else {
+      ev.add((Suceso.herida, p.en, rey, n));
+    }
+  }
+
+  void _cambiazo(Pieza p, List<Evento> ev, {Ficha? con}) {
+    final o = (piezas.where((o) => o != p && (con == null ? o.f != Ficha.rey : o.f == con)).toList()..sort((a, b) => _lejos(rey, b.en) - _lejos(rey, a.en))).firstOrNull;
     if (o == null || _lejos(rey, o.en) <= _lejos(rey, p.en)) return;
     ev
       ..add((Suceso.peonza, p.en, o.en, p.aspecto))
@@ -419,8 +512,12 @@ class Recortada {
       if (golpea(p).contains(rey)) {
         ev.add((Suceso.dispara, p.en, rey, p.aspecto));
         if (_recibe(ev, p.en)) return;
+        if (par(Pareja.ojo)) _pierde(p, 2, ev);
       } else {
         _mueve(p, ev);
+        if (p.f == Ficha.alfil && liga(Liga.misa)) {
+          if (piezas.where((o) => o.f == Ficha.rey).firstOrNull case final o? when o.vida < _vidaDe(Ficha.rey)) o.vida++;
+        }
       }
     }
     // Sin bajas durante un rato, el suelo se agrieta y luego se hunde. Se ve un turno antes.
@@ -481,20 +578,43 @@ class Recortada {
     p.en = z;
   }
 
+  /// Lo que le harías a `p` si se pusiera en `z`, con las cartas que llevas y los cartuchos que te quedan. Con el cargador vacío se atreven.
+  int _amenaza(Pieza p, int z) {
+    final df = z ~/ ancho - rey ~/ ancho, dk = z % ancho - rey % ancho, d = _lejos(rey, z);
+    if (df != 0 && dk != 0 && df.abs() != dk.abs()) return 0;
+    for (var n = 1; n < d; n++) {
+      final o = quien(rey + (df.sign * n) * ancho + dk.sign * n);
+      if (o != null && o != p) return 0;
+    }
+    final pisa = p.vida <= cuchillo && (d == 1 || d == 2 && mias.contains(Mia.botas) && (df == 0 || dk == 0)) ? p.vida : 0;
+    final tiro = cartuchos == 0 || d > alcance ? 0 : _dano(p, d == 1 ? 3 + cuantas(Mia.postas) : max(1 + cuantas(Mia.canon), 4 - d), d);
+    return max(pisa, tiro);
+  }
+
   /// Los que se mueven no van a ciegas: buscan amenazarte desde donde menos daño les harías. El rey huye.
   void _mueve(Pieza p, List<Evento> ev) {
     final l = [
       if (p.f == Ficha.peon) ...[if (_a(p.en, 1, 0) case final z? when _libre(z)) z] else for (final z in _llega(p.f, p.en)) if (_libre(z)) z,
     ];
     if (l.isEmpty) return;
+    // Cuanto más hondo y más dura la partida, mejor cazan en grupo: te cierran las salidas que dejan los demás.
+    final astucia = asalto / 16 + nivel * .04, otros = <int>{for (final o in piezas) if (o != p) ...golpea(o)}, salidas = [for (final (df, dk) in _todas) if (_a(rey, df, dk) case final z? when !huecos.contains(z) && !otros.contains(z)) z];
     double nota(int z) {
-      final d = _lejos(rey, z), df = (z ~/ ancho - rey ~/ ancho).abs(), dk = (z % ancho - rey % ancho).abs(), aTiro = (df == 0 || dk == 0 || df == dk) && d <= alcance;
-      final dano = aTiro ? (d == 1 ? 3 + cuantas(Mia.postas) : max(1 + cuantas(Mia.canon), 4 - d)) : 0;
+      final d = _lejos(rey, z);
       var n = _azar(100) / 400;
       if (grietas.contains(z)) n -= 20;
-      if (p.f == Ficha.rey) return n + d * 1.5 - (aTiro ? 3 : 0);
-      if (golpea(p, z).contains(rey)) n += 6;
-      if (dano >= p.vida) n -= 3;
+      final dano = _amenaza(p, z);
+      if (p.f == Ficha.rey) return n + d * 1.5 - (dano > 0 ? 3 : 0);
+      final cubre = golpea(p, z);
+      if (cubre.contains(rey)) n += 6;
+      // Al principio se lanzan aunque caigan. Según avanzas, prefieren esperar a tenerte sin cartuchos o desde donde no llegas.
+      if (dano >= p.vida) n -= 3 + 8 * astucia;
+      n += astucia * salidas.where((y) => y == z || cubre.contains(y)).length;
+      // Con Boca ancha, juntos caen dos. Con Culatazo, un agujero a la espalda es una tumba.
+      if (dano > 0 && mias.contains(Mia.boca) && piezas.any((o) => o != p && _lejos(o.en, z) == 1)) n -= 1;
+      if (dano > 0 && mias.contains(Mia.culatazo)) {
+        if (_a(z, (z ~/ ancho - rey ~/ ancho).sign, (z % ancho - rey % ancho).sign) case final y? when huecos.contains(y)) n -= 2;
+      }
       return n - d * .7;
     }
 
@@ -521,13 +641,25 @@ class Recortada {
     return l[_azar(l.length)];
   }
 
+  /// Tres tratos. En cuanto llevas algo, uno al menos hace pareja con lo tuyo. A los dos primeros contestan con lo que más estorba;
+  /// en el tercero buscan su propia pareja.
   void _ofrece() {
-    final m = [for (final x in Mia.values) if (cuantas(x) < x.tope) x], s = <Suya>{};
+    final m = [for (final x in Mia.values) if (cuantas(x) < x.tope) x], s = <Suya>{}, l = <Mia>[];
+    final buenas = [for (final x in m) if (parejaCon(x) != null) x];
+    if (buenas.isNotEmpty) l.add(buenas[_azar(buenas.length)]);
+    m.removeWhere(l.contains);
+    while (l.length < 3) {
+      l.add(m.removeAt(_azar(m.length)));
+    }
+    // Que la que hace pareja no salga siempre la primera.
+    l.insert(_azar(3), l.removeAt(0));
     oferta = [];
-    for (var n = 0; n < 3; n++) {
-      final x = _unaSuya(s);
-      s.add(x);
-      oferta.add((m.removeAt(_azar(m.length)), x));
+    for (final (n, x) in l.indexed) {
+      bool cabe(Suya y) => sus(y) < y.tope && !s.contains(y) && (y != Suya.dama || asalto >= 3);
+      final c = n < 2 ? respuestas[x]!.where(cabe).toList() : [for (final y in Suya.values) if (cabe(y) && ligaCon(y) != null) y];
+      final y = c.isEmpty ? _unaSuya(s) : c[_azar(c.length)];
+      s.add(y);
+      oferta.add((x, y));
     }
   }
 
@@ -555,7 +687,7 @@ class Recortada {
 
   Map<String, dynamic> aJson() => {
         'v': version, 's': semilla, 'n': nivel, 't': _tiradas, 'a': asalto, 'r': rey, 'c': cartuchos, 'ch': chalecos, 'b': bajas, 'tu': turnos, 'q': quietos, 'd': deshechas, //
-        'ba': barajado, 'he': heredado, 'p': paso.index, 'h': [...huecos], 'g': [...grietas], 'al': [for (final x in almas) x.index], 'pz': [for (final x in piezas) x.aJson()],
+        'ba': barajado, 'he': heredado, 'ra': rafagado, 'en': enrocado, 'p': paso.index, 'h': [...huecos], 'g': [...grietas], 'al': [for (final x in almas) x.index], 'pz': [for (final x in piezas) x.aJson()],
         'm': [for (final x in mias) x.name], 'su': [for (final x in suyas) x.name], 'o': [for (final (a, b) in oferta) [a.name, b.name]],
       };
 
@@ -574,6 +706,8 @@ class Recortada {
       ..deshechas = j['d'] as int
       ..barajado = j['ba'] as bool
       ..heredado = j['he'] as bool
+      ..rafagado = j['ra'] as bool? ?? false
+      ..enrocado = j['en'] as bool? ?? false
       ..paso = Paso.values[j['p'] as int]
       ..huecos = l('h').toSet()
       ..grietas = [...l('g')]

@@ -76,10 +76,20 @@ void main() {
               expect(c.pide == null || hayParte(partes, c.pide!), isTrue);
             }
           }
+          // Si algo de lo que lleva cada cual tiene pareja libre, sale. Y cada uno se lleva una de su talla.
+          final lleva = [...mias, ...Tropa.jinetes.cartas];
+          if (Cartucho.locas.any((c) => Duo.con(lleva, c) != null && (c.pide == null || hayParte(partes, c.pide!)))) expect(l.any((x) => Duo.con(lleva, x.tuya) != null), isTrue);
+          final orden = [...l]..sort((x, y) => fuerzas.indexOf(x.tuya) - fuerzas.indexOf(y.tuya));
+          expect([for (final x in orden) fuerzas.indexOf(x.suya)], [for (final x in orden) fuerzas.indexOf(x.suya)]..sort());
           mias = [...mias, l.first.tuya];
           suyas = [...suyas, l.first.suya];
         }
       }
+      expect(fuerzas.toSet(), Cartucho.locas.toSet());
+      // El ejército del móvil se arrima a sus cartas, pero puede salir cualquiera.
+      final z = Random(2), sale = [for (var n = 0; n < 400; n++) tropaRival(z, [Cartucho.granada])];
+      expect(sale.toSet(), Tropa.values.toSet());
+      expect(sale.where((x) => x == Tropa.corte).length, greaterThan(150));
       // Ningún ejército trae ya una de las del móvil: el trato siempre se nota.
       expect(Tropa.values.any((x) => x.cartas.any(pegas.contains)), isFalse);
       expect(Partida.desmascara(Partida.mascara(Cartucho.values)), Cartucho.values);

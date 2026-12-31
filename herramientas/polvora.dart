@@ -1,5 +1,5 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|misiones|elige|tropas|profundidad|azar|palanca|tiempo|arsenal|ordago|centauro [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|locas|duos|despistes|misiones|elige|tropas|profundidad|azar|palanca|tiempo|arsenal|ordago|centauro [segundos] [semilla]
 library;
 
 import 'dart:io';
@@ -235,6 +235,42 @@ void main(List<String> x) {
       }
       rachas.sort();
       stdout.writeln('${gente[quien].$1}: $todas partidas, gana ${(100 * g.reduce((a, b) => a + b) / todas).round()} %, ${jugadas ~/ todas} jugadas, nivel medio ${(nivel / todas).toStringAsFixed(1)}. Con 0, 1, 2… seguidas: ${[for (var i = 0; i < 8; i++) n[i] == 0 ? '-' : '${(100 * g[i] / n[i]).round()}'].join(' ')}. Tras perder una racha gana ${tras == 0 ? '-' : (100 * trasGana / tras).round()} % de $tras. Racha mediana ${rachas.isEmpty ? '-' : rachas[rachas.length ~/ 2]}, la mayor ${rachas.isEmpty ? '-' : rachas.last}');
+    case 'despistes':
+      // Cuántas jugadas del móvil regalan cinco puntos o más, por nivel, y con qué nivel acaba ganando quien empieza.
+      for (final (k, tino) in const [0.0, 1.0, 2.0, 4.0].indexed) {
+        var n = 0, g = 0, hechas = 0, malas = 0;
+        while (queda((k + 1) / 4)) {
+          final p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30));
+          while (p.arena.ganador == null) {
+            final a = p.arena, m = piensa(a, a.turno == 0 ? gente[0].$2 : p.cabeza, z);
+            if (a.turno == 1 && a.hechas % 6 < 2) {
+              final l = valora(a, const Cabeza('', 2, 3000, 99), z), v = l.where((x) => x.$2 == m).firstOrNull;
+              if (v != null) {
+                hechas++;
+                if (min(20.0, l.first.$1) - v.$1 >= 5) malas++;
+              }
+            }
+            p.aplica(m);
+          }
+          n++;
+          if (p.arena.ganador == 0) g++;
+        }
+        stdout.writeln('nivel $tino: quien empieza gana ${(100 * g / n).round()} % de $n; el móvil regala ${(100 * malas / max(1, hechas)).toStringAsFixed(1)} % de $hechas');
+      }
+    case 'duos':
+      // Las dos cartas de una pareja contra otras dos cualquiera, entre iguales.
+      final parte = x.length > 3 ? int.parse(x[3]) : 0, entre = x.length > 4 ? int.parse(x[4]) : 1, mias = [for (final (i, d) in Duo.values.indexed) if (i % entre == parte) d];
+      const c0 = Cabeza('', 2, 700, .8, .1);
+      for (final (k, d) in mias.indexed) {
+        var n = 0, g = 0;
+        while (queda((k + 1) / mias.length)) {
+          final b = n % 2, otras = ([...Cartucho.locas]..shuffle(z)).where((c) => c != d.a && c != d.b).take(2).toList(), p = Partida.grande(personas: 1, semilla: z.nextInt(1 << 30), cartas: [if (b == 0) [d.a, d.b] else otras, if (b == 1) [d.a, d.b] else otras]);
+          p.arena.turno = n ~/ 2 % 2;
+          if (juega(p.arena, c0, c0, z) == b) g++;
+          n++;
+        }
+        stdout.writeln('${d.nombre.padRight(22)} gana ${(100 * g / n).round()} % de $n');
+      }
     case 'locas':
       // Una carta contra ninguna, en el tablero grande y entre iguales. El tercer y el cuarto número reparten las cartas entre procesos.
       final parte = x.length > 3 ? int.parse(x[3]) : 0, entre = x.length > 4 ? int.parse(x[4]) : 1, mias = [for (final (i, c) in Cartucho.locas.indexed) if (i % entre == parte) c];
