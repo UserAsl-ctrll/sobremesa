@@ -183,6 +183,11 @@ class _Letrero {
 typedef Golpe = ({int total, int suma, int van, int bando, String? nombre});
 
 class Escena extends ChangeNotifier {
+  /// Sin reloj, sin sonido y sin temblor en la mano: quien la usa la hace avanzar con [avanza]. Para guardar una jugada en imágenes.
+  Escena.aMano() : _aMano = true {
+    _reloj = Ticker((_) {});
+  }
+  bool _aMano = false;
   Escena(TickerProvider v) {
     _reloj = v.createTicker(_tic);
   }
@@ -290,6 +295,13 @@ class Escena extends ChangeNotifier {
   /// Lo que cruza el tablero por orden de una carta: qué dibujo, dónde, girado cuánto y a qué tamaño.
   List<(String, double, double, double, double)> _maquinas = [];
 
+  /// El final: cuánto se apaga todo menos el rey que cae, cuánto asoma la luz por sus grietas y por dónde rueda su corona.
+  double _sombra = 0, _rayos = 0;
+  (double, double, double)? _corona;
+
+  /// Hacia dónde iba el último golpe.
+  (double, double) _rumbo = (1, 0);
+
   /// Con qué se ha dado el último golpe.
   int _agresor = 0;
   final _tareas = <(double, double, void Function(double), Completer<void>)>[];
@@ -346,6 +358,8 @@ class Escena extends ChangeNotifier {
       ..clear()
       ..addAll([for (final x in a.nubes) x ~/ 16]);
     _maquinas = [];
+    _sombra = _rayos = 0;
+    if (a.ganador == null) _corona = null;
     _cosas.clear();
     for (final x in a.cosas) {
       _cosas[x ~/ 16] = (Cosa.values[x % 16], 0);
@@ -356,6 +370,7 @@ class Escena extends ChangeNotifier {
   void nuevaRonda() {
     _marcas.clear();
     _casquillos.clear();
+    _corona = null;
     _racha = 0;
     _de = -1;
   }
@@ -363,6 +378,11 @@ class Escena extends ChangeNotifier {
   void _tic(Duration d) {
     final real = min(.05, (d - _antes).inMicroseconds / 1e6);
     _antes = d;
+    avanza(real);
+  }
+
+  /// Pasan `real` segundos.
+  void avanza(double real) {
     final dt = real * _lento * velocidad * prisa;
     _ahora += dt;
     for (final t in [..._tareas]) {
@@ -400,7 +420,7 @@ class Escena extends ChangeNotifier {
   }
 
   void _anda() {
-    if (_reloj.isActive || _muerta) return;
+    if (_aMano || _reloj.isActive || _muerta) return;
     _antes = Duration.zero;
     _reloj.start();
   }
@@ -421,11 +441,13 @@ class Escena extends ChangeNotifier {
     'clava': 3, 'baja': 3, 'crece': 3, 'empuje': 3, 'madera': 3, 'poder': 3, 'palanca': 3, 'premio8': 3, 'campana': 4, 'derrumbe': 4, 'rayo': 4, 'gordo': 5, 'bum': 5, 'tren': 5,
   };
   void _suena(String s, [bool fuerte = false]) {
+    if (_aMano) return;
     Sonido.toca(s);
     _vibra(_tacto[s] ?? (fuerte ? 3 : 1));
   }
 
   void _vibra(int n) {
+    if (_aMano) return;
     switch (n) {
       case 1:
         HapticFeedback.selectionClick();
@@ -619,13 +641,52 @@ class Escena extends ChangeNotifier {
       });
       return;
     }
-    if (arma != null) {
-      // Gira, cae redondo y se queda un instante en el suelo.
-      await _anima(230, (k) => v..x = x + lado * .5 * k..salto = sin(k * pi) * .4..ladeo = lado * pi / 2 * k);
-      _suena('plaf');
-      _salpica(v.x, y + .35, _polvo, 10, 1.6, vida: .35);
-      await _anima(170, (k) => v.alfa = 1 - k * k);
-      return;
+    final (rx, ry) = _rumbo;
+    final hacia = rx == 0 ? lado : rx.sign;
+    switch (arma) {
+      case Arma.escopeta:
+        // Sale despedido hacia atrás, rozando el suelo.
+        _suena('empuje', true);
+        await _anima(330, (k) {
+          final t = Curves.easeOutCubic.transform(k);
+          v..x = x + rx * 2.1 * t..y = y + ry * 2.1 * t..salto = sin(k * pi) * .5..ladeo = hacia * 1.5 * t..alfa = k < .7 ? 1 : (1 - k) / .3;
+          _salpica(v.x, v.y + .3, _polvo, 1, .8, lado: 1 / 9, vida: .4);
+        });
+        return;
+      case Arma.rifle:
+        // Un silencio, y se vence tieso como una tabla.
+        await _anima(200, (k) => v.golpe = k < .25 ? 1 : 0);
+        await _anima(260, (k) => v..ladeo = hacia * pi / 2 * k * k * k..x = x + hacia * .3 * k * k);
+        _suena('plaf', true);
+        _temblor = max(_temblor, .7);
+        _salpica(v.x, y + .35, _polvo, 18, 2.2, vida: .4);
+        await _anima(200, (k) => v.alfa = 1 - k * k);
+        return;
+      case Arma.bumeran:
+        // Da dos vueltas de campana y se clava de cabeza.
+        await _anima(380, (k) => v..salto = sin(k * pi) * 1.5..ladeo = lado * 5 * pi * k);
+        _suena('clava', true);
+        _temblor = max(_temblor, .5);
+        _salpica(x, y + .35, _polvo, 14, 1.8, vida: .35);
+        await _anima(240, (k) => v..ladeo = lado * 5 * pi + .16 * sin(k * 5 * pi) * (1 - k)..alfa = k < .6 ? 1 : (1 - k) / .4);
+        return;
+      case Arma.metralleta:
+        // Baila al compás, y se desmorona.
+        for (var n = 0; n < 4; n++) {
+          final m = n.isEven ? 1.0 : -1.0;
+          _salpica(x + m * .15, y - .1, const [oro, Colors.white], 5, 2, vida: .25);
+          await _anima(55, (k) => v..x = x + m * .13 * sin(k * pi)..ladeo = m * .4 * sin(k * pi)..golpe = k < .4 ? .8 : 0);
+        }
+        await _anima(170, (k) => v..alto = 1 - .9 * k * k..gordo = 1 + .5 * k..alfa = k < .6 ? 1 : (1 - k) / .4);
+        return;
+      case _ when arma != null:
+        // Gira, cae redondo y se queda un instante en el suelo.
+        await _anima(230, (k) => v..x = x + hacia * .5 * k..salto = sin(k * pi) * .4..ladeo = hacia * pi / 2 * k);
+        _suena('plaf');
+        _salpica(v.x, y + .35, _polvo, 10, 1.6, vida: .35);
+        await _anima(170, (k) => v.alfa = 1 - k * k);
+        return;
+      case _:
     }
     switch (fichaDe(_agresor)) {
       case Ficha.peon:
@@ -666,6 +727,57 @@ class Escena extends ChangeNotifier {
         await _anima(200, (k) => v..alto = 1 - k..gordo = 1 - .4 * k..golpe = k * .6);
         _salpica(x, y + .1, const [oro, Color(0xFF9888B8), Color(0xFFFFEBCF)], 40, 3, lado: 1 / 8, vida: .8);
     }
+  }
+
+  /// Cae un rey: se apaga todo, la luz le sale por las grietas, revienta y su corona echa a rodar.
+  Future<void> _caeRey(_Actor v) async {
+    final x = v.x, y = v.y, lado = x > (ancho - 1) / 2 ? -1.0 : 1.0;
+    v.golpe = 1;
+    _suena('campana', true);
+    await _anima(80, (k) => _sombra = k);
+    v.golpe = 0;
+    await _anima(330, (k) {
+      _rayos = k;
+      v..x = x + (_z.nextDouble() - .5) * .16 * k..salto = .25 * k..golpe = k * k * .8;
+    });
+    _suena('gordo', true);
+    v.alfa = 0;
+    _rayos = 0;
+    _fogonazo = 1.6;
+    _temblor = 1;
+    susto = 1;
+    _salpica(x, y - .2, const [oro, hueso, Colors.white, Color(0xFFFF1F4F)], 80, 4.5, lado: 1 / 8, vida: 1);
+    // Bota dos veces, cada vez más bajo, y se queda ahí.
+    await _anima(430, (k) {
+      final n = k < .55 ? sin(k / .55 * pi) * 1.5 : sin((k - .55) / .45 * pi) * .45;
+      _sombra = 1 - k;
+      _corona = (x + lado * 1.1 * k, y + .22 - n, lado * 4 * pi * k);
+    });
+    _suena('moneda8');
+  }
+
+  /// El bando que gana hace la ola, los otros se vienen abajo y llueve confeti.
+  Future<void> _celebra(Arena fin) async {
+    final g = fin.ganador!;
+    vitores[g] = 1.6;
+    var cae = 0.0;
+    await _anima(900, (k) {
+      for (final v in _actores.values) {
+        if (!esPieza(v.pieza)) continue;
+        if (bandoDe(v.pieza) == g) {
+          final t = k * 1.9 - v.x / ancho * .9;
+          v.salto = t > 0 && t < 1 ? sin(t * pi) * .55 : 0;
+        } else {
+          final t = Curves.easeOut.transform(min(1, k * 2));
+          v..ladeo = (v.x.round().isEven ? .22 : -.22) * t..alto = 1 - .1 * t;
+        }
+      }
+      if (k < cae) return;
+      cae += .035;
+      for (var n = 0; n < 2; n++) {
+        _chispas.add(_Chispa(_z.nextDouble() * ancho - .5, -.6, (_z.nextDouble() - .5) * 1.4, _z.nextDouble(), 1.1, 1 / 8, const [oro, Colors.white, cian, Color(0xFFFF1F4F)][_z.nextInt(4)]));
+      }
+    });
   }
 
   static const _polvo = [hueso, gris];
@@ -1057,6 +1169,8 @@ class Escena extends ChangeNotifier {
         case Suceso.dispara:
           final f = fichaDe(c);
           _agresor = c;
+          final dx = _dx(a, b), dy = _y(b) - _y(a), lejos = sqrt(dx * dx + dy * dy);
+          _rumbo = lejos == 0 ? (1, 0) : (dx / lejos, dy / lejos);
           if (n == golpeFinal) await _enfoca(_x(b), _y(b));
           if (yo != null && n + 1 < ev.length && ev[n + 1].$1 == Suceso.rueda) {
             // La patada: coge impulso hacia atrás y le da.
@@ -1094,7 +1208,7 @@ class Escena extends ChangeNotifier {
             _temblor = 1;
           }
           if (aire || _agresor != 0 && (fichaDe(_agresor) == Ficha.torre || esForzudo(_agresor))) _marcas[a] = (_marcas[a] ?? 0) | 1;
-          if (v != null) await _remata(v, aire);
+          if (v != null) await (decide && fin.grande && fichaDe(c) == Ficha.rey ? _caeRey(v) : _remata(v, aire));
           _actores.remove(-1);
           if (decide) await _suelta();
           if (nombra(c) case final t when t.isNotEmpty) letrero(_x(a), _y(a) + .3, 'Adiós, $t', cian);
@@ -1451,6 +1565,7 @@ class Escena extends ChangeNotifier {
     }
     if (_fuera != null && !_muerta) await _vuelve();
     if (_cerca > 0 && !_muerta) await _suelta();
+    if (decisiva && !deja && !_muerta) await _celebra(fin);
     // Quien sale de debajo de la cesta la manda por los aires.
     for (final MapEntry(key: i, value: v) in [..._actores.entries]) {
       if (_muerta || !atrapada(v.pieza) || i < 0 || atrapada(fin.tab[i]) || _nubes.contains(i)) continue;
@@ -1743,9 +1858,21 @@ class TableroPintor extends CustomPainter {
       caja(r.left, r.top, u, u, (va ? (destinos[i] ?? false ? sangre : cian) : gris).withValues(alpha: va ? .42 : .2));
       c.drawRect(r.deflate(p), Paint()..color = va ? hueso : gris..style = PaintingStyle.stroke..strokeWidth = va ? 2 * p : p..isAntiAlias = false);
     }
-    double alturaDe(MapEntry<int, _Actor> x) => x.key == e._cogida?.$1 ? 99 : x.value.y;
+    double alturaDe(MapEntry<int, _Actor> x) => x.key == e._cogida?.$1 || x.key == -1 && e._sombra > 0 ? 99 : x.value.y;
     final orden = e._actores.entries.toList()..sort((a, b) => alturaDe(a).compareTo(alturaDe(b)));
+    void apaga() => c.drawRect((Offset.zero & z).inflate(u), q..color = noche.withValues(alpha: .82 * e._sombra));
     for (final MapEntry(key: i, value: a) in orden) {
+      if (i == -1 && e._sombra > 0) {
+        apaga();
+        // Los rayos, en cuadros que se alejan: doce direcciones que giran despacio.
+        for (var n = 0; n < 12 && e._rayos > 0; n++) {
+          final g = n * pi / 6 + e._ahora * 1.5;
+          for (var r = 6; r < 6 + 34 * e._rayos * (n.isEven ? 1 : .6); r += 2) {
+            final l = (1 + r / 7) * p;
+            caja((a.x + .5) * u + cos(g) * r * p - l / 2, (a.y + .4 - a.salto) * u + sin(g) * r * p - l / 2, l, l, oro.withValues(alpha: (.9 - r / 50).clamp(.1, .9)));
+          }
+        }
+      }
       if (e._cogida case (final j, _, _)? when j == i) {
         // Va colgada del dedo, un poco más grande, con su sombra debajo, y en su casilla queda el hueco.
         final fx = e._vx, fy = e._vy, l = 1 + .2 * e._alzada;
@@ -1948,6 +2075,13 @@ class TableroPintor extends CustomPainter {
         final l = (n == 0 ? 3.0 : 2.4 - n * .3) * p * max(ux.abs(), uy.abs()), bx = x - ux * n * .14;
         caja(((e.redondo ? (bx + .5) % e.ancho - .5 : bx) + .5) * u - l / 2, (y + .5 - uy * n * .14) * u - l / 2, l, l, n == 0 ? Colors.white : oro.withValues(alpha: 1 - n * .18));
       }
+    }
+    if (e._corona case (final x, final y, final giro)?) {
+      c.save();
+      c.translate((x + .5) * u, (y + .5) * u);
+      c.rotate(giro);
+      Estampas.pon(c, Estampas.de('corona'), Rect.fromCenter(center: Offset.zero, width: u * .5, height: u * .5));
+      c.restore();
     }
     for (final k in e._chispas) {
       final l = k.lado * u * (k.vida / k.total * .7 + .3);

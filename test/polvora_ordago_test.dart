@@ -132,7 +132,7 @@ void main() {
       final m = await pon(t, (m) => MaterialApp(home: PolvoraJuego(partida: _con(_gana), memoria: m, clave: 'polvora_grande')));
       await toca(t, 'ordago');
       await toca(t, 'canta_ordago');
-      expect(find.text('¡El móvil se retira!'), findsOneWidget);
+      expect(find.text('¡Don Anselmo se retira!'), findsOneWidget);
       await toca(t, 'ronda');
       expect((m.numero('polvora_gv', 0), rachaDe(m)), (1, 1));
     });

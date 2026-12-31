@@ -292,7 +292,9 @@ void main() {
       await toca(t, 'grande');
       final p = t.widget<PolvoraJuego>(find.byType(PolvoraJuego)).partida;
       expect(p.tropas!.first, Tropa.jinetes);
-      expect(find.text(p.nombreTropa(1)!), findsOneWidget);
+      // Enfrente se lee quién es; su ejército lo cuenta la pista.
+      expect(find.text(p.rival!.nombre), findsOneWidget);
+      expect(find.textContaining(p.nombreTropa(1)!), findsOneWidget);
       // Las cartas que salen a elegir nunca son las que ya trae el ejército.
       m.ponNumero('polvora_cartas', 0);
       for (var n = 3; n < 60; n++) {

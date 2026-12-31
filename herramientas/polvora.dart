@@ -1,5 +1,5 @@
 /// Mide el equilibrio de Pólvora jugando miles de partidas contra sí misma.
-/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|locas|duos|despistes|misiones|elige|tropas|profundidad|azar|palanca|tiempo|arsenal|ordago|centauro [segundos] [semilla]
+/// Uso: dart run herramientas/polvora.dart asalto|cartas|piezas|duelo|grande|racha|locas|duos|despistes|misiones|elige|tropas|profundidad|azar|palanca|tiempo|arsenal|ordago|rencor|centauro [segundos] [semilla]
 library;
 
 import 'dart:io';
@@ -60,6 +60,32 @@ void main(List<String> x) {
           }
         }
         if (n > 0) stdout.writeln('${dificultades[nivel]}: $n asaltos, completos ${(100 * gana[8] / n).round()} %, turnos por asalto ${turnos ~/ n}. Por tablero: ${[for (var i = 0; i < 9; i++) llega[i] == 0 ? '-' : '${(100 * gana[i] / llega[i]).round()}'].join(' ')}. Poderes por tablero ${(poderes / llega.reduce((a, b) => a + b)).toStringAsFixed(1)}. Retos: ${[for (final MapEntry(key: r, value: v) in retos.entries) '${r.name} ${v[0] == 0 ? '-' : (100 * v[1] / v[0]).round()}'].join(', ')}');
+      }
+    case 'rencor':
+      // Lo que cambia que el móvil le tenga ganas a una pieza: cuántas veces la caza y cuánto gana. Quien juega tiene el nivel del móvil.
+      final tino = x.length > 3 ? double.parse(x[3]) : 4.0;
+      for (final (i, f) in const [Ficha.dama, Ficha.torre, Ficha.caballo].indexed) {
+        for (final con in [false, true]) {
+          var n = 0, caen = 0, gana = 0, turnos = 0, encima = 0;
+          final z = Random(x.length > 2 ? int.parse(x[2]) : 7);
+          while (queda((i * 2 + (con ? 2 : 1)) / 6)) {
+            final p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30), partes: Batalla.values[n % 5].partes(99))..rencor = con ? f : null;
+            int hay(Arena a) => a.tab.where((c) => esPieza(c) && bandoDe(c) == 0 && fichaDe(c) == f).length;
+            final habia = hay(p.arena);
+            while (p.arena.ganador == null) {
+              final a = p.arena, m = piensa(a, a.turno == 0 ? Cabeza.grande(tino) : p.cabeza, z);
+              if (a.turno == 1 && a.tab.any((c) => esPieza(c) && bandoDe(c) == 0 && fichaDe(c) == f)) {
+                turnos++;
+                if (acosa(a, m, f) > 0) encima++;
+              }
+              p.aplica(m);
+            }
+            n++;
+            caen += (habia - hay(p.arena)) * 100 ~/ habia;
+            if (p.arena.ganador == 1) gana++;
+          }
+          stdout.writeln('${f.name}, ${con ? 'con' : 'sin'} rencor: va a por ella en ${100 * encima ~/ turnos} de cada 100 turnos, caza el ${caen ~/ n} %, gana el ${100 * gana ~/ n} % de $n');
+        }
       }
     case 'grande':
       // El tablero de ocho por ocho contra tres maneras de jugar. El tercer número elige una; el cuarto, cuántas cosas hay a la vez. Sin él, o con un guion, cada partida con su batalla. El quinto fija el nivel.

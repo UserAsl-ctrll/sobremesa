@@ -279,7 +279,7 @@ void main() {
           ..hechas = 6
           ..turno = 1;
         await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: dice, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
-        expect(find.textContaining('El móvil: '), findsOneWidget);
+        expect(find.textContaining('${dice.rival!.nombre}: '), findsOneWidget);
         await foto(t, 'p_porque');
         final poderoso = Partida.grande(personas: 1, semilla: 3, tino: 9, partes: Batalla.animas.partes(99))
           ..arena = (Arena.dibujada(const ['t...r...', 'pp...ppp', '..c.....', '....p...', '...P....', '..C.....', 'PP..PPPP', 'T..DR..T'], partes: Batalla.animas.partes(99))
@@ -397,6 +397,13 @@ void main() {
         await t.ensureVisible(find.byKey(const ValueKey('ver_golpe1')));
         await toca(t, 'ver_golpe1');
         await foto(t, 'p_grande_golpes');
+        expect(find.byKey(const ValueKey('manda_golpe')), findsOneWidget);
+        // La siguiente es contra otra persona. Quien ya perdió contigo recuerda con qué pieza, y lo dice.
+        final mr = await pon(t, (m) => _app(PolvoraPantalla(memoria: m..ponNumero('polvora_gv', 7)..ponNumero('polvora_grandes', 9)..ponNumero('polvora_rival', 4)..ponNumero('polvora_rival_urraca', 1 + (Ficha.caballo.index + 1) * 4 + 31 * 64))), tam: tam, letra: letra);
+        expect(find.text('«Me ganaste con el caballo. Hoy voy a por él.»'), findsOneWidget);
+        await foto(t, 'p_rival_vuelve');
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: partidaGrande(mr), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        await foto(t, 'p_rival_juega');
         await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: corta(['r..t....', nada, nada, nada, nada, '...T....', nada, '...R....']), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
         await toca(t, 'c43');
         await toca(t, 'c44');

@@ -18,6 +18,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'memoria.dart';
 import 'polvora_cadena_reglas.dart';
 import 'polvora_centauro_reglas.dart';
+import 'polvora_clip.dart';
 import 'polvora_cuaderno.dart';
 import 'polvora_escena.dart';
 import 'polvora_traje.dart';
@@ -504,7 +505,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     _posibles = p.arena.jugadas;
     final b = p.arena.turno;
     _jaque = p.grande && _mio(b) && p.arena.jaque(b);
-    _avisos = !_mio(b) ? {} : p.grande ? {...({...p.arena.colgadas(b), ...p.arena.deRebote(b)}..remove(p.arena.reyDe(b))), if (_jaque) p.arena.reyDe(b)} : {...p.arena.amenazadas(b), if (p.combate == null) ...p.arena.deRebote(b)};
+    _avisos = !_mio(b) ? {} : p.grande ? {...({...p.arena.colgadas(b), ...p.arena.deRebote(b)}..remove(p.arena.reyDe(b))), if (_jaque) p.arena.reyDe(b)} : {...p.arena.amenazadas(b), ...p.arena.deRebote(b)};
     _apurados = _mio(b) && p.grande ? (p.arena.colgadas(1 - b)..remove(p.arena.reyDe(1 - b))) : {};
     if (!p.persona(p.arena.turno)) {
       unawaited(_app());
@@ -710,7 +711,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       _socia?.hecha(m);
     }
     _guarda();
-    if (p.combate == null && !cara) _porque = _mio(quien) || m == pasar ? null : porQue(antes, m, p.estilo);
+    if (!cara) _porque = _mio(quien) || m == pasar ? null : porQue(antes, m, p.estilo);
     setState(() {
       ocupada = true;
       sel = null;
@@ -1137,7 +1138,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     );
   }
 
-  String _nombre(int b) => red != null ? (b == yo ? 'Tú' : red!.rival) : p.personas == 2 ? _nombresDuo[b] : (b == 0 ? 'Tú' : (p.esJefe ? p.jefe.nombre : p.combate != null ? 'Rival' : _socia != null ? 'El rival' : p.grande ? 'El móvil' : 'La app'));
+  String _nombre(int b) => red != null ? (b == yo ? 'Tú' : red!.rival) : p.personas == 2 ? _nombresDuo[b] : (b == 0 ? 'Tú' : (p.esJefe ? p.jefe.nombre : p.combate != null ? 'Rival' : _socia != null ? 'El rival' : p.grande ? p.rival!.nombre : 'La app'));
 
   /// La cadena como se ve desde este lado del tablero.
   Traca _vuelta(Traca x) => (caen: {for (final i in x.caen) _g(i)}, van: [for (final (a, b) in x.van) (_g(a), _g(b))], onda: {for (final i in x.onda) _g(i)}, explota: x.explota, suyas: x.suyas, mias: x.mias);
@@ -1200,7 +1201,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     if (i == null) {
       if (_forja != null || _palanca || _tapia || _ataque != null || !_mio(a.turno)) return '';
       if (a.hechas < 2 && (p.personas == 2 ? a.hay(Parte.aviso) : !p.grande)) return switch (p.batalla) { final x? => 'Batalla: ${x.nombre}', _ => '' };
-      if (a.hechas == 0) return _socia != null ? 'Si dudas, pide ideas: tú decides' : p.estilo == null ? '' : 'El móvil: ${p.estilo!.texto.toLowerCase()}';
+      if (a.hechas == 0) return _socia != null ? 'Si dudas, pide ideas: tú decides' : switch (p.rival) { null => '', final r => '${r.nombre}: ${p.rencor == null ? r.estilo.texto.toLowerCase() : 'hoy va a por tu ${p.rencor!.nombre.toLowerCase()}'}' };
       if (a.amago) return 'Su ${fichaDe(a.tab[a.quienApunta]).nombre.toLowerCase()} va a soltar su poder en lo rojo';
       return switch (_porque) { final t? => '${_nombre(1 - a.turno)}: ${t[0].toLowerCase()}${t.substring(1)}', _ => '' };
     }
@@ -1765,7 +1766,7 @@ extension on _Banda {
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
       // Cada renglón se ajusta por su cuenta: con muchas piezas comidas, el nombre se sigue leyendo.
-      FittedBox(fit: BoxFit.scaleDown, child: Row(children: [if (ancha) ...[Dibujo('peon', 20, bando: b), const SizedBox(width: 4)], Text(b == 1 ? p.nombreTropa(1) ?? nombre : nombre, style: tx(17, color: c)), if (ventaja > 0) Text('  +$ventaja', style: tx(16, color: oro)), if (p.cartuchos[b].isNotEmpty) ...[const SizedBox(width: 8), const Dibujo('cartas', 18), Text(' ${p.cartuchos[b].length}', style: tx(16, color: oro))]])),
+      FittedBox(fit: BoxFit.scaleDown, child: Row(children: [if (ancha) ...[b == 1 && p.rival != null && !esCentauro(p) ? Dibujo(p.rival!.dibujo, 20) : Dibujo('peon', 20, bando: b), const SizedBox(width: 4)], Text(b == 1 && p.rival == null ? p.nombreTropa(1) ?? nombre : nombre, style: tx(17, color: c)), if (ventaja > 0) Text('  +$ventaja', style: tx(16, color: oro)), if (p.cartuchos[b].isNotEmpty) ...[const SizedBox(width: 8), const Dibujo('cartas', 18), Text(' ${p.cartuchos[b].length}', style: tx(16, color: oro))]])),
       SizedBox(
         height: 20,
         child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(children: [
@@ -2592,6 +2593,33 @@ class _GolpesState extends State<_Golpes> {
   /// Si se elige uno con el dedo, ya no pasan solos.
   bool _solos = true;
 
+  bool _prepara = false;
+
+  /// Hace la animación del golpe que se está viendo y abre la ventana de compartir del móvil.
+  Future<void> _manda(BuildContext boton) async {
+    if (_prepara) return;
+    toque('palanca');
+    final caja = boton.findRenderObject()! as RenderBox, origen = caja.localToGlobal(Offset.zero) & caja.size, x = widget.l[n];
+    setState(() {
+      _prepara = true;
+      _solos = false;
+    });
+    String? mal;
+    try {
+      final gif = await clipDe(x, nombra: widget.nombra, vuelta: widget.vuelta);
+      await SharePlus.instance.share(ShareParams(files: [XFile.fromData(gif, mimeType: 'image/gif')], fileNameOverrides: const ['golpe-polvora.gif'], sharePositionOrigin: origen));
+    } catch (_) {
+      mal = 'No ha salido. Prueba otra vez.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _prepara = false;
+      _mal = mal;
+    });
+  }
+
+  String? _mal;
+
   void _pasa() {
     if (_solos && n < widget.l.length - 1 && !PolvoraJuego.quieto) setState(() => n++);
   }
@@ -2604,6 +2632,9 @@ class _GolpesState extends State<_Golpes> {
       const SizedBox(height: 6),
       Text(x.autor.isEmpty ? relato : '${x.autor}: ${x.relato}', key: const ValueKey('relato'), textAlign: TextAlign.center, style: tx(18)),
       Text('${x.puntos} puntos', textAlign: TextAlign.center, style: tx(20, color: oro)),
+      const SizedBox(height: 6),
+      Center(child: Builder(builder: (b) => SizedBox(width: 220, child: BotonNoche(_prepara ? 'Preparando…' : 'Compartir golpe', _prepara ? null : () => _manda(b), key: const ValueKey('manda_golpe'), color: borde, alto: 46, letra: 18)))),
+      if (_mal case final t?) Text(t, textAlign: TextAlign.center, style: tx(16, color: sangre)),
       if (widget.l.length > 1)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -2685,6 +2716,22 @@ class _Final extends StatelessWidget {
             FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: tx(36, color: bien ? oro : sangre))),
             Text(sub, textAlign: TextAlign.center, style: tx(18)),
             const SizedBox(height: 10),
+            if (p.rival case final r? when juntos == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _Caja(
+                  borde: bien ? oro : borde,
+                  child: Row(children: [
+                    Dibujo(r.dibujo, 64),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('«${bien ? r.pierde : r.gana}»', style: tx(19)),
+                      const SizedBox(height: 2),
+                      Text(bien ? 'La próxima, contra ${r.siguiente.nombre}.' : '${r.nombre} se queda hasta que le ganes.', style: tx(16, color: cian)),
+                    ])),
+                  ]),
+                ),
+              ),
             if (cambio case (final a, final b)?)
               _Caja(
                 child: Row(children: [

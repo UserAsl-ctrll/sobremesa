@@ -48,7 +48,9 @@ dart run herramientas/polvora.dart arsenal 40`. La hoja y el botón, `lib/polvor
 | Lecciones de la escuela de cuchillo y pistas de la primera partida | `_lecciones`, `_pistas` y `_primerasGrande` en `lib/polvora.dart` |
 | Figuras del tablero de Pólvora | `lib/polvora_sprites.dart`: cada letra es un píxel. Cada pieza tiene su altura y su silueta (`cimas` dice dónde empieza la cabeza). La cara (`caras`) solo la tienen los forzudos y cambia de `Gesto`: cuándo, en `TableroPintor.gesto`, y el cuchillo solo se ve en la que se elige. Los aspectos salen de sumar 6 cuerpos, 6 adornos (`almas`), brazos, escudo, cuchillo, cesta y 8 armas |
 | El salón, la luna y el público de Pólvora | `lib/polvora_salon.dart` |
-| Cómo anda cada pieza (`_camina`), cómo apuñala (`_apunala` y `_punaladas`), cómo remata a cámara lenta (`_remata`), cómo ataca cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` y `herramientas/sonidos_comunes.py` |
+| Cómo anda cada pieza (`_camina`), cómo apuñala (`_apunala` y `_punaladas`), cómo remata cada arma a cámara lenta (`_remata`), cómo cae el rey (`_caeRey`) y la fiesta del final (`_celebra`), cómo ataca cada arma (`_tira`), colores, explosiones, lugares y frases de Pólvora | `lib/polvora_escena.dart`. Sonidos y música: `herramientas/sonidos_polvora.py` y `herramientas/sonidos_comunes.py` |
+| Rivales del tablero grande: nombre, plan y frases | `Adversario`, en `lib/polvora_reglas.dart`. Su cara, `rival_…` en `iconos` (`lib/polvora_sprites.dart`). Lo que recuerdan, `recuerdoDe`, `rencorDe` y `saludoDe` en `lib/polvora_menu.dart`; cómo cazan la pieza que los tumbó, `acosa`. Medirlo: `dart run herramientas/polvora.dart rencor 60 1 2` |
+| El vídeo del mejor golpe | `clipDe`, en `lib/polvora_clip.dart`: vuelve a representar el golpe y lo guarda como GIF (`lib/gif.dart`). La representación es la misma del juego: lo que cambie en `lib/polvora_escena.dart` sale también en el vídeo |
 
 Para añadir otro juego: sus reglas, su pantalla, una portada donde elegir (`home`, en `lib/main.dart`) y su recorrido en `test/recorrido_test.dart`.
 

@@ -296,6 +296,26 @@ enum Estilo {
   final String texto;
 }
 
+/// Contra quién se juega en el tablero grande. Cada cual tiene un plan y se queda hasta que le ganan; entonces entra quien va detrás.
+/// Van en el orden de `Estilo`, y se repite: quien juega sale de la semilla.
+enum Adversario {
+  nieves('Nieves', Estilo.cazador, 'No hago ruido. Ya lo hará tu rey al caer.', 'Ni me has oído llegar.', 'Hoy he fallado yo. Mañana, no.'),
+  anselmo('Don Anselmo', Estilo.muralla, 'Siéntate, criatura. Tengo toda la noche.', 'La paciencia no se enseña.', 'Buena partida. Me voy a por un café.'),
+  candela('Candela', Estilo.invasor, '¡El centro es mío! Tú apártate.', '¡Fuera de mi tablero!', '¡Otra vez no! ¡Quiero la revancha!'),
+  cuervo('El Cuervo', Estilo.cazador, 'Desde aquí arriba, tu rey brilla mucho.', 'Me lo llevo para el nido.', 'Vuelo bajo, pero vuelvo.'),
+  urraca('Doña Urraca', Estilo.muralla, 'De mi casa no me saca nadie.', 'Y límpiate los pies al salir.', 'Me has dejado la casa hecha un asco.'),
+  kiko('Kiko', Estilo.invasor, '¡Voy, voy, voy! ¿Has movido ya?', '¡Toma ya! ¿Echamos otra?', '¡Jo! Era de prueba.');
+
+  const Adversario(this.nombre, this.estilo, this.saluda, this.gana, this.pierde);
+  final String nombre, saluda, gana, pierde;
+  final Estilo estilo;
+  String get dibujo => 'rival_$name';
+  Adversario get siguiente => values[(index + 1) % values.length];
+
+  /// Una semilla con la que sale este rival.
+  int semilla(Random z) => z.nextInt(1 << 27) * values.length + index;
+}
+
 enum Parte {
   barriles('Barriles', 'Dale a un barril y explota: alcanza a todo lo que tenga pegado, también a los tuyos'),
   suelo('El suelo se cae', 'Si nadie cae en varios turnos, se hunden las casillas agrietadas. Se ve venir'),
@@ -1811,7 +1831,7 @@ class Arena {
 
 /// Cuánto piensa la app: jugadas por delante, tableros que mira y margen de error.
 class Cabeza {
-  const Cabeza(this.nombre, this.hondo, this.nodos, this.descuido, [this.despiste = 0, this.torpeza, this.estilo]);
+  const Cabeza(this.nombre, this.hondo, this.nodos, this.descuido, [this.despiste = 0, this.torpeza, this.estilo, this.rencor]);
   final String nombre;
   final int hondo, nodos;
 
@@ -1827,11 +1847,14 @@ class Cabeza {
   /// El plan que sigue, si tiene uno.
   final Estilo? estilo;
 
+  /// La pieza a la que le tiene ganas: comérsela le vale más.
+  final Ficha? rencor;
+
   /// Lo mismo en el tablero grande, donde cada jugada tiene el doble de salidas y mirar cuesta más.
-  static Cabeza grande(double tino, [Estilo? estilo]) {
+  static Cabeza grande(double tino, [Estilo? estilo, Ficha? rencor]) {
     final c = para(tino);
     // Se despista menos que en los tableros pequeños, y nunca a lo loco.
-    return Cabeza('', min(c.hondo, 4), c.nodos * 3 ~/ 2, c.descuido, c.despiste * .85, 6, estilo);
+    return Cabeza('', min(c.hondo, 4), c.nodos * 3 ~/ 2, c.descuido, c.despiste * .85, 6, estilo, rencor);
   }
 
   /// La app que toca para alguien de este nivel, de 0 a 12. Sube si ganas con holgura y baja si pierdes.
@@ -1868,7 +1891,7 @@ double _plan(Arena a, Estilo e, int b) {
   return s;
 }
 
-double _nota(Arena a, [Estilo? e, int de = 1]) {
+double _nota(Arena a, [Estilo? e, int de = 1, Ficha? rencor]) {
   if (a.ganador case final g?) return g == a.turno ? 1000 : -1000;
   var s = 0.0;
   final yo = a.turno, centro = (a.ancho - 1) / 2;
@@ -1877,6 +1900,7 @@ double _nota(Arena a, [Estilo? e, int de = 1]) {
     if (!esPieza(c)) continue;
     final f = fichaDe(c), b = bandoDe(c), fila = b == 0 ? a.alto - 1 - i ~/ a.ancho : i ~/ a.ancho;
     var v = f.valor + (conChaleco(c) ? 2.2 : 0) + .8;
+    if (f == rencor && b != de) v += .4 + f.valor * .12;
     if (f == Ficha.peon) v += fila * fila * .07;
     // Con el rey en juego, el rey se esconde y los demás salen.
     if (a.grande && f == Ficha.rey) {
@@ -1931,7 +1955,8 @@ double _nota(Arena a, [Estilo? e, int de = 1]) {
 }
 
 class _Busca {
-  _Busca(this.tope, [this.estilo, this.de = 1]);
+  _Busca(this.tope, [this.estilo, this.de = 1, this.rencor]);
+  final Ficha? rencor;
   final int tope, de;
   final Estilo? estilo;
   int vistos = 0;
@@ -1942,7 +1967,7 @@ class _Busca {
     final quieto = hondo <= 0;
     var mejor = -9999.0;
     if (quieto) {
-      mejor = _nota(a, estilo, de);
+      mejor = _nota(a, estilo, de, rencor);
       if (mejor >= beta || hondo < -3 || vistos > tope) return mejor;
       if (mejor > alfa) alfa = mejor;
     }
@@ -2034,7 +2059,23 @@ Jugada piensa(Arena a, Cabeza c, Random z) {
     if (l.isNotEmpty) return l[z.nextInt(l.length)];
   }
   final buenas = [for (final x in notas) if (x.$1 >= notas.first.$1 - c.descuido) x.$2];
+  // Entre las que le valen, la que caza o amenaza a la pieza que tiene entre ceja y ceja.
+  if (c.rencor case final f?) {
+    final ganas = [for (final m in buenas) acosa(a, m, f)], tope = ganas.reduce(max);
+    if (tope > 0) {
+      final van = [for (final (i, m) in buenas.indexed) if (ganas[i] == tope) m];
+      return van[z.nextInt(van.length)];
+    }
+  }
   return buenas[z.nextInt(buenas.length)];
+}
+
+/// Lo que esa jugada le hace a las piezas rivales de esa clase: 2 si cae una, 1 si queda amenazada.
+int acosa(Arena a, Jugada m, Ficha f) {
+  bool es(int c) => esPieza(c) && bandoDe(c) != a.turno && fichaDe(c) == f;
+  final n = (a.copia()..ciega = true).juega(m);
+  if (n.tab.where(es).length < a.tab.where(es).length) return 2;
+  return n.ganador == null && n.amenazadas(1 - a.turno).any((i) => es(n.tab[i])) ? 1 : 0;
 }
 
 /// Las jugadas con su nota, de mejor a peor.
@@ -2045,7 +2086,7 @@ List<(double, Jugada)> valora(Arena a, Cabeza c, Random z) {
   final l = _Busca.ordena(a, [for (final m in a.jugadas) if (m.$1 < guerra && !((c.estilo != null || a.turno == 1 && a.apunta != -1 && !a.hay(Parte.aviso)) && esPoder(m) && !a._anunciado(m)) && (!esMuro(m) || tapan.contains(m.$2))) m, ...a._utiles(breve: false)]..shuffle(z));
   if (l.isEmpty) return [(0, pasar)];
   if (l.length == 1) return [(0, l.first)];
-  final b = _Busca(c.nodos, c.estilo, a.turno);
+  final b = _Busca(c.nodos, c.estilo, a.turno, c.rencor);
   // Para poder comparar lo especial con lo normal, a las dos cosas se les pone nota.
   final holgura = max(c.descuido, l.any(_especial) ? 2 * _claro : 0.0);
   var notas = <(double, Jugada)>[for (final m in l) (0, m)];
@@ -2398,6 +2439,7 @@ class Partida {
       ..destino = switch (j['destino']) { [final int t, final int? r, final int? l] => (terreno: Terreno.values[t], refuerzo: r == null ? null : Ficha.values[r], ley: l == null ? null : Ley.values[l]), _ => throw const FormatException('destino') }
       ..tropas = j['tropas'] == null ? null : [for (final x in j['tropas'] as List) Tropa.values[x as int]]
       ..tino = (j['tino'] as num? ?? 0).toDouble()
+      ..rencor = j['rencor'] == null ? null : Ficha.values[j['rencor'] as int]
       ..huella = j['huella'] as int
       ..ordago = switch (j['ordago']) { [final int x, _] => Ordago.values[x], _ => Ordago.libre }
       ..canta = switch (j['ordago']) { [_, final int b] => b, _ => 0 }
@@ -2434,7 +2476,7 @@ class Partida {
   Map<String, dynamic> aJson() {
     final b = 1 - quien;
     List<List<Object>> f(List<List<Pistolero>> l) => [for (final x in l) [for (final y in x) y.aJson()]];
-    return {'version': 7, if (grande) 'tino': tino, if (tropas case final l?) 'tropas': [for (final x in l) x.index], 'partes': partes, if (ordago != Ordago.libre) 'ordago': [ordago.index, canta], if (marcador.any((x) => x > 0)) 'marcador': marcador, 'combate': combate?.aJson(), 'destino': [destino.terreno.index, destino.refuerzo?.index, destino.ley?.index], 'huella': huella, 'caminos': caminos, 'forjados': [for (final x in forjados) x.aJson()], 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proezas': [for (final x in proezas) x.aJson()], 'lote': lote?.index, if (premio case final x?) 'premio': x.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
+    return {'version': 7, if (grande) 'tino': tino, if (rencor case final x?) 'rencor': x.index, if (tropas case final l?) 'tropas': [for (final x in l) x.index], 'partes': partes, if (ordago != Ordago.libre) 'ordago': [ordago.index, canta], if (marcador.any((x) => x > 0)) 'marcador': marcador, 'combate': combate?.aJson(), 'destino': [destino.terreno.index, destino.refuerzo?.index, destino.ley?.index], 'huella': huella, 'caminos': caminos, 'forjados': [for (final x in forjados) x.aJson()], 'fondos': fondos, 'ids': _ids, 'lugar': lugar, 'reto': reto?.index, 'marcas': marcas.aJson(), 'retos': retos, 'proezas': [for (final x in proezas) x.aJson()], 'lote': lote?.index, if (premio case final x?) 'premio': x.index, 'pujas': pujas, 'duelo': duelo, 'personas': personas, 'nivel': nivel, 'semilla': semilla, 'ejercitos': f(ejercitos), 'reservas': f(reservas), 'cartuchos': [for (final l in cartuchos) [for (final c in l) c.index]], 'caidos': f(caidos), 'victorias': victorias, 'ronda': ronda, 'tiradas': tiradas, 'fase': fase.index, 'quien': quien, 'ultimo': _ultimo, 'colocados': _colocados, 'premios': premios, 'salida': [for (final f in salida) f.index], 'oferta': [for (final c in oferta) c.index], 'arena': arena.aJson(), if (aLaVez) ...{'aLaVez': true, 'listos': listos, 'otro': [_premios[b], [for (final f in _salida[b]) f.index], [for (final c in _oferta[b]) c.index]]}};
   }
 
   final bool duelo;
@@ -2452,7 +2494,11 @@ class Partida {
   double tino = 0;
 
   /// El plan del móvil en esta partida. Sale de la semilla, así que no hay que guardarlo.
-  Estilo? get estilo => grande && personas == 1 ? Estilo.values[semilla % Estilo.values.length] : null;
+  Estilo? get estilo => rival?.estilo;
+  Adversario? get rival => grande && personas == 1 ? Adversario.values[semilla % Adversario.values.length] : null;
+
+  /// Con qué pieza lo tumbaron la última vez. Hoy va a por ella.
+  Ficha? rencor;
 
   /// Si se ha doblado lo que se juega, y quién lo pidió.
   Ordago ordago = Ordago.libre;
@@ -2622,15 +2668,15 @@ class Partida {
   /// La app piensa más según la dificultad y, en el asalto, un poco más cada zona.
   Cabeza get cabeza {
     if (combate case final x?) return Cabeza.para(x.tino);
-    if (grande) return Cabeza.grande(tino, estilo);
+    if (grande) return Cabeza.grande(tino, estilo, rencor);
     if (duelo) return cabezas[nivel];
     final c = cabezas[nivel], zona = ronda ~/ 3, s = nivel < 3 ? cabezas[nivel + 1] : c;
     return zona == 0 ? c : Cabeza(c.nombre, zona == 2 && nivel > 0 ? s.hondo : c.hondo, zona == 2 ? s.nodos : c.nodos, c.descuido - (c.descuido - s.descuido) * zona / 2);
   }
 
-  /// Contra el móvil, su poder se anuncia un turno antes. La aventura y las misiones van a su manera.
+  /// Contra el móvil, su poder se anuncia un turno antes, en todos los modos.
   void _avisaPoder() {
-    if (personas != 1 || combate != null) return;
+    if (personas != 1) return;
     // Si empieza él, no ha podido avisar: en ese turno no lo suelta.
     arena.turno == 0 ? arena.preparaPoder(1) : arena.apunta = -2;
   }

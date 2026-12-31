@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sobremesa/memoria.dart';
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_centauro_reglas.dart';
+import 'package:sobremesa/polvora_misiones_reglas.dart';
 import 'package:sobremesa/polvora_reglas.dart';
+import 'package:sobremesa/polvora_viaje.dart';
 
 import 'ayuda.dart';
 
@@ -63,6 +65,25 @@ void main() {
     final a = Arena.dibujada(['t......r', _nada, _nada, _nada, '*.......', '.C......', _nada, '.......R'], partes: Parte.junta(const [Parte.rey, Parte.barriles]));
     expect(a.amenazadas(0), isEmpty);
     expect(a.deRebote(0), {41});
+  });
+
+  test('en las misiones y en la aventura el poder también se anuncia', () {
+    var sueltos = 0;
+    final v = Viaje(semilla: 3);
+    final (reto, banda) = Viaje.reto(9, v);
+    final todas = Combate(reto.nombre, reto.ejercito, ancho: 6, alto: 6, partes: Parte.junta(const [Parte.poderes, Parte.almas]), tino: 5);
+    for (var s = 0; s < 24; s++) {
+      final p = s.isEven ? mision(Mision.values[s ~/ 2 % 3], 9, semilla: s) : (Partida.suelta(todas, banda, const [], semilla: s)..listo()), z = Random(s);
+      for (var n = 0; n < 90 && p.arena.ganador == null; n++) {
+        final a = p.arena, m = piensa(a, a.turno == 1 ? p.cabeza : const Cabeza('', 1, 200, .6), z);
+        if (a.turno == 1 && esPoder(m)) {
+          sueltos++;
+          expect((m.$1 - poder, m.$2), (a.quienApunta, a.blanco));
+        }
+        p.aplica(m);
+      }
+    }
+    expect(sueltos, greaterThan(3));
   });
 
   test('el móvil anuncia quién va a soltar su poder y contra quién, y solo suelta ese', () {

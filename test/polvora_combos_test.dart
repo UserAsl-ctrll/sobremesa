@@ -239,6 +239,7 @@ void main() {
     expect(golpe(0), findsOneWidget);
     await pasa(20);
     expect(golpe(2), findsOneWidget);
+    await t.ensureVisible(find.byKey(const ValueKey('ver_golpe0')));
     await t.tap(find.byKey(const ValueKey('ver_golpe0')));
     await pasa(12);
     expect(golpe(0), findsOneWidget);

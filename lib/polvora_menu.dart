@@ -10,9 +10,44 @@ void ponTino(Memoria m, double t) => m.ponNumero('polvora_tino', (t * 10).round(
 int nivelDe(double tino) => 1 + tino.round().clamp(0, 11);
 
 /// La siguiente partida contra el móvil. Cada una abre una parte más del juego.
-Partida partidaGrande(Memoria m) => sinSuerte(m)
-    ? Partida.grande(personas: 1, tino: tinoDe(m), partes: Parte.sinSuerte)
-    : Partida.grande(personas: 1, tino: tinoDe(m), partes: _partesGrande(m), cartas: [cartasDe(m), suyasDe(m)], tropas: hayTropas(m) ? [tropaDe(m), tropaRival(Random(), suyasDe(m))] : null);
+Partida partidaGrande(Memoria m) {
+  final r = rivalDe(m), semilla = r.semilla(Random());
+  return (sinSuerte(m)
+      ? Partida.grande(personas: 1, tino: tinoDe(m), semilla: semilla, partes: Parte.sinSuerte)
+      : Partida.grande(personas: 1, tino: tinoDe(m), semilla: semilla, partes: _partesGrande(m), cartas: [cartasDe(m), suyasDe(m)], tropas: hayTropas(m) ? [tropaDe(m), tropaRival(Random(), suyasDe(m))] : null))
+    ..rencor = rencorDe(m, r);
+}
+
+/// Contra quién toca. Se queda hasta que se le gana.
+Adversario rivalDe(Memoria m) => Adversario.values[m.numero('polvora_rival', 0) % Adversario.values.length];
+
+/// Lo que recuerda de la última vez: cómo quedó (0 nunca, 1 ganaste, 2 perdiste), en cuántas jugadas y con qué pieza cayó su rey.
+({int quedo, int jugadas, Ficha? pieza}) recuerdoDe(Memoria m, Adversario r) {
+  final x = m.numero('polvora_rival_${r.name}', 0);
+  return (quedo: x % 4, jugadas: x ~/ 64, pieza: x ~/ 4 % 16 == 0 ? null : Ficha.values[x ~/ 4 % 16 - 1]);
+}
+
+Ficha? rencorDe(Memoria m, Adversario r) => switch (recuerdoDe(m, r)) { (quedo: 1, jugadas: _, :final pieza?) when pieza != Ficha.rey => pieza, _ => null };
+
+void _apuntaRival(Memoria m, Partida p) {
+  final r = p.rival;
+  if (r == null) return;
+  final gana = p.arena.ganador == 0, pieza = gana ? p.marcas.remate + 1 : 0;
+  m.ponNumero('polvora_rival_${r.name}', (gana ? 1 : 2) + pieza * 4 + p.arena.hechas * 64);
+  m.ponNumero('polvora_rival', gana ? r.siguiente.index : r.index);
+}
+
+String _conLa(Ficha f) => '${const [Ficha.torre, Ficha.dama].contains(f) ? 'la' : 'el'} ${f.nombre.toLowerCase()}';
+
+/// Lo que dice antes de empezar.
+String saludoDe(Memoria m, Adversario r) {
+  final x = recuerdoDe(m, r);
+  return switch (x.quedo) {
+    1 => switch (rencorDe(m, r)) { final f? => 'Me ganaste con ${_conLa(f)}. Hoy voy a por ${_conLa(f).startsWith('la') ? 'ella' : 'él'}.', _ => 'La última vez me ganaste. Vengo a por la revancha.' },
+    2 when x.jugadas > 0 => 'Te gané en ${x.jugadas} jugadas. ¿Otra vez?',
+    _ => r.saluda,
+  };
+}
 
 /// Los ejércitos distintos se abren tras tres partidas: antes ya hay bastante que aprender. El del móvil lo elige `tropaRival`.
 const tropasDesde = 3;
@@ -285,6 +320,7 @@ class _CartasPantallaState extends State<CartasPantalla> {
   final antes = tinoDe(m), gana = p.arena.ganador == 0, k = gana ? 'polvora_gv' : 'polvora_gd';
   ponTino(m, Partida.ajusta(antes, gana, p.arena.hechas));
   m.ponNumero(k, m.numero(k, 0) + p.enJuego);
+  _apuntaRival(m, p);
   // Sin suerte no hay racha ni estrenos: lo de las otras partidas se queda como estaba.
   if (p.partes == Parte.sinSuerte) return (nivelDe(antes), nivelDe(tinoDe(m)));
   _apuntaRacha(m, p);
@@ -442,6 +478,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
   /// Lo primero: tú contra el móvil.
   Widget _tarjetaMovil() {
     final sigue = m.aMedias('polvora_grande') != null, n = nivelDe(tinoDe(m)), nuevo = sigue ? null : estrenoDe(m), v = m.numero('polvora_gv', 0), d = m.numero('polvora_gd', 0);
+    final quien = rivalDe(m);
     return Container(
       decoration: tela(filo: oro),
       clipBehavior: Clip.antiAlias,
@@ -453,16 +490,17 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             LayoutBuilder(builder: (_, k) {
               final h = k.maxHeight;
               Widget pon(String f, int b, double x, double l) => Positioned(left: k.maxWidth * x - l / 2, bottom: h * .06, child: Dibujo(f, l, bando: b));
-              return Stack(children: [pon('torre', 0, .13, h * .5), pon('torre', 1, .87, h * .5), pon('dama', 0, .3, h * .66), pon('rey', 1, .7, h * .72)]);
+              return Stack(children: [pon('torre', 0, .13, h * .5), pon('torre', 1, .87, h * .5), pon('dama', 0, .3, h * .66), if (v + d == 0 && !sigue) pon('rey', 1, .7, h * .72) else pon(quien.dibujo, 0, .68, h * .7)]);
             }),
           ]),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Tú contra el móvil', textAlign: TextAlign.center, style: tx(28, color: oro)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(v + d == 0 && !sigue ? 'Tú contra el móvil' : 'Tú contra ${quien.nombre}', style: tx(28, color: oro))),
             const SizedBox(height: 2),
-            Text(v + d == 0 ? 'Ajedrez con barreras, armas y sorpresas.' : 'Llevas $v ${v == 1 ? 'ganada' : 'ganadas'} y $d ${d == 1 ? 'perdida' : 'perdidas'}.', textAlign: TextAlign.center, style: tx(17)),
+            if (v + d > 0 && !sigue) Text('«${saludoDe(m, quien)}»', key: const ValueKey('saludo'), textAlign: TextAlign.center, style: tx(18)),
+            Text(v + d == 0 ? 'Ajedrez con barreras, armas y sorpresas.' : 'Llevas $v ${v == 1 ? 'ganada' : 'ganadas'} y $d ${d == 1 ? 'perdida' : 'perdidas'}.', textAlign: TextAlign.center, style: tx(17, color: v + d == 0 ? hueso : cian)),
             if (rachaDe(m) case final n when n > 0 && !sinSuerte(m)) Text('Racha de $n. Tu mejor: ${m.numero('polvora_racha_mejor', 0)}.', textAlign: TextAlign.center, style: tx(17, color: oro)),
             if (!sigue && !sinSuerte(m))
               _FilaBatalla(_dibujoBatalla[batallaDe(m)]!, nuevo != null && batallaDe(m).trae.contains(nuevo) ? 'Hoy estrenas: ${batallaDe(m).nombre}' : 'Batalla: ${batallaDe(m).nombre}', () => _va(BatallasPantalla(memoria: m))),
