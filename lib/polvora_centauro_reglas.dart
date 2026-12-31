@@ -114,9 +114,43 @@ String queGana(Arena a, Jugada m, {bool rival = false}) {
   if (apuro && !n.jaque(yo)) return 'Salva a $mia rey';
   if (n.jaque(1 - yo)) return 'Da jaque';
   if (f != Ficha.peon && a.colgadas(yo).contains(m.$1) && !n.colgadas(yo).contains(m.$2)) return 'Salva $mia ${_piezas[f.index]}';
-  final antes = a.colgadas(1 - yo), ahora = [for (final i in n.colgadas(1 - yo)) if (!antes.contains(i)) fichaDe(a.tab[i])]..sort((p, q) => q.valor - p.valor);
+  final antes = a.colgadas(1 - yo), ahora = [for (final i in n.colgadas(1 - yo)) if (!antes.contains(i)) fichaDe(n.tab[i])]..sort((p, q) => q.valor - p.valor);
   if (ahora.isNotEmpty && ahora.first != Ficha.peon) return 'Amenaza $suya ${_piezas[ahora.first.index]}';
   return 'Mueve $mia ${_piezas[f.index]}';
+}
+
+/// Por qué ha hecho el móvil lo que ha hecho, contado a quien lo sufre. Con su plan, cuando la jugada solo prepara algo.
+String porQue(Arena a, Jugada m, [Estilo? e]) {
+  final yo = a.turno, z = m.$2;
+  String en(int i) => esPieza(a.tab[i]) && bandoDe(a.tab[i]) != yo ? 'tu ${_piezas[fichaDe(a.tab[i]).index]}' : 'esa casilla';
+  if (esGuerra(m)) {
+    return switch (Ataque.values[m.$1 - guerra]) {
+      Ataque.aereo => 'Llama a los aviones: sal de lo rojo',
+      Ataque.dron => 'Un dron apunta a ${en(z)}',
+      Ataque.tanque => 'Un tanque va a subir por lo rojo',
+      Ataque.gas => 'Echa una nube: dentro nadie se mueve',
+      Ataque.mina => 'Deja una mina en tu camino',
+      Ataque.muro => 'Se tapa con un muro',
+    };
+  }
+  if (esForja(m)) return 'Gasta sus restos en la fragua';
+  if (esTirada(m)) return 'Tira de la máquina';
+  if (esPoder(m)) return 'Suelta el poder de su ${_piezas[fichaDe(a.tab[m.$1 - poder]).index]} contra ${en(z)}';
+  if (m.$1 < 0 || m == pasar) return m == pasar ? 'Pasa' : 'Entra un refuerzo';
+  if (a.tab[z] == barril) return 'Le da al barril';
+  if (z == a.viene ~/ 16 && a.viene >= 0) return 'Va a por lo que está a punto de caer';
+  if (a.cosa(z) case final x?) return 'Coge ${x.nombre.toLowerCase()}';
+  final t = queGana(a, m, rival: true);
+  if (!t.startsWith('Mueve') || e == null || fichaDe(a.tab[m.$1]) == Ficha.rey) return t;
+  int lejos(int i, int r) => max((i ~/ a.ancho - r ~/ a.ancho).abs(), (i % a.ancho - r % a.ancho).abs());
+  int borde(int i) => max((2 * (i ~/ a.ancho) - a.alto + 1).abs(), (2 * (i % a.ancho) - a.ancho + 1).abs());
+  final quien = 'su ${_piezas[fichaDe(a.tab[m.$1]).index]}', tuyo = a.reyDe(1 - yo), suyo = a.reyDe(yo);
+  return switch (e) {
+    Estilo.cazador when tuyo >= 0 && lejos(z, tuyo) < lejos(m.$1, tuyo) => 'Acerca $quien a tu rey',
+    Estilo.muralla when suyo >= 0 && lejos(z, suyo) <= 2 => 'Cubre a su rey con $quien',
+    Estilo.invasor when borde(z) < borde(m.$1) => 'Lleva $quien al centro',
+    _ => t,
+  };
 }
 
 /// Cómo has decidido en los turnos que importaban, a solas y con ideas, y cuántas veces puedes preguntar todavía.

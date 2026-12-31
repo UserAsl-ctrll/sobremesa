@@ -216,7 +216,9 @@ void main() {
             ..monedas = [12, 6]
             ..mano = [[0, 1], [2]]
             ..minas = [32 * 2, 23 * 2 + 1]
-            ..bombas = [44 * 2 + 1]
+            ..bombas = [44 * 2 + 1, Ataque.tanque.index * 128 + 48 * 2 + 1]
+            ..viene = 29 * 16 + Cosa.escopeta.index
+            ..paraCosa = 2
             ..nubes = [for (final i in const [9, 10, 11, 17, 18, 19, 25, 26, 27]) i * 16 + 2]);
         await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: guerrero, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
         await foto(t, 'p_guerra');
@@ -224,7 +226,7 @@ void main() {
         await toca(t, 'carta_aereo');
         await toca(t, 'c13');
         await foto(t, 'p_guerra_apunta');
-        for (final (carta, casilla, veces, ms) in const [('tanque', 'c12', 2, 600), ('dron', 'c29', 2, 420)]) {
+        for (final (carta, casilla, veces, ms) in const [('tanque', 'c12', 2, 600), ('dron', 'c18', 2, 420)]) {
           await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: Partida.deJson(guerrero.aJson()), memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
           await toca(t, 'arsenal0');
           await toca(t, 'carta_$carta');
@@ -239,6 +241,29 @@ void main() {
           await t.pumpAndSettle();
           expect(find.byKey(const ValueKey('arsenal0')), findsOneWidget);
         }
+        // El móvil acaba de jugar: debajo del tablero dice qué ha hecho y para qué.
+        SharedPreferences.setMockInitialValues({'polvora_primeras_g': 0xFFFFFF, 'polvora_pistas': 0xFFFFFF});
+        final dice = Partida.grande(personas: 1, semilla: 3, tino: 9, partes: Batalla.guerra.partes(99));
+        dice.arena
+          ..salida = [[], []]
+          ..hechas = 6
+          ..turno = 1;
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: dice, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        expect(find.textContaining('El móvil: '), findsOneWidget);
+        await foto(t, 'p_porque');
+        final poderoso = Partida.grande(personas: 1, semilla: 3, tino: 9, partes: Batalla.animas.partes(99))
+          ..arena = (Arena.dibujada(const ['t...r...', 'pp...ppp', '..c.....', '....p...', '...P....', '..C.....', 'PP..PPPP', 'T..DR..T'], partes: Batalla.animas.partes(99))
+            ..hechas = 9
+            ..cargas[1] = Arena.cargaLlena);
+        poderoso.arena.preparaPoder(1);
+        await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: poderoso, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
+        expect(find.textContaining('carga el poder'), findsOneWidget);
+        await foto(t, 'p_poder_avisa');
+        SharedPreferences.setMockInitialValues({'polvora_grandes': 40, 'polvora_gv': 22, 'polvora_gd': 18});
+        await pon(t, (m) => _app(PolvoraPantalla(key: UniqueKey(), memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'p_menu_batalla');
+        await toca(t, 'batalla');
+        await foto(t, 'p_batallas');
         final puja = Partida.deJson({...guerrero.aJson(), 'fase': Fase.subasta.index, 'premio': Ataque.gas.index, 'pujas': [-1, -1], 'quien': 0});
         await pon(t, (m) => _app(PolvoraJuego(key: UniqueKey(), partida: puja, memoria: m, clave: 'polvora_grande')), tam: tam, letra: letra);
         await toca(t, 'mas');

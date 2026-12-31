@@ -25,7 +25,11 @@ void main() {
     test('el dron no puede con la dama ni con el rey', () {
       final a = _dibuja(['d..t...r', _nada, _nada, _nada, _nada, _nada, _nada, 'R.......']);
       expect(a.blancosDe(Ataque.dron, 0), [3]);
-      expect(a.juega(_usa(Ataque.dron, 3)).tab[3], 0);
+      final b = a.juega(_usa(Ataque.dron, 3));
+      expect('${(b.tab[3] != 0, b.zonaMarcada(b.bombas.single))}', '(true, {3})');
+      // Quien se queda, cae; quien se aparta, se salva.
+      expect(b.juega((7, 15)).tab[3], 0);
+      expect(b.juega((3, 11)).cuantas(1), 3);
     });
 
     test('el tanque aparta a los suyos, atraviesa barreras, aplasta con chaleco y se queda', () {
@@ -34,8 +38,11 @@ void main() {
         ..tab[19] |= 16
         ..tab[35] = barrera;
       expect(a.blancosDe(Ataque.tanque, 0), [19]);
-      final n = a.juega(_usa(Ataque.tanque, 19));
+      final n = a.juega(_usa(Ataque.tanque, 19)).juega((7, 6));
       expect((n.tab[19], n.tab[35], n.tab[51] != 0, n.tab[11] != 0, n.bajas[0]), (barrera, 0, true, true, 1));
+      // Si todos se quitan, pasa de largo.
+      final solo = _dibuja(['.......r', _nada, '...t....', _nada, _nada, _nada, _nada, 'R.......']).juega(_usa(Ataque.tanque, 19)).juega((19, 20));
+      expect((solo.cuantas(1), solo.tab[19], solo.bombas.length), (2, 0, 0));
       // Con el rey delante no hay a quién aplastar.
       expect(_dibuja(['r.......', _nada, _nada, _nada, _nada, _nada, _nada, 'R.......']).blancosDe(Ataque.tanque, 0), isEmpty);
     });
@@ -82,7 +89,7 @@ void main() {
       final b = a.juega((escoge + 1, 0));
       expect('${(b.salida[0], b.mano[0], b.turno, b.hechas)}', '([], [1], 0, 0)');
       final c = b.juega(_usa(Ataque.dron, 0));
-      expect('${(c.monedas[0], c.mano[0], c.tab[0])}', '(0, [], 0)');
+      expect('${(c.monedas[0], c.mano[0], c.tab[0])}', '(0, [], ${codigo(1, Ficha.torre)})');
     });
 
     test('perder una pieza paga dos monedas y comer, una', () {

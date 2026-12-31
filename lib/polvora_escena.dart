@@ -274,8 +274,17 @@ class Escena extends ChangeNotifier {
   /// Las casillas en llamas y las jugadas que les quedan.
   final _fuegos = <int, int>{};
 
-  /// Las minas y las bombas por caer, con su bando, y las casillas con nube.
-  final _minas = <int, int>{}, _bombas = <int, int>{};
+  /// Las minas, con su bando, y las casillas con nube.
+  final _minas = <int, int>{};
+
+  /// Los ataques marcados, tal como los guardan las reglas.
+  final _bombas = <int>{};
+
+  /// Lo que está a punto de caer: dónde y qué.
+  (int, Cosa)? _viene;
+
+  /// Quien va a soltar un poder en el próximo turno, y contra quién.
+  int _apunta = -1, _blanco = -1;
   final _nubes = <int>{};
 
   /// Lo que cruza el tablero por orden de una carta: qué dibujo, dónde, girado cuánto y a qué tamaño.
@@ -329,7 +338,10 @@ class Escena extends ChangeNotifier {
       ..addAll({for (final x in a.minas) x ~/ 2: x % 2});
     _bombas
       ..clear()
-      ..addAll({for (final x in a.bombas) x ~/ 2: x % 2});
+      ..addAll(a.bombas);
+    _apunta = a.quienApunta;
+    _blanco = a.blanco;
+    _viene = a.viene < 0 ? null : (a.viene ~/ 16, Cosa.values[a.viene % 16]);
     _nubes
       ..clear()
       ..addAll([for (final x in a.nubes) x ~/ 16]);
@@ -916,14 +928,38 @@ class Escena extends ChangeNotifier {
 
   /// Una carta de guerra entra en escena. `a` es de dónde viene, si importa.
   Future<void> _despliega(Ataque q, int b, int a, int z) async {
-    final x = _x(z), y = _y(z), y0 = _y(a), sube = y0 >= y ? -1.0 : 1.0;
+    final x = _x(z), y = _y(z);
     letrero(x, y, '¡${q.nombre.toUpperCase()}!', oro);
     vitores[b] = 1;
     switch (q) {
-      case Ataque.aereo:
+      // Lo que mata solo se marca: ya caerá.
+      case Ataque.aereo || Ataque.dron || Ataque.tanque:
         _suena('peligro', true);
-        _bombas[z] = b;
+        _bombas.add(q.index * 128 + z * 2 + b);
         await espera(420);
+      case Ataque.gas:
+        _suena('silba', true);
+        for (var n = 0; n < 3; n++) {
+          _salpica(x, y, const [cian, gris, hueso], 30, 2.6, lado: 1 / 5, vida: .8);
+          await espera(110);
+        }
+        _nubes.addAll([for (var i = 0; i < ancho * alto; i++) if ((i % ancho - x).abs() < 1.5 && (i ~/ ancho - y).abs() < 1.5) i]);
+      case Ataque.mina:
+        _suena('clava', true);
+        _minas[z] = b;
+        _salpica(x, y + .3, const [hueso, gris], 14, 1.8, vida: .4);
+        await espera(260);
+      case Ataque.muro:
+        _suena('martillo', true);
+        await espera(120);
+    }
+  }
+
+  /// Llega lo que se marcó. El tanque sube desde `a` hasta `z`; los demás caen en `z`.
+  Future<void> _caeAtaque(Ataque q, int a, int z) async {
+    final x = _x(z), y = _y(z), y0 = _y(a), sube = y0 >= y ? -1.0 : 1.0;
+    letrero(x, y, q == Ataque.aereo ? '¡BOMBAS FUERA!' : '¡${q.nombre.toUpperCase()}!', oro);
+    switch (q) {
       case Ataque.dron:
         // Entra zumbando por una esquina, se planta encima y se deja caer.
         _suena('rodillo');
@@ -945,21 +981,17 @@ class Escena extends ChangeNotifier {
         });
         _suena('empuje', true);
         _temblor = 1;
-      case Ataque.gas:
+      case _:
+        // El avión cruza y suelta las tres seguidas.
         _suena('silba', true);
-        for (var n = 0; n < 3; n++) {
-          _salpica(x, y, const [cian, gris, hueso], 30, 2.6, lado: 1 / 5, vida: .8);
-          await espera(110);
-        }
-        _nubes.addAll([for (var i = 0; i < ancho * alto; i++) if ((i % ancho - x).abs() < 1.5 && (i ~/ ancho - y).abs() < 1.5) i]);
-      case Ataque.mina:
-        _suena('clava', true);
-        _minas[z] = b;
-        _salpica(x, y + .3, const [hueso, gris], 14, 1.8, vida: .4);
-        await espera(260);
-      case Ataque.muro:
-        _suena('martillo', true);
-        await espera(120);
+        var cae = 0;
+        await _anima(760, (k) {
+          final v = y + 5 - 10 * k;
+          _maquinas = k >= 1 ? [] : [('guerra_aereo', x, v, 0, 1.7), for (var n = cae; n < 3; n++) if (v < y + 2.2 - n) ('guerra_bomba', x, y + 1 - n, pi, .5)];
+          while (cae < 3 && v < y + .4 - cae) {
+            _revienta(x, y + 1 - cae++);
+          }
+        });
     }
   }
 
@@ -1324,19 +1356,9 @@ class Escena extends ChangeNotifier {
         case Suceso.ataque:
           await _despliega(Ataque.values[c & 15], c >> 4, a, b);
         case Suceso.bombardea:
-          // El avión cruza y suelta las tres seguidas.
-          final x = _x(a), y = _y(a);
-          _suena('silba', true);
-          letrero(x, y, '¡BOMBAS FUERA!', oro);
-          var cae = 0;
-          await _anima(760, (k) {
-            final v = y + 5 - 10 * k;
-            _maquinas = k >= 1 ? [] : [('guerra_aereo', x, v, 0, 1.7), for (var n = cae; n < 3; n++) if (v < y + 2.2 - n) ('guerra_bomba', x, y + 1 - n, pi, .5)];
-            while (cae < 3 && v < y + .4 - cae) {
-              _revienta(x, y + 1 - cae++);
-            }
-          });
-          _bombas.remove(a);
+          final q = Ataque.values[c >> 1];
+          await _caeAtaque(q, a, b);
+          _bombas.removeWhere((x) => x ~/ 128 == q.index && x % 2 == c % 2 && (q == Ataque.tanque ? (x ~/ 2 % 64 - b) % ancho == 0 : x ~/ 2 % 64 == b));
         case Suceso.mina:
           _minas.remove(a);
           letrero(_x(a), _y(a), '¡MINA!', oro);
@@ -1370,7 +1392,11 @@ class Escena extends ChangeNotifier {
             });
             letrero((ancho - 1) / 2, (alto - 1) / 2, '¡BARRERAS!', cian);
           }
+        case Suceso.anuncia:
+          _viene = (a, Cosa.values[c]);
+          _suena('paso');
         case Suceso.aparece:
+          _viene = null;
           await _anima(420, (k) => _cosas[a] = (Cosa.values[c], 3.2 * (1 - Curves.bounceOut.transform(k))));
           _suena('moneda8');
           _salpica(_x(a), _y(a) + .3, const [hueso, oro], 8, 1.2, vida: .35);
@@ -1650,9 +1676,35 @@ class TableroPintor extends CustomPainter {
       Estampas.pon(c, Estampas.de('guerra_mina', b), Rect.fromLTWH(x + 2 * p, y + 2 * p, 12 * p, 12 * p));
       if ((e._pulso + i) % 4 < 2) caja(x + 7 * p, y + 5.5 * p, 2 * p, 2 * p, Colors.white);
     }
-    for (final MapEntry(key: i) in e._bombas.entries) {
-      // La sombra del avión y las tres dianas: laten hasta que caen.
-      for (final f in const [-1, 0, 1]) {
+    if (e._apunta >= 0 && e._actores.containsKey(e._apunta)) {
+      // A quien ha elegido para su poder le arde la casilla.
+      final x = e._apunta % e.ancho * u, y = e._apunta ~/ e.ancho * u;
+      caja(x, y, u, u, oro.withValues(alpha: e._pulso.isEven ? .55 : .3));
+      for (final (h, v) in const [(0, 0), (1, 0), (0, 1), (1, 1)]) {
+        caja(x + h * 14 * p, y + v * 14 * p, 2 * p, 2 * p, sangre);
+      }
+      // Y a dónde apunta, lo mismo que con las bombas.
+      final bx = e._blanco % e.ancho * u, by = e._blanco ~/ e.ancho * u, m = e._pulso.isEven ? p : 0.0;
+      caja(bx, by, u, u, sangre.withValues(alpha: .3));
+      for (final (h, v) in const [(0, 0), (1, 0), (0, 1), (1, 1)]) {
+        caja(bx + m + h * (11 * p - 2 * m), by + m + v * (14 * p - 2 * m), 5 * p, 2 * p, sangre);
+        caja(bx + m + h * (14 * p - 2 * m), by + m + v * (11 * p - 2 * m), 2 * p, 5 * p, sangre);
+      }
+    }
+    if (e._viene case (final i, final que)?) {
+      // La sombra de lo que viene, cada vez más cerca. Quien esté debajo se lo queda.
+      final x = i % e.ancho * u, y = i ~/ e.ancho * u, m = e._pulso.isEven ? p : 0.0;
+      for (final (h, v) in const [(0, 0), (1, 0), (0, 1), (1, 1)]) {
+        caja(x + m + h * (11 * p - 2 * m), y + m + v * (14 * p - 2 * m), 5 * p, 2 * p, oro);
+        caja(x + m + h * (14 * p - 2 * m), y + m + v * (11 * p - 2 * m), 2 * p, 5 * p, oro);
+      }
+      Estampas.pon(c, Estampas.de(que.name), Rect.fromCenter(center: Offset(x + u / 2, y + u / 2), width: u * .6, height: u * .6), Paint()..color = Colors.white.withValues(alpha: .6)..filterQuality = FilterQuality.none);
+    }
+    for (final marca in e._bombas) {
+      // Lo rojo es donde va a caer algo, y las dianas laten hasta que cae. El tanque barre la columna entera.
+      final q = Ataque.values[marca ~/ 128], i = marca ~/ 2 % 64;
+      if (q == Ataque.tanque) caja(i % e.ancho * u, 0, u, e.alto * u, sangre.withValues(alpha: .3));
+      for (final f in q == Ataque.aereo ? const [-1, 0, 1] : const [0]) {
         final x = i % e.ancho * u, y = (i ~/ e.ancho + f) * u, m = e._pulso.isEven ? p : 0.0;
         if (y < 0 || y >= z.height - 1) continue;
         caja(x, y, u, u, sangre.withValues(alpha: .3));

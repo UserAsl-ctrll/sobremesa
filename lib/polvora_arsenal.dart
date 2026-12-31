@@ -3,9 +3,9 @@
 part of 'polvora_reglas.dart';
 
 enum Ataque {
-  aereo('Ataque aéreo', 'Marca tres casillas. Las bombas caen después del próximo turno del rival', 7),
-  dron('Dron', 'Vuela hasta un rival y explota encima. No puede con la dama ni con el rey', 5),
-  tanque('Tanque', 'Sube por una columna, aplasta al primer rival, lleve lo que lleve, y se queda de barrera', 5),
+  aereo('Ataque aéreo', 'Marca tres casillas. Las bombas caen tras el próximo turno del rival', 7),
+  dron('Dron', 'Marca a un rival y explota ahí tras su próximo turno. A la dama y al rey no los apunta', 3),
+  tanque('Tanque', 'Marca una columna. Tras el próximo turno del rival la sube, aplasta al primero que pille y se queda de barrera', 4),
   gas('Nube tóxica', 'Tres por tres casillas durante tres jugadas. Quien empieza su turno dentro se marea y no se mueve, tampoco los tuyos', 3),
   mina('Mina', 'Explota cuando la pisa un rival. Los tuyos pasan sin peligro', 1),
   muro('Muro', 'Tres barreras seguidas. No gasta el turno', 3);
@@ -66,6 +66,13 @@ extension Arsenal on Arena {
     return null;
   }
 
+  /// Lo que hay marcado: a qué casillas les va a caer algo al acabar el turno del otro.
+  Set<int> zonaMarcada(int x) {
+    final q = Ataque.values[x ~/ 128], z = x ~/ 2 % 64, b = x % 2;
+    if (q != Ataque.tanque) return zonaDe(q, z, b);
+    return switch (_choque(z % ancho, b)) { final i? => zonaDe(q, i, b), _ => {z} };
+  }
+
   /// Con la carta en la mano no se paga. Nada de esto alcanza a un rey, tampoco de rebote.
   void _ataca(Ataque x, int z, List<Evento>? ev) {
     final b = turno;
@@ -74,19 +81,9 @@ extension Arsenal on Arena {
     ev?.add((Suceso.ataque, x == Ataque.tanque ? zona.last : z, z, x.index | b << 4));
     _blindados = true;
     switch (x) {
-      case Ataque.aereo:
-        bombas.add(z * 2 + b);
-      case Ataque.dron:
-        _da(z, ev);
-      case Ataque.tanque:
-        for (final i in zona.toList().reversed) {
-          if (i == z && esPieza(tab[i])) tab[i] &= ~(_bitChaleco | _bitForzudo | _bitLeyenda);
-          if (i == z || tab[i] == barrera || tab[i] == barril) _da(i, ev);
-        }
-        if (tab[z] == 0) {
-          tab[z] = barrera;
-          ev?.add((Suceso.barrera, z, z, barrera));
-        }
+      // Lo que mata se marca y espera: quien lo ve tiene un turno para apartarse.
+      case Ataque.aereo || Ataque.dron || Ataque.tanque:
+        bombas.add(x.index * 128 + z * 2 + b);
       case Ataque.gas:
         nubes
           ..removeWhere((x) => zona.contains(x ~/ 16))
@@ -102,16 +99,32 @@ extension Arsenal on Arena {
     _blindados = false;
   }
 
-  /// Las bombas que un bando dejó marcadas caen cuando el otro ya ha jugado.
+  /// Lo que un bando dejó marcado cae cuando el otro ya ha jugado.
   void _bombardea(int b, List<Evento>? ev) {
-    final l = [for (final x in bombas) if (x % 2 == b) x ~/ 2];
+    final l = [for (final x in bombas) if (x % 2 == b) x];
     if (l.isEmpty) return;
     bombas.removeWhere((x) => x % 2 == b);
     _blindados = true;
-    for (final z in l) {
-      ev?.add((Suceso.bombardea, z, z, b));
-      for (final i in zonaDe(Ataque.aereo, z, b)) {
-        _da(i, ev);
+    for (final m in l) {
+      final q = Ataque.values[m ~/ 128], z0 = m ~/ 2 % 64, c = b | q.index << 1;
+      if (q != Ataque.tanque) {
+        ev?.add((Suceso.bombardea, z0, z0, c));
+        for (final i in zonaDe(q, z0, b)) {
+          if (q == Ataque.aereo || !_mia(i, b)) _da(i, ev);
+        }
+        continue;
+      }
+      // El tanque se lleva a quien haya ahora en la columna. Si no queda nadie, pasa de largo.
+      final z = _choque(z0 % ancho, b), zona = zonaDe(q, z ?? z0, b);
+      ev?.add((Suceso.bombardea, zona.last, z ?? z0, c));
+      if (z == null) continue;
+      for (final i in zona.toList().reversed) {
+        if (i == z) tab[i] &= ~(_bitChaleco | _bitForzudo | _bitLeyenda);
+        if (i == z || tab[i] == barrera || tab[i] == barril) _da(i, ev);
+      }
+      if (tab[z] == 0) {
+        tab[z] = barrera;
+        ev?.add((Suceso.barrera, z, z, barrera));
       }
     }
     _blindados = false;
@@ -141,9 +154,9 @@ extension Arsenal on Arena {
 
   int _vale(int i, int b) => !esPieza(tab[i]) || tipoDe(tab[i]) == 6 ? 0 : (bandoDe(tab[i]) == b ? -1 : 1) * (fichaDe(tab[i]).valor + 1);
 
-  /// Las cartas que merece la pena estudiar. Pensando por delante, solo las que pegan en el acto.
+  /// Las cartas que merece la pena estudiar. Por delante no se miran: nada pega en el acto.
   List<Jugada> _utiles({required bool breve}) {
-    if (!hayArsenal || Ataque.values.every((x) => !puede(turno, x))) return const [];
+    if (breve || !hayArsenal || Ataque.values.every((x) => !puede(turno, x))) return const [];
     final b = turno, r = <Jugada>[];
     void mejores(Ataque x, int n, num Function(int) nota) {
       if (!puede(b, x)) return;
@@ -151,9 +164,8 @@ extension Arsenal on Arena {
       r.addAll([for (final (v, z) in l.take(n)) if (v > 0) (guerra + x.index, z)]);
     }
 
-    mejores(Ataque.dron, breve ? 1 : 2, (z) => _vale(z, b) - (conChaleco(tab[z]) || esForzudo(tab[z]) ? 3 : 0));
-    mejores(Ataque.tanque, breve ? 1 : 2, (z) => _vale(z, b));
-    if (breve) return r;
+    mejores(Ataque.dron, 2, (z) => _vale(z, b) - (conChaleco(tab[z]) || esForzudo(tab[z]) ? 3 : 0));
+    mejores(Ataque.tanque, 2, (z) => _vale(z, b));
     mejores(Ataque.aereo, 2, (z) {
       // De lo que pilla, lo mejor se irá a tiempo.
       final l = [for (final i in zonaDe(Ataque.aereo, z, b)) _vale(i, b)]..sort();

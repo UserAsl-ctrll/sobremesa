@@ -113,6 +113,6 @@ class _BotonArsenal extends StatelessWidget {
 String _cuentaAtaque(Arena a, Ataque x, int z) {
   final b = a.turno, zona = a.zonaDe(x, z, b);
   int hay(int de) => zona.where((i) => esPieza(a.tab[i]) && tipoDe(a.tab[i]) != 6 && bandoDe(a.tab[i]) == de).length;
-  final s = hay(1 - b), m = hay(b), quien = '$s ${s == 1 ? 'rival' : 'rivales'}${m == 0 ? '' : ' y $m ${m == 1 ? 'pieza tuya' : 'piezas tuyas'}'}';
-  return switch (x) { Ataque.aereo => 'Apunta a $quien', Ataque.gas => 'Marea a $quien', _ => '' };
+  final s = hay(1 - b), m = x == Ataque.tanque ? 0 : hay(b), quien = '$s ${s == 1 ? 'rival' : 'rivales'}${m == 0 ? '' : ' y $m ${m == 1 ? 'pieza tuya' : 'piezas tuyas'}'}';
+  return switch (x) { Ataque.aereo || Ataque.dron || Ataque.tanque => 'Marca a $quien', Ataque.gas => 'Marea a $quien', _ => '' };
 }

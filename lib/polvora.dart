@@ -57,15 +57,16 @@ final _pistas = <(bool Function(Arena, int), String)>[
   (_llevo((c) => armaDe(c) != null && armaDe(c) != Arma.cesta), 'Tienes un arma. Toca la pieza y mira a quién alcanza: ataca sin moverse.'),
   ((a, b) => a.lista(b), 'Carga llena. Toca la bala de abajo y elige quién suelta su poder.'),
   ((a, b) => a.hay(Parte.almas) && _llevo((c) => almaDe(c) != null)(a, b), 'Has robado un alma. Esa pieza se mueve ahora también como su víctima.'),
-  ((a, b) => a.recetas(b).isNotEmpty, 'Con tres materiales puedes forjar una pieza o tirar de la máquina. Toca los cuatro huecos de abajo.'),
+  ((a, b) => a.recetas(b).isNotEmpty, 'Con tres materiales puedes forjar una pieza. Toca los cuatro huecos de abajo.'),
   ((a, b) => a.cosas.isNotEmpty, 'Lo que hay en el suelo es de quien se pare encima.'),
   ((a, b) => a.hayMecha && a.mecha <= 4, 'La mecha se acaba: las casillas agrietadas van a caer. Una baja la alarga.'),
   ((a, b) => a.hechas > 1, 'Toca una pieza rival para ver hasta dónde llega.'),
   ((a, b) => a.tab.contains(barril), 'Dale a un barril que tengas pegado: rueda hasta que choca y explota allí.'),
   ((a, b) => a.fuegos.isNotEmpty, 'Las llamas duran ${Arena.llamas} jugadas. Quien entra, andando o de un empujón, se quema.'),
-  ((a, b) => a.bombas.any((x) => x % 2 != b), 'En lo rojo caen bombas al acabar tu turno. Salva a quien más valga.'),
+  ((a, b) => a.bombas.any((x) => x % 2 != b), 'Lo rojo está marcado: ahí cae algo al acabar tu turno. Saca a quien más valga.'),
   ((a, b) => a.minas.any((x) => x % 2 != b), 'Cuidado con esa mina: explota si la pisa alguien tuyo. Tu rey la desactiva.'),
   ((a, b) => a.nubes.isNotEmpty, 'Nube tóxica: quien empieza su turno dentro se marea y no se mueve.'),
+  ((a, b) => a.viene >= 0, 'Donde parpadea una marca va a caer algo. Si tienes a alguien ahí, es suyo.'),
 ];
 
 /// Lo primero de todo, en los primeros combates de la aventura.
@@ -348,6 +349,9 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   int? _mirada;
   Set<int> _alcance = {};
   String? _pista;
+
+  /// Lo último que ha hecho quien juega enfrente, y para qué.
+  String? _porque;
   List<Jugada> _posibles = [];
   Map<int, bool> _destinos = {};
   Set<int> _avisos = {};
@@ -472,7 +476,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     _posibles = p.arena.jugadas;
     final b = p.arena.turno;
     _jaque = p.grande && _mio(b) && p.arena.jaque(b);
-    _avisos = !_mio(b) ? {} : p.grande ? {...p.arena.colgadas(b)..remove(p.arena.reyDe(b)), if (_jaque) p.arena.reyDe(b)} : p.arena.amenazadas(b);
+    _avisos = !_mio(b) ? {} : p.grande ? {...({...p.arena.colgadas(b), ...p.arena.deRebote(b)}..remove(p.arena.reyDe(b))), if (_jaque) p.arena.reyDe(b)} : p.arena.amenazadas(b);
     _apurados = _mio(b) && p.grande ? (p.arena.colgadas(1 - b)..remove(p.arena.reyDe(1 - b))) : {};
     if (!p.persona(p.arena.turno)) {
       unawaited(_app());
@@ -676,6 +680,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
       _socia?.hecha(m);
     }
     _guarda();
+    if (p.grande && !cara) _porque = _mio(quien) || m == pasar ? null : porQue(antes, m, p.estilo);
     setState(() {
       ocupada = true;
       sel = null;
@@ -1121,7 +1126,7 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     if (a.ganador != null) return '';
     if (!_mio(vista.turno)) return '${_nombre(p.personas == 2 && red == null ? vista.turno : 1 - yo)} afila el cuchillo…';
     if (ocupada) return '';
-    if (_seguro case final i?) return _mortales.contains(i) ? 'Así te comen el rey. Toca otra vez si vas en serio' : _ataque == Ataque.aereo || _ataque == Ataque.gas ? '${_cuentaAtaque(a, _ataque!, i)}. Toca otra vez' : '${_cuenta(_cadenas[i]!)}. Toca otra vez';
+    if (_seguro case final i?) return _mortales.contains(i) ? 'Así te comen el rey. Toca otra vez si vas en serio' : _ataque != null && _cuentaAtaque(a, _ataque!, i).isNotEmpty ? '${_cuentaAtaque(a, _ataque!, i)}. Toca otra vez' : '${_cuenta(_cadenas[i]!)}. Toca otra vez';
     if (_ataque case final x?) return _destinos.isEmpty ? '${x.nombre}: ahora no hay dónde usarla' : '${x.nombre}: elige dónde';
     if (_tapia) return _destinos.isEmpty ? 'No hay sitio para una barrera' : 'Elige dónde levantar la barrera';
     if (sel case final s?) {
@@ -1151,6 +1156,8 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
     if (a.cosa(i) case final x?) return (x.nombre, '${x.texto}.');
     if (a.minas.contains(i * 2 + rival)) return ('Mina rival', 'Explota si la pisa alguien tuyo.');
     if (a.minas.contains(i * 2 + a.turno)) return ('Tu mina', 'Explota si la pisa un rival.');
+    if (a.bombas.any((x) => a.zonaMarcada(x).contains(i))) return ('Marcada', a.bombas.any((x) => x % 2 == rival && a.zonaMarcada(x).contains(i)) ? 'Aquí cae algo al acabar tu turno.' : 'Aquí cae lo tuyo al acabar el turno del rival.');
+    if (a.viene ~/ 16 == i && a.viene >= 0) return ('Cae en ${a.paraCosa}: ${Cosa.values[a.viene % 16].nombre.toLowerCase()}', 'Es de quien esté aquí cuando caiga.');
     if (a.arde(i)) return ('Llamas', 'Quien entra se lleva un golpe.');
     if (a.gaseada(i)) return ('Nube tóxica', 'Quien empieza su turno dentro no se mueve.');
     return null;
@@ -1160,7 +1167,12 @@ class _PolvoraJuegoState extends State<PolvoraJuego> with TickerProviderStateMix
   String get _detalle {
     if (p.fase != Fase.juega || ocupada || _conPoder || _seguro != null) return '';
     final i = sel ?? _mirada, a = p.arena;
-    if (i == null) return _socia != null && a.hechas == 0 ? 'Si dudas, pide ideas: tú decides' : '';
+    if (i == null) {
+      if (_forja != null || _palanca || _tapia || _ataque != null || !_mio(a.turno)) return '';
+      if (a.hechas == 0) return _socia != null ? 'Si dudas, pide ideas: tú decides' : p.estilo == null ? '' : 'El móvil: ${p.estilo!.texto.toLowerCase()}';
+      if (a.apunta >= 0 && a.lista(1 - a.turno) && esPieza(a.tab[a.quienApunta])) return '${_nombre(1 - a.turno)} carga el poder de su ${fichaDe(a.tab[a.quienApunta]).nombre.toLowerCase()}: mira lo rojo';
+      return switch (_porque) { final t? => '${_nombre(1 - a.turno)}: ${t[0].toLowerCase()}${t.substring(1)}', _ => '' };
+    }
     if (i >= 0 && !esPieza(a.tab[i])) return _queEs(i)?.$2 ?? '';
     final c = i < 0 ? a.reservas[a.turno][-1 - i] : a.tab[i];
     return c == 0 ? '' : _queHace(c);
@@ -1822,7 +1834,7 @@ class _Yunque extends StatelessWidget {
 /// La palanca y las diez recetas, con lo que piden y lo que sale. Devuelve lo elegido; sin receta, es la palanca.
 Future<({Receta? receta})?> _abreForja(BuildContext context, Arena a, int b, String nombre, bool mia) {
   final hay = a.recetas(b).toSet(), l = a.materiales[b];
-  final tira = l.length >= Arena.precioMaquina;
+  final maquina = a.hay(Parte.maquina), tira = l.length >= Arena.precioMaquina;
   return showModalBottomSheet<({Receta? receta})>(
     context: context,
     isScrollControlled: true,
@@ -1835,7 +1847,7 @@ Future<({Receta? receta})?> _abreForja(BuildContext context, Arena a, int b, Str
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Text(mia ? 'La forja' : 'La forja de $nombre', style: tx(26, color: oro)),
-          Text(l.isEmpty ? 'Con tres materiales se forja una pieza o se tira de la máquina. Aún no hay ninguno.' : 'Caben cuatro materiales; el quinto echa al más antiguo.', style: tx(16)),
+          Text(l.isEmpty ? 'Con tres materiales se forja una pieza${maquina ? ' o se tira de la máquina' : ''}. Aún no hay ninguno.' : 'Caben cuatro materiales; el quinto echa al más antiguo.', style: tx(16)),
           const SizedBox(height: 10),
           for (final m in Resto.values)
             Padding(
@@ -1843,7 +1855,7 @@ Future<({Receta? receta})?> _abreForja(BuildContext context, Arena a, int b, Str
               child: Row(children: [Dibujo(m.name, 24), const SizedBox(width: 6), Text('${l.where((i) => i == m.index).length}  ', style: tx(18, color: oro)), Expanded(child: Text('${m.nombre}: ${m.texto.toLowerCase()}', style: tx(15)))]),
             ),
           const SizedBox(height: 8),
-          Semantics(
+          if (maquina) Semantics(
             button: true,
             enabled: mia && tira,
             child: GestureDetector(

@@ -62,15 +62,15 @@ void main(List<String> x) {
         if (n > 0) stdout.writeln('${dificultades[nivel]}: $n asaltos, completos ${(100 * gana[8] / n).round()} %, turnos por asalto ${turnos ~/ n}. Por tablero: ${[for (var i = 0; i < 9; i++) llega[i] == 0 ? '-' : '${(100 * gana[i] / llega[i]).round()}'].join(' ')}. Poderes por tablero ${(poderes / llega.reduce((a, b) => a + b)).toStringAsFixed(1)}. Retos: ${[for (final MapEntry(key: r, value: v) in retos.entries) '${r.name} ${v[0] == 0 ? '-' : (100 * v[1] / v[0]).round()}'].join(', ')}');
       }
     case 'grande':
-      // El tablero de ocho por ocho contra tres maneras de jugar. El tercer número elige una; el cuarto, cuántas cosas hay.
-      final quien = x.length > 3 ? int.parse(x[3]) : 0, partes = Parte.grande(x.length > 4 ? int.parse(x[4]) : 99), fijo = x.length > 5 ? double.parse(x[5]) : null;
+      // El tablero de ocho por ocho contra tres maneras de jugar. El tercer número elige una; el cuarto, cuántas cosas hay a la vez. Sin él, o con un guion, cada partida con su batalla. El quinto fija el nivel.
+      final quien = x.length > 3 ? int.parse(x[3]) : 0, partes = Parte.grande(x.length > 4 ? int.tryParse(x[4]) ?? 99 : 99), fijo = x.length > 5 ? double.parse(x[5]) : null;
       final g = List.filled(25, 0), n = List.filled(25, 0), niveles = List.filled(25, 0.0);
       final leyes = <String, List<int>>{};
       var turnos = 0, partidas = 0, muros = 0, tarde = 0, tope = 0;
       while (queda(1)) {
         var tino = fijo ?? 1.0;
         for (var k = 0; k < (fijo == null ? 25 : 1) && queda(1); k++) {
-          final p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30), partes: partes);
+          final p = Partida.grande(personas: 1, tino: tino, semilla: z.nextInt(1 << 30), partes: x.length > 4 && x[4] != '-' ? partes : Batalla.values[partidas % 5].partes(99));
           while (p.arena.ganador == null) {
             final a = p.arena, r = Stopwatch()..start(), m = piensa(a, a.turno == 0 ? gente[quien].$2 : p.cabeza, z);
             if (a.turno == 1) tope = max(tope, r.elapsedMilliseconds);

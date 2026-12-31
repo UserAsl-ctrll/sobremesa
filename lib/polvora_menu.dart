@@ -66,7 +66,55 @@ class TropasPantalla extends StatelessWidget {
     );
   }
 }
-int _partesGrande(Memoria m) => Parte.grande(m.numero('polvora_grandes', 0));
+
+// La batalla: qué tiene de especial la próxima partida. Sale una distinta cada vez, o la que se elija.
+
+Batalla? batallaFija(Memoria m) => switch (m.numero('polvora_batalla', 0)) { 0 => null, final n => Batalla.values.elementAtOrNull(n - 1) };
+Batalla batallaDe(Memoria m) => batallaFija(m) ?? Batalla.toca(m.numero('polvora_grandes', 0));
+int _partesGrande(Memoria m) => batallaDe(m).partes(m.numero('polvora_grandes', 0));
+const _dibujoBatalla = {Batalla.polvorin: 'barril', Batalla.guerra: 'guerra_aereo', Batalla.animas: 'relicario', Batalla.fragua: 'yunque', Batalla.ley: 'redondo', Batalla.feria: 'ficha'};
+
+/// Elegir la batalla. Al tocar una se queda puesta y se vuelve.
+class BatallasPantalla extends StatelessWidget {
+  const BatallasPantalla({super.key, required this.memoria});
+  final Memoria memoria;
+  @override
+  Widget build(BuildContext context) {
+    final fija = batallaFija(memoria);
+    Widget una(String clave, int n, String dibujo, String t, String que) => Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Semantics(
+            button: true,
+            selected: n == (fija?.index ?? -1) + 1,
+            child: GestureDetector(
+              key: ValueKey('batalla_$clave'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                golpe('palanca');
+                memoria.ponNumero('polvora_batalla', n);
+                Navigator.pop(context);
+              },
+              child: _Caja(
+                borde: n == (fija?.index ?? -1) + 1 ? oro : borde,
+                child: Row(children: [
+                  Dibujo(dibujo, 44),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: tx(22, color: oro)), Text(que, style: tx(17))])),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return _Marco(
+      titulo: 'La batalla',
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
+        Text('Cada partida trae una sola cosa especial.', textAlign: TextAlign.center, style: tx(17)),
+        una('toca', 0, 'cartas', 'La que toque', 'Una distinta cada partida.'),
+        for (final x in Batalla.abiertas(memoria.numero('polvora_grandes', 0))) una(x.name, x.index + 1, _dibujoBatalla[x]!, x.nombre, '${x.texto}.'),
+      ]),
+    );
+  }
+}
 
 /// Para quien viene del ajedrez: ni dados, ni cartas de racha, ni ejércitos distintos.
 const sinSuerteTexto = 'Nada sale al azar: el tablero es igual para los dos, y lo que pasa depende de lo que juguéis.';
@@ -78,11 +126,14 @@ int rachaDe(Memoria m) => m.numero('polvora_racha', 0);
 List<Cartucho> cartasDe(Memoria m) => Partida.desmascara(m.numero('polvora_cartas', 0));
 List<Cartucho> suyasDe(Memoria m) => Partida.desmascara(m.numero('polvora_suyas', 0));
 
+/// Más cartas por bando y ya no se sabe por qué pasa lo que pasa.
+const maxTratos = 3;
+
 /// Los tratos que quedan por elegir: uno por victoria, y dos si valía doble.
 bool tocaCarta(Memoria m) => m.numero('polvora_elige', 0) > 0;
 
 /// Los que tocan. Salen de lo que se lleva jugado, así que salir y volver a entrar no los cambia.
-List<Trato> tratosDe(Memoria m) => tratos(Random(m.numero('polvora_grandes', 0) * 7919 + m.numero('polvora_cartas', 0)), [...cartasDe(m), if (hayTropas(m)) ...tropaDe(m).cartas], suyasDe(m), _partesGrande(m));
+List<Trato> tratosDe(Memoria m) => tratos(Random(m.numero('polvora_grandes', 0) * 7919 + m.numero('polvora_cartas', 0)), [...cartasDe(m), if (hayTropas(m)) ...tropaDe(m).cartas], suyasDe(m), Batalla.comunes(m.numero('polvora_grandes', 0)));
 
 void _apuntaRacha(Memoria m, Partida p) {
   // Quien se retira de un órdago no suma, pero conserva lo que llevaba.
@@ -94,7 +145,7 @@ void _apuntaRacha(Memoria m, Partida p) {
     m.ponNumero('polvora_cartas', 0);
     m.ponNumero('polvora_suyas', 0);
   }
-  m.ponNumero('polvora_elige', gana ? min(p.enJuego, maxCartuchos - cartasDe(m).length) : 0);
+  m.ponNumero('polvora_elige', gana ? max(0, min(p.enJuego, maxTratos - cartasDe(m).length)) : 0);
 }
 
 /// La siguiente contra el móvil. Si hay trato que elegir, primero eso; si se echa atrás, nada.
@@ -326,7 +377,7 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
               if (sinSuerte(m))
                 Text('$sinSuerteTexto Vale desde la próxima partida.', style: tx(17))
               else if (todo)
-                Text('Ya lo tienes todo abierto.', style: tx(17))
+                Text('Tienes todas las batallas abiertas.', style: tx(17))
               else ...[
                 Text('Cada partida estrena una cosa.', style: tx(17)),
                 const SizedBox(height: 12),
@@ -382,10 +433,22 @@ class _PolvoraPantallaState extends State<PolvoraPantalla> {
             const SizedBox(height: 2),
             Text(v + d == 0 ? 'Ajedrez con barreras, armas y sorpresas.' : 'Llevas $v ${v == 1 ? 'ganada' : 'ganadas'} y $d ${d == 1 ? 'perdida' : 'perdidas'}.', textAlign: TextAlign.center, style: tx(17)),
             if (rachaDe(m) case final n when n > 0 && !sinSuerte(m)) Text('Racha de $n. Tu mejor: ${m.numero('polvora_racha_mejor', 0)}.', textAlign: TextAlign.center, style: tx(17, color: oro)),
-            if (nuevo != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Dibujo(_dibujoParte[nuevo]!, 24), const SizedBox(width: 8), Flexible(child: Text('Hoy estrenas: ${nuevo.nombre.toLowerCase()}', style: tx(17, color: cian)))]),
+            if (!sigue && !sinSuerte(m))
+              Semantics(
+                button: true,
+                child: GestureDetector(
+                  key: const ValueKey('batalla'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _va(BatallasPantalla(memoria: m)),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Dibujo(_dibujoBatalla[batallaDe(m)]!, 26),
+                      const SizedBox(width: 8),
+                      Flexible(child: Text(nuevo != null && batallaDe(m).trae.contains(nuevo) ? 'Hoy estrenas: ${batallaDe(m).nombre}' : 'Batalla: ${batallaDe(m).nombre}', style: tx(18, color: cian))),
+                    ]),
+                  ),
+                ),
               ),
             const SizedBox(height: 14),
             BotonNoche(sigue ? 'Seguir la partida' : 'Jugar', _contraMovil, key: const ValueKey('grande'), alto: 58, letra: 24),

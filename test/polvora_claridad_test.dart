@@ -24,18 +24,18 @@ void main() {
   });
 
   testWidgets('una carta de guerra que deja al rey a tiro avisa antes', (t) async {
-    // El peón rival tapa a su propia torre: quitarlo de en medio con el dron abre la columna del rey.
+    // La torre apunta al rey. Marcarla con el dron no basta: cae tarde.
     final partes = Parte.junta(const [Parte.rey, Parte.arsenal]);
-    final a = Arena.dibujada(['t......r', '........', '........', 'p.......', '........', '........', '........', 'R......T'], partes: partes)..mano[0].add(Ataque.dron.index);
+    final a = Arena.dibujada(['t......r', '........', '........', '........', '........', '........', '........', 'R......T'], partes: partes)..mano[0].add(Ataque.dron.index);
     final p = Partida.grande(personas: 1, semilla: 1, partes: partes)..arena = a;
-    expect(a.jaque(0), isFalse);
+    expect(a.jaque(0), isTrue);
     await pon(t, (m) => MaterialApp(home: PolvoraJuego(partida: p, memoria: m, clave: 'x')));
     await toca(t, 'arsenal0');
     await toca(t, 'carta_dron');
-    await toca(t, 'c24');
+    await toca(t, 'c0');
     expect(p.arena.hechas, 0);
     expect(find.textContaining('Así te comen el rey'), findsOneWidget);
-    await toca(t, 'c24');
+    await toca(t, 'c0');
     expect(p.arena.hechas, greaterThan(0));
   });
 

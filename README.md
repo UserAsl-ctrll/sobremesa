@@ -7,7 +7,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 | Juego | En una frase | Jugadores |
 |---|---|---|
-| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando, y las armas, los poderes y las almas se estrenan de una en una, partida a partida. El móvil se ajusta a quien juega. También se puede jugar a medias con la máquina contra un rival más fuerte: ella calcula y tú decides. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, un rey solo con escopeta contra nueve escuadras (La recortada), acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, La recortada, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
+| **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando. Contra el móvil, cada partida es una batalla con una sola cosa especial: barriles, cartas de guerra, almas y poderes, forja o una ley. Nada cae sin marcarse antes, y el móvil dice qué ha hecho y para qué. Se ajusta a quien juega. También se puede jugar a medias con la máquina contra un rival más fuerte: ella calcula y tú decides. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, un rey solo con escopeta contra nueve escuadras (La recortada), acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, La recortada, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
 
 ## Dónde se cambia cada cosa
 
@@ -24,6 +24,8 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Historia, personajes, combates y premios de la aventura de Pólvora | `lib/polvora_cuento.dart`: listas de textos y datos. Un combate nuevo es una `Opcion` más |
 | Qué se estrena en cada combate, cicatrices, niveles, y cuánto se adapta la app a quien juega (`tino`) | `lib/polvora_viaje.dart`, y después `dart run herramientas/polvora_aventura.dart novato` (o `normal`, `experto`) |
 | Qué entra en un duelo «Sencillo» y qué en uno «Con todo», y en qué orden se estrenan las cosas en el 8 × 8 (`estrenos`) | `Parte` en `lib/polvora_reglas.dart` |
+| Las batallas contra el móvil: qué trae cada una y cuál toca (`Batalla`), y los planes con los que juega (`Estilo`) | `lib/polvora_reglas.dart`; después, `dart run herramientas/sentido.dart 11`. Lo que dice que ha hecho, `porQue` en `lib/polvora_centauro_reglas.dart` |
+| Cuántas cartas de racha caben (`maxTratos`) | `lib/polvora_menu.dart` |
 | Tablero de 8 × 8: cuántas barreras (`cuantosMuros`), cuándo dan las doce (`doce`) y cuánto sube o baja el nivel (`Partida.ajusta`) | `lib/polvora_reglas.dart`; después, `dart run herramientas/polvora.dart grande 40` |
 | El arsenal del 8 × 8: cartas de guerra (`Ataque`: texto y precio), monedas de salida, cada cuántas jugadas hay puja (`cadaPuja`) y cuánto dura la nube (`dura`) | `lib/polvora_arsenal.dart`, y después `dart run herramientas/polvora.dart centauro 60 1 5 0 25   # a medias con la máquina: nivel del rival (0 a 11), quién juega (0 a 2) y cuántas preguntas
 dart run herramientas/polvora.dart arsenal 40`. La hoja y el botón, `lib/polvora_cartas.dart`; cómo entra cada una en escena, `_despliega` en `lib/polvora_escena.dart` |
@@ -165,6 +167,7 @@ dart run herramientas/polvora.dart misiones 60 1 1         # cuánto se gana en 
 dart run herramientas/polvora.dart elige 170 1 0           # busca los tableros de una misión (0 bomba, 1 fuga, 2 plaza)
 dart run herramientas/polvora.dart cartas                  # cuánto ayuda cada cartucho de Pólvora
 dart run herramientas/polvora.dart grande 40              # 8 × 8: cuánto gana cada tipo de jugador y en qué nivel se queda
+dart run herramientas/sentido.dart 11 12                 # si lo que pasa tiene sentido: de qué se muere, cuánto cae sin aviso y cuántos turnos son ajedrez (el primero, el nivel)
 dart run herramientas/polvora.dart arsenal 40 1 5        # cartas de guerra: cuántas se usan, qué material mueven y cuánto gana quien las usa (el último, el nivel)
 dart run herramientas/polvora.dart profundidad             # opciones por turno, remontadas y recetas que se usan
 dart run herramientas/polvora.dart azar                    # cuánto manda la suerte: leyes, armas, premios y partidas repetidas

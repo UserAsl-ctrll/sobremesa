@@ -480,28 +480,13 @@ void main() {
       expect(h.jugadas, [pasar]);
       expect(h.ganador, isNull);
     });
-    test('las barreras cortan el paso, se rompen y salen en espejo', () {
+    test('las barreras cortan el paso y se rompen', () {
       final a = dibuja(['....r', '..p..', '.....', '..T..', '.....'])..tab[12] = barrera;
       expect(van(a, 17), isNot(contains(7)));
       expect(a.jugadas, contains((17, 12)));
       final b = a.juega((17, 12));
       expect([b.tab[12], tipoDe(b.tab[17]), b.turno, b.bajas[0], b.mecha], [0, 4, 1, 0, a.mecha - 1]);
       expect([a.cuantas(0), a.cuantas(1)], [1, 2]);
-      var vistas = 0;
-      for (var z = 1; z < 90; z++) {
-        final p = Partida.duelo(personas: 2, semilla: z)..listo()..listo();
-        var x = p.arena;
-        for (var n = 0; n < 14 && x.ganador == null; n++) {
-          final ev = <Evento>[];
-          x = x.juega(piensa(x, cabezas[0], Random(n)), ev);
-          final l = [for (final e in ev) if (e.$1 == Suceso.barrera && e.$4 != 0) e.$2];
-          if (l.isEmpty) continue;
-          vistas++;
-          expect(l.length, 2);
-          expect(l[0] + l[1], x.tab.length - 1);
-        }
-      }
-      expect(vistas, greaterThan(5));
     });
     test('matar hace evolucionar: alma, forzudo y leyenda', () {
       var a = dibuja(['p.p.r', '.....', 'p...p', '.....', 'T....']);
