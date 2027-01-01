@@ -8,11 +8,18 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sobremesa/bancales.dart' show BancalesJuego, BancalesPantalla, Modo;
+import 'package:sobremesa/bancales.dart' as ban show Partida;
+import 'package:sobremesa/bancales_escuela.dart';
+import 'package:sobremesa/bancales_reglas.dart' as go;
+import 'package:sobremesa/bancales_reglas.dart' show Carta, Naipe;
+import 'package:sobremesa/bancales_subida.dart' show subida, tablero;
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_cadena_reglas.dart';
 import 'package:sobremesa/polvora_mazmorra_reglas.dart';
 import 'package:sobremesa/polvora_recortada_reglas.dart' hide Pieza;
 import 'package:sobremesa/polvora_red.dart';
+import 'package:sobremesa/portada.dart';
 import 'package:sobremesa/polvora_misiones_reglas.dart';
 import 'package:sobremesa/polvora_reglas.dart';
 import 'package:sobremesa/polvora_viaje.dart';
@@ -48,6 +55,76 @@ void main() {
     Future<void> foto(WidgetTester t, String x) => retrata(t, '$x$n');
 
     group('$tam x$letra', () {
+      testWidgets('portada y bancales', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        BancalesJuego.quieto = true;
+        await pon(t, (m) => _app(Portada(memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'portada');
+        await toca(t, 'juego_bancales');
+        await foto(t, 'b_menu');
+        await toca(t, 'sube');
+        await foto(t, 'b_leccion');
+        for (final l in lecciones) {
+          if (l.carta != null) {
+            await foto(t, 'b_leccion_carta');
+            await toca(t, 'carta0');
+          }
+          await toca(t, 'b${l.buenas.first}');
+          if (l.titulo.contains('terreno')) await foto(t, 'b_leccion_hecha');
+          await toca(t, 'siguiente');
+        }
+        await foto(t, 'b_vado');
+        await toca(t, 'b12');
+        await foto(t, 'b_vado_pone');
+        await toca(t, 'haz');
+        await t.tap(find.byTooltip('Cómo se juega'));
+        await t.pumpAndSettle();
+        await foto(t, 'b_ayuda');
+        // Con premio por elegir, y después en la cumbre con cuatro cartas.
+        final m = await pon(t, (m) => _app(BancalesPantalla(memoria: m..ponNumero('bancales_escuela', 1)..ponNumero('bancales_paso', 4)..ponNumero('bancales_premio', 5)..guarda('bancales', null)..guarda('bancales_mano', '0,4'))), tam: tam, letra: letra);
+        await foto(t, 'b_menu_cartas');
+        await toca(t, 'sube');
+        await toca(t, 'premio0');
+        await foto(t, 'b_premio');
+        await toca(t, 'me_lo_llevo');
+        await foto(t, 'b_robledal');
+        final z = Random(3), alta = tablero(subida.last, [const Naipe(Carta.alzar), const Naipe(Carta.niebla), const Naipe(Carta.viento, true), const Naipe(Carta.doble)], 4);
+        for (var k = 0; k < 44; k++) {
+          alta.juega(go.Cabeza(alta, 60, z).piensa().jugada);
+        }
+        if (alta.jugada) alta.juega(go.Cabeza(alta, 60, z).piensa().jugada);
+        if (alta.turno == 1) alta.juega(go.Cabeza(alta, 60, z).piensa().jugada);
+        alta
+          ..agua = [9, 6]
+          ..manos[0].clear()
+          ..manos[0].addAll(const [Naipe(Carta.alzar), Naipe(Carta.niebla), Naipe(Carta.viento, true), Naipe(Carta.doble)]);
+        await pon(t, (m) => _app(BancalesJuego(partida: ban.Partida(Modo.subida, alta, paso: 7), memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'b_cumbre');
+        await toca(t, 'carta0');
+        await toca(t, 'b27');
+        await foto(t, 'b_cumbre_alza');
+        await toca(t, 'sus_cartas');
+        await foto(t, 'b_sus_cartas');
+        await toca(t, 'entendido');
+        await t.tap(find.byTooltip('De quién es cada casilla'));
+        await t.pumpAndSettle();
+        await foto(t, 'b_mapa');
+        // El final, con sus cuentas.
+        final fin = alta.copia();
+        while (!fin.acabada) {
+          fin.juega(go.Cabeza(fin, 60, z).piensa().jugada);
+        }
+        await pon(t, (m) => _app(BancalesJuego(partida: ban.Partida(Modo.subida, fin, paso: 4), memoria: m)), tam: tam, letra: letra);
+        await foto(t, 'b_fin');
+        await pon(t, (x) => _app(BancalesPantalla(memoria: m)), tam: tam, letra: letra);
+        await toca(t, 'duo');
+        await foto(t, 'b_tamanos');
+        await toca(t, 'lado7');
+        await toca(t, 'b24');
+        await toca(t, 'haz');
+        await foto(t, 'b_duo');
+      });
+
       testWidgets('pólvora', (t) async {
         final v = Viaje(semilla: 5)
           ..marcas.add('prologo')

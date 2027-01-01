@@ -1,6 +1,6 @@
 # Sobremesa
 
-Pólvora, un ajedrez a cuchillo, en una app Flutter para Android e iOS. Sin cuentas y sin anuncios. Los duelos, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
+Pólvora, un ajedrez a cuchillo, y Bancales, un go en una montaña que se mueve, en una app Flutter para Android e iOS. Sin cuentas y sin anuncios. Los duelos, por internet con invitación, por Bluetooth o por la wifi; solo los de internet usan un servidor, que pasa los mensajes y no guarda la partida.
 La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 
 ![Pantallas](docs/pantallas.png)
@@ -8,13 +8,20 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando. Contra el móvil, cada partida es una batalla con una sola cosa especial: barriles, cartas de guerra, almas y poderes, forja o una ley. Nada cae sin marcarse antes, y el móvil dice qué ha hecho y para qué. Se ajusta a quien juega. Con otra persona es igual: una batalla distinta cada vez, y los poderes también se marcan un turno antes. En el tablero pequeño también, sin cartas de guerra y a dos rondas. Las partidas cortas contra el móvil van igual: en el asalto, cada tablero es una batalla y cada jefe añade lo suyo. También se puede jugar a medias con la máquina contra un rival más fuerte: ella calcula y tú decides. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, un rey solo con escopeta contra nueve escuadras (La recortada), acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, La recortada, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
+| **Bancales** | Go de verdad en un tablero con tres alturas: lo alto vale más, y un desnivel de dos corta el aire. Ocho cartas que mueven la montaña, pagadas con el agua de las capturas y los manantiales. Ocho pasos hasta la cumbre, con una carta o una mejora en cada uno | 1 contra el móvil, o 2 en el mismo |
 
 ## Dónde se cambia cada cosa
 
 | Quiero cambiar… | Archivo |
 |---|---|
 | Reglas de un juego | `lib/*_reglas.dart` (Dart puro, sin pantallas) |
-| La pantalla de un juego | `lib/polvora.dart` |
+| La pantalla de un juego | `lib/polvora.dart`, `lib/bancales.dart` |
+| La portada, con un cartel por juego | `lib/portada.dart` |
+| Bancales: cartas (`Carta`: texto y precio), agua, puntos, y cómo piensa el rival (`Cabeza`) | `lib/bancales_reglas.dart`, y después `test/bancales_test.dart` y la medición de abajo |
+| Bancales: los ocho pasos (`subida`: tablero, lo que piensa el rival, sus cartas, ventaja y texto) y los premios (`ofertas`) | `lib/bancales_subida.dart` |
+| Bancales: las seis lecciones | `lib/bancales_escuela.dart`. La prueba comprueba que cada una se resuelve |
+| Bancales: colores, letra, tablero y dibujos de las cartas | `lib/bancales_dibujo.dart` |
+| Bancales: menú, premios y niveles | `lib/bancales_menu.dart`. Los sonidos, `python3 herramientas/sonidos_bancales.py` |
 | El logo: icono de la app, pantalla de arranque y menú | `SIGNOS` y los colores en `herramientas/icono.py`, y después `python3 herramientas/icono.py`. Deja en `docs/logo/` el vectorial y los transparentes, para fondo oscuro (`claro.png`) y claro (`oscuro.png`) |
 | Qué hay en una partida «Sin suerte» | `Parte.sinSuerte`, en `lib/polvora_reglas.dart`. `test/polvora_sin_suerte_test.dart` juega 60 partidas y falla si se tira un solo dado |
 | Lo que explica el juego: las lecciones (`_lecciones`), cada regla de «Cómo se juega» (`_temas`) y el consejo en plena partida (`consejos`) | `lib/polvora_guia.dart`. `test/polvora_guia_test.dart` resuelve solo todas las lecciones y falla si alguna no tiene salida |
@@ -52,7 +59,21 @@ dart run herramientas/polvora.dart arsenal 40`. La hoja y el botón, `lib/polvor
 | Rivales del tablero grande: nombre, plan y frases | `Adversario`, en `lib/polvora_reglas.dart`. Su cara, `rival_…` en `iconos` (`lib/polvora_sprites.dart`). Lo que recuerdan, `recuerdoDe`, `rencorDe` y `saludoDe` en `lib/polvora_menu.dart`; cómo cazan la pieza que los tumbó, `acosa`. Medirlo: `dart run herramientas/polvora.dart rencor 60 1 2` |
 | El vídeo del mejor golpe | `clipDe`, en `lib/polvora_clip.dart`: vuelve a representar el golpe y lo guarda como GIF (`lib/gif.dart`). La representación es la misma del juego: lo que cambie en `lib/polvora_escena.dart` sale también en el vídeo |
 
-Para añadir otro juego: sus reglas, su pantalla, una portada donde elegir (`home`, en `lib/main.dart`) y su recorrido en `test/recorrido_test.dart`.
+Para añadir otro juego: sus reglas, su pantalla, su cartel en `lib/portada.dart` y su recorrido en `test/recorrido_test.dart`.
+
+### Cómo está medido Bancales
+
+`dart compile exe herramientas/bancales.dart -o /tmp/b`, y después `/tmp/b subida 50 3 50`: un jugador automático sube la montaña y se ve qué parte gana en cada paso. El segundo 50 es lo que piensa: 15 es alguien que empieza, 50 alguien que se defiende y 200 alguien que juega bien. Con `cartas` se ve cuánto ayuda cada carta sola, y con `niveles`, cuánto separa un nivel de otro.
+
+Última medición, en tanto por ciento de partidas ganadas (los dos últimos pasos, con solo dos a cinco partidas, son orientativos):
+
+| Juega | El vado | La acequia | El molino | La cantera | El robledal | La ermita | El collado | La cumbre |
+|---|---|---|---|---|---|---|---|---|
+| Empieza | 61 | 56 | 56 | 48 | 22 | 31 | 0 | 0 |
+| Se defiende | 78 | 71 | 76 | 56 | 37 | 35 | 40 | 33 |
+| Juega bien | 94 | 89 | 93 | 76 | 72 | 85 | 40 | 0 |
+
+Cada derrota seguida baja un 40 % lo que piensa el rival, así que nadie se queda atascado en un paso. Las medidas de arriba son sin esa rebaja.
 
 ### De dónde sale la profundidad de Pólvora
 

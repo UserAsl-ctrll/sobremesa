@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'memoria.dart';
-import 'polvora.dart';
+import 'portada.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +21,6 @@ class App extends StatelessWidget {
         theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Inter', scaffoldBackgroundColor: const Color(0xFF141414)),
         // La hora y la batería, en claro.
         builder: (_, w) => AnnotatedRegion(value: SystemUiOverlayStyle.light, child: w!),
-        home: PolvoraPantalla(memoria: memoria),
+        home: Portada(memoria: memoria),
       );
 }

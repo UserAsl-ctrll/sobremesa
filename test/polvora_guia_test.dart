@@ -4,9 +4,11 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sobremesa/bancales.dart' show BancalesPantalla;
 import 'package:sobremesa/main.dart';
 import 'package:sobremesa/polvora.dart';
 import 'package:sobremesa/polvora_reglas.dart';
+import 'package:sobremesa/portada.dart';
 
 import 'ayuda.dart';
 
@@ -22,11 +24,16 @@ void main() {
   Widget app(Widget w) => MaterialApp(key: UniqueKey(), home: w);
   Partida con(List<String> f, {int hechas = 4}) => Partida.grande(personas: 1, semilla: 1, partes: Parte.grande(0))..arena = (Arena.dibujada(f, partes: Parte.grande(0))..hechas = hechas);
 
-  testWidgets('la app se abre en el juego y no toca lo guardado de los que ya no están', (t) async {
+  testWidgets('la app se abre en la portada, lleva a cada juego y no toca lo guardado de los que ya no están', (t) async {
     SharedPreferences.setMockInitialValues({'dique:a_medias': 'mi ciudad'});
     await pon(t, App.new);
-    expect(find.byType(PolvoraPantalla), findsOneWidget);
-    expect(find.byTooltip('Volver'), findsNothing);
+    for (final (k, x) in [('polvora', PolvoraPantalla), ('bancales', BancalesPantalla)]) {
+      await toca(t, 'juego_$k');
+      expect(find.byType(x), findsOneWidget);
+      await t.tap(find.byTooltip('Volver'));
+      await t.pumpAndSettle();
+      expect(find.byType(Portada), findsOneWidget);
+    }
     expect((await SharedPreferences.getInstance()).getString('dique:a_medias'), 'mi ciudad');
   });
 
