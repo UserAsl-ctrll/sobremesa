@@ -162,9 +162,9 @@ Las reglas siguen en el móvil de quien abre, igual que por la wifi. La sala se 
 
 ```sh
 cd servidor && npx wrangler dev                                                # en este ordenador
-SALAS=ws://localhost:8787 flutter test test/polvora_lejos_test.dart            # las pruebas, contra él
+SALAS=ws://localhost:8787 flutter test test/polvora_lejos_test.dart test/bancales_lejos_test.dart  # las pruebas, contra él
 cd servidor && npx wrangler deploy                                             # publicarlo
-flutter build apk --dart-define=SALAS=wss://polvora-salas.TU-CUENTA.workers.dev   # la app, con su dirección
+flutter build apk --dart-define=SALAS=wss://sobremesa-salas.TU-CUENTA.workers.dev   # la app, con su dirección
 ```
 
 Sin `SALAS`, la app no enseña «Por internet».

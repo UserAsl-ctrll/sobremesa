@@ -1,4 +1,4 @@
-// El servidor de salas de Pólvora: junta a dos móviles y pasa lo que dice uno al otro. No mira ni guarda la partida.
+// El servidor de salas de Sobremesa, para cualquier juego: junta a dos móviles y pasa lo que dice uno al otro. No mira ni guarda la partida.
 //
 // wss://…/sala/CODIGO?llave=…  abre la sala, o vuelve a ella. Contesta 'abierta' u 'ocupada'.
 // wss://…/sala/CODIGO          entra en ella. Contesta '+', 'llena', 'ausente' (quien abrió volverá) o 'nadie'.
@@ -10,7 +10,7 @@ const HORAS = 3, LARGO = 60000;
 export default {
   async fetch(pide, env) {
     const m = new URL(pide.url).pathname.match(/^\/sala\/([BCDFGHJKLMNPQRSTVWXZ]{6})$/);
-    if (!m) return new Response('Pólvora', { status: 404 });
+    if (!m) return new Response('Sobremesa', { status: 404 });
     if (pide.headers.get('Upgrade') !== 'websocket') return new Response('Esto es para la app.', { status: 426 });
     const { success } = await env.FRENO.limit({ key: pide.headers.get('CF-Connecting-IP') ?? 'nadie' });
     if (!success) return new Response('Demasiadas llamadas.', { status: 429 });

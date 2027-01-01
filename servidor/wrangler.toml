@@ -1,5 +1,5 @@
 # Se publica con: cd servidor && npx wrangler deploy
-name = "polvora-salas"
+name = "sobremesa-salas"
 main = "sala.js"
 compatibility_date = "2026-06-01"
 

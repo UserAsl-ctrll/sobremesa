@@ -72,12 +72,12 @@ class Radio {
   final conectados = <Central, AireEntra>{};
 }
 
-class _Alguien implements Central, Peripheral {
-  _Alguien(int n) : uuid = UUID.short(n);
+class Alguien implements Central, Peripheral {
+  Alguien(int n) : uuid = UUID.short(n);
   @override
   final UUID uuid;
   @override
-  bool operator ==(Object other) => other is _Alguien && other.uuid == uuid;
+  bool operator ==(Object other) => other is Alguien && other.uuid == uuid;
   @override
   int get hashCode => uuid.hashCode;
 }
@@ -128,7 +128,7 @@ class AireAbre with _Aire implements PeripheralManager {
     await Future<void>.delayed(Duration.zero);
     final e = r.conectados[central];
     if (e == null) throw StateError('se ha ido');
-    e.oye.add(GATTCharacteristicNotifiedEventArgs(_Alguien(1), characteristic, value));
+    e.oye.add(GATTCharacteristicNotifiedEventArgs(Alguien(1), characteristic, value));
   }
 
   @override
@@ -150,7 +150,7 @@ class AireEntra with _Aire implements CentralManager {
   @override
   Stream<PeripheralConnectionStateChangedEventArgs> get connectionStateChanged => conecta.stream;
   @override
-  Future<void> startDiscovery({List<UUID>? serviceUUIDs}) async => _t = Timer.periodic(const Duration(milliseconds: 20), (_) => r.anuncia == null ? null : ve.add(DiscoveredEventArgs(_Alguien(1), -40, Advertisement(serviceUUIDs: serviceUUIDs!))));
+  Future<void> startDiscovery({List<UUID>? serviceUUIDs}) async => _t = Timer.periodic(const Duration(milliseconds: 20), (_) => r.anuncia == null ? null : ve.add(DiscoveredEventArgs(Alguien(1), -40, Advertisement(serviceUUIDs: serviceUUIDs!))));
   @override
   Future<void> stopDiscovery() async => _t?.cancel();
   @override
@@ -179,7 +179,7 @@ class AireEntra with _Aire implements CentralManager {
   /// Se pierde la conexión y los dos lados lo notan.
   void corta() {
     if (r.conectados.remove(yo) == null) return;
-    conecta.add(PeripheralConnectionStateChangedEventArgs(_Alguien(1), ConnectionState.disconnected));
+    conecta.add(PeripheralConnectionStateChangedEventArgs(Alguien(1), ConnectionState.disconnected));
     _con!.conecta.add(CentralConnectionStateChangedEventArgs(yo, ConnectionState.disconnected));
   }
 
@@ -295,7 +295,7 @@ void main() {
   group('por Bluetooth', () {
     test('un duelo entero en trozos cortos: la primera conexión falla, se corta, se vuelve y se repite', () async {
       final r = Radio()..fallan = 1;
-      final b0 = AireEntra(r, _Alguien(2));
+      final b0 = AireEntra(r, Alguien(2));
       cercaAbre = AireAbre(r);
       cercaEntra = b0;
       final a = DueloAbierto(gente(0), semilla: 3);
@@ -313,7 +313,7 @@ void main() {
     test('con el Bluetooth apagado se dice qué hacer', () async {
       final r = Radio()..encendida = false;
       cercaAbre = AireAbre(r);
-      cercaEntra = AireEntra(r, _Alguien(2));
+      cercaEntra = AireEntra(r, Alguien(2));
       final a = DueloAbierto(gente(0));
       addTearDown(a.dispose);
       final apagado = throwsA(isA<NoSePuede>().having((x) => x.por, 'por', contains('Enciende el Bluetooth')));
