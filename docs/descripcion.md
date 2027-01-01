@@ -17,7 +17,7 @@ Ajedrez a cuchillo, en un tablero de los de siempre. Juegas contra el móvil, qu
 Lleva cada pieza con el dedo y nota cada golpe en la mano. ¿Perdiste? El juego busca la jugada en la que se torció, te enseña la que había y te deja volver a ese turno. Lo que decides vuelve: a quien dejas ir a casa vendrá a ayudarte, y a quien haces pagar, a vengarse. Hay dieciséis hallazgos que nadie te va a explicar, cuatro papeles perdidos y un tercer final. Y la segunda vuelta no es la misma: una ley distinta en cada combate.
 
 BANCALES
-El go, en una montaña que se mueve. Rodea terreno, captura lo que se quede sin aire y quédate con lo alto, que vale más. Con el agua que ganas juegas cartas: levanta una ladera, húndela, echa la niebla o empuja una piedra con el viento. Ocho tableros hasta la cumbre, y en el camino eliges qué carta te llevas. También para dos en el mismo móvil.
+El go, en una montaña que se mueve. Rodea terreno, captura lo que se quede sin aire y quédate con lo alto, que vale más. Con el agua que ganas juegas cartas: levanta una ladera, húndela, echa la niebla o empuja una piedra con el viento. Ocho tableros hasta la cumbre, y en el camino eliges qué carta te llevas. También para dos, en el mismo móvil o cada cual en el suyo.
 
 - ¿No sabes qué es el go? Seis jugadas y ya estás jugando
 - ¿No sabes ajedrez? Te enseña desde cero, en ocho jugadas y sin perder

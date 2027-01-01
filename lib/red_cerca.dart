@@ -10,8 +10,10 @@ import 'package:flutter/foundation.dart';
 
 import 'red.dart';
 
-/// Propios de este juego: nadie más anuncia estos números.
-final servicioCerca = UUID.fromString('7d1f0c52-9a4e-4b0d-8f3b-5e2c61a4d901'), _hiloCerca = UUID.fromString('7d1f0c52-9a4e-4b0d-8f3b-5e2c61a4d902');
+/// El número que anuncia cada juego: así nadie entra por error en la partida de otro. Un juego nuevo, una línea más.
+final _servicios = {'polvora': UUID.fromString('7d1f0c52-9a4e-4b0d-8f3b-5e2c61a4d901'), 'bancales': UUID.fromString('7d1f0c52-9a4e-4b0d-8f3b-5e2c61a4d911')};
+UUID servicioDe(String juego) => _servicios[juego]!;
+final _hiloCerca = UUID.fromString('7d1f0c52-9a4e-4b0d-8f3b-5e2c61a4d902');
 
 bool get hayBluetooth => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
@@ -102,8 +104,9 @@ class ViaCerca extends Via {
 
 /// Quien abre: se anuncia hasta que entra alguien, y vuelve a anunciarse si se va.
 class Faro extends Boca {
-  Faro(this.puerta);
+  Faro(this.puerta, String juego) : servicio = servicioDe(juego);
   final Puerta puerta;
+  final UUID servicio;
   late final PeripheralManager _m = cercaAbre ?? PeripheralManager();
   final _oye = <StreamSubscription<Object?>>[];
   final _hay = <Central, ViaCerca>{};
@@ -142,7 +145,7 @@ class Faro extends Boca {
     try {
       if (!_puesto) {
         await _m.removeAllServices();
-        await _m.addService(GATTService(uuid: servicioCerca, isPrimary: true, includedServices: const [], characteristics: [_hilo]));
+        await _m.addService(GATTService(uuid: servicio, isPrimary: true, includedServices: const [], characteristics: [_hilo]));
         _puesto = true;
       }
       await _anuncia();
@@ -155,7 +158,7 @@ class Faro extends Boca {
   Future<void> _anuncia() async {
     if (_cerrado || _hay.isNotEmpty) return;
     await _m.stopAdvertising().catchError((Object _) {});
-    await _m.startAdvertising(Advertisement(serviceUUIDs: [servicioCerca]));
+    await _m.startAdvertising(Advertisement(serviceUUIDs: [servicio]));
   }
 
   void _llega(Central c) {
@@ -195,13 +198,14 @@ class Faro extends Boca {
 }
 
 /// Quien entra: busca a quien se anuncia, escoge el más cercano y se conecta.
-Future<Via> entraCerca() async {
+Future<Via> entraCerca(String juego) async {
+  final servicio = servicioDe(juego);
   final m = cercaEntra ?? CentralManager();
   await _listo(m);
   for (var n = 0;; n++) {
-    final p = await _busca(m);
+    final p = await _busca(m, servicio);
     try {
-      return await _conecta(m, p);
+      return await _conecta(m, p, servicio);
     } catch (_) {
       // La primera conexión falla a menudo sin que pase nada.
       if (n == 2) rethrow;
@@ -210,14 +214,14 @@ Future<Via> entraCerca() async {
   }
 }
 
-Future<Peripheral> _busca(CentralManager m) async {
+Future<Peripheral> _busca(CentralManager m, UUID servicio) async {
   final vistos = <Peripheral, int>{}, alguien = Completer<void>();
   final s = m.discovered.listen((x) {
     vistos[x.peripheral] = x.rssi;
     if (!alguien.isCompleted) alguien.complete();
   });
   try {
-    await m.startDiscovery(serviceUUIDs: [servicioCerca]);
+    await m.startDiscovery(serviceUUIDs: [servicio]);
     await alguien.future.timeout(const Duration(seconds: 30));
     // Un momento más, por si hay otro duelo abierto al lado.
     await Future<void>.delayed(const Duration(milliseconds: 700));
@@ -230,7 +234,7 @@ Future<Peripheral> _busca(CentralManager m) async {
   return vistos.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
 }
 
-Future<Via> _conecta(CentralManager m, Peripheral p) async {
+Future<Via> _conecta(CentralManager m, Peripheral p, UUID servicio) async {
   final oye = <StreamSubscription<Object?>>[];
   void corta() {
     for (final x in oye) {
@@ -246,7 +250,7 @@ Future<Via> _conecta(CentralManager m, Peripheral p) async {
     } catch (_) {
       // El iPhone lo hace él solo, y sin esto también se juega: solo va en más trozos.
     }
-    final hilo = (await m.discoverGATT(p)).firstWhere((x) => x.uuid == servicioCerca).characteristics.firstWhere((x) => x.uuid == _hiloCerca);
+    final hilo = (await m.discoverGATT(p)).firstWhere((x) => x.uuid == servicio).characteristics.firstWhere((x) => x.uuid == _hiloCerca);
     final v = ViaCerca(() => m.getMaximumWriteLength(p, type: GATTCharacteristicWriteType.withoutResponse), (x) => m.writeCharacteristic(p, hilo, value: x, type: GATTCharacteristicWriteType.withResponse), corta);
     oye
       ..add(m.characteristicNotified.listen((x) => x.peripheral == p && x.characteristic.uuid == _hiloCerca ? v.recibe(x.value) : null))

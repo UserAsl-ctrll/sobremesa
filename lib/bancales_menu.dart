@@ -108,6 +108,27 @@ Future<void> _ayuda(BuildContext context) => _hoja(context, 'Cómo se juega', [
       for (final (t, x) in _reglas) Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: titulo(18)), Text(x, style: letra(15, color: suave))]),
     ]);
 
+/// De qué tamaño es el tablero. Nada, si se cierra sin elegir.
+Future<int?> _tamano(BuildContext context, String t, String x, [String? ojo]) => showModalBottomSheet<int>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: papel,
+      builder: (c) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(t, style: titulo(24)),
+            const SizedBox(height: 6),
+            Text(x, style: letra(16, color: suave)),
+            if (ojo != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(ojo, style: letra(15, color: coral))),
+            const SizedBox(height: 16),
+            for (final (n, t) in const [(6, 'Corta · 6 × 6'), (7, 'Normal · 7 × 7'), (8, 'Larga · 8 × 8')]) Padding(padding: const EdgeInsets.only(bottom: 10), child: Boton(t, () => Navigator.pop(c, n), key: ValueKey('lado$n'), lleno: n == 7)),
+          ]),
+        ),
+      ),
+    );
+
 // ---------------------------------------------------------------- El menú
 
 class BancalesPantalla extends StatefulWidget {
@@ -143,25 +164,9 @@ class _BancalesPantallaState extends State<BancalesPantalla> {
   /// Empezar otra deja la que había a medias.
   Future<void> _elige(Modo modo) async {
     toque('b_toca');
-    final n = await showModalBottomSheet<int>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      backgroundColor: papel,
-      builder: (c) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(modo == Modo.duo ? 'Dos en este móvil' : 'Partida suelta', style: titulo(24)),
-            const SizedBox(height: 6),
-            Text(modo == Modo.duo ? 'Las mismas tres cartas para los dos. Salen las negras.' : 'Las mismas tres cartas para los dos. Nivel ${nivelDe(m)} de ${niveles.length}: sube si ganas y baja si pierdes.', style: letra(16, color: suave)),
-            if (Partida.lee(m.aMedias('bancales')) != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('La partida que tienes a medias se pierde.', style: letra(15, color: coral))),
-            const SizedBox(height: 16),
-            for (final (n, t) in const [(6, 'Corta · 6 × 6'), (7, 'Normal · 7 × 7'), (8, 'Larga · 8 × 8')]) Padding(padding: const EdgeInsets.only(bottom: 10), child: Boton(t, () => Navigator.pop(c, n), key: ValueKey('lado$n'), lleno: n == 7)),
-          ]),
-        ),
-      ),
-    );
+    final n = await _tamano(context, modo == Modo.duo ? 'Dos en este móvil' : 'Partida suelta',
+        modo == Modo.duo ? 'Las mismas tres cartas para los dos. Salen las negras.' : 'Las mismas tres cartas para los dos. Nivel ${nivelDe(m)} de ${niveles.length}: sube si ganas y baja si pierdes.',
+        Partida.lee(m.aMedias('bancales')) == null ? null : 'La partida que tienes a medias se pierde.');
     if (n != null && mounted) await _juega(_nueva(m, modo, n));
   }
 
@@ -240,6 +245,10 @@ class _BancalesPantallaState extends State<BancalesPantalla> {
         }),
         _fila('suelta', 'Partida suelta', 'Contra el móvil · nivel ${nivelDe(m)} de ${niveles.length}', Icons.landscape_outlined, () => _elige(Modo.suelta)),
         _fila('duo', 'Dos en este móvil', 'Por turnos, con las mismas cartas', Icons.people_outline, () => _elige(Modo.duo)),
+        _fila('red', 'En dos móviles', 'Cada cual en el suyo, con revancha', Icons.phonelink_ring_outlined, () {
+          toque('b_toca');
+          unawaited(_va(RedBancales(memoria: m)));
+        }),
         _fila('cartas', 'Las ocho cartas', 'Qué hace cada una', Icons.style_outlined, () => _hoja(context, 'Las ocho cartas', [for (final x in Carta.values) LineaCarta(Naipe(x))])),
       ]),
       extra: [

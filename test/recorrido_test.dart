@@ -8,7 +8,8 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sobremesa/bancales.dart' show BancalesJuego, BancalesPantalla, Modo;
+import 'package:sobremesa/bancales.dart' show BancalesJuego, BancalesPantalla, DueloBancalesPantalla, Modo, RedBancales, UnirseBancales;
+import 'package:sobremesa/bancales_red.dart' show BancalesAbierto, Mesa;
 import 'package:sobremesa/bancales.dart' as ban show Partida;
 import 'package:sobremesa/bancales_escuela.dart';
 import 'package:sobremesa/bancales_reglas.dart' as go;
@@ -123,6 +124,30 @@ void main() {
         await toca(t, 'b24');
         await toca(t, 'haz');
         await foto(t, 'b_duo');
+        // En dos móviles.
+        for (final c in Camino.values) {
+          await pon(t, (m) => _app(RedBancales(key: UniqueKey(), memoria: m, camino: c)), tam: tam, letra: letra);
+          await foto(t, 'b_red_${c.name}');
+          final d = BancalesAbierto(const red.Yo('identificador', 'Ana', 1));
+          await pon(t, (m) => _app(DueloBancalesPantalla(key: UniqueKey(), duelo: d, memoria: m, camino: c, codigo: c == Camino.cerca ? null : 'BCDFGH')), tam: tam, letra: letra);
+          await foto(t, 'b_espera_${c.name}');
+        }
+        await pon(t, (m) => _app(const UnirseBancales(Camino.lejos)), tam: tam, letra: letra);
+        await foto(t, 'b_unirse');
+        for (final (k, x) in [('', alta), ('_fin', fin)]) {
+          final d = BancalesAbierto(const red.Yo('identificador', 'Ana', 1), sigue: Mesa(x))
+            ..rival = 'Maximiliano'
+            ..estado = Mesa(x.copia());
+          await pon(t, (m) => _app(BancalesJuego(key: UniqueKey(), partida: ban.Partida(Modo.red, x.copia()), memoria: m, red: d)), tam: tam, letra: letra);
+          await foto(t, 'b_red_juego$k');
+          if (k.isEmpty) {
+            await t.tap(find.byTooltip('Decir algo'));
+            await t.pumpAndSettle();
+            await foto(t, 'b_frases');
+          }
+          await t.pumpWidget(const SizedBox());
+          d.dispose();
+        }
       });
 
       testWidgets('pólvora', (t) async {

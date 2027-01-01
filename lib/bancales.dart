@@ -3,22 +3,30 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'bancales_dibujo.dart';
 import 'bancales_escuela.dart';
+import 'bancales_red.dart';
 import 'bancales_reglas.dart';
 import 'bancales_subida.dart';
 import 'memoria.dart';
+import 'red.dart';
+import 'red_cerca.dart';
+import 'red_lejos.dart';
 import 'sonido.dart';
 
+part 'bancales_duelo.dart';
 part 'bancales_menu.dart';
 
-enum Modo { subida, suelta, duo }
+enum Modo { subida, suelta, duo, red }
 
 /// Lo que piensa el rival en la partida suelta, del nivel 1 al 8.
 const niveles = [10, 20, 40, 90, 180, 350, 800, 1800];
@@ -33,7 +41,7 @@ class Partida {
   final Monte monte;
   final int paso, piensa, semilla;
   int ideas;
-  String get nombre => switch (modo) { Modo.subida => subida[paso].nombre, Modo.suelta => 'Partida suelta', Modo.duo => 'Dos en este móvil' };
+  String get nombre => switch (modo) { Modo.subida => subida[paso].nombre, Modo.suelta => 'Partida suelta', Modo.duo => 'Dos en este móvil', Modo.red => 'En dos móviles' };
   String aJson() => jsonEncode({'modo': modo.index, 'monte': monte.aJson(), 'paso': paso, 'piensa': piensa, 'semilla': semilla, 'ideas': ideas});
   static Partida? lee(String? t) {
     if (t == null) return null;
@@ -204,8 +212,11 @@ Widget _marco(BuildContext context, String t, Widget hijo, {List<Widget> extra =
 // ---------------------------------------------------------------- La partida
 
 class BancalesJuego extends StatefulWidget {
-  const BancalesJuego({super.key, required this.partida, required this.memoria});
+  const BancalesJuego({super.key, required this.partida, required this.memoria, this.red});
   final Partida partida;
+
+  /// El otro móvil, si lo hay. Entonces todo se le pide a la red y se cumple cuando vuelve.
+  final DueloBancales? red;
   final Memoria memoria;
 
   /// En las pruebas se piensa en el mismo hilo y no hay esperas.
@@ -231,27 +242,76 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
   ({List<int> duenos, Set<int> muertas, List<double> puntos})? _fin;
 
   bool get _duo => p.modo == Modo.duo;
-  bool get _mio => !_ocupado && _fin == null && (_duo || m.turno == 0);
+  DueloBancales? get red => widget.red;
+
+  /// El color de quien mira: contra el móvil, siempre las negras.
+  late final int _yo = red?.estado?.color(red!.lado) ?? 0;
+  bool get _mio => !_ocupado && !_pedido && _fin == null && !(red?.corta ?? false) && (_duo || m.turno == _yo);
+
+  /// Lo que solo pasa con otro móvil: una jugada pedida que aún no ha vuelto, quién quiere la revancha y lo último que se ha dicho.
+  bool _pedido = false, _quiero = false, _quiere = false;
+  String? _frase;
+  Timer? _calla;
+  StreamSubscription<(int, int)>? _oye;
+  String get _el => red?.rival ?? 'Tu rival';
 
   /// Quién se ve abajo, con sus cartas: tú, o quien tenga el turno si sois dos.
-  int get _abajo => _duo ? m.turno : 0;
-  String _quien(int b) => _duo ? (b == 0 ? 'Negras' : 'Blancas') : (b == 0 ? 'Tú' : 'Rival');
+  int get _abajo => _duo ? m.turno : _yo;
+  String _quien(int b) => _duo ? (b == 0 ? 'Negras' : 'Blancas') : (b == _yo ? 'Tú' : red?.rival ?? 'Rival');
 
   @override
   void initState() {
     super.initState();
-    _dicho = m.hechas > 0 ? 'Te toca.' : p.modo == Modo.subida ? subida[p.paso].texto : 'Toca una casilla para ver qué pasaría.';
+    if (red case final d?) {
+      d.addListener(_llega);
+      _oye = d.dichas.listen((x) {
+        if (!mounted) return;
+        Sonido.toca('b_toca');
+        setState(() => _frase = '${x.$1 == d.lado ? 'Tú' : d.rival}: «${frasesBancales[x.$2]}»');
+        _calla?.cancel();
+        _calla = Timer(const Duration(seconds: 3), () => mounted ? setState(() => _frase = null) : null);
+      });
+    }
+    _dicho = red != null ? '${_yo == 0 ? 'Llevas las negras' : 'Llevas las blancas'}. ${m.turno == _yo ? 'Te toca.' : 'Juega $_el.'}' : m.hechas > 0 ? 'Te toca.' : p.modo == Modo.subida ? subida[p.paso].texto : 'Toca una casilla para ver qué pasaría.';
     if (m.acabada) {
       _cuenta();
-    } else if (!_duo && m.turno == 1) {
+    } else if (red == null && !_duo && m.turno == 1) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _responde());
     }
   }
 
   @override
   void dispose() {
+    red?.removeListener(_llega);
+    _oye?.cancel();
+    _calla?.cancel();
     _paso.dispose();
     super.dispose();
+  }
+
+  /// Juega: aquí mismo o, con otro móvil, pidiéndolo.
+  void _juega(Jugada j) {
+    if (red case final d?) {
+      setState(() => _pedido = true);
+      return d.pide(['juega', j.$1, j.$2, j.$3]);
+    }
+    unawaited(_haz(j));
+  }
+
+  /// Cumple lo que llega del otro móvil, de una en una.
+  void _llega() {
+    if (!mounted) return;
+    setState(() {});
+    final d = red!;
+    while (!_ocupado && d.cola.isNotEmpty) {
+      switch (d.cola.removeFirst()) {
+        case (final b, ['juega', final int c, final int x, final int y]):
+          _pedido = false;
+          unawaited(_haz((c, x, y), suya: b != d.lado));
+        case (final b, ['quiere']):
+          b == d.lado ? _quiero = true : _quiere = true;
+      }
+    }
   }
 
   Future<void> _espera(int ms) => BancalesJuego.quieto ? Future.value() : Future.delayed(Duration(milliseconds: ms));
@@ -287,7 +347,7 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
     if (!_mio) return;
     final c = _carta == null ? null : m.manos[m.turno][_carta!].carta;
     if (c == null && _a == i && m.puede(poner(i))) {
-      unawaited(_haz(poner(i)));
+      _juega(poner(i));
       return;
     }
     toque('b_toca');
@@ -334,14 +394,14 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
       _rival = suya && x != null && j.$2 >= 0 ? {...antes.zona(x, j.$2), if (j.$3 >= 0) j.$3} : {};
       final quita = caen.isEmpty ? '' : ' ${suya ? 'Te captura' : 'Capturas'} ${caen.length == 1 ? 'una piedra' : '${caen.length} piedras'}.';
       _dicho = x != null
-          ? '${suya ? 'Tu rival juega ${x.nombre}. ${x.texto}' : '${x.nombre}, hecho. Ahora, tu piedra.'}$quita'
+          ? '${suya ? '$_el juega ${x.nombre}. ${x.texto}' : '${x.nombre}, hecho. Ahora, tu piedra.'}$quita'
           : j.$2 < 0
-              ? (suya ? 'Tu rival pasa. Si tú también pasas, se cuenta.' : _duo ? '${_quien(quien)} pasan. Si también pasan ${_quien(1 - quien).toLowerCase()}, se cuenta.' : 'Has pasado.')
+              ? (suya ? '$_el pasa. Si tú también pasas, se cuenta.' : _duo ? '${_quien(quien)} pasan. Si también pasan ${_quien(1 - quien).toLowerCase()}, se cuenta.' : 'Has pasado.')
               : quita.isEmpty
-                  ? (m.quedan > 0 && m.turno == quien ? 'Te queda una piedra por poner.' : _duo ? 'Turno de ${_quien(m.turno).toLowerCase()}.' : suya ? 'Te toca.' : '')
+                  ? (m.turno == quien ? (suya ? '$_el pone otra piedra.' : 'Te queda una piedra por poner.') : _duo ? 'Turno de ${_quien(m.turno).toLowerCase()}.' : suya ? 'Te toca.' : red != null ? 'Juega $_el.' : '')
                   : quita.trim();
     });
-    widget.memoria.guarda('bancales', p.aJson());
+    if (red == null) widget.memoria.guarda('bancales', p.aJson());
     if (BancalesJuego.quieto) {
       _paso.value = 1;
     } else {
@@ -354,9 +414,14 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
       _de = null;
       _ocupado = false;
     });
-    if (m.acabada) return _cuenta();
-    if (!_duo && m.turno == 1) return _responde();
-    _mira();
+    if (m.acabada) {
+      _cuenta();
+    } else if (red == null && !_duo && m.turno == 1) {
+      return _responde();
+    } else if (_mio) {
+      _mira();
+    }
+    if (red != null) _llega();
   }
 
   /// Si ya no queda nada por decidir, se dice.
@@ -411,16 +476,22 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
   }
 
   void _cuenta() {
-    final mapa = Cabeza.mapa(m, Random(p.semilla), 400), d = finales(m, mapa), pt = m.puntos(d), gana = pt[0] > pt[1];
-    widget.memoria.guarda('bancales', null);
-    if (!_duo) apunta(widget.memoria, p, gana);
+    final r = recuento(m, p.semilla), gana = r.puntos[_yo] > r.puntos[1 - _yo];
+    if (red case final d?) {
+      d.acabado = true;
+    } else {
+      widget.memoria.guarda('bancales', null);
+      if (!_duo) apunta(widget.memoria, p, gana);
+    }
     Sonido.toca(_duo || gana ? 'b_gana' : 'b_pierde');
     setState(() {
       _suelta();
       _ocupado = false;
-      _fin = (duenos: d, muertas: perdidas(m, mapa), puntos: pt);
+      _fin = r;
     });
   }
+
+  String _corto(String x) => x.length <= 8 ? x : '${x.substring(0, 7).trimRight()}…';
 
   String _num(double x) => x == x.roundToDouble() ? '${x.round()}' : x.toStringAsFixed(1).replaceAll('.', ',');
 
@@ -446,7 +517,11 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
       child: Row(children: [
         Canto(b + 1, 24),
         const SizedBox(width: 6),
-        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 74), child: FittedBox(fit: BoxFit.scaleDown, child: Text(_quien(b), style: letra(15, gorda: true)))),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 74),
+          // El nombre entero está en el título: aquí, lo que quepa bien.
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(_corto(_quien(b)), style: letra(15, gorda: true))),
+        ),
         const SizedBox(width: 10),
         Semantics(label: '${_num(puntos)} puntos', excludeSemantics: true, child: FittedBox(fit: BoxFit.scaleDown, child: Text(_num(puntos), style: titulo(22)))),
         const SizedBox(width: 12),
@@ -525,24 +600,30 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
       Padding(
         padding: corta(context) ? const EdgeInsets.fromLTRB(12, 5, 12, 5) : const EdgeInsets.fromLTRB(12, 8, 12, 10),
         child: Row(children: [
-          SizedBox(width: 92, child: Boton('Pasar', _mio && !(m.quedan > 1) ? () => _haz(pasar) : null, key: const ValueKey('pasar'), lleno: false, alto: corta(context) ? 42 : 48, tam: 16)),
+          SizedBox(width: 92, child: Boton('Pasar', _mio && !(m.quedan > 1) ? () => _juega(pasar) : null, key: const ValueKey('pasar'), lleno: false, alto: corta(context) ? 42 : 48, tam: 16)),
           const SizedBox(width: 10),
-          Expanded(child: Boton(!_mio ? 'Juega tu rival' : c != null ? 'Usar ${c.nombre}' : j != null ? 'Poner aquí' : 'Toca una casilla', bien ? () => _haz(j) : null, key: const ValueKey('haz'), alto: corta(context) ? 42 : 48)),
+          Expanded(child: Boton(!_mio ? (red == null ? 'Juega tu rival' : red!.corta ? 'Esperando a $_el…' : 'Juega $_el') : c != null ? 'Usar ${c.nombre}' : j != null ? 'Poner aquí' : 'Toca una casilla', bien ? () => _juega(j) : null, key: const ValueKey('haz'), alto: corta(context) ? 42 : 48)),
         ]),
       ),
     ]);
   }
 
   Widget _abajoFin() {
-    final f = _fin!, gana = f.puntos[0] > f.puntos[1];
-    final t = _duo ? 'Ganan ${gana ? 'negras' : 'blancas'}' : gana ? (p.modo == Modo.subida && p.paso == subida.length - 1 ? '¡Has llegado a la cumbre!' : '¡Ganas!') : 'Esta vez, no';
+    final f = _fin!, gana = f.puntos[_yo] > f.puntos[1 - _yo], d = red;
+    final t = d != null ? (gana ? '¡Ganas!' : 'Gana ${d.rival}') : _duo ? 'Ganan ${gana ? 'negras' : 'blancas'}' : gana ? (p.modo == Modo.subida && p.paso == subida.length - 1 ? '¡Has llegado a la cumbre!' : '¡Ganas!') : 'Esta vez, no';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(t, key: const ValueKey('fin'), textAlign: TextAlign.center, style: titulo(26)),
         const SizedBox(height: 2),
         Text(
-          '${_num(f.puntos[0])} a ${_num(f.puntos[1])}.${m.extra > 0 ? ' ${_duo ? 'Las blancas llevan' : 'Tu rival lleva'} ${_num(m.extra)} por salir después.' : ''}${!gana && p.modo == Modo.subida ? ' La próxima vez aflojará un poco.' : ''}',
+          [
+            '${_num(f.puntos[_yo])} a ${_num(f.puntos[1 - _yo])}.',
+            if (m.extra > 0) '${_duo ? 'Las blancas llevan' : _yo == 1 ? 'Llevas' : d != null ? '${d.rival} lleva' : 'Tu rival lleva'} ${_num(m.extra)} por salir después.',
+            if (d != null) 'Vais ${d.marcador[d.lado] + (gana ? 1 : 0)} a ${d.marcador[1 - d.lado] + (gana ? 0 : 1)}.',
+            if (d != null && _quiere) '${d.rival} quiere la revancha.',
+            if (!gana && p.modo == Modo.subida) 'La próxima vez aflojará un poco.',
+          ].join(' '),
           textAlign: TextAlign.center,
           style: letra(15, color: suave),
         ),
@@ -550,7 +631,10 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
         Row(children: [
           SizedBox(width: 92, child: Boton('Salir', () => Navigator.pop(context), key: const ValueKey('salir'), lleno: false, alto: 48, tam: 16)),
           const SizedBox(width: 10),
-          Expanded(child: Boton(p.modo == Modo.subida && gana ? (premioPendiente(widget.memoria) ? 'Elegir premio' : 'Seguir subiendo') : 'Otra vez', _otra, key: const ValueKey('otra'), alto: 48)),
+          if (d != null)
+            Expanded(child: Boton(_quiero || d.corta ? 'Esperando a ${d.rival}…' : 'Revancha', _quiero || d.corta ? null : () => d.pide(['otra']), key: const ValueKey('otra'), alto: 48))
+          else
+            Expanded(child: Boton(p.modo == Modo.subida && gana ? (premioPendiente(widget.memoria) ? 'Elegir premio' : 'Seguir subiendo') : 'Otra vez', _otra, key: const ValueKey('otra'), alto: 48)),
         ]),
       ]),
     );
@@ -566,7 +650,7 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
     final pt = _fin?.puntos ?? _ahora().$2, arriba = 1 - _abajo;
     return _marco(
       context,
-      p.nombre,
+      red == null ? p.nombre : 'Contra $_el',
       Column(children: [
         _ficha(arriba, pt[arriba], cartas: true),
         Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: AnimatedBuilder(animation: _paso, builder: (_, _) => Tablero(_vista, alTocar: _fin == null ? _toca : null)))),
@@ -575,7 +659,7 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
             height: (corta(context) ? 36 : 44) * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.45),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             alignment: Alignment.center,
-            child: FittedBox(fit: BoxFit.scaleDown, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: min(592, MediaQuery.sizeOf(context).width - 28)), child: Text(_dicho, key: const ValueKey('dicho'), textAlign: TextAlign.center, style: letra(15)))),
+            child: FittedBox(fit: BoxFit.scaleDown, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: min(592, MediaQuery.sizeOf(context).width - 28)), child: Text(_frase ?? (red?.corta ?? false ? (red!.lado == 0 ? 'Se ha cortado. $_el puede volver a entrar.' : 'Se ha cortado. Volviendo a entrar…') : _dicho), key: const ValueKey('dicho'), textAlign: TextAlign.center, style: letra(15)))),
           ),
         _ficha(_abajo, pt[_abajo]),
         _fin == null ? _abajoJugando() : _abajoFin(),
@@ -583,8 +667,9 @@ class _BancalesJuegoState extends State<BancalesJuego> with SingleTickerProvider
       extra: [
         if (_fin == null) ...[
           _Icono(Icons.map_outlined, 'De quién es cada casilla', _mio ? _verMapa : null, puesto: _ve),
-          _Icono(Icons.lightbulb_outline, 'Pedir una idea: quedan ${p.ideas}', _mio && p.ideas > 0 ? _idea : null),
+          if (red == null) _Icono(Icons.lightbulb_outline, 'Pedir una idea: quedan ${p.ideas}', _mio && p.ideas > 0 ? _idea : null),
         ],
+        if (red case final d?) _Icono(Icons.chat_bubble_outline, 'Decir algo', () => _habla(context, d)),
         _Icono(Icons.help_outline, 'Cómo se juega', () => _ayuda(context)),
       ],
     );

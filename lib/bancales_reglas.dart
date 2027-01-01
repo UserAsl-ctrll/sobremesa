@@ -171,7 +171,8 @@ class Monte {
     if (l.contains(raiz)) raiz = -1;
   }
 
-  String get _clave => '$turno${String.fromCharCodes(tab, 0)}|${String.fromCharCodes(alto)}';
+  /// Una letra por casilla: esto se guarda y viaja al otro móvil.
+  String get _clave => '$turno${String.fromCharCodes([for (var i = 0; i < total; i++) 65 + tab[i] + 4 * alto[i]])}';
 
   /// La zona de una carta que toca varias casillas, desde la que se señala.
   List<int> zona(Naipe x, int i) {
@@ -804,4 +805,10 @@ List<int> finales(Monte m, List<double> mapa) {
     x.tab[i] = vacia;
   }
   return x.dueno();
+}
+
+/// El recuento al acabar: de quién es cada casilla, las piedras perdidas y los puntos. Con la misma semilla sale igual en cualquier móvil.
+({List<int> duenos, Set<int> muertas, List<double> puntos}) recuento(Monte m, int semilla) {
+  final mapa = Cabeza.mapa(m, Random(semilla), 400), d = finales(m, mapa);
+  return (duenos: d, muertas: perdidas(m, mapa), puntos: m.puntos(d));
 }

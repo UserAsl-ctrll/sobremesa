@@ -8,7 +8,7 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Juego | En una frase | Jugadores |
 |---|---|---|
 | **Pólvora** | Ajedrez a cuchillo en un tablero de 8 × 8, y ninguna partida se repite. Se gana al comerse al rey, que lleva chaleco. Cada bando tiene tres barreras para cortar el paso, un arsenal de cartas de guerra (ataque aéreo, dron, tanque, nube tóxica, minas y muro) que se eligen, se compran o se ganan pujando. Contra el móvil, cada partida es una batalla con una sola cosa especial: barriles, cartas de guerra, almas y poderes, forja o una ley. Nada cae sin marcarse antes, y el móvil dice qué ha hecho y para qué. Se ajusta a quien juega. Con otra persona es igual: una batalla distinta cada vez, y los poderes también se marcan un turno antes. En el tablero pequeño también, sin cartas de guerra y a dos rondas. Las partidas cortas contra el móvil van igual: en el asalto, cada tablero es una batalla y cada jefe añade lo suyo. También se puede jugar a medias con la máquina contra un rival más fuerte: ella calcula y tú decides. Además, una aventura de cuatro capítulos con tu propia banda, una mazmorra en solitario con cartas, un rey solo con escopeta contra nueve escuadras (La recortada), acertijos de una sola pieza con contrarreloj y partidas cortas en tableros pequeños | 1 contra el móvil, o 2: por internet, por Bluetooth, por la wifi o en un solo móvil; a solas, también la aventura, la mazmorra, La recortada, los acertijos, el combate de hoy y un asalto de nueve tableros con jefes |
-| **Bancales** | Go de verdad en un tablero con tres alturas: lo alto vale más, y un desnivel de dos corta el aire. Ocho cartas que mueven la montaña, pagadas con el agua de las capturas y los manantiales. Ocho pasos hasta la cumbre, con una carta o una mejora en cada uno | 1 contra el móvil, o 2 en el mismo |
+| **Bancales** | Go de verdad en un tablero con tres alturas: lo alto vale más, y un desnivel de dos corta el aire. Ocho cartas que mueven la montaña, pagadas con el agua de las capturas y los manantiales. Ocho pasos hasta la cumbre, con una carta o una mejora en cada uno | 1 contra el móvil, o 2 en el mismo o en dos móviles |
 
 ## Dónde se cambia cada cosa
 
@@ -21,13 +21,14 @@ La ficha para las tiendas está en [docs/descripcion.md](docs/descripcion.md).
 | Bancales: los ocho pasos (`subida`: tablero, lo que piensa el rival, sus cartas, ventaja y texto) y los premios (`ofertas`) | `lib/bancales_subida.dart` |
 | Bancales: las seis lecciones | `lib/bancales_escuela.dart`. La prueba comprueba que cada una se resuelve |
 | Bancales: colores, letra, tablero y dibujos de las cartas | `lib/bancales_dibujo.dart` |
+| Bancales en dos móviles | Las órdenes que valen, `lib/bancales_red.dart`; las pantallas, `lib/bancales_duelo.dart` |
 | Bancales: menú, premios y niveles | `lib/bancales_menu.dart`. Los sonidos, `python3 herramientas/sonidos_bancales.py` |
 | El logo: icono de la app, pantalla de arranque y menú | `SIGNOS` y los colores en `herramientas/icono.py`, y después `python3 herramientas/icono.py`. Deja en `docs/logo/` el vectorial y los transparentes, para fondo oscuro (`claro.png`) y claro (`oscuro.png`) |
 | Qué hay en una partida «Sin suerte» | `Parte.sinSuerte`, en `lib/polvora_reglas.dart`. `test/polvora_sin_suerte_test.dart` juega 60 partidas y falla si se tira un solo dado |
 | Lo que explica el juego: las lecciones (`_lecciones`), cada regla de «Cómo se juega» (`_temas`) y el consejo en plena partida (`consejos`) | `lib/polvora_guia.dart`. `test/polvora_guia_test.dart` resuelve solo todas las lecciones y falla si alguna no tiene salida |
 | Lo mínimo que puede medir una letra o un botón | `letraMinima` y `dedo` en `test/medidas.dart`. `test/recorrido_test.dart` abre las pantallas en tres tamaños y falla si algo es más pequeño o no cabe |
 | Leyes (`Ley`), terrenos, armas (`Arma`, con lo que sale cada una), cada cuántas bajas se gana una pistola (`cadaPistola`), premios de la máquina (`Suerte`), cosas del suelo (`Cosa`), cartuchos, poderes, almas (`Mejora`), recetas de la forja (`Receta`), retos, jefes, tableros y precios de Pólvora | `lib/polvora_reglas.dart`, y después `dart run herramientas/polvora.dart asalto` (o `azar`, `palanca`, `cartas`, `piezas`, `duelo`, `profundidad`, `tiempo`) para medir el equilibrio |
-| Cómo se encuentran y hablan los móviles | `lib/red.dart`, para cualquier juego. El duelo de Pólvora, `lib/polvora_red.dart` |
+| Cómo se encuentran y hablan los móviles | `lib/red.dart`; cortarse, volver, frases y revancha, `lib/red_duelo.dart`. Las dos, para cualquier juego. El duelo de Pólvora, `lib/polvora_red.dart` |
 | Historia, personajes, combates y premios de la aventura de Pólvora | `lib/polvora_cuento.dart`: listas de textos y datos. Un combate nuevo es una `Opcion` más |
 | Qué se estrena en cada combate, cicatrices, niveles, y cuánto se adapta la app a quien juega (`tino`) | `lib/polvora_viaje.dart`, y después `dart run herramientas/polvora_aventura.dart novato` (o `normal`, `experto`) |
 | Qué entra en cada duelo con otra persona (`_partesDuelo`, en `lib/polvora.dart`) y en qué orden se estrenan las cosas en el 8 × 8 (`estrenos`) | `Parte` en `lib/polvora_reglas.dart` |
@@ -177,7 +178,9 @@ Quien entra juega arriba en las reglas y se ve abajo en la pantalla: `Arena.vuel
 
 Por Bluetooth, quien abre se anuncia (`Faro`) y quien entra se conecta al más cercano (`entraCerca`). Los mensajes se parten en trozos, porque caben pocas letras cada vez.
 
-Para poner en red otro juego: un puerto nuevo, una `Puerta` para quien abre y un `Enlace` para quien entra. `Rastreador` busca partidas y lee códigos.
+Para poner en red otro juego: una clase sobre `Abierto` y otra sobre `Invitado` (`lib/red_duelo.dart`) que digan cómo es su partida y qué órdenes valen, un puerto nuevo y una línea en `_servicios` (`lib/red_cerca.dart`). `lib/bancales_red.dart` es el ejemplo más corto. `Rastreador` busca partidas y lee códigos.
+
+Si cambian las reglas de un juego, sube el número de versión (`v`, en `lib/red.dart`): los dos móviles tienen que cumplir y contar igual.
 
 ## Comprobar
 

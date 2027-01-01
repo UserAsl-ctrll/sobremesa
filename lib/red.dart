@@ -1,6 +1,6 @@
 /// Jugar entre móviles: un mensaje JSON por línea, de móvil a móvil. Por dónde van los mensajes lo decide una `Via`:
 /// la wifi de casa está aquí, internet en `red_lejos.dart` y el Bluetooth en `red_cerca.dart`.
-/// Un juego nuevo solo necesita su número de puerto, una `Puerta` para quien abre y un `Enlace` para quien entra.
+/// Un juego nuevo no necesita tocar nada de aquí: le basta con `red_duelo.dart`.
 library;
 
 import 'dart:async';
@@ -33,7 +33,7 @@ class Yo {
     return Yo(id, nombre.trim().isEmpty ? 'Tú' : nombre.trim(), m.numero('poquer_cara', 0));
   }
   static String nombreEn(Memoria m) => m.aMedias('poquer_nombre') ?? '';
-  Mensaje get saludo => {'t': 'hola', 'v': 14, 'id': id, 'nombre': nombre, 'cara': cara};
+  Mensaje saludo(String juego) => {'t': 'hola', 'v': 14, 'juego': juego, 'id': id, 'nombre': nombre, 'cara': cara};
 }
 
 /// Lo que dice quien llega, ya revisado: viene de otro móvil y no hay que fiarse.
@@ -42,8 +42,9 @@ class Llegada {
       : id = '${m['id']}',
         nombre = _limpia('${m['nombre']}'),
         cara = m['cara'] is int ? (m['cara'] as int).clamp(0, cuantasCaras - 1) : 0,
-        version = m['v'] == 14;
-  final String id, nombre;
+        version = m['v'] == 14,
+        juego = '${m['juego'] ?? 'polvora'}';
+  final String id, nombre, juego;
   final int cara;
   final bool version;
   bool get vale => id.length >= 8 && id.length <= 60;
@@ -245,10 +246,10 @@ class Enlace {
       _c = Cable(s, alLlegar: _oye, alCortar: (_) => _reintenta())..manda(saluda);
     } on AunNo {
       if (_muerto || cerrada != null) return;
-      if (_sin.elapsed > paciencia) return _cierra('Quien te ha invitado no está en el juego. Avísale y prueba otra vez.');
+      if (_sin.elapsed > paciencia) return cierra('Quien te ha invitado no está en el juego. Avísale y prueba otra vez.');
       _t = Timer(const Duration(seconds: 3), _conecta);
     } on NoSePuede catch (e) {
-      _dentro ? _reintenta() : _cierra(e.por);
+      _dentro ? _reintenta() : cierra(e.por);
     } catch (_) {
       _reintenta();
     }
@@ -258,25 +259,28 @@ class Enlace {
     _c = null;
     if (_muerto || cerrada != null) return;
     // Si nunca se llegó a entrar, no hay nada que esperar.
-    if (!_dentro) return _cierra('No se ha podido entrar en la partida.');
+    if (!_dentro) return cierra('No se ha podido entrar en la partida.');
     if (!reconecta) _sin.reset();
-    if (_sin.elapsed > paciencia) return _cierra('Se ha perdido la partida.');
+    if (_sin.elapsed > paciencia) return cierra('Se ha perdido la partida.');
     reconecta = true;
     alCambiar();
     _t = Timer(const Duration(seconds: 2), _conecta);
   }
 
-  void _cierra(String por) {
+  /// Se acaba, y se dice por qué.
+  void cierra(String por) {
     cerrada = por;
     reconecta = false;
+    final c = _c;
+    _c = null;
+    c?.corta();
     alCambiar();
   }
 
   void _oye(Cable c, Mensaje m) {
     if (_muerto || cerrada != null) return;
     if (m['t'] == 'no' || m['t'] == 'cierra') {
-      _cierra(m['t'] == 'no' ? '${m['por']}' : 'Quien abrió la partida la ha cerrado.');
-      return c.corta();
+      return cierra(m['t'] == 'no' ? '${m['por']}' : 'Quien abrió la partida la ha cerrado.');
     }
     _dentro = true;
     reconecta = false;

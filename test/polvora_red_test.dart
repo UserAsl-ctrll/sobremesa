@@ -54,7 +54,7 @@ void main() {
   test('por batallas: cada revancha trae otra, y los poderes con aviso salen igual en los dos', () async {
     var n = 0;
     final l = [Batalla.animas, Batalla.guerra, Batalla.fragua];
-    final a = DueloAbierto(gente(0), semilla: 5, reparte: (_) => l[n++ % 3].partes(99) | Parte.junta(const [Parte.aviso]));
+    final a = DueloAbierto(gente(0), semilla: 5, reglas: (_) => l[n++ % 3].partes(99) | Parte.junta(const [Parte.aviso]));
     addTearDown(a.dispose);
     final x = Mano(a, 1)..sola = false;
     await a.abre(enPuerto: 0);
@@ -92,7 +92,7 @@ void main() {
   });
   test('en el tablero pequeño también: una batalla por duelo, y los dos acaban igual', () async {
     var n = 0;
-    final a = DueloAbierto(gente(0), semilla: 9, reparte: (_) => Batalla.cortas[n++ % 5].partesCorta | Parte.junta(const [Parte.aviso]));
+    final a = DueloAbierto(gente(0), semilla: 9, reglas: (_) => Batalla.cortas[n++ % 5].partesCorta | Parte.junta(const [Parte.aviso]));
     addTearDown(a.dispose);
     final x = Mano(a, 1);
     await a.abre(enPuerto: 0);
@@ -111,7 +111,7 @@ void main() {
     final s = await Socket.connect(aqui, a.enPuerto!), llega = StringBuffer();
     addTearDown(s.destroy);
     s.listen((t) => llega.write(utf8.decode(t)), onError: (_) {});
-    s.write('${jsonEncode({...gente(1).saludo, 'v': 13})}\n');
+    s.write('${jsonEncode({...gente(1).saludo('polvora'), 'v': 13})}\n');
     await hasta(() => '$llega'.contains('la misma versión'), 'aviso');
     expect(a.estado, isNull);
   });
@@ -121,7 +121,7 @@ void main() {
     final s = await Socket.connect(aqui, a.enPuerto!), llega = StringBuffer();
     addTearDown(s.destroy);
     s.listen((t) => llega.write(utf8.decode(t)), onError: (_) {});
-    s.write('${jsonEncode(gente(1).saludo)}\n');
+    s.write('${jsonEncode(gente(1).saludo('polvora'))}\n');
     await hasta(() => a.estado != null, 'entra');
     a.pide(['listo']);
     s.write('${jsonEncode({'t': 'pide', 'o': ['listo']})}\n');

@@ -300,9 +300,9 @@ void main() {
       cercaEntra = b0;
       final a = DueloAbierto(gente(0), semilla: 3);
       addTearDown(a.dispose);
-      await a.abrePor(Faro.new);
+      await a.abrePor((p) => Faro(p, 'polvora'));
       expect(r.anuncia, isNotNull);
-      final b = DueloInvitado.por(gente(1), entraCerca);
+      final b = DueloInvitado.por(gente(1), () => entraCerca('polvora'));
       addTearDown(b.dispose);
       await hasta(() => a.estado != null, 'entra');
       expect(r.anuncia, isNull, reason: 'con dos dentro no se anuncia');
@@ -317,8 +317,8 @@ void main() {
       final a = DueloAbierto(gente(0));
       addTearDown(a.dispose);
       final apagado = throwsA(isA<NoSePuede>().having((x) => x.por, 'por', contains('Enciende el Bluetooth')));
-      await expectLater(a.abrePor(Faro.new), apagado);
-      await expectLater(entraCerca(), apagado);
+      await expectLater(a.abrePor((p) => Faro(p, 'polvora')), apagado);
+      await expectLater(entraCerca('polvora'), apagado);
     });
 
     test('lo mandado llega entero y en orden, sea cual sea el trozo', () async {

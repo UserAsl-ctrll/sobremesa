@@ -26,15 +26,18 @@ Future<void> _frases(BuildContext context, Duelo d) => showModalBottomSheet<void
       ),
     );
 
-/// Por dónde se juega con el móvil de otra persona.
-enum Camino {
-  lejos('Por internet', 'Mándale una invitación, esté donde esté', 'Invitar', 'Tengo una invitación', 'Le mandas un código por donde quieras y entra desde su casa. Los dos necesitáis internet.'),
-  cerca('Por Bluetooth', 'Uno al lado del otro, sin wifi ni cobertura', 'Abrir duelo', 'Unirme', 'Los dos móviles cerca y con el Bluetooth encendido. No hace falta wifi ni internet.'),
-  wifi('Por la wifi', 'Los dos en la misma wifi, sin internet', 'Abrir duelo', 'Unirme', 'Los dos móviles en la misma wifi, o uno en la zona wifi del otro. No hace falta internet.');
-
-  const Camino(this.nombre, this.sub, this.abre, this.entra, this.como);
-  final String nombre, sub, abre, entra, como;
-  static List<Camino> get hay => [if (hayInternet) lejos, if (hayBluetooth) cerca, wifi];
+/// Cómo se cuenta cada camino en Pólvora.
+extension _TextoCamino on Camino {
+  (String, String, String, String, String) get _t => switch (this) {
+        Camino.lejos => ('Por internet', 'Mándale una invitación, esté donde esté', 'Invitar', 'Tengo una invitación', 'Le mandas un código por donde quieras y entra desde su casa. Los dos necesitáis internet.'),
+        Camino.cerca => ('Por Bluetooth', 'Uno al lado del otro, sin wifi ni cobertura', 'Abrir duelo', 'Unirme', 'Los dos móviles cerca y con el Bluetooth encendido. No hace falta wifi ni internet.'),
+        Camino.wifi => ('Por la wifi', 'Los dos en la misma wifi, sin internet', 'Abrir duelo', 'Unirme', 'Los dos móviles en la misma wifi, o uno en la zona wifi del otro. No hace falta internet.'),
+      };
+  String get nombre => _t.$1;
+  String get sub => _t.$2;
+  String get abre => _t.$3;
+  String get entra => _t.$4;
+  String get como => _t.$5;
 }
 
 /// Abrir un duelo o entrar en uno.
@@ -83,7 +86,7 @@ class _DueloEntradaState extends State<DueloEntrada> {
         m.guarda(DueloEntrada.clave, null);
       }
     }
-    final d = DueloAbierto(Yo.de(m, _nombre.text), sigue: p, reparte: (x) => _reparte(m, de: x), alGuardar: (x) => m.guarda(DueloEntrada.clave, x));
+    final d = DueloAbierto(Yo.de(m, _nombre.text), sigue: p, reglas: (x) => _reparte(m, de: x), alGuardar: (x) => m.guarda(DueloEntrada.clave, x));
     if (!mounted) return d.dispose();
     setState(() {
       _abriendo = true;
@@ -91,7 +94,7 @@ class _DueloEntradaState extends State<DueloEntrada> {
     });
     String? codigo, falla;
     try {
-      codigo = await _pon(d);
+      codigo = await d.abreEn(por, puertoDuelo);
     } on NoSePuede catch (e) {
       falla = e.por;
     } catch (_) {
@@ -105,22 +108,6 @@ class _DueloEntradaState extends State<DueloEntrada> {
     await _entra(d, codigo);
   }
 
-  /// Deja el duelo abierto y devuelve el código para entrar, si hace falta.
-  Future<String?> _pon(DueloAbierto d) async {
-    switch (por) {
-      case Camino.lejos:
-        return (await d.abrePor(Sala.new)).codigo;
-      case Camino.cerca:
-        await d.abrePor(Faro.new);
-        return null;
-      case Camino.wifi:
-        final r = await redes();
-        if (r.isEmpty) throw const NoSePuede('No estás en ninguna wifi. Conéctate a una o comparte la de tu móvil.');
-        await d.abre();
-        return codigoDe(r.first);
-    }
-  }
-
   Future<void> _une() async {
     if (!_conNombre()) return;
     toque('palanca');
@@ -131,7 +118,7 @@ class _DueloEntradaState extends State<DueloEntrada> {
         final c = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const EscribeInvitacion()));
         if (c != null && mounted) await _entra(DueloInvitado.por(yo, () => ViaLejos.entra(c)));
       case Camino.cerca:
-        await _entra(DueloInvitado.por(yo, entraCerca));
+        await _entra(DueloInvitado.por(yo, () => entraCerca('polvora')));
       case Camino.wifi:
         final a = await Navigator.push<InternetAddress>(context, MaterialPageRoute(builder: (_) => const BuscaDuelo()));
         if (a != null && mounted) await _entra(DueloInvitado(yo, a));
